@@ -1,17 +1,34 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Runs a tool, keeps all that it prints, and tells a tool that judged from one that could not.
+//! Runs a tool for no longer than its limit, keeps all that it prints, and tells a tool that judged from one that could not.
 //!
 //! The second is from <https://github.com/multistable/munus> at 5ab447bd31afb14566779abdb615758c324d802e, by The munus Authors.
 
 use std::ffi::OsStr;
-use std::fs;
-use std::path::Path;
-use std::process::{Command, Stdio};
+use std::fs::{self, File};
+use std::io;
+use std::os::unix::process::CommandExt as _;
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitStatus, Stdio};
+use std::sync::mpsc;
+use std::time::Duration;
 
 use crate::finding::Failure;
 
 /// The folder that holds what each command printed, from the repository's root.
 const LOGS: &str = "target/xtask";
+
+/// How a command that started came to its end.
+pub(crate) enum Ran {
+    /// It was content, which its exit alone says.
+    Content,
+    /// It was not content, and printed this.
+    Printed(Printed),
+    /// It ran for its limit, in seconds, and was stopped. The last lines that it printed.
+    Stopped(u64, String),
+}
+
+/// How many lines of each stream a stopped command shows.
+const LAST: usize = 3;
 
 /// What a command that was not content printed.
 pub(crate) struct Printed {
@@ -28,34 +45,42 @@ pub(crate) fn log(name: &str) -> String {
     format!("{LOGS}/{}.log", name.replace('/', "-"))
 }
 
-/// Runs `command` from `root`, with the programs of `path`, no colour, no line broken for its length and no input, and keeps all that it prints in the log of `name`. The program `xtask` is `own`, the file that this tool was started from.
+/// Runs `command` from `root`, with the programs of `path`, no colour, no line broken for its length and no input, for `limit` seconds at most, and keeps all that it prints in the log of `name`. The program `xtask` is `own`, the file that this tool was started from.
 ///
-/// Returns nothing where the tool is content, which its exit alone says, and the failure of one that could not start.
+/// Returns how it came to its end, and the failure of one that could not start.
 pub(crate) fn run(
     (root, path, own): (&Path, &OsStr, &Path),
     name: &str,
     command: &str,
-) -> Result<Option<Printed>, Failure> {
+    limit: Option<u64>,
+) -> Result<Ran, Failure> {
     let mut words = command.split_whitespace();
     let program = words.next().unwrap_or_default();
     let own = (program == "xtask").then_some(own);
-    let output = Command::new(own.unwrap_or(Path::new(program)))
-        .args(words)
+    let mut tool = Command::new(own.unwrap_or(Path::new(program)));
+    tool.args(words)
         .current_dir(root)
         .env("PATH", path)
         .envs([("NO_COLOR", "1"), ("CARGO_TERM_COLOR", "never")])
         .env("COLUMNS", "1000")
         .env_remove("FORCE_COLOR")
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|error| {
-            let fix = format!("install `{program}`, and put it on `PATH`");
-            Failure::new(program, &format!("it did not start: {error}"), &fix)
-        })?;
-    let [stdout, stderr] =
-        [output.stdout, output.stderr].map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
+        .stdin(Stdio::null());
     let log = log(name);
-    let all = format!("$ {command}\n{stdout}\n{stderr}\n{}\n", output.status);
+    let streams = ["out", "err"].map(|stream| root.join(&log).with_extension(stream));
+    let status = ended(&mut tool, &streams, limit).map_err(|error| {
+        let fix = format!("install `{program}`, and put it on `PATH`");
+        Failure::new(program, &format!("it did not start: {error}"), &fix)
+    })?;
+    let [stdout, stderr] = streams.map(|stream| {
+        let bytes = fs::read(&stream).unwrap_or_default();
+        let _ = fs::remove_file(stream);
+        String::from_utf8_lossy(&bytes).into_owned()
+    });
+    let end = status.map_or_else(
+        || "stopped at its limit".to_owned(),
+        |status| status.to_string(),
+    );
+    let all = format!("$ {command}\n{stdout}\n{stderr}\n{end}\n");
     let kept = fs::create_dir_all(root.join(LOGS)).and_then(|()| fs::write(root.join(&log), all));
     kept.map_err(|error| {
         let fix = format!("make `{LOGS}` a folder that can be written to");
@@ -65,27 +90,64 @@ pub(crate) fn run(
             &fix,
         )
     })?;
-    if output.status.success() {
-        return Ok(None);
+    let Some(status) = status else {
+        let last = |text: &str| {
+            let mut lines: Vec<&str> = text
+                .lines()
+                .filter(|line| !line.trim().is_empty())
+                .collect();
+            lines.drain(..lines.len().saturating_sub(LAST));
+            lines.join(" / ")
+        };
+        let last = format!("{} | {}", last(&stdout), last(&stderr));
+        return Ok(Ran::Stopped(limit.unwrap_or_default(), last));
+    };
+    if status.success() {
+        return Ok(Ran::Content);
     }
     let mut lines = stdout.lines().chain(stderr.lines());
     let last = lines
         .rfind(|line| !line.trim().is_empty())
         .unwrap_or_default();
-    let ended = format!(
-        "`{command}` ended with {}, and named no fault that can be read",
-        output.status
-    );
+    let ended = format!("`{command}` ended with {status}, and named no fault that can be read");
     let unread = Failure::new(
         program,
         &format!("{ended}. Its last line: {last}"),
         &format!("read `{log}`, which holds all that it printed, and correct what stops it"),
     );
-    Ok(Some(Printed {
+    Ok(Ran::Printed(Printed {
         stdout,
         stderr,
         unread,
     }))
+}
+
+/// Starts `tool` as the first of a process group of its own, and waits for it to end for `limit` seconds at most. Returns how it ended, or nothing where it ran for its limit, and then the whole group is ended, since a tool starts others.
+///
+/// Each stream goes to its file, and no pipe: a program that outlives the tool would hold a pipe open, and its end would be waited for without end.
+fn ended(
+    tool: &mut Command,
+    [out, err]: &[PathBuf; 2],
+    limit: Option<u64>,
+) -> io::Result<Option<ExitStatus>> {
+    let kept = |stream: &PathBuf| {
+        let made = stream.parent().map_or(Ok(()), fs::create_dir_all);
+        let made = made.and_then(|()| File::create(stream));
+        made.map_err(|error| io::Error::other(format!("`{}`: {error}", stream.display())))
+    };
+    let tool = tool.stdout(kept(out)?).stderr(kept(err)?).process_group(0);
+    let mut child = tool.spawn()?;
+    let Some(limit) = limit else {
+        return child.wait().map(Some);
+    };
+    let group = format!("-{}", child.id());
+    let (end, wait) = mpsc::channel();
+    std::thread::spawn(move || end.send(child.wait()));
+    if let Ok(status) = wait.recv_timeout(Duration::from_secs(limit)) {
+        return status.map(Some);
+    }
+    let _ = Command::new("kill").args(["-KILL", "--", &group]).output();
+    wait.recv().map_err(io::Error::other)?.map(|_| None)
 }
 
 /// Does `work` for each of `all`, all at once, and returns what each came to, in their order.

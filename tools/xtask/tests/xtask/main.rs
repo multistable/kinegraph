@@ -205,6 +205,50 @@ fn the_tool_starts_itself_once_its_file_is_replaced() {
     );
 }
 
+/// A check that runs for its limit is stopped with all that it started, and a program that outlives its check holds nothing.
+///
+/// Scenario: one member's check names a test, starts a program that sleeps, and sleeps itself, with a limit of 1 second; another member's check, with no limit, starts a program that sleeps and ends at once. Each sleeping program writes its number to a file.
+///
+/// Expected behavior:
+/// - the run ends within seconds, exits 1, and its one finding names the check, its limit and the last line that it printed;
+/// - the program that the stopped check started is ended too.
+#[test]
+fn a_check_past_its_limit_is_stopped_with_all_that_it_started() {
+    let check = |member: &str, run: &str, limit: &str| {
+        format!(
+            "[member.{member}]\nholds = \"\"\n[member.{member}.check.test]\nrun = \"{run}\"\n{limit}report = \"files\"\nfix = \"x\"\n"
+        )
+    };
+    let members = check("one", "sh waits.sh", "limit = 1\n") + &check("two", "sh leaves.sh", "");
+    let tree = Tree::new("limit", &members);
+    tree.write(
+        "waits.sh",
+        "echo started the_slow_test\nsleep 60 &\necho $! > waits.pid\nsleep 60\n",
+    );
+    tree.write("leaves.sh", "sleep 60 &\necho $! > leaves.pid\n");
+
+    let said = tree.xtask("verify");
+
+    let took = said.err.trim_end().rsplit(", ").next().unwrap();
+    assert!(
+        took.trim_end_matches(" s").parse::<f64>().unwrap() < 20.0,
+        "{}",
+        said.err
+    );
+    assert_eq!(said.exit, Some(1), "{}", said.err);
+    assert_eq!(
+        said.out,
+        "[limit] one:1: `sh waits.sh` ran for its limit of 1 s, and was stopped. The last lines that it printed: started the_slow_test | . — fix: Read `target/xtask/one-test.log` for what waits without end, and correct it; raise the check's `limit` in `members.toml` only where it needs more time.\n"
+    );
+    let alive = |file: &str| {
+        tree.run(&format!("kill -0 {}", tree.read(file).trim()))
+            .exit
+            == Some(0)
+    };
+    assert!(!alive("waits.pid"));
+    tree.run(&format!("kill {}", tree.read("leaves.pid").trim()));
+}
+
 /// A tool that could not judge is never a pass, and never a finding.
 ///
 /// Scenario: a check whose program does not exist; one that ends badly and names no fault; one whose packages cannot be made ready; and the second again, beside one that finds a file.
