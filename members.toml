@@ -8,6 +8,10 @@
 # nothing. `contracts/` is no member. It is what `crates/` publishes for the
 # others: generated, committed, and never written by hand.
 #
+# `reads` is one step, never followed further: a change to what a member publishes
+# concerns the members that read it, and no others. So a ring is no fault, such as
+# the one of `crates`, `typescript` and `ui`.
+#
 # `checks` are the commands that a change to the member owes. CI runs them from
 # this file, in this order, from the repository's root, and so does a person.
 # CI runs every member's, whatever changed. Later it will choose them by
@@ -16,6 +20,7 @@
 [member.crates]
 holds = "The Rust workspace: the program, and the published language."
 publishes = ["contracts"]
+reads = ["ui"]
 checks = [
     "cargo fmt --all --check",
     "cargo clippy --locked --workspace --all-targets -- --deny warnings",
@@ -44,4 +49,14 @@ checks = [
     "pnpm --dir typescript/kinegraph run generate --check",
     "pnpm --dir typescript/kinegraph run typecheck",
     "pnpm --dir typescript/kinegraph run test",
+]
+
+[member.ui]
+holds = "The pnpm workspace of the web page: `app`, the page that the program serves."
+publishes = ["ui/bundle"]
+reads = ["typescript"]
+checks = [
+    "pnpm --dir ui install --frozen-lockfile",
+    "pnpm --dir ui --recursive run typecheck",
+    "pnpm --dir ui --recursive run test",
 ]

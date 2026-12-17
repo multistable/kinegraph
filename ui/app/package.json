@@ -1,0 +1,27 @@
+{
+  "name": "app",
+  "private": true,
+  "description": "The web page that the program serves.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc",
+    "test": "vitest run --dir tests",
+    "test:program": "vitest run --dir browser --testTimeout=30000"
+  },
+  "dependencies": {
+    "kinegraph": "link:../../typescript/kinegraph",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "playwright-core": "^1.65.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}
