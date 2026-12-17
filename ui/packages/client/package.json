@@ -1,0 +1,20 @@
+{
+  "name": "@kinegraph/client",
+  "private": true,
+  "description": "The TypeScript types of what the program answers, written from its schemas.",
+  "type": "module",
+  "exports": {
+    "./describe": "./src/describe.ts"
+  },
+  "scripts": {
+    "generate": "node generate.mjs",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "json-schema-to-typescript": "^16.0.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

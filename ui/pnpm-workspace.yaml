@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+packages:
+  - packages/*
+
+# Refuse a Node outside the `engines` of package.json.
+engineStrict: true
+
+# No release younger than 14 days is taken, in minutes: a bad one is most often
+# found, and withdrawn, in its first days.
+minimumReleaseAge: 20160

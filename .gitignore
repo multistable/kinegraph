@@ -1,3 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # What a build leaves behind.
 /target/
+/python/.venv/
+/python/.pytest_cache/
+/python/.ruff_cache/
+/ui/**/node_modules/
+__pycache__/

@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: Apache-2.0
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "types": ["node"]
+  },
+  "include": ["generate.mjs", "src", "tests"]
+}

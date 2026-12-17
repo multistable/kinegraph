@@ -3,18 +3,44 @@
 # its own tools. A member is a folder at the top, named as its section is, and it
 # reads another only through what that one publishes.
 #
-# `contracts/` is no member. It is what `crates/` publishes for the others:
-# generated, committed, and never written by hand.
+# `publishes` are the folders that other members may read, and `reads` the
+# members that this one reads. A member without the line publishes, or reads,
+# nothing. `contracts/` is no member. It is what `crates/` publishes for the
+# others: generated, committed, and never written by hand.
 #
 # `checks` are the commands that a change to the member owes. CI runs them from
 # this file, in this order, from the repository's root, and so does a person.
+# CI runs every member's, whatever changed. Later it will choose them by
+# `publishes` and `reads`.
 
 [member.crates]
 holds = "The Rust workspace: the program, and the published language."
+publishes = ["contracts"]
 checks = [
     "cargo fmt --all --check",
     "cargo clippy --locked --workspace --all-targets -- --deny warnings",
     "cargo doc --locked --workspace --no-deps",
     "cargo test --locked --workspace",
     "cargo run --locked --quiet --package kinegraph-output --example schemas -- --check",
+]
+
+[member.python]
+holds = "The Python packages: `kinegraph`, with the models of what the program answers."
+reads = ["crates"]
+checks = [
+    "uv run --directory python --locked datamodel-codegen --check",
+    "uv run --directory python --locked ruff format --check",
+    "uv run --directory python --locked ruff check",
+    "uv run --directory python --locked pyright",
+    "uv run --directory python --locked pytest",
+]
+
+[member.ui]
+holds = "The pnpm workspace: `client`, with the TypeScript types of what the program answers."
+reads = ["crates"]
+checks = [
+    "pnpm --dir ui install --frozen-lockfile",
+    "pnpm --dir ui --filter @kinegraph/client run generate --check",
+    "pnpm --dir ui --recursive run typecheck",
+    "pnpm --dir ui --recursive run test",
 ]

@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The answer of `describe`: what the program says of itself.
+
+Written from `contracts/schemas/describe.v1.json`, and never by hand, by:
+
+    uv run --directory python --locked datamodel-codegen
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+
+from pydantic import BaseModel
+
+
+class Context(StrEnum):
+    """A part of the program with its own words and its own code."""
+
+    intake = "intake"
+    """What arrives from outside, and what it starts."""
+    rehearsals = "rehearsals"
+    """What would happen."""
+    runs = "runs"
+    """What happens when a graph runs."""
+    releases = "releases"
+    """What is live, and how it got there."""
+    graphs = "graphs"
+    """What a workflow's document says, and whether it is right."""
+    access = "access"
+    """Who is asking, in which space, and may they."""
+
+
+class Description(BaseModel):
+    """What the program says of itself."""
+
+    name: str
+    """The program's name."""
+    version: str
+    """The version of the program, which is the version of its wheel, its image and its chart too."""
+    contexts: list[Context]
+    """The contexts that the program is designed in, from the top down. One is listed before it has code."""
