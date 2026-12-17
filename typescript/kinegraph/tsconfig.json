@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// What every package of the workspace is checked with. TypeScript only checks:
-// Node and the bundler strip the types.
+// TypeScript only checks here: Node strips the types.
 {
   "compilerOptions": {
     "target": "es2024",
     "module": "preserve",
     "moduleResolution": "bundler",
+    "types": ["node"],
+    "allowJs": true,
+    "checkJs": true,
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
@@ -17,5 +19,6 @@
     // The declarations of a dependency are its own to keep right: those of one
     // that the generator uses fail under `exactOptionalPropertyTypes`.
     "skipLibCheck": true
-  }
+  },
+  "include": ["generate.mjs", "src", "tests"]
 }

@@ -29,9 +29,9 @@ path = [
     "contracts/**/*.json",
     "python/.python-version",
     "python/uv.lock",
-    "ui/**/package.json",
-    "ui/.node-version",
-    "ui/pnpm-lock.yaml",
+    "typescript/kinegraph/.node-version",
+    "typescript/kinegraph/package.json",
+    "typescript/kinegraph/pnpm-lock.yaml",
 ]
 SPDX-FileCopyrightText = "The kinegraph Authors"
 SPDX-License-Identifier = "Apache-2.0"

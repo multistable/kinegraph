@@ -36,6 +36,6 @@ class Description(BaseModel):
     name: str
     """The program's name."""
     version: str
-    """The version of the program, which is the version of its wheel, its image and its chart too."""
+    """The program's version."""
     contexts: list[Context]
     """The contexts that the program is designed in, from the top down. One is listed before it has code."""

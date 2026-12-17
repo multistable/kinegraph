@@ -1,8 +1,17 @@
 {
-  "name": "@kinegraph/client",
+  "name": "kinegraph",
   "private": true,
-  "description": "The TypeScript types of what the program answers, written from its schemas.",
+  "description": "The TypeScript package of kinegraph, a workflow engine for AI agents. It is not ready for use.",
+  "license": "Apache-2.0",
   "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": ">=26.0.0 <27",
+      "onFail": "error"
+    }
+  },
   "exports": {
     "./describe": "./src/describe.ts"
   },

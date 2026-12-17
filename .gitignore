@@ -4,5 +4,5 @@
 /python/.venv/
 /python/.pytest_cache/
 /python/.ruff_cache/
-/ui/**/node_modules/
+/typescript/kinegraph/node_modules/
 __pycache__/

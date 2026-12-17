@@ -1,24 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 // Writes the package's types from the schemas of `contracts/`.
 //
-// Run from anywhere in the repository:
+// Run from the repository's root:
 //
-// - `pnpm --dir ui --filter @kinegraph/client run generate` writes each file that is stale, and prints `wrote <path>`;
+// - `pnpm --dir typescript/kinegraph run generate` writes each file that is stale, and prints `wrote <path>`;
 // - with `--check` it writes nothing, prints `stale <path>` with the command that mends it, and exits 1.
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import { compileFromFile } from "json-schema-to-typescript";
 
-const COMMAND = "pnpm --dir ui --filter @kinegraph/client run generate";
+const COMMAND = "pnpm --dir typescript/kinegraph run generate";
 
 /** The repository's root, from which every path here is named. */
-const ROOT = new URL("../../../", import.meta.url);
+const ROOT = new URL("../../", import.meta.url);
 
 /** Each generated file, and the schema that it is written from. */
 const FILES = [
   {
-    path: "ui/packages/client/src/describe.ts",
+    path: "typescript/kinegraph/src/describe.ts",
     schema: "contracts/schemas/describe.v1.json",
   },
 ];

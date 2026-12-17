@@ -35,12 +35,13 @@ checks = [
     "uv run --directory python --locked pytest",
 ]
 
-[member.ui]
-holds = "The pnpm workspace: `client`, with the TypeScript types of what the program answers."
+[member.typescript]
+holds = "The client library for TypeScript: `kinegraph`, with the types of what the program answers."
+publishes = ["typescript/kinegraph"]
 reads = ["crates"]
 checks = [
-    "pnpm --dir ui install --frozen-lockfile",
-    "pnpm --dir ui --filter @kinegraph/client run generate --check",
-    "pnpm --dir ui --recursive run typecheck",
-    "pnpm --dir ui --recursive run test",
+    "pnpm --dir typescript/kinegraph install --frozen-lockfile",
+    "pnpm --dir typescript/kinegraph run generate --check",
+    "pnpm --dir typescript/kinegraph run typecheck",
+    "pnpm --dir typescript/kinegraph run test",
 ]
