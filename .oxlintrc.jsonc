@@ -18,7 +18,7 @@
     "react-perf",
     "typescript",
     "unicorn",
-    "vitest"
+    "vitest",
   ],
   // `typeAware` switches on the rules that read types, such as that of a promise that
   // nothing waits for. A suppression that silences nothing fails.
@@ -27,7 +27,7 @@
     "correctness": "error",
     "suspicious": "error",
     "pedantic": "error",
-    "perf": "error"
+    "perf": "error",
   },
   "rules": {
     // Of the group `restriction`, whose rules contradict each other.
@@ -44,7 +44,7 @@
     // without blank and comment lines.
     "eslint/max-lines-per-function": [
       "error",
-      { "max": 80, "skipBlankLines": true, "skipComments": true }
+      { "max": 80, "skipBlankLines": true, "skipComments": true },
     ],
     "eslint/max-lines": ["error", { "max": 500 }],
 
@@ -59,8 +59,8 @@
     "jsdoc/require-param": "off",
     "jsdoc/require-returns": "off",
     // The compiler imports what JSX needs.
-    "react/react-in-jsx-scope": "off"
+    "react/react-in-jsx-scope": "off",
   },
   // Its generator's.
-  "ignorePatterns": ["typescript/kinegraph/src/describe.ts"]
+  "ignorePatterns": ["typescript/kinegraph/src/describe.ts"],
 }

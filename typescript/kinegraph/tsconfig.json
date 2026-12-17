@@ -2,8 +2,8 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    // Every exported name states its type, so that the declarations can be written
-    // from each file alone, and read by a compiler older than this one.
+    // Every exported name states its type, so that a file's declarations can be
+    // written from that file alone.
     "declaration": true,
     "isolatedDeclarations": true
   },

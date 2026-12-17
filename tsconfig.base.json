@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// What the compiler holds every TypeScript file to. Each package extends it, and
-// adds what it runs on alone. TypeScript only checks here: Node, Vite and vitest
-// strip the types.
+// What the compiler holds every TypeScript file to. Each package extends it, and adds
+// only what it runs on and what it publishes. TypeScript only checks here: Node, Vite
+// and vitest strip the types.
 {
   "compilerOptions": {
     "target": "es2024",
