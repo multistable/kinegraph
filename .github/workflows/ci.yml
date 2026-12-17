@@ -315,7 +315,9 @@ jobs:
           kubectl label namespace kinegraph pod-security.kubernetes.io/enforce=restricted
           helm install kinegraph charts/kinegraph --namespace kinegraph --set "image.repository=$IMAGE" --set "image.digest=$DIGEST" --wait --timeout 90s
       # The `restricted` profile asks neither for a root that is read-only, nor for an
-      # image by its digest, nor what the probes ask.
+      # image by its digest, nor what the probes ask. A probe waits longer than the 10
+      # seconds that callers who say nothing can keep it waiting: the chart's page says
+      # why.
       - name: Hold the running pod to what Kubernetes does not ask of it
         run: |
           kubectl get pods --namespace kinegraph --output json | tee "$RUNNER_TEMP/pods" | jq '.items[] | {spec, status}'
@@ -327,6 +329,7 @@ jobs:
               and .spec.containers[0].securityContext.readOnlyRootFilesystem
               and .spec.containers[0].livenessProbe.httpGet.path == "/livez"
               and .spec.containers[0].readinessProbe.httpGet.path == "/readyz"
+              and ([.spec.containers[0] | .livenessProbe, .readinessProbe | .timeoutSeconds > 10] | all)
               and (.status.containerStatuses[0].imageID | endswith($image | split("@")[1]))
               and .status.containerStatuses[0].restartCount == 0))' "$RUNNER_TEMP/pods"
       # The wheel's command is asked by its full path, so that no other is. The pod is
