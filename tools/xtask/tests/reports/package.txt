@@ -1,0 +1,3 @@
+pass: the release's wheel holds what the list gives
+FAIL: a wheel that holds one more file is refused
+pass: a wheel that holds a file of pathspec is refused

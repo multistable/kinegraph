@@ -1,0 +1,3 @@
+[rustc] crates/utils/ui-files/src/lib.rs:34: This file contains an unclosed delimiter. — fix: See `rustc`.
+[rustc/unused_variables] crates/utils/ui-files/src/lib.rs:41: Unused variable: `unused`. — fix: If this is intentional, prefix it with an underscore: `_unused`.
+[clippy/unwrap_used] crates/utils/ui-files/src/lib.rs:42: Used `unwrap()` on an `Option` value. — fix: See `unwrap_used`.

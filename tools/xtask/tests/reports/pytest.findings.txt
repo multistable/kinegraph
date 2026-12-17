@@ -1,0 +1,4 @@
+[test] python/kinegraph/tests/test_planted.py:15: The test `ERROR at setup of test_fixture` failed: ValueError: no. — fix: See `test`.
+[test] python/kinegraph/tests/test_planted.py:21: The test `test_direct` failed: AssertionError: assert {'a': 1} == {'a': 2} Differing items: {'a': 1} != {'a': 2}. — fix: See `test`.
+[test] python/kinegraph/tests/test_planted.py:26: The test `test_in_helper` failed: AssertionError: x is not two assert 1 == 2. — fix: See `test`.
+[test] python/kinegraph/tests/test_planted.py:37: The test `test_many[2]` failed: assert 2 == 1. — fix: See `test`.

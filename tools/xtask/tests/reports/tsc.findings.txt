@@ -1,0 +1,2 @@
+[tsc/TS2339] ui/app/src/shell/page.tsx:36: Property 'version' does not exist on type 'Description'. — fix: See `TS2339`.
+[tsc/TS2353] ui/app/tests/page.test.tsx:20: Object literal may only specify known properties, and 'version' does not exist in type 'Description'. — fix: See `TS2353`.

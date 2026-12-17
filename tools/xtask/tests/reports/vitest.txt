@@ -1,0 +1,5 @@
+ ❯ tests/planted.test.ts (3 tests | 3 failed) 5ms
+::error file={root}/typescript/kinegraph/tests/planted.test.ts,title=tests/planted.test.ts > a planted one%2C with a comma%3A and a colon,line=6,column=18::AssertionError: expected [ 1, 2 ] to deeply equal [ 1, 3 ]%0A%0A- Expected%0A+ Received%0A%0A  [%0A    1,%0A-   3,%0A+   2,%0A  ]%0A%0A ❯ tests/planted.test.ts:6:18%0A%0A
+::error file={root}/typescript/kinegraph/tests/planted.test.ts,title=tests/planted.test.ts > planted in a helper (twice),line=3,column=13::AssertionError: expected 1 to be 2 // Object.is equality%0A%0A- Expected%0A+ Received%0A%0A- 2%0A+ 1%0A%0A ❯ held tests/planted.test.ts:3:13%0A ❯ tests/planted.test.ts:9:3%0A%0A
+::error file={root}/typescript/kinegraph/tests/planted.test.ts,title=tests/planted.test.ts > planted throw,line=12,column=9::Error: no such thing%0A ❯ tests/planted.test.ts:12:9%0A%0A
+[ELIFECYCLE] Test failed. See above for more details.

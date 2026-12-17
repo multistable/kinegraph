@@ -1,0 +1,4 @@
+{root}/crates/utils/ui-files/src/lib.rs
+$ node generate.mjs --check
+stale typescript/kinegraph/src/describe.ts: run `pnpm --dir typescript/kinegraph run generate`, and commit what it writes
+[ELIFECYCLE] Command failed with exit code 1.

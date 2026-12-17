@@ -1,0 +1,6 @@
+[test] crates/utils/ui-files/src/lib.rs:37: The test `crates/utils/ui-files/src/lib.rs - planted (line 37)` failed: assertion `left == right` failed: a doc's own left: 1 right: 2. — fix: See `test`.
+[test] crates/utils/ui-files/src/lib.rs:47: The test `crates/utils/ui-files/src/lib.rs - other (line 47)` failed: error[E0308]: mismatched types --> crates/utils/ui-files/src/lib.rs:48:14 |. — fix: See `test`.
+[test] crates/utils/ui-files/src/lib.rs:57: The test `tests::fails` failed: assertion `left == right` failed: it is not three left: 2 right: 3. — fix: See `test`.
+[test] crates/utils/ui-files/src/lib.rs:67: The test `tests::never_panics` failed: note: test did not panic as expected at crates/utils/ui-files/src/lib.rs:67:8. — fix: See `test`.
+[test] crates/utils/ui-files/src/lib.rs:71: The test `tests::panics_otherwise` failed: other lines note: panic did not contain expected string. — fix: See `test`.
+[test] one:1: The test `tests::errs` failed: Error: ParseIntError { kind: InvalidDigit }. — fix: See `test`.

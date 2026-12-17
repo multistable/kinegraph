@@ -1,0 +1,44 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: {root}/python
+configfile: pyproject.toml
+testpaths: kinegraph/tests
+plugins: platformdirs-4.14.9, typeguard-4.6.1
+collected 11 items
+
+kinegraph/tests/test_describe.py ......                                  [ 54%]
+kinegraph/tests/test_planted.py FFE.F                                    [100%]
+
+==================================== ERRORS ====================================
+________________________ ERROR at setup of test_fixture ________________________
+kinegraph/tests/test_planted.py:15: in broken
+    raise ValueError("no")
+E   ValueError: no
+=================================== FAILURES ===================================
+_________________________________ test_direct __________________________________
+kinegraph/tests/test_planted.py:21: in test_direct
+    assert {"a": 1} == {"a": 2}
+E   AssertionError: assert {'a': 1} == {'a': 2}
+E
+E     Differing items:
+E     {'a': 1} != {'a': 2}
+E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+kinegraph/tests/fake.py:3: in fake
+________________________________ test_in_helper ________________________________
+kinegraph/tests/test_planted.py:26: in test_in_helper
+    helper(1)
+kinegraph/tests/test_planted.py:9: in helper
+    assert x == 2, "x is not two"
+E   AssertionError: x is not two
+E   assert 1 == 2
+_________________________________ test_many[2] _________________________________
+kinegraph/tests/test_planted.py:37: in test_many
+    assert a == 1
+E   assert 2 == 1
+=========================== short test summary info ============================
+FAILED kinegraph/tests/test_planted.py::test_direct - AssertionError: assert ...
+FAILED kinegraph/tests/test_planted.py::test_in_helper - AssertionError: x is...
+FAILED kinegraph/tests/test_planted.py::test_many[2] - assert 2 == 1
+ERROR kinegraph/tests/test_planted.py::test_fixture - ValueError: no
+===================== 3 failed, 7 passed, 1 error in 1.55s =====================

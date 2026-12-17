@@ -1,0 +1,10 @@
+error: could not compile `kinegraph-ui-files` (lib test) due to 5 previous errors
+error: unused dependency `serde_json`
+  --> crates/utils/ui-files/Cargo.toml:18:1
+   |
+18 | serde_json.workspace = true
+   | ^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `deny` in `[lints]`
+help: consider removing the dependency on `serde_json`
+error: could not finalize `kinegraph-ui-files` (manifest) due to 1 previous error
