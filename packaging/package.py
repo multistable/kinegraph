@@ -18,8 +18,27 @@ Run with `uv run --no-project packaging/package.py <command>`:
   of what it may hold, by its name: a platform's wheel, and its tags against
   PyPI's own rule; every such file is checked so when it is written, and again
   where it is run.
+- `version` prints, as JSON, the workspace's version, PyPI's spelling of it, the
+  project on PyPI and the repository.
 - `runtime python` prints the exact Python that `release.toml` pins to build the
   wheel with.
+- `image-context --archives A --out D` writes into D the image's build
+  context: `image/Containerfile`, and the program of each Linux archive in A
+  as `kinegraph-<architecture>`, its bytes as the archive holds them.
+- `image-pack --layout L --archives A --out D` holds the OCI layout L that
+  `docker buildx` wrote to the image that is stated (one index of
+  `linux/amd64`, running as `65532:65532` from `/kinegraph`, the program of its
+  archive in A, byte for byte) and writes it into D as
+  `kinegraph-<version>-image.oci.tar`, the same bytes on any machine, and its
+  index as `kinegraph-<version>-image-index.json`, whose SHA-256 is the image's
+  digest.
+- `image-pushed --index I` refuses unless what standard input holds, the
+  index a registry gives back for the image pushed, is the index I, byte for
+  byte, and prints its digest.
+- `image-pin base|buildkit|buildx` prints the image's base or BuildKit, by
+  digest, or the version of `buildx` that builds it.
+- `image-name archive|index` prints the name of the image's layout, as one
+  tar, or of its index.
 - `check` runs the producer's own cases.
 
 Every artefact takes the version of the workspace, `version` of
@@ -39,6 +58,7 @@ if sys.version_info < (3, 11):
 
 import argparse
 import importlib.util
+import json
 from pathlib import Path
 
 
@@ -65,6 +85,7 @@ own("producer")
 from producer.archives import archive
 from producer.binaries import meets_tags
 from producer.cases import self_check
+from producer.image import context as image_context, pack as image_pack, pushed as image_pushed
 from producer.release import Release
 from producer.wheels import check_wheels, wheel
 
@@ -78,6 +99,17 @@ def main() -> None:
     platform.add_argument("--out", required=True, type=Path)
     commands.add_parser("check-wheel").add_argument("files", nargs="+", type=Path)
     commands.add_parser("check")
+    commands.add_parser("version")
+    image = commands.add_parser("image-context")
+    image.add_argument("--archives", required=True, type=Path)
+    image.add_argument("--out", required=True, type=Path)
+    packed = commands.add_parser("image-pack")
+    packed.add_argument("--layout", required=True, type=Path)
+    packed.add_argument("--archives", required=True, type=Path)
+    packed.add_argument("--out", required=True, type=Path)
+    commands.add_parser("image-pushed").add_argument("--index", required=True, type=Path)
+    commands.add_parser("image-pin").add_argument("name", choices=["base", "buildkit", "buildx"])
+    commands.add_parser("image-name").add_argument("name", choices=["archive", "index"])
     commands.add_parser("runtime").add_argument("name", choices=["python"])
     args = parser.parse_args()
 
@@ -86,8 +118,27 @@ def main() -> None:
         check_wheels(release, args.files)
     elif args.command == "check":
         self_check(release)
+    elif args.command == "image-context":
+        for written in image_context(release, args.archives, args.out):
+            print(written)
+    elif args.command == "image-pack":
+        for written in image_pack(release, args.layout, args.archives, args.out):
+            print(written)
+    elif args.command == "image-pushed":
+        print(f"the registry holds {image_pushed(args.index, sys.stdin.buffer.read())}, the image that was packed")
+    elif args.command == "image-pin":
+        print(release.image[args.name])
+    elif args.command == "image-name":
+        print(release.image_archive() if args.name == "archive" else release.image_index())
     elif args.command == "runtime":
         print(release.python)
+    elif args.command == "version":
+        print(json.dumps({
+            "version": release.version,
+            "python": release.python_version,
+            "project": release.project,
+            "repository": release.repository,
+        }))
     else:
         found = release.platform(args.target)
         binary = args.binary.read_bytes()

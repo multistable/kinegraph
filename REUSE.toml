@@ -15,14 +15,17 @@ SPDX-FileCopyrightText = "The kinegraph Authors"
 SPDX-License-Identifier = "Apache-2.0"
 
 # The listener is munus's, changed here, and so are the start and the stop of the
-# server that the program runs, the way its tests run one, and what packs the
-# program. The last block that matches a file is the one that counts, so this one
-# names both.
+# server that the program runs, the way its tests run one, what packs the program,
+# the chart that runs it, and the step that installs Helm. The last block that
+# matches a file is the one that counts, so this one names both.
 [[annotations]]
 path = [
+    ".github/actions/helm/action.yml",
+    "charts/kinegraph/**",
     "crates/hosts/kinegraph/src/serve.rs",
     "crates/hosts/kinegraph/tests/kinegraph/running.rs",
     "crates/utils/listen/**",
+    "packaging/image/**",
     "packaging/package.py",
     "packaging/producer/**",
     "packaging/release.toml",
@@ -30,6 +33,7 @@ path = [
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = ["The kinegraph Authors", "The munus Authors"]
+SPDX-License-Identifier = "Apache-2.0"
 
 # The code of conduct is the Contributor Covenant's text, unedited, under its
 # own licence and not the repository's.

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # From https://github.com/multistable/munus at
 # eb1d956e0904efbd6d0225760ed756fecdb49b23, by The munus Authors, without the
-# crates, npm, the Python client and the image.
+# crates, npm and the Python client.
 #
 # The one home of what the program is packed as, and where it builds. The version
 # is not here: every artefact takes `version` of `[workspace.package]` in the root
@@ -14,6 +14,19 @@ pypi-project = "kinegraph-cli"
 # The Python that CI makes the wheel's environment with, exactly, which the
 # pinned `uv` installs.
 python = "3.14.10"
+
+# The container image (`packaging/image/Containerfile`), of the Linux program that
+# CI builds: its base, distroless's static image that runs as `nonroot`, which
+# holds nothing that runs but the program; the BuildKit that builds it, each by its
+# digest, so that a build is the same image on any runner; and the `buildx` that
+# drives it, set up at this version and checked before each build. The base is
+# that of Debian 13: distroless no longer updates the one of Debian 12. BuildKit is
+# pulled from Google's mirror of Docker Hub, by the same digest, since Docker Hub
+# throttles the runners' anonymous pulls.
+[image]
+buildx = "0.39.1"
+base = "gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5"
+buildkit = "mirror.gcr.io/moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c"
 
 # One entry for each platform: the Rust target it is built for, on GitHub's
 # runner `runner`; and `wheel`, the platform tags of its wheel. Linux is built

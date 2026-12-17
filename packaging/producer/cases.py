@@ -16,6 +16,7 @@ from pathlib import Path
 
 from producer.archives import archive, tar_gz, write_zip
 from producer.binaries import meets_tags, stand_in_binary
+from producer.image_cases import image_cases
 from producer.release import LICENCE_FILES, PROGRAM, ROOT, Release, licence_files, python_spelling
 from producer.wheels import pypi_accepts, record_line, wheel, wheel_problems
 
@@ -138,6 +139,7 @@ def self_check(release: Release) -> None:
             packed[:10] == bytes.fromhex("1f8b08000000000000ff") and packed[10:-8] == level6.compress(tar) + level6.flush(),
         )
     )
+    results.extend(image_cases(release))
     results.extend(loading())
     for what, passed in results:
         print(("pass: " if passed else "FAIL: ") + what)

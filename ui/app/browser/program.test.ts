@@ -4,6 +4,8 @@
 // `KINEGRAPH` is the path of a program that was built with the bundle. Run from the repository's root:
 //
 //     KINEGRAPH="$PWD/target/debug/kinegraph" pnpm --dir ui --recursive run test:program
+//
+// The test starts a server of that program. Where `KINEGRAPH_URL` is set, it starts none and loads the page from that address, such as a server in a cluster.
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
@@ -16,17 +18,19 @@ if (program === undefined) {
   throw new Error("give the path of the built program in the variable KINEGRAPH");
 }
 
-let server: ChildProcess;
-let url: string;
+let server: ChildProcess | undefined;
+let url = process.env["KINEGRAPH_URL"] ?? "";
 let browser: Browser;
 
 beforeAll(async () => {
-  const started = spawn(program, ["serve", "--listen", "127.0.0.1:0"], {
-    stdio: ["ignore", "pipe", "inherit"],
-  });
-  server = started;
-  const [line] = await once(createInterface(started.stdout), "line");
-  url = JSON.parse(line).url;
+  if (url === "") {
+    const started = spawn(program, ["serve", "--listen", "127.0.0.1:0"], {
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    server = started;
+    const [line] = await once(createInterface(started.stdout), "line");
+    url = JSON.parse(line).url;
+  }
   browser = await chromium.launch({ channel: "chrome" });
 }, 30_000);
 
@@ -43,13 +47,14 @@ async function shown(page: Page, term: string, within = ""): Promise<string[]> {
 /**
  * The page shows all that the program says of itself.
  *
- * Scenario: Chrome opens the address that the running program gives; the command `describe` of the same program is run beside it.
+ * Scenario: Chrome opens the address of the running server; the command `describe` of the program is run beside it.
  *
  * Expected behavior:
- * - the name, the version and the contexts that the page shows, put together again, equal the answer of the command.
+ * - the page names three things: the name, the version and the contexts;
+ * - what it shows of them, put together again as one line of JSON, equals what the command prints, byte for byte.
  */
 test("the page shows what the program's command prints", async () => {
-  const described = JSON.parse(execFileSync(program, ["describe"], { encoding: "utf8" }));
+  const described = execFileSync(program, ["describe"], { encoding: "utf8" });
   const page = await browser.newPage();
 
   await page.goto(url);
@@ -58,7 +63,8 @@ test("the page shows what the program's command prints", async () => {
   const [name] = await shown(page, "Name");
   const [version] = await shown(page, "Version");
   const contexts = await shown(page, "Contexts", "li");
-  expect({ name, version, contexts }).toEqual(described);
+  expect(await page.locator("dt").allInnerTexts()).toEqual(["Name", "Version", "Contexts"]);
+  expect(`${JSON.stringify({ name, version, contexts })}\n`).toBe(described);
 });
 
 /**

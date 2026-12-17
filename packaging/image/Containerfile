@@ -1,0 +1,24 @@
+# check=skip=InvalidDefaultArgInFrom
+# SPDX-License-Identifier: Apache-2.0
+# From https://github.com/multistable/munus at
+# eb1d956e0904efbd6d0225760ed756fecdb49b23, by The munus Authors.
+#
+# The image of the program `kinegraph`: the static program of each Linux archive
+# that is built, on distroless's static base, running as its `nonroot` user. The
+# job `cluster` of `.github/workflows/ci.yml` builds it with `docker buildx`, from
+# the context `packaging/package.py image-context` writes, the base and BuildKit
+# pinned in `packaging/release.toml`; no step runs in it, so each platform is
+# built without emulation.
+ARG BASE
+FROM ${BASE}
+ARG TARGETARCH
+ARG SOURCE
+ARG VERSION
+ARG REVISION
+LABEL org.opencontainers.image.source="${SOURCE}" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}" \
+      org.opencontainers.image.licenses="Apache-2.0"
+COPY --chmod=0555 kinegraph-${TARGETARCH} /kinegraph
+USER 65532:65532
+ENTRYPOINT ["/kinegraph"]

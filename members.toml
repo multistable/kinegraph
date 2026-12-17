@@ -19,6 +19,10 @@
 # CI runs every member's, whatever changed. Later it will choose them by
 # `publishes` and `reads`.
 
+[member.charts]
+holds = "The Helm chart that runs the program on Kubernetes."
+checks = ["charts/kinegraph/ci/check.sh"]
+
 [member.crates]
 holds = "The Rust workspace: the program, and the published language."
 publishes = ["contracts", "crates/hosts/kinegraph"]
@@ -32,7 +36,7 @@ checks = [
 ]
 
 [member.packaging]
-holds = "What packs the built program for each place that it is installed from: today a wheel, and the placeholders that hold the packages' names."
+holds = "What packs the built program for each place that it is installed from: today a wheel and a container image, and the placeholders that hold the packages' names."
 reads = ["crates"]
 checks = ["uv run --no-project packaging/package.py check"]
 

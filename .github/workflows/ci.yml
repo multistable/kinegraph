@@ -2,8 +2,9 @@
 # Runs the checks that `members.toml` lists, a job for each member, for every pull
 # request, whatever its base, and for every push to `main`. Beside them it builds
 # the web page once, gives it to the job that builds the program, loads it from that
-# program in a browser, and packs the same program as a wheel. It reads the
-# repository and no secret, and publishes nothing.
+# program in a browser, packs the same program as a wheel and as an image, and runs
+# the image in a cluster of the job's own. It reads the repository and no secret, and
+# publishes nothing.
 name: ci
 
 on:
@@ -70,6 +71,9 @@ jobs:
         with:
           version-file: python/pyproject.toml
           enable-cache: false
+      - name: Install Helm
+        if: matrix.member == 'charts'
+        uses: $/.github/actions/helm
       - name: Install the Node that typescript/kinegraph/.node-version names
         if: matrix.member == 'typescript'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -208,6 +212,15 @@ jobs:
             "$by_pip/bin/kinegraph" describe > "$by_pip/said"
             cmp "$RUNNER_TEMP/program" "$by_pip/said"
           done
+      - name: Keep the archive and the wheel for the job that runs them
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: platform-${{ env.TARGET }}
+          path: |
+            ${{ runner.temp }}/out/*.tar.gz
+            ${{ runner.temp }}/out/*.whl
+          if-no-files-found: error
+          retention-days: 1
       - name: Install the Node that ui/.node-version names
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -221,3 +234,138 @@ jobs:
         run: |
           pnpm --dir ui install --frozen-lockfile
           KINEGRAPH="$PROGRAM" pnpm --dir ui --recursive run test:program
+
+  # What the program says of itself, from each place that a person meets it: the
+  # program, the command that the wheel installs, the pod that the chart starts, and
+  # the page that this pod serves. The job fails unless the four are the same bytes.
+  cluster:
+    name: cluster
+    needs: program
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      # Each image comes from Google's mirror of Docker Hub, which throttles the
+      # runners' anonymous pulls. The node is the one that the runner's kind, 0.33.0,
+      # was released with.
+      NODE: mirror.gcr.io/kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+      REGISTRY: mirror.gcr.io/library/registry:3.1.4@sha256:41d26afe8fcc6a4207477775043700b6a3af939268b9d5b44b8af9bd6aeef2c0
+      # The registry's address, for the runner and for the node alike.
+      IMAGE: localhost:5001/kinegraph
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Take the archive and the wheel
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: platform-x86_64-unknown-linux-musl
+          path: platform
+      - id: pins
+        name: Write the image's context from the archive, and read the pins of buildx and BuildKit
+        run: |
+          python3 -I packaging/package.py image-context --archives platform --out context
+          echo "buildx=$(python3 -I packaging/package.py image-pin buildx)" >> "$GITHUB_OUTPUT"
+          echo "buildkit=$(python3 -I packaging/package.py image-pin buildkit)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          version: v${{ steps.pins.outputs.buildx }}
+          driver: docker-container
+          driver-opts: image=${{ steps.pins.outputs.buildkit }}
+          cache-binary: false
+      - name: Build the image twice, refused unless both builds are the same bytes, each holding the archive's program
+        env:
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
+          REVISION: ${{ github.sha }}
+        run: |
+          docker buildx version | grep -F " v$(python3 -I packaging/package.py image-pin buildx) "
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          base=$(python3 -I packaging/package.py image-pin base)
+          version=$(python3 -I packaging/package.py version | jq -r .version)
+          for n in 1 2; do
+            # The build argument has BuildKit write an index for one platform too.
+            docker buildx build --platform linux/amd64 --build-arg BUILDKIT_MULTI_PLATFORM=1 --provenance=false --sbom=false --build-arg BASE="$base" --build-arg SOURCE="$SOURCE" --build-arg VERSION="$version" --build-arg REVISION="$REVISION" --file context/Containerfile --output "type=oci,tar=false,dest=layout-$n,rewrite-timestamp=true" context
+            python3 -I packaging/package.py image-pack --layout "layout-$n" --archives platform --out "image-$n"
+          done
+          diff -r image-1 image-2
+          sha256sum image-1/*
+      - name: Start a cluster, and a registry that its node reaches by the runner's name for it
+        run: |
+          echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
+          export KUBECONFIG="$RUNNER_TEMP/kubeconfig"
+          kind version
+          kind create cluster --name kinegraph --image "$NODE" --wait 90s
+          docker run --detach --name registry --network kind --publish 127.0.0.1:5001:5000 "$REGISTRY"
+          hosts=/etc/containerd/certs.d/localhost:5001
+          docker exec kinegraph-control-plane mkdir -p "$hosts"
+          echo '[host."http://registry:5000"]' | docker exec --interactive kinegraph-control-plane cp /dev/stdin "$hosts/hosts.toml"
+      - name: Push the image, byte for byte, and refuse unless the registry holds its index
+        run: |
+          index="image-1/$(python3 -I packaging/package.py image-name index)"
+          archive="image-1/$(python3 -I packaging/package.py image-name archive)"
+          skopeo copy --all --preserve-digests --dest-tls-verify=false "oci-archive:$archive" "docker://$IMAGE:built"
+          skopeo inspect --raw --tls-verify=false "docker://$IMAGE:built" | python3 -I packaging/package.py image-pushed --index "$index"
+          echo "DIGEST=sha256:$(sha256sum "$index" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+      - name: Install Helm
+        uses: $/.github/actions/helm
+      - name: Install the chart, where Kubernetes refuses a pod that is not restricted
+        run: |
+          kubectl create namespace kinegraph
+          kubectl label namespace kinegraph pod-security.kubernetes.io/enforce=restricted
+          helm install kinegraph charts/kinegraph --namespace kinegraph --set "image.repository=$IMAGE" --set "image.digest=$DIGEST" --wait --timeout 90s
+      # The `restricted` profile asks neither for a root that is read-only, nor for an
+      # image by its digest, nor what the probes ask.
+      - name: Hold the running pod to what Kubernetes does not ask of it
+        run: |
+          kubectl get pods --namespace kinegraph --output json | tee "$RUNNER_TEMP/pods" | jq '.items[] | {spec, status}'
+          jq --exit-status --arg image "$IMAGE@$DIGEST" '
+            (.items | length) == 1 and (.items[0] | (
+              .spec.automountServiceAccountToken == false
+              and ([.spec.volumes[]?] == [])
+              and .spec.containers[0].image == $image
+              and .spec.containers[0].securityContext.readOnlyRootFilesystem
+              and .spec.containers[0].livenessProbe.httpGet.path == "/livez"
+              and .spec.containers[0].readinessProbe.httpGet.path == "/readyz"
+              and (.status.containerStatuses[0].imageID | endswith($image | split("@")[1]))
+              and .status.containerStatuses[0].restartCount == 0))' "$RUNNER_TEMP/pods"
+      # The wheel's command is asked by its full path, so that no other is. The pod is
+      # asked at its Service's own address, which the runner reaches through the node.
+      - name: Ask the program, the installed wheel and the pod what the program is
+        run: |
+          mkdir answers
+          tar -xzf platform/*.tar.gz --strip-components 1 --directory answers --wildcards '*/kinegraph'
+          python3 -m venv "$RUNNER_TEMP/installed"
+          "$RUNNER_TEMP/installed/bin/python" -m pip install --no-index platform/*.whl
+          cmp answers/kinegraph "$RUNNER_TEMP/installed/bin/kinegraph"
+          node=$(docker inspect --format '{{.NetworkSettings.Networks.kind.IPAddress}}' kinegraph-control-plane)
+          address=$(kubectl get service kinegraph --namespace kinegraph --output jsonpath='{.spec.clusterIP}')
+          sudo ip route add "$address/32" via "$node"
+          echo "KINEGRAPH=$PWD/answers/kinegraph" >> "$GITHUB_ENV"
+          echo "KINEGRAPH_URL=http://$address:5463" >> "$GITHUB_ENV"
+          answers/kinegraph describe > answers/program
+          "$RUNNER_TEMP/installed/bin/kinegraph" describe > answers/wheel
+          curl --fail --silent --show-error --max-time 20 "http://$address:5463/v1/describe" > answers/pod
+          jq --exit-status '.name == "kinegraph"' answers/program
+          sha256sum answers/program answers/wheel answers/pod
+          cmp answers/program answers/wheel
+          cmp answers/program answers/pod
+      - name: Install the Node that ui/.node-version names
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ui/.node-version
+          package-manager-cache: false
+      - name: Install the pnpm that ui/package.json names
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: ui/package.json
+      - name: Load the page from the pod, in the runner's Chrome, and compare what it shows with what the program says
+        run: |
+          pnpm --dir ui install --frozen-lockfile
+          pnpm --dir ui --recursive run test:program
+      - name: Say what the cluster saw
+        if: failure()
+        run: |
+          kubectl describe pods --namespace kinegraph
+          kubectl get events --namespace kinegraph
+          kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --tail 50
