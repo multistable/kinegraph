@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# A tag at the end of the repository.
+# Helm says: at '/image/repository': 'registry.example/kinegraph:1.0.0' does not match pattern
+image:
+  repository: registry.example/kinegraph:1.0.0

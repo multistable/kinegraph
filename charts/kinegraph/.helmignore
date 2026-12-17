@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: Apache-2.0
+# What no install reads: the chart's own test values and its check.
+ci/

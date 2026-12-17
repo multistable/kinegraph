@@ -17,10 +17,15 @@
 # `checks` are the commands that a change to the member owes. CI runs them from
 # this file, in this order, from the repository's root, and so does a person.
 # CI runs every member's, whatever changed. Later it will choose them by
-# `publishes` and `reads`. Building the page, loading it in a browser, and packing
-# and installing the wheel cross members, so they stand in the jobs `bundle` and
-# `program` of `.github/workflows/ci.yml` and not here: whatever chooses the jobs
-# must count them as owed by `ui`, by `crates` and by `packaging`.
+# `publishes` and `reads`. Building the page, loading it in a browser, packing the
+# program, and running it in a cluster cross members, so they stand in the jobs
+# `bundle`, `program` and `cluster` of `.github/workflows/ci.yml` and not here:
+# whatever chooses the jobs must count them as owed by `ui`, by `crates` and by
+# `packaging`, and `cluster`, which needs the two others, by `charts` too.
+
+[member.charts]
+holds = "The Helm chart that runs the program on Kubernetes."
+checks = ["charts/kinegraph/ci/check.sh"]
 
 [member.crates]
 holds = "The Rust workspace: the program, and the published language."
@@ -40,9 +45,9 @@ checks = [
 ]
 
 # It also reads two files at the top, which are no member's: `LICENSE` and `NOTICE`,
-# which each package holds.
+# which the archive and the wheel hold.
 [member.packaging]
-holds = "What packs the built program for each place that it is installed from: today a wheel, and the placeholders that hold the packages' names."
+holds = "What packs the built program for each place that it is installed from: today a wheel and a container image, and the placeholders that hold the packages' names."
 reads = ["crates"]
 checks = ["uv run --no-project packaging/package.py check"]
 

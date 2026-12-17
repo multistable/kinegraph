@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "kinegraph.fullname" . }}
+  labels:
+    {{- include "kinegraph.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "kinegraph.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kinegraph.selector" . | nindent 8 }}
+    spec:
+      # The program calls no Kubernetes API, so no token is mounted.
+      automountServiceAccountToken: false
+      # Kubernetes would otherwise give the pod a variable for each Service of its
+      # namespace, `KINEGRAPH_PORT` among them.
+      enableServiceLinks: false
+      # With the container's own below, the `restricted` profile's, as the image's
+      # user 65532.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      # A stop takes 15 seconds at most: the server serves on for 5 with `/readyz`
+      # failing, and then lets each call in flight end within 10. Kubernetes gives
+      # 30 unless told otherwise, so neither a grace nor a `preStop` hook is set.
+      containers:
+        - name: kinegraph
+          image: {{ printf "%s@%s" .Values.image.repository .Values.image.digest }}
+          args:
+            - serve
+            - --listen
+            - 0.0.0.0:5463
+          ports:
+            - name: http
+              containerPort: 5463
+              protocol: TCP
+          # A probe waits longer than the 20 seconds for which a caller can hold a
+          # connection: `README.md` says why.
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 25
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 25
+            failureThreshold: 2
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# The chart's code is munus's, cut to what the program has today: see `README.md`.
+apiVersion: v2
+name: kinegraph
+description: One kinegraph server, from an image pinned by its digest. It is not ready for use.
+type: application
+# The program's version has one home, `version` of `[workspace.package]` in the
+# root `Cargo.toml`: a chart that is packaged for a release takes it there. From the
+# tree, the chart is 0.0.0, and it names no version of the program.
+version: 0.0.0
+home: https://github.com/multistable/kinegraph

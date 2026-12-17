@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "kinegraph.fullname" . }}
+  labels:
+    {{- include "kinegraph.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "kinegraph.selector" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 5463
+      targetPort: http
+      protocol: TCP

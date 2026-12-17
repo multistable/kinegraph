@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+# A kinegraph server. `values.schema.json` refuses an unknown key. The chart names
+# no cluster and no registry: a deployment's values do. `README.md` says who sets
+# each value, and what has no value yet.
+
+# The image, by its digest alone: `<registry>/<path>` and `sha256:<digest>`. No tag
+# is taken, since a tag can be pushed over.
+image:
+  repository: ""
+  digest: ""
+
+# The pod's resources, and the nodes it may run on.
+resources: {}
+nodeSelector: {}
+tolerations: []

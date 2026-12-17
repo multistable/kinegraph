@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # From https://github.com/multistable/munus at
 # eb1d956e0904efbd6d0225760ed756fecdb49b23, by The munus Authors, without what
-# only a release reads: the crates, npm, the Python client, the image, the bills
-# of materials, the notices and the attestations.
+# only a release reads: the crates, npm, the Python client, the bills of
+# materials, the notices and the attestations.
 """What `release.toml` and the workspace state, read once: the release's paths, names and versions, and the project that hatchling builds a platform's wheel from."""
 
 import json
@@ -58,6 +58,9 @@ class Release:
         self.project: str = release["pypi-project"]
         self.platforms: list[dict] = release["platform"]
         self.python: str = release["python"]
+        # The image's base and the BuildKit that builds it, each by its
+        # digest.
+        self.image: dict = release["image"]
         self.version: str = workspace["workspace"]["package"]["version"]
         self.python_version: str = python_spelling(self.version)
         self.licence: str = workspace["workspace"]["package"]["license"]
@@ -71,6 +74,14 @@ class Release:
     def wheel_name(self, platform: dict) -> str:
         name = self.project.replace("-", "_")
         return f"{name}-{self.python_version}-py3-none-{'.'.join(platform['wheel'])}.whl"
+
+    def image_archive(self) -> str:
+        """The image's OCI layout, as one tar."""
+        return f"{PROGRAM}-{self.version}-image.oci.tar"
+
+    def image_index(self) -> str:
+        """The image's index, whose SHA-256 is the image's digest."""
+        return f"{PROGRAM}-{self.version}-image-index.json"
 
     def platform(self, target: str) -> dict:
         for platform in self.platforms:
