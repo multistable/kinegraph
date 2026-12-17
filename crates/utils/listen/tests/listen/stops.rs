@@ -9,15 +9,19 @@ use crate::scripted::{Listening, QUICK, bytes, read};
 
 /// A stop at once drops what the listener holds, a call in the middle among it, and its run returns.
 ///
-/// Scenario: a listener that holds one call, stopped now.
+/// Scenario: a listener whose bound on a drain's time is a minute, which holds one call that is never let go, stopped now.
 ///
 /// Expected behavior:
-/// - its run returns;
+/// - its run returns, long before that minute;
 /// - the held call's connection is closed with no answer;
 /// - a connection to its address is then refused.
 #[test]
 fn a_stop_now_drops_what_it_holds() {
-    let mut listening = Listening::start(QUICK);
+    let bounds = Bounds {
+        drain_time: Duration::from_secs(60),
+        ..QUICK
+    };
+    let mut listening = Listening::start(bounds);
     let mut held = listening.opened(&bytes("/held", b""));
     listening.holds();
 

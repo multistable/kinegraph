@@ -27,7 +27,7 @@ fn a_call_s_body_is_read_off_and_its_answer_comes_whole() {
 
 /// A body past its bound is not waited for: its call is answered at once.
 ///
-/// Scenario: a listener whose bound on a body is 1 KiB, called twice. One head declares 1,025 bytes, and none of them comes. The other declares no length, and a chunk of 1,025 bytes comes, with no end after it.
+/// Scenario: a listener whose bound on a body is 1 KiB, called twice. One head declares 1,025 bytes, and none of them comes. The other declares no length, and two chunks of 600 bytes come, with no end after them.
 ///
 /// Expected behavior:
 /// - each is answered, where a body within its bound that does not come whole is cut off with no answer.
@@ -36,10 +36,12 @@ fn a_body_past_its_bound_is_not_waited_for() {
     let listening = Listening::start(QUICK);
     let mut declared =
         listening.opened(b"POST /phase HTTP/1.1\r\nhost: here\r\ncontent-length: 1025\r\n\r\n");
-    let chunk = "a".repeat(1_025);
+    let chunk = format!("258\r\n{}\r\n", "a".repeat(0x258));
     let mut chunked = listening.opened(
-        format!("POST /phase HTTP/1.1\r\nhost: here\r\ntransfer-encoding: chunked\r\n\r\n401\r\n{chunk}\r\n")
-            .as_bytes(),
+        format!(
+            "POST /phase HTTP/1.1\r\nhost: here\r\ntransfer-encoding: chunked\r\n\r\n{chunk}{chunk}"
+        )
+        .as_bytes(),
     );
 
     assert_eq!(read(&mut declared), "200 Serving");

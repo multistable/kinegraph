@@ -14,7 +14,7 @@ use kinegraph_listen::{Answers, Bounds, Cut, Phases, Stop, read_off, run};
 use tokio::runtime::Runtime;
 use tokio::sync::{Notify, oneshot};
 
-/// How long a test waits for a whole answer, for a run to return or for an address to refuse, before it fails.
+/// How long a test waits for a whole answer, for a call to be held, for a run to return or for an address to refuse, before it fails.
 const PATIENCE: Duration = Duration::from_secs(5);
 
 /// How long a test waits before it asks an address again whether it refuses.
@@ -143,8 +143,13 @@ impl Listening {
     }
 
     /// Returns once a call is held.
+    ///
+    /// # Panics
+    ///
+    /// Where none is held in time.
     pub(crate) fn holds(&self) {
-        waited(self.held.notified());
+        waited(async { tokio::time::timeout(PATIENCE, self.held.notified()).await })
+            .expect("a call is held in time");
     }
 
     /// Lets the call that it holds go.
