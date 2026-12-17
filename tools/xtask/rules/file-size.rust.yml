@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Every line counts, but for the blank ones at the end. Oxlint's `max-lines` holds it in TypeScript.
+# Every line counts, but for the blank ones at either end. Oxlint's `max-lines` holds it in TypeScript.
 id: file-size.rust
 language: rust
 severity: error

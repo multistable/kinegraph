@@ -77,16 +77,18 @@ run = "ast-grep scan --format github crates tools/xtask/src tools/xtask/tests"
 report = "github"
 fix = "Change the code as `tools/xtask/rules/` says, which holds a file of `{code}` for each language."
 
-# A folder holds 15 files of code, in each member. Git reads the folders, and ignores what it ignores.
+# A folder holds 15 files of code, in each member that holds code. Git reads the folders, and
+# ignores what it ignores.
 [member.crates.check.folder-size]
 run = "xtask folders 15 crates tools/xtask/src tools/xtask/tests"
 report = "cases"
 fix = "Part the folder into folders, each for one thing."
 
-# The lints are set once, in the root `Cargo.toml`. The placeholders of `packaging/names/` are no
-# crate of the workspace, and are not read.
+# The lints are set once, in the root `Cargo.toml`, and a crate takes them wherever it lies. The
+# placeholders of `packaging/names/` are no crate of the workspace, and are not read. Whatever
+# chooses the checks must count this one as owed by every `Cargo.toml`.
 [member.crates.check.crate-lints]
-run = "xtask lints crates tools :!tools/xtask/planted"
+run = "xtask lints . :!packaging/names :!tools/xtask/planted"
 report = "cases"
 fix = "Add `[lints]` with `workspace = true` to the manifest."
 

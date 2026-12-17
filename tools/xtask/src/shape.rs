@@ -12,10 +12,24 @@ use crate::UNJUDGED;
 /// What the name of a file of code ends with.
 const CODE: [&str; 4] = ["py", "rs", "ts", "tsx"];
 
-/// Prints each fault among the files of `folders`, which are read from the folder that this runs in, and returns the exit: 1 for any, and 2 where git cannot list the files. With `most`, a fault is a folder that holds more files of code. With none, it is a crate whose manifest does not take the workspace's lints.
-pub(crate) fn run(most: Option<usize>, folders: &[String], out: &mut impl Write) -> io::Result<u8> {
-    // The words are git's, so `:!<folder>` leaves a folder out. What git ignores is no file of the repository's.
-    let list = "ls-files -z --cached --others --exclude-standard --".split(' ');
+/// Prints each folder among `folders` that holds more than `most` files of code, and returns the exit: 1 for any, and 2 where git cannot list the files.
+pub(crate) fn folders(most: usize, folders: &[String], out: &mut impl Write) -> io::Result<u8> {
+    faults(folders, out, |files| crowded(files, most))
+}
+
+/// Prints each crate among `folders` whose manifest does not take the workspace's lints, and returns the same exits.
+pub(crate) fn lints(folders: &[String], out: &mut impl Write) -> io::Result<u8> {
+    faults(folders, out, |files| files.filter_map(loose).collect())
+}
+
+/// Prints the faults that `found` names among the files of `folders`, which are read from the folder that this runs in, and returns the exit.
+fn faults(
+    folders: &[String],
+    out: &mut impl Write,
+    found: impl FnOnce(&mut dyn Iterator<Item = &Path>) -> Vec<String>,
+) -> io::Result<u8> {
+    // The words are git's, so `:!<folder>` leaves a folder out, and a folder that holds no file is refused. What git ignores is no file of the repository's.
+    let list = "ls-files -z --cached --others --exclude-standard --error-unmatch --".split(' ');
     let mut git = Command::new("git");
     let git = git.args(list).args(folders).stderr(Stdio::inherit());
     let git = git.output()?;
@@ -24,10 +38,8 @@ pub(crate) fn run(most: Option<usize>, folders: &[String], out: &mut impl Write)
     }
     let listed = String::from_utf8_lossy(&git.stdout);
     let files = listed.split('\0').map(Path::new);
-    let faults = match most {
-        Some(most) => crowded(files, most),
-        None => files.filter_map(loose).collect(),
-    };
+    // Git still lists a file that is deleted and not committed.
+    let faults = found(&mut files.filter(|file| file.exists()));
     for fault in &faults {
         writeln!(out, "[ERROR] {fault}")?;
     }
@@ -35,7 +47,7 @@ pub(crate) fn run(most: Option<usize>, folders: &[String], out: &mut impl Write)
 }
 
 /// Returns each folder that holds more than `most` of `files` that are code.
-fn crowded<'a>(files: impl Iterator<Item = &'a Path>, most: usize) -> Vec<String> {
+fn crowded(files: &mut dyn Iterator<Item = &Path>, most: usize) -> Vec<String> {
     let mut held: BTreeMap<&Path, usize> = BTreeMap::new();
     for file in files {
         let ends = file.extension().and_then(OsStr::to_str);
@@ -60,6 +72,10 @@ fn loose(file: &Path) -> Option<String> {
     let manifest: toml::Table = manifest.parse().ok()?;
     let taken = manifest.get("lints").and_then(|all| all.get("workspace"));
     let loose = manifest.contains_key("package") && taken != Some(&toml::Value::Boolean(true));
-    let fault = format!("{}: the crate takes no lints", file.display());
-    loose.then_some(fault)
+    loose.then(|| {
+        format!(
+            "{}: the crate does not take the workspace's lints",
+            file.display()
+        )
+    })
 }

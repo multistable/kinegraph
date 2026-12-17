@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Clippy refuses the arm that takes the other cases. A case is told from a struct by its path,
 # `<Set>::<Case>`, so a case that a `use` names alone is not seen, and a struct may leave fields out.
+# Nothing inside a macro is seen, such as `matches!`. A case of another crate that is
+# `#[non_exhaustive]` cannot be matched without `..`: this rule changes with the first one.
 id: closed-set.rust
 language: rust
 severity: error

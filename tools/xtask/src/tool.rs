@@ -28,18 +28,18 @@ pub(crate) fn log(name: &str) -> String {
     format!("{LOGS}/{}.log", name.replace('/', "-"))
 }
 
-/// Runs `command` from `root`, with the programs of `path`, no colour, no line broken for its length and no input, and keeps all that it prints in the log of `name`. The program `xtask` is this tool, as it runs now.
+/// Runs `command` from `root`, with the programs of `path`, no colour, no line broken for its length and no input, and keeps all that it prints in the log of `name`. The program `xtask` is `own`, the file that this tool was started from.
 ///
 /// Returns nothing where the tool is content, which its exit alone says, and the failure of one that could not start.
 pub(crate) fn run(
-    (root, path): (&Path, &OsStr),
+    (root, path, own): (&Path, &OsStr, &Path),
     name: &str,
     command: &str,
 ) -> Result<Option<Printed>, Failure> {
     let mut words = command.split_whitespace();
     let program = words.next().unwrap_or_default();
-    let own = std::env::current_exe().ok().filter(|_| program == "xtask");
-    let output = Command::new(own.as_deref().unwrap_or(Path::new(program)))
+    let own = (program == "xtask").then_some(own);
+    let output = Command::new(own.unwrap_or(Path::new(program)))
         .args(words)
         .current_dir(root)
         .env("PATH", path)

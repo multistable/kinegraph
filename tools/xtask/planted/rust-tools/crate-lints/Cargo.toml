@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
+# A planted fault, which is the file: a crate that takes no lints. No workspace lists it.
+[package]
+name = "planted"

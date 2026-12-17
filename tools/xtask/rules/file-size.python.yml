@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Every line counts, but for the blank ones at the end.
+# Every line counts, but for the blank ones at either end.
 id: file-size.python
 language: python
 severity: error

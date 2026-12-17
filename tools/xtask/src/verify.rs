@@ -50,8 +50,10 @@ pub(crate) fn run(asked: &Verify, out: &mut impl Write, err: &mut impl Write) ->
         Ok(path) => path,
         Err(failure) => return writeln!(err, "{}", failure.print(asked.form)).map(|()| UNJUDGED),
     };
+    // Read before any command runs. Rust's tests build the tool again, and Linux no longer says where a running program came from once another file stands in its place.
+    let own = std::env::current_exe().unwrap_or_else(|_| "xtask".into());
     let (ended, took) = timed(|| {
-        let run = |(name, of): &(String, Member)| commands((&root, &path), name, of, asked);
+        let run = |(name, of): &(String, Member)| commands((&root, &path, &own), name, of, asked);
         tool::at_once(&members, run)
             .into_iter()
             .flatten()
@@ -114,7 +116,12 @@ fn owed<'a>(of: &'a Member, asked: &Verify) -> impl Iterator<Item = &'a (String,
 }
 
 /// Runs the commands of one member, and returns what each came to. Where its packages cannot be made ready, no check of it runs.
-fn commands(place: (&Path, &OsStr), member: &str, of: &Member, asked: &Verify) -> Vec<Ended> {
+fn commands(
+    place: (&Path, &OsStr, &Path),
+    member: &str,
+    of: &Member,
+    asked: &Verify,
+) -> Vec<Ended> {
     let prepare = of.prepare.iter().map(|run| ("prepare", run, None));
     let checks = owed(of, asked).map(|(name, check)| (name.as_str(), &check.run, Some(check)));
     let mut all = Vec::new();
