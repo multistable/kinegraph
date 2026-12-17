@@ -16,11 +16,13 @@ SPDX-License-Identifier = "Apache-2.0"
 
 # The listener is munus's, changed here, and so are the start and the stop of the
 # server that the program runs, the way its tests run one, what packs the program,
-# the chart that runs it, and the step that installs Helm. The last block that
-# matches a file is the one that counts, so this one names both.
+# the chart that runs it, and the steps of CI that pack the program, push its image
+# and install Helm. The last block that matches a file is the one that counts, so
+# this one names both.
 [[annotations]]
 path = [
     ".github/actions/helm/action.yml",
+    ".github/workflows/ci.yml",
     "charts/kinegraph/**",
     "crates/hosts/kinegraph/src/serve.rs",
     "crates/hosts/kinegraph/tests/kinegraph/running.rs",

@@ -30,23 +30,24 @@ The chart is [munus](https://github.com/multistable/munus)'s at `eb1d956e0904efb
 
 ## The probes
 
-The server holds 128 connections at once, and a health check takes one like any other call. A connection that asks nothing is closed after 10 seconds. So 128 idle callers, who connect and say nothing, keep a health check waiting for up to 10 seconds.
+The server holds 128 connections at once, and a health check takes one like any other call. A caller has 10 seconds to send the head of a call, and 10 more to send its body. So 128 callers who begin a call and never finish it can keep a health check waiting for up to 20 seconds.
 
 | Probe | Asks | Every | Waits | Acts after |
 |---|---|---|---|---|
-| Liveness | `/livez` | 20 s | 15 s | 3 failures: the pod is started again |
-| Readiness | `/readyz` | 5 s | 15 s | 2 failures: the Service sends it no call |
+| Liveness | `/livez` | 30 s | 25 s | 3 failures: the pod is started again |
+| Readiness | `/readyz` | 5 s | 25 s | 2 failures: the Service sends it no call |
 
-Each waits 15 seconds, so that 128 idle callers fail no probe. Measured for two minutes in the test cluster, with the 128 connections opened again as soon as they were closed:
+Each waits 25 seconds, so that 128 such callers fail no probe. Measured in the test cluster for two to four minutes, with each connection opened again as soon as it was closed:
 
-| Probes | The slowest health check | The pod |
-|---|---|---|
-| As above | 9.5 s | stayed ready, and was never restarted |
-| Waiting 2 s, liveness every 10 s | 19 s | was restarted three times |
+| The callers | The slowest health check |
+|---|---|
+| 128 that send nothing | 9.0 s |
+| 128 that send a head after 9 seconds, and no body | 18.1 s |
+| 256 that do the same | 29.0 s |
 
-More idle callers than that wait for their turn, and a health check waits behind them. With 256 one took 19.5 seconds, longer than a probe waits, so enough of them can still have the pod restarted. Callers whom you do not trust need a proxy in front of the server.
+The pod stayed ready each time, and was never restarted. But the last is longer than a probe waits, so more than 128 callers can have the pod restarted. Nor does the server bound how long a caller takes to read its answer. Callers whom you do not trust need a proxy in front of the server.
 
-A server that answers nothing at all is restarted after about a minute.
+A server that answers nothing at all is sent no more calls after a minute at most. It is restarted after two and a half minutes at most: its third failure comes within 115 seconds, and Kubernetes then gives it 30 to stop. Measured once, the two took 53 seconds and 140.
 
 ## The pod's security
 
@@ -54,4 +55,6 @@ The pod meets Kubernetes' `restricted` profile: it runs as the user 65532, drops
 
 ## How it is checked
 
-`ci/check.sh` needs Helm and no cluster. It renders the chart with `ci/default-values.yaml`, and holds that each file of `ci/refused/` is refused for its own fault. In CI, the job `cluster` installs the chart in a cluster whose namespace refuses a pod that is not restricted, and holds the running pod to the rest of this page.
+`ci/check.sh` needs Helm and no cluster. It renders the chart with every value set and with the image alone, and holds that each value is in what is rendered, that the Service is a `ClusterIP`, and that each file of `ci/refused/` is refused for its own fault.
+
+In CI, the job `cluster` installs the chart in a cluster whose namespace refuses a pod that is not restricted. `ci/pod.jq` then holds the running pod to this page: its one container and its image, its port, its probes, how long a stop may take, its user and its security.

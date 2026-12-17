@@ -45,7 +45,7 @@ checks = [
 ]
 
 # It also reads two files at the top, which are no member's: `LICENSE` and `NOTICE`,
-# which each package holds.
+# which the archive and the wheel hold.
 [member.packaging]
 holds = "What packs the built program for each place that it is installed from: today a wheel and a container image, and the placeholders that hold the packages' names."
 reads = ["crates"]

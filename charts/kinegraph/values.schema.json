@@ -14,7 +14,7 @@
         "repository": {
           "description": "The image's registry and path, with no tag and no digest, as `registry.example/kinegraph`.",
           "type": "string",
-          "pattern": "^[A-Za-z0-9.-]+(:[0-9]+)?(/[a-z0-9]+([._-][a-z0-9]+)*)+$"
+          "pattern": "^[A-Za-z0-9.-]+(:[0-9]+)?(/[a-z0-9]+((\\.|_|__|-+)[a-z0-9]+)*)+$"
         },
         "digest": {
           "description": "The digest of the image's index, `sha256:<64 hex>`.",
@@ -25,6 +25,10 @@
     },
     "resources": { "type": "object" },
     "nodeSelector": { "type": "object", "additionalProperties": { "type": "string" } },
-    "tolerations": { "type": "array", "items": { "type": "object" } }
+    "tolerations": { "type": "array", "items": { "type": "object" } },
+    "global": {
+      "description": "What Helm gives every chart that is a part of another. This chart reads nothing of it.",
+      "type": "object"
+    }
   }
 }

@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
-# Values that the chart takes, with every value set.
+# Values that the chart takes, with every value set. `check.sh` looks for each in
+# what the chart renders, so each is a word that stands nowhere else in it.
 image:
   repository: registry.example/kinegraph
   digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
 resources:
   requests:
-    cpu: 10m
-    memory: 16Mi
+    cpu: 11m
+    memory: 17Mi
 nodeSelector:
-  kubernetes.io/arch: amd64
+  example/node: the-selector
 tolerations:
-  - key: example
+  - key: example/taint
     operator: Exists
