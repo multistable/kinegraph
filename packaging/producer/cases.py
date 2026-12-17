@@ -16,7 +16,7 @@ from pathlib import Path
 
 from producer.archives import archive, tar_gz, write_zip
 from producer.binaries import meets_tags, stand_in_binary
-from producer.release import LICENCE_FILES, PROGRAM, ROOT, Release, licence_files, python_spelling
+from producer.release import PROGRAM, ROOT, Release, licence_files, python_spelling
 from producer.wheels import pypi_accepts, record_line, wheel, wheel_problems
 
 
@@ -123,11 +123,15 @@ def self_check(release: Release) -> None:
         results.append(("a version in no form of a release is refused", False))
     except SystemExit:
         results.append(("a version in no form of a release is refused", True))
+    spelled = [python_spelling(version) for version in ("1.2.3", "1.2.3-alpha.1", "1.2.3-beta.1", "1.2.3-rc.1")]
+    results.append(("PyPI's spelling of a version is `1.2.3`, `1.2.3a1`, `1.2.3b1` and `1.2.3rc1`", spelled == ["1.2.3", "1.2.3a1", "1.2.3b1", "1.2.3rc1"]))
+    results.append(("the licence files of each package are `LICENSE` and `NOTICE`, as the repository holds them", licence_files() == [(name, (ROOT / name).read_bytes()) for name in ("LICENSE", "NOTICE")]))
     with tempfile.TemporaryDirectory() as folder:
         archived = archive(release, linux["target"], program, Path(folder))
         with tarfile.open(archived) as tar:
-            in_archive = {Path(name).name for name in tar.getnames()}
-    results.append(("an archive holds the program, its readme and its licence", in_archive == {PROGRAM, "README.md", *LICENCE_FILES}))
+            in_archive = {Path(member.name).name: (tar.extractfile(member).read(), member.mode) for member in tar.getmembers()}
+    wanted = {PROGRAM: (program, 0o755), "README.md": (release.readme.encode(), 0o644), **{name: (data, 0o644) for name, data in licence_files()}}
+    results.append(("an archive holds the program, executable, with its readme and its licence files, byte for byte", in_archive == wanted))
     with tempfile.TemporaryDirectory() as folder:
         packed = tar_gz(Path(folder) / "a.tar.gz", "a", [("kinegraph", b"kinegraph", 0o755)]).read_bytes()
     tar = gzip.decompress(packed)
