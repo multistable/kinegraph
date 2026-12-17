@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+# A placeholder: the wheel holds its readme and licence as metadata, and no module.
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kinegraph"
+version = "0.0.1"
+description = "Placeholder for kinegraph, a workflow engine for AI agents. It holds no code; nothing is released yet."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "The kinegraph Authors" }]
+requires-python = ">=3.11"
+classifiers = ["Development Status :: 1 - Planning"]
+
+[project.urls]
+Repository = "https://github.com/multistable/kinegraph"
+
+# hatchling refuses a wheel that selects no file, unless told that this is meant.
+[tool.hatch.build.targets.wheel]
+bypass-selection = true

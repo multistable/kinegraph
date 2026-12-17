@@ -10,7 +10,7 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "The kinegraph Authors"
 
 [[annotations]]
-path = ["**/*.md", "**/NOTICE"]
+path = ["**/*.md", "**/NOTICE", "**/package.json"]
 SPDX-FileCopyrightText = "The kinegraph Authors"
 SPDX-License-Identifier = "Apache-2.0"
 
