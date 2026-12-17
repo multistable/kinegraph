@@ -52,7 +52,7 @@ fn a_fault_is_one_line_in_each_form() {
         r#"{{"path":"b, c%.txt","line":1,"rule":"layout","message":"{says}","fix":"Run `layout`."}}"#
     ) + "\n";
     let github = "::error file=b%2C c%25.txt,line=1,title=layout::";
-    let github = format!("{github}{says} — fix: Run `layout`.\n");
+    let github = format!("{github}{}", text.replace('%', "%25"));
 
     for (form, line) in [("text", text), ("json", json), ("github", github)] {
         let said = tree.xtask(&format!("verify --format {form}"));
@@ -183,14 +183,15 @@ fn a_tool_that_could_not_judge_is_a_failed_tool() {
 
 /// Findings are sorted, one that is said twice is printed once, and a person is shown the first 50.
 ///
-/// Scenario: a check that names 60 files from the last to the first, the last of them twice.
+/// Scenario: a check that names 60 files from the last to the first, the last of them twice; and a check of the next member that names the same.
 ///
 /// Expected behavior:
-/// - the text is the first 50 files in order, and says that 10 more are left;
+/// - the text is the first 50 files in order, with the fix of the first check, and says that 10 more are left;
 /// - JSON holds all 60.
 #[test]
 fn findings_are_sorted_and_a_person_is_shown_the_first() {
-    let tree = Tree::new("many", MEMBERS);
+    let both = MEMBERS.replacen("found.txt 0 1", "found.txt 1 1", 1);
+    let tree = Tree::new("many", &both);
     let files = (10..70).rev().chain([69]);
     let files: Vec<String> = files.map(|n| format!("{{root}}/{n}.txt")).collect();
     tree.write("found.txt", &files.join("\n"));
@@ -202,7 +203,9 @@ fn findings_are_sorted_and_a_person_is_shown_the_first() {
         (text.out.lines().count(), json.out.lines().count()),
         (50, 60)
     );
-    assert!(text.out.starts_with("[layout] 10.txt:1: "));
+    let first = text.out.lines().next().unwrap();
+    assert!(first.starts_with("[layout] 10.txt:1: "), "{first}");
+    assert!(first.ends_with(" — fix: Run `layout`."), "{first}");
     assert!(
         text.err
             .contains("note: 10 more; `--format json` prints every one")

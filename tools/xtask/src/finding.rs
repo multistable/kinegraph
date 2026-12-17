@@ -27,7 +27,7 @@ pub(crate) enum Form {
     Text,
     /// A JSON object, for tools.
     Json,
-    /// A workflow command, which GitHub shows beside the line of code.
+    /// A workflow command, which GitHub shows beside the line of code. Its log shows the words alone, so they say the place too.
     Github,
 }
 
@@ -46,9 +46,9 @@ impl Finding {
             message,
             fix,
         } = self;
-        let says = format!("{message} — fix: {fix}");
+        let says = format!("[{rule}] {path}:{line}: {message} — fix: {fix}");
         Ok(match form {
-            Form::Text => format!("[{rule}] {path}:{line}: {says}"),
+            Form::Text => says,
             Form::Json => serde_json::to_string(self)?,
             Form::Github => {
                 let property = |text: &str| escaped(text).replace(':', "%3A").replace(',', "%2C");
