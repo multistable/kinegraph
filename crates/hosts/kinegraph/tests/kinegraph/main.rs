@@ -53,25 +53,37 @@ fn describe_prints_one_line_that_meets_the_schema() {
 
 /// Words that ask for nothing that the program does are refused with what to give.
 ///
-/// Scenario: the program is run with no word, with a word that it does not know, with a word after `describe`, with an option that `serve` does not have, and with an address that lacks its port.
+/// Scenario: the program is run with no word, with a word that it does not know, with a word after `describe`, with an option that `serve` does not have, with `--listen` and no value, and with `--listen` and a port alone, an address alone, and a name.
 ///
 /// Expected behavior:
 /// - standard output is empty each time;
-/// - standard error says the two commands, or, for the address, what was given and what to give;
+/// - standard error says the two commands, or, for each value of `--listen`, what was given and what to give;
 /// - the program exits 2 each time.
 #[test]
 fn other_words_are_refused_with_what_to_give() {
     const USAGE: &str =
         "usage: kinegraph describe\n       kinegraph serve [--listen <address>:<port>]\n";
-    const ADDRESS: &str = "kinegraph: `--listen` takes an address and a port, such as `127.0.0.1:5463` or `[::1]:5463`, and not `127.0.0.1`\n";
-    let refused: [(&[&str], &str); 5] = [
-        (&[], USAGE),
-        (&["explain"], USAGE),
-        (&["describe", "workflow.json"], USAGE),
-        (&["serve", "--port", "80"], USAGE),
-        (&["serve", "--listen", "127.0.0.1"], ADDRESS),
+    // Each with what it gives `--listen`, where that is what is refused.
+    let refused: [(&[&str], Option<&str>); 8] = [
+        (&[], None),
+        (&["explain"], None),
+        (&["describe", "workflow.json"], None),
+        (&["serve", "--port", "80"], None),
+        (&["serve", "--listen"], None),
+        (&["serve", "--listen", "5463"], Some("5463")),
+        (&["serve", "--listen", "127.0.0.1"], Some("127.0.0.1")),
+        (
+            &["serve", "--listen", "localhost:5463"],
+            Some("localhost:5463"),
+        ),
     ];
-    for (words, said) in refused {
+    for (words, given) in refused {
+        let said = match given {
+            None => USAGE.to_owned(),
+            Some(given) => format!(
+                "kinegraph: `--listen` takes an address and a port, such as `127.0.0.1:5463` or `[::1]:5463`, and not `{given}`\n"
+            ),
+        };
         let ran = run(words).unwrap();
 
         assert_eq!(String::from_utf8(ran.stdout).unwrap(), "", "{words:?}");
