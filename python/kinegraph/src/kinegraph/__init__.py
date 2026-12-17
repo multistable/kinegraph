@@ -3,5 +3,3 @@
 
 `kinegraph.describe` holds the answer of `describe`.
 """
-
-print("planted")
