@@ -170,6 +170,8 @@ jobs:
         with:
           name: bundle
           path: ui/bundle/files
+      - name: Test what is embedded, which the job of `crates` sees with no bundle
+        run: cargo test --locked --package kinegraph-ui-files
       - name: Build the program
         run: cargo build --locked --release --package kinegraph
       - name: Install the Node that ui/.node-version names
