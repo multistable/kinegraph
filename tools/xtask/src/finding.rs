@@ -5,8 +5,8 @@
 
 use serde::Serialize;
 
-/// One thing wrong with the tree: where it is, what it is, and what to do. Findings sort by their place.
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+/// One thing wrong with the tree: where it is, what it is, and what to do.
+#[derive(Debug, Serialize)]
 pub(crate) struct Finding {
     /// The file, from the repository's root, with `/` between its parts; a member's folder where the tool names no file.
     pub(crate) path: String,
@@ -27,11 +27,16 @@ pub(crate) enum Form {
     Text,
     /// A JSON object, for tools.
     Json,
-    /// A workflow command, which GitHub shows beside the line of code.
+    /// A workflow command, which GitHub shows beside the line of code. Its log shows the words alone, so they say the place too.
     Github,
 }
 
 impl Finding {
+    /// Returns the fault that it names, which two checks may both meet. Findings sort by it, and so by their place.
+    pub(crate) fn fault(&self) -> (&str, u32, &str, &str) {
+        (&self.path, self.line, &self.rule, &self.message)
+    }
+
     /// Returns the finding in `form`.
     pub(crate) fn print(&self, form: Form) -> serde_json::Result<String> {
         let Self {
@@ -41,9 +46,9 @@ impl Finding {
             message,
             fix,
         } = self;
-        let says = format!("{message} — fix: {fix}");
+        let says = format!("[{rule}] {path}:{line}: {message} — fix: {fix}");
         Ok(match form {
-            Form::Text => format!("[{rule}] {path}:{line}: {says}"),
+            Form::Text => says,
             Form::Json => serde_json::to_string(self)?,
             Form::Github => {
                 let property = |text: &str| escaped(text).replace(':', "%3A").replace(',', "%2C");

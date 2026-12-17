@@ -3,15 +3,16 @@
 //!
 //! The members run at once, and the commands of a member one after another, in the order of `members.toml`. Findings go to standard output. Standard error holds what else a person wants to know: what each command came to, each tool that failed, and the sum.
 
+use std::ffi::OsStr;
 use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
-use std::sync::mpsc::{Sender, channel};
 use std::time::Instant;
 
 use crate::UNJUDGED;
 use crate::asked::Verify;
 use crate::finding::{Failure, Finding, Form, sentence};
 use crate::members::{self, Check, Kind, Member};
+use crate::pins;
 use crate::reports::Told;
 use crate::tool;
 
@@ -30,7 +31,11 @@ struct Ended {
 
 /// Runs the checks that are asked for, writes what they found, and returns the exit: 1 for any finding, else 2 for any tool that failed, else 0.
 pub(crate) fn run(asked: &Verify, out: &mut impl Write, err: &mut impl Write) -> io::Result<u8> {
-    let (root, members) = match members::chosen(asked.member.as_deref()) {
+    let chosen = members::root().and_then(|root| {
+        let members = members::chosen(&root, asked.member.as_deref())?;
+        Ok((root, members))
+    });
+    let (root, members) = match chosen {
         Ok(chosen) => chosen,
         Err(refused) => return writeln!(err, "xtask: {}", sentence(&refused)).map(|()| UNJUDGED),
     };
@@ -41,7 +46,17 @@ pub(crate) fn run(asked: &Verify, out: &mut impl Write, err: &mut impl Write) ->
         let why = "nothing was checked: `--fast` leaves out every check that was asked for";
         return writeln!(err, "xtask: {}", sentence(why)).map(|()| UNJUDGED);
     }
-    let (ended, took) = timed(|| every(&root, &members, asked));
+    let path = match pins::path(&root) {
+        Ok(path) => path,
+        Err(failure) => return writeln!(err, "{}", failure.print(asked.form)).map(|()| UNJUDGED),
+    };
+    let (ended, took) = timed(|| {
+        let run = |(name, of): &(String, Member)| commands((&root, &path), name, of, asked);
+        tool::at_once(&members, run)
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+    });
     let (mut findings, mut failures, commands) = (Vec::new(), Vec::new(), ended.len());
     for Ended { name, took, judged } in ended {
         let came_to = match &judged {
@@ -59,11 +74,9 @@ pub(crate) fn run(asked: &Verify, out: &mut impl Write, err: &mut impl Write) ->
             Err(failure) => failures.push(failure),
         }
     }
-    findings.sort();
-    // Two checks that meet one fault may each have a fix of its own.
-    findings.dedup_by(|b, a| {
-        (&a.path, a.line, &a.rule, &a.message) == (&b.path, b.line, &b.rule, &b.message)
-    });
+    // Of the checks that meet one fault, the first in the file's order says what to do.
+    findings.sort_by(|a, b| a.fault().cmp(&b.fault()));
+    findings.dedup_by(|b, a| a.fault() == b.fault());
     let all = findings.len();
     if asked.form == Form::Text {
         findings.truncate(SHOWN);
@@ -100,32 +113,20 @@ fn owed<'a>(of: &'a Member, asked: &Verify) -> impl Iterator<Item = &'a (String,
     checks.filter(move |(_, check)| !fast || check.kind == Kind::Lint)
 }
 
-/// Runs the commands of `members`, and returns what each came to, in the order in which they ended.
-fn every(root: &Path, members: &[(String, Member)], asked: &Verify) -> Vec<Ended> {
-    let (tell, told) = channel();
-    std::thread::scope(|threads| {
-        for (name, member) in members {
-            let tell = tell.clone();
-            threads.spawn(move || commands(root, name, member, asked, &tell));
-        }
-    });
-    drop(tell);
-    told.into_iter().collect()
-}
-
-/// Runs the commands of one member, and tells what each came to. Where its packages cannot be made ready, no check of it runs.
-fn commands(root: &Path, member: &str, of: &Member, asked: &Verify, tell: &Sender<Ended>) {
+/// Runs the commands of one member, and returns what each came to. Where its packages cannot be made ready, no check of it runs.
+fn commands(place: (&Path, &OsStr), member: &str, of: &Member, asked: &Verify) -> Vec<Ended> {
     let prepare = of.prepare.iter().map(|run| ("prepare", run, None));
     let checks = owed(of, asked).map(|(name, check)| (name.as_str(), &check.run, Some(check)));
+    let mut all = Vec::new();
     for (own, run, check) in prepare.chain(checks) {
         let name = format!("{member}/{own}");
         let (judged, took) = timed(|| {
-            let Some(printed) = tool::run(root, &name, run)? else {
+            let Some(printed) = tool::run(place, &name, run)? else {
                 return Ok(Vec::new());
             };
             let found: Vec<Finding> = check.map_or_else(Vec::new, |check| {
                 let told = check.report.read(&printed).into_iter();
-                told.map(|told| finding(root, (member, own), check, told))
+                told.map(|told| finding(place.0, (member, own), check, told))
                     .collect()
             });
             if found.is_empty() {
@@ -135,12 +136,12 @@ fn commands(root: &Path, member: &str, of: &Member, asked: &Verify, tell: &Sende
             }
         });
         let unready = check.is_none() && judged.is_err();
-        // The other side waits until every member is done.
-        let _ = tell.send(Ended { name, took, judged });
+        all.push(Ended { name, took, judged });
         if unready {
-            return;
+            break;
         }
     }
+    all
 }
 
 /// Returns the finding of what a tool said: its place from the root, and the member's folder and the check's fix where the tool names none.

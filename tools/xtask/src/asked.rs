@@ -12,7 +12,11 @@ cargo xtask verify [--fast] [--member <name>] [--format text|json|github]
     --fast     leaves out the checks that run tests
     --member   runs one member's checks
     --format   `text`, the first 50 faults in words; `json` and `github` print every one
-    exit 0: no fault; 1: at least one; 2: none, and a tool failed or the words ask for nothing";
+    exit 0: no fault; 1: at least one; 2: none, and a tool failed or the words ask for nothing
+cargo xtask doctor [--install]
+    says whether `target/tools` holds each tool that `tools/xtask/tools.toml` pins, and whether git runs the hooks of `tools/hooks`
+    --install  puts them in place first, and changes nothing outside this repository
+    exit 0: all is in place; 1: something is not; 2: an install failed";
 
 /// What the words ask for.
 pub(crate) enum Asked {
@@ -20,6 +24,17 @@ pub(crate) enum Asked {
     List,
     /// The checks, run.
     Verify(Verify),
+    /// What the checkout needs beside its files.
+    Doctor(Doctor),
+}
+
+/// What to do about what a checkout needs beside its files.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Doctor {
+    /// Say what is not in place.
+    Judge,
+    /// Put it in place, and then say what is not.
+    Install,
 }
 
 /// Which checks to run, and how to print what they find.
@@ -38,6 +53,7 @@ pub(crate) fn read(words: &[String]) -> Result<Asked, String> {
     match words.next() {
         None | Some("--help") => return Ok(Asked::List),
         Some("verify") => {}
+        Some("doctor") => return doctor(words).map(Asked::Doctor),
         Some(other) => return Err(format!("`{other}` is no command")),
     }
     let mut asked = Verify {
@@ -66,4 +82,15 @@ pub(crate) fn read(words: &[String]) -> Result<Asked, String> {
         }
     }
     Ok(Asked::Verify(asked))
+}
+
+/// Returns what the words after `doctor` ask for.
+fn doctor<'a>(mut words: impl Iterator<Item = &'a str>) -> Result<Doctor, String> {
+    match (words.next(), words.next()) {
+        (None, _) => Ok(Doctor::Judge),
+        (Some("--install"), None) => Ok(Doctor::Install),
+        (Some("--install"), Some(other)) | (Some(other), _) => {
+            Err(format!("`doctor` takes no `{other}`"))
+        }
+    }
 }

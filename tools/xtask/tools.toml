@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: Apache-2.0
+# The tools that the checks run and that no lock file holds, a row for each tool and
+# each kind of machine. `cargo xtask doctor --install` puts them in `target/tools`,
+# which is this checkout's own, and changes no other copy on the machine. `cargo xtask
+# verify` and CI run them from there. Rust is not here: rustup installs what
+# `rust-toolchain.toml` names.
+#
+# - `url` is where the release's archive is, and it holds the `version`.
+# - `sha256` is of the archive's bytes. An archive of other bytes is not unpacked.
+# - `program` is the tool in the archive.
+#
+# A release is at least 14 days old when it is taken here, since a bad one is most often
+# found, and withdrawn, in its first days. A younger one is taken where it mends an
+# advisory in the version before it, and the line above it says which.
+#
+# `packageManager` in `ui/package.json` and in `typescript/kinegraph/package.json` names
+# the same pnpm, which would otherwise fetch the one that they name.
+
+# Of 1 December 2026.
+[[tool]]
+name = "uv"
+version = "0.13.12"
+machine = "macos-aarch64"
+url = "https://github.com/astral-sh/uv/releases/download/0.13.12/uv-aarch64-apple-darwin.tar.gz"
+sha256 = "d905e1a64548255c3ed1235fc933e5f7d0d5b7351d2b458c715d47577fe1412c"
+program = "uv-aarch64-apple-darwin/uv"
+
+[[tool]]
+name = "uv"
+version = "0.13.12"
+machine = "linux-x86_64"
+url = "https://github.com/astral-sh/uv/releases/download/0.13.12/uv-x86_64-unknown-linux-gnu.tar.gz"
+sha256 = "0bc2e0afabc7791518b20545e54bc5dec8c401b4063ce4b5060133a73210f8ee"
+program = "uv-x86_64-unknown-linux-gnu/uv"
+
+# Of 9 December 2026. It mends CVE-2026-143941, of high severity, and 16 more.
+[[tool]]
+name = "node"
+version = "26.15.0"
+machine = "macos-aarch64"
+url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-darwin-arm64.tar.gz"
+sha256 = "6de622de10ad1bd66a25d6d5d9cef09aafc9b9985a79e83dfa0d52f0c93be406"
+program = "node-v26.15.0-darwin-arm64/bin/node"
+
+[[tool]]
+name = "node"
+version = "26.15.0"
+machine = "linux-x86_64"
+url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-x64.tar.gz"
+sha256 = "a531f5c08156828506cb0db029ef0ed4c4411482a2961763bcb1408ff2dbc0c0"
+program = "node-v26.15.0-linux-x64/bin/node"
+
+# Of 2 December 2026.
+[[tool]]
+name = "pnpm"
+version = "12.26.0"
+machine = "macos-aarch64"
+url = "https://github.com/pnpm/pnpm/releases/download/v12.26.0/pnpm-darwin-arm64.tar.gz"
+sha256 = "3b71a8a0cf3f1bdb8d65c2d06bf54575201ee4a62b7ec568e874af5c31022760"
+program = "pnpm"
+
+[[tool]]
+name = "pnpm"
+version = "12.26.0"
+machine = "linux-x86_64"
+url = "https://github.com/pnpm/pnpm/releases/download/v12.26.0/pnpm-linux-x64.tar.gz"
+sha256 = "1b27412c9d86763b5722a6e563c34f894e9ddcfa8f613d8778a476633b4e4402"
+program = "pnpm"
+
+# Of 6 December 2026. It mends GHSA-7jrj-346p-74mh, of high severity, and six more.
+[[tool]]
+name = "helm"
+version = "4.3.3"
+machine = "macos-aarch64"
+url = "https://get.helm.sh/helm-v4.3.3-darwin-arm64.tar.gz"
+sha256 = "f9159afca8952e25e7fd4f9b74b07cb402b11a6c38c5366f930cfd2ef27f5462"
+program = "darwin-arm64/helm"
+
+[[tool]]
+name = "helm"
+version = "4.3.3"
+machine = "linux-x86_64"
+url = "https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz"
+sha256 = "6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656"
+program = "linux-amd64/helm"

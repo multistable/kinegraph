@@ -1,0 +1,44 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Git runs this before each push, once `cargo xtask doctor --install` has switched it on.
+# It refuses what a public repository cannot take back:
+#
+# - a push to `main`, which takes a change by pull request alone;
+# - a forced push, which takes away commits that others may have read;
+# - a new commit that ends with a trailer which `CONTRIBUTING.md` does not name, since a
+#   tool may have put it there, and it says more than its author means to.
+#
+# Git gives it one line for each ref: the local ref and its commit, then the remote ref
+# and the commit that it is at. A commit of zeros is none.
+set -eu
+
+wrong=0
+refuse() {
+  echo "refused: $1 — fix: $2" >&2
+  wrong=1
+}
+
+while read -r _ new to old; do
+  branch=${to#refs/heads/}
+  if [ "$to" = refs/heads/main ]; then
+    refuse "This pushes to \`main\`." "Push a branch, and open a pull request against \`main\`."
+    continue
+  fi
+  case $new in *[!0]*) ;; *) continue ;; esac
+  case $old in
+    *[!0]*)
+      # A tag that is there already is moved by force alone.
+      if [ "$branch" = "$to" ] || ! git merge-base --is-ancestor "$old" "$new" 2> /dev/null; then
+        refuse "This takes away what \`$branch\` is at, by force." "Merge what is there, as \`git pull --no-rebase\` does, and push with no force."
+      fi
+      ;;
+  esac
+  strange=$(git log --format='%h %(trailers:only,keyonly,separator=%x20)' "$new" --not --remotes |
+    awk '{ for (i = 2; i <= NF; i++) if (!index(" co-authored-by signed-off-by assisted-by ", " " tolower($i) " ")) print $1, $i }')
+  while read -r commit key; do
+    [ -z "$commit" ] || refuse "The commit $commit ends with the trailer \`$key\`, and \`CONTRIBUTING.md\` names the ones that are taken." "Take the line off, with \`git commit --amend\` for the last commit: none of these is pushed yet."
+  done << END
+$strange
+END
+done
+exit "$wrong"

@@ -28,8 +28,9 @@ impl Tree {
         if tree.0.exists() {
             fs::remove_dir_all(&tree.0).unwrap();
         }
-        fs::create_dir_all(&tree.0).unwrap();
+        fs::create_dir_all(tree.0.join("tools/xtask")).unwrap();
         tree.write("members.toml", members);
+        tree.write("tools/xtask/tools.toml", "");
         tree.write("says.sh", SAYS);
         tree
     }
@@ -47,9 +48,30 @@ impl Tree {
 
     /// Runs the tool here with the words of `line`.
     pub(crate) fn xtask(&self, line: &str) -> Said {
-        let mut tool = Command::new(env!("CARGO_BIN_EXE_xtask"));
-        let tool = tool.args(line.split_whitespace()).current_dir(&self.0);
-        let ended = tool.output().unwrap();
+        self.run(&format!("{} {line}", env!("CARGO_BIN_EXE_xtask")))
+    }
+
+    /// Runs the words of `line` here. Programs that stand in the repository's root are found before any other, and git reads no settings but the repository's and those of the file `global`.
+    pub(crate) fn run(&self, line: &str) -> Said {
+        let mut words = line.split_whitespace();
+        let path = format!("{}:{}", self.0.display(), std::env::var("PATH").unwrap());
+        let ended = Command::new(words.next().unwrap())
+            .args(words)
+            .current_dir(&self.0)
+            .env("PATH", path)
+            .env("GIT_CEILING_DIRECTORIES", env!("CARGO_TARGET_TMPDIR"))
+            .env("GIT_CONFIG_GLOBAL", self.0.join("global"))
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .envs([
+                ("GIT_AUTHOR_NAME", "a"),
+                ("GIT_AUTHOR_EMAIL", "a@example.com"),
+            ])
+            .envs([
+                ("GIT_COMMITTER_NAME", "a"),
+                ("GIT_COMMITTER_EMAIL", "a@example.com"),
+            ])
+            .output()
+            .unwrap();
         let [out, err] = [ended.stdout, ended.stderr].map(|text| String::from_utf8(text).unwrap());
         Said {
             exit: ended.status.code(),

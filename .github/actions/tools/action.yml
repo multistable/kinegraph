@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+# Gives a job the repository's own tool, built, and the tools that
+# `tools/xtask/tools.toml` pins, as `cargo xtask doctor --install` gives them to a
+# person: in the checkout's own folder, each by its SHA-256, and found before the
+# runner's. Both come from the cache where nothing that they are made from has changed.
+#
+# It is for the checks alone. Nothing that is published is built in a job that uses it,
+# since what comes from a cache is not checked again.
+name: tools
+description: Builds the repository's own tool, and installs the tools that its checks run.
+
+runs:
+  using: composite
+  steps:
+    - id: kept
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          target/debug/xtask
+          target/tools
+        key: tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/xtask/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml') }}
+    - name: Build the repository's own tool
+      if: steps.kept.outputs.cache-hit != 'true'
+      shell: bash --noprofile --norc -euo pipefail {0}
+      run: |
+        rustup toolchain install
+        cargo build --locked --package xtask
+    - name: Install what is not there, and put it first on the PATH
+      shell: bash --noprofile --norc -euo pipefail {0}
+      run: |
+        target/debug/xtask doctor --install
+        echo "$GITHUB_WORKSPACE/target/tools/bin" >> "$GITHUB_PATH"

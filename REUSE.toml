@@ -16,14 +16,12 @@ SPDX-License-Identifier = "Apache-2.0"
 
 # The listener is munus's, changed here, and so are the start and the stop of the
 # server that the program runs, the way its tests run one, what packs the program,
-# the chart that runs it, the steps of CI that pack the program, push its image and
-# install Helm, and the parts of the repository's own tool that
-# `tools/xtask/ORIGIN.md` lists. The last block that matches a file is the one that
-# counts, so this one names both.
+# the chart that runs it, the steps of CI that pack the program and push its image, and
+# the parts of the repository's own tool that `tools/xtask/ORIGIN.md` lists. The last
+# block that matches a file is the one that counts, so this one names both.
 [[annotations]]
 path = [
     ".cargo/config.toml",
-    ".github/actions/helm/action.yml",
     ".github/workflows/ci.yml",
     "charts/kinegraph/**",
     "crates/hosts/kinegraph/src/serve.rs",
@@ -58,10 +56,8 @@ path = [
     "python/.python-version",
     "python/uv.lock",
     "tools/xtask/tests/reports/*.txt",
-    "typescript/kinegraph/.node-version",
     "typescript/kinegraph/package.json",
     "typescript/kinegraph/pnpm-lock.yaml",
-    "ui/.node-version",
     "ui/pnpm-lock.yaml",
 ]
 SPDX-FileCopyrightText = "The kinegraph Authors"

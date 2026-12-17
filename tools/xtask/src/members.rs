@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What `members.toml` says: the members, and the checks that a change to each owes.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer};
@@ -72,13 +72,17 @@ pub(crate) enum Kind {
     Test,
 }
 
-/// Returns the repository's root, which is the nearest folder that holds the file, and the members that it lists, or `one` of them alone.
-pub(crate) fn chosen(one: Option<&str>) -> Result<(PathBuf, Vec<(String, Member)>), String> {
+/// Returns the repository's root, which is the nearest folder that holds the file.
+pub(crate) fn root() -> Result<PathBuf, String> {
     let here = std::env::current_dir().map_err(|error| error.to_string())?;
     let mut above = here.ancestors();
     let root = above.find(|folder| folder.join(FILE).is_file());
-    let root =
-        root.ok_or_else(|| format!("no folder from `{}` up holds `{FILE}`", here.display()))?;
+    let root = root.ok_or_else(|| format!("no folder from `{}` up holds `{FILE}`", here.display()));
+    root.map(Path::to_owned)
+}
+
+/// Returns the members that the file in `root` lists, or `one` of them alone.
+pub(crate) fn chosen(root: &Path, one: Option<&str>) -> Result<Vec<(String, Member)>, String> {
     let text = std::fs::read_to_string(root.join(FILE)).map_err(|error| error.to_string())?;
     let Members { mut member } =
         toml::from_str(&text).map_err(|error| format!("`{FILE}`: {error}"))?;
@@ -95,7 +99,7 @@ pub(crate) fn chosen(one: Option<&str>) -> Result<(PathBuf, Vec<(String, Member)
             ));
         }
     }
-    Ok((root.to_owned(), member))
+    Ok(member)
 }
 
 /// Reads a table as the list of its entries, in the file's order.

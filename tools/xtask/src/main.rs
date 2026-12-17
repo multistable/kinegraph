@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The repository's own tool, run by `cargo xtask <command>`.
 //!
-//! `cargo xtask verify` is the one command that judges a change. It runs the checks that `members.toml` lists, reads what each tool prints, and says every fault in one form: the rule, the place, what is wrong and what to do.
+//! `cargo xtask verify` is the one command that judges a change. It runs the checks that `members.toml` lists, reads what each tool prints, and says every fault in one form: the rule, the place, what is wrong and what to do. `cargo xtask doctor` puts the tools that the checks run in the checkout's own folder.
 
 mod asked;
+mod doctor;
 mod finding;
 mod members;
+mod pins;
 mod reports;
 mod tool;
 mod verify;
@@ -39,6 +41,7 @@ fn run(words: &[String], out: &mut impl Write, err: &mut impl Write) -> io::Resu
     match asked::read(words) {
         Ok(Asked::List) => writeln!(out, "{COMMANDS}").map(|()| 0),
         Ok(Asked::Verify(asked)) => verify::run(&asked, out, err),
+        Ok(Asked::Doctor(asked)) => doctor::run(asked, out, err),
         Err(refused) => {
             writeln!(err, "xtask: {refused}. The commands:\n{COMMANDS}").map(|()| UNJUDGED)
         }
