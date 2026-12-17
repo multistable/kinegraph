@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-# Runs the checks that `members.toml` lists, a job for each member, for every pull
-# request, whatever its base, and for every push to `main`. Beside them it builds
+# Runs the checks that `members.toml` lists, by `cargo xtask verify` as a person does,
+# a job for each member, for every pull request, whatever its base, and for every push
+# to `main`. The tool is built once, and given to each of those jobs. Beside them it builds
 # the web page once, gives it to the job that builds the program, loads it from that
 # program in a browser, packs the same program as a wheel and as an image, and runs
 # the image in a cluster of the job's own. It reads the repository and no secret, and
@@ -46,6 +47,17 @@ jobs:
               names = list(tomllib.load(file)["member"])
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print(f"names={json.dumps(names)}", file=output)
+      - name: Build the tool that runs their checks
+        run: |
+          rustup toolchain install
+          cargo build --locked --package xtask
+      - name: Keep it for the jobs that run them
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: xtask
+          path: target/debug/xtask
+          if-no-files-found: error
+          retention-days: 1
 
   checks:
     name: ${{ matrix.member }}
@@ -96,24 +108,21 @@ jobs:
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: ui/package.json
+      - name: Take the tool that runs them
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: xtask
+          path: ${{ runner.temp }}/xtask
       - name: Run the member's checks
-        shell: python3 -I {0}
         env:
           MEMBER: ${{ matrix.member }}
         run: |
-          import os, subprocess, sys, tomllib
-
-          with open("members.toml", "rb") as file:
-              checks = tomllib.load(file)["member"][os.environ["MEMBER"]]["checks"]
-          failed = []
-          for check in checks:
-              print(f"::group::{check}", flush=True)
-              if subprocess.run(check, shell=True).returncode != 0:
-                  failed.append(check)
-              print("::endgroup::", flush=True)
-          for check in failed:
-              print(f"::error::failed: {check}")
-          sys.exit(1 if failed else 0)
+          chmod +x "$RUNNER_TEMP/xtask/xtask"
+          "$RUNNER_TEMP/xtask/xtask" verify --member "$MEMBER" --format github
+      # A mark before each line keeps GitHub from reading it as a command.
+      - name: Show all that each tool printed
+        if: failure()
+        run: tail -n +1 target/xtask/*.log | sed 's/^/| /'
 
   bundle:
     name: bundle

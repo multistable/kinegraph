@@ -15,8 +15,9 @@ chart=$(cd "$(dirname "$0")/.." && pwd)
 values=$chart/ci/default-values.yaml
 wrong=0
 
+# Says what is wrong with a file, as helm does.
 finding() {
-  echo "check.sh: $1" >&2
+  echo "[ERROR] $1: $2"
   wrong=1
 }
 
@@ -24,18 +25,18 @@ helm lint --strict "$chart" --values "$values"
 
 kinds=$(helm template kinegraph "$chart" --values "$values" | sed -n 's/^kind: //p' | sort | xargs)
 if [ "$kinds" != "Deployment Service" ]; then
-  finding "the chart renders '$kinds', and it renders a Deployment and a Service alone"
+  finding templates/ "the chart renders '$kinds', and it renders a Deployment and a Service alone"
 fi
 
 for refused in "$chart"/ci/refused/*.yaml; do
   name=ci/refused/$(basename "$refused")
   words=$(sed -n 's/^# Helm says: //p' "$refused")
   if [ -z "$words" ]; then
-    finding "$name has no line 'Helm says'"
+    finding "$name" "it has no line 'Helm says'"
   elif said=$(helm template kinegraph "$chart" --values "$values" --values "$refused" 2>&1); then
-    finding "the chart takes $name"
+    finding "$name" "the chart takes it"
   elif [[ $said != *"$words"* ]]; then
-    finding "$name is refused, and not with '$words': $said"
+    finding "$name" "it is refused, and not with '$words': ${said//$'\n'/ }"
   else
     echo "refused, as it should be: $name"
   fi
