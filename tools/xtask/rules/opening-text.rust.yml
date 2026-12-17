@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+# The compiler asks it of a crate and of a public module alone. D100 asks it of Python.
+id: opening-text.rust
+language: rust
+severity: error
+message: |-
+  the file does not open with what it is
+    help: say it in a `//!` comment on the second line
+rule:
+  kind: source_file
+  not:
+    has:
+      nthChild: 2
+      any: [{ kind: line_comment, regex: '^//! \S' }, { kind: inner_attribute_item, regex: '^#!\[doc' }]

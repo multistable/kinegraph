@@ -7,11 +7,12 @@ message: |-
   the failure has no class of its own, so a caller can tell it only by its words
     help: raise a class that this package defines, which may be a subclass of the one here
 files: ["python/*/src/**"]
+utils:
+  plain: { regex: '^(Assertion|Lookup|OS|IO|Runtime|Timeout|Type|Value)Error$' }
 rule:
   kind: raise_statement
   has:
+    nthChild: 1
     any:
-      - { kind: identifier, pattern: $CLASS }
-      - { kind: call, has: { field: function, pattern: $CLASS } }
-constraints:
-  CLASS: { regex: '^(Assertion|Lookup|OS|IO|Runtime|Timeout|Type|Value)Error$' }
+      - { kind: identifier, matches: plain }
+      - { kind: call, has: { field: function, matches: plain } }

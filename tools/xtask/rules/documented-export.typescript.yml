@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# The compiler's `missing_docs` asks it of Rust, and ruff's rules D100 to D107 of Python.
+id: documented-export.typescript
+language: tsx
+severity: error
+message: |-
+  the export is not documented
+    help: say what it is in a `/** */` comment above it
+files: ["**/src/**"]
+rule:
+  kind: export_statement
+  has: { field: declaration, regex: '.' }
+  not: { follows: { kind: comment, regex: '^/\*\*', stopBy: { not: { kind: comment } } } }

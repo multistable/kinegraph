@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# A suppression that names no rule is refused by `unicorn/no-abusive-eslint-disable`.
+id: suppression-reason.typescript
+language: tsx
+severity: error
+message: |-
+  the suppression does not say why
+    help: end it with its reason, as in `// oxlint-disable-next-line <plugin>/<rule> -- <reason>`
+rule:
+  kind: comment
+  regex: '(oxlint|eslint)-disable-(next-)?line\s+[@a-z]'
+  not: { regex: ' -- \S' }

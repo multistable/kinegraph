@@ -8,9 +8,9 @@ message: |-
     help: throw a class that this package defines and that extends `Error`
 files: ["typescript/*/src/**", "ui/*/src/**"]
 ignores: ["ui/app/src/main.tsx"]
+utils:
+  plain: { regex: '^(Aggregate|Range|Reference|Syntax|Type)?Error$' }
 rule:
   any:
-    - { kind: new_expression, has: { field: constructor, pattern: $CLASS } }
-    - { kind: call_expression, has: { field: function, pattern: $CLASS } }
-constraints:
-  CLASS: { regex: '^(Aggregate|Range|Reference|Syntax|Type)?Error$' }
+    - { kind: new_expression, has: { field: constructor, matches: plain } }
+    - { kind: call_expression, has: { field: function, matches: plain } }
