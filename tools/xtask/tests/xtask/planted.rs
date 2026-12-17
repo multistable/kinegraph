@@ -3,6 +3,8 @@
 //!
 //! `planted/<language>/<rule>/` holds such a file, for a rule that a tool's settings switch on. The fault is on the line after the comment that opens with `The fault: `, and on the first line where no comment does. No check of a member reads that folder, so no fault in it is one of the repository's.
 
+use std::collections::BTreeSet;
+
 use serde_json::Value;
 
 use crate::tree::Tree;
@@ -36,10 +38,11 @@ fn each_planted_fault_is_refused_by_its_own_rule_alone() {
             let line = said.map_or(1, |above| above + 2);
             (!beyond.contains(&rule)).then(|| format!("{path}:{line}: {rule}"))
         });
-        let mut planted: Vec<String> = planted.collect();
-        planted.sort();
+        let planted: BTreeSet<String> = planted.collect();
 
         let said = tree.xtask(&format!("verify --fast --member {member} --format json"));
+
+        assert!(said.err.contains(" and no failed tool in "), "{}", said.err);
 
         let found = said.out.lines().map(|line| {
             let one: Value = serde_json::from_str(line).unwrap();
@@ -47,9 +50,13 @@ fn each_planted_fault_is_refused_by_its_own_rule_alone() {
             let rule = rule.rsplit('/').next().unwrap();
             format!("{path}:{}: {rule}", one["line"])
         });
-        let mut found: Vec<String> = found.collect();
-        found.sort();
-        assert_eq!((said.exit, found), (Some(1), planted), "{}", said.err);
-        assert!(said.err.contains(" and no failed tool in "), "{}", said.err);
+        let found: BTreeSet<String> = found.collect();
+        let passed: Vec<&String> = planted.difference(&found).collect();
+        let other: Vec<&String> = found.difference(&planted).collect();
+        assert_eq!(
+            (said.exit, passed, other),
+            (Some(1), Vec::new(), Vec::new()),
+            "on the left are the exit, the planted faults that no check refuses now, and the findings that nothing planted"
+        );
     }
 }
