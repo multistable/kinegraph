@@ -11,6 +11,7 @@ the same bytes."""
 import hashlib
 import io
 import json
+import re
 import tarfile
 import tempfile
 import time
@@ -45,11 +46,12 @@ def stored(layout: Path, data: bytes, media: str, platform: dict | None = None) 
     return descriptor
 
 
-def laid_out(layout: Path, programs: dict[str, bytes], runs: dict | None = None) -> None:
+def laid_out(layout: Path, programs: dict[str, bytes], runs: dict | None = None, again: bool = False) -> None:
     """An OCI layout as `docker buildx` writes one, by hand: an index of one
     manifest for each architecture of `programs`, each on a base layer and a
     layer holding its program at `/kinegraph`, run as the image states unless
-    `runs` gives another user or entrypoint."""
+    `runs` gives another user or entrypoint. With `again`, the index names the first
+    manifest twice."""
     base = stored(layout, layer([("etc/passwd", b"nonroot:x:65532:65532::/home/nonroot:/sbin/nologin\n")]), "application/vnd.oci.image.layer.v1.tar+gzip")
     manifests = []
     for architecture, program in programs.items():
@@ -58,6 +60,7 @@ def laid_out(layout: Path, programs: dict[str, bytes], runs: dict | None = None)
         own = stored(layout, layer([(PROGRAM, program)]), "application/vnd.oci.image.layer.v1.tar+gzip")
         manifest = {"schemaVersion": 2, "mediaType": MANIFEST, "config": written, "layers": [base, own]}
         manifests.append(stored(layout, json.dumps(manifest).encode(), MANIFEST, {"architecture": architecture, "os": "linux"}))
+    manifests += manifests[:1] if again else []
     index = stored(layout, json.dumps({"schemaVersion": 2, "mediaType": INDEX, "manifests": manifests}).encode(), INDEX)
     (layout / "index.json").write_text(json.dumps({"schemaVersion": 2, "manifests": [index]}))
     (layout / "oci-layout").write_text('{"imageLayoutVersion":"1.0.0"}')
@@ -76,6 +79,7 @@ def image_cases(release: Release) -> list[tuple[str, bool]]:
     """The image's cases, each a name and whether it passed."""
     results: list[tuple[str, bool]] = []
     programs = {architecture: f"\x7fELF {architecture}".encode() for architecture in ARCHITECTURES.values()}
+    results.append(("the image's base and its BuildKit are each named by a digest", all(re.fullmatch(r"[^@\s]+@sha256:[0-9a-f]{64}", release.image[name]) for name in ("base", "buildkit"))))
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         archives = root / "archives"
@@ -99,6 +103,8 @@ def image_cases(release: Release) -> list[tuple[str, bool]]:
         results.append(("a layout whose program is not its archive's is refused", refused(lambda: pack(release, root / "other", archives, root / "o"), "does not hold the program")))
         laid_out(root / "more", {**programs, "riscv64": b"\x7fELF riscv64"})
         results.append(("a layout that holds a platform beyond the archives' is refused", refused(lambda: pack(release, root / "more", archives, root / "m"), "the image index holds the platforms")))
+        laid_out(root / "twice", programs, again=True)
+        results.append(("a layout that names two images for one platform is refused", refused(lambda: pack(release, root / "twice", archives, root / "t"), "two images for amd64")))
         laid_out(root / "root", programs, {"User": "0:0"})
         results.append(("a layout that runs as another user than 65532 is refused", refused(lambda: pack(release, root / "root", archives, root / "r"), "runs as `0:0`")))
         laid_out(root / "shell", programs, {"Entrypoint": ["/bin/sh"]})

@@ -6,6 +6,11 @@
 # program in a browser, packs the same program as a wheel and as an image, and runs
 # the image in a cluster of the job's own. It reads the repository and no secret, and
 # publishes nothing.
+#
+# The steps that pack the wheel, build the image and push it are munus's, from its
+# `release.yml` and `image.yml` at eb1d956e0904efbd6d0225760ed756fecdb49b23
+# (https://github.com/multistable/munus), cut to one platform and to a registry that
+# the job starts.
 name: ci
 
 on:
@@ -274,9 +279,8 @@ jobs:
           name: platform-x86_64-unknown-linux-musl
           path: platform
       - id: pins
-        name: Write the image's context from the archive, and read the pins of buildx and BuildKit
+        name: Read the pins of buildx and BuildKit
         run: |
-          python3 -I packaging/package.py image-context --archives platform --out context
           echo "buildx=$(python3 -I packaging/package.py image-pin buildx)" >> "$GITHUB_OUTPUT"
           echo "buildkit=$(python3 -I packaging/package.py image-pin buildkit)" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -294,9 +298,15 @@ jobs:
           export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
           base=$(python3 -I packaging/package.py image-pin base)
           version=$(python3 -I packaging/package.py version | jq -r .version)
+          # Each build has no cache, and a context of its own, whose files are a day later
+          # than the other's: so nothing of the first is in the second, and a file's own
+          # time that is left in the image is seen. Both are later than the commit, as each
+          # file that a build writes is: BuildKit rewrites no earlier time.
+          # `BUILDKIT_MULTI_PLATFORM` has it write an index for one platform too.
           for n in 1 2; do
-            # The build argument has BuildKit write an index for one platform too.
-            docker buildx build --platform linux/amd64 --build-arg BUILDKIT_MULTI_PLATFORM=1 --provenance=false --sbom=false --build-arg BASE="$base" --build-arg SOURCE="$SOURCE" --build-arg VERSION="$version" --build-arg REVISION="$REVISION" --file context/Containerfile --output "type=oci,tar=false,dest=layout-$n,rewrite-timestamp=true" context
+            python3 -I packaging/package.py image-context --archives platform --out "context-$n"
+            find "context-$n" -exec touch --date "$n days" {} +
+            docker buildx build --no-cache --platform linux/amd64 --build-arg BUILDKIT_MULTI_PLATFORM=1 --provenance=false --sbom=false --build-arg BASE="$base" --build-arg SOURCE="$SOURCE" --build-arg VERSION="$version" --build-arg REVISION="$REVISION" --file "context-$n/Containerfile" --output "type=oci,tar=false,dest=layout-$n,rewrite-timestamp=true" "context-$n"
             python3 -I packaging/package.py image-pack --layout "layout-$n" --archives platform --out "image-$n"
           done
           diff -r image-1 image-2
@@ -325,24 +335,17 @@ jobs:
           kubectl create namespace kinegraph
           kubectl label namespace kinegraph pod-security.kubernetes.io/enforce=restricted
           helm install kinegraph charts/kinegraph --namespace kinegraph --set "image.repository=$IMAGE" --set "image.digest=$DIGEST" --wait --timeout 90s
-      # The `restricted` profile asks neither for a root that is read-only, nor for an
-      # image by its digest, nor what the probes ask. A probe waits longer than the 10
-      # seconds that callers who say nothing can keep it waiting: the chart's page says
-      # why.
-      - name: Hold the running pod to what Kubernetes does not ask of it
+      # Of this, the `restricted` profile asks the user, the seccomp profile and the
+      # capabilities alone. `pod.jq` prints each thing that is not as it says.
+      - name: Hold the running pod to what the chart's page says of it
         run: |
-          kubectl get pods --namespace kinegraph --output json | tee "$RUNNER_TEMP/pods" | jq '.items[] | {spec, status}'
-          jq --exit-status --arg image "$IMAGE@$DIGEST" '
-            (.items | length) == 1 and (.items[0] | (
-              .spec.automountServiceAccountToken == false
-              and ([.spec.volumes[]?] == [])
-              and .spec.containers[0].image == $image
-              and .spec.containers[0].securityContext.readOnlyRootFilesystem
-              and .spec.containers[0].livenessProbe.httpGet.path == "/livez"
-              and .spec.containers[0].readinessProbe.httpGet.path == "/readyz"
-              and ([.spec.containers[0] | .livenessProbe, .readinessProbe | .timeoutSeconds > 10] | all)
-              and (.status.containerStatuses[0].imageID | endswith($image | split("@")[1]))
-              and .status.containerStatuses[0].restartCount == 0))' "$RUNNER_TEMP/pods"
+          kubectl get pods --namespace kinegraph --output json > "$RUNNER_TEMP/pods"
+          jq '.items[] | {spec, status}' "$RUNNER_TEMP/pods"
+          jq --raw-output --arg image "$IMAGE@$DIGEST" --from-file charts/kinegraph/ci/pod.jq "$RUNNER_TEMP/pods" > "$RUNNER_TEMP/wrong"
+          if [ -s "$RUNNER_TEMP/wrong" ]; then
+            sed 's/^/::error::the pod is not as the chart says: /' "$RUNNER_TEMP/wrong"
+            exit 1
+          fi
       # The wheel's command is asked by its full path, so that no other is. The pod is
       # asked at its Service's own address, which the runner reaches through the node.
       - name: Ask the program, the installed wheel and the pod what the program is
@@ -375,6 +378,8 @@ jobs:
           package_json_file: ui/package.json
       - name: Load the page from the pod, in the runner's Chrome, and compare what it shows with what the program says
         run: |
+          # With no address the test would start a server of its own, and see no pod.
+          echo "The page is loaded from ${KINEGRAPH_URL:?no step gave the address of the pod}"
           pnpm --dir ui install --frozen-lockfile
           pnpm --dir ui --recursive run test:program
       - name: Say what the cluster saw

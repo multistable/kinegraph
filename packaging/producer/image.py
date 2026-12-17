@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # From https://github.com/multistable/munus at
 # eb1d956e0904efbd6d0225760ed756fecdb49b23, by The munus Authors. The image
-# holds one platform today, the one that CI builds, and munus's holds two.
+# holds one platform today, the one that CI builds, and munus's holds two. An index
+# that names two images for one platform is refused here, and not there.
 """The container image: its build context, made from the Linux archives; the OCI layout that `docker buildx` writes, checked to hold those
 archives' programs and packed the same bytes on any machine; and the digest a
 registry holds, checked against the image index that was packed."""
@@ -112,6 +113,8 @@ def checked(release: Release, layout: Path, archives: Path) -> bytes:
         platform = descriptor.get("platform", {})
         if descriptor.get("mediaType") != MANIFEST or platform.get("os") != "linux":
             refuse(f"the image index names `{descriptor.get('digest')}`, which is no Linux image")
+        if platform.get("architecture") in platforms:
+            refuse(f"the image index names two images for {platform.get('architecture')}")
         platforms[platform.get("architecture")] = json.loads(blob(layout, descriptor))
     if sorted(platforms) != sorted(ARCHITECTURES.values()):
         refuse(f"the image index holds the platforms {sorted(platforms)}, and it holds {sorted(ARCHITECTURES.values())} alone")

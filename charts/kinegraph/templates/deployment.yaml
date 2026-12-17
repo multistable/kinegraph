@@ -41,21 +41,21 @@ spec:
             - name: http
               containerPort: 5463
               protocol: TCP
-          # A probe waits longer than the 10 seconds after which the server closes a
-          # connection that asks nothing: `README.md` says why.
+          # A probe waits longer than the 20 seconds for which a caller can hold a
+          # connection: `README.md` says why.
           livenessProbe:
             httpGet:
               path: /livez
               port: http
-            periodSeconds: 20
-            timeoutSeconds: 15
+            periodSeconds: 30
+            timeoutSeconds: 25
             failureThreshold: 3
           readinessProbe:
             httpGet:
               path: /readyz
               port: http
             periodSeconds: 5
-            timeoutSeconds: 15
+            timeoutSeconds: 25
             failureThreshold: 2
           securityContext:
             allowPrivilegeEscalation: false
