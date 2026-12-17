@@ -30,14 +30,23 @@ The chart is [munus](https://github.com/multistable/munus)'s at `eb1d956e0904efb
 
 ## The probes
 
-The server holds 128 connections at once, and a health check takes one like any other call. A connection that asks nothing is closed after 10 seconds. So a caller that opens 128 and says nothing keeps every other call waiting, the health checks among them, for as long as 10 seconds.
+The server holds 128 connections at once, and a health check takes one like any other call. A connection that asks nothing is closed after 10 seconds. So 128 idle callers, who connect and say nothing, keep a health check waiting for up to 10 seconds.
 
 | Probe | Asks | Every | Waits | Acts after |
 |---|---|---|---|---|
 | Liveness | `/livez` | 20 s | 15 s | 3 failures: the pod is started again |
 | Readiness | `/readyz` | 5 s | 15 s | 2 failures: the Service sends it no call |
 
-Each waits 15 seconds, longer than one such burst holds the server, so a burst fails no probe. A server that answers nothing at all is started again after a minute or so. The long wait slows no stop: a server that is stopping says at once that it is not ready.
+Each waits 15 seconds, so that 128 idle callers fail no probe. Measured for two minutes in the test cluster, with the 128 connections opened again as soon as they were closed:
+
+| Probes | The slowest health check | The pod |
+|---|---|---|
+| As above | 9.5 s | stayed ready, and was never restarted |
+| Waiting 2 s, liveness every 10 s | 19 s | was restarted three times |
+
+More idle callers than that wait for their turn, and a health check waits behind them. With 256 one took 19.5 seconds, longer than a probe waits, so enough of them can still have the pod restarted. Callers whom you do not trust need a proxy in front of the server.
+
+A server that answers nothing at all is restarted after about a minute.
 
 ## The pod's security
 
