@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: Apache-2.0
+# The Python workspace: the packages that it holds, and the tools that check
+# them, each at the version that `uv.lock` holds. `members.toml`, at the
+# repository's top, lists the commands.
+[tool.uv]
+required-version = "==0.13.6"
+# No release younger than this is taken: a bad one is most often found, and
+# withdrawn, in its first days.
+exclude-newer = "14 days"
+
+[tool.uv.workspace]
+members = ["kinegraph"]
+
+[tool.uv.sources]
+kinegraph = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "datamodel-code-generator>=0.107.0",
+    # For what it depends on: the package itself is read from its source.
+    "kinegraph",
+    "pyright[nodejs]>=1.1.414",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+# Writes the model from the schema: `uv run --directory python --locked
+# datamodel-codegen` writes it, and the same with `--check` writes nothing,
+# shows each line that differs, and exits 1.
+[tool.datamodel-codegen]
+input = "../contracts/schemas/describe.v1.json"
+input-file-type = "jsonschema"
+output = "kinegraph/src/kinegraph/describe.py"
+output-model-type = "pydantic_v2.BaseModel"
+target-python-version = "3.11"
+custom-file-header = '''
+# SPDX-License-Identifier: Apache-2.0
+"""The answer of `describe`: what the program says of itself.
+
+Written from `contracts/schemas/describe.v1.json`, and never by hand, by:
+
+    uv run --directory python --locked datamodel-codegen
+"""
+'''
+formatters = ["ruff-check", "ruff-format"]
+use-schema-description = true
+use-field-description = true
+use-single-line-docstring = true
+
+[tool.ruff]
+line-length = 100
+src = ["kinegraph/src"]
+
+# Every rule family, and a short list of exceptions, each with its reason. The
+# list is that of https://github.com/multistable/ordy at
+# 047b82496052496e0d487099de1e9461e0264762.
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    # Two pairs of rules contradict each other, and one of each pair holds:
+    # no blank line before a class's docstring (D211), and a docstring's
+    # summary on its first line (D212).
+    "D203",
+    "D213",
+    # The formatter decides the trailing comma, and this rule disagrees with it.
+    "COM812",
+    # A docstring's first line is in the third person, present tense, as the
+    # doc comments of the Rust crates are.
+    "D401",
+]
+
+# Every Python file states its licence on a line of its own, which this rule
+# reads in place of a copyright notice. The colon is written as a class, so
+# that the licence tool does not read this line as this file's own licence.
+[tool.ruff.lint.flake8-copyright]
+notice-rgx = "SPDX-License-Identifier[:] Apache-2\\.0"
+
+[tool.ruff.lint.per-file-ignores]
+# A sentence of the schema is written on one line, however long it is.
+"kinegraph/src/kinegraph/describe.py" = ["E501"]
+"**/tests/**" = [
+    # A test states what it expects with `assert`.
+    "S101",
+    # A test file is collected by its path, and is no module of a package.
+    "INP001",
+]
+
+# Strict over the packages and their tests, read as the oldest Python that the
+# packages support. A suppression that no longer silences anything fails.
+[tool.pyright]
+include = ["kinegraph"]
+extraPaths = ["kinegraph/src"]
+typeCheckingMode = "strict"
+pythonVersion = "3.11"
+reportUnnecessaryTypeIgnoreComment = "error"
+
+# The packages are read from their source, since nothing builds them yet.
+[tool.pytest.ini_options]
+minversion = "9.0"
+testpaths = ["kinegraph/tests"]
+pythonpath = ["kinegraph/src"]
+addopts = ["--strict-config", "--strict-markers"]
+xfail_strict = true
+filterwarnings = ["error"]
