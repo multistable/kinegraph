@@ -4,9 +4,13 @@
 # in the row `contexts`.
 #
 # Each list runs from top to bottom, and a crate imports downward only. The order
-# cannot show two exceptions. `intake` and `rehearsals` stand beside each other,
-# and neither imports the other. And only a host imports `infrastructure`: what
-# needs a supplier calls a trait in `ports`, and the host hands it the adapter.
+# cannot show four exceptions:
+#
+# - `intake` and `rehearsals` are strangers: neither imports the other.
+# - Only a host imports `infrastructure`. What needs a supplier calls a trait in
+#   `ports`, and the host hands it the adapter.
+# - A pack imports `sdk` and `formats` alone.
+# - `mechanisms` imports `utils` alone.
 #
 # A name is listed here before it has code, and only what has code gets a folder.
 #
