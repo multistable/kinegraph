@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: Apache-2.0
+//! Picks the files that the crate embeds, and writes the table of them.
+//!
+//! They are those of the bundle, which is built outside Cargo into `ui/bundle/files/`. Where there is none, a debug build embeds one page that says so, and a release build fails: both give the commands that build it.
+
+use std::error::Error;
+use std::fmt::Write as _;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+/// The commands that build the bundle, run from the repository's root.
+const COMMANDS: [&str; 2] = [
+    "pnpm --dir ui install --frozen-lockfile",
+    "pnpm --dir ui --recursive run build",
+];
+
+fn main() {
+    if let Err(error) = embedded() {
+        println!("cargo::error={error}");
+    }
+}
+
+/// Writes the table of the files that the crate embeds to `files.rs`, in Cargo's folder for what a script writes.
+///
+/// # Errors
+///
+/// Where a release build finds no bundle, where the bundle holds a file of no known type, and where a file is not read or written.
+fn embedded() -> Result<(), Box<dyn Error>> {
+    let out = PathBuf::from(std::env::var("OUT_DIR")?);
+    let bundle = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../ui/bundle");
+    // The folder around the files is in the repository, so it is always there. While a path that it watches is missing, Cargo runs the script again at every build.
+    println!("cargo::rerun-if-changed={}", bundle.display());
+    let mut folder = bundle.join("files");
+    if !folder.join("index.html").is_file() {
+        let [install, build] = COMMANDS;
+        if std::env::var("PROFILE")? == "release" {
+            return Err(format!(
+                "a release build embeds the web page, and `ui/bundle/files/` holds none: from the repository's root, run `{install}`, then `{build}`"
+            )
+            .into());
+        }
+        folder = out.join("no-bundle");
+        fs::create_dir_all(&folder)?;
+        fs::write(folder.join("index.html"), no_bundle(install, build))?;
+    }
+    fs::write(out.join("files.rs"), table(&folder)?)?;
+    Ok(())
+}
+
+/// Returns the page of a build with no bundle.
+fn no_bundle(install: &str, build: &str) -> String {
+    format!(
+        "<!doctype html>
+<html lang=\"en\">
+<meta charset=\"utf-8\">
+<title>kinegraph</title>
+<h1>kinegraph</h1>
+<p>This build of the program holds no web page. To give it one, run these from the repository's root, then build the program again:</p>
+<pre>{install}
+{build}</pre>
+<p><a href=\"/v1/describe\">What the program says of itself</a> is served without one.</p>
+</html>
+"
+    )
+}
+
+/// Returns the table of the files under `folder`, in the order of their names, as the Rust expression that the crate includes.
+fn table(folder: &Path) -> Result<String, Box<dyn Error>> {
+    let mut places = Vec::new();
+    walk(folder, &mut places)?;
+    places.sort();
+    let mut rows = String::new();
+    for place in places {
+        let path = text(place.strip_prefix(folder)?)?;
+        let (media_type, place) = (media_type(path)?, text(&place)?);
+        writeln!(
+            rows,
+            "File {{ path: {path:?}, media_type: {media_type:?}, bytes: include_bytes!({place:?}) }},"
+        )?;
+    }
+    Ok(format!("&[\n{rows}]\n"))
+}
+
+/// Returns `path` as text.
+fn text(path: &Path) -> Result<&str, String> {
+    path.to_str()
+        .ok_or_else(|| format!("the path {} is no text", path.display()))
+}
+
+/// Adds every file under `folder`, at any depth, to `places`.
+fn walk(folder: &Path, places: &mut Vec<PathBuf>) -> std::io::Result<()> {
+    for entry in fs::read_dir(folder)? {
+        let place = entry?.path();
+        if place.is_dir() {
+            walk(&place, places)?;
+        } else {
+            places.push(place);
+        }
+    }
+    Ok(())
+}
+
+/// Returns the media type of the file at `path`, by its ending.
+///
+/// # Errors
+///
+/// Where the ending is not listed here: a browser refuses a script or a style of the wrong type, and shows an empty page.
+fn media_type(path: &str) -> Result<&'static str, String> {
+    match path.rsplit_once('.') {
+        Some((_, "html")) => Ok("text/html; charset=utf-8"),
+        Some((_, "js")) => Ok("text/javascript; charset=utf-8"),
+        Some(_) | None => Err(format!(
+            "the bundle holds `{path}`, and the build script of `kinegraph-ui-files` knows no media type for it: add its ending there"
+        )),
+    }
+}

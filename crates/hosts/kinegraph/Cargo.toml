@@ -12,9 +12,17 @@ publish.workspace = true
 [lints]
 workspace = true
 
+# `http-body-util` gives the body of an answer that is bytes and no text, as a
+# file of the web page may be. Of tokio: `signal` for what stops the server, and
+# `net` and `rt` for what it runs on.
 [dependencies]
+http-body-util = { version = "0.1.5", default-features = false }
+hyper = { version = "1.12.0", default-features = false, features = ["http1", "server"] }
+listen.workspace = true
 output.workspace = true
 serde_json.workspace = true
+tokio = { version = "1.54.1", default-features = false, features = ["net", "rt", "signal"] }
+ui-files.workspace = true
 
 [dev-dependencies]
 # The tests hold the answer to its committed schema. It fetches nothing, since

@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The program `kinegraph`.
 //!
-//! It takes one command today: `kinegraph describe` prints what the program says of itself, as one line of JSON. Any other words are refused with the command to give, and exit 2.
+//! It takes two commands today. `kinegraph describe` prints what the program says of itself, as one line of JSON. `kinegraph serve` serves the same over HTTP, with the web page that shows it, until a signal stops it. Any other words are refused with the commands to give, and exit 2.
+
+mod asked;
+mod describe;
+mod route;
+mod serve;
 
 use std::io::Write as _;
 use std::process::ExitCode;
 
-use output::Description;
+use crate::asked::Asked;
+use crate::serve::Listening;
 
 #[expect(
     clippy::disallowed_methods,
@@ -14,13 +20,24 @@ use output::Description;
 )]
 fn main() -> std::io::Result<ExitCode> {
     let words: Vec<_> = std::env::args_os().skip(1).collect();
-    if words != ["describe"] {
-        let mut stderr = std::io::stderr().lock();
-        writeln!(stderr, "usage: kinegraph describe")?;
-        return Ok(ExitCode::from(2));
+    let mut stdout = std::io::stdout();
+    let mut stderr = std::io::stderr();
+    match Asked::read(&words) {
+        Ok(Asked::Describe) => stdout.write_all(describe::line()?.as_bytes())?,
+        Ok(Asked::Serve(address)) => match Listening::start(address) {
+            Ok(listening) => {
+                writeln!(stdout, "{}", listening.ready())?;
+                listening.serve();
+            }
+            Err(unserved) => {
+                writeln!(stderr, "kinegraph: {unserved}")?;
+                return Ok(ExitCode::FAILURE);
+            }
+        },
+        Err(refused) => {
+            writeln!(stderr, "{refused}")?;
+            return Ok(ExitCode::from(2));
+        }
     }
-    let mut stdout = std::io::stdout().lock();
-    serde_json::to_writer(&mut stdout, &Description::of(env!("CARGO_PKG_VERSION")))?;
-    writeln!(stdout)?;
     Ok(ExitCode::SUCCESS)
 }
