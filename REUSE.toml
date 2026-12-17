@@ -10,7 +10,7 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "The kinegraph Authors"
 
 [[annotations]]
-path = ["**/*.md", "**/NOTICE"]
+path = ["**/*.md", "**/NOTICE", "**/package.json"]
 SPDX-FileCopyrightText = "The kinegraph Authors"
 SPDX-License-Identifier = "Apache-2.0"
 
@@ -45,8 +45,6 @@ path = [
     "typescript/kinegraph/package.json",
     "typescript/kinegraph/pnpm-lock.yaml",
     "ui/.node-version",
-    "ui/app/package.json",
-    "ui/package.json",
     "ui/pnpm-lock.yaml",
 ]
 SPDX-FileCopyrightText = "The kinegraph Authors"
