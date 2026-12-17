@@ -128,7 +128,7 @@ typeCheckingMode = "strict"
 pythonVersion = "3.11"
 reportUnnecessaryTypeIgnoreComment = "error"
 # A `type: ignore` silences every rule of its line, whichever it names. A suppression is
-# `# pyright: ignore[<rule>]`.
+# `# pyright: ignore[<rule>] -- <reason>`.
 enableTypeIgnoreComments = false
 # The scripts of `packaging/` load their own folder's modules, as these are read here.
 executionEnvironments = [{ root = "../packaging" }, { root = "." }]

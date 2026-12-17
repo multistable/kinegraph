@@ -13,4 +13,4 @@ rule:
     - not:
         has:
           field: body
-          regex: '(?s)^"""[^\n]+\n.*\n\s+Scenario: \S.*\n\s+Expected behavior:\s*\n\s+- '
+          regex: '(?s)^r?"""[^\n]+\n.*\n\s+Scenario: \S.*\n\s+Expected behavior:\s*\n\s+- '
