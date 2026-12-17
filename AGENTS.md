@@ -1,0 +1,68 @@
+kinegraph is a workflow engine for AI agents: one program in Rust, a Python package, a TypeScript client and a web page.
+This is the root hub. Read it first; the hub nearest the file you change adds to it.
+
+## Before you
+
+| Before you | Open |
+|---|---|
+| write code, in any language | `.agents/skills/coding-style/SKILL.md` |
+| write a test, or change code that one holds | `.agents/skills/writing-tests/SKILL.md` |
+| add or move a crate, or have one import another | `crates/AGENTS.md`, then `crates/map.toml` |
+| change the Python package or its settings | `python/AGENTS.md` |
+| change the TypeScript client or its settings | `typescript/AGENTS.md` |
+| change the page under `ui/` | the first row's skill, then `[member.ui]` of `members.toml` |
+| change a check, a rule, a planted fault, a pinned tool or the push hook | `tools/AGENTS.md` |
+| add a dependency, or move a version | `tools/AGENTS.md` |
+| add a member, or change what one publishes or reads | the head of `members.toml` |
+| commit, push or open a pull request | `CONTRIBUTING.md` |
+
+## If your session started in another repository
+
+No hub and no skill of this one loads by itself. Every path in a hub or a skill is from this repository's root: open the row's file before you write.
+
+## Rules
+
+- **`cargo xtask verify` judges every change, on a laptop and in CI alike,** so that both give one verdict. Held by `.github/workflows/ci.yml`, whose jobs run it, one for each member.
+- **A rule is the same in Rust, Python and TypeScript:** one that enters a language enters all three in the same change, or says why it cannot. Held by a reader.
+- **A sentence that says something is held names what holds it,** a setting, a rule or a test, and says "a reader" where nothing does, so that no text promises what nothing checks. Held by a reader.
+- **Only what is in this repository is cited,** in code, guides, commits and pull requests, so that every citation resolves and nothing private is published. Held by a reader.
+- **A push is three steps: commit, read each message again, push,** since a tool may have added a line that says more than you mean to. The reading is held by a reader. A push to `main`, a forced push and a trailer that `CONTRIBUTING.md` does not name are refused by `tools/hooks/pre-push`, once `cargo xtask doctor --install` has switched it on.
+- **Every file states its licence:** an SPDX line at its head, or a line of `REUSE.toml` for Markdown and for a form that carries no comment. Held by `ruff/CPY001` in Python, and elsewhere by a reader.
+- **A member reads another only through what that one publishes,** as `members.toml` lists. Held by a reader.
+- **A generated file is never edited:** change its source and run its generator. Held by the checks `schemas`, `models` and `types`.
+- **An agent works in a git worktree and on a branch of its own,** never in a checkout that another session uses, **and runs heavy commands one at a time,** so that no two builds share a folder or starve each other. Held by a reader.
+- **Change this file in the change that adds or drops a member, or a rule that is true of every file.**
+
+## Map
+
+- [`crates/`](crates/AGENTS.md): the Rust workspace: the program and the published language.
+- [`python/`](python/AGENTS.md): the Python package.
+- [`typescript/`](typescript/AGENTS.md): the client library for TypeScript.
+- `ui/`: the web page that the program serves.
+- `packaging/`: what packs the built program as a wheel and an image.
+- `charts/`: the Helm chart.
+- [`tools/`](tools/AGENTS.md): what judges the repository. No member: its crate stands in the Rust workspace.
+- `contracts/`: what `crates/` publishes for the others, generated and committed.
+
+## Language
+
+Owns:
+
+- **fault**: what is wrong in the tree.
+- **finding**: the report of one fault: what names it (a rule's word, a code), its place, what is wrong and the mend. `verify` makes findings, and so does a reader.
+
+## Commands
+
+```sh
+cargo xtask  # every command
+cargo xtask doctor --install  # once in each checkout: the pinned tools, and git's push hook
+cargo xtask verify  # judges a change: exit 0 for no finding, 1 for any, 2 for none where a tool failed
+cargo xtask verify --fast  # leaves out the checks that run tests
+cargo xtask verify --member python  # one member's checks
+```
+
+## Pointers
+
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): how a change is made, and the trailers a commit may end with
+- [`GOVERNANCE.md`](GOVERNANCE.md): who decides, and who merges
+- [`members.toml`](members.toml): each member, and each check that a change to it owes

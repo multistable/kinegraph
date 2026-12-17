@@ -1,0 +1,31 @@
+`python/` is the uv workspace of the Python packages: today `kinegraph`, with the models of what the program answers. The root hub holds for it too.
+
+## Rules
+
+- **One file sets the rules of all Python,** [`python/pyproject.toml`](pyproject.toml), and the checks of `packaging/` read it too. A package's own manifest, such as `python/kinegraph/pyproject.toml`, says what the package is, and sets no rule. Held by a reader.
+- **A module imports only what is below it.** `[tool.importlinter]` holds the order, the six contexts as `crates/map.toml` lists them, and a module that no line names is refused: name a new module on its line in the change that adds it. Held by the check `imports`.
+- **Every name has its type:** pyright reads the packages and their tests as strict, and neither `Any` nor `cast` is imported. Held by the check `pyright` and by `ruff/TID251`.
+- **Every family of ruff's rules is on,** and each exception stands in the settings with its reason. Held by the check `ruff`.
+- **`python/kinegraph/src/kinegraph/describe.py` is written from `contracts/schemas/describe.v1.json`,** never by hand. Held by the check `models`.
+- **A test file mirrors its module:** `python/kinegraph/tests/test_<module>.py` for `python/kinegraph/src/kinegraph/<module>.py`. Held by a reader.
+- **A test ends within 4 seconds, and a warning fails it.** Held by `timeout` and `filterwarnings` in `[tool.pytest.ini_options]`.
+- **The code is read as Python 3.11,** the oldest that the packages support. Held by `pythonVersion` in `[tool.pyright]`.
+- **Change this file in the change that adds a package, or a rule that is Python's alone.**
+
+## Map
+
+- `python/pyproject.toml`: the workspace, the tools at their versions, and every rule.
+- `python/uv.lock`: the version of each tool and dependency.
+- `python/kinegraph/`: the package, with its modules under `python/kinegraph/src/kinegraph/` and its tests under `python/kinegraph/tests/`.
+
+## Commands
+
+Put `target/tools/bin` first on your `PATH`, so that `uv` is the pinned one.
+
+```sh
+cargo xtask verify --member python  # every check of the member
+uv run --directory python --locked pytest kinegraph/tests/test_describe.py  # one file's tests
+uv run --directory python --locked ruff format  # lays the files out
+uv run --directory python --locked ruff rule T201  # what a rule asks, and why
+uv run --directory python --locked datamodel-codegen  # writes the model again
+```

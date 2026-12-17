@@ -1,0 +1,36 @@
+`crates/` is the Rust workspace: the program `kinegraph`, the published language, and what both are built from. The root hub holds for it too. `tools/xtask` is in the workspace, and [`tools/AGENTS.md`](../tools/AGENTS.md) is its hub.
+
+## Rules
+
+- **A crate's folder is its place:** `crates/<row>/<crate>`, and `crates/contexts/<context>/<layer>/<crate>` in the row `contexts`. Open [`crates/map.toml`](map.toml) before you add or move one: it lists the rows, the contexts and the layers from top to bottom, says what each holds, and gives the four exceptions that the order cannot show. Held by a reader.
+- **A crate imports downward only.** Held by a reader: no check reads the map's order yet.
+- **The contexts are the map's six,** and the program's answer names the same six, in the same order. Held by `the_answer_and_the_map_agree`.
+- **A name is in the map before it has code, and only what has code gets a folder.** Held by a reader.
+- **A crate is named for its folder:** its package is `kinegraph-<folder>`, and the program's is `kinegraph`. Held by a reader.
+- **The lints are set once,** in `[workspace.lints]` of the root `Cargo.toml`, with their thresholds in `clippy.toml`. A crate takes them with `[lints] workspace = true`, and sets none of its own. Held by a reader.
+- **A crate's tests are one program,** `tests/<crate>/main.rs` in its folder, with a file beside it for each behaviour, and none under `src`. Held by a reader.
+- **`contracts/` is written from `crates/formats/output`,** never by hand. Held by the check `schemas`.
+- **Change this file in the change that adds a row, or a crate to the map below.**
+
+## Map
+
+- `crates/formats/output`: what the program says of itself, and the schema by which other languages read it.
+- `crates/hosts/kinegraph`: the program.
+- `crates/utils/listen`: the HTTP listener that holds every caller to its bounds.
+- `crates/utils/ui-files`: the files of the web page, embedded when the program is built.
+
+## Language
+
+Owns:
+
+- **row**: a folder of `crates/` whose crates import only from the rows below it.
+- **layer**: one of a context's six folders, from `api` down to `domain`.
+- **crate**: one package of the workspace, at its place.
+
+## Commands
+
+```sh
+cargo xtask verify --member crates  # every check of the workspace
+cargo test --package kinegraph-listen  # one crate's tests
+cargo run --package kinegraph-output --example schemas  # writes contracts/ again
+```
