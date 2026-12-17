@@ -8,7 +8,7 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
 
-import { type Browser, chromium, type Page } from "playwright-core";
+import { type Browser, chromium, type Page, type Route } from "playwright-core";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
 const program = process.env["KINEGRAPH"];
@@ -62,28 +62,32 @@ test("the page shows what the program's command prints", async () => {
 });
 
 /**
- * A page whose call is refused, or never answered, says so.
+ * A page whose call is refused, is cut off, or is answered with something else says so.
  *
- * Scenario: Chrome opens the page twice; its call is answered 503 the first time, and cut off the second.
+ * Scenario: Chrome opens the page three times; its call is answered 503 the first time, cut off the second, and answered 200 the third with JSON that is no description.
  *
  * Expected behavior:
- * - each time the page says that the server did not say what it is, and the first time it gives the status;
+ * - each time the page says that the server did not say what it is; the first time it gives the status, and the third that the answer is no description;
  * - no field is shown.
  */
 test("the page says that its call was refused", async () => {
   const page = await browser.newPage();
-  const call = "**/v1/describe";
-  const alert = page.getByRole("alert");
+  const said: string[] = [];
+  const answers: ((route: Route) => Promise<void>)[] = [
+    (route) => route.fulfill({ status: 503 }),
+    (route) => route.abort(),
+    (route) => route.fulfill({ json: { name: "another program" } }),
+  ];
+  for (const answer of answers) {
+    await page.route("**/v1/describe", answer, { times: 1 });
+    await page.goto(url);
+    said.push(await page.getByRole("alert").innerText());
+    expect(await page.locator("dl").count()).toBe(0);
+  }
 
-  await page.route(call, (route) => route.fulfill({ status: 503 }));
-  await page.goto(url);
-  const refused = await alert.innerText();
-  await page.unroute(call);
-  await page.route(call, (route) => route.abort());
-  await page.goto(url);
-  const cut = await alert.innerText();
-
-  expect(refused).toBe("The server did not say what it is: it answered 503.");
-  expect(cut).toContain("The server did not say what it is: ");
-  expect(await page.locator("dl").count()).toBe(0);
+  expect(said).toEqual([
+    "The server did not say what it is: it answered 503.",
+    expect.stringContaining("The server did not say what it is: "),
+    "The server did not say what it is: its answer is no description.",
+  ]);
 });

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// TypeScript only checks here: Vite builds the page, and Node strips the types.
+// TypeScript only checks here: Vite and vitest strip the types.
 {
   "compilerOptions": {
     "target": "es2024",

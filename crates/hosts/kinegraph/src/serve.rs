@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The server: it listens, says where, and serves until a signal stops it.
 //!
-//! It starts in two steps, so that the line that says where it listens is written only once it does, and once it has taken the signals that stop it: a stop that is sent on that line is not lost. `SIGINT`, which is what Ctrl-C sends, stops it at once. `SIGTERM` drains it: `/readyz` fails first, while it serves on.
+//! It starts in two steps, so that the line that says where it listens is written only once it does, and once it has taken the signals that stop it: a stop that is sent on that line is not lost. `SIGINT`, which is what Ctrl-C sends, stops it at once, unless it drains already. `SIGTERM` drains it: `/readyz` fails first, while it serves on.
 //!
 //! The two steps and the race of the signals are those of the program of <https://github.com/multistable/munus> at 8c0eb0e6115935a207ba2dc3b6b13d6971b142ca.
 
