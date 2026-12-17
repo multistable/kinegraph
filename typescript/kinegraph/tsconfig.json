@@ -1,24 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// TypeScript only checks here: Node strips the types.
 {
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "target": "es2024",
-    "module": "preserve",
-    "moduleResolution": "bundler",
-    "types": ["node"],
-    "allowJs": true,
-    "checkJs": true,
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "exactOptionalPropertyTypes": true,
-    "noImplicitOverride": true,
-    "noFallthroughCasesInSwitch": true,
-    "verbatimModuleSyntax": true,
-    "erasableSyntaxOnly": true,
-    "noEmit": true,
-    // The declarations of a dependency are its own to keep right: those of one
-    // that the generator uses fail under `exactOptionalPropertyTypes`.
-    "skipLibCheck": true
+    // Every exported name states its type, so that the declarations can be written
+    // from each file alone, and read by a compiler older than this one.
+    "declaration": true,
+    "isolatedDeclarations": true
   },
-  "include": ["generate.mjs", "src", "tests"]
+  "include": ["generate.ts", "src", "tests"]
 }

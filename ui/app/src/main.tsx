@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { ask } from "./shell/ask.ts";
 import { Page } from "./shell/page.tsx";
 
-const place = document.getElementById("root");
+const place = document.querySelector("#root");
 if (place === null) {
   throw new Error("index.html has no element `root` for the page");
 }

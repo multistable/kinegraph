@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 import { expect, test } from "vitest";
 
-import { stale, written } from "../generate.mjs";
+import { stale, written } from "../generate.ts";
 
 const SCHEMA = "contracts/schemas/describe.v1.json";
 const committed = await readFile(new URL("../src/describe.ts", import.meta.url), "utf8");

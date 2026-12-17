@@ -5,6 +5,7 @@
 //
 // - `pnpm --dir typescript/kinegraph run generate` writes each file that is stale, and prints `wrote <path>`;
 // - with `--check` it writes nothing, prints `stale <path>` with the command that mends it, and exits 1.
+import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
@@ -23,12 +24,8 @@ const FILES = [
   },
 ];
 
-/**
- * Returns the types that a schema states, as its generated file holds them.
- *
- * @param {string} schema
- */
-export async function written(schema) {
+/** Returns the types that a schema states, as its generated file holds them. */
+export function written(schema: string): Promise<string> {
   return compileFromFile(fileURLToPath(new URL(schema, ROOT)), {
     // A field that the schema does not name is the reader's to pass over, and is no part of the type.
     additionalProperties: false,
@@ -38,30 +35,25 @@ export async function written(schema) {
   });
 }
 
-/**
- * Returns whether the committed text, or none where the file does not exist, is not what its schema says now.
- *
- * @param {string | undefined} committed
- * @param {string} text
- */
-export function stale(committed, text) {
+/** Returns whether the committed text, or none where the file does not exist, is not what its schema says now. */
+export function stale(committed: string | undefined, text: string): boolean {
   return committed !== text;
 }
 
-/**
- * Returns the text of a file, or none where it does not exist.
- *
- * @param {URL} place
- */
-async function committed(place) {
-  try {
-    return await readFile(place, "utf8");
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      return undefined;
-    }
-    throw error;
+/** Writes a file where it is stale, or with `check` only finds that it is. Returns the line that says so, or none. */
+async function renew(check: boolean, path: string, schema: string): Promise<string[]> {
+  const place = new URL(path, ROOT);
+  const committed = existsSync(place) ? await readFile(place, "utf8") : undefined;
+  const text = await written(schema);
+  if (!stale(committed, text)) {
+    return [];
   }
+  if (check) {
+    process.exitCode = 1;
+    return [`stale ${path}: run \`${COMMAND}\`, and commit what it writes`];
+  }
+  await writeFile(place, text);
+  return [`wrote ${path}`];
 }
 
 if (import.meta.main) {
@@ -70,18 +62,9 @@ if (import.meta.main) {
   if (!check && words.length > 0) {
     throw new Error("give nothing, which writes the files, or `--check`");
   }
-  for (const { path, schema } of FILES) {
-    const place = new URL(path, ROOT);
-    const text = await written(schema);
-    if (!stale(await committed(place), text)) {
-      continue;
-    }
-    if (check) {
-      process.exitCode = 1;
-      console.log(`stale ${path}: run \`${COMMAND}\`, and commit what it writes`);
-    } else {
-      await writeFile(place, text);
-      console.log(`wrote ${path}`);
-    }
+  const said = await Promise.all(FILES.map(({ path, schema }) => renew(check, path, schema)));
+  for (const line of said.flat()) {
+    // oxlint-disable-next-line eslint/no-console -- this is a program, and the line is what it says
+    console.log(line);
   }
 }

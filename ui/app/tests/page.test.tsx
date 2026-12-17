@@ -4,7 +4,13 @@ import type { Description } from "kinegraph/describe";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
+import type { Said } from "../src/shell/ask.ts";
 import { Page } from "../src/shell/page.tsx";
+
+/** Returns the page, as it stands with the server. */
+function html(said: Said): string {
+  return renderToStaticMarkup(<Page said={said} />);
+}
 
 /**
  * The page shows each thing that the program says of itself, by its name.
@@ -21,9 +27,7 @@ test("the page shows each field of the description", () => {
     contexts: ["runs", "graphs"],
   };
 
-  const html = renderToStaticMarkup(<Page said={{ state: "answered", description }} />);
-
-  expect(html).toContain(
+  expect(html({ state: "answered", description })).toContain(
     "<dl><dt>Name</dt><dd>kinegraph</dd><dt>Version</dt><dd>1.2.3</dd><dt>Contexts</dt><dd><ul><li>runs</li><li>graphs</li></ul></dd></dl>",
   );
 });
@@ -39,10 +43,8 @@ test("the page shows each field of the description", () => {
  * - neither holds a list of fields.
  */
 test("a page with no description says why", () => {
-  const asked = renderToStaticMarkup(<Page said={{ state: "asked" }} />);
-  const refused = renderToStaticMarkup(
-    <Page said={{ state: "refused", why: "it answered 503" }} />,
-  );
+  const asked = html({ state: "asked" });
+  const refused = html({ state: "refused", why: "it answered 503" });
 
   expect(asked).toContain("The server was asked what it is.");
   expect(refused).toContain("The server did not say what it is: it answered 503.");

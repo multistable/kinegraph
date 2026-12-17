@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: Apache-2.0
+// What oxlint holds the TypeScript of `typescript/` and `ui/` to: four of its groups
+// whole, a few rules of the others by name, and a short list of exceptions, each with
+// its reason. Every fault is an error. A suppression stands above its line, and says
+// why: `// oxlint-disable-next-line <plugin>/<rule> -- <reason>`.
+{
+  "$schema": "./typescript/kinegraph/node_modules/oxlint/configuration_schema.json",
+  // Every plugin but those of jest, Next.js and Vue, which nothing here uses.
+  "plugins": [
+    "eslint",
+    "import",
+    "jsdoc",
+    "jsx-a11y",
+    "node",
+    "oxc",
+    "promise",
+    "react",
+    "react-perf",
+    "typescript",
+    "unicorn",
+    "vitest"
+  ],
+  // `typeAware` switches on the rules that read types, such as that of a promise that
+  // nothing waits for. A suppression that silences nothing fails.
+  "options": { "typeAware": true, "reportUnusedDisableDirectives": "error" },
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "pedantic": "error",
+    "perf": "error"
+  },
+  "rules": {
+    // Of the group `restriction`, whose rules contradict each other.
+    // Every name is typed, with no way round.
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/use-unknown-in-catch-callback-variable": "error",
+    // A suppression names its rule.
+    "unicorn/no-abusive-eslint-disable": "error",
+    // A library says nothing by itself.
+    "eslint/no-console": "error",
+
+    // The sizes are those of the other languages. A function holds 80 lines, counted
+    // without blank and comment lines.
+    "eslint/max-lines-per-function": [
+      "error",
+      { "max": 80, "skipBlankLines": true, "skipComments": true }
+    ],
+    "eslint/max-lines": ["error", { "max": 500 }],
+
+    // The exceptions.
+    // It reads the end of a `switch` over every case as reached. The compiler reads it
+    // right, and refuses a missing return by `noImplicitReturns`.
+    "typescript/consistent-return": "off",
+    // It asks that a type of React's or of a browser's be read-only all the way down.
+    "typescript/prefer-readonly-parameter-types": "off",
+    // A comment says what a function does in sentences, as in the other languages. The
+    // names and the types of what it takes and returns are in its signature.
+    "jsdoc/require-param": "off",
+    "jsdoc/require-returns": "off",
+    // The compiler imports what JSX needs.
+    "react/react-in-jsx-scope": "off"
+  },
+  // Its generator's.
+  "ignorePatterns": ["typescript/kinegraph/src/describe.ts"]
+}

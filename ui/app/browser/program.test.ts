@@ -28,8 +28,7 @@ beforeAll(async () => {
       stdio: ["ignore", "pipe", "inherit"],
     });
     server = started;
-    const [line] = await once(createInterface(started.stdout), "line");
-    url = JSON.parse(line).url;
+    url = address(await once(createInterface(started.stdout), "line"));
   }
   browser = await chromium.launch({ channel: "chrome" });
 }, 30_000);
@@ -39,8 +38,17 @@ afterAll(async () => {
   server?.kill("SIGINT");
 });
 
+/** Returns the address that the server gives in the line that it prints once it is ready. */
+function address([line]: unknown[]): string {
+  const ready: unknown = JSON.parse(String(line));
+  if (typeof ready === "object" && ready !== null && "url" in ready) {
+    return String(ready.url);
+  }
+  throw new Error(`the server's line gives no address: ${String(line)}`);
+}
+
 /** Returns what the page shows after the word `term`: the text of each element that `within` names there. */
-async function shown(page: Page, term: string, within = ""): Promise<string[]> {
+function shown(page: Page, term: string, within = ""): Promise<string[]> {
   return page.locator(`dt:text-is("${term}") + dd ${within}`).allInnerTexts();
 }
 
@@ -70,30 +78,23 @@ test("the page shows what the program's command prints", async () => {
 /**
  * A page whose call is refused, is cut off, or is answered with something else says so.
  *
- * Scenario: Chrome opens the page three times; its call is answered 503 the first time, cut off the second, and answered 200 the third with JSON that is no description.
+ * Scenario: Chrome opens a page for each; its call is answered 503 in the first, cut off in the second, and answered 200 in the third with JSON that is no description.
  *
  * Expected behavior:
- * - each time the page says that the server did not say what it is; the first time it gives the status, and the third that the answer is no description;
+ * - each page says that the server did not say what it is; the first gives the status, and the third that the answer is no description;
  * - no field is shown.
  */
-test("the page says that its call was refused", async () => {
+test.each<[string, (route: Route) => Promise<void>, string]>([
+  ["refused", (route) => route.fulfill({ status: 503 }), "it answered 503."],
+  ["cut off", (route) => route.abort(), ""],
+  ["other", (route) => route.fulfill({ json: { name: "a" } }), "its answer is no description."],
+])("the page says that its call was not answered: %s", async (_, answer, why) => {
   const page = await browser.newPage();
-  const said: string[] = [];
-  const answers: ((route: Route) => Promise<void>)[] = [
-    (route) => route.fulfill({ status: 503 }),
-    (route) => route.abort(),
-    (route) => route.fulfill({ json: { name: "another program" } }),
-  ];
-  for (const answer of answers) {
-    await page.route("**/v1/describe", answer, { times: 1 });
-    await page.goto(url);
-    said.push(await page.getByRole("alert").innerText());
-    expect(await page.locator("dl").count()).toBe(0);
-  }
+  await page.route("**/v1/describe", answer);
 
-  expect(said).toEqual([
-    "The server did not say what it is: it answered 503.",
-    expect.stringContaining("The server did not say what it is: "),
-    "The server did not say what it is: its answer is no description.",
-  ]);
+  await page.goto(url);
+
+  const said = await page.getByRole("alert").innerText();
+  expect(said).toContain(`The server did not say what it is: ${why}`);
+  expect(await page.locator("dl").count()).toBe(0);
 });
