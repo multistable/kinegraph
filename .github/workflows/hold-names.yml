@@ -30,8 +30,6 @@ on:
           - nothing
           - pypi/kinegraph
           - pypi/kinegraph-cli
-          - pypi/kinegraph-runtime
-          - pypi/kinegraph-temporal
           - crates
           - npm
 
