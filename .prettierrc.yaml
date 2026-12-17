@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
+# How Prettier lays out the files of `typescript/` and `ui/`: as it does by itself,
+# but for the length of a line, which is that of the other languages here.
+printWidth: 100

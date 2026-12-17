@@ -2,7 +2,7 @@
 //! A small repository of a test's own, in which the built tool runs. Its checks run `says.sh`, which prints a file and ends as it is told, so that no test needs the tools themselves.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// Prints the file `$1` on the stream `$3`, and exits with `$2`.
@@ -32,6 +32,33 @@ impl Tree {
         tree.write("members.toml", members);
         tree.write("tools/xtask/tools.toml", "");
         tree.write("says.sh", SAYS);
+        tree
+    }
+
+    /// Returns a repository that holds each file of this one, as it stands, and a link to this one's pinned tools. What git ignores stays there from an earlier run, such as the packages, whose programs a Mac reads whole before it first runs them.
+    pub(crate) fn copy(name: &str) -> Self {
+        let tree = Self(PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name));
+        fs::create_dir_all(&tree.0).unwrap();
+        tree.run("git init --quiet");
+        tree.run("git clean --quiet --force -d");
+        let here = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let listed = Command::new("git")
+            .args(["ls-files", "--cached", "--others", "--exclude-standard"])
+            .current_dir(&here)
+            .output()
+            .unwrap();
+        let listed = String::from_utf8(listed.stdout).unwrap();
+        // Git still lists a file that is deleted and not committed.
+        for file in listed.lines().filter(|file| here.join(file).is_file()) {
+            let to = tree.0.join(file);
+            fs::create_dir_all(to.parent().unwrap()).unwrap();
+            fs::copy(here.join(file), to).unwrap();
+        }
+        let tools = tree.0.join("target/tools");
+        if !tools.is_symlink() {
+            fs::create_dir_all(tree.0.join("target")).unwrap();
+            std::os::unix::fs::symlink(here.join("target/tools"), tools).unwrap();
+        }
         tree
     }
 

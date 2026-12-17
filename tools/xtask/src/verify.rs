@@ -155,7 +155,7 @@ fn finding(root: &Path, (member, name): (&str, &str), check: &Check, told: Told)
         Kind::Lint => name.to_owned(),
         Kind::Test => "test".to_owned(),
     });
-    let code = rule.rsplit('/').next().unwrap_or_default();
+    let code = rule.split_once('/').map_or(&*rule, |(_, code)| code);
     let fix = sentence(
         &told
             .fix

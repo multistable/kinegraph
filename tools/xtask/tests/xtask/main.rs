@@ -4,6 +4,8 @@
 #[cfg(test)]
 mod doctor;
 #[cfg(test)]
+mod planted;
+#[cfg(test)]
 mod pushes;
 #[cfg(test)]
 mod reports;

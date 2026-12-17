@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# What a program writes is laid out by that program.
+/typescript/kinegraph/src/describe.ts
+/ui/bundle/files/
+pnpm-lock.yaml

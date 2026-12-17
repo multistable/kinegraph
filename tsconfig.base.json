@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: Apache-2.0
+// What the compiler holds every TypeScript file to. Each package extends it, and adds
+// only what it runs on and what it publishes. TypeScript only checks here: Node, Vite
+// and vitest strip the types.
+{
+  "compilerOptions": {
+    "target": "es2024",
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "types": ["node"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    // The declarations of a dependency are its own to keep right.
+    "skipLibCheck": true
+  }
+}

@@ -1,0 +1,6 @@
+::error file=src/a (b)%2C c.ts,line=5,endLine=5,col=5,endColumn=8,title=typescript(no-floating-promises)::src/a (b), c.ts:5:5: Promises must be awaited, add void operator to ignore.
+::error file=src/describe.ts,line=1,endLine=1,col=1,endColumn=53,title=oxlint::src/describe.ts:1:1: Unused oxlint-disable directive (no problems were reported).
+::error file=tests/page.test.tsx,line=9,endLine=9,col=22,endColumn=40,title=react-perf(jsx-no-new-object-as-prop)::tests/page.test.tsx:9:22: JSX attribute values should not contain objects created in the same scope.
+
+Found 0 warnings and 3 errors.
+Finished in 77ms on 4 files with 414 rules using 18 threads.
