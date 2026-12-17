@@ -15,7 +15,7 @@ const CODE: [&str; 4] = ["py", "rs", "ts", "tsx"];
 /// Prints each fault among the files of `folders`, which are read from the folder that this runs in, and returns the exit: 1 for any, and 2 where git cannot list the files. With `most`, a fault is a folder that holds more files of code. With none, it is a crate whose manifest does not take the workspace's lints.
 pub(crate) fn run(most: Option<usize>, folders: &[String], out: &mut impl Write) -> io::Result<u8> {
     // The words are git's, so `:!<folder>` leaves a folder out. What git ignores is no file of the repository's.
-    let list = "ls-files --cached --others --exclude-standard --".split(' ');
+    let list = "ls-files -z --cached --others --exclude-standard --".split(' ');
     let mut git = Command::new("git");
     let git = git.args(list).args(folders).stderr(Stdio::inherit());
     let git = git.output()?;
@@ -23,7 +23,7 @@ pub(crate) fn run(most: Option<usize>, folders: &[String], out: &mut impl Write)
         return Ok(UNJUDGED);
     }
     let listed = String::from_utf8_lossy(&git.stdout);
-    let files = listed.lines().map(Path::new);
+    let files = listed.split('\0').map(Path::new);
     let faults = match most {
         Some(most) => crowded(files, most),
         None => files.filter_map(loose).collect(),

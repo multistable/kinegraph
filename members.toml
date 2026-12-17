@@ -83,7 +83,8 @@ run = "xtask folders 15 crates tools/xtask/src tools/xtask/tests"
 report = "cases"
 fix = "Part the folder into folders, each for one thing."
 
-# The lints are set once, in the root `Cargo.toml`.
+# The lints are set once, in the root `Cargo.toml`. The placeholders of `packaging/names/` are no
+# crate of the workspace, and are not read.
 [member.crates.check.crate-lints]
 run = "xtask lints crates tools :!tools/xtask/planted"
 report = "cases"
