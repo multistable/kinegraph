@@ -37,7 +37,7 @@ fix = "mend it"
 ///
 /// Expected behavior:
 /// - each run exits 1 and prints that one fault: in words, as JSON by its fields, and as GitHub's command with the reserved characters escaped;
-/// - standard error says what each command came to, and the sum.
+/// - standard error says what each command came to, where all that a tool with a fault printed is, and the sum.
 #[test]
 fn a_fault_is_one_line_in_each_form() {
     let tree = Tree::new("forms", MEMBERS);
@@ -55,6 +55,10 @@ fn a_fault_is_one_line_in_each_form() {
 
         assert_eq!((said.exit, said.out), (Some(1), line));
         assert!(said.err.contains("note: zebra/layout: 1 finding, "));
+        assert!(
+            said.err
+                .contains(" s; `target/xtask/zebra-layout.log` may hold more\n")
+        );
         let sum = "verify: 1 finding and no failed tool in 3 commands, the checks of zebra, ant, ";
         assert!(said.err.contains(sum), "{}", said.err);
     }
@@ -88,10 +92,10 @@ fn the_words_choose_which_checks_run() {
 
 /// Words that ask for nothing are refused, and so is a list of members that cannot be read: neither passes as a clean run.
 ///
-/// Scenario: an unknown command, option, form and member, and an option without its value; then a `members.toml` with a key that is none; then no word at all.
+/// Scenario: an unknown command, option, form and member, and an option without its value; the checks that are no test, where each is one; then a `members.toml` with a key that is none; then no word at all.
 ///
 /// Expected behavior:
-/// - each of the first exits 2, prints nothing on standard output, and names what is not understood;
+/// - each of the first exits 2, prints nothing on standard output, and names what is not understood, or says that nothing was checked;
 /// - no word lists the commands, and exits 0.
 #[test]
 fn words_that_ask_for_nothing_are_refused() {
@@ -109,6 +113,10 @@ fn words_that_ask_for_nothing_are_refused() {
         "`bee` is no member: the members are `zebra`, `ant`",
     );
     refused("verify --member", "`--member` takes a value");
+    let tests = MEMBERS.replace("kind = \"test\"\n", "");
+    let tests = tests.replace("report =", "kind = \"test\"\nreport =");
+    tree.write("members.toml", &tests);
+    refused("verify --fast", "Nothing was checked: `--fast` leaves out");
     tree.write("members.toml", &MEMBERS.replace("kind =", "kin ="));
     refused("verify", "`tests`: unknown field `kin`");
 

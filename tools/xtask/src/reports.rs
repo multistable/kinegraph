@@ -143,15 +143,18 @@ fn command(line: &str) -> Option<Told> {
         text.replace("%2C", ",").replace("%25", "%")
     };
     let (properties, text) = line.strip_prefix("::error ")?.split_once("::")?;
-    let properties = properties.split(',');
+    let properties = format!(",{properties}");
+    // Ruff leaves a comma in a path as it is, so a value ends where the next name begins.
     let property = |name| {
-        properties
-            .clone()
-            .find_map(|one| one.strip_prefix(name))
-            .map(plain)
+        let (_, value) = properties.split_once(name)?;
+        let names = [",title=", ",file=", ",line=", ",col", ",end"];
+        let cut = names.iter().fold(value, |value, name| {
+            value.split_once(name).map_or(value, |(before, _)| before)
+        });
+        Some(plain(cut))
     };
-    let (title, file, text) = (property("title=")?, property("file=")?, plain(text));
-    let at = Some((file.as_str(), property("line=")?.parse().ok()?));
+    let (title, file, text) = (property(",title=")?, property(",file=")?, plain(text));
+    let at = Some((file.as_str(), property(",line=")?.parse().ok()?));
     let Some((tool, code)) = title
         .trim_end_matches(')')
         .split_once(" (")
@@ -212,7 +215,7 @@ fn tsc(line: &str) -> Option<Told> {
     let (before, after) = line.split_once("error TS")?;
     let (code, message) = after.split_once(": ")?;
     let at = before
-        .split_once('(')
+        .rsplit_once('(')
         .and_then(|(path, rest)| Some((path, rest.split(',').next()?.parse().ok()?)));
     Some(Told::new(Some(format!("tsc/TS{code}")), at, message, None))
 }

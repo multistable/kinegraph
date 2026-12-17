@@ -34,6 +34,13 @@ pub(crate) fn run(asked: &Verify, out: &mut impl Write, err: &mut impl Write) ->
         Ok(chosen) => chosen,
         Err(refused) => return writeln!(err, "xtask: {}", sentence(&refused)).map(|()| UNJUDGED),
     };
+    if !members
+        .iter()
+        .any(|(_, of)| owed(of, asked).next().is_some())
+    {
+        let why = "nothing was checked: `--fast` leaves out every check that was asked for";
+        return writeln!(err, "xtask: {}", sentence(why)).map(|()| UNJUDGED);
+    }
     let (ended, took) = timed(|| every(&root, &members, asked));
     let (mut findings, mut failures, commands) = (Vec::new(), Vec::new(), ended.len());
     for Ended { name, took, judged } in ended {
@@ -41,7 +48,12 @@ pub(crate) fn run(asked: &Verify, out: &mut impl Write, err: &mut impl Write) ->
             Ok(found) => count(found.len(), "finding"),
             Err(_) => "a failed tool".to_owned(),
         };
-        writeln!(err, "note: {name}: {came_to}, {took:.1} s")?;
+        // A tool can name one fault, and stop at another that no reader knows.
+        let more = match &judged {
+            Ok(found) if !found.is_empty() => format!("; `{}` may hold more", tool::log(&name)),
+            _ => String::new(),
+        };
+        writeln!(err, "note: {name}: {came_to}, {took:.1} s{more}")?;
         match judged {
             Ok(found) => findings.extend(found),
             Err(failure) => failures.push(failure),
@@ -81,6 +93,13 @@ pub(crate) fn run(asked: &Verify, out: &mut impl Write, err: &mut impl Write) ->
     })
 }
 
+/// Returns the checks of a member that are asked for.
+fn owed<'a>(of: &'a Member, asked: &Verify) -> impl Iterator<Item = &'a (String, Check)> {
+    let fast = asked.fast;
+    let checks = of.check.iter();
+    checks.filter(move |(_, check)| !fast || check.kind == Kind::Lint)
+}
+
 /// Runs the commands of `members`, and returns what each came to, in the order in which they ended.
 fn every(root: &Path, members: &[(String, Member)], asked: &Verify) -> Vec<Ended> {
     let (tell, told) = channel();
@@ -97,11 +116,7 @@ fn every(root: &Path, members: &[(String, Member)], asked: &Verify) -> Vec<Ended
 /// Runs the commands of one member, and tells what each came to. Where its packages cannot be made ready, no check of it runs.
 fn commands(root: &Path, member: &str, of: &Member, asked: &Verify, tell: &Sender<Ended>) {
     let prepare = of.prepare.iter().map(|run| ("prepare", run, None));
-    let checks = of
-        .check
-        .iter()
-        .filter(|(_, check)| !asked.fast || check.kind == Kind::Lint);
-    let checks = checks.map(|(name, check)| (name.as_str(), &check.run, Some(check)));
+    let checks = owed(of, asked).map(|(name, check)| (name.as_str(), &check.run, Some(check)));
     for (own, run, check) in prepare.chain(checks) {
         let name = format!("{member}/{own}");
         let (judged, took) = timed(|| {

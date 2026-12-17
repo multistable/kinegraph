@@ -22,6 +22,11 @@ pub(crate) struct Printed {
     pub(crate) unread: Failure,
 }
 
+/// Returns the file that holds all that the command `name` printed, from the root.
+pub(crate) fn log(name: &str) -> String {
+    format!("{LOGS}/{}.log", name.replace('/', "-"))
+}
+
 /// Runs `command` from `root`, with no colour and no input, and keeps all that it prints in the log of `name`.
 ///
 /// Returns nothing where the tool is content, which its exit alone says, and the failure of one that could not start.
@@ -41,7 +46,7 @@ pub(crate) fn run(root: &Path, name: &str, command: &str) -> Result<Option<Print
         })?;
     let [stdout, stderr] =
         [output.stdout, output.stderr].map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
-    let log = format!("{LOGS}/{}.log", name.replace('/', "-"));
+    let log = log(name);
     let all = format!("$ {command}\n{stdout}\n{stderr}\n{}\n", output.status);
     let kept = fs::create_dir_all(root.join(LOGS)).and_then(|()| fs::write(root.join(&log), all));
     kept.map_err(|error| {

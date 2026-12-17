@@ -31,7 +31,7 @@ const REPORTS: [(&str, &str, u8); 14] = [
 
 /// What each tool prints of a fault becomes one finding, and nothing else that it prints does.
 ///
-/// Scenario: each report is printed by a check that ends badly. Among the faults are a test that fails in a helper, in a fixture, by an error that it returns, and for want of a panic; an example in the documentation; and a file of tests that does not load. Beside them stand warnings, sums, and lines that look like a fault's.
+/// Scenario: each report is printed by a check that ends badly. Among the faults are a test that fails in a helper, in a fixture, by an error that it returns, and for want of a panic; an example in the documentation; a file of tests that does not load; and files whose names hold spaces, commas and brackets. Beside them stand warnings, sums, and lines that look like a fault's.
 ///
 /// Expected behavior:
 /// - the run exits 1, with the findings that are written beside the report: each at the file and the line that the tool names, or at the member where it names none, and with the tool's own help as its fix where it gives any.

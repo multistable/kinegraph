@@ -1,4 +1,5 @@
 $ tsc
+src/a b, (c).ts(1,14): error TS2322: Type 'string' is not assignable to type 'number'.
 src/shell/page.tsx(36,24): error TS2339: Property 'version' does not exist on type 'Description'.
 tests/page.test.tsx(20,5): error TS2353: Object literal may only specify known properties, and 'version' does not exist in type 'Description'.
 [ELIFECYCLE] Command failed with exit code 2.
