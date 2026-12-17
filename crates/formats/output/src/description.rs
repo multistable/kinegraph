@@ -11,7 +11,7 @@ use crate::Context;
 pub struct Description {
     /// The program's name.
     pub name: &'static str,
-    /// The version of the program, which is the version of its wheel, its image and its chart too.
+    /// The program's version.
     pub version: &'static str,
     /// The contexts that the program is designed in, from the top down. One is listed before it has code.
     pub contexts: &'static [Context],
