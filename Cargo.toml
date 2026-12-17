@@ -6,6 +6,7 @@ resolver = "3"
 members = [
     "crates/formats/output",
     "crates/hosts/kinegraph",
+    "crates/utils/listen",
 ]
 
 # Every crate inherits these. The version is the one version of the project:
@@ -29,7 +30,7 @@ publish = false
 # two different schemas.
 [workspace.dependencies]
 output = { package = "kinegraph-output", path = "crates/formats/output" }
-serde_json = { version = "1.0.154", default-features = false, features = ["preserve_order", "std"] }
+serde_json = { version = "1.0.157", default-features = false, features = ["preserve_order", "std"] }
 
 # The lints, set once. A crate takes them with `[lints] workspace = true`. Each
 # is denied, so that `cargo clippy` alone refuses what CI refuses, but for the
