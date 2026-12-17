@@ -7,7 +7,7 @@
     },
     "version": {
       "type": "string",
-      "description": "The version of the program, which is the version of its wheel, its image and its chart too."
+      "description": "The program's version."
     },
     "contexts": {
       "type": "array",
