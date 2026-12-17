@@ -21,8 +21,32 @@ env:
   CARGO_TERM_COLOR: never
 
 jobs:
+  members:
+    name: members
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      names: ${{ steps.members.outputs.names }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read the members' names
+        id: members
+        shell: python3 -I {0}
+        run: |
+          import json, os, tomllib
+
+          with open("members.toml", "rb") as file:
+              names = list(tomllib.load(file)["member"])
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"names={json.dumps(names)}", file=output)
+
   checks:
     name: ${{ matrix.member }}
+    needs: members
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -30,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        member: [crates, python, ui]
+        member: ${{ fromJSON(needs.members.outputs.names) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,17 +68,17 @@ jobs:
         with:
           version-file: python/pyproject.toml
           enable-cache: false
-      - name: Install the Node that ui/.node-version names
-        if: matrix.member == 'ui'
+      - name: Install the Node that typescript/kinegraph/.node-version names
+        if: matrix.member == 'typescript'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: ui/.node-version
+          node-version-file: typescript/kinegraph/.node-version
           package-manager-cache: false
-      - name: Install the pnpm that ui/package.json names
-        if: matrix.member == 'ui'
+      - name: Install the pnpm that typescript/kinegraph/package.json names
+        if: matrix.member == 'typescript'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          package_json_file: ui/package.json
+          package_json_file: typescript/kinegraph/package.json
       - name: Run the member's checks
         shell: python3 -I {0}
         env:
