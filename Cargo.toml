@@ -6,6 +6,7 @@ resolver = "3"
 members = [
     "crates/formats/output",
     "crates/hosts/kinegraph",
+    "crates/utils/listen",
 ]
 
 # Every crate inherits these. The version is the one version of the project:

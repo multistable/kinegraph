@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copied from the crate of the same name of https://github.com/multistable/munus
+# at d4ec808968757f60b9c5edd5e4c9c4ae45fc9520, without what no caller needs yet:
+# a body kept whole, calls held open, and what a head says of its host.
+[package]
+name = "kinegraph-listen"
+description = "The HTTP listener that holds every caller to the bounds its user gives it: the accept loop, the reading off of a call's body, the stop and its drain."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# hyper's HTTP/1.1 server serves a connection over a tokio stream, and
+# `hyper-util` gives it the stream and the timer. Of tokio: `rt` for a task for
+# each connection, `net` for the listener, `sync` for the bound on connections
+# and the phase, `time` for the bounds on time. The program gives the runtime.
+[dependencies]
+hyper = { version = "1.12.0", default-features = false, features = ["http1", "server"] }
+hyper-util = { version = "0.1.21", default-features = false, features = ["tokio"] }
+tokio = { version = "1.54.1", default-features = false, features = ["net", "rt", "sync", "time"] }
