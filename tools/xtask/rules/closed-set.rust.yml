@@ -9,6 +9,4 @@ message: |-
     help: name each field, or write `_` in its place
 rule:
   kind: remaining_field_pattern
-  inside:
-    any: [{ kind: struct_pattern }, { kind: tuple_struct_pattern }]
-    has: { field: type, regex: '(^|::)[A-Z]\w*::[A-Z]\w*$' }
+  inside: { has: { field: type, regex: '(^|::)[A-Z]\w*::[A-Z]\w*$' } }
