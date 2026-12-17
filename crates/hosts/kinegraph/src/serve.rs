@@ -23,7 +23,7 @@ use crate::route::Routes;
 
 /// The bounds that the server holds its callers to, each chosen so:
 ///
-/// - `head`, 16 KiB: twice the least that the listener takes. A browser sends one or two, and the rest is room for what a proxy on the way adds.
+/// - `head`, 16 KiB: twice the least that the listener takes. A browser sends 1 or 2 KiB, and the rest is room for what a proxy on the way adds.
 /// - `head_time`, 10 s: a head takes milliseconds. A browser also opens connections ahead of need and sends nothing on them, and this is what frees their slots.
 /// - `body`, 64 KiB: no route takes a body. This much is read off so that a caller who sent one by mistake reads its refusal, and not a reset.
 /// - `body_time`, 10 s: as for a head.
