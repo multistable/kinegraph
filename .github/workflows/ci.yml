@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Runs the checks that `members.toml` lists, a job for each member, for every pull
-# request, whatever its base, and for every push to `main`. It reads the
-# repository and no secret.
+# request, whatever its base, and for every push to `main`. Beside them it builds
+# the web page once, gives it to the job that builds the program, and loads it from
+# that program in a browser. It reads the repository and no secret.
 name: ci
 
 on:
@@ -79,6 +80,17 @@ jobs:
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: typescript/kinegraph/package.json
+      - name: Install the Node that ui/.node-version names
+        if: matrix.member == 'ui'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ui/.node-version
+          package-manager-cache: false
+      - name: Install the pnpm that ui/package.json names
+        if: matrix.member == 'ui'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: ui/package.json
       - name: Run the member's checks
         shell: python3 -I {0}
         env:
@@ -97,3 +109,79 @@ jobs:
           for check in failed:
               print(f"::error::failed: {check}")
           sys.exit(1 if failed else 0)
+
+  bundle:
+    name: bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the Node that ui/.node-version names
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ui/.node-version
+          package-manager-cache: false
+      - name: Install the pnpm that ui/package.json names
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: ui/package.json
+      - name: Build the web page
+        run: |
+          pnpm --dir ui install --frozen-lockfile
+          pnpm --dir ui --recursive run build
+      - name: Keep it for the job that builds the program
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle
+          path: ui/bundle/files
+          if-no-files-found: error
+          retention-days: 1
+
+  # It does not wait for the members' checks, so that the run is no longer than the
+  # longer of the two. The `crates` job has no bundle, as whoever builds the Rust
+  # workspace without Node has none.
+  program:
+    name: program
+    needs: bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the toolchain that rust-toolchain.toml names
+        run: rustup toolchain install
+      - name: See a release build with no bundle fail, with the command that builds one
+        run: |
+          if cargo build --locked --release --package kinegraph 2> "$RUNNER_TEMP/refusal"; then
+            echo "::error::a release build with no bundle passed"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/refusal"
+          grep --quiet --fixed-strings 'pnpm --dir ui --recursive run build' "$RUNNER_TEMP/refusal"
+      - name: Take the bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bundle
+          path: ui/bundle/files
+      - name: Build the program
+        run: cargo build --locked --release --package kinegraph
+      - name: Install the Node that ui/.node-version names
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ui/.node-version
+          package-manager-cache: false
+      - name: Install the pnpm that ui/package.json names
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: ui/package.json
+      - name: Load the page from the program, in the runner's Chrome
+        run: |
+          pnpm --dir ui install --frozen-lockfile
+          KINEGRAPH="$PWD/target/release/kinegraph" pnpm --dir ui --recursive run test:program
