@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: Apache-2.0
+# From https://github.com/multistable/munus at
+# eb1d956e0904efbd6d0225760ed756fecdb49b23, by The munus Authors, without what
+# only a release reads: the crates, npm, the Python client, the image, the bills
+# of materials, the notices and the attestations.
+"""What `release.toml` and the workspace state, read once: the release's paths, names and versions, and the project that hatchling builds a platform's wheel from."""
+
+import json
+import re
+import sys
+import tomllib
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+RELEASE = ROOT / "packaging" / "release.toml"
+WHEEL_HOOK = ROOT / "packaging" / "wheel" / "hatch_build.py"
+PROGRAM = "kinegraph"
+PROGRAM_CRATE = ROOT / "crates" / "hosts" / PROGRAM
+# The licence files that each archive and wheel holds: the project's own.
+LICENCE_FILES = ("LICENSE", "NOTICE")
+# A fixed time for every entry of a zip or a tar, so that a rebuild is the
+# same file: the earliest a zip can hold.
+EPOCH = (1980, 1, 1, 0, 0, 0)
+EPOCH_SECONDS = 315532800
+
+
+# The forms a release's version takes, which every registry reads alike:
+# `X.Y.Z`, or a pre-release `X.Y.Z-alpha.N`, `X.Y.Z-beta.N` or `X.Y.Z-rc.N`;
+# never build metadata (`+…`). PyPI spells a pre-release `X.Y.ZaN`, `X.Y.ZbN`,
+# `X.Y.ZrcN`, which orders as SemVer does.
+VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(alpha|beta|rc)\.(0|[1-9][0-9]*))?")
+PYTHON_PRE = {"alpha": "a", "beta": "b", "rc": "rc"}
+
+
+def python_spelling(version: str) -> str:
+    """The version as PyPI spells it: `1.2.3` stays, `1.2.3-rc.1` is `1.2.3rc1`.
+    Refuses any other form."""
+    found = VERSION.fullmatch(version)
+    if found is None:
+        sys.exit(f"package.py: the workspace's version `{version}` is not `X.Y.Z` or `X.Y.Z-alpha.N`, `-beta.N`, `-rc.N`, the forms a release takes.")
+    major, minor, patch, pre, number = found.groups()
+    return f"{major}.{minor}.{patch}" + (f"{PYTHON_PRE[pre]}{number}" if pre else "")
+
+
+def read_toml(path: Path) -> dict:
+    with path.open("rb") as file:
+        return tomllib.load(file)
+
+
+class Release:
+    """What `release.toml` and the workspace state, read once."""
+
+    def __init__(self) -> None:
+        release = read_toml(RELEASE)
+        workspace = read_toml(ROOT / "Cargo.toml")
+        crate = read_toml(PROGRAM_CRATE / "Cargo.toml")
+        self.project: str = release["pypi-project"]
+        self.platforms: list[dict] = release["platform"]
+        self.python: str = release["python"]
+        self.version: str = workspace["workspace"]["package"]["version"]
+        self.python_version: str = python_spelling(self.version)
+        self.licence: str = workspace["workspace"]["package"]["license"]
+        self.repository: str = workspace["workspace"]["package"]["repository"]
+        self.description: str = crate["package"]["description"]
+        self.readme: str = (PROGRAM_CRATE / "README.md").read_text(encoding="utf-8")
+
+    def archive_name(self, target: str) -> str:
+        return f"{PROGRAM}-{self.version}-{target}.tar.gz"
+
+    def wheel_name(self, platform: dict) -> str:
+        name = self.project.replace("-", "_")
+        return f"{name}-{self.python_version}-py3-none-{'.'.join(platform['wheel'])}.whl"
+
+    def platform(self, target: str) -> dict:
+        for platform in self.platforms:
+            if platform["target"] == target:
+                return platform
+        sys.exit(f"package.py: `{target}` is no target of `{RELEASE.relative_to(ROOT)}`.")
+
+    def metadata(self) -> str:
+        """The name and version that every wheel's `METADATA` carries, as
+        hatchling reads them from the project `wheel_project` writes."""
+        project = tomllib.loads(wheel_project(self, self.platforms[0]))["project"]
+        return f"Name: {project['name']}\nVersion: {project['version']}\n"
+
+
+def licence_files() -> list[tuple[str, bytes]]:
+    """The licence files' names and bytes."""
+    return [(name, (ROOT / name).read_bytes()) for name in LICENCE_FILES]
+
+
+def wheel_project(release: Release, platform: dict) -> str:
+    """The `pyproject.toml` from which hatchling writes a platform's wheel:
+    the release's names and version, core metadata 2.4, and the hook with the
+    program and the tag. Strings are written as JSON writes them, which TOML
+    reads alike."""
+    q = json.dumps
+    tag = f"py3-none-{'.'.join(platform['wheel'])}"
+    return "\n".join(
+        [
+            "[build-system]",
+            f"requires = [{q('hatchling')}]",
+            f"build-backend = {q('hatchling.build')}",
+            "",
+            "[project]",
+            f"name = {q(release.project)}",
+            f"version = {q(release.python_version)}",
+            f"description = {q(release.description)}",
+            f"readme = {{ file = {q('README.md')}, content-type = {q('text/markdown')} }}",
+            f"license = {q(release.licence)}",
+            f"license-files = [{', '.join(q(name) for name in LICENCE_FILES)}]",
+            "",
+            "[project.urls]",
+            f"Repository = {q(release.repository)}",
+            "",
+            "[tool.hatch.build.targets.wheel]",
+            "bypass-selection = true",
+            f"core-metadata-version = {q('2.4')}",
+            "",
+            "[tool.hatch.build.targets.wheel.hooks.custom]",
+            f"path = {q(WHEEL_HOOK.name)}",
+            f"program = {q(PROGRAM)}",
+            f"tag = {q(tag)}",
+            "",
+        ]
+    )

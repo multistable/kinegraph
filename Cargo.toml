@@ -11,7 +11,7 @@ members = [
 ]
 
 # Every crate inherits these. The version is the one version of the project:
-# the program, and later its wheels, its image and its chart.
+# the program and its wheel, and later its image and its chart.
 [workspace.package]
 version = "0.1.0-alpha.0"
 edition = "2024"
