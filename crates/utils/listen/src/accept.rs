@@ -176,10 +176,12 @@ async fn connection<A: Answers>(
         async move { answers.answer(request).await }
     });
     let mut builder = http1::Builder::new();
+    // The buffer may grow past its own limit, to almost twice it, so the size of a head is limited too.
     builder
         .timer(TokioTimer::new())
         .header_read_timeout(bounds.head_time)
         .max_buf_size(bounds.head)
+        .max_header_size(bounds.head)
         .keep_alive(false);
     let _closed = builder
         .serve_connection(TokioIo::new(stream), service)

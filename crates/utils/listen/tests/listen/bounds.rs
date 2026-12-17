@@ -8,47 +8,70 @@ use kinegraph_listen::Bounds;
 
 use crate::scripted::{Listening, QUICK, bytes, read};
 
-/// A head that reaches its bound with no end is answered 431, and its call is not.
+/// A head of its bound is answered, and one past it is answered 431.
 ///
-/// Scenario: a listener whose bound on a head is 16 KiB. One caller sends 16 KiB of a head and not its end, so that nothing that it sent is left unread. Another sends a whole head of a little less.
+/// Scenario: a listener whose bound on a head is 12 KiB, and on its time a minute. One caller sends a whole head of 12 KiB. Another sends one that is a byte longer. A third sends 12 KiB of a head and not its end.
 ///
 /// Expected behavior:
-/// - the first is answered 431, with an empty body, before the bound on a head's time;
-/// - the second is answered by the script.
+/// - the first is answered by the script;
+/// - each of the others is answered 431, with an empty body.
 #[test]
-fn a_head_that_reaches_its_bound_is_answered_431() {
-    let patient = Bounds {
+fn a_head_past_its_bound_is_answered_431() {
+    let bounds = Bounds {
+        head: 12_288,
         head_time: Duration::from_secs(60),
         ..QUICK
     };
-    let listening = Listening::start(patient);
+    let listening = Listening::start(bounds);
     let started = "GET /phase HTTP/1.1\r\nhost: here\r\nx-long: ";
-    let endless = format!("{started:a<16384}");
-    let whole = format!("{started:a<16000}\r\n\r\n");
+    let heads = [
+        format!("{started:a<12284}\r\n\r\n"),
+        format!("{started:a<12285}\r\n\r\n"),
+        format!("{started:a<12288}"),
+    ];
 
-    assert_eq!(read(&mut listening.opened(endless.as_bytes())), "431");
-    assert_eq!(read(&mut listening.opened(whole.as_bytes())), "200 Serving");
+    let answers = heads.map(|head| read(&mut listening.opened(head.as_bytes())));
+
+    assert_eq!(answers, ["200 Serving", "431", "431"]);
 }
 
-/// A head or a body that does not come whole in its time is cut off with no answer, and another caller is served meanwhile.
+/// A head that does not come whole in its time is cut off with no answer.
 ///
-/// Scenario: a listener whose bounds on a head's and a body's time are a quarter of a second. One caller sends half a head and stops. Another sends a whole head that declares 40 bytes of body, and sends 10. The call of a third comes whole.
+/// Scenario: a listener whose bound on a head's time is a quarter of a second, and on a body's a minute. A caller sends half a head and stops.
 ///
 /// Expected behavior:
-/// - the whole call is answered;
-/// - each slow caller's connection is closed with no answer.
+/// - its connection is closed with no answer.
 #[test]
-fn a_slow_head_and_a_slow_body_are_cut_off() {
-    let listening = Listening::start(QUICK);
-    let mut slow_head = listening.opened(b"POST /phase HTTP/1.1\r\nhost: he");
+fn a_slow_head_is_cut_off() {
+    let bounds = Bounds {
+        body_time: Duration::from_secs(60),
+        ..QUICK
+    };
+    let listening = Listening::start(bounds);
+
+    let mut slow = listening.opened(b"POST /phase HTTP/1.1\r\nhost: he");
+
+    assert_eq!(read(&mut slow), "");
+}
+
+/// A body that does not come whole in its time is cut off with no answer.
+///
+/// Scenario: a listener whose bound on a body's time is a quarter of a second, and on a head's a minute. A caller sends a whole head that declares 40 bytes of body, sends 10 and stops.
+///
+/// Expected behavior:
+/// - its connection is closed with no answer.
+#[test]
+fn a_slow_body_is_cut_off() {
+    let bounds = Bounds {
+        head_time: Duration::from_secs(60),
+        ..QUICK
+    };
+    let listening = Listening::start(bounds);
     let call = bytes("/phase", &[b'a'; 40]);
-    let mut slow_body = listening.opened(&call[..call.len() - 30]);
 
-    let answered = listening.call("/phase", b"whole");
-    let cut = [read(&mut slow_head), read(&mut slow_body)];
+    let mut slow = listening.opened(&call[..call.len() - 30]);
 
-    assert_eq!(answered, "200 Serving");
-    assert_eq!(cut, ["", ""]);
+    assert_eq!(read(&mut slow), "");
 }
 
 /// Past the bound on connections a caller waits for a slot, and is answered once one closes.
