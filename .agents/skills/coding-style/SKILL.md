@@ -52,7 +52,7 @@ The names are those that `crates/map.toml` lists, and what belongs to a context 
 Every case is matched by its name. A branch for "anything else" hides the next case from the compiler, and a boolean parameter is two cases without names.
 
 - **In Rust:** an `enum`, and a `match` with no `_` arm. Held by `clippy/wildcard_enum_match_arm` and `clippy/match_wildcard_for_single_variants`; no boolean parameter, by `clippy/fn_params_excessive_bools`.
-- **In Python:** a union or an `Enum`, and a `match` over all of it. Held by `pyright/reportMatchNotExhaustive`; no positional boolean, by `ruff/FBT001`. That no `case _:` stands in for the cases is held by a reader.
+- **In Python:** a union or an `Enum`, and a `match` over all of it. Held by `pyright/reportMatchNotExhaustive`; no positional boolean, by `ruff/FBT001`. That no `case _:` stands in for the cases is held by a reader. `match` is kept for a closed set: a value of none, such as a text, a number or a mapping, is told apart with `if` and `elif`, since a `match` over it is whole only with a `case _:`. Held by a reader.
 - **In TypeScript:** a union with a tag, and a `switch` over the tag. Held by `oxlint/typescript/switch-exhaustiveness-check`. No boolean parameter: held by a reader.
 
 ## A failure is told by its type, never by its words
