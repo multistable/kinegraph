@@ -32,7 +32,8 @@ output = { package = "kinegraph-output", path = "crates/formats/output" }
 serde_json = { version = "1.0.154", default-features = false, features = ["preserve_order", "std"] }
 
 # The lints, set once. A crate takes them with `[lints] workspace = true`. Each
-# is denied, so that `cargo clippy` alone gives the verdict that CI gives. A
+# is denied, so that `cargo clippy` alone refuses what CI refuses, but for the
+# compiler's own warnings, such as an unused variable, which only CI denies. A
 # suppression is `#[expect(lint, reason = "…")]`, in place. The thresholds and
 # the disallowed methods are in `clippy.toml`. The list is that of
 # https://github.com/multistable/ordy at 047b82496052496e0d487099de1e9461e0264762.
@@ -45,7 +46,9 @@ unreachable_pub = "deny"
 unfulfilled_lint_expectations = "deny"
 
 [workspace.lints.clippy]
-# The group sits below the single lints, so that a single lint overrides it.
+# The groups sit below the single lints, so that a single lint overrides them.
+# `all` is what clippy would only warn of by itself.
+all = { level = "deny", priority = -1 }
 pedantic = { level = "deny", priority = -1 }
 # A suppression names its lint and its reason, and `allow` is refused.
 allow_attributes = "deny"
