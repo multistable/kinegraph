@@ -39,8 +39,14 @@ def blob(layout: Path, descriptor: dict) -> bytes:
     are the digest and the size it states."""
     algorithm, _, digest = descriptor["digest"].partition(":")
     data = (layout / "blobs" / algorithm / digest).read_bytes()
-    if algorithm != "sha256" or hashlib.sha256(data).hexdigest() != digest or len(data) != descriptor["size"]:
-        refuse(f"the blob `{descriptor['digest']}` of `{layout}` is not the digest and size its descriptor states")
+    if (
+        algorithm != "sha256"
+        or hashlib.sha256(data).hexdigest() != digest
+        or len(data) != descriptor["size"]
+    ):
+        refuse(
+            f"the blob `{descriptor['digest']}` of `{layout}` is not the digest and size its descriptor states"
+        )
     return data
 
 
@@ -117,15 +123,25 @@ def checked(release: Release, layout: Path, archives: Path) -> bytes:
             refuse(f"the image index names two images for {platform.get('architecture')}")
         platforms[platform.get("architecture")] = json.loads(blob(layout, descriptor))
     if sorted(platforms) != sorted(ARCHITECTURES.values()):
-        refuse(f"the image index holds the platforms {sorted(platforms)}, and it holds {sorted(ARCHITECTURES.values())} alone")
+        refuse(
+            f"the image index holds the platforms {sorted(platforms)}, and it holds {sorted(ARCHITECTURES.values())} alone"
+        )
     for target, architecture in ARCHITECTURES.items():
         manifest = platforms[architecture]
         config = json.loads(blob(layout, manifest["config"])).get("config", {})
         if config.get("User") != USER or config.get("Entrypoint") != ENTRYPOINT:
-            refuse(f"the {architecture} image runs as `{config.get('User')}` from `{config.get('Entrypoint')}`, and it runs as `{USER}` from `{ENTRYPOINT}`")
-        held = [found for layer in manifest["layers"] if (found := holds_program(blob(layout, layer))) is not None]
+            refuse(
+                f"the {architecture} image runs as `{config.get('User')}` from `{config.get('Entrypoint')}`, and it runs as `{USER}` from `{ENTRYPOINT}`"
+            )
+        held = [
+            found
+            for layer in manifest["layers"]
+            if (found := holds_program(blob(layout, layer))) is not None
+        ]
         if held != [program_of(release, archives, target)]:
-            refuse(f"the {architecture} image does not hold the program of `{release.archive_name(target)}` at `/{PROGRAM}`, once")
+            refuse(
+                f"the {architecture} image does not hold the program of `{release.archive_name(target)}` at `/{PROGRAM}`, once"
+            )
     return data
 
 
@@ -162,5 +178,7 @@ def pushed(index: Path, held: bytes) -> str:
     wanted = f"sha256:{hashlib.sha256(data).hexdigest()}"
     found = f"sha256:{hashlib.sha256(held).hexdigest()}"
     if found != wanted:
-        refuse(f"the registry holds `{found}` for the image pushed, and the one packed is `{wanted}`")
+        refuse(
+            f"the registry holds `{found}` for the image pushed, and the one packed is `{wanted}`"
+        )
     return wanted

@@ -29,7 +29,9 @@ def macos_binary(binary: bytes) -> tuple[str, tuple[int, int]]:
             version = struct.unpack_from("<I", binary, offset + at)[0]
             return MACH_O_CPUS.get(cputype, hex(cputype)), (version >> 16, (version >> 8) & 0xFF)
         offset += size
-    sys.exit("package.py: the binary states the oldest macOS it runs on in no load command read here.")
+    sys.exit(
+        "package.py: the binary states the oldest macOS it runs on in no load command read here."
+    )
 
 
 def linux_binary(binary: bytes) -> tuple[str, bool]:
@@ -55,7 +57,9 @@ MACH_O_CPU = {"x86_64": 0x01000007, "aarch64": 0x0100000C}
 ELF_MACHINE = {"x86_64": 0x3E, "aarch64": 0xB7}
 
 
-def stand_in_binary(target: str, macos: tuple[int, int] | None = None, interpreter: bool = False) -> bytes:
+def stand_in_binary(
+    target: str, macos: tuple[int, int] | None = None, interpreter: bool = False
+) -> bytes:
     """A binary's header as the build of `target` writes it, and nothing
     else: a Mach-O with `LC_BUILD_VERSION` stating `macos` (Rust's default
     for the target when None), or a static ELF (with `PT_INTERP` when
@@ -64,9 +68,18 @@ def stand_in_binary(target: str, macos: tuple[int, int] | None = None, interpret
     if target.endswith("-apple-darwin"):
         major, minor = macos or RUST_MACOS[target]
         command = struct.pack("<IIIIII", 0x32, 24, 1, (major << 16) | (minor << 8), 0, 0)
-        return struct.pack("<IIiIIIII", 0xFEEDFACF, MACH_O_CPU[cpu], 0, 2, 1, len(command), 0, 0) + command
+        return (
+            struct.pack("<IIiIIIII", 0xFEEDFACF, MACH_O_CPU[cpu], 0, 2, 1, len(command), 0, 0)
+            + command
+        )
     kinds = [1, 3] if interpreter else [1]
-    header = b"\x7fELF\x02\x01" + bytes(10) + struct.pack("<HHIQQQIHHHHHH", 2, ELF_MACHINE[cpu], 1, 0, 64, 0, 0, 64, 56, len(kinds), 0, 0, 0)
+    header = (
+        b"\x7fELF\x02\x01"
+        + bytes(10)
+        + struct.pack(
+            "<HHIQQQIHHHHHH", 2, ELF_MACHINE[cpu], 1, 0, 64, 0, 0, 64, 56, len(kinds), 0, 0, 0
+        )
+    )
     return header + b"".join(struct.pack("<II", kind, 0) + bytes(48) for kind in kinds)
 
 
@@ -80,13 +93,19 @@ def meets_tags(platform: dict, binary: bytes) -> None:
         for tag in platform["wheel"]:
             major, minor = (int(part) for part in tag.split("_")[1:3])
             if oldest > (major, minor):
-                sys.exit(f"package.py: the binary needs macOS {oldest[0]}.{oldest[1]}, and the tag `{tag}` promises {major}.{minor}.")
+                sys.exit(
+                    f"package.py: the binary needs macOS {oldest[0]}.{oldest[1]}, and the tag `{tag}` promises {major}.{minor}."
+                )
     else:
         cpu, static = linux_binary(binary)
         if not static:
-            sys.exit("package.py: the binary loads a C library, and its tags promise it runs with any.")
+            sys.exit(
+                "package.py: the binary loads a C library, and its tags promise it runs with any."
+            )
     if cpu != wanted:
-        sys.exit(f"package.py: the binary is for `{cpu}`, and `{platform['target']}` is for `{wanted}`.")
+        sys.exit(
+            f"package.py: the binary is for `{cpu}`, and `{platform['target']}` is for `{wanted}`."
+        )
     for tag in platform["wheel"]:
         arch = next((name for name in TAG_ARCHES if tag.endswith(f"_{name}")), None)
         if TAG_ARCHES.get(arch) != cpu:

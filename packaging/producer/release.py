@@ -29,7 +29,9 @@ EPOCH_SECONDS = 315532800
 # `X.Y.Z`, or a pre-release `X.Y.Z-alpha.N`, `X.Y.Z-beta.N` or `X.Y.Z-rc.N`;
 # never build metadata (`+…`). PyPI spells a pre-release `X.Y.ZaN`, `X.Y.ZbN`,
 # `X.Y.ZrcN`, which orders as SemVer does.
-VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(alpha|beta|rc)\.(0|[1-9][0-9]*))?")
+VERSION = re.compile(
+    r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(alpha|beta|rc)\.(0|[1-9][0-9]*))?"
+)
 PYTHON_PRE = {"alpha": "a", "beta": "b", "rc": "rc"}
 
 
@@ -38,7 +40,9 @@ def python_spelling(version: str) -> str:
     Refuses any other form."""
     found = VERSION.fullmatch(version)
     if found is None:
-        sys.exit(f"package.py: the workspace's version `{version}` is not `X.Y.Z` or `X.Y.Z-alpha.N`, `-beta.N`, `-rc.N`, the forms a release takes.")
+        sys.exit(
+            f"package.py: the workspace's version `{version}` is not `X.Y.Z` or `X.Y.Z-alpha.N`, `-beta.N`, `-rc.N`, the forms a release takes."
+        )
     major, minor, patch, pre, number = found.groups()
     return f"{major}.{minor}.{patch}" + (f"{PYTHON_PRE[pre]}{number}" if pre else "")
 

@@ -22,10 +22,14 @@ class ProgramHook(BuildHookInterface):
 
     def initialize(self, version: str, build_data: dict) -> None:
         if self.target_name != "wheel":
-            raise RuntimeError("hatch_build.py: only the wheel is built, never a source distribution.")
+            raise RuntimeError(
+                "hatch_build.py: only the wheel is built, never a source distribution."
+            )
         program = Path(self.root) / self.config["program"]
         if not program.stat().st_mode & stat.S_IXUSR:
-            raise RuntimeError(f"hatch_build.py: `{program.name}` is not executable, and the wheel would install it so.")
+            raise RuntimeError(
+                f"hatch_build.py: `{program.name}` is not executable, and the wheel would install it so."
+            )
         build_data["pure_python"] = False
         build_data["tag"] = self.config["tag"]
         build_data["shared_scripts"][str(program)] = program.name

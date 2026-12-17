@@ -125,7 +125,9 @@ def main() -> None:
         for written in image_pack(release, args.layout, args.archives, args.out):
             print(written)
     elif args.command == "image-pushed":
-        print(f"the registry holds {image_pushed(args.index, sys.stdin.buffer.read())}, the image that was packed")
+        print(
+            f"the registry holds {image_pushed(args.index, sys.stdin.buffer.read())}, the image that was packed"
+        )
     elif args.command == "image-pin":
         print(release.image[args.name])
     elif args.command == "image-name":
@@ -133,12 +135,16 @@ def main() -> None:
     elif args.command == "runtime":
         print(release.python)
     elif args.command == "version":
-        print(json.dumps({
-            "version": release.version,
-            "python": release.python_version,
-            "project": release.project,
-            "repository": release.repository,
-        }))
+        print(
+            json.dumps(
+                {
+                    "version": release.version,
+                    "python": release.python_version,
+                    "project": release.project,
+                    "repository": release.repository,
+                }
+            )
+        )
     else:
         found = release.platform(args.target)
         binary = args.binary.read_bytes()

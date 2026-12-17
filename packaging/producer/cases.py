@@ -35,10 +35,22 @@ def self_check(release: Release) -> None:
     tags = "".join(f"Tag: py3-none-{tag}\n" for tag in platform["wheel"])
     # A wheel laid out by hand as hatchling lays it out, for the cases: they
     # run with no hatchling installed.
-    files = [(script, program, 0o755), (f"{info}/METADATA", f"Metadata-Version: 2.4\n{release.metadata()}".encode(), 0o644)]
-    files += [(f"{info}/WHEEL", f"Wheel-Version: 1.0\nRoot-Is-Purelib: false\n{tags}".encode(), 0o644)]
+    files = [
+        (script, program, 0o755),
+        (f"{info}/METADATA", f"Metadata-Version: 2.4\n{release.metadata()}".encode(), 0o644),
+    ]
+    files += [
+        (f"{info}/WHEEL", f"Wheel-Version: 1.0\nRoot-Is-Purelib: false\n{tags}".encode(), 0o644)
+    ]
     files += [(f"{info}/licenses/{name}", data, 0o644) for name, data in licence_files()]
-    files.append((f"{info}/RECORD", "".join(f"{record_line(n, d)}\n" for n, d, _ in files).encode() + f"{info}/RECORD,,\n".encode(), 0o644))
+    files.append(
+        (
+            f"{info}/RECORD",
+            "".join(f"{record_line(n, d)}\n" for n, d, _ in files).encode()
+            + f"{info}/RECORD,,\n".encode(),
+            0o644,
+        )
+    )
     with tempfile.TemporaryDirectory() as folder:
         good = write_zip(Path(folder) / "good" / release.wheel_name(platform), files)
 
@@ -49,13 +61,25 @@ def self_check(release: Release) -> None:
 
             def build(release, platform, binary, out):
                 builds.append(out)
-                changed = [(n, d + b"\n" if differ and len(builds) == 2 and n.endswith("/METADATA") else d, m) for n, d, m in files]
+                changed = [
+                    (
+                        n,
+                        d + b"\n" if differ and len(builds) == 2 and n.endswith("/METADATA") else d,
+                        m,
+                    )
+                    for n, d, m in files
+                ]
                 return write_zip(out / release.wheel_name(platform), changed)
 
             return build
 
         twice = wheel(release, platform, program, Path(folder) / "twice", stand_in(differ=False))
-        results.append(("a wheel whose two builds are the same bytes is written", twice.read_bytes() == good.read_bytes()))
+        results.append(
+            (
+                "a wheel whose two builds are the same bytes is written",
+                twice.read_bytes() == good.read_bytes(),
+            )
+        )
         try:
             wheel(release, platform, program, Path(folder) / "apart", stand_in(differ=True))
             apart = False
@@ -69,25 +93,63 @@ def self_check(release: Release) -> None:
                 warnings.simplefilter("ignore", UserWarning)
                 path = write_zip(Path(folder) / name / good.name, change([*files]))
             found = wheel_problems(path, release, platform, binary)
-            results.append((f"a wheel that {name.replace('-', ' ')} is refused", any(words in p for p in found)))
+            results.append(
+                (
+                    f"a wheel that {name.replace('-', ' ')} is refused",
+                    any(words in p for p in found),
+                )
+            )
 
-        results.append(("the release's wheel holds what the list gives", wheel_problems(good, release, platform, program) == []))
-        planted("holds-one-more-file", lambda f: [*f[:-1], ("kinegraph/__init__.py", b"", 0o644), f[-1]], "which no wheel of the release may hold")
-        planted("holds-a-file-of-pathspec", lambda f: [*f[:-1], ("pathspec/__init__.py", b"", 0o644), f[-1]], "`pathspec/__init__.py`, which no wheel")
-        planted("holds-a-file-of-hatchling", lambda f: [*f[:-1], ("hatchling/build.py", b"", 0o644), f[-1]], "`hatchling/build.py`, which no wheel")
+        results.append(
+            (
+                "the release's wheel holds what the list gives",
+                wheel_problems(good, release, platform, program) == [],
+            )
+        )
+        planted(
+            "holds-one-more-file",
+            lambda f: [*f[:-1], ("kinegraph/__init__.py", b"", 0o644), f[-1]],
+            "which no wheel of the release may hold",
+        )
+        planted(
+            "holds-a-file-of-pathspec",
+            lambda f: [*f[:-1], ("pathspec/__init__.py", b"", 0o644), f[-1]],
+            "`pathspec/__init__.py`, which no wheel",
+        )
+        planted(
+            "holds-a-file-of-hatchling",
+            lambda f: [*f[:-1], ("hatchling/build.py", b"", 0o644), f[-1]],
+            "`hatchling/build.py`, which no wheel",
+        )
         planted(
             "names-a-dependency",
-            lambda f: [(n, d + b"Requires-Dist: pathspec\n", m) if n.endswith("/METADATA") else (n, d, m) for n, d, m in f],
+            lambda f: [
+                (n, d + b"Requires-Dist: pathspec\n", m) if n.endswith("/METADATA") else (n, d, m)
+                for n, d, m in f
+            ],
             "names a dependency",
         )
         planted("lacks-the-program", lambda f: f[1:], f"lacks `{script}`")
-        planted("holds-the-program-unexecutable", lambda f: [(f[0][0], f[0][1], 0o644), *f[1:]], "has mode 0o644")
-        planted("holds-another-program-than-its-record", lambda f: [(f[0][0], b"other", 0o755), *f[1:]], "`RECORD`")
+        planted(
+            "holds-the-program-unexecutable",
+            lambda f: [(f[0][0], f[0][1], 0o644), *f[1:]],
+            "has mode 0o644",
+        )
+        planted(
+            "holds-another-program-than-its-record",
+            lambda f: [(f[0][0], b"other", 0o755), *f[1:]],
+            "`RECORD`",
+        )
         planted("holds-the-program-twice", lambda f: [f[0], *f], "twice")
         planted("is-made-from-another-binary", lambda f: f, "not the binary", b"another")
         planted(
             "gives-other-tags-in-wheel",
-            lambda f: [(n, d.replace(b"Tag: py3-none-", b"Tag: py3-none-x"), m) if n.endswith("/WHEEL") else (n, d, m) for n, d, m in f],
+            lambda f: [
+                (n, d.replace(b"Tag: py3-none-", b"Tag: py3-none-x"), m)
+                if n.endswith("/WHEEL")
+                else (n, d, m)
+                for n, d, m in f
+            ],
             "its `WHEEL` gives the tags",
         )
     try:
@@ -97,11 +159,28 @@ def self_check(release: Release) -> None:
     except SystemExit as stop:
         refused = "PyPI refuses the platform tag `linux_x86_64`" in str(stop.code)
     results.append(("the producer refuses to write a wheel that the list refuses", refused))
-    for tag in ("macosx_10_12_x86_64", "macosx_11_0_arm64", "manylinux_2_17_aarch64", "manylinux2014_x86_64", "musllinux_1_1_x86_64"):
+    for tag in (
+        "macosx_10_12_x86_64",
+        "macosx_11_0_arm64",
+        "manylinux_2_17_aarch64",
+        "manylinux2014_x86_64",
+        "musllinux_1_1_x86_64",
+    ):
         results.append((f"PyPI's rule accepts `{tag}`", pypi_accepts(tag)))
-    for tag in ("linux_x86_64", "macosx_11_5_arm64", "macosx_16_0_arm64", "musllinux_1_1_ppc64", "manylinux_2_17_riscv32"):
+    for tag in (
+        "linux_x86_64",
+        "macosx_11_5_arm64",
+        "macosx_16_0_arm64",
+        "musllinux_1_1_ppc64",
+        "manylinux_2_17_riscv32",
+    ):
         results.append((f"PyPI's rule refuses `{tag}`", not pypi_accepts(tag)))
-    results.append(("every platform of `release.toml` carries tags PyPI accepts", all(pypi_accepts(t) for p in release.platforms for t in p["wheel"])))
+    results.append(
+        (
+            "every platform of `release.toml` carries tags PyPI accepts",
+            all(pypi_accepts(t) for p in release.platforms for t in p["wheel"]),
+        )
+    )
 
     def meets(platform: dict, binary: bytes) -> str:
         try:
@@ -110,37 +189,92 @@ def self_check(release: Release) -> None:
             return str(stop.code)
         return ""
 
-    results.append(("every platform of `release.toml` meets a stand-in binary of its target", all(meets(p, stand_in_binary(p["target"])) == "" for p in release.platforms)))
+    results.append(
+        (
+            "every platform of `release.toml` meets a stand-in binary of its target",
+            all(meets(p, stand_in_binary(p["target"])) == "" for p in release.platforms),
+        )
+    )
     by_target = {p["target"]: p for p in release.platforms}
     linux = by_target.get("x86_64-unknown-linux-musl", release.platforms[-1])
     lying = {**linux, "wheel": [tag.replace("x86_64", "aarch64") for tag in linux["wheel"]]}
-    results.append(("an x86_64 binary's wheel tagged aarch64 is refused", "is for `aarch64`" in meets(lying, stand_in_binary(linux["target"]))))
+    results.append(
+        (
+            "an x86_64 binary's wheel tagged aarch64 is refused",
+            "is for `aarch64`" in meets(lying, stand_in_binary(linux["target"])),
+        )
+    )
     mac = by_target.get("aarch64-apple-darwin", release.platforms[0])
-    results.append(("an arm64 macOS wheel tagged macosx_10_9 is refused", "promises 10.9" in meets({**mac, "wheel": ["macosx_10_9_arm64"]}, stand_in_binary(mac["target"]))))
-    results.append(("a binary for another processor is refused", "is for `x86_64`" in meets(mac, stand_in_binary("x86_64-apple-darwin"))))
-    results.append(("a Linux binary that loads a C library is refused", "loads a C library" in meets(linux, stand_in_binary(linux["target"], interpreter=True))))
+    results.append(
+        (
+            "an arm64 macOS wheel tagged macosx_10_9 is refused",
+            "promises 10.9"
+            in meets({**mac, "wheel": ["macosx_10_9_arm64"]}, stand_in_binary(mac["target"])),
+        )
+    )
+    results.append(
+        (
+            "a binary for another processor is refused",
+            "is for `x86_64`" in meets(mac, stand_in_binary("x86_64-apple-darwin")),
+        )
+    )
+    results.append(
+        (
+            "a Linux binary that loads a C library is refused",
+            "loads a C library" in meets(linux, stand_in_binary(linux["target"], interpreter=True)),
+        )
+    )
     try:
         python_spelling("0.1.0+build.1")
         results.append(("a version in no form of a release is refused", False))
     except SystemExit:
         results.append(("a version in no form of a release is refused", True))
-    spelled = [python_spelling(version) for version in ("1.2.3", "1.2.3-alpha.1", "1.2.3-beta.1", "1.2.3-rc.1")]
-    results.append(("PyPI's spelling of a version is `1.2.3`, `1.2.3a1`, `1.2.3b1` and `1.2.3rc1`", spelled == ["1.2.3", "1.2.3a1", "1.2.3b1", "1.2.3rc1"]))
-    results.append(("the licence files of each package are `LICENSE` and `NOTICE`, as the repository holds them", licence_files() == [(name, (ROOT / name).read_bytes()) for name in ("LICENSE", "NOTICE")]))
+    spelled = [
+        python_spelling(version)
+        for version in ("1.2.3", "1.2.3-alpha.1", "1.2.3-beta.1", "1.2.3-rc.1")
+    ]
+    results.append(
+        (
+            "PyPI's spelling of a version is `1.2.3`, `1.2.3a1`, `1.2.3b1` and `1.2.3rc1`",
+            spelled == ["1.2.3", "1.2.3a1", "1.2.3b1", "1.2.3rc1"],
+        )
+    )
+    results.append(
+        (
+            "the licence files of each package are `LICENSE` and `NOTICE`, as the repository holds them",
+            licence_files()
+            == [(name, (ROOT / name).read_bytes()) for name in ("LICENSE", "NOTICE")],
+        )
+    )
     with tempfile.TemporaryDirectory() as folder:
         archived = archive(release, linux["target"], program, Path(folder))
         with tarfile.open(archived) as tar:
-            in_archive = {Path(member.name).name: (tar.extractfile(member).read(), member.mode) for member in tar.getmembers()}
-    wanted = {PROGRAM: (program, 0o755), "README.md": (release.readme.encode(), 0o644), **{name: (data, 0o644) for name, data in licence_files()}}
-    results.append(("an archive holds the program, executable, with its readme and its licence files, byte for byte", in_archive == wanted))
+            in_archive = {
+                Path(member.name).name: (tar.extractfile(member).read(), member.mode)
+                for member in tar.getmembers()
+            }
+    wanted = {
+        PROGRAM: (program, 0o755),
+        "README.md": (release.readme.encode(), 0o644),
+        **{name: (data, 0o644) for name, data in licence_files()},
+    }
+    results.append(
+        (
+            "an archive holds the program, executable, with its readme and its licence files, byte for byte",
+            in_archive == wanted,
+        )
+    )
     with tempfile.TemporaryDirectory() as folder:
-        packed = tar_gz(Path(folder) / "a.tar.gz", "a", [("kinegraph", b"kinegraph", 0o755)]).read_bytes()
+        packed = tar_gz(
+            Path(folder) / "a.tar.gz", "a", [("kinegraph", b"kinegraph", 0o755)]
+        ).read_bytes()
     tar = gzip.decompress(packed)
     level6 = zlib.compressobj(6, zlib.DEFLATED, -15)
     results.append(
         (
             "an archive's gzip is the one fixed header and level-6 deflate of its tar, whatever Python writes it",
-            packed[:10] == bytes.fromhex("1f8b08000000000000ff") and packed[10:-8] == level6.compress(tar) + level6.flush(),
+            packed[:10] == bytes.fromhex("1f8b08000000000000ff")
+            and packed[10:-8] == level6.compress(tar) + level6.flush(),
         )
     )
     results.extend(image_cases(release))
@@ -162,6 +296,17 @@ def loading() -> list[tuple[str, bool]]:
         (planted / "producer").mkdir()
         (planted / "producer" / "__init__.py").write_text("raise SystemExit('planted')\n")
         environment = {**os.environ, "PYTHONPATH": folder}
-        ran = subprocess.run([sys.executable, "-I", str(packaging / "package.py"), "runtime", "python"], cwd=folder, env=environment, capture_output=True, text=True)
-    results.append(("a module of the producer's name planted in the working directory, or on `PYTHONPATH`, is not the one `package.py` loads", ran.returncode == 0 and ran.stdout == f"{Release().python}\n"))
+        ran = subprocess.run(
+            [sys.executable, "-I", str(packaging / "package.py"), "runtime", "python"],
+            cwd=folder,
+            env=environment,
+            capture_output=True,
+            text=True,
+        )
+    results.append(
+        (
+            "a module of the producer's name planted in the working directory, or on `PYTHONPATH`, is not the one `package.py` loads",
+            ran.returncode == 0 and ran.stdout == f"{Release().python}\n",
+        )
+    )
     return results
