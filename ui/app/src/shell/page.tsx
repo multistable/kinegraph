@@ -33,7 +33,7 @@ function Described({ description }: { readonly description: Description }) {
       <dt>Name</dt>
       <dd>{description.name}</dd>
       <dt>Version</dt>
-      <dd>{description.version}</dd>
+      <dd>{description.planted}</dd>
       <dt>Contexts</dt>
       <dd>
         <ul>
