@@ -3,14 +3,18 @@
 # eb1d956e0904efbd6d0225760ed756fecdb49b23, by The munus Authors, without what
 # only a release reads: the crates, npm, the Python client, the bills of
 # materials, the notices and the attestations.
-"""What `release.toml` and the workspace state, read once: the release's paths, names and versions, and the project that hatchling builds a platform's wheel from."""
+"""What `release.toml` and the workspace state, read once.
+
+That is the release's paths, names and versions, and the project that hatchling builds a
+platform's wheel from.
+"""
 
 import json
 import re
 import sys
 import tomllib
 from pathlib import Path
-
+from typing import TypedDict
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 RELEASE = ROOT / "packaging" / "release.toml"
@@ -29,7 +33,9 @@ EPOCH_SECONDS = 315532800
 # `X.Y.Z`, or a pre-release `X.Y.Z-alpha.N`, `X.Y.Z-beta.N` or `X.Y.Z-rc.N`;
 # never build metadata (`+…`). PyPI spells a pre-release `X.Y.ZaN`, `X.Y.ZbN`,
 # `X.Y.ZrcN`, which orders as SemVer does.
-VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(alpha|beta|rc)\.(0|[1-9][0-9]*))?")
+VERSION = re.compile(
+    r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(alpha|beta|rc)\.(0|[1-9][0-9]*))?"
+)
 PYTHON_PRE = {"alpha": "a", "beta": "b", "rc": "rc"}
 
 
@@ -38,29 +44,36 @@ def python_spelling(version: str) -> str:
     Refuses any other form."""
     found = VERSION.fullmatch(version)
     if found is None:
-        sys.exit(f"package.py: the workspace's version `{version}` is not `X.Y.Z` or `X.Y.Z-alpha.N`, `-beta.N`, `-rc.N`, the forms a release takes.")
+        sys.exit(
+            f"package.py: the workspace's version `{version}` is not `X.Y.Z` or "
+            "`X.Y.Z-alpha.N`, `-beta.N`, `-rc.N`, the forms a release takes."
+        )
     major, minor, patch, pre, number = found.groups()
     return f"{major}.{minor}.{patch}" + (f"{PYTHON_PRE[pre]}{number}" if pre else "")
 
 
-def read_toml(path: Path) -> dict:
-    with path.open("rb") as file:
-        return tomllib.load(file)
+class Platform(TypedDict):
+    """A platform of `release.toml`: its Rust target, GitHub's runner, and its wheel's tags."""
+
+    target: str
+    runner: str
+    wheel: list[str]
 
 
 class Release:
     """What `release.toml` and the workspace state, read once."""
 
     def __init__(self) -> None:
-        release = read_toml(RELEASE)
-        workspace = read_toml(ROOT / "Cargo.toml")
-        crate = read_toml(PROGRAM_CRATE / "Cargo.toml")
+        """Reads the three files."""
+        release = tomllib.loads(RELEASE.read_text(encoding="utf-8"))
+        workspace = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
+        crate = tomllib.loads((PROGRAM_CRATE / "Cargo.toml").read_text(encoding="utf-8"))
         self.project: str = release["pypi-project"]
-        self.platforms: list[dict] = release["platform"]
+        self.platforms: list[Platform] = release["platform"]
         self.python: str = release["python"]
         # The image's base and the BuildKit that builds it, each by its
         # digest.
-        self.image: dict = release["image"]
+        self.image: dict[str, str] = release["image"]
         self.version: str = workspace["workspace"]["package"]["version"]
         self.python_version: str = python_spelling(self.version)
         self.licence: str = workspace["workspace"]["package"]["license"]
@@ -69,9 +82,11 @@ class Release:
         self.readme: str = (PROGRAM_CRATE / "README.md").read_text(encoding="utf-8")
 
     def archive_name(self, target: str) -> str:
+        """The name of a target's archive."""
         return f"{PROGRAM}-{self.version}-{target}.tar.gz"
 
-    def wheel_name(self, platform: dict) -> str:
+    def wheel_name(self, platform: Platform) -> str:
+        """The name of a platform's wheel."""
         name = self.project.replace("-", "_")
         return f"{name}-{self.python_version}-py3-none-{'.'.join(platform['wheel'])}.whl"
 
@@ -83,7 +98,8 @@ class Release:
         """The image's index, whose SHA-256 is the image's digest."""
         return f"{PROGRAM}-{self.version}-image-index.json"
 
-    def platform(self, target: str) -> dict:
+    def platform(self, target: str) -> Platform:
+        """The platform of `target`, refused where the release has none."""
         for platform in self.platforms:
             if platform["target"] == target:
                 return platform
@@ -101,7 +117,7 @@ def licence_files() -> list[tuple[str, bytes]]:
     return [(name, (ROOT / name).read_bytes()) for name in LICENCE_FILES]
 
 
-def wheel_project(release: Release, platform: dict) -> str:
+def wheel_project(release: Release, platform: Platform) -> str:
     """The `pyproject.toml` from which hatchling writes a platform's wheel:
     the release's names and version, core metadata 2.4, and the hook with the
     program and the tag. Strings are written as JSON writes them, which TOML

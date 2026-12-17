@@ -3,9 +3,12 @@
 # eb1d956e0904efbd6d0225760ed756fecdb49b23, by The munus Authors. The image
 # holds one platform today, the one that CI builds, and munus's holds two. An index
 # that names two images for one platform is refused here, and not there.
-"""The container image: its build context, made from the Linux archives; the OCI layout that `docker buildx` writes, checked to hold those
-archives' programs and packed the same bytes on any machine; and the digest a
-registry holds, checked against the image index that was packed."""
+"""The container image, from its build context to the digest that a registry holds.
+
+The context is made from the Linux archives. The OCI layout that `docker buildx` writes is
+checked to hold those archives' programs, and packed the same bytes on any machine. The digest
+a registry holds is checked against the image index that was packed.
+"""
 
 import gzip
 import hashlib
@@ -15,6 +18,7 @@ import shutil
 import sys
 import tarfile
 from pathlib import Path
+from typing import NoReturn, TypedDict
 
 from producer.archives import write_bytes
 from producer.release import EPOCH_SECONDS, PROGRAM, ROOT, Release
@@ -30,17 +34,39 @@ USER = "65532:65532"
 ENTRYPOINT = [f"/{PROGRAM}"]
 
 
-def refuse(why: str) -> None:
+class Descriptor(TypedDict):
+    """What names a blob: its digest and its size."""
+
+    digest: str
+    size: int
+
+
+class Manifest(TypedDict):
+    """What an image is made of: its configuration and its layers."""
+
+    config: Descriptor
+    layers: list[Descriptor]
+
+
+def refuse(why: str) -> NoReturn:
+    """Ends the run, and says why."""
     sys.exit(f"package.py: {why}.")
 
 
-def blob(layout: Path, descriptor: dict) -> bytes:
+def blob(layout: Path, descriptor: Descriptor) -> bytes:
     """The blob that `descriptor` names in `layout`, refused unless its bytes
     are the digest and the size it states."""
     algorithm, _, digest = descriptor["digest"].partition(":")
     data = (layout / "blobs" / algorithm / digest).read_bytes()
-    if algorithm != "sha256" or hashlib.sha256(data).hexdigest() != digest or len(data) != descriptor["size"]:
-        refuse(f"the blob `{descriptor['digest']}` of `{layout}` is not the digest and size its descriptor states")
+    if (
+        algorithm != "sha256"
+        or hashlib.sha256(data).hexdigest() != digest
+        or len(data) != descriptor["size"]
+    ):
+        refuse(
+            f"the blob `{descriptor['digest']}` of `{layout}` "
+            "is not the digest and size its descriptor states"
+        )
     return data
 
 
@@ -90,15 +116,14 @@ def holds_program(layer: bytes) -> bytes | None:
     return None
 
 
-def image_index(layout: Path) -> tuple[dict, bytes]:
+def image_index(layout: Path) -> bytes:
     """The one image index that the layout's `index.json` names, and its
     bytes."""
     top = json.loads((layout / "index.json").read_bytes())
     named = top.get("manifests", [])
     if len(named) != 1 or named[0].get("mediaType") != INDEX:
         refuse(f"`{layout}/index.json` names {len(named)} manifests, and it names one image index")
-    data = blob(layout, named[0])
-    return json.loads(data), data
+    return blob(layout, named[0])
 
 
 def checked(release: Release, layout: Path, archives: Path) -> bytes:
@@ -107,8 +132,9 @@ def checked(release: Release, layout: Path, archives: Path) -> bytes:
     program as the user and entrypoint stated, and one of its layers holding
     at `/kinegraph` the program of that platform's archive in `archives`, byte for
     byte. Returns the index's bytes."""
-    index, data = image_index(layout)
-    platforms = {}
+    data = image_index(layout)
+    index = json.loads(data)
+    platforms: dict[str, Manifest] = {}
     for descriptor in index.get("manifests", []):
         platform = descriptor.get("platform", {})
         if descriptor.get("mediaType") != MANIFEST or platform.get("os") != "linux":
@@ -117,15 +143,28 @@ def checked(release: Release, layout: Path, archives: Path) -> bytes:
             refuse(f"the image index names two images for {platform.get('architecture')}")
         platforms[platform.get("architecture")] = json.loads(blob(layout, descriptor))
     if sorted(platforms) != sorted(ARCHITECTURES.values()):
-        refuse(f"the image index holds the platforms {sorted(platforms)}, and it holds {sorted(ARCHITECTURES.values())} alone")
+        refuse(
+            f"the image index holds the platforms {sorted(platforms)}, "
+            f"and it holds {sorted(ARCHITECTURES.values())} alone"
+        )
     for target, architecture in ARCHITECTURES.items():
         manifest = platforms[architecture]
         config = json.loads(blob(layout, manifest["config"])).get("config", {})
         if config.get("User") != USER or config.get("Entrypoint") != ENTRYPOINT:
-            refuse(f"the {architecture} image runs as `{config.get('User')}` from `{config.get('Entrypoint')}`, and it runs as `{USER}` from `{ENTRYPOINT}`")
-        held = [found for layer in manifest["layers"] if (found := holds_program(blob(layout, layer))) is not None]
+            refuse(
+                f"the {architecture} image runs as `{config.get('User')}` "
+                f"from `{config.get('Entrypoint')}`, and it runs as `{USER}` from `{ENTRYPOINT}`"
+            )
+        held = [
+            found
+            for layer in manifest["layers"]
+            if (found := holds_program(blob(layout, layer))) is not None
+        ]
         if held != [program_of(release, archives, target)]:
-            refuse(f"the {architecture} image does not hold the program of `{release.archive_name(target)}` at `/{PROGRAM}`, once")
+            refuse(
+                f"the {architecture} image does not hold the program of "
+                f"`{release.archive_name(target)}` at `/{PROGRAM}`, once"
+            )
     return data
 
 
@@ -162,5 +201,7 @@ def pushed(index: Path, held: bytes) -> str:
     wanted = f"sha256:{hashlib.sha256(data).hexdigest()}"
     found = f"sha256:{hashlib.sha256(held).hexdigest()}"
     if found != wanted:
-        refuse(f"the registry holds `{found}` for the image pushed, and the one packed is `{wanted}`")
+        refuse(
+            f"the registry holds `{found}` for the image pushed, and the one packed is `{wanted}`"
+        )
     return wanted

@@ -87,7 +87,22 @@ fix = "Run `cargo run --package kinegraph-output --example schemas`, and commit 
 # which the archive and the wheel hold.
 [member.packaging]
 holds = "What packs the built program for each place that it is installed from: today a wheel and a container image, and the placeholders that hold the packages' names."
-reads = ["crates"]
+reads = ["crates", "python"]
+
+[member.packaging.check.layout]
+run = "uv run --directory python --locked ruff format --check --config pyproject.toml --output-format github ../packaging"
+report = "github"
+fix = "Run `uv run --directory python --locked ruff format --config pyproject.toml ../packaging`."
+
+[member.packaging.check.ruff]
+run = "uv run --directory python --locked ruff check --config pyproject.toml --output-format github ../packaging"
+report = "github"
+fix = "Run `uv run --directory python --locked ruff rule {code}`, and change the code as it says."
+
+[member.packaging.check.pyright]
+run = "uv run --directory python --locked pyright --project pyproject.toml --outputjson ../packaging"
+report = "pyright"
+fix = "Give the name the type that it has, and silence nothing: https://github.com/microsoft/pyright/blob/main/docs/configuration.md says what `{code}` asks."
 
 [member.packaging.check.cases]
 run = "uv run --no-project packaging/package.py check"
@@ -97,6 +112,8 @@ fix = "Change `packaging/producer/` so that the case holds. `uv run --no-project
 
 [member.python]
 holds = "The Python packages: `kinegraph`, with the models of what the program answers."
+# The rules of all Python, and the tools that hold them.
+publishes = ["python/pyproject.toml", "python/uv.lock"]
 reads = ["crates"]
 
 [member.python.check.models]
@@ -113,6 +130,12 @@ fix = "Run `uv run --directory python --locked ruff format`."
 run = "uv run --directory python --locked ruff check --output-format github"
 report = "github"
 fix = "Run `uv run --directory python --locked ruff rule {code}`, and change the code as it says."
+
+[member.python.check.imports]
+run = "env PYTHONPATH=kinegraph/src uv run --directory python --locked lint-imports --no-logo --no-cache"
+at = "python/kinegraph/src"
+report = "import-linter"
+fix = "Import only what is below, and move what both need below both. `[tool.importlinter]` in `python/pyproject.toml` holds the order, and lists each module."
 
 [member.python.check.pyright]
 run = "uv run --directory python --locked pyright --outputjson"

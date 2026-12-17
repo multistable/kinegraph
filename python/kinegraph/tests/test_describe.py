@@ -82,9 +82,7 @@ def test_a_model_that_the_schema_does_not_say_is_stale(
     command = shutil.which("datamodel-codegen")
     assert command is not None
 
-    ran = subprocess.run(  # noqa: S603
-        [command, "--check", "--output", copy], cwd=PYTHON, check=False
-    )
+    ran = subprocess.run([command, "--check", "--output", copy], cwd=PYTHON, check=False)
 
     assert ran.returncode == exits
     assert copy.read_text(encoding="utf-8") == text

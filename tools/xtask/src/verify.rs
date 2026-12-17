@@ -171,7 +171,7 @@ fn finding(root: &Path, (member, name): (&str, &str), check: &Check, told: Told)
     }
 }
 
-/// Returns the path that a tool printed as it stands from the root. The tool gives it whole, or from the folder `at`.
+/// Returns the path that a tool printed as it stands from the root. The tool gives it whole, or from the folder `at`. A Python module that is a folder has its own file in it.
 fn placed(root: &Path, at: &str, printed: &str) -> String {
     let mut whole = PathBuf::new();
     for part in root.join(at).join(printed).components() {
@@ -180,6 +180,10 @@ fn placed(root: &Path, at: &str, printed: &str) -> String {
         } else {
             whole.push(part);
         }
+    }
+    let package = whole.with_extension("").join("__init__.py");
+    if package.is_file() {
+        whole = package;
     }
     let from_root = whole.strip_prefix(root).unwrap_or(&whole);
     from_root.to_string_lossy().replace('\\', "/")

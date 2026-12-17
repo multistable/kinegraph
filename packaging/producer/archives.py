@@ -13,8 +13,12 @@ from pathlib import Path
 
 from producer.release import EPOCH, EPOCH_SECONDS, PROGRAM, Release, licence_files
 
+# A file of an archive or a zip: its name there, its bytes and its mode.
+Entry = tuple[str, bytes, int]
+
 
 def write_bytes(path: Path, data: bytes, mode: int = 0o644) -> None:
+    """Writes `data` to `path`, with the folders that it needs and with `mode`."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
     path.chmod(mode)
@@ -40,7 +44,11 @@ def gzip_bytes(data: bytes) -> bytes:
     Python that runs it, and two runners wrote two files from one tar."""
     deflate = zlib.compressobj(6, zlib.DEFLATED, -15)
     body = deflate.compress(data) + deflate.flush()
-    return b"\x1f\x8b\x08\x00\x00\x00\x00\x00\x00\xff" + body + struct.pack("<II", zlib.crc32(data), len(data) & 0xFFFFFFFF)
+    return (
+        b"\x1f\x8b\x08\x00\x00\x00\x00\x00\x00\xff"
+        + body
+        + struct.pack("<II", zlib.crc32(data), len(data) & 0xFFFFFFFF)
+    )
 
 
 def archive(release: Release, target: str, binary: bytes, out: Path) -> Path:

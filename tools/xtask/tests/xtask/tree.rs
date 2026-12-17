@@ -62,10 +62,12 @@ impl Tree {
         tree
     }
 
-    /// Writes a file. In its text, `{root}` stands for the repository's root.
+    /// Writes a file, with the folders that it needs. In its text, `{root}` stands for the repository's root.
     pub(crate) fn write(&self, name: &str, text: &str) {
         let text = text.replace("{root}", self.0.to_str().unwrap());
-        fs::write(self.0.join(name), text).unwrap();
+        let path = self.0.join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
     }
 
     /// Returns what a file holds.

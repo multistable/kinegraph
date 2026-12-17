@@ -14,18 +14,25 @@ and the tag; hatchling writes `METADATA`, `WHEEL`, the licence files and
 import stat
 from pathlib import Path
 
+from hatchling.builders.config import BuilderConfig
 from hatchling.builders.hooks.plugin.interface import BuildHookInterface
 
 
-class ProgramHook(BuildHookInterface):
+class ProgramHook(BuildHookInterface[BuilderConfig]):
+    """The hook, as hatchling knows it."""
+
     PLUGIN_NAME = "custom"
 
-    def initialize(self, version: str, build_data: dict) -> None:
+    # hatchling gives the version by this name.
+    def initialize(self, version: str, build_data: dict[str, object]) -> None:  # noqa: ARG002
+        """Gives hatchling the program and the tag, before it writes the wheel."""
         if self.target_name != "wheel":
-            raise RuntimeError("hatch_build.py: only the wheel is built, never a source distribution.")
+            why = "hatch_build.py: only the wheel is built, never a source distribution."
+            raise RuntimeError(why)
         program = Path(self.root) / self.config["program"]
         if not program.stat().st_mode & stat.S_IXUSR:
-            raise RuntimeError(f"hatch_build.py: `{program.name}` is not executable, and the wheel would install it so.")
+            why = f"hatch_build.py: `{program.name}` is not executable, and would be installed so."
+            raise RuntimeError(why)
         build_data["pure_python"] = False
         build_data["tag"] = self.config["tag"]
-        build_data["shared_scripts"][str(program)] = program.name
+        build_data["shared_scripts"] = {str(program): program.name}
