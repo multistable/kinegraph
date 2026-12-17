@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0
+id: test-in-three-parts.rust
+language: rust
+severity: error
+message: |-
+  the test does not say its scenario in three parts
+    help: open it with what holds, then `Scenario: <what is done>`, then `Expected behavior:` and a list
+utils:
+  other: { not: { any: [{ kind: line_comment }, { kind: attribute_item }] } }
+rule:
+  kind: function_item
+  follows: { kind: attribute_item, regex: '^#\[([a-z_]+::)*test\b', stopBy: { matches: other } }
+  not:
+    follows:
+      stopBy: { matches: other }
+      regex: '^/// Expected behavior:\s*$'
+      follows:
+        stopBy: { matches: other }
+        regex: '^/// Scenario: \S'
+        follows: { kind: line_comment, regex: '^///' }

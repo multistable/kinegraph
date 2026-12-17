@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+id: suppression-in-place.python
+language: python
+severity: error
+message: |-
+  the comment loosens the whole file
+    help: silence the one line, by its rule and with the reason: `# noqa: <rule> -- <reason>`
+rule:
+  kind: comment
+  any:
+    - regex: '^#\s*(pyright|ruff|flake8)\s*:'
+      not: { regex: '^#\s*pyright\s*:\s*(ignore|strict)\b' }
+    - regex: ast-grep-ignore

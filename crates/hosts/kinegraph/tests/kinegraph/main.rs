@@ -55,10 +55,10 @@ fn describe_prints_one_line_that_meets_the_schema() {
 ///
 /// Scenario: the program is run with no word, with a word that it does not know, with a word after `describe`, with an option that `serve` does not have, and with an address that lacks its port.
 ///
-/// Expected behavior, for each:
-/// - standard output is empty;
+/// Expected behavior:
+/// - standard output is empty each time;
 /// - standard error says the two commands, or, for the address, what was given and what to give;
-/// - the program exits 2.
+/// - the program exits 2 each time.
 #[test]
 fn other_words_are_refused_with_what_to_give() {
     const USAGE: &str =

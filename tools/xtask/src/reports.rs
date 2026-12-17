@@ -23,7 +23,7 @@ pub(crate) enum Report {
     Diff,
     /// A line for each file that its tool would write otherwise: its path, whole or from `at`, or the repository's own `stale <path>: <what to do>`.
     Files,
-    /// GitHub's workflow commands, as ruff, oxlint and vitest print them.
+    /// GitHub's workflow commands, as ruff, oxlint, ast-grep and vitest print them.
     Github,
     /// Import-linter's: the imports that a contract refuses, and the modules that it does not list.
     ImportLinter,
@@ -140,7 +140,7 @@ fn diff(stdout: &str) -> Vec<Told> {
     told
 }
 
-/// Reads the workflow command of an error. Ruff titles it `ruff (<code>)`, and says the place and the code again before the message, and its help after. Oxlint titles it `<plugin>(<rule>)`, or `oxlint` where the fault is of no rule, such as a suppression that silences nothing, and says the place again before the message. Vitest titles it by the test, after the file and a space.
+/// Reads the workflow command of an error. Ruff titles it `ruff (<code>)`, and says the place and the code again before the message, and its help after. Oxlint titles it `<plugin>(<rule>)`, or `oxlint` where the fault is of no rule, such as a suppression that silences nothing, and says the place again before the message. Ast-grep titles it by the rule's id, `<rule>.<language>`. Vitest titles it by the test, after the file and a space.
 fn command(line: &str) -> Option<Told> {
     let plain = |text: &str| {
         let text = text.replace("%0A", "\n").replace("%3A", ":");
@@ -167,6 +167,11 @@ fn command(line: &str) -> Option<Told> {
             (format!("oxlint/{}/{rule}", plugin.replace('-', "_")), ": ")
         }
         (None, "oxlint") => (title, ": "),
+        (None, title)
+            if let Some((rule, "python" | "rust" | "typescript")) = title.rsplit_once('.') =>
+        {
+            (format!("ast-grep/{rule}"), "")
+        }
         _ => return Some(Told::test(&title, at, text.lines().take(1))),
     };
     let (_, said) = text.split_once(before)?;

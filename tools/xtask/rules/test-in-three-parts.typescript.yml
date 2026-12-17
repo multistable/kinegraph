@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+id: test-in-three-parts.typescript
+language: tsx
+severity: error
+message: |-
+  the test does not say its scenario in three parts
+    help: open it with what holds, then `Scenario: <what is done>`, then `Expected behavior:` and a list
+files: ["**/*.test.ts", "**/*.test.tsx"]
+rule:
+  kind: expression_statement
+  regex: '^(test|it)\b'
+  not:
+    follows:
+      kind: comment
+      regex: '(?s)^/\*\*\n \* \S.*\n \* Scenario: \S.*\n \* Expected behavior:\n \* - '

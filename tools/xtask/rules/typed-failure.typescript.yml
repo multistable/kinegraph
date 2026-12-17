@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# The page's start is left out: nothing calls it, so nobody could catch what it throws.
+id: typed-failure.typescript
+language: tsx
+severity: error
+message: |-
+  the failure has no class of its own, so a caller can tell it only by its words
+    help: throw a class that this package defines and that extends `Error`
+files: ["typescript/*/src/**", "ui/*/src/**"]
+ignores: ["ui/app/src/main.tsx"]
+rule:
+  any:
+    - { kind: new_expression, has: { field: constructor, pattern: $CLASS } }
+    - { kind: call_expression, has: { field: function, pattern: $CLASS } }
+constraints:
+  CLASS: { regex: '^(Aggregate|Range|Reference|Syntax|Type)?Error$' }
