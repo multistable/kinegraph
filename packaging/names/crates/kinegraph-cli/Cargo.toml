@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+# A placeholder: a library with no item, whose documentation is the readme.
+[package]
+name = "kinegraph-cli"
+version = "0.0.1"
+description = "Placeholder for kinegraph, a workflow engine for AI agents. It holds no code; nothing is released yet."
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/multistable/kinegraph"
+readme = "README.md"
+include = ["README.md", "LICENSE", "NOTICE", "src/lib.rs"]
+
+# A workspace of its own, so that no manifest above it takes it in.
+[workspace]
