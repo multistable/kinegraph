@@ -15,7 +15,9 @@
 # `checks` are the commands that a change to the member owes. CI runs them from
 # this file, in this order, from the repository's root, and so does a person.
 # CI runs every member's, whatever changed. Later it will choose them by
-# `publishes` and `reads`.
+# `publishes` and `reads`. Building the page and loading it in a browser cross
+# members, so they stand in `.github/workflows/ci.yml` and not here: whatever
+# chooses the jobs must count them as owed by `ui` and by `crates`.
 
 [member.crates]
 holds = "The Rust workspace: the program, and the published language."
