@@ -5,8 +5,8 @@
 
 use serde::Serialize;
 
-/// One thing wrong with the tree: where it is, what it is, and what to do. Findings sort by their place.
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+/// One thing wrong with the tree: where it is, what it is, and what to do.
+#[derive(Debug, Serialize)]
 pub(crate) struct Finding {
     /// The file, from the repository's root, with `/` between its parts; a member's folder where the tool names no file.
     pub(crate) path: String,
@@ -32,6 +32,11 @@ pub(crate) enum Form {
 }
 
 impl Finding {
+    /// Returns the fault that it names, which two checks may both meet. Findings sort by it, and so by their place.
+    pub(crate) fn fault(&self) -> (&str, u32, &str, &str) {
+        (&self.path, self.line, &self.rule, &self.message)
+    }
+
     /// Returns the finding in `form`.
     pub(crate) fn print(&self, form: Form) -> serde_json::Result<String> {
         let Self {

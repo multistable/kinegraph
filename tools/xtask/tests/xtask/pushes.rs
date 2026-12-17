@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The repository's `pre-push` hook, run by real pushes to a bare repository of the test's own.
+
+use crate::tree::Tree;
+
+/// Returns a repository with one commit on `work`, which is pushed, and the hooks of this repository.
+fn pushed(name: &str) -> Tree {
+    let tree = Tree::new(name, "");
+    let hooks = concat!(env!("CARGO_MANIFEST_DIR"), "/../hooks");
+    for line in [
+        "git init --quiet --bare far.git",
+        "git init --quiet --initial-branch work",
+        "git remote add origin far.git",
+        "git commit --quiet --allow-empty --message one",
+        &format!("git config core.hooksPath {hooks}"),
+        "git push --quiet origin work",
+    ] {
+        let said = tree.run(line);
+        assert_eq!(said.exit, Some(0), "{line}: {}", said.err);
+    }
+    tree
+}
+
+/// Commits with the message `text`.
+fn commit(tree: &Tree, text: &str) {
+    tree.write("message", text);
+    tree.run("git commit --quiet --allow-empty --file message");
+}
+
+/// A push that a public repository cannot take back is refused, with what to do, and nothing of it arrives.
+///
+/// Scenario: from a branch that is pushed, real pushes to a bare repository: to `main`, by name and by deleting it; of a history that was written again, with each way to say force; of a tag that was moved; and of two new commits, the first with a trailer of another name.
+///
+/// Expected behavior:
+/// - each push fails, says why, and leaves the other repository as it was.
+#[test]
+fn a_push_that_cannot_be_taken_back_is_refused() {
+    let tree = pushed("push-refused");
+    tree.run("git push --quiet --no-verify origin work:main");
+    tree.run("git tag v1");
+    tree.run("git push --quiet origin v1");
+    let there = tree.run("git ls-remote origin").out;
+    let refused = |line: &str, why: &str| {
+        let said = tree.run(line);
+        assert_ne!(said.exit, Some(0), "{line}");
+        assert!(said.err.contains(why), "{line}: {}", said.err);
+        assert_eq!(tree.run("git ls-remote origin").out, there, "{line}");
+    };
+
+    commit(&tree, "two\n\nSigned-off-by: a <a@example.com>\n");
+    refused(
+        "git push origin work:main",
+        "refused: This pushes to `main`. — fix: Push a branch",
+    );
+    refused("git push origin :main", "refused: This pushes to `main`.");
+    tree.run("git tag --force v1");
+    refused(
+        "git push --force origin v1",
+        "takes away what `refs/tags/v1` is at",
+    );
+    commit(
+        &tree,
+        "three\n\nCo-Authored-By: b <b@example.com>\nOther-Thing: 1\n",
+    );
+    commit(&tree, "four");
+    refused(
+        "git push origin work",
+        "ends with the trailer `Other-Thing`, and `CONTRIBUTING.md` names",
+    );
+    tree.run("git checkout --quiet --orphan again");
+    commit(&tree, "one, again");
+    refused(
+        "git push --force origin again:work",
+        "takes away what `work` is at, by force. — fix: Merge",
+    );
+    refused(
+        "git push origin +again:work",
+        "takes away what `work` is at, by force.",
+    );
+    refused(
+        "git push --force-with-lease origin again:work",
+        "takes away what `work` is at, by force.",
+    );
+}
+
+/// Every other push goes through.
+///
+/// Scenario: a commit with each trailer that `CONTRIBUTING.md` names, in capitals and not; a new branch; a commit of another name that the other repository has already, merged; and a branch that is deleted.
+///
+/// Expected behavior:
+/// - each push arrives.
+#[test]
+fn every_other_push_goes_through() {
+    let tree = pushed("push-taken");
+    commit(
+        &tree,
+        "two\n\nCo-authored-by: b <b@example.com>\nSigned-off-by: a <a@example.com>\nASSISTED-BY: a tool\n",
+    );
+    let goes = |line: &str| {
+        let said = tree.run(line);
+        assert_eq!(said.exit, Some(0), "{line}: {}", said.err);
+    };
+
+    goes("git push origin work");
+    goes("git checkout --quiet -b other");
+    commit(&tree, "three\n\nOther-Thing: 1\n");
+    goes("git push --no-verify origin other");
+    goes("git checkout --quiet work");
+    goes("git merge --quiet --no-ff --no-edit other");
+    goes("git push origin work work:new");
+    goes("git push origin :new");
+}

@@ -3,7 +3,8 @@
 # them, each at the version that `uv.lock` holds. `members.toml`, at the
 # repository's top, lists the commands.
 [tool.uv]
-required-version = "==0.13.6"
+# The oldest that will do. The one that the checks run is in `tools/xtask/tools.toml`.
+required-version = ">=0.13.6"
 # No release younger than this is taken: a bad one is most often found, and
 # withdrawn, in its first days.
 exclude-newer = "14 days"

@@ -6,7 +6,7 @@ kinegraph is not ready for use, and its contracts are still being written. An is
 
 1. Open an issue first. Until the contracts are settled, a pull request from outside may wait a long time or be declined for its timing alone.
 2. Make the change on a branch of your fork, and sign off each commit (see below).
-3. Run `cargo xtask verify`. It runs the checks that CI runs, and prints a line for each fault: where it is, what is wrong and what to do. With `--fast` it runs no test. It needs the toolchain of `rust-toolchain.toml`, and the uv, the Node, the pnpm and the Helm that `.github/workflows/ci.yml` installs.
+3. Run `cargo xtask verify`. It runs the checks that CI runs, and prints a line for each fault: where it is, what is wrong and what to do. With `--fast` it runs no test. It needs Rust by rustup, and once in each checkout `cargo xtask doctor --install`. That puts the pinned uv, Node, pnpm and Helm in `target/tools`, changes no other copy that you have, and has git refuse a push that cannot be taken back (see `tools/hooks/pre-push`). To run one of these tools yourself, put `target/tools/bin` first on your `PATH`.
 4. Open a pull request against `main`. A pushed branch is never rebased or force-pushed: merge `main` into it instead.
 5. Someone who did not write the change reads it before it merges. A change from a person outside waits for the maintainer before an agent runs or merges it.
 
@@ -17,6 +17,8 @@ kinegraph is not ready for use, and its contracts are still being written. An is
 | The project's agents | The maintainer's account | A `Co-Authored-By` line that names the model that wrote it, and no sign-off: only a person can certify the Developer Certificate of Origin |
 | A person from outside | That person | `Signed-off-by`, and `Assisted-by` as well if they used an AI tool |
 | The maintainer | The maintainer | No sign-off: the commits are the project owner's own work |
+
+A commit ends with no other trailer than `Co-Authored-By`, `Signed-off-by` and `Assisted-by`.
 
 An agent's text on a pull request or an issue is posted from the maintainer's account and ends with the line `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 

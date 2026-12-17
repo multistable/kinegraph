@@ -3,6 +3,7 @@
 //!
 //! The second is from <https://github.com/multistable/munus> at 5ab447bd31afb14566779abdb615758c324d802e, by The munus Authors.
 
+use std::ffi::OsStr;
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -27,15 +28,20 @@ pub(crate) fn log(name: &str) -> String {
     format!("{LOGS}/{}.log", name.replace('/', "-"))
 }
 
-/// Runs `command` from `root`, with no colour and no input, and keeps all that it prints in the log of `name`.
+/// Runs `command` from `root`, with the programs of `path`, no colour and no input, and keeps all that it prints in the log of `name`.
 ///
 /// Returns nothing where the tool is content, which its exit alone says, and the failure of one that could not start.
-pub(crate) fn run(root: &Path, name: &str, command: &str) -> Result<Option<Printed>, Failure> {
+pub(crate) fn run(
+    (root, path): (&Path, &OsStr),
+    name: &str,
+    command: &str,
+) -> Result<Option<Printed>, Failure> {
     let mut words = command.split_whitespace();
     let program = words.next().unwrap_or_default();
     let output = Command::new(program)
         .args(words)
         .current_dir(root)
+        .env("PATH", path)
         .envs([("NO_COLOR", "1"), ("CARGO_TERM_COLOR", "never")])
         .env_remove("FORCE_COLOR")
         .stdin(Stdio::null())
@@ -78,4 +84,17 @@ pub(crate) fn run(root: &Path, name: &str, command: &str) -> Result<Option<Print
         stderr,
         unread,
     }))
+}
+
+/// Does `work` for each of `all`, all at once, and returns what each came to, in their order.
+pub(crate) fn at_once<T: Sync, R: Send>(all: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    std::thread::scope(|threads| {
+        let work = &work;
+        let run = |one| threads.spawn(move || work(one));
+        let running: Vec<_> = all.iter().map(run).collect();
+        let ended = running.into_iter().map(std::thread::ScopedJoinHandle::join);
+        ended
+            .map(|one| one.unwrap_or_else(|panic| std::panic::resume_unwind(panic)))
+            .collect()
+    })
 }
