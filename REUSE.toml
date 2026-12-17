@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+# Every file but the code of conduct is The kinegraph Authors'. A file that can
+# carry a comment carries its own SPDX licence line; the files listed below
+# cannot, and are licensed here.
+version = 1
+
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "The kinegraph Authors"
+
+[[annotations]]
+path = ["**/*.md", "**/NOTICE"]
+SPDX-FileCopyrightText = "The kinegraph Authors"
+SPDX-License-Identifier = "Apache-2.0"
+
+# The code of conduct is the Contributor Covenant's text, unedited, under its
+# own licence and not the repository's.
+[[annotations]]
+path = "CODE_OF_CONDUCT.md"
+precedence = "override"
+SPDX-FileCopyrightText = "The Contributor Covenant's authors"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
