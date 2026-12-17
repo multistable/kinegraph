@@ -3,17 +3,17 @@
 ## Rules
 
 - **A check is data.** A check is a section of `members.toml`, and the tool knows no member's command: add one there, with its `report` and its `fix`. Held by a reader.
-- **A finding has one form,** `[rule] path:line: what is wrong — fix: what to do`, whatever tool found the fault, and `tools/xtask/src/reports.rs` alone reads a tool's own form. Held by `a_fault_is_one_line_in_each_form` and `what_a_tool_prints_of_a_fault_becomes_a_finding`.
+- **A finding has one form,** `[rule] path:line: what is wrong — fix: what to do`, whatever tool found the fault, and only `tools/xtask/src/reports.rs`, with `tools/xtask/src/reports/cargo.rs` for cargo, reads a tool's own form. Held by `a_fault_is_one_line_in_each_form` and `what_a_tool_prints_of_a_fault_becomes_a_finding`.
 - **A tool that could not judge is never a pass and never a finding:** the run says which tool failed, and exits 2 unless there is a finding too. Held by `a_tool_that_could_not_judge_is_a_failed_tool`.
 - **Words that ask for nothing are refused,** so that no empty run reads as a clean one. Held by `words_that_ask_for_nothing_are_refused`.
 - **A rule enters with its planted fault:** a file that breaks it, and no other rule, under `tools/xtask/planted/`. Held by a reader. That each planted fault is refused at its line, by its own rule alone, is held by `each_planted_fault_is_refused_by_its_own_rule_alone`: a setting that is loosened and a check that is dropped both fail there.
 - **A rule of our own is one file for each language,** `tools/xtask/rules/<rule>.<language>.yml`, and its message ends with a line `help:` that says the mend. A rule that cannot be written for a language says at its head what holds it there. Held by a reader.
-- **No file spells the comment by which ast-grep is told to pass over a line,** a guide included: describe it, as this sentence does. ast-grep reads that comment on a first line as one for the whole file, where no rule can refuse it, so a search of the whole tree refuses the words themselves, outside `tools/xtask/rules` and `tools/xtask/planted`. Held by `each_planted_fault_is_refused_by_its_own_rule_alone`.
-- **A pinned tool is the archive that its row names:** `tools/xtask/tools.toml` gives the address, which holds the version, and the SHA-256 of the bytes. Held by `an_archive_that_is_not_the_pinned_one_is_not_unpacked` and `an_address_is_of_its_version`.
-- **No release younger than 14 days is taken,** since a bad one is most often found, and withdrawn, in its first days. A younger one is taken where it mends an advisory in the version before it, and the line above it says which. Held by `exclude-newer` in `python/pyproject.toml`, and by `minimumReleaseAge` in `typescript/kinegraph/pnpm-workspace.yaml` and `ui/pnpm-workspace.yaml`; for a crate and for a row of `tools/xtask/tools.toml`, by a reader.
-- **A dependency is locked, and its line says what it is for.** The lock file is committed: the checks run with `--locked`, and a member's `prepare` with `--frozen-lockfile`, as `members.toml` shows. A crate's dependency is taken with `default-features = false`, and names the features it needs. The reason beside the line is held by a reader.
+- **No file spells the comment by which ast-grep is told to pass over a line,** a guide included: describe it, as this sentence does. ast-grep reads that comment on a first line, with an empty line after it, as one for the whole file, where no rule can refuse it, so a search of the whole tree refuses the words themselves, outside `tools/xtask/rules` and `tools/xtask/planted`. Held by `each_planted_fault_is_refused_by_its_own_rule_alone`.
+- **A pinned tool is the archive that its entry names:** `tools/xtask/tools.toml` gives the address, which holds the version, and the SHA-256 of the bytes. Held by `an_archive_that_is_not_the_pinned_one_is_not_unpacked` and `an_address_is_of_its_version`.
+- **No release younger than 14 days is taken,** since a bad one is most often found, and withdrawn, in its first days. A younger one is taken where it mends an advisory in the version before it, and the line above it says which. Held by `exclude-newer` in `python/pyproject.toml`, and by `minimumReleaseAge` in `typescript/kinegraph/pnpm-workspace.yaml` and `ui/pnpm-workspace.yaml`; for a crate and for an entry of `tools/xtask/tools.toml`, by a reader.
+- **A dependency is locked.** The lock file is committed: the checks run with `--locked`, and a member's `prepare` with `--frozen-lockfile`, as `members.toml` shows. A crate's dependency is taken with `default-features = false`, and names the features it needs: held by a reader.
 - **Code that is copied names the project and the commit it is from,** at the head of its file, and `tools/xtask/ORIGIN.md` lists the tool's. Held by a reader.
-- **`cargo xtask doctor --install` changes nothing outside the checkout:** it puts each pinned tool in `target/tools`, and has git run the hooks of `tools/hooks` where it runs no others, so a person's own hooks stay. Held by `the_checks_run_the_pinned_tool` and `the_hooks_of_a_person_stay`.
+- **`cargo xtask doctor --install` puts in place what a checkout needs, and leaves a person's own:** each pinned tool in `target/tools`, and git's use of the hooks of `tools/hooks` where it runs no others. That setting is the repository's, so its linked worktrees share it. Held by `the_checks_run_the_pinned_tool` and `the_hooks_of_a_person_stay`.
 - **The push hook refuses what a public repository cannot take back:** a push to `main`, a forced push, and a commit with a trailer that `CONTRIBUTING.md` does not name. Held by `a_push_that_cannot_be_taken_back_is_refused` and `every_other_push_goes_through`.
 - **The tool's tests run the built tool,** in a small repository of the test's own that `tools/xtask/tests/xtask/tree.rs` makes, and read what it prints and how it exits. Held by a reader.
 
@@ -29,7 +29,7 @@
 ## To plant a fault
 
 1. Name the folder for the last part of the word that `verify` prints: `T201` for `ruff/T201`, `typed-failure` for `ast-grep/typed-failure`.
-2. Write a file in it that breaks the rule once, and is clean under every other. A rule that reads tests alone needs a file that is named as a test is. Put the comment `The fault: <what it is>` on the line above the fault; with no such comment, the fault is on line 1. In Rust the file is `tools/xtask/planted/rust/<rule>/main.rs`: it is built as a program of its own, so that no fault hides another.
+2. Write a file in it that breaks the rule once, and is clean under every other. A rule that reads tests alone needs a file that is named as a test is. Put the comment `The fault: <what it is>` on the line above the fault; with no such comment, the fault is on line 1. In Rust the file is `tools/xtask/planted/rust/<rule>/main.rs`, built as a program of its own so that no fault hides another, or a file of another name where the rule reads one that is no crate's root, as `tools/xtask/planted/rust/opening-text/part.rs` is.
 3. Run `cargo test --package xtask each_planted_fault`. It fails with the planted faults that no check refuses, and the findings that nothing planted.
 4. Then break the rule's setting, or take its check out of `members.toml`, and see the test fail. Put both back.
 
@@ -38,9 +38,9 @@
 Owns:
 
 - **check**: a command that a change to a member owes: a section of `members.toml`.
-- **rule**: what a finding names: the word that `verify` prints in brackets, such as `clippy/unwrap_used`. No list holds the rules; a tool's settings, or a file of `tools/xtask/rules/`, switch one on.
+- **rule**: a norm that code is held to. Where a tool holds one, `verify` prints its word in brackets, such as `clippy/unwrap_used`. No list holds the rules; a tool's settings, or a file of `tools/xtask/rules/`, switch one on.
 - **planted fault**: a file that breaks one rule and no other, kept to prove that the rule refuses it.
-- **pin**: a row of `tools/xtask/tools.toml`: a tool, its version, and the SHA-256 of its archive for one kind of machine.
+- **pin**: an entry of `tools/xtask/tools.toml`: a tool, its version, and the SHA-256 of its archive for one kind of machine.
 - **failed tool**: a check that could not judge. It is neither a pass nor a finding.
 
 Uses **fault** and **finding** as the root hub gives them.

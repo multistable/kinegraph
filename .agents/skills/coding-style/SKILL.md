@@ -5,21 +5,21 @@ description: "The rules of all code here, each stated once, with how Rust, Pytho
 
 # Coding style
 
-One set of rules for three languages. A rule states its principle once, in words that hold for any language, and its mechanics follow under "In Rust", "In Python" and "In TypeScript". Each ends with what holds it today: a check of `members.toml`, the word that `cargo xtask verify` prints in brackets, a setting, a test, or "a reader" where no tool does. A rule that a reader holds is no less the rule.
+One set of rules for three languages. A rule states its principle once, in words that hold for any language, and its mechanics follow under "In Rust", "In Python" and "In TypeScript". Each ends with what holds it: a check of `members.toml`, the word that `cargo xtask verify` prints in brackets, a setting, a test, or "a reader" where no tool does. A rule that a reader holds is no less the rule.
 
 Run `cargo xtask verify --fast` after each change. A finding is one line, `[rule] path:line: what is wrong — fix: what to do`: do what it says, and silence nothing. A test is written as `.agents/skills/writing-tests/SKILL.md` says.
 
 ## A tool lays out every file
 
-No file is laid out by hand, and a line holds 100 characters.
+No file is laid out by hand. A tool lays a line out to 100 characters; in Python a comment too.
 
 - **In Rust:** `cargo fmt --all`. Held by the check `rustfmt`.
-- **In Python:** `uv run --directory python --locked ruff format`. Held by the check `layout`.
+- **In Python:** `uv run --directory python --locked ruff format`. Held by the check `layout`, and a comment's length by the check `ruff`.
 - **In TypeScript:** Prettier, by the command in the `fix` of the member's check. Held by the check `layout`.
 
 ## Every lint is on, and each exception stands in the settings with its reason
 
-Change the code, never the settings: an exception is for a rule that is wrong for all the code here.
+Change the code, never the settings: an exception is for a rule that is wrong for all the code here, or for one named file, and its reason stands beside it.
 
 - **In Rust:** clippy's `all` and `pedantic`, and the single lints of `[workspace.lints]` in the root `Cargo.toml`, with their thresholds in `clippy.toml`. Held by the check `clippy`.
 - **In Python:** every family of ruff's rules, less the `ignore` list of `python/pyproject.toml`. Held by the check `ruff`.
@@ -27,17 +27,17 @@ Change the code, never the settings: an exception is for a rule that is wrong fo
 
 ## Every name is typed, with no way round
 
-What is not known yet is typed as unknown, and a check narrows it.
+What is not known is typed as unknown, and the code narrows it before use.
 
 - **In Rust:** the compiler, and no `unsafe`. Held by `rustc/unsafe_code`.
 - **In Python:** pyright, strict, over the packages and their tests. Neither `Any` nor `cast`: take `object`, and narrow it. Held by the check `pyright` and `ruff/TID251`. A value that a library gives as `Any` is read and narrowed in one place. Held by a reader.
-- **In TypeScript:** the compiler, strict, with the options of `tsconfig.base.json`. No `any`, no `!` after a value, and no `as` that a check should make. Held by the check `tsc`, `oxlint/typescript/no-explicit-any`, `oxlint/typescript/no-non-null-assertion` and `oxlint/typescript/no-unsafe-type-assertion`.
+- **In TypeScript:** the compiler, strict, with the options of `tsconfig.base.json`. No `any`, no `!` after a value, and no `as` in place of narrowing. Held by the check `tsc`, `oxlint/typescript/no-explicit-any`, `oxlint/typescript/no-non-null-assertion` and `oxlint/typescript/no-unsafe-type-assertion`.
 
 ## A part imports only what is below it, in one listed order
 
 - **In Rust:** the order of `crates/map.toml`, from the top down. Held by a reader.
 - **In Python:** the order of `[tool.importlinter]` in `python/pyproject.toml`. Held by the check `imports`.
-- **In TypeScript:** the same order as the map's. Held by a reader. Another package is read through its `exports` alone, as `typescript/kinegraph/package.json` names them. Held by `tsc/TS2307`.
+- **In TypeScript:** the same order as the map's. Held by a reader. Another package is read through its `exports` alone, as `typescript/kinegraph/package.json` names them. Held by `tsc/TS2307` for a path by the package's name; a relative path that leaves the package is held by a reader.
 
 ## The six contexts have one name each, in every language
 
@@ -52,14 +52,14 @@ The names are those that `crates/map.toml` lists, and what belongs to a context 
 Every case is matched by its name. A branch for "anything else" hides the next case from the compiler, and a boolean parameter is two cases without names.
 
 - **In Rust:** an `enum`, and a `match` with no `_` arm. Held by `clippy/wildcard_enum_match_arm` and `clippy/match_wildcard_for_single_variants`; no boolean parameter, by `clippy/fn_params_excessive_bools`.
-- **In Python:** a union or an `Enum`, and a `match` over all of it. Held by `pyright/reportMatchNotExhaustive`; no positional boolean, by `ruff/FBT001`. That no `case _:` stands in for the cases is held by a reader. `match` is kept for a closed set: a value of none, such as a text, a number or a mapping, is told apart with `if` and `elif`, since a `match` over it is whole only with a `case _:`. Held by a reader.
+- **In Python:** a union or an `Enum`, and a `match` over all of it. Held by `pyright/reportMatchNotExhaustive`; no positional boolean, by `ruff/FBT001`. That no `case _:` stands in for the cases is held by a reader. `match` is kept for a closed set: a value of no closed set, such as a text, a number or a mapping, is told apart with `if` and `elif`, since a `match` over it is whole only with a `case _:`. Held by a reader.
 - **In TypeScript:** a union with a tag, and a `switch` over the tag. Held by `oxlint/typescript/switch-exhaustiveness-check`. No boolean parameter: held by a reader.
 
 ## A failure is told by its type, never by its words
 
 A caller must be able to do something else for each failure without reading a message. A refusal that a caller acts on carries a code, the same in every language: held by a reader.
 
-- **In Rust:** a `Result` whose error is an enum or a struct of the crate, with a case for each thing that a caller does otherwise: never a text, never `Box<dyn Error>`. Held by `ast-grep/typed-failure`. Nothing panics outside a test: no `unwrap`, `expect`, `panic!` or index. Held by `clippy/unwrap_used`, `clippy/expect_used`, `clippy/panic` and `clippy/indexing_slicing`.
+- **In Rust:** a `Result` whose error is an enum or a struct of the crate, with a case for each thing that a caller does otherwise: never a text, never `Box<dyn Error>`. Held by `ast-grep/typed-failure` in a crate's `src` under `crates/`; in the tool and in an example, by a reader. Nothing panics outside a test: no `unwrap`, `expect`, `panic!` or index. Held by `clippy/unwrap_used`, `clippy/expect_used`, `clippy/panic` and `clippy/indexing_slicing`.
 - **In Python:** raise a class that the package defines, which may be a subclass of a built-in one. Held by `ast-grep/typed-failure` and `ruff/TRY002`. Catch by class, never everything. Held by `ruff/BLE001`.
 - **In TypeScript:** throw a class that the package defines and that extends `Error`, and read a caught value as `unknown`. Held by `ast-grep/typed-failure`, `oxlint/typescript/only-throw-error` and `oxlint/typescript/use-unknown-in-catch-callback-variable`. A refusal that a caller handles is returned, as a case of a tagged union. Held by a reader.
 
@@ -85,7 +85,7 @@ A function holds 80 lines, counted without blank and comment lines, and a file 5
 
 - **In Rust:** a function, held by `clippy/too_many_lines`. A file, by a reader.
 - **In Python:** both by a reader. `ruff/PLR0915` refuses a function of more than 50 statements.
-- **In TypeScript:** held by `oxlint/eslint/max-lines-per-function` and `oxlint/eslint/max-lines`.
+- **In TypeScript:** held by `oxlint/eslint/max-lines-per-function` and `oxlint/eslint/max-lines`, which counts every line of the file.
 
 ## A library says nothing by itself, and is handed the time
 

@@ -1,5 +1,5 @@
 kinegraph is a workflow engine for AI agents: one program in Rust, a Python package, a TypeScript client and a web page.
-This is the root hub. Read it first; the hub nearest the file you change adds to it.
+This is the root hub. Read it first; the hub nearest your file adds to it.
 
 ## Before you
 
@@ -7,10 +7,10 @@ This is the root hub. Read it first; the hub nearest the file you change adds to
 |---|---|
 | write code, in any language | `.agents/skills/coding-style/SKILL.md` |
 | write a test, or change code that one holds | `.agents/skills/writing-tests/SKILL.md` |
-| add or move a crate, or have one import another | `crates/AGENTS.md`, then `crates/map.toml` |
+| write Rust, or add or move a crate | `crates/AGENTS.md`, then `crates/map.toml` |
 | change the Python package or its settings | `python/AGENTS.md` |
 | change the TypeScript client or its settings | `typescript/AGENTS.md` |
-| change the page under `ui/` | the first row's skill, then `[member.ui]` of `members.toml` |
+| change the page under `ui/` | `typescript/AGENTS.md`, then `[member.ui]` of `members.toml` |
 | change a check, a rule, a planted fault, a pinned tool or the push hook | `tools/AGENTS.md` |
 | add a dependency, or move a version | `tools/AGENTS.md` |
 | add a member, or change what one publishes or reads | the head of `members.toml` |
@@ -18,11 +18,11 @@ This is the root hub. Read it first; the hub nearest the file you change adds to
 
 ## If your session started in another repository
 
-No hub and no skill of this one loads by itself. Every path in a hub or a skill is from this repository's root: open the row's file before you write.
+No hub and no skill of this one loads by itself. Every path in a hub or a skill is from this repository's root, and every command runs from it. Open the table's file and the hub nearest your file before you write.
 
 ## Rules
 
-- **`cargo xtask verify` judges every change, on a laptop and in CI alike,** so that both give one verdict. Held by `.github/workflows/ci.yml`, whose jobs run it, one for each member.
+- **`cargo xtask verify` judges every change, on a laptop and in CI alike.** Held by `.github/workflows/ci.yml`, whose jobs run it, one for each member. The head of `members.toml` says what its jobs `bundle`, `program` and `cluster` judge beyond it.
 - **A rule is the same in Rust, Python and TypeScript:** one that enters a language enters all three in the same change, or says why it cannot. Held by a reader.
 - **A sentence that says something is held names what holds it,** a setting, a rule or a test, and says "a reader" where nothing does, so that no text promises what nothing checks. Held by a reader.
 - **Only what is in this repository is cited,** in code, guides, commits and pull requests, so that every citation resolves and nothing private is published. Held by a reader.
@@ -40,7 +40,7 @@ No hub and no skill of this one loads by itself. Every path in a hub or a skill 
 - [`typescript/`](typescript/AGENTS.md): the client library for TypeScript.
 - `ui/`: the web page that the program serves.
 - `packaging/`: what packs the built program as a wheel and an image.
-- `charts/`: the Helm chart.
+- `charts/`: the Helm chart. It and `packaging/` have no hub.
 - [`tools/`](tools/AGENTS.md): what judges the repository. No member: its crate stands in the Rust workspace.
 - `contracts/`: what `crates/` publishes for the others, generated and committed.
 

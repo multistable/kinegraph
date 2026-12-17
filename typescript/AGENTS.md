@@ -7,9 +7,9 @@
 - **Every exported name states its type,** so that a file's declarations can be written from that file alone. Held by `isolatedDeclarations` in `typescript/kinegraph/tsconfig.json`.
 - **TypeScript only checks here:** Node, Vite and vitest strip the types, so a file holds no syntax that cannot be erased. Held by `erasableSyntaxOnly` in `tsconfig.base.json`.
 - **`typescript/kinegraph/src/describe.ts` is written from `contracts/schemas/describe.v1.json`,** never by hand. Held by the check `types`.
-- **A test file mirrors its module:** `typescript/kinegraph/tests/<module>.test.ts` for `typescript/kinegraph/src/<module>.ts`. Held by a reader.
+- **A test file mirrors its module:** `typescript/kinegraph/tests/<module>.test.ts` for `typescript/kinegraph/src/<module>.ts`, and for `typescript/kinegraph/generate.ts`. Held by a reader.
 - **A test ends within 4 seconds.** Held by `--testTimeout` in `typescript/kinegraph/package.json`.
-- **Prettier lays out every file under `typescript/`,** this one included. Held by the check `layout`.
+- **Prettier lays out every file under `typescript/`,** this one included, but the two that `.prettierignore` names, which a program writes. Held by the check `layout`.
 - **Change this file in the change that adds a package, or a rule that is TypeScript's alone.**
 
 ## Map

@@ -1,4 +1,4 @@
-`python/` is the uv workspace of the Python packages: today `kinegraph`, with the models of what the program answers. The root hub holds for it too.
+`python/` is the uv workspace of the Python packages: `kinegraph`, with the models of what the program answers. The root hub holds for it too.
 
 ## Rules
 
@@ -14,7 +14,7 @@
 
 ## Map
 
-- `python/pyproject.toml`: the workspace, the tools at their versions, and every rule.
+- `python/pyproject.toml`: the workspace, the lower bound of each tool, and every rule.
 - `python/uv.lock`: the version of each tool and dependency.
 - `python/kinegraph/`: the package, with its modules under `python/kinegraph/src/kinegraph/` and its tests under `python/kinegraph/tests/`.
 

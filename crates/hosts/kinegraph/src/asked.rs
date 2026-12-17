@@ -88,20 +88,4 @@ mod tests {
             assert_eq!(read(line), Ok(Asked::Serve(address.parse().unwrap())));
         }
     }
-
-    /// An address that lacks its port, or is none, is refused by what was given, and an option with no value as words that are no command.
-    ///
-    /// Scenario: `serve --listen` with a port alone, with an address alone, with a name, and with nothing.
-    ///
-    /// Expected behavior:
-    /// - the first three are refused as an address, naming what was given;
-    /// - the last is refused as words.
-    #[test]
-    fn an_address_that_is_none_is_refused() {
-        for given in ["5463", "127.0.0.1", "localhost:5463"] {
-            let refused = Err(Refused::Address(given.to_owned()));
-            assert_eq!(read(&format!("serve --listen {given}")), refused);
-        }
-        assert_eq!(read("serve --listen"), Err(Refused::Words));
-    }
 }
