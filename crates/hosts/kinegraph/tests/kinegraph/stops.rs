@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! How a server that the built program runs stops: at once on Ctrl-C, and after a drain on `SIGTERM`.
 
-use std::io::Read as _;
+use std::io::{Read as _, Write as _};
 use std::net::TcpStream;
 use std::time::Duration;
 
-use crate::running::{PATIENCE, Running, call, opened};
+use crate::running::{PATIENCE, Running, call, opened, within};
 
 /// A server stopped by Ctrl-C ends at once, and drops a call in the middle.
 ///
@@ -33,14 +33,15 @@ fn an_interrupted_server_ends_at_once() {
     assert_eq!(running.rest(), (Vec::new(), String::new()));
 }
 
-/// A server stopped by `SIGTERM` says that it is not ready while it serves on, and then ends.
+/// A server stopped by `SIGTERM` says that it is not ready while it serves on, then takes no more calls, lets one in flight end, and ends.
 ///
-/// Scenario: a running server is sent `SIGTERM`, then asked `/readyz` until that is no longer 200, then `/livez` and `/v1/describe`. The times are the program's own.
+/// Scenario: a running server is sent `SIGTERM`, then asked `/readyz` until that is no longer 200, then `/livez` and `/v1/describe`. Four seconds after the signal, a caller sends half a call of `/livez`. Once the address refuses a connection, it sends the rest. The times are the program's own.
 ///
 /// Expected behavior:
-/// - `/readyz` is answered 200 before the signal and comes to be answered 503 after it;
-/// - the other two are still answered 200;
-/// - the program ends with 0, and its address then refuses a connection.
+/// - `/readyz` is answered 200 before the signal and comes to be answered 503 after it, while the other two are still answered 200;
+/// - the program has not ended after the four seconds, and takes the late call's connection;
+/// - the late call is answered 200, though new connections are refused by then;
+/// - the program then ends with 0.
 #[test]
 fn a_terminated_server_fails_readiness_and_serves_on_before_it_ends() {
     let (mut running, address) = Running::ready();
@@ -50,10 +51,18 @@ fn a_terminated_server_fails_readiness_and_serves_on_before_it_ends() {
     running.signal("TERM");
     let unready = std::iter::repeat_with(|| status("/readyz")).find(|status| *status != 200);
     let others = ["/livez", "/v1/describe"].map(status);
+    let early = running.ended(Duration::from_secs(4));
+    let mut late = opened(address, b"GET /livez HTTP/1.1\r\nhost: he");
+    let refused = within(PATIENCE, || TcpStream::connect(address).is_err());
+    late.write_all(b"re\r\n\r\n").unwrap();
+    let mut answer = String::new();
+    late.read_to_string(&mut answer).unwrap();
     let ended = running.ended(PATIENCE);
 
     assert_eq!((before, unready), (200, Some(503)));
     assert_eq!(others, [200, 200]);
+    assert_eq!(early, None, "it ended before it had served on");
+    assert!(refused, "the address was still taking connections");
+    assert!(answer.starts_with("HTTP/1.1 200 "), "{answer}");
     assert_eq!(ended.and_then(|status| status.code()), Some(0));
-    assert!(TcpStream::connect(address).is_err());
 }

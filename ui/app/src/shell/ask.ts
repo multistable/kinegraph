@@ -8,16 +8,26 @@ export type Said =
   | { readonly state: "answered"; readonly description: Description }
   | { readonly state: "refused"; readonly why: string };
 
-/** Asks the server that served the page what the program says of itself. Any failure is an answer too, so that the page shows it. */
+/** Asks the server that served the page what the program says of itself. A refusal, a call that is cut off and an answer that is no description are each given as a refusal, so that the page shows them. A call that nothing ends leaves the page as it is, saying that the server was asked. */
 export async function ask(): Promise<Said> {
   try {
     const answer = await fetch("/v1/describe");
     if (!answer.ok) {
       return { state: "refused", why: `it answered ${answer.status}` };
     }
-    const description = (await answer.json()) as Description;
-    return { state: "answered", description };
+    const said: unknown = await answer.json();
+    if (!isDescription(said)) {
+      return { state: "refused", why: "its answer is no description" };
+    }
+    return { state: "answered", description: said };
   } catch (error) {
     return { state: "refused", why: String(error) };
   }
+}
+
+/** Says whether an answer is a description, by the one field that the page goes through as a list. */
+function isDescription(said: unknown): said is Description {
+  return (
+    typeof said === "object" && said !== null && "contexts" in said && Array.isArray(said.contexts)
+  );
 }

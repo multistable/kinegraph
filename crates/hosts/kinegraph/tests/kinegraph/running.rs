@@ -4,10 +4,10 @@
 //! The form is that of the tests of the program of <https://github.com/multistable/munus> at 8c0eb0e6115935a207ba2dc3b6b13d6971b142ca.
 
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
-use std::net::{SocketAddr, TcpStream};
+use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{Receiver, channel};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// How long a test waits for the server to say something, to answer or to end, before it fails: well past a whole drain.
 pub(crate) const PATIENCE: Duration = Duration::from_secs(30);
@@ -67,13 +67,18 @@ impl Running {
     }
 
     /// Runs a server on a port of `127.0.0.1` that the system chooses, and returns it with its address, once it says that it listens there.
+    ///
+    /// # Panics
+    ///
+    /// Where it listens on any other address: it would be open to other machines.
     pub(crate) fn ready() -> (Self, SocketAddr) {
         let running = Self::start(&["--listen", "127.0.0.1:0"]);
         let line = running.lines.recv_timeout(PATIENCE).unwrap();
         let ready: serde_json::Value = serde_json::from_str(&line).unwrap();
         assert_eq!(ready["event"], "server.ready");
         let url = ready["url"].as_str().unwrap();
-        let address = url.strip_prefix("http://").unwrap().parse().unwrap();
+        let address: SocketAddr = url.strip_prefix("http://").unwrap().parse().unwrap();
+        assert_eq!(address.ip(), Ipv4Addr::LOCALHOST);
         (running, address)
     }
 
@@ -89,15 +94,12 @@ impl Running {
 
     /// Returns how the program ended, or none where it did not within `time`.
     pub(crate) fn ended(&mut self, time: Duration) -> Option<ExitStatus> {
-        // A channel that nobody sends on paces the looks.
-        let (_tell, pace) = channel::<()>();
-        for _ in 0..time.as_millis() / PAUSE.as_millis() {
-            if let Some(status) = self.child.try_wait().unwrap() {
-                return Some(status);
-            }
-            let _paced = pace.recv_timeout(PAUSE);
-        }
-        None
+        let mut ended = None;
+        within(time, || {
+            ended = self.child.try_wait().unwrap();
+            ended.is_some()
+        });
+        ended
     }
 
     /// Returns what the program, which has ended, wrote since it was last read: the rest of its standard output, and its standard error.
@@ -114,6 +116,23 @@ impl Drop for Running {
         let _killed = self.child.kill();
         let _waited = self.child.wait();
     }
+}
+
+/// Says whether `holds` comes to hold within `time`, looked at every few milliseconds.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the tests hold how long the program takes, and no clock is handed to it"
+)]
+pub(crate) fn within(time: Duration, mut holds: impl FnMut() -> bool) -> bool {
+    // A channel that nobody sends on paces the looks.
+    let ((_tell, pace), started) = (channel::<()>(), Instant::now());
+    while !holds() {
+        if started.elapsed() >= time {
+            return false;
+        }
+        let _paced = pace.recv_timeout(PAUSE);
+    }
+    true
 }
 
 /// Returns a connection to `address` on which `bytes` are written, and nothing read yet.

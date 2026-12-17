@@ -8,11 +8,11 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The commands that build the bundle, run from the repository's root.
-const COMMANDS: [&str; 2] = [
-    "pnpm --dir ui install --frozen-lockfile",
-    "pnpm --dir ui --recursive run build",
-];
+/// The command that installs what builds the bundle, run from the repository's root.
+const INSTALL: &str = "pnpm --dir ui install --frozen-lockfile";
+
+/// The command that builds the bundle, run after [`INSTALL`] from the same place.
+const BUILD: &str = "pnpm --dir ui --recursive run build";
 
 fn main() {
     if let Err(error) = embedded() {
@@ -24,31 +24,55 @@ fn main() {
 ///
 /// # Errors
 ///
-/// Where a release build finds no bundle, where the bundle holds a file of no known type, and where a file is not read or written.
+/// Where a release build finds no bundle, where the bundle is not whole ([`whole`]) or holds a file of no known type, and where a file is not read or written.
 fn embedded() -> Result<(), Box<dyn Error>> {
     let out = PathBuf::from(std::env::var("OUT_DIR")?);
-    let bundle = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../ui/bundle");
+    // Cargo runs a script that was compiled in another checkout, where the two share a `target/` or one is a copy of the other. So the script asks where it runs, and not where it was compiled. And the watched path goes through the crate's own folder: Cargo then sees that it is another checkout's, and runs the script again.
+    let bundle = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR")?).join("../../../ui/bundle");
     // The folder around the files is in the repository, so it is always there. While a path that it watches is missing, Cargo runs the script again at every build.
     println!("cargo::rerun-if-changed={}", bundle.display());
-    let mut folder = bundle.join("files");
-    if !folder.join("index.html").is_file() {
-        let [install, build] = COMMANDS;
-        if std::env::var("PROFILE")? == "release" {
-            return Err(format!(
-                "a release build embeds the web page, and `ui/bundle/files/` holds none: from the repository's root, run `{install}`, then `{build}`"
-            )
-            .into());
-        }
-        folder = out.join("no-bundle");
+    let folder = bundle.join("files");
+    let files = if folder.join("index.html").is_file() {
+        let files = files(&folder)?;
+        whole(&fs::read_to_string(folder.join("index.html"))?, &files)?;
+        files
+    } else if std::env::var("PROFILE")? == "release" {
+        return Err(format!(
+            "a release build embeds the web page, and `ui/bundle/files/` holds none: from the repository's root, run `{INSTALL}`, then `{BUILD}`"
+        )
+        .into());
+    } else {
+        let folder = out.join("no-bundle");
         fs::create_dir_all(&folder)?;
-        fs::write(folder.join("index.html"), no_bundle(install, build))?;
-    }
-    fs::write(out.join("files.rs"), table(&folder)?)?;
+        fs::write(folder.join("index.html"), no_bundle())?;
+        files(&folder)?
+    };
+    fs::write(out.join("files.rs"), table(&files)?)?;
     Ok(())
 }
 
+/// Refuses a bundle whose `index` names a file that is not among its `files`, or names none: a browser would show an empty page.
+fn whole(index: &str, files: &[(String, PathBuf)]) -> Result<(), String> {
+    let named: Vec<&str> = ["src=\"/", "href=\"/"]
+        .iter()
+        .flat_map(|attribute| index.split(attribute).skip(1))
+        .filter_map(|rest| rest.split('"').next())
+        .collect();
+    if named.is_empty() {
+        return Err(format!(
+            "the bundle's `index.html` names no script: build the bundle again, with `{BUILD}`"
+        ));
+    }
+    match (named.iter()).find(|named| !files.iter().any(|(path, _)| path == *named)) {
+        None => Ok(()),
+        Some(missing) => Err(format!(
+            "the bundle's `index.html` names `{missing}`, and the bundle holds no such file: build it again, with `{BUILD}`"
+        )),
+    }
+}
+
 /// Returns the page of a build with no bundle.
-fn no_bundle(install: &str, build: &str) -> String {
+fn no_bundle() -> String {
     format!(
         "<!doctype html>
 <html lang=\"en\">
@@ -56,23 +80,31 @@ fn no_bundle(install: &str, build: &str) -> String {
 <title>kinegraph</title>
 <h1>kinegraph</h1>
 <p>This build of the program holds no web page. To give it one, run these from the repository's root, then build the program again:</p>
-<pre>{install}
-{build}</pre>
+<pre>{INSTALL}
+{BUILD}</pre>
 <p><a href=\"/v1/describe\">What the program says of itself</a> is served without one.</p>
 </html>
 "
     )
 }
 
-/// Returns the table of the files under `folder`, in the order of their names, as the Rust expression that the crate includes.
-fn table(folder: &Path) -> Result<String, Box<dyn Error>> {
+/// Returns every file under `folder`, in the order of their names: its path from there, and its place on the disk.
+fn files(folder: &Path) -> Result<Vec<(String, PathBuf)>, Box<dyn Error>> {
     let mut places = Vec::new();
     walk(folder, &mut places)?;
     places.sort();
-    let mut rows = String::new();
+    let mut files = Vec::new();
     for place in places {
-        let path = text(place.strip_prefix(folder)?)?;
-        let (media_type, place) = (media_type(path)?, text(&place)?);
+        files.push((text(place.strip_prefix(folder)?)?.to_owned(), place));
+    }
+    Ok(files)
+}
+
+/// Returns the table of `files`, as the Rust expression that the crate includes.
+fn table(files: &[(String, PathBuf)]) -> Result<String, Box<dyn Error>> {
+    let mut rows = String::new();
+    for (path, place) in files {
+        let (media_type, place) = (media_type(path)?, text(place)?);
         writeln!(
             rows,
             "File {{ path: {path:?}, media_type: {media_type:?}, bytes: include_bytes!({place:?}) }},"

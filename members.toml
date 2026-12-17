@@ -17,7 +17,10 @@
 # `checks` are the commands that a change to the member owes. CI runs them from
 # this file, in this order, from the repository's root, and so does a person.
 # CI runs every member's, whatever changed. Later it will choose them by
-# `publishes` and `reads`.
+# `publishes` and `reads`. Building the page, loading it in a browser, and packing
+# and installing the wheel cross members, so they stand in the jobs `bundle` and
+# `program` of `.github/workflows/ci.yml` and not here: whatever chooses the jobs
+# must count them as owed by `ui`, by `crates` and by `packaging`.
 
 [member.charts]
 holds = "The Helm chart that runs the program on Kubernetes."
