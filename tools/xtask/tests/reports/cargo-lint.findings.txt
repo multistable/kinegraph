@@ -1,0 +1,1 @@
+[cargo/unused_dependencies] crates/utils/ui-files/Cargo.toml:18: Unused dependency `serde_json`. — fix: Consider removing the dependency on `serde_json`.

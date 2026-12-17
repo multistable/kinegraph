@@ -1,0 +1,16 @@
+--- {root}/python/kinegraph/src/kinegraph/describe.py
++++ {root}/python/kinegraph/src/kinegraph/describe.py (expected)
+@@ -24,7 +24,7 @@
+     """What happens when a graph runs."""
+     releases = "releases"
+     """What is live, and how it got there."""
+-    graphs = "graph"
++    graphs = "graphs"
+     """What a workflow's document says, and whether it is right."""
+     access = "access"
+     """Who is asking, in which space, and may they."""
+@@ -39,4 +39,3 @@
+     """The program's version."""
+     contexts: list[Context]
+     """The contexts that the program is designed in, from the top down. One is listed before it has code."""
+-# hand

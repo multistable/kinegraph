@@ -19,8 +19,9 @@ chart=$(cd "$(dirname "$0")/.." && pwd)
 values=$chart/ci/default-values.yaml
 wrong=0
 
+# Says what is wrong with a file, as helm does.
 finding() {
-  echo "check.sh: $1" >&2
+  echo "[ERROR] $1: $2"
   wrong=1
 }
 
@@ -29,15 +30,15 @@ renders() {
   local how=$1 rendered kinds
   shift
   if ! rendered=$(helm template kinegraph "$chart" "$@" 2>&1); then
-    finding "with $how, the chart does not render: $rendered"
+    finding templates/ "with $how, the chart does not render: ${rendered//$'\n'/ }"
     return
   fi
   kinds=$(sed -n 's/^kind: //p' <<< "$rendered" | sort | xargs)
   if [ "$kinds" != "Deployment Service" ]; then
-    finding "with $how, the chart renders '$kinds', and it renders a Deployment and a Service alone"
+    finding templates/ "with $how, the chart renders '$kinds', and it renders a Deployment and a Service alone"
   fi
   if ! grep --quiet --line-regexp '  type: ClusterIP' <<< "$rendered"; then
-    finding "with $how, the Service is not of the type ClusterIP"
+    finding templates/service.yaml "with $how, the Service is not of the type ClusterIP"
   fi
 }
 
@@ -48,13 +49,13 @@ names() { sed -nE 's/^([A-Za-z]+):.*/\1/p' "$1" | sort | xargs; }
 taken=$(sed -nE 's/^    "([A-Za-z]+)": \{.*/\1/p' "$chart/values.schema.json" | grep -vx global | sort | xargs)
 for file in values.yaml ci/default-values.yaml; do
   if [ "$(names "$chart/$file")" != "$taken" ]; then
-    finding "the schema takes the values '$taken', and $file has '$(names "$chart/$file")'"
+    finding "$file" "it has the values '$(names "$chart/$file")', and the schema takes '$taken'"
   fi
 done
 full=$(helm template kinegraph "$chart" --values "$values")
 while read -r value; do
   if ! grep --quiet --fixed-strings --word-regexp -e "$value" <<< "$full"; then
-    finding "the chart takes the value '$value' of ci/default-values.yaml, and renders it nowhere"
+    finding ci/default-values.yaml "the chart takes the value '$value', and renders it nowhere"
   fi
 done < <(sed -nE 's/^[^#]*: ([^ ]+)$/\1/p' "$values")
 
@@ -68,11 +69,11 @@ for refused in "$chart"/ci/refused/*.yaml; do
   name=ci/refused/$(basename "$refused")
   words=$(sed -n 's/^# Helm says: //p' "$refused")
   if [ -z "$words" ]; then
-    finding "$name has no line 'Helm says'"
+    finding "$name" "it has no line 'Helm says'"
   elif said=$(helm template kinegraph "$chart" --values "$values" --values "$refused" 2>&1); then
-    finding "the chart takes $name"
+    finding "$name" "the chart takes it"
   elif [[ $said != *"$words"* ]]; then
-    finding "$name is refused, and not with '$words': $said"
+    finding "$name" "it is refused, and not with '$words': ${said//$'\n'/ }"
   else
     echo "refused, as it should be: $name"
   fi

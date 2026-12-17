@@ -1,0 +1,4 @@
+::error title=ruff (ANN001),file={root}/python/kinegraph/src/kinegraph/planted.py,line=7,col=7,endLine=7,endColumn=8::kinegraph/src/kinegraph/planted.py:7:7: ANN001 Missing type annotation for function argument `x`
+::error title=ruff (T201),file={root}/python/kinegraph/src/kinegraph/planted.py,line=9,col=5,endLine=9,endColumn=10::kinegraph/src/kinegraph/planted.py:9:5: T201 `print` found%0A  help: Remove `print`
+::error title=ruff (unformatted),file={root}/python/kinegraph/src/kinegraph/planted.py,line=3,endLine=9::kinegraph/src/kinegraph/planted.py:3:1: unformatted: File would be reformatted
+::error title=ruff (F821),file={root}/python/kinegraph/src/kinegraph/a b, c.py,line=4,col=7,endLine=4,endColumn=16::kinegraph/src/kinegraph/a b, c.py:4:7: F821 Undefined name `undefined`

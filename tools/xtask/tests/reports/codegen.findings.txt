@@ -1,0 +1,2 @@
+[its] python/kinegraph/src/kinegraph/describe.py:27: The file is not what its generator writes now. — fix: See `its`.
+[its] python/kinegraph/src/kinegraph/describe.py:42: The file is not what its generator writes now. — fix: See `its`.

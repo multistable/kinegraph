@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # The Rust workspace. A crate's folder under `crates/` is its place, its row
-# first, and `crates/map.toml` says what each row holds.
+# first, and `crates/map.toml` says what each row holds. `tools/` holds what judges
+# the repository, and no crate of the program.
 [workspace]
 resolver = "3"
 members = [
@@ -8,6 +9,7 @@ members = [
     "crates/hosts/kinegraph",
     "crates/utils/listen",
     "crates/utils/ui-files",
+    "tools/xtask",
 ]
 
 # Every crate inherits these. The version is the one version of the project:

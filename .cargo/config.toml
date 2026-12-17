@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+# `cargo xtask <command>` builds and runs the repository's own tool, `tools/xtask`.
+# With `--locked`, a `Cargo.lock` that does not fit stops it with cargo's own error.
+# From https://github.com/multistable/munus at
+# 5ab447bd31afb14566779abdb615758c324d802e, by The munus Authors.
+[alias]
+xtask = "run --locked --quiet --package xtask --"

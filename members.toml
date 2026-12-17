@@ -14,21 +14,38 @@
 # concerns the members that read it, and no others. So a ring is no fault, such as
 # the one of `crates`, `typescript` and `ui`.
 #
-# `checks` are the commands that a change to the member owes. CI runs them from
-# this file, in this order, from the repository's root, and so does a person.
-# CI runs every member's, whatever changed. Later it will choose them by
-# `publishes` and `reads`. Building the page, loading it in a browser, packing the
-# program, and running it in a cluster cross members, so they stand in the jobs
-# `bundle`, `program` and `cluster` of `.github/workflows/ci.yml` and not here:
-# whatever chooses the jobs must count them as owed by `ui`, by `crates` and by
-# `packaging`, and `cluster`, which needs the two others, by `charts` too.
+# Each `check` is a command that a change to the member owes. `cargo xtask verify`
+# runs them, on a laptop and in CI, from the repository's root: the members at once,
+# and a member's checks in the order of this file. CI runs every member's, whatever
+# changed. Later it will choose them by `publishes` and `reads`. Building the page,
+# loading it in a browser, packing the program, and running it in a cluster cross
+# members, so they stand in the jobs `bundle`, `program` and `cluster` of
+# `.github/workflows/ci.yml` and not here: whatever chooses the jobs must count them
+# as owed by `ui`, by `crates` and by `packaging`, and `cluster`, which needs the two
+# others, by `charts` too.
+#
+# - `run` is the command. Its words are parted by spaces, and no shell reads them.
+# - `kind = "test"` marks a check that runs tests, which `--fast` leaves out.
+# - `report` is the form of what the tool prints: `tools/xtask/src/reports.rs` lists
+#   them, and says what each reads.
+# - `at` is the folder that the tool names files from, where that is not the root.
+# - `fix` is what to do about a finding for which the tool names no fix. `{code}`
+#   stands for the tool's own name of the rule.
+#
+# A member's `prepare` is the command that its checks need to have run. It judges
+# nothing, and where it fails, none of them runs.
 
 [member.charts]
 holds = "The Helm chart that runs the program on Kubernetes."
-checks = ["charts/kinegraph/ci/check.sh"]
+
+[member.charts.check.chart]
+run = "charts/kinegraph/ci/check.sh"
+at = "charts/kinegraph"
+report = "cases"
+fix = "Correct the file. `charts/kinegraph/ci/check.sh` shows the whole report, and says at its head what it holds the chart to."
 
 [member.crates]
-holds = "The Rust workspace: the program, and the published language."
+holds = "The Rust workspace: the program, the published language, and the tool that runs these checks."
 publishes = [
     "contracts",
     "Cargo.toml",
@@ -36,49 +53,113 @@ publishes = [
     "crates/hosts/kinegraph/README.md",
 ]
 reads = ["ui"]
-checks = [
-    "cargo fmt --all --check",
-    "cargo clippy --locked --workspace --all-targets -- --deny warnings",
-    "cargo doc --locked --workspace --no-deps",
-    "cargo test --locked --workspace",
-    "cargo run --locked --quiet --package kinegraph-output --example schemas -- --check",
-]
+
+[member.crates.check.rustfmt]
+run = "cargo fmt --all -- --check --files-with-diff"
+report = "files"
+fix = "Run `cargo fmt --all`."
+
+[member.crates.check.clippy]
+run = "cargo clippy --locked --workspace --all-targets --message-format json --keep-going -- --deny warnings"
+report = "cargo"
+fix = "Run `cargo clippy --workspace --all-targets`, and change the code as it says of `{code}`."
+
+[member.crates.check.rustdoc]
+run = "cargo doc --locked --workspace --no-deps --message-format json --keep-going"
+report = "cargo"
+fix = "Run `cargo doc --workspace --no-deps`, and change the documentation as it says of `{code}`."
+
+[member.crates.check.test]
+run = "cargo test --locked --workspace --no-fail-fast --message-format json"
+kind = "test"
+report = "cargo"
+fix = "Make the code do what the test expects, or change the test where what it expects is wrong. `cargo test --workspace` shows the whole report."
+
+[member.crates.check.schemas]
+run = "cargo run --locked --quiet --package kinegraph-output --example schemas -- --check"
+report = "files"
+fix = "Run `cargo run --package kinegraph-output --example schemas`, and commit what it writes."
 
 # It also reads two files at the top, which are no member's: `LICENSE` and `NOTICE`,
 # which the archive and the wheel hold.
 [member.packaging]
 holds = "What packs the built program for each place that it is installed from: today a wheel and a container image, and the placeholders that hold the packages' names."
 reads = ["crates"]
-checks = ["uv run --no-project packaging/package.py check"]
+
+[member.packaging.check.cases]
+run = "uv run --no-project packaging/package.py check"
+kind = "test"
+report = "cases"
+fix = "Change `packaging/producer/` so that the case holds. `uv run --no-project packaging/package.py check` runs them all."
 
 [member.python]
 holds = "The Python packages: `kinegraph`, with the models of what the program answers."
 reads = ["crates"]
-checks = [
-    "uv run --directory python --locked datamodel-codegen --check",
-    "uv run --directory python --locked ruff format --check",
-    "uv run --directory python --locked ruff check",
-    "uv run --directory python --locked pyright",
-    "uv run --directory python --locked pytest",
-]
+
+[member.python.check.models]
+run = "uv run --directory python --locked datamodel-codegen --check"
+report = "diff"
+fix = "Run `uv run --directory python --locked datamodel-codegen`, and commit what it writes."
+
+[member.python.check.layout]
+run = "uv run --directory python --locked ruff format --check --output-format github"
+report = "github"
+fix = "Run `uv run --directory python --locked ruff format`."
+
+[member.python.check.ruff]
+run = "uv run --directory python --locked ruff check --output-format github"
+report = "github"
+fix = "Run `uv run --directory python --locked ruff rule {code}`, and change the code as it says."
+
+[member.python.check.pyright]
+run = "uv run --directory python --locked pyright --outputjson"
+report = "pyright"
+fix = "Give the name the type that it has, and silence nothing: https://github.com/microsoft/pyright/blob/main/docs/configuration.md says what `{code}` asks."
+
+[member.python.check.test]
+run = "uv run --directory python --locked pytest --tb=short"
+kind = "test"
+at = "python"
+report = "pytest"
+fix = "Make the code do what the test expects, or change the test where what it expects is wrong. `uv run --directory python --locked pytest` shows the whole report."
 
 [member.typescript]
 holds = "The client library for TypeScript: `kinegraph`, with the types of what the program answers."
 publishes = ["typescript/kinegraph"]
 reads = ["crates"]
-checks = [
-    "pnpm --dir typescript/kinegraph install --frozen-lockfile",
-    "pnpm --dir typescript/kinegraph run generate --check",
-    "pnpm --dir typescript/kinegraph run typecheck",
-    "pnpm --dir typescript/kinegraph run test",
-]
+prepare = "pnpm --dir typescript/kinegraph install --frozen-lockfile"
+
+[member.typescript.check.types]
+run = "pnpm --dir typescript/kinegraph run generate --check"
+report = "files"
+fix = "Run `pnpm --dir typescript/kinegraph run generate`, and commit what it writes."
+
+[member.typescript.check.tsc]
+run = "pnpm --dir typescript/kinegraph run typecheck"
+at = "typescript/kinegraph"
+report = "tsc"
+fix = "Change the code so that its types agree. `pnpm --dir typescript/kinegraph run typecheck` shows the whole report."
+
+[member.typescript.check.test]
+run = "pnpm --dir typescript/kinegraph run test --reporter=default --reporter=github-actions"
+kind = "test"
+report = "github"
+fix = "Make the code do what the test expects, or change the test where what it expects is wrong. `pnpm --dir typescript/kinegraph run test` shows the whole report."
 
 [member.ui]
 holds = "The pnpm workspace of the web page: `app`, the page that the program serves."
 publishes = ["ui/bundle"]
 reads = ["typescript"]
-checks = [
-    "pnpm --dir ui install --frozen-lockfile",
-    "pnpm --dir ui --recursive run typecheck",
-    "pnpm --dir ui --recursive run test",
-]
+prepare = "pnpm --dir ui install --frozen-lockfile"
+
+[member.ui.check.tsc]
+run = "pnpm --dir ui --recursive run typecheck"
+at = "ui/app"
+report = "tsc"
+fix = "Change the code so that its types agree. `pnpm --dir ui --recursive run typecheck` shows the whole report."
+
+[member.ui.check.test]
+run = "pnpm --dir ui --recursive run test --reporter=default --reporter=github-actions"
+kind = "test"
+report = "github"
+fix = "Make the code do what the test expects, or change the test where what it expects is wrong. `pnpm --dir ui --recursive run test` shows the whole report."

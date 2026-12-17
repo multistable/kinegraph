@@ -1,0 +1,3 @@
+[tsc/TS2322] ui/app/src/a b, (c).ts:1: Type 'string' is not assignable to type 'number'. — fix: See `TS2322`.
+[tsc/TS2339] ui/app/src/shell/page.tsx:36: Property 'version' does not exist on type 'Description'. — fix: See `TS2339`.
+[tsc/TS2353] ui/app/tests/page.test.tsx:20: Object literal may only specify known properties, and 'version' does not exist in type 'Description'. — fix: See `TS2353`.

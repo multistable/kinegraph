@@ -6,8 +6,9 @@ kinegraph is not ready for use, and its contracts are still being written. An is
 
 1. Open an issue first. Until the contracts are settled, a pull request from outside may wait a long time or be declined for its timing alone.
 2. Make the change on a branch of your fork, and sign off each commit (see below).
-3. Open a pull request against `main`. A pushed branch is never rebased or force-pushed: merge `main` into it instead.
-4. Someone who did not write the change reads it before it merges. A change from a person outside waits for the maintainer before an agent runs or merges it.
+3. Run `cargo xtask verify`. It runs the checks that CI runs, and prints a line for each fault: where it is, what is wrong and what to do. With `--fast` it runs no test. It needs the toolchain of `rust-toolchain.toml`, and the uv, the Node, the pnpm and the Helm that `.github/workflows/ci.yml` installs.
+4. Open a pull request against `main`. A pushed branch is never rebased or force-pushed: merge `main` into it instead.
+5. Someone who did not write the change reads it before it merges. A change from a person outside waits for the maintainer before an agent runs or merges it.
 
 ## Who answers for a contribution
 

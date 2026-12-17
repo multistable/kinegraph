@@ -1,0 +1,79 @@
+running 4 tests
+test tests::errs ... FAILED
+test tests::never_panics - should panic ... FAILED
+test tests::panics_otherwise - should panic ... FAILED
+test tests::fails ... FAILED
+
+failures:
+
+---- tests::errs stdout ----
+Error: ParseIntError { kind: InvalidDigit }
+
+---- tests::never_panics stdout ----
+note: test did not panic as expected at crates/utils/ui-files/src/lib.rs:67:8
+---- tests::panics_otherwise stdout ----
+
+thread 'tests::panics_otherwise' (11337367) panicked at crates/utils/ui-files/src/lib.rs:71:29:
+other
+lines
+note: panic did not contain expected string
+      panic message: "other\nlines"
+ expected substring: "never"
+---- tests::fails stdout ----
+
+thread 'tests::fails' (11337365) panicked at crates/utils/ui-files/src/lib.rs:57:9:
+assertion `left == right` failed: it is not three
+  left: 2
+ right: 3
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    tests::errs
+    tests::fails
+    tests::never_panics
+    tests::panics_otherwise
+
+test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 3 tests
+test crates/utils/ui-files/src/lib.rs - other (line 47) ... FAILED
+test crates/utils/ui-files/src/lib.rs - planted (line 37) ... FAILED
+test crates/utils/ui-files/src/lib.rs - file (line 24) ... ok
+
+failures:
+
+---- crates/utils/ui-files/src/lib.rs - other (line 47) stdout ----
+error[E0308]: mismatched types
+  --> crates/utils/ui-files/src/lib.rs:48:14
+   |
+48 | let x: u32 = "a";
+   |        ---   ^^^ expected `u32`, found `&str`
+   |        |
+   |        expected due to this
+
+error: aborting due to 1 previous error
+
+For more information about this error, try `rustc --explain E0308`.
+Couldn't compile the test.
+---- crates/utils/ui-files/src/lib.rs - planted (line 37) stdout ----
+Test executable failed (exit status: 101).
+
+stderr:
+
+thread 'main' (11338222) panicked at crates/utils/ui-files/src/lib.rs:3:1:
+assertion `left == right` failed: a doc's own
+  left: 1
+ right: 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+
+failures:
+    crates/utils/ui-files/src/lib.rs - other (line 47)
+    crates/utils/ui-files/src/lib.rs - planted (line 37)
+
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.49s
+
+all doctests ran in 0.53s; merged doctests compilation took 0.04s

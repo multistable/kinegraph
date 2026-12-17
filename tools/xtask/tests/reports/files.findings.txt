@@ -1,0 +1,2 @@
+[its] crates/utils/ui-files/src/lib.rs:1: The file is not laid out as its tool lays it out. — fix: See `its`.
+[its] typescript/kinegraph/src/describe.ts:1: The file is not what its generator writes now. — fix: Run `pnpm --dir typescript/kinegraph run generate`, and commit what it writes.

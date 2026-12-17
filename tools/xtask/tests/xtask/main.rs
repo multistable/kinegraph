@@ -1,0 +1,206 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The built tool, run in repositories of the tests' own: what it says of a check, and how it ends.
+
+#[cfg(test)]
+mod reports;
+#[cfg(test)]
+mod tree;
+
+#[cfg(test)]
+use crate::tree::Tree;
+
+/// Two members. The tool of `zebra` names the files of `found.txt` and ends badly; those of `ant` print the same, and are content.
+#[cfg(test)]
+const MEMBERS: &str = r#"
+[member.zebra]
+holds = "A member."
+[member.zebra.check.layout]
+run = "sh says.sh found.txt 1 1"
+report = "files"
+fix = "run `{code}`"
+[member.ant]
+holds = "Another."
+[member.ant.check.layout]
+run = "sh says.sh found.txt 0 1"
+report = "files"
+fix = "lay it out"
+[member.ant.check.tests]
+run = "sh says.sh found.txt 0 1"
+kind = "test"
+report = "files"
+fix = "mend it"
+"#;
+
+/// A fault is one line in each form, with the rule, the place, what is wrong and what to do.
+///
+/// Scenario: both members are checked once for each form. The file that is found has a name that holds what GitHub's commands reserve.
+///
+/// Expected behavior:
+/// - each run exits 1 and prints that one fault: in words, as JSON by its fields, and as GitHub's command with the reserved characters escaped;
+/// - standard error says what each command came to, where all that a tool with a fault printed is, and the sum.
+#[test]
+fn a_fault_is_one_line_in_each_form() {
+    let tree = Tree::new("forms", MEMBERS);
+    tree.write("found.txt", "{root}/b, c%.txt\n");
+    let says = "The file is not laid out as its tool lays it out.";
+    let text = format!("[layout] b, c%.txt:1: {says} — fix: Run `layout`.\n");
+    let json = format!(
+        r#"{{"path":"b, c%.txt","line":1,"rule":"layout","message":"{says}","fix":"Run `layout`."}}"#
+    ) + "\n";
+    let github = "::error file=b%2C c%25.txt,line=1,title=layout::";
+    let github = format!("{github}{says} — fix: Run `layout`.\n");
+
+    for (form, line) in [("text", text), ("json", json), ("github", github)] {
+        let said = tree.xtask(&format!("verify --format {form}"));
+
+        assert_eq!((said.exit, said.out), (Some(1), line));
+        assert!(said.err.contains("note: zebra/layout: 1 finding, "));
+        assert!(
+            said.err
+                .contains(" s; `target/xtask/zebra-layout.log` may hold more\n")
+        );
+        let sum = "verify: 1 finding and no failed tool in 3 commands, the checks of zebra, ant, ";
+        assert!(said.err.contains(sum), "{}", said.err);
+    }
+}
+
+/// The words choose which checks run, and a tool that is content finds nothing, whatever it prints.
+///
+/// Scenario: the member whose tools are content is checked alone, whole and then fast.
+///
+/// Expected behavior:
+/// - both runs exit 0 and print nothing on standard output;
+/// - the first says that it ran both checks, and the second that it ran the one that is no test.
+#[test]
+fn the_words_choose_which_checks_run() {
+    let tree = Tree::new("chosen", MEMBERS);
+    tree.write("found.txt", "{root}/b.txt\n");
+    let sums = [
+        ("verify --member ant", "in 2 commands, the checks of ant, "),
+        (
+            "verify --fast --member ant",
+            "in 1 command, the lints of ant, ",
+        ),
+    ];
+    for (line, sum) in sums {
+        let said = tree.xtask(line);
+
+        assert_eq!((said.exit, said.out), (Some(0), String::new()));
+        assert!(said.err.contains(sum), "{}", said.err);
+    }
+}
+
+/// Words that ask for nothing are refused, and so is a list of members that cannot be read: neither passes as a clean run.
+///
+/// Scenario: an unknown command, option, form and member, and an option without its value; the checks that are no test, where each is one; then a `members.toml` with a key that is none; then no word at all.
+///
+/// Expected behavior:
+/// - each of the first exits 2, prints nothing on standard output, and names what is not understood, or says that nothing was checked;
+/// - no word lists the commands, and exits 0.
+#[test]
+fn words_that_ask_for_nothing_are_refused() {
+    let tree = Tree::new("refused", MEMBERS);
+    let refused = |line: &str, why: &str| {
+        let said = tree.xtask(line);
+        assert_eq!((said.exit, said.out), (Some(2), String::new()), "{line}");
+        assert!(said.err.contains(why), "{line}: {}", said.err);
+    };
+    refused("verfy", "`verfy` is no command");
+    refused("verify --quick", "`verify` takes no `--quick`");
+    refused("verify --format xml", "`--format` takes no `xml`");
+    refused(
+        "verify --member bee",
+        "`bee` is no member: the members are `zebra`, `ant`",
+    );
+    refused("verify --member", "`--member` takes a value");
+    let tests = MEMBERS.replace("kind = \"test\"\n", "");
+    let tests = tests.replace("report =", "kind = \"test\"\nreport =");
+    tree.write("members.toml", &tests);
+    refused("verify --fast", "Nothing was checked: `--fast` leaves out");
+    tree.write("members.toml", &MEMBERS.replace("kind =", "kin ="));
+    refused("verify", "`tests`: unknown field `kin`");
+
+    let listed = tree.xtask("");
+    assert_eq!(listed.exit, Some(0));
+    assert!(listed.out.contains("\ncargo xtask verify "));
+}
+
+/// A tool that could not judge is never a pass, and never a finding.
+///
+/// Scenario: a check whose program does not exist; one that ends badly and names no fault; one whose packages cannot be made ready; and the second again, beside one that finds a file.
+///
+/// Expected behavior:
+/// - the first three exit 2, print nothing on standard output, and say which tool failed and what to do;
+/// - the second names the file that holds all that the tool printed, and the third does not run the check;
+/// - the last exits 1, since a finding outranks a failed tool, and still says which tool failed.
+#[test]
+fn a_tool_that_could_not_judge_is_a_failed_tool() {
+    let keys = "report = \"files\"\nfix = \"lay it out\"\n";
+    let check =
+        |name: &str, run: &str| format!("[member.one.check.{name}]\nrun = \"{run}\"\n{keys}");
+    let one = |check: &str| format!("[member.one]\nholds = \"\"\n{check}");
+    let broken = check("layout", "sh says.sh said.txt 3 2");
+    let tree = Tree::new("failed", "");
+    tree.write("said.txt", "reading the files\nerror: no such rule\n\n");
+    tree.write("found.txt", "{root}/b.txt\n");
+    let fails = |members: &str, exit: i32, why: &str| {
+        tree.write("members.toml", members);
+        let said = tree.xtask("verify");
+        assert_eq!(
+            (said.exit, said.out.lines().count()),
+            (Some(exit), usize::from(exit == 1))
+        );
+        assert!(said.err.contains(why), "{}", said.err);
+    };
+
+    fails(
+        &one(&check("layout", "no-such-tool x")),
+        2,
+        "tool `no-such-tool` failed: It did not start: No such file or directory (os error 2). — fix: Install `no-such-tool`, and put it on `PATH`.",
+    );
+    fails(
+        &one(&broken),
+        2,
+        "tool `sh` failed: `sh says.sh said.txt 3 2` ended with exit status: 3, and named no fault that can be read. Its last line: error: no such rule. — fix: Read `target/xtask/one-layout.log`, which holds all that it printed, and correct what stops it.",
+    );
+    assert!(
+        tree.read("target/xtask/one-layout.log")
+            .contains("reading the files\n")
+    );
+    let unready = format!("prepare = \"sh says.sh said.txt 1 2\"\n{broken}");
+    fails(
+        &one(&unready),
+        2,
+        "no finding and 1 failed tool in 1 command, the checks of one, ",
+    );
+    let both = broken.clone() + &check("other", "sh says.sh found.txt 1 1");
+    fails(&one(&both), 1, "tool `sh` failed: ");
+}
+
+/// Findings are sorted, one that is said twice is printed once, and a person is shown the first 50.
+///
+/// Scenario: a check that names 60 files from the last to the first, the last of them twice.
+///
+/// Expected behavior:
+/// - the text is the first 50 files in order, and says that 10 more are left;
+/// - JSON holds all 60.
+#[test]
+fn findings_are_sorted_and_a_person_is_shown_the_first() {
+    let tree = Tree::new("many", MEMBERS);
+    let files = (10..70).rev().chain([69]);
+    let files: Vec<String> = files.map(|n| format!("{{root}}/{n}.txt")).collect();
+    tree.write("found.txt", &files.join("\n"));
+
+    let text = tree.xtask("verify");
+    let json = tree.xtask("verify --format json");
+
+    assert_eq!(
+        (text.out.lines().count(), json.out.lines().count()),
+        (50, 60)
+    );
+    assert!(text.out.starts_with("[layout] 10.txt:1: "));
+    assert!(
+        text.err
+            .contains("note: 10 more; `--format json` prints every one")
+    );
+}
