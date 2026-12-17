@@ -134,6 +134,17 @@ run = "pnpm --dir typescript/kinegraph run generate --check"
 report = "files"
 fix = "Run `pnpm --dir typescript/kinegraph run generate`, and commit what it writes."
 
+[member.typescript.check.layout]
+run = "typescript/kinegraph/node_modules/.bin/prettier --list-different typescript"
+report = "files"
+fix = "Run `typescript/kinegraph/node_modules/.bin/prettier --write typescript`."
+
+[member.typescript.check.lint]
+run = "pnpm --dir typescript/kinegraph exec oxlint --format github ."
+at = "typescript/kinegraph"
+report = "github"
+fix = "Change the code as https://oxc.rs/docs/guide/usage/linter/rules/{code}.html says, which shows an example. What the rules are, and why, is in `.oxlintrc.jsonc`."
+
 [member.typescript.check.tsc]
 run = "pnpm --dir typescript/kinegraph run typecheck"
 at = "typescript/kinegraph"
@@ -151,6 +162,17 @@ holds = "The pnpm workspace of the web page: `app`, the page that the program se
 publishes = ["ui/bundle"]
 reads = ["typescript"]
 prepare = "pnpm --dir ui install --frozen-lockfile"
+
+[member.ui.check.layout]
+run = "ui/node_modules/.bin/prettier --list-different ui"
+report = "files"
+fix = "Run `ui/node_modules/.bin/prettier --write ui`."
+
+[member.ui.check.lint]
+run = "pnpm --dir ui exec oxlint --format github ."
+at = "ui"
+report = "github"
+fix = "Change the code as https://oxc.rs/docs/guide/usage/linter/rules/{code}.html says, which shows an example. What the rules are, and why, is in `.oxlintrc.jsonc`."
 
 [member.ui.check.tsc]
 run = "pnpm --dir ui --recursive run typecheck"

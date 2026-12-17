@@ -21,9 +21,9 @@ pub(crate) enum Report {
     Cases,
     /// A unified diff, from a generated file to what its generator writes now.
     Diff,
-    /// A line for each file that its tool would write otherwise: its whole path, or the repository's own `stale <path>: <what to do>`.
+    /// A line for each file that its tool would write otherwise: its path, whole or from `at`, or the repository's own `stale <path>: <what to do>`.
     Files,
-    /// GitHub's workflow commands, as ruff and vitest print them.
+    /// GitHub's workflow commands, as ruff, oxlint and vitest print them.
     Github,
     /// Pyright's JSON.
     Pyright,
@@ -108,10 +108,11 @@ fn case(line: &str) -> Option<Told> {
     Some(Told::new(None, Some((path, 1)), message, None))
 }
 
-/// Reads a file that its tool would write otherwise.
+/// Reads a file that its tool would write otherwise. A path that is not whole is told from a tool's other words by its having no space.
 fn file(line: &str) -> Option<Told> {
     let Some(stale) = line.strip_prefix("stale ") else {
-        let path = Some(line).filter(|line| line.starts_with('/'))?;
+        let path = |line: &&str| line.starts_with('/') || !line.is_empty() && !line.contains(' ');
+        let path = Some(line).filter(path)?;
         let message = "the file is not laid out as its tool lays it out";
         return Some(Told::new(None, Some((path, 1)), message, None));
     };
@@ -136,7 +137,7 @@ fn diff(stdout: &str) -> Vec<Told> {
     told
 }
 
-/// Reads the workflow command of an error. Ruff titles it `ruff (<code>)`, and says the place and the code again before the message, and its help after. Vitest titles it by the test.
+/// Reads the workflow command of an error. Ruff titles it `ruff (<code>)`, and says the place and the code again before the message, and its help after. Oxlint titles it `<plugin>(<rule>)`, or `oxlint` where the fault is of no rule, such as a suppression that silences nothing, and says the place again before the message. Vitest titles it by the test, after the file and a space.
 fn command(line: &str) -> Option<Told> {
     let plain = |text: &str| {
         let text = text.replace("%0A", "\n").replace("%3A", ":");
@@ -155,17 +156,21 @@ fn command(line: &str) -> Option<Told> {
     };
     let (title, file, text) = (property(",title=")?, property(",file=")?, plain(text));
     let at = Some((file.as_str(), property(",line=")?.parse().ok()?));
-    let Some((tool, code)) = title
-        .trim_end_matches(')')
-        .split_once(" (")
-        .filter(|(tool, _)| *tool == "ruff")
-    else {
-        return Some(Told::test(&title, at, text.lines().take(1)));
+    let named = title.strip_suffix(')').and_then(|it| it.split_once('('));
+    let (rule, before) = match (named, title.as_str()) {
+        (Some(("ruff ", code)), _) => (format!("ruff/{code}"), code),
+        (Some((plugin, rule)), _) if !plugin.contains(' ') => {
+            (format!("oxlint/{plugin}/{rule}"), ": ")
+        }
+        (None, "oxlint") => (title, ": "),
+        _ => return Some(Told::test(&title, at, text.lines().take(1))),
     };
-    let (_, said) = text.split_once(code)?;
+    let (_, said) = text.split_once(before)?;
     let (message, help) = said.split_once("\n  help: ").unzip();
     let message = message.unwrap_or(said).trim_start_matches([':', ' ']);
-    Some(Told::new(Some(format!("{tool}/{code}")), at, message, help))
+    let own = "correct the line, or take out the suppression that it is";
+    let help = help.or((rule == "oxlint").then_some(own));
+    Some(Told::new(Some(rule), at, message, help))
 }
 
 /// Reads pyright's errors. It counts lines from 0.
