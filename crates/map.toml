@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: Apache-2.0
+# What each row, context and layer of the Rust workspace is. A crate's folder is
+# its place: `crates/<row>/<crate>`, and `crates/contexts/<context>/<layer>/<crate>`
+# in the row `contexts`.
+#
+# Each list runs from top to bottom, and a crate imports downward only. Two
+# contexts are the exception that the order cannot show: `intake` and
+# `rehearsals` stand beside each other, and neither imports the other.
+#
+# A name is listed here before it has code, and only what has code gets a folder.
+#
+# The form is that of https://github.com/multistable/munus at
+# d4ec808968757f60b9c5edd5e4c9c4ae45fc9520.
+
+rows = ["hosts", "cli", "packs", "contexts", "mechanisms", "sdk", "formats", "utils"]
+contexts = ["intake", "rehearsals", "runs", "releases", "graphs", "access"]
+layers = ["api", "processes", "application", "infrastructure", "ports", "domain"]
+
+[row.hosts]
+says = "The programs: each composes, and holds no logic."
+
+[row.cli]
+says = "The program's commands, and the typed client of its HTTP API."
+
+[row.packs]
+says = "Sets of kinds, built on `sdk` and `formats` alone, as anyone's pack is."
+
+[row.contexts]
+says = "The six bounded contexts."
+
+[row.mechanisms]
+says = "Closed formal machinery, such as a language and its evaluator, that knows no word of kinegraph."
+
+[row.sdk]
+says = "What a step in Rust is written with."
+
+[row.formats]
+says = "The published language: a crate for each context, and one for what the program says as a whole."
+
+[row.utils]
+says = "Plumbing that carries no policy."
+
+[context.intake]
+says = "What arrives from outside, and what it starts."
+
+[context.rehearsals]
+says = "What would happen."
+
+[context.runs]
+says = "What happens when a graph runs."
+
+[context.releases]
+says = "What is live, and how it got there."
+
+[context.graphs]
+says = "What a workflow's document says, and whether it is right."
+
+[context.access]
+says = "Who is asking, in which space, and may they."
+
+[layer.api]
+says = "Driving adapters: each adapts a transport, and never decides."
+
+[layer.processes]
+says = "Long coordination that keeps state."
+
+[layer.application]
+says = "Use cases: they apply the domain's decisions, and talk to ports."
+
+[layer.infrastructure]
+says = "Driven adapters: each is the only way in for one supplier."
+
+[layer.ports]
+says = "The traits that the layers above call and infrastructure implements."
+
+[layer.domain]
+says = "The pure core: no clock, no network and no randomness."

@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-output"
+description = "What the program says of itself, and the schema by which other languages read it."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
+serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[dev-dependencies]
+# The tests read `crates/map.toml`.
+toml = { version = "1.2.2", default-features = false, features = ["parse", "serde", "std"] }

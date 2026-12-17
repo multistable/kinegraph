@@ -21,3 +21,9 @@ path = "CODE_OF_CONDUCT.md"
 precedence = "override"
 SPDX-FileCopyrightText = "The Contributor Covenant's authors"
 SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# Files that a program writes, in a form that carries no comment.
+[[annotations]]
+path = ["Cargo.lock", "contracts/**/*.json"]
+SPDX-FileCopyrightText = "The kinegraph Authors"
+SPDX-License-Identifier = "Apache-2.0"

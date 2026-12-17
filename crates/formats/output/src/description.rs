@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The program's description: the answer of `describe`.
+
+use schemars::JsonSchema;
+use serde::Serialize;
+
+use crate::Context;
+
+/// What the program says of itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Description {
+    /// The program's name.
+    pub name: &'static str,
+    /// The version of the program, which is the version of its wheel, its image and its chart too.
+    pub version: &'static str,
+    /// The contexts that the program is designed in, from the top down. One is listed before it has code.
+    pub contexts: &'static [Context],
+}
+
+impl Description {
+    /// Returns the description of the program at `version`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let described = kinegraph_output::Description::of("1.2.3");
+    /// assert_eq!((described.name, described.version), ("kinegraph", "1.2.3"));
+    /// ```
+    #[must_use]
+    pub const fn of(version: &'static str) -> Self {
+        Self {
+            name: "kinegraph",
+            version,
+            contexts: &Context::ALL,
+        }
+    }
+}
