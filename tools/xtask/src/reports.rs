@@ -159,8 +159,9 @@ fn command(line: &str) -> Option<Told> {
     let named = title.strip_suffix(')').and_then(|it| it.split_once('('));
     let (rule, before) = match (named, title.as_str()) {
         (Some(("ruff ", code)), _) => (format!("ruff/{code}"), code),
+        // The page of the rule, and a suppression, know `react-perf` as `react_perf`.
         (Some((plugin, rule)), _) if !plugin.contains(' ') => {
-            (format!("oxlint/{plugin}/{rule}"), ": ")
+            (format!("oxlint/{}/{rule}", plugin.replace('-', "_")), ": ")
         }
         (None, "oxlint") => (title, ": "),
         _ => return Some(Told::test(&title, at, text.lines().take(1))),

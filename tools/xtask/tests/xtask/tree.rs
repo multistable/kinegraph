@@ -35,9 +35,12 @@ impl Tree {
         tree
     }
 
-    /// Returns a repository that holds each file of this one, as it stands, but for what git ignores, and a link to this one's pinned tools.
+    /// Returns a repository that holds each file of this one, as it stands, and a link to this one's pinned tools. What git ignores stays there from an earlier run, such as the packages, whose programs a Mac reads whole before it first runs them.
     pub(crate) fn copy(name: &str) -> Self {
-        let tree = Self::new(name, "");
+        let tree = Self(PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name));
+        fs::create_dir_all(&tree.0).unwrap();
+        tree.run("git init --quiet");
+        tree.run("git clean --quiet --force -d");
         let here = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let listed = Command::new("git")
             .args(["ls-files", "--cached", "--others", "--exclude-standard"])
@@ -51,9 +54,11 @@ impl Tree {
             fs::create_dir_all(to.parent().unwrap()).unwrap();
             fs::copy(here.join(file), to).unwrap();
         }
-        fs::create_dir(tree.0.join("target")).unwrap();
-        std::os::unix::fs::symlink(here.join("target/tools"), tree.0.join("target/tools")).unwrap();
-        tree.run("git init --quiet");
+        let tools = tree.0.join("target/tools");
+        if !tools.is_symlink() {
+            fs::create_dir_all(tree.0.join("target")).unwrap();
+            std::os::unix::fs::symlink(here.join("target/tools"), tools).unwrap();
+        }
         tree
     }
 

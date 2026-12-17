@@ -69,6 +69,9 @@ run = "cargo doc --locked --workspace --no-deps --message-format json --keep-goi
 report = "cargo"
 fix = "Run `cargo doc --workspace --no-deps`, and change the documentation as it says of `{code}`."
 
+# Among them are the planted faults of `tools/xtask/planted/`, which the checks of other
+# members must refuse. So whatever chooses the checks must count this one as owed by the
+# settings that those checks read, such as `.oxlintrc.jsonc`, and by `members.toml`.
 [member.crates.check.test]
 run = "cargo test --locked --workspace --no-fail-fast --message-format json"
 kind = "test"
