@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+id: typed-failure.rust
+language: rust
+severity: error
+message: |-
+  the failure is a text or of any type, so a caller can tell it only by its words
+    help: return an enum or a struct of this crate, with a case for each thing that a caller does otherwise
+files: ["crates/**/src/**"]
+rule:
+  kind: generic_type
+  all:
+    - has: { field: type, regex: '(^|::)Result$' }
+    - has:
+        field: type_arguments
+        has:
+          # An alias such as `serde_json::Result<String>` has one, which is no failure.
+          nthChild: 2
+          regex: "^(([a-z]+::)*String|&('[a-z]+ )?str|Box<dyn .*Error.*>)$"

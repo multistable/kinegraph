@@ -29,10 +29,14 @@ const PLACES: [(&str, &str, &[&str]); 6] = [
 ///
 /// Expected behavior:
 /// - the run exits 1, and no tool fails;
+/// - no file of the repository silences our own rules: ast-grep reads its own comment on a first line as one for the whole file, where no rule can refuse it;
 /// - its findings are the planted ones, each with its rule, its file and its line, and nothing else. So a setting that is loosened, a check that is dropped and a fault in the copied code each fail here.
 #[test]
 fn each_planted_fault_is_refused_by_its_own_rule_alone() {
     let tree = Tree::copy("planted");
+    let search = "git grep --untracked --files-with-matches ast-grep[-]ignore -- . :!tools/xtask/planted :!tools/xtask/rules";
+    let silenced = tree.run(search);
+    assert_eq!((silenced.exit, silenced.out.as_str()), (Some(1), ""));
     let mut planted = BTreeSet::new();
     for (faults, place, beyond) in PLACES {
         let folder = format!("tools/xtask/planted/{faults}/");

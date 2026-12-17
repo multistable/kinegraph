@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+id: suppression-in-place.typescript
+language: tsx
+severity: error
+message: |-
+  the comment loosens all that follows it
+    help: silence the one line, by its rule and with the reason: `// oxlint-disable-next-line <plugin>/<rule> -- <reason>`
+rule:
+  kind: comment
+  regex: '(oxlint|eslint)-disable([\s*]|$)|ast-grep-ignore'

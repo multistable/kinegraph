@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+id: test-in-three-parts.python
+language: python
+severity: error
+message: |-
+  the test does not say its scenario in three parts
+    help: open it with what holds, then `Scenario: <what is done>`, then `Expected behavior:` and a list
+files: ["**/test_*.py"]
+rule:
+  kind: function_definition
+  all:
+    - has: { field: name, regex: '^test_' }
+    - not:
+        has:
+          field: body
+          regex: '(?s)^r?"""[^\n]+\n.*\n\s+Scenario: \S.*\n\s+Expected behavior:\s*\n\s+- '

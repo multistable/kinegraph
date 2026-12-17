@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// A planted fault.
 type Said = { readonly state: "asked" } | { readonly state: "refused" };
 
 /** Returns what to show. */

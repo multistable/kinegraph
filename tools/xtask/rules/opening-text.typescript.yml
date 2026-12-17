@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+id: opening-text.typescript
+language: tsx
+severity: error
+message: |-
+  the file does not open with what it is
+    help: say it in a `//` comment on the second line
+rule:
+  kind: program
+  not: { has: { nthChild: 2, kind: comment, regex: '^// \S' } }

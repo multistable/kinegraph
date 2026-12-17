@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// A planted fault.
 /** Returns nothing, later. */
 export async function ask(): Promise<void> {
   await fetch("/");

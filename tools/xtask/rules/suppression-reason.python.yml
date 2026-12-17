@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# A suppression that names no rule is refused by PGH003 and PGH004. Clippy asks for the reason in Rust.
+id: suppression-reason.python
+language: python
+severity: error
+message: |-
+  the suppression does not say why
+    help: end it with its reason, as in `# noqa: <rule> -- <reason>`
+rule:
+  kind: comment
+  regex: '#\s*(noqa\s*:\s*[A-Z]|pyright\s*:\s*ignore\s*\[)'
+  not: { regex: ' -- \S' }

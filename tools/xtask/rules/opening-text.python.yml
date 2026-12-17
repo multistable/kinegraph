@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# D100 and D104 ask it of every module but the private ones.
+id: opening-text.python
+language: python
+severity: error
+message: |-
+  the file does not open with what it is
+    help: say it in a docstring on the second line
+files: ["**/_*.py", "**/_*/**/*.py"]
+ignores: ["**/__main__.py"]
+rule:
+  kind: module
+  not: { has: { kind: expression_statement, nthChild: { position: 1, ofRule: { not: { kind: comment } } }, regex: '^r?"""\S' } }

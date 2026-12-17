@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# What ast-grep reads: the rules of ours that no other tool holds, a file for each rule
+# and language. A rule's message ends with a line `  help: <what to do>`, whose indent
+# ast-grep keeps only where the rule has no metavariable.
+ruleDirs: [tools/xtask/rules]
+# One form of a rule reads both, since `tsx` reads all the TypeScript that is written here.
+languageGlobs:
+  tsx: ["*.ts"]

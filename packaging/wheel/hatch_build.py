@@ -23,8 +23,7 @@ class ProgramHook(BuildHookInterface[BuilderConfig]):
 
     PLUGIN_NAME = "custom"
 
-    # hatchling gives the version by this name.
-    def initialize(self, version: str, build_data: dict[str, object]) -> None:  # noqa: ARG002
+    def initialize(self, version: str, build_data: dict[str, object]) -> None:  # noqa: ARG002 -- hatchling gives the version by this name
         """Gives hatchling the program and the tag, before it writes the wheel."""
         if self.target_name != "wheel":
             why = "hatch_build.py: only the wheel is built, never a source distribution."

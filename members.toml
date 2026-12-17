@@ -69,6 +69,13 @@ run = "cargo doc --locked --workspace --no-deps --message-format json --keep-goi
 report = "cargo"
 fix = "Run `cargo doc --workspace --no-deps`, and change the documentation as it says of `{code}`."
 
+# The rules of ours that no other tool holds, which `sgconfig.yml` names. The planted
+# faults are left out of the folders.
+[member.crates.check.rules]
+run = "ast-grep scan --format github crates tools/xtask/src tools/xtask/tests"
+report = "github"
+fix = "Change the code as `tools/xtask/rules/` says, which holds a file of `{code}` for each language."
+
 # Among them are the planted faults of `tools/xtask/planted/`, which the checks of other
 # members must refuse. So whatever chooses the checks must count this one as owed by the
 # settings that those checks read, such as `.oxlintrc.jsonc`, and by `members.toml`.
@@ -103,6 +110,11 @@ fix = "Run `uv run --directory python --locked ruff rule {code}`, and change the
 run = "uv run --directory python --locked pyright --project pyproject.toml --outputjson ../packaging"
 report = "pyright"
 fix = "Give the name the type that it has, and silence nothing: https://github.com/microsoft/pyright/blob/main/docs/configuration.md says what `{code}` asks."
+
+[member.packaging.check.rules]
+run = "ast-grep scan --format github packaging"
+report = "github"
+fix = "Change the code as `tools/xtask/rules/` says, which holds a file of `{code}` for each language."
 
 [member.packaging.check.cases]
 run = "uv run --no-project packaging/package.py check"
@@ -142,6 +154,11 @@ run = "uv run --directory python --locked pyright --outputjson"
 report = "pyright"
 fix = "Give the name the type that it has, and silence nothing: https://github.com/microsoft/pyright/blob/main/docs/configuration.md says what `{code}` asks."
 
+[member.python.check.rules]
+run = "ast-grep scan --format github python"
+report = "github"
+fix = "Change the code as `tools/xtask/rules/` says, which holds a file of `{code}` for each language."
+
 [member.python.check.test]
 run = "uv run --directory python --locked pytest --tb=short"
 kind = "test"
@@ -177,6 +194,11 @@ at = "typescript/kinegraph"
 report = "tsc"
 fix = "Change the code so that its types agree. `pnpm --dir typescript/kinegraph run typecheck` shows the whole report."
 
+[member.typescript.check.rules]
+run = "ast-grep scan --format github typescript"
+report = "github"
+fix = "Change the code as `tools/xtask/rules/` says, which holds a file of `{code}` for each language."
+
 [member.typescript.check.test]
 run = "pnpm --dir typescript/kinegraph run test --reporter=default --reporter=github-actions"
 kind = "test"
@@ -205,6 +227,11 @@ run = "pnpm --dir ui --recursive run typecheck"
 at = "ui/app"
 report = "tsc"
 fix = "Change the code so that its types agree. `pnpm --dir ui --recursive run typecheck` shows the whole report."
+
+[member.ui.check.rules]
+run = "ast-grep scan --format github ui"
+report = "github"
+fix = "Change the code as `tools/xtask/rules/` says, which holds a file of `{code}` for each language."
 
 [member.ui.check.test]
 run = "pnpm --dir ui --recursive run test --reporter=default --reporter=github-actions"
