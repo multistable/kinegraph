@@ -3,9 +3,10 @@
 # its place: `crates/<row>/<crate>`, and `crates/contexts/<context>/<layer>/<crate>`
 # in the row `contexts`.
 #
-# Each list runs from top to bottom, and a crate imports downward only. Two
-# contexts are the exception that the order cannot show: `intake` and
-# `rehearsals` stand beside each other, and neither imports the other.
+# Each list runs from top to bottom, and a crate imports downward only. The order
+# cannot show two exceptions. `intake` and `rehearsals` stand beside each other,
+# and neither imports the other. And only a host imports `infrastructure`: what
+# needs a supplier calls a trait in `ports`, and the host hands it the adapter.
 #
 # A name is listed here before it has code, and only what has code gets a folder.
 #
