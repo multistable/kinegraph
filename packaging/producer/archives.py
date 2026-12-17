@@ -13,8 +13,12 @@ from pathlib import Path
 
 from producer.release import EPOCH, EPOCH_SECONDS, PROGRAM, Release, licence_files
 
+# A file of an archive or a zip: its name there, its bytes and its mode.
+Entry = tuple[str, bytes, int]
+
 
 def write_bytes(path: Path, data: bytes, mode: int = 0o644) -> None:
+    """Writes `data` to `path`, with the folders that it needs and with `mode`."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
     path.chmod(mode)

@@ -2,7 +2,10 @@
 # From https://github.com/multistable/munus at
 # eb1d956e0904efbd6d0225760ed756fecdb49b23, by The munus Authors, without the
 # Python client's files.
-"""The wheel: built twice by hatchling and refused unless both builds agree, then held to the one list of what it may hold and to PyPI's tag rule."""
+"""The wheel, held to the one list of what it may hold and to PyPI's tag rule.
+
+hatchling builds it twice, and it is refused unless both builds agree.
+"""
 
 import base64
 import hashlib
@@ -11,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
 
 from producer.archives import write_bytes
@@ -19,19 +23,24 @@ from producer.release import (
     LICENCE_FILES,
     PROGRAM,
     RELEASE,
-    Release,
     WHEEL_HOOK,
+    Platform,
+    Release,
     licence_files,
     wheel_project,
 )
 
+# What builds a platform's wheel from its program, into a folder, and returns its path.
+Build = Callable[[Release, Platform, bytes, Path], Path]
+
 
 def record_line(name: str, data: bytes) -> str:
+    """The line of `RECORD` that gives an entry's hash and size."""
     digest = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode()
     return f"{name},sha256={digest},{len(data)}"
 
 
-def hatchling_build(release: Release, platform: dict, binary: bytes, out: Path) -> Path:
+def hatchling_build(release: Release, platform: Platform, binary: bytes, out: Path) -> Path:
     """One build of the platform's wheel by hatchling, through the hook
     `wheel/hatch_build.py`, from a folder that holds the project, the hook,
     the readme, the licence files and the program, and nothing else, with
@@ -54,6 +63,7 @@ def hatchling_build(release: Release, platform: dict, binary: bytes, out: Path) 
             [sys.executable, "-I", "-c", build, str(out.resolve())],
             cwd=project,
             env=environment,
+            check=False,
             capture_output=True,
             text=True,
         )
@@ -62,7 +72,9 @@ def hatchling_build(release: Release, platform: dict, binary: bytes, out: Path) 
     return out / done.stdout.strip().splitlines()[-1]
 
 
-def wheel(release: Release, platform: dict, binary: bytes, out: Path, build=None) -> Path:
+def wheel(
+    release: Release, platform: Platform, binary: bytes, out: Path, build: Build = hatchling_build
+) -> Path:
     """The platform's wheel, written by hatchling: the program, kept byte for
     byte, under `.data/scripts/`, and hatchling's `METADATA`, `WHEEL`, licence
     files and `RECORD`. Refused before the build when a tag is one PyPI
@@ -70,7 +82,6 @@ def wheel(release: Release, platform: dict, binary: bytes, out: Path, build=None
     and the wheel holds the one list (`wheel_problems`) with this binary.
     `build` is hatchling's build, `hatchling_build`, but in the producer's
     own cases, which hand it a stand-in."""
-    build = build or hatchling_build
     refused = [tag for tag in platform["wheel"] if not pypi_accepts(tag)]
     if refused:
         sys.exit(
@@ -81,7 +92,8 @@ def wheel(release: Release, platform: dict, binary: bytes, out: Path, build=None
         path = build(release, platform, binary, out)
         if again.read_bytes() != path.read_bytes():
             sys.exit(
-                f"package.py: two builds of `{path.name}` differ, and a wheel is the same bytes from the same binary."
+                f"package.py: two builds of `{path.name}` differ, "
+                "and a wheel is the same bytes from the same binary."
             )
     problems = wheel_problems(path, release, platform, binary)
     if problems:
@@ -148,7 +160,7 @@ def pypi_accepts(tag: str) -> bool:
 
 
 def wheel_problems(
-    path: Path, release: Release, platform: dict, binary: bytes | None = None
+    path: Path, release: Release, platform: Platform, binary: bytes | None = None
 ) -> list[str]:
     """What is wrong with the wheel at `path` for `platform`, against the one
     list of what a wheel of the release may hold: the program, executable,
@@ -192,7 +204,8 @@ def wheel_problems(
         mode = (entry.external_attr >> 16) & 0o777
         if entry.filename in allowed and mode != allowed[entry.filename]:
             problems.append(
-                f"`{entry.filename}` has mode {oct(mode)}, and the list gives it {oct(allowed[entry.filename])}"
+                f"`{entry.filename}` has mode {oct(mode)}, "
+                f"and the list gives it {oct(allowed[entry.filename])}"
             )
     record = data.get(f"{info}/RECORD", b"").decode().splitlines()
     wanted = sorted(

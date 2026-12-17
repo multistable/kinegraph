@@ -7,7 +7,7 @@
   "scripts": {
     "build": "vite build",
     "typecheck": "tsc",
-    "test": "vitest run --dir tests",
+    "test": "vitest run --dir tests --testTimeout=4000",
     "test:program": "vitest run --dir browser --testTimeout=30000"
   },
   "dependencies": {

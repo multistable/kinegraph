@@ -2,11 +2,13 @@
 # From https://github.com/multistable/munus at
 # eb1d956e0904efbd6d0225760ed756fecdb49b23, by The munus Authors. Where a
 # case there leaves one platform of two out, it adds one here.
-"""The image's own cases, which `package.py check` runs among the producer's:
-the context holds each Linux archive's program; a layout that holds those
+"""The image's own cases, which `package.py check` runs among the producer's.
+
+The context holds each Linux archive's program; a layout that holds those
 programs is packed the same bytes twice, the second with the clock a day on;
-one that holds other bytes, another platform, or another user or entrypoint, is refused; and the index a registry gives back passes only as
-the same bytes."""
+one that holds other bytes, another platform, or another user or entrypoint,
+is refused; and the index a registry gives back passes only as the same bytes.
+"""
 
 import hashlib
 import io
@@ -15,6 +17,7 @@ import re
 import tarfile
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
@@ -34,20 +37,30 @@ def layer(files: list[tuple[str, bytes]]) -> bytes:
     return gzip_bytes(buffer.getvalue())
 
 
-def stored(layout: Path, data: bytes, media: str, platform: dict | None = None) -> dict:
+def stored(
+    layout: Path, data: bytes, media: str, platform: dict[str, str] | None = None
+) -> dict[str, object]:
     """Writes `data` as a blob of `layout`, and returns its descriptor."""
     digest = hashlib.sha256(data).hexdigest()
     path = layout / "blobs" / "sha256" / digest
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
-    descriptor = {"mediaType": media, "digest": f"sha256:{digest}", "size": len(data)}
+    descriptor: dict[str, object] = {
+        "mediaType": media,
+        "digest": f"sha256:{digest}",
+        "size": len(data),
+    }
     if platform:
         descriptor["platform"] = platform
     return descriptor
 
 
 def laid_out(
-    layout: Path, programs: dict[str, bytes], runs: dict | None = None, again: bool = False
+    layout: Path,
+    programs: dict[str, bytes],
+    runs: dict[str, object] | None = None,
+    *,
+    again: bool = False,
 ) -> None:
     """An OCI layout as `docker buildx` writes one, by hand: an index of one
     manifest for each architecture of `programs`, each on a base layer and a
@@ -59,7 +72,7 @@ def laid_out(
         layer([("etc/passwd", b"nonroot:x:65532:65532::/home/nonroot:/sbin/nologin\n")]),
         "application/vnd.oci.image.layer.v1.tar+gzip",
     )
-    manifests = []
+    manifests: list[dict[str, object]] = []
     for architecture, program in programs.items():
         config = {
             "architecture": architecture,
@@ -96,7 +109,7 @@ def laid_out(
     (layout / "oci-layout").write_text('{"imageLayoutVersion":"1.0.0"}')
 
 
-def refused(run, words: str) -> bool:
+def refused(run: Callable[[], object], words: str) -> bool:
     """Whether `run` exits with a refusal that holds `words`."""
     try:
         run()
@@ -150,14 +163,14 @@ def image_cases(release: Release) -> list[tuple[str, bool]]:
             second = pack(release, root / "good", archives, root / "packed-2")
         results.append(
             (
-                "a layout that holds each archive's program is packed the same bytes twice, the clock a day apart",
+                "a layout of each archive's program is packed the same twice, a day apart",
                 [p.read_bytes() for p in first] == [p.read_bytes() for p in second],
             )
         )
         index = first[1].read_bytes()
         results.append(
             (
-                "the image's index is the blob its layout names, whose SHA-256 is the image's digest",
+                "the image's index is the blob its layout names, its SHA-256 the image's digest",
                 hashlib.sha256(index).hexdigest()
                 in {p.name for p in (root / "good" / "blobs" / "sha256").iterdir()},
             )

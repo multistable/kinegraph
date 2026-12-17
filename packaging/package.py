@@ -60,9 +60,10 @@ import argparse
 import importlib.util
 import json
 from pathlib import Path
+from types import ModuleType
 
 
-def own(name: str):
+def own(name: str) -> ModuleType:
     """Loads `name`, a module beside this script or a folder of modules, from
     this script's own folder alone, by a path made from this file's: never
     from the working directory, the environment or a site's packages, which
@@ -75,6 +76,8 @@ def own(name: str):
     spec = importlib.util.spec_from_file_location(
         name, path, submodule_search_locations=[str(folder / name)] if package else None
     )
+    if spec is None or spec.loader is None:
+        sys.exit(f"package.py: `{path}` is no module of Python's.")
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
     spec.loader.exec_module(module)
@@ -85,13 +88,17 @@ own("producer")
 from producer.archives import archive
 from producer.binaries import meets_tags
 from producer.cases import self_check
-from producer.image import context as image_context, pack as image_pack, pushed as image_pushed
+from producer.image import context as image_context
+from producer.image import pack as image_pack
+from producer.image import pushed as image_pushed
 from producer.release import Release
 from producer.wheels import check_wheels, wheel
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="package.py", description=__doc__.splitlines()[0])
+    """Does what the command line asks for."""
+    says = (__doc__ or "").partition("\n")[0]
+    parser = argparse.ArgumentParser(prog="package.py", description=says)
     commands = parser.add_subparsers(dest="command", required=True)
     platform = commands.add_parser("platform")
     platform.add_argument("--target", required=True)
@@ -125,9 +132,8 @@ def main() -> None:
         for written in image_pack(release, args.layout, args.archives, args.out):
             print(written)
     elif args.command == "image-pushed":
-        print(
-            f"the registry holds {image_pushed(args.index, sys.stdin.buffer.read())}, the image that was packed"
-        )
+        digest = image_pushed(args.index, sys.stdin.buffer.read())
+        print(f"the registry holds {digest}, the image that was packed")
     elif args.command == "image-pin":
         print(release.image[args.name])
     elif args.command == "image-name":

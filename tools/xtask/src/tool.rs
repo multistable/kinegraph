@@ -28,7 +28,7 @@ pub(crate) fn log(name: &str) -> String {
     format!("{LOGS}/{}.log", name.replace('/', "-"))
 }
 
-/// Runs `command` from `root`, with the programs of `path`, no colour and no input, and keeps all that it prints in the log of `name`.
+/// Runs `command` from `root`, with the programs of `path`, no colour, no line broken for its length and no input, and keeps all that it prints in the log of `name`.
 ///
 /// Returns nothing where the tool is content, which its exit alone says, and the failure of one that could not start.
 pub(crate) fn run(
@@ -43,6 +43,7 @@ pub(crate) fn run(
         .current_dir(root)
         .env("PATH", path)
         .envs([("NO_COLOR", "1"), ("CARGO_TERM_COLOR", "never")])
+        .env("COLUMNS", "1000")
         .env_remove("FORCE_COLOR")
         .stdin(Stdio::null())
         .output()

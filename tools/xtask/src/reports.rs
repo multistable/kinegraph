@@ -25,6 +25,8 @@ pub(crate) enum Report {
     Files,
     /// GitHub's workflow commands, as ruff, oxlint and vitest print them.
     Github,
+    /// Import-linter's: the imports that a contract refuses, and the modules that it does not list.
+    ImportLinter,
     /// Pyright's JSON.
     Pyright,
     /// Pytest's, with `--tb=short`.
@@ -56,6 +58,7 @@ impl Report {
             Self::Diff => diff(stdout),
             Self::Files => each(file),
             Self::Github => each(command),
+            Self::ImportLinter => each(import),
             Self::Pyright => pyright(stdout),
             Self::Pytest => pytest(stdout),
             Self::Tsc => each(tsc),
@@ -172,6 +175,22 @@ fn command(line: &str) -> Option<Told> {
     let own = "correct the line, or take out the suppression that it is";
     let help = help.or((rule == "oxlint").then_some(own));
     Some(Told::new(Some(rule), at, message, help))
+}
+
+/// Reads an import that goes against the order, `- <module> -> <module> (l.<line>)`, or a module that the order lacks, `- <module>`. The module's file is said as if it were no folder.
+fn import(line: &str) -> Option<Told> {
+    let said = line.strip_prefix("- ")?;
+    let (module, at, message) = match said.split_once(" -> ") {
+        Some((module, to)) => {
+            let (to, lines) = to.split_once(" (l.")?;
+            let at = lines.split([',', ')']).next()?.parse().ok()?;
+            let message = format!("the module imports `{to}`, which is not below it");
+            (module, at, message)
+        }
+        None => (said, 1, "the order does not list the module".to_owned()),
+    };
+    let path = format!("{}.py", module.replace('.', "/"));
+    Some(Told::new(None, Some((&path, at)), &message, None))
 }
 
 /// Reads pyright's errors. It counts lines from 0.

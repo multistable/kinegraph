@@ -12,13 +12,14 @@ import tarfile
 import tempfile
 import warnings
 import zlib
+from collections.abc import Callable
 from pathlib import Path
 
-from producer.archives import archive, tar_gz, write_zip
+from producer.archives import Entry, archive, tar_gz, write_zip
 from producer.binaries import meets_tags, stand_in_binary
 from producer.image_cases import image_cases
-from producer.release import PROGRAM, ROOT, Release, licence_files, python_spelling
-from producer.wheels import pypi_accepts, record_line, wheel, wheel_problems
+from producer.release import PROGRAM, ROOT, Platform, Release, licence_files, python_spelling
+from producer.wheels import Build, pypi_accepts, record_line, wheel, wheel_problems
 
 
 def self_check(release: Release) -> None:
@@ -54,17 +55,17 @@ def self_check(release: Release) -> None:
     with tempfile.TemporaryDirectory() as folder:
         good = write_zip(Path(folder) / "good" / release.wheel_name(platform), files)
 
-        def stand_in(differ: bool):
+        def stand_in(*, differ: bool) -> Build:
             """A builder that writes the laid-out wheel, its second build one
             byte off the first when `differ`."""
-            builds = []
+            builds: list[Path] = []
 
-            def build(release, platform, binary, out):
+            def build(release: Release, platform: Platform, _: bytes, out: Path) -> Path:
                 builds.append(out)
                 changed = [
                     (
                         n,
-                        d + b"\n" if differ and len(builds) == 2 and n.endswith("/METADATA") else d,
+                        d + b"\n" if differ and len(builds) > 1 and n.endswith("/METADATA") else d,
                         m,
                     )
                     for n, d, m in files
@@ -87,7 +88,12 @@ def self_check(release: Release) -> None:
             apart = "two builds of" in str(stop.code)
         results.append(("a wheel whose second build differs by one byte is refused", apart))
 
-        def planted(name: str, change, words: str, binary: bytes | None = None) -> None:
+        def planted(
+            name: str,
+            change: Callable[[list[Entry]], list[Entry]],
+            words: str,
+            binary: bytes | None = None,
+        ) -> None:
             with warnings.catch_warnings():
                 # zipfile warns of the planted duplicate, which is the point.
                 warnings.simplefilter("ignore", UserWarning)
@@ -159,22 +165,26 @@ def self_check(release: Release) -> None:
     except SystemExit as stop:
         refused = "PyPI refuses the platform tag `linux_x86_64`" in str(stop.code)
     results.append(("the producer refuses to write a wheel that the list refuses", refused))
-    for tag in (
-        "macosx_10_12_x86_64",
-        "macosx_11_0_arm64",
-        "manylinux_2_17_aarch64",
-        "manylinux2014_x86_64",
-        "musllinux_1_1_x86_64",
-    ):
-        results.append((f"PyPI's rule accepts `{tag}`", pypi_accepts(tag)))
-    for tag in (
-        "linux_x86_64",
-        "macosx_11_5_arm64",
-        "macosx_16_0_arm64",
-        "musllinux_1_1_ppc64",
-        "manylinux_2_17_riscv32",
-    ):
-        results.append((f"PyPI's rule refuses `{tag}`", not pypi_accepts(tag)))
+    results.extend(
+        (f"PyPI's rule accepts `{tag}`", pypi_accepts(tag))
+        for tag in (
+            "macosx_10_12_x86_64",
+            "macosx_11_0_arm64",
+            "manylinux_2_17_aarch64",
+            "manylinux2014_x86_64",
+            "musllinux_1_1_x86_64",
+        )
+    )
+    results.extend(
+        (f"PyPI's rule refuses `{tag}`", not pypi_accepts(tag))
+        for tag in (
+            "linux_x86_64",
+            "macosx_11_5_arm64",
+            "macosx_16_0_arm64",
+            "musllinux_1_1_ppc64",
+            "manylinux_2_17_riscv32",
+        )
+    )
     results.append(
         (
             "every platform of `release.toml` carries tags PyPI accepts",
@@ -182,7 +192,7 @@ def self_check(release: Release) -> None:
         )
     )
 
-    def meets(platform: dict, binary: bytes) -> str:
+    def meets(platform: Platform, binary: bytes) -> str:
         try:
             meets_tags(platform, binary)
         except SystemExit as stop:
@@ -197,7 +207,10 @@ def self_check(release: Release) -> None:
     )
     by_target = {p["target"]: p for p in release.platforms}
     linux = by_target.get("x86_64-unknown-linux-musl", release.platforms[-1])
-    lying = {**linux, "wheel": [tag.replace("x86_64", "aarch64") for tag in linux["wheel"]]}
+    lying: Platform = {
+        **linux,
+        "wheel": [tag.replace("x86_64", "aarch64") for tag in linux["wheel"]],
+    }
     results.append(
         (
             "an x86_64 binary's wheel tagged aarch64 is refused",
@@ -241,7 +254,7 @@ def self_check(release: Release) -> None:
     )
     results.append(
         (
-            "the licence files of each package are `LICENSE` and `NOTICE`, as the repository holds them",
+            "the licence files of each package are `LICENSE` and `NOTICE`, as they stand here",
             licence_files()
             == [(name, (ROOT / name).read_bytes()) for name in ("LICENSE", "NOTICE")],
         )
@@ -250,8 +263,9 @@ def self_check(release: Release) -> None:
         archived = archive(release, linux["target"], program, Path(folder))
         with tarfile.open(archived) as tar:
             in_archive = {
-                Path(member.name).name: (tar.extractfile(member).read(), member.mode)
+                Path(member.name).name: (file and file.read(), member.mode)
                 for member in tar.getmembers()
+                for file in [tar.extractfile(member)]
             }
     wanted = {
         PROGRAM: (program, 0o755),
@@ -260,7 +274,7 @@ def self_check(release: Release) -> None:
     }
     results.append(
         (
-            "an archive holds the program, executable, with its readme and its licence files, byte for byte",
+            "an archive holds the program, executable, its readme and its licences, byte for byte",
             in_archive == wanted,
         )
     )
@@ -272,7 +286,7 @@ def self_check(release: Release) -> None:
     level6 = zlib.compressobj(6, zlib.DEFLATED, -15)
     results.append(
         (
-            "an archive's gzip is the one fixed header and level-6 deflate of its tar, whatever Python writes it",
+            "an archive's gzip is the same header and level-6 deflate, whatever Python writes it",
             packed[:10] == bytes.fromhex("1f8b08000000000000ff")
             and packed[10:-8] == level6.compress(tar) + level6.flush(),
         )
@@ -290,7 +304,6 @@ def loading() -> list[tuple[str, bool]]:
     script's own folder; a module of the same name planted in the working
     directory, or on `PYTHONPATH`, is not the one loaded."""
     packaging = ROOT / "packaging"
-    results = []
     with tempfile.TemporaryDirectory() as folder:
         planted = Path(folder)
         (planted / "producer").mkdir()
@@ -300,13 +313,9 @@ def loading() -> list[tuple[str, bool]]:
             [sys.executable, "-I", str(packaging / "package.py"), "runtime", "python"],
             cwd=folder,
             env=environment,
+            check=False,
             capture_output=True,
             text=True,
         )
-    results.append(
-        (
-            "a module of the producer's name planted in the working directory, or on `PYTHONPATH`, is not the one `package.py` loads",
-            ran.returncode == 0 and ran.stdout == f"{Release().python}\n",
-        )
-    )
-    return results
+    case = "a module of the producer's name planted on `PYTHONPATH` or beside it is not loaded"
+    return [(case, ran.returncode == 0 and ran.stdout == f"{Release().python}\n")]

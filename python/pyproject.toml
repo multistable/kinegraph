@@ -18,10 +18,14 @@ kinegraph = { workspace = true }
 [dependency-groups]
 dev = [
     "datamodel-code-generator>=0.107.0",
+    # For the types of the hook that `packaging/wheel/` gives it.
+    "hatchling>=1.33.0",
+    "import-linter>=2.17",
     # For what it depends on: the package itself is read from its source.
     "kinegraph",
     "pyright[nodejs]>=1.1.414",
     "pytest>=9.2.0",
+    "pytest-timeout>=2.4.0",
     "ruff>=0.17.6",
 ]
 
@@ -68,6 +72,9 @@ ignore = [
     # A docstring's first line is in the third person, present tense, as the
     # doc comments of the Rust crates are.
     "D401",
+    # It refuses each call of a program whose words are not all written out. No shell reads
+    # the words here, which the other rules of the family see to.
+    "S603",
 ]
 
 # Every Python file states its licence on a line of its own, which this rule
@@ -75,6 +82,12 @@ ignore = [
 # that the licence tool does not read this line as this file's own licence.
 [tool.ruff.lint.flake8-copyright]
 notice-rgx = "SPDX-License-Identifier[:] Apache-2\\.0"
+
+# Every name has its type, with no way round: `object` is for what is not known yet, and
+# a check narrows it.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"typing.Any".msg = "`Any` switches the type checker off: name the type, or take `object` and narrow it"
+"typing.cast".msg = "`cast` tells the type checker what nothing checks: narrow the value instead"
 
 [tool.ruff.lint.per-file-ignores]
 # A sentence of the schema is written on one line, however long it is.
@@ -85,6 +98,26 @@ notice-rgx = "SPDX-License-Identifier[:] Apache-2\\.0"
     # A test file is collected by its path, and is no module of a package.
     "INP001",
 ]
+"../packaging/**" = [
+    # A script says what it did on its output.
+    "T201",
+    # The docstrings are those of the project that the scripts come from, so that a change
+    # there can be taken as it is: their first sentence may run over more than one line.
+    "D205",
+    "D209",
+    # Each folder's code is loaded by its path, and is no package of a name.
+    "INP001",
+]
+"../packaging/package.py" = [
+    # It loads the modules beside it by their paths, so it imports them below the code that does.
+    "E402",
+    # CI and a person may run it with any Python, and it says itself which are too old.
+    "UP036",
+    # A branch for each of its commands.
+    "C901",
+]
+# One function runs every case of the producer, as in the project that it comes from.
+"../packaging/producer/cases.py" = ["C901", "PLR0915"]
 
 # Strict over the packages and their tests, read as the oldest Python that the
 # packages support. A suppression that no longer silences anything fails.
@@ -94,6 +127,31 @@ extraPaths = ["kinegraph/src"]
 typeCheckingMode = "strict"
 pythonVersion = "3.11"
 reportUnnecessaryTypeIgnoreComment = "error"
+# A `type: ignore` silences every rule of its line, whichever it names. A suppression is
+# `# pyright: ignore[<rule>]`.
+enableTypeIgnoreComments = false
+# The scripts of `packaging/` load their own folder's modules, as these are read here.
+executionEnvironments = [{ root = "../packaging" }, { root = "." }]
+
+# The one order of the package's modules: each imports only those on the lines below it,
+# and two on one line are strangers. The six contexts stand as in `crates/map.toml`, each
+# in brackets until it has a module. A module that no line names is refused.
+[tool.importlinter]
+root_package = "kinegraph"
+
+[[tool.importlinter.contracts]]
+name = "A module imports only what is below it"
+type = "layers"
+containers = ["kinegraph"]
+exhaustive = true
+layers = [
+    "(intake) | (rehearsals)",
+    "(runs)",
+    "(releases)",
+    "(graphs)",
+    "(access)",
+    "describe",
+]
 
 # The packages are read from their source, since nothing builds them yet.
 [tool.pytest.ini_options]
@@ -102,4 +160,6 @@ testpaths = ["kinegraph/tests"]
 pythonpath = ["kinegraph/src"]
 addopts = ["--strict-config", "--strict-markers"]
 xfail_strict = true
+# A test that takes longer fails, in seconds, as in TypeScript.
+timeout = 4
 filterwarnings = ["error"]
