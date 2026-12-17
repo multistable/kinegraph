@@ -131,6 +131,80 @@ fn words_that_ask_for_nothing_are_refused() {
     assert!(listed.out.contains("\ncargo xtask verify "));
 }
 
+/// The two commands of the tree's shape read each file that git lists and that is there, committed or not, and refuse what they cannot read.
+///
+/// Scenario: a tree is asked before it is a repository. Then one commit holds a folder of 16 files of code, one of them a `.tsx` and one named beyond ASCII; a folder of 15; a folder of 16, of which one is then deleted; a workspace's manifest; and three crates, which take the workspace's lints, refuse them, and say nothing of them. A folder of 16 is added and not committed.
+///
+/// Expected behavior:
+/// - outside a repository, for a folder that is not there, and with no number, a command exits 2 and names no fault;
+/// - `folders` names the two folders that hold 16 files, and `lints` the two crates that do not take the lints, and no other.
+#[test]
+fn the_shape_is_read_from_the_files_that_git_lists_and_that_are_there() {
+    let tree = Tree::new("shape", "");
+    let said = |line: &str| {
+        let said = tree.xtask(line);
+        (said.exit, said.out)
+    };
+    assert_eq!(said("folders 15 ."), (Some(2), String::new()));
+    let code = |folder: &str, files: usize| {
+        (0..files).for_each(|n| tree.write(&format!("{folder}/{n}.py"), ""));
+    };
+    code("full", 14);
+    code("even", 15);
+    code("gone", 16);
+    tree.write("full/page.tsx", "");
+    tree.write("full/\u{e9}.py", "");
+    let package = "[package]\nname = \"a\"\n[lints]\nworkspace = ";
+    tree.write("Cargo.toml", "[workspace]\n");
+    tree.write("on/Cargo.toml", &format!("{package}true\n"));
+    tree.write("off/Cargo.toml", &format!("{package}false\n"));
+    tree.write("bare/Cargo.toml", "[package]\nname = \"a\"\n");
+    tree.run("git init --quiet");
+    tree.run("git add .");
+    assert_eq!(tree.run("git commit --quiet --message all").exit, Some(0));
+    tree.run("rm gone/0.py");
+    code("new", 16);
+
+    let full = |folder: &str| {
+        format!("[ERROR] {folder}: the folder holds 16 files of code, and may hold 15\n")
+    };
+    assert_eq!(said("folders 15 ."), (Some(1), full("full") + &full("new")));
+    let loose = |folder: &str| {
+        format!("[ERROR] {folder}/Cargo.toml: the crate does not take the workspace's lints\n")
+    };
+    assert_eq!(said("lints ."), (Some(1), loose("bare") + &loose("off")));
+    for line in ["folders x .", "folders 15 none", "lints none"] {
+        assert_eq!(said(line), (Some(2), String::new()), "{line}");
+    }
+}
+
+/// The tool's own commands still start once another file stands in the tool's place, as one does when Rust's tests have built the tool again.
+///
+/// Scenario: on Linux, where a running program no longer names its file once that is replaced, a copy of the tool checks a member. The first check puts a new file in the copy's place, and the second runs `xtask`.
+///
+/// Expected behavior:
+/// - both commands run, no tool fails, and the run exits 0.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_tool_starts_itself_once_its_file_is_replaced() {
+    let check = |name: &str, run: &str| {
+        format!("[member.one.check.{name}]\nrun = \"{run}\"\nreport = \"files\"\nfix = \"x\"\n")
+    };
+    let checks = check("first", "sh swap.sh") + &check("second", "xtask");
+    let tree = Tree::new("replaced", &format!("[member.one]\nholds = \"\"\n{checks}"));
+    tree.write("swap.sh", "cp tool new && mv new tool\n");
+    tree.run(&format!("cp {} tool", env!("CARGO_BIN_EXE_xtask")));
+
+    let said = tree.run("tool verify");
+
+    assert_eq!(said.exit, Some(0), "{}", said.err);
+    assert!(
+        said.err.contains("no failed tool in 2 commands"),
+        "{}",
+        said.err
+    );
+}
+
 /// A tool that could not judge is never a pass, and never a finding.
 ///
 /// Scenario: a check whose program does not exist; one that ends badly and names no fault; one whose packages cannot be made ready; and the second again, beside one that finds a file.

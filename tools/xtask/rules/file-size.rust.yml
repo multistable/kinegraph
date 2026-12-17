@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# Every line counts, but for the blank ones at either end. Oxlint's `max-lines` holds it in TypeScript.
+id: file-size.rust
+language: rust
+severity: error
+message: |-
+  the file holds more than 500 lines
+    help: part it into files, each for one thing
+rule:
+  kind: source_file
+  regex: '^([^\n]*\n){500}\s*\S'

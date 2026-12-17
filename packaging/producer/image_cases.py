@@ -175,6 +175,18 @@ def image_cases(release: Release) -> list[tuple[str, bool]]:
                 in {p.name for p in (root / "good" / "blobs" / "sha256").iterdir()},
             )
         )
+        results.extend(refusals(release, programs, archives, first[1]))
+    return results
+
+
+def refusals(
+    release: Release, programs: dict[str, bytes], archives: Path, packed: Path
+) -> list[tuple[str, bool]]:
+    """The cases of a layout that is refused, and of the index that a registry gives back."""
+    results: list[tuple[str, bool]] = []
+    index = packed.read_bytes()
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
         laid_out(root / "other", {**programs, "amd64": b"\x7fELF built elsewhere"})
         results.append(
             (
@@ -227,13 +239,13 @@ def image_cases(release: Release) -> list[tuple[str, bool]]:
         results.append(
             (
                 "the index a registry gives back passes as the same bytes",
-                pushed(first[1], index) == f"sha256:{hashlib.sha256(index).hexdigest()}",
+                pushed(packed, index) == f"sha256:{hashlib.sha256(index).hexdigest()}",
             )
         )
         results.append(
             (
                 "an index a registry gives back of other bytes is refused",
-                refused(lambda: pushed(first[1], index + b"\n"), "the registry holds"),
+                refused(lambda: pushed(packed, index + b"\n"), "the registry holds"),
             )
         )
     return results

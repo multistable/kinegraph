@@ -116,8 +116,6 @@ notice-rgx = "SPDX-License-Identifier[:] Apache-2\\.0"
     # A branch for each of its commands.
     "C901",
 ]
-# One function runs every case of the producer, as in the project that it comes from.
-"../packaging/producer/cases.py" = ["C901", "PLR0915"]
 
 # Strict over the packages and their tests, read as the oldest Python that the
 # packages support. A suppression that no longer silences anything fails.

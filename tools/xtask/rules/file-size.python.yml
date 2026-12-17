@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# Every line counts, but for the blank ones at either end.
+id: file-size.python
+language: python
+severity: error
+message: |-
+  the file holds more than 500 lines
+    help: part it into files, each for one thing
+rule:
+  kind: module
+  regex: '^([^\n]*\n){500}\s*\S'

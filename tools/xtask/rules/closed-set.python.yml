@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+# Pyright refuses a `match` that lacks a case, and with `assert_never` a `case _:` that hides one.
+# Oxlint's `switch-exhaustiveness-check` refuses the `default` that hides one in TypeScript.
+# A `match` is for a closed set: a text, a number or a mapping is told apart with `if` and `elif`.
+id: closed-set.python
+language: python
+severity: error
+message: |-
+  the `case _:`, or a name in its place, takes each case that has no line, and a new one with them
+    help: give each case its line, and end with `case _: assert_never(<value>)`; where the value is of no closed set, write `if` and `elif`
+rule:
+  kind: case_clause
+  has:
+    kind: case_pattern
+    any: [{ regex: '^_$' }, { has: { kind: dotted_name, regex: '^[A-Za-z_][A-Za-z0-9_]*$' } }]
+  not:
+    any:
+      - has: { field: guard, kind: if_clause }
+      - has: { kind: call, stopBy: end, has: { field: function, regex: '^(typing\.)?assert_never$' } }

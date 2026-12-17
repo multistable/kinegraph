@@ -21,6 +21,9 @@ from producer.image_cases import image_cases
 from producer.release import PROGRAM, ROOT, Platform, Release, licence_files, python_spelling
 from producer.wheels import Build, pypi_accepts, record_line, wheel, wheel_problems
 
+Cases = list[tuple[str, bool]]
+"""Each case by its name, and whether it passed."""
+
 
 def self_check(release: Release) -> None:
     """The producer's own cases: the list of what a wheel may hold refuses each
@@ -29,7 +32,6 @@ def self_check(release: Release) -> None:
     non-zero when one fails."""
     platform = release.platforms[0]
     program = b"\x7fprogram"
-    results: list[tuple[str, bool]] = []
     stem = f"{release.project.replace('-', '_')}-{release.python_version}"
     info = f"{stem}.dist-info"
     script = f"{stem}.data/scripts/{PROGRAM}"
@@ -52,6 +54,21 @@ def self_check(release: Release) -> None:
             0o644,
         )
     )
+    results = built_twice(release, platform, program, files)
+    results += fault_cases(release, platform, program, files)
+    results += platform_cases(release, platform, program)
+    results += archive_cases(release, program)
+    results.extend(image_cases(release))
+    results.extend(loading())
+    for what, passed in results:
+        print(("pass: " if passed else "FAIL: ") + what)
+    if not all(passed for _, passed in results):
+        sys.exit(1)
+
+
+def built_twice(release: Release, platform: Platform, program: bytes, files: list[Entry]) -> Cases:
+    """The cases of a wheel that is built twice, from `files` as hatchling lays them out."""
+    results: Cases = []
     with tempfile.TemporaryDirectory() as folder:
         good = write_zip(Path(folder) / "good" / release.wheel_name(platform), files)
 
@@ -87,6 +104,15 @@ def self_check(release: Release) -> None:
         except SystemExit as stop:
             apart = "two builds of" in str(stop.code)
         results.append(("a wheel whose second build differs by one byte is refused", apart))
+    return results
+
+
+def fault_cases(release: Release, platform: Platform, program: bytes, files: list[Entry]) -> Cases:
+    """The cases of a good wheel of `files`, and of each fault planted in it."""
+    results: Cases = []
+    script = files[0][0]
+    with tempfile.TemporaryDirectory() as folder:
+        good = write_zip(Path(folder) / "good" / release.wheel_name(platform), files)
 
         def planted(
             name: str,
@@ -158,6 +184,12 @@ def self_check(release: Release) -> None:
             ],
             "its `WHEEL` gives the tags",
         )
+    return results
+
+
+def platform_cases(release: Release, platform: Platform, program: bytes) -> Cases:
+    """The cases of the tags that PyPI takes, and of a binary held to its wheel's."""
+    results: Cases = []
     try:
         with tempfile.TemporaryDirectory() as folder:
             wheel(release, {**platform, "wheel": ["linux_x86_64"]}, program, Path(folder))
@@ -237,6 +269,14 @@ def self_check(release: Release) -> None:
             "loads a C library" in meets(linux, stand_in_binary(linux["target"], interpreter=True)),
         )
     )
+    return results
+
+
+def archive_cases(release: Release, program: bytes) -> Cases:
+    """The cases of a version's spelling, of the licence files, and of an archive."""
+    results: Cases = []
+    by_target = {p["target"]: p for p in release.platforms}
+    linux = by_target.get("x86_64-unknown-linux-musl", release.platforms[-1])
     try:
         python_spelling("0.1.0+build.1")
         results.append(("a version in no form of a release is refused", False))
@@ -291,12 +331,7 @@ def self_check(release: Release) -> None:
             and packed[10:-8] == level6.compress(tar) + level6.flush(),
         )
     )
-    results.extend(image_cases(release))
-    results.extend(loading())
-    for what, passed in results:
-        print(("pass: " if passed else "FAIL: ") + what)
-    if not all(passed for _, passed in results):
-        sys.exit(1)
+    return results
 
 
 def loading() -> list[tuple[str, bool]]:

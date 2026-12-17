@@ -16,7 +16,13 @@ cargo xtask verify [--fast] [--member <name>] [--format text|json|github]
 cargo xtask doctor [--install]
     says whether `target/tools` holds each tool that `tools/xtask/tools.toml` pins, and whether git runs the hooks of `tools/hooks`
     --install  puts them in place first, and changes nothing outside this repository
-    exit 0: all is in place; 1: something is not; 2: an install failed";
+    exit 0: all is in place; 1: something is not; 2: an install failed
+cargo xtask folders <most> <folder>...
+    prints each folder among these that holds more than <most> files of code
+    exit 0: none; 1: at least one; 2: git cannot list the files of a folder, or the words ask for nothing
+cargo xtask lints <folder>...
+    prints each crate among these folders whose manifest does not take the lints of the workspace
+    exit 0: none; 1: at least one; 2: git cannot list the files of a folder";
 
 /// What the words ask for.
 pub(crate) enum Asked {
@@ -26,6 +32,10 @@ pub(crate) enum Asked {
     Verify(Verify),
     /// What the checkout needs beside its files.
     Doctor(Doctor),
+    /// The most files of code that a folder may hold, and the folders to read.
+    Folders(usize, Vec<String>),
+    /// The folders whose crates are held to the workspace's lints.
+    Lints(Vec<String>),
 }
 
 /// What to do about what a checkout needs beside its files.
@@ -54,6 +64,12 @@ pub(crate) fn read(words: &[String]) -> Result<Asked, String> {
         None | Some("--help") => return Ok(Asked::List),
         Some("verify") => {}
         Some("doctor") => return doctor(words).map(Asked::Doctor),
+        Some("lints") => return Ok(Asked::Lints(words.map(str::to_owned).collect())),
+        Some("folders") => {
+            let most = words.next().and_then(|most| most.parse().ok());
+            let most = most.ok_or("`folders` takes a number first")?;
+            return Ok(Asked::Folders(most, words.map(str::to_owned).collect()));
+        }
         Some(other) => return Err(format!("`{other}` is no command")),
     }
     let mut asked = Verify {
