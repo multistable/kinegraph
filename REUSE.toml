@@ -29,8 +29,16 @@ precedence = "override"
 SPDX-FileCopyrightText = "The Contributor Covenant's authors"
 SPDX-License-Identifier = "CC-BY-SA-4.0"
 
-# Files that a program writes, in a form that carries no comment.
+# Files that a program writes, and files in a form that carries no comment.
 [[annotations]]
-path = ["Cargo.lock", "contracts/**/*.json"]
+path = [
+    "Cargo.lock",
+    "contracts/**/*.json",
+    "python/.python-version",
+    "python/uv.lock",
+    "typescript/kinegraph/.node-version",
+    "typescript/kinegraph/package.json",
+    "typescript/kinegraph/pnpm-lock.yaml",
+]
 SPDX-FileCopyrightText = "The kinegraph Authors"
 SPDX-License-Identifier = "Apache-2.0"

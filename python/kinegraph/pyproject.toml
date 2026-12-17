@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+[project]
+name = "kinegraph"
+version = "0.0.0"
+description = "The Python package of kinegraph, a workflow engine for AI agents. It is not ready for use."
+license = "Apache-2.0"
+requires-python = ">=3.11"
+dependencies = ["pydantic>=2.14.4"]
+
+# Nothing ships this package yet, so nothing builds it.
+[tool.uv]
+package = false
