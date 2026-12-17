@@ -1,9 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
-# Holds the project's package names with placeholders that hold no code
-# (`packaging/names/`). Started by hand alone. With `nothing` chosen it is a
-# dry run: it builds and checks every package, and publishes none. Any other
-# choice publishes that one thing, from `main` alone, after the approval that
-# the environment `release` asks for.
+# The project's release. There is nothing to release yet, so today it holds the
+# package names with placeholders that hold no code (`packaging/names/`). It has
+# the release's name from the start because a registry trusts a workflow by its
+# file: a publisher registered now is still right for the first release.
+#
+# Started by hand alone. With `nothing` chosen it is a dry run: it builds and
+# checks every package, and publishes none. Any other choice publishes that one
+# thing, from `main` alone, after the approval that the environment `release`
+# asks for.
 #
 # How each registry takes a name's first version:
 #   PyPI       by trusted publishing, with no stored token. A pending publisher
@@ -15,9 +19,9 @@
 #              environment. The version is staged, and a maintainer approves it
 #              on npm with a second factor.
 # Each secret is read by the one step that uploads, and by no other. Both are
-# revoked and deleted once the names are held, and then this file and the
-# placeholders go.
-name: hold-names
+# revoked and deleted once the names are held, and then the placeholders go and
+# the release's own jobs take their place here.
+name: release
 
 on:
   workflow_dispatch:
@@ -37,7 +41,7 @@ permissions: {}
 
 # One run at a time, and none cut off in the middle of an upload.
 concurrency:
-  group: hold-names
+  group: release
   cancel-in-progress: false
 
 defaults:
