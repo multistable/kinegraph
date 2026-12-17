@@ -1,9 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
-# Holds the project's package names with placeholders that hold no code
-# (`packaging/names/`). Started by hand alone. With `nothing` chosen it is a
-# dry run: it builds and checks every package, and publishes none. Any other
-# choice publishes that one thing, from `main` alone, after the approval that
-# the environment `release` asks for.
+# The project's release. There is nothing to release yet, so today it holds the
+# package names with placeholders that hold no code (`packaging/names/`). It has
+# the release's name from the start because a registry trusts a workflow by its
+# file: a publisher registered now is still right for the first release.
+#
+# Started by hand alone. With `nothing` chosen it is a dry run: it builds and
+# checks every package, and publishes none. Any other choice publishes that one
+# thing, from `main` alone, after the approval that the environment `release`
+# asks for.
 #
 # How each registry takes a name's first version:
 #   PyPI       by trusted publishing, with no stored token. A pending publisher
@@ -11,13 +15,13 @@
 #              workflow and environment, so each name is a run of its own.
 #   crates.io  from a person's token alone, the secret CRATES_IO_TOKEN of the
 #              environment `release`.
-#   npm        from a person's token, the secret NPM_TOKEN of the same
-#              environment. The version is staged, and a maintainer approves it
-#              on npm with a second factor.
-# Each secret is read by the one step that uploads, and by no other. Both are
-# revoked and deleted once the names are held, and then this file and the
-# placeholders go.
-name: hold-names
+#   npm        from a person alone, by hand, with a second factor: npm lets no
+#              workflow make a package's first version. The run builds and checks
+#              the file that the person publishes.
+# The secret is read by the one step that uploads, and by no other. It is revoked
+# and deleted once the names are held, and then the placeholders go and the
+# release's own jobs take their place here.
+name: release
 
 on:
   workflow_dispatch:
@@ -31,13 +35,12 @@ on:
           - pypi/kinegraph
           - pypi/kinegraph-cli
           - crates
-          - npm
 
 permissions: {}
 
 # One run at a time, and none cut off in the middle of an upload.
 concurrency:
-  group: hold-names
+  group: release
   cancel-in-progress: false
 
 defaults:
@@ -121,26 +124,3 @@ jobs:
             echo "Not published: ${refused[*]}. The lines above say why: one whose version 0.0.1 is already uploaded is held."
             exit 1
           fi
-
-  npm:
-    name: stage the npm package
-    if: ${{ inputs.publish == 'npm' && github.ref == 'refs/heads/main' }}
-    needs: [build]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    environment: release
-    permissions: {}
-    steps:
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 26.14.0
-          registry-url: https://registry.npmjs.org
-          package-manager-cache: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: placeholders
-          path: out
-      - name: Stage the package, which a maintainer then approves on npm
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm stage publish --ignore-scripts ./out/npm/kinegraph-0.0.1.tgz # zizmor: ignore[use-trusted-publishing] npm sets a trusted publisher on a package that exists
