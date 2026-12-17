@@ -3,6 +3,9 @@
 # `tools/xtask/tools.toml` pins, as `cargo xtask doctor --install` gives them to a
 # person: in the checkout's own folder, each by its SHA-256, and found before the
 # runner's. Both come from the cache where nothing that they are made from has changed.
+#
+# It is for the checks alone. Nothing that is published is built in a job that uses it,
+# since what comes from a cache is not checked again.
 name: tools
 description: Builds the repository's own tool, and installs the tools that its checks run.
 

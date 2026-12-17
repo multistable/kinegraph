@@ -50,14 +50,16 @@ pub(crate) fn run(asked: Doctor, out: &mut impl Write, err: &mut impl Write) -> 
     let mut found: Vec<Finding> = absent
         .map(|absence| finding(FILE, "tool", &absence, INSTALL))
         .collect();
-    let set = hooks_path(&root);
-    if set != HOOKS && root.join(".git").exists() {
+    let here = hooks_here(&root);
+    if here != HOOKS && root.join(".git").exists() {
         let other =
-            format!("run `git config core.hooksPath {HOOKS}`, unless you mean to keep the others");
-        let fix = if set.is_empty() { INSTALL } else { &other };
-        let what = format!(
-            "git runs the hooks of `{HOOKS}` where its `core.hooksPath` names them, and it is `{set}`"
-        );
+            format!("run `git config core.hooksPath {HOOKS}`, unless you mean to keep your own");
+        let (runs, fix) = if here.is_empty() {
+            ("no hook".to_owned(), INSTALL)
+        } else {
+            (format!("`{here}`"), other.as_str())
+        };
+        let what = format!("git runs {runs} here, and not the hooks of `{HOOKS}`");
         found.push(finding(HOOKS, "hooks", &what, fix));
     }
     for finding in &found {
@@ -75,7 +77,7 @@ pub(crate) fn run(asked: Doctor, out: &mut impl Write, err: &mut impl Write) -> 
     Ok(u8::from(!found.is_empty()))
 }
 
-/// Installs each tool that is not held, all at once, and has git run the repository's hooks where it is told of no others. Returns the first failure.
+/// Installs each tool that is not held, all at once, and has git run the repository's hooks where it runs no others. Returns the first failure.
 fn install(root: &Path, tools: &[Tool]) -> Result<(), Failure> {
     let put = |tool: &Tool| tool.absence(root).map_or(Ok(()), |_| put(root, tool));
     at_once(tools, put)
@@ -90,7 +92,7 @@ fn install(root: &Path, tools: &[Tool]) -> Result<(), Failure> {
             said("git", git, "").is_ok()
         };
         // Another run, here or in another checkout, may hold the lock of the settings. What is not set in the end is a finding.
-        let _ = (0..20).any(|_| !hooks_path(root).is_empty() || set());
+        let _ = (0..20).any(|_| !hooks_here(root).is_empty() || set());
     }
     Ok(())
 }
@@ -193,13 +195,33 @@ fn fetch(tool: &Tool, archive: &Path, files: &Path) -> Result<(), Failure> {
     is_there.then_some(()).ok_or_else(absent)
 }
 
-/// Returns the folder of hooks that the repository's own settings name, or nothing.
-fn hooks_path(root: &Path) -> String {
-    let mut git = Command::new("git");
-    let git = git
-        .args(["config", "--local", "--get", "core.hooksPath"])
-        .current_dir(root);
-    said("git", git, "").unwrap_or_default().trim().to_owned()
+/// Returns what git runs here: the folder of hooks that any of its settings names, a person's own for the whole machine among them; or else a hook that stands in its own folder; or nothing.
+fn hooks_here(root: &Path) -> String {
+    let git = |words: &[&str]| {
+        let mut git = Command::new("git");
+        said("git", git.args(words).current_dir(root), "")
+            .unwrap_or_default()
+            .trim()
+            .to_owned()
+    };
+    let set = git(&["config", "--get", "core.hooksPath"]);
+    let own = git(&["rev-parse", "--git-path", "hooks"]);
+    if !set.is_empty() || own.is_empty() {
+        return set;
+    }
+    let files = fs::read_dir(root.join(own))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|file| file.path());
+    let hook = files
+        .filter(|file| file.extension().is_none_or(|kind| kind != "sample"))
+        .min();
+    let hook = hook.unwrap_or_default();
+    hook.strip_prefix(root)
+        .unwrap_or(&hook)
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// Runs a command for the tool `name`, and returns what it printed, or its failure with the last line of its standard error.

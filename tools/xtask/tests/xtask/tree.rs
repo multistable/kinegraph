@@ -51,7 +51,7 @@ impl Tree {
         self.run(&format!("{} {line}", env!("CARGO_BIN_EXE_xtask")))
     }
 
-    /// Runs the words of `line` here. Programs that stand in the repository's root are found before any other, and git reads no settings but the repository's.
+    /// Runs the words of `line` here. Programs that stand in the repository's root are found before any other, and git reads no settings but the repository's and those of the file `global`.
     pub(crate) fn run(&self, line: &str) -> Said {
         let mut words = line.split_whitespace();
         let path = format!("{}:{}", self.0.display(), std::env::var("PATH").unwrap());
@@ -60,10 +60,8 @@ impl Tree {
             .current_dir(&self.0)
             .env("PATH", path)
             .env("GIT_CEILING_DIRECTORIES", env!("CARGO_TARGET_TMPDIR"))
-            .envs([
-                ("GIT_CONFIG_GLOBAL", "/dev/null"),
-                ("GIT_CONFIG_NOSYSTEM", "1"),
-            ])
+            .env("GIT_CONFIG_GLOBAL", self.0.join("global"))
+            .env("GIT_CONFIG_NOSYSTEM", "1")
             .envs([
                 ("GIT_AUTHOR_NAME", "a"),
                 ("GIT_AUTHOR_EMAIL", "a@example.com"),

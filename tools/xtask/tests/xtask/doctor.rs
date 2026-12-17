@@ -66,7 +66,7 @@ fn the_checks_run_the_pinned_tool() {
         (checked.exit, checked.err),
         (Some(2), format!("tool `pinned` failed: {absent}"))
     );
-    let hooks = "[hooks] tools/hooks:1: Git runs the hooks of `tools/hooks` where its `core.hooksPath` names them, and it is ``. — fix: Run `cargo xtask doctor --install`.\n";
+    let hooks = "[hooks] tools/hooks:1: Git runs no hook here, and not the hooks of `tools/hooks`. — fix: Run `cargo xtask doctor --install`.\n";
     assert_eq!(
         (judged.exit, judged.out),
         (
@@ -140,26 +140,49 @@ fn an_archive_that_is_not_the_pinned_one_is_not_unpacked() {
     assert_eq!(tree.xtask("doctor --install").exit, Some(0));
 }
 
-/// A person's own hooks stay, and an address is of its version.
+/// A person's own hooks stay, wherever git finds them.
 ///
-/// Scenario: an install where git is told of other hooks; then the version of the row changes, and the address does not.
+/// Scenario: an install where a person's settings for the whole machine name a folder of hooks; one where a hook stands in git's own folder; and one where the repository's settings name another folder.
 ///
 /// Expected behavior:
-/// - the install exits 1, says which hooks git runs, and leaves them as they are;
-/// - the other exits 2, and says which address it is.
+/// - each exits 1, and says what git runs;
+/// - the repository's settings stay as they were.
 #[test]
-fn other_hooks_stay_and_an_address_is_of_its_version() {
-    let tree = pinned("pinned-judged");
+fn the_hooks_of_a_person_stay() {
+    let tree = pinned("pinned-hooks");
+    let stays = |runs: &str, set: &str| {
+        let said = tree.xtask("doctor --install");
+        assert_eq!(said.exit, Some(1), "{}", said.err);
+        let what = format!("Git runs `{runs}` here, and not the hooks of `tools/hooks`.");
+        assert!(said.out.contains(&what), "{}", said.out);
+        assert_eq!(tree.run("git config --local core.hooksPath").out, set);
+    };
+
+    tree.write("global", "[core]\nhooksPath = theirs\n");
+    stays("theirs", "");
+    tree.write("global", "");
+    tree.run("mkdir -p .git/hooks");
+    tree.write(".git/hooks/commit-msg", "");
+    stays(".git/hooks/commit-msg", "");
     tree.run("git config core.hooksPath mine");
-    let installed = tree.xtask("doctor --install");
+    stays("mine", "mine\n");
+}
+
+/// A row whose address is of another version is refused.
+///
+/// Scenario: the version of the row changes, and its address does not.
+///
+/// Expected behavior:
+/// - the run exits 2, and says which address it is.
+#[test]
+fn an_address_is_of_its_version() {
+    let tree = pinned("pinned-version");
     let row = tree.read("tools/xtask/tools.toml");
     let newer = row.replace("version = \"1.2.3\"", "version = \"1.2.4\"");
     tree.write("tools/xtask/tools.toml", &newer);
+
     let refused = tree.xtask("doctor");
 
-    assert_eq!(installed.exit, Some(1));
-    assert!(installed.out.contains("names them, and it is `mine`."));
-    assert_eq!(tree.run("git config core.hooksPath").out, "mine\n");
     assert_eq!(refused.exit, Some(2));
     assert!(
         refused
