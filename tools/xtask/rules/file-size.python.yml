@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# Every line counts, but for the blank ones at the end.
 id: file-size.python
 language: python
 severity: error
@@ -7,4 +8,4 @@ message: |-
     help: part it into files, each for one thing
 rule:
   kind: module
-  regex: '^([^\n]*\n){500}[^\n]'
+  regex: '^([^\n]*\n){500}\s*\S'

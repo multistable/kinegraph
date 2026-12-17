@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Every line counts. Oxlint's `max-lines` holds it in TypeScript.
+# Every line counts, but for the blank ones at the end. Oxlint's `max-lines` holds it in TypeScript.
 id: file-size.rust
 language: rust
 severity: error
@@ -8,4 +8,4 @@ message: |-
     help: part it into files, each for one thing
 rule:
   kind: source_file
-  regex: '^([^\n]*\n){500}[^\n]'
+  regex: '^([^\n]*\n){500}\s*\S'
