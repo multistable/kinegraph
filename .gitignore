@@ -5,4 +5,6 @@
 /python/.pytest_cache/
 /python/.ruff_cache/
 /typescript/kinegraph/node_modules/
+/ui/node_modules/
+/ui/app/node_modules/
 __pycache__/

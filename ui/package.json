@@ -1,0 +1,15 @@
+{
+  "name": "kinegraph-ui",
+  "private": true,
+  "description": "The workspace of kinegraph's web page.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": ">=26.0.0 <27",
+      "onFail": "error"
+    }
+  }
+}

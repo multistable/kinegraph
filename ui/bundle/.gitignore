@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# The bundle: the built web page, which `pnpm --dir ui --recursive run build`
+# writes to `files/` and the program embeds. This file keeps the folder in the
+# repository, so that Cargo has a folder to watch before there is a bundle.
+/files/

@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: Apache-2.0
+// TypeScript only checks here: Vite and vitest strip the types.
+{
+  "compilerOptions": {
+    "target": "es2024",
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "types": ["node"],
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    // The declarations of a dependency are its own to keep right.
+    "skipLibCheck": true
+  },
+  "include": ["vite.config.ts", "src", "tests", "browser"]
+}
