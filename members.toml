@@ -25,6 +25,7 @@
 # others, by `charts` too.
 #
 # - `run` is the command. Its words are parted by spaces, and no shell reads them.
+#   The program `xtask` is the tool that reads this file, as it runs.
 # - `kind = "test"` marks a check that runs tests, which `--fast` leaves out.
 # - `report` is the form of what the tool prints: `tools/xtask/src/reports.rs` lists
 #   them, and says what each reads.
@@ -76,6 +77,18 @@ run = "ast-grep scan --format github crates tools/xtask/src tools/xtask/tests"
 report = "github"
 fix = "Change the code as `tools/xtask/rules/` says, which holds a file of `{code}` for each language."
 
+# A folder holds 15 files of code, in each member. Git reads the folders, and ignores what it ignores.
+[member.crates.check.folder-size]
+run = "xtask folders 15 crates tools/xtask/src tools/xtask/tests"
+report = "cases"
+fix = "Part the folder into folders, each for one thing."
+
+# The lints are set once, in the root `Cargo.toml`.
+[member.crates.check.crate-lints]
+run = "xtask lints crates tools :!tools/xtask/planted"
+report = "cases"
+fix = "Add `[lints]` with `workspace = true` to the manifest."
+
 # Among them are the planted faults of `tools/xtask/planted/`, which the checks of other
 # members must refuse. So whatever chooses the checks must count this one as owed by the
 # settings that those checks read, such as `.oxlintrc.jsonc`, and by `members.toml`.
@@ -115,6 +128,11 @@ fix = "Give the name the type that it has, and silence nothing: https://github.c
 run = "ast-grep scan --format github packaging"
 report = "github"
 fix = "Change the code as `tools/xtask/rules/` says, which holds a file of `{code}` for each language."
+
+[member.packaging.check.folder-size]
+run = "xtask folders 15 packaging"
+report = "cases"
+fix = "Part the folder into folders, each for one thing."
 
 [member.packaging.check.cases]
 run = "uv run --no-project packaging/package.py check"
@@ -159,6 +177,11 @@ run = "ast-grep scan --format github python"
 report = "github"
 fix = "Change the code as `tools/xtask/rules/` says, which holds a file of `{code}` for each language."
 
+[member.python.check.folder-size]
+run = "xtask folders 15 python"
+report = "cases"
+fix = "Part the folder into folders, each for one thing."
+
 [member.python.check.test]
 run = "uv run --directory python --locked pytest --tb=short"
 kind = "test"
@@ -199,6 +222,11 @@ run = "ast-grep scan --format github typescript"
 report = "github"
 fix = "Change the code as `tools/xtask/rules/` says, which holds a file of `{code}` for each language."
 
+[member.typescript.check.folder-size]
+run = "xtask folders 15 typescript"
+report = "cases"
+fix = "Part the folder into folders, each for one thing."
+
 [member.typescript.check.test]
 run = "pnpm --dir typescript/kinegraph run test --reporter=default --reporter=github-actions"
 kind = "test"
@@ -232,6 +260,11 @@ fix = "Change the code so that its types agree. `pnpm --dir ui --recursive run t
 run = "ast-grep scan --format github ui"
 report = "github"
 fix = "Change the code as `tools/xtask/rules/` says, which holds a file of `{code}` for each language."
+
+[member.ui.check.folder-size]
+run = "xtask folders 15 ui"
+report = "cases"
+fix = "Part the folder into folders, each for one thing."
 
 [member.ui.check.test]
 run = "pnpm --dir ui --recursive run test --reporter=default --reporter=github-actions"

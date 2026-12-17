@@ -9,6 +9,7 @@ mod finding;
 mod members;
 mod pins;
 mod reports;
+mod shape;
 mod tool;
 mod verify;
 
@@ -42,6 +43,7 @@ fn run(words: &[String], out: &mut impl Write, err: &mut impl Write) -> io::Resu
         Ok(Asked::List) => writeln!(out, "{COMMANDS}").map(|()| 0),
         Ok(Asked::Verify(asked)) => verify::run(&asked, out, err),
         Ok(Asked::Doctor(asked)) => doctor::run(asked, out, err),
+        Ok(Asked::Shape(most, folders)) => shape::run(most, &folders, out),
         Err(refused) => {
             writeln!(err, "xtask: {refused}. The commands:\n{COMMANDS}").map(|()| UNJUDGED)
         }

@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+# Clippy refuses the arm that takes the other cases. A case is told from a struct by its path,
+# `<Set>::<Case>`, so a case that a `use` names alone is not seen, and a struct may leave fields out.
+id: closed-set.rust
+language: rust
+severity: error
+message: |-
+  the `..` takes each field of the case that is not named, and a new one with them
+    help: name each field, or write `_` in its place
+rule:
+  kind: remaining_field_pattern
+  inside:
+    any: [{ kind: struct_pattern }, { kind: tuple_struct_pattern }]
+    has: { field: type, regex: '(^|::)[A-Z]\w*::[A-Z]\w*$' }

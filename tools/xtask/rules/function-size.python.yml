@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# Clippy's `too_many_lines` holds it in Rust, and oxlint's `max-lines-per-function` in TypeScript.
+# The body is read as its docstring and a line of code, or as the first character of its code
+# where it has none, and then 80 times as the rest of a line, the blank and comment lines
+# after it, and the first character of the next line of code.
+id: function-size.python
+language: python
+severity: error
+message: |-
+  the function holds more than 80 lines, counted without its docstring and without blank and comment lines
+    help: part it into functions, each of which does one thing
+rule:
+  kind: function_definition
+  has:
+    field: body
+    regex: '^(\s*(#[^\n]*)?\n)*([rR]?"""(?s:.*?)"""[^\n]*\n(\s*(#[^\n]*)?\n)*\s*[^#\s]|[^"rR#\s]|[rR][^"])([^\n]*\n(\s*(#[^\n]*)?\n)*\s*[^#\s]){80}'

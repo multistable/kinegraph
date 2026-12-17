@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The planted faults: the real tools, with the repository's own settings and the commands of its `members.toml`, over files that each hold one fault.
 //!
-//! `planted/<faults>/<rule>/` holds such files, for a rule that a tool's settings switch on. The fault is on the line after the comment that opens with `The fault: `, and on the first line where no comment does. A line that ends with `// 80 times` is put there so often, without these words. No check of a member reads that folder, so no fault in it is one of the repository's.
+//! `planted/<faults>/<rule>/` holds such files, for a rule that a tool's settings switch on. The fault is on the line after the comment that opens with `The fault: `, and on the first line where no comment does. A line that ends with `// <n> times`, or `# <n> times`, is put there so often, without these words. The fault of the rule `folder-size` is its folder, where its one file is put 16 times. No check of a member reads that folder, so no fault in it is one of the repository's.
 
 use std::collections::BTreeSet;
 
@@ -44,15 +44,24 @@ fn each_planted_fault_is_refused_by_its_own_rule_alone() {
         for path in listed.lines() {
             let (rule, file) = path.strip_prefix(&folder).unwrap().split_once('/').unwrap();
             let text = tree.read(path);
+            let text = text.lines().map(|line| {
+                let words: Vec<&str> = line.rsplitn(4, ' ').collect();
+                let (code, times) = match words[..] {
+                    ["times", times, "//" | "#", code] => (code.trim_end(), times.parse().unwrap()),
+                    _ => (line, 1),
+                };
+                format!("{code}\n").repeat(times)
+            });
+            let text: String = text.collect();
             let said = text.lines().position(|line| line.contains("The fault: "));
             let line = said.map_or(1, |above| above + 2);
-            let text = text.lines().map(|line| {
-                let often = line.strip_suffix(" // 80 times");
-                let times = if often.is_some() { 80 } else { 1 };
-                format!("{}\n", often.unwrap_or(line)).repeat(times)
-            });
-            let put = format!("{}/{file}", place.replace("{rule}", rule));
-            tree.write(&put, &text.collect::<String>());
+            let folder = place.replace("{rule}", rule);
+            let mut put = format!("{folder}/{file}");
+            tree.write(&put, &text);
+            if rule == "folder-size" {
+                (1..16).for_each(|n| tree.write(&put.replace('.', &format!("_{n}.")), &text));
+                put = folder;
+            }
             if !beyond.contains(&rule) {
                 planted.insert(format!("{put}:{line}: {rule}"));
             }

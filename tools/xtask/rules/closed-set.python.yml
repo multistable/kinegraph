@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# Pyright refuses a `match` that lacks a case, and with `assert_never` a `case _:` that hides one.
+# Oxlint's `switch-exhaustiveness-check` refuses the `default` that hides one in TypeScript.
+id: closed-set.python
+language: python
+severity: error
+message: |-
+  the `case _:` takes each case that has no line, and a new one with them
+    help: give each case its line, and end with `case _: assert_never(<value>)`
+rule:
+  kind: case_clause
+  has: { kind: case_pattern, regex: '^_$' }
+  not:
+    any:
+      - has: { field: guard, kind: if_clause }
+      - has: { kind: call, stopBy: end, has: { field: function, regex: '^(typing\.)?assert_never$' } }
