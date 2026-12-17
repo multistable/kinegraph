@@ -15,13 +15,18 @@ SPDX-FileCopyrightText = "The kinegraph Authors"
 SPDX-License-Identifier = "Apache-2.0"
 
 # The listener is munus's, changed here, and so are the start and the stop of the
-# server that the program runs, and the way its tests run one. The last block that
-# matches a file is the one that counts, so this one names both.
+# server that the program runs, the way its tests run one, and what packs the
+# program. The last block that matches a file is the one that counts, so this one
+# names both.
 [[annotations]]
 path = [
     "crates/hosts/kinegraph/src/serve.rs",
     "crates/hosts/kinegraph/tests/kinegraph/running.rs",
     "crates/utils/listen/**",
+    "packaging/package.py",
+    "packaging/producer/**",
+    "packaging/release.toml",
+    "packaging/wheel/**",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = ["The kinegraph Authors", "The munus Authors"]

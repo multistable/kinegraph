@@ -3,10 +3,12 @@
 # its own tools. A member is a folder at the top, named as its section is, and it
 # reads another only through what that one publishes.
 #
-# `publishes` are the folders that other members may read, and `reads` the
-# members that this one reads. A member without the line publishes, or reads,
-# nothing. `contracts/` is no member. It is what `crates/` publishes for the
-# others: generated, committed, and never written by hand.
+# `publishes` are the paths that other members may read, and `reads` the members
+# that this one reads. A member without the line publishes, or reads, nothing.
+# `contracts/` is no member. It is what `crates/` publishes for the others:
+# generated, committed, and never written by hand. It publishes three files beside
+# it: the program's manifest and readme, and the workspace's manifest, which holds
+# the version. Each package of the program says what they say.
 #
 # `reads` is one step, never followed further: a change to what a member publishes
 # concerns the members that read it, and no others. So a ring is no fault, such as
@@ -15,13 +17,19 @@
 # `checks` are the commands that a change to the member owes. CI runs them from
 # this file, in this order, from the repository's root, and so does a person.
 # CI runs every member's, whatever changed. Later it will choose them by
-# `publishes` and `reads`. Building the page and loading it in a browser cross
-# members, so they stand in `.github/workflows/ci.yml` and not here: whatever
-# chooses the jobs must count them as owed by `ui` and by `crates`.
+# `publishes` and `reads`. Building the page, loading it in a browser, and packing
+# and installing the wheel cross members, so they stand in the jobs `bundle` and
+# `program` of `.github/workflows/ci.yml` and not here: whatever chooses the jobs
+# must count them as owed by `ui`, by `crates` and by `packaging`.
 
 [member.crates]
 holds = "The Rust workspace: the program, and the published language."
-publishes = ["contracts"]
+publishes = [
+    "contracts",
+    "Cargo.toml",
+    "crates/hosts/kinegraph/Cargo.toml",
+    "crates/hosts/kinegraph/README.md",
+]
 reads = ["ui"]
 checks = [
     "cargo fmt --all --check",
@@ -30,6 +38,13 @@ checks = [
     "cargo test --locked --workspace",
     "cargo run --locked --quiet --package kinegraph-output --example schemas -- --check",
 ]
+
+# It also reads two files at the top, which are no member's: `LICENSE` and `NOTICE`,
+# which each package holds.
+[member.packaging]
+holds = "What packs the built program for each place that it is installed from: today a wheel, and the placeholders that hold the packages' names."
+reads = ["crates"]
+checks = ["uv run --no-project packaging/package.py check"]
 
 [member.python]
 holds = "The Python packages: `kinegraph`, with the models of what the program answers."

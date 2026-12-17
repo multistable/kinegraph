@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Runs the checks that `members.toml` lists, a job for each member, for every pull
 # request, whatever its base, and for every push to `main`. Beside them it builds
-# the web page once, gives it to the job that builds the program, and loads it from
-# that program in a browser. It reads the repository and no secret.
+# the web page once, gives it to the job that builds the program, loads it from that
+# program in a browser, and packs the same program as a wheel. It reads the
+# repository and no secret, and publishes nothing.
 name: ci
 
 on:
@@ -64,7 +65,7 @@ jobs:
         if: matrix.member == 'crates'
         run: rustup toolchain install
       - name: Install the uv that python/pyproject.toml names
-        if: matrix.member == 'python'
+        if: matrix.member == 'python' || matrix.member == 'packaging'
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version-file: python/pyproject.toml
@@ -151,15 +152,20 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+    env:
+      TARGET: x86_64-unknown-linux-musl
+      PROGRAM: ${{ github.workspace }}/target/x86_64-unknown-linux-musl/release/kinegraph
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install the toolchain that rust-toolchain.toml names
-        run: rustup toolchain install
+      - name: Install the toolchain that rust-toolchain.toml names, and the target
+        run: |
+          rustup toolchain install
+          rustup target add "$TARGET"
       - name: See a release build with no bundle fail, with the command that builds one
         run: |
-          if cargo build --locked --release --package kinegraph 2> "$RUNNER_TEMP/refusal"; then
+          if cargo build --locked --release --package kinegraph --target "$TARGET" 2> "$RUNNER_TEMP/refusal"; then
             echo "::error::a release build with no bundle passed"
             exit 1
           fi
@@ -173,7 +179,37 @@ jobs:
       - name: Test what is embedded, which the job of `crates` sees with no bundle
         run: cargo test --locked --package kinegraph-ui-files
       - name: Build the program
-        run: cargo build --locked --release --package kinegraph
+        run: cargo build --locked --release --package kinegraph --target "$TARGET"
+      - name: Install the uv that python/pyproject.toml names
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version-file: python/pyproject.toml
+          enable-cache: false
+      - name: Install hatchling and what it needs, each by its hash in the lock
+        run: |
+          uv venv --no-config --python "$(python3 -I packaging/package.py runtime python)" "$RUNNER_TEMP/wheel-env"
+          uv pip install --no-config --python "$RUNNER_TEMP/wheel-env" --require-hashes --only-binary :all: -r packaging/wheel/build.txt
+      - name: Pack the archive and the wheel, each with the one program
+        run: |
+          "$RUNNER_TEMP/wheel-env/bin/python" -I packaging/package.py platform --target "$TARGET" --binary "$PROGRAM" --out "$RUNNER_TEMP/out"
+          sha256sum "$PROGRAM" "$RUNNER_TEMP"/out/*
+      - name: Install the wheel by uv and by pip, on the oldest Python and on the newest, and compare what it says with what the program says
+        run: |
+          wheel=$(ls "$RUNNER_TEMP"/out/*.whl)
+          python3 -I packaging/package.py check-wheel "$wheel"
+          "$PROGRAM" describe > "$RUNNER_TEMP/program"
+          uv python install --no-config 3.11 3.15
+          for python in 3.11 3.15; do
+            by_uv="$RUNNER_TEMP/by-uv-$python"
+            UV_TOOL_DIR="$by_uv/tools" UV_TOOL_BIN_DIR="$by_uv/bin" uv tool install --no-config --offline --no-index --python "$python" "$wheel"
+            "$by_uv/bin/kinegraph" describe > "$by_uv/said"
+            cmp "$RUNNER_TEMP/program" "$by_uv/said"
+            by_pip="$RUNNER_TEMP/by-pip-$python"
+            "$(uv python find --no-config "$python")" -m venv "$by_pip"
+            "$by_pip/bin/python" -m pip install --no-index "$wheel"
+            "$by_pip/bin/kinegraph" describe > "$by_pip/said"
+            cmp "$RUNNER_TEMP/program" "$by_pip/said"
+          done
       - name: Install the Node that ui/.node-version names
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -186,4 +222,4 @@ jobs:
       - name: Load the page from the program, in the runner's Chrome
         run: |
           pnpm --dir ui install --frozen-lockfile
-          KINEGRAPH="$PWD/target/release/kinegraph" pnpm --dir ui --recursive run test:program
+          KINEGRAPH="$PROGRAM" pnpm --dir ui --recursive run test:program
