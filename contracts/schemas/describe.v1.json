@@ -1,0 +1,65 @@
+{
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The program's name."
+    },
+    "version": {
+      "type": "string",
+      "description": "The program's version."
+    },
+    "contexts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Context"
+      },
+      "description": "The contexts that the program is designed in, from the top down. One is listed before it has code."
+    }
+  },
+  "required": [
+    "name",
+    "version",
+    "contexts"
+  ],
+  "description": "What the program says of itself.",
+  "title": "Description",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Context": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "intake",
+          "description": "What arrives from outside, and what it starts."
+        },
+        {
+          "type": "string",
+          "const": "rehearsals",
+          "description": "What would happen."
+        },
+        {
+          "type": "string",
+          "const": "runs",
+          "description": "What happens when a graph runs."
+        },
+        {
+          "type": "string",
+          "const": "releases",
+          "description": "What is live, and how it got there."
+        },
+        {
+          "type": "string",
+          "const": "graphs",
+          "description": "What a workflow's document says, and whether it is right."
+        },
+        {
+          "type": "string",
+          "const": "access",
+          "description": "Who is asking, in which space, and may they."
+        }
+      ],
+      "description": "A part of the program with its own words and its own code."
+    }
+  }
+}

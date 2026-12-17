@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0
+# The members: the parts of the repository that are built and checked each with
+# its own tools. A member is a folder at the top, named as its section is, and it
+# reads another only through what that one publishes.
+#
+# `contracts/` is no member. It is what `crates/` publishes for the others:
+# generated, committed, and never written by hand.
+#
+# `checks` are the commands that a change to the member owes. CI runs them from
+# this file, in this order, from the repository's root, and so does a person.
+
+[member.crates]
+holds = "The Rust workspace: the program, and the published language."
+checks = [
+    "cargo fmt --all --check",
+    "cargo clippy --locked --workspace --all-targets -- --deny warnings",
+    "cargo doc --locked --workspace --no-deps",
+    "cargo test --locked --workspace",
+    "cargo run --locked --quiet --package kinegraph-output --example schemas -- --check",
+]

@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
+# Every text file is checked out with a line feed alone, on any machine: a
+# generated file is compared with its source byte for byte.
+* text=auto eol=lf

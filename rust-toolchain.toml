@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+# The one home of the compiler's version: rustup runs this toolchain inside the
+# repository.
+[toolchain]
+channel = "1.100.0"
+components = ["clippy", "rustfmt"]
+profile = "minimal"
