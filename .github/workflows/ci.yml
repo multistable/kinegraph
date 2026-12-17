@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: Apache-2.0
+# Runs the checks that `members.toml` lists, a job for each member, for every pull
+# request, whatever its base, and for every push to `main`. It reads the
+# repository and no secret.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+# A newer push to a pull request ends the run of the older one. No run of `main`
+# is ended.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  members:
+    name: members
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      names: ${{ steps.members.outputs.names }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read the members' names
+        id: members
+        shell: python3 -I {0}
+        run: |
+          import json, os, tomllib
+
+          with open("members.toml", "rb") as file:
+              names = list(tomllib.load(file)["member"])
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"names={json.dumps(names)}", file=output)
+
+  checks:
+    name: ${{ matrix.member }}
+    needs: members
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        member: ${{ fromJSON(needs.members.outputs.names) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the toolchain that rust-toolchain.toml names
+        if: matrix.member == 'crates'
+        run: rustup toolchain install
+      - name: Install the uv that python/pyproject.toml names
+        if: matrix.member == 'python'
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version-file: python/pyproject.toml
+          enable-cache: false
+      - name: Install the Node that typescript/kinegraph/.node-version names
+        if: matrix.member == 'typescript'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: typescript/kinegraph/.node-version
+          package-manager-cache: false
+      - name: Install the pnpm that typescript/kinegraph/package.json names
+        if: matrix.member == 'typescript'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: typescript/kinegraph/package.json
+      - name: Run the member's checks
+        shell: python3 -I {0}
+        env:
+          MEMBER: ${{ matrix.member }}
+        run: |
+          import os, subprocess, sys, tomllib
+
+          with open("members.toml", "rb") as file:
+              checks = tomllib.load(file)["member"][os.environ["MEMBER"]]["checks"]
+          failed = []
+          for check in checks:
+              print(f"::group::{check}", flush=True)
+              if subprocess.run(check, shell=True).returncode != 0:
+                  failed.append(check)
+              print("::endgroup::", flush=True)
+          for check in failed:
+              print(f"::error::failed: {check}")
+          sys.exit(1 if failed else 0)

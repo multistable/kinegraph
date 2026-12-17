@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: Apache-2.0
+# The Rust workspace. A crate's folder under `crates/` is its place, its row
+# first, and `crates/map.toml` says what each row holds.
+[workspace]
+resolver = "3"
+members = [
+    "crates/formats/output",
+    "crates/hosts/kinegraph",
+    "crates/utils/listen",
+]
+
+# Every crate inherits these. The version is the one version of the project:
+# the program, and later its wheels, its image and its chart.
+[workspace.package]
+version = "0.1.0-alpha.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+repository = "https://github.com/multistable/kinegraph"
+# Nothing is released yet.
+publish = false
+
+# The workspace's own crates come first, each by the word of its folder: its
+# package is `kinegraph-<word>`, and the program's is `kinegraph`.
+#
+# `preserve_order` keeps an object's keys in the order they are written, so that
+# a schema lists the fields in the order of the answer. It is stated here, for
+# every crate, because another dependency may switch it on for a build of the
+# whole workspace and not for a build of one crate, and the two would then write
+# two different schemas.
+[workspace.dependencies]
+output = { package = "kinegraph-output", path = "crates/formats/output" }
+serde_json = { version = "1.0.157", default-features = false, features = ["preserve_order", "std"] }
+
+# The lints, set once. A crate takes them with `[lints] workspace = true`. Each
+# is denied, so that `cargo clippy` alone refuses what CI refuses, but for the
+# compiler's own warnings, such as an unused variable, which only CI denies. A
+# suppression is `#[expect(lint, reason = "…")]`, in place. The thresholds and
+# the disallowed methods are in `clippy.toml`. The list is that of
+# https://github.com/multistable/ordy at 047b82496052496e0d487099de1e9461e0264762.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+# A crate publishes what its root names, and nothing is `pub` beside it.
+unreachable_pub = "deny"
+# An `expect` that no longer fires fails.
+unfulfilled_lint_expectations = "deny"
+
+[workspace.lints.clippy]
+# The groups sit below the single lints, so that a single lint overrides them.
+# `all` is what clippy would only warn of by itself.
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+# A suppression names its lint and its reason, and `allow` is refused.
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+# A closed set of cases is matched in full.
+wildcard_enum_match_arm = "deny"
+match_wildcard_for_single_variants = "deny"
+# No panic outside tests; `clippy.toml` admits them in tests.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+indexing_slicing = "deny"
+string_slice = "deny"
+# A function holds 80 lines, and takes no positional boolean.
+too_many_lines = "deny"
+fn_params_excessive_bools = "deny"
+# The clock and sleep are parameters, and only one place writes the output.
+disallowed_methods = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+dbg_macro = "deny"
+exit = "deny"
+# No answer depends on order: a hash container is never iterated.
+iter_over_hash_type = "deny"
+# A clone of a shared pointer says so: `Arc::clone(&x)`, never `x.clone()`.
+clone_on_ref_ptr = "deny"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
+bare_urls = "deny"
+redundant_explicit_links = "deny"
+missing_crate_level_docs = "deny"
+
+[workspace.lints.cargo]
+unused_dependencies = "deny"

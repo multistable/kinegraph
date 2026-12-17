@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-# Every file but the code of conduct is The kinegraph Authors'. A file that can
-# carry a comment carries its own SPDX licence line; the files listed below
-# cannot, and are licensed here.
+# Whose each file is, and under which licence. A file that can carry a comment
+# carries its own SPDX licence line; one that cannot is licensed here. `NOTICE`
+# names the projects that some of the files come from.
 version = 1
 
 [[annotations]]
@@ -14,6 +14,13 @@ path = ["**/*.md", "**/NOTICE", "**/package.json"]
 SPDX-FileCopyrightText = "The kinegraph Authors"
 SPDX-License-Identifier = "Apache-2.0"
 
+# The listener is munus's, changed here. The last block that matches a file is
+# the one that counts, so this one names both.
+[[annotations]]
+path = "crates/utils/listen/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["The kinegraph Authors", "The munus Authors"]
+
 # The code of conduct is the Contributor Covenant's text, unedited, under its
 # own licence and not the repository's.
 [[annotations]]
@@ -21,3 +28,17 @@ path = "CODE_OF_CONDUCT.md"
 precedence = "override"
 SPDX-FileCopyrightText = "The Contributor Covenant's authors"
 SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# Files that a program writes, and files in a form that carries no comment.
+[[annotations]]
+path = [
+    "Cargo.lock",
+    "contracts/**/*.json",
+    "python/.python-version",
+    "python/uv.lock",
+    "typescript/kinegraph/.node-version",
+    "typescript/kinegraph/package.json",
+    "typescript/kinegraph/pnpm-lock.yaml",
+]
+SPDX-FileCopyrightText = "The kinegraph Authors"
+SPDX-License-Identifier = "Apache-2.0"
