@@ -51,7 +51,7 @@ def hatchling_build(release: Release, platform: Platform, binary: bytes, out: Pa
         write_bytes(project / "pyproject.toml", wheel_project(release, platform).encode())
         write_bytes(project / WHEEL_HOOK.name, WHEEL_HOOK.read_bytes())
         write_bytes(project / "README.md", release.readme.encode())
-        for name, data in licence_files():
+        for name, data in licence_files(release):
             write_bytes(project / name, data)
         write_bytes(project / PROGRAM, binary, 0o755)
         out.mkdir(parents=True, exist_ok=True)

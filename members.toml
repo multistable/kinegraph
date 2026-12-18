@@ -114,11 +114,10 @@ run = "xtask map :!*/src/planted/*"
 report = "cases"
 fix = "Import only what `crates/map.toml` puts below, and name each folder for a context of it."
 
-# The lints are set once, in the root `Cargo.toml`, and a crate takes them wherever it lies. The
-# placeholders of `packaging/names/` are no crate of the workspace, and are not read. Whatever
+# The lints are set once, in the root `Cargo.toml`, and a crate takes them wherever it lies. Whatever
 # chooses the checks must count this one as owed by every `Cargo.toml`.
 [member.crates.check.crate-lints]
-run = "xtask lints . :!packaging/names :!tools/xtask/planted"
+run = "xtask lints . :!tools/xtask/planted"
 report = "cases"
 fix = "Add `[lints]` with `workspace = true` to the manifest."
 
@@ -140,7 +139,7 @@ fix = "Run `cargo run --package kinegraph-output --example schemas`, and commit 
 # It also reads two files at the top, which are no member's: `LICENSE` and `NOTICE`,
 # which the archive and the wheel hold.
 [member.packaging]
-holds = "What packs the built program for each place that it is installed from: today a wheel and a container image, and the placeholders that hold the packages' names."
+holds = "What packs the built program for each place that it is installed from: today an archive, a wheel and a container image."
 reads = ["crates", "python"]
 
 [member.packaging.check.layout]

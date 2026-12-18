@@ -141,6 +141,7 @@ fn media_type(path: &str) -> Result<&'static str, String> {
     match path.rsplit_once('.') {
         Some((_, "html")) => Ok("text/html; charset=utf-8"),
         Some((_, "js")) => Ok("text/javascript; charset=utf-8"),
+        Some((_, "md")) => Ok("text/markdown; charset=utf-8"),
         Some(_) | None => Err(format!(
             "the bundle holds `{path}`, and the build script of `kinegraph-ui-files` knows no media type for it: add its ending there"
         )),

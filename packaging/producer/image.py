@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import NoReturn, TypedDict
 
 from producer.archives import write_bytes
-from producer.release import EPOCH_SECONDS, PROGRAM, ROOT, Release
+from producer.release import EPOCH_SECONDS, LICENCE_FILES, PROGRAM, ROOT, Release
 
 CONTAINERFILE = ROOT / "packaging" / "image" / "Containerfile"
 # The Linux targets the image is built for, by the architecture an OCI
@@ -32,6 +32,8 @@ MANIFEST = "application/vnd.oci.image.manifest.v1+json"
 # Who the program runs as, and how it starts.
 USER = "65532:65532"
 ENTRYPOINT = [f"/{PROGRAM}"]
+# Where the image holds the licence files, as each archive holds them.
+DOCS = f"usr/share/doc/{PROGRAM}"
 
 
 class Descriptor(TypedDict):
@@ -70,14 +72,14 @@ def blob(layout: Path, descriptor: Descriptor) -> bytes:
     return data
 
 
-def program_of(release: Release, archives: Path, target: str) -> bytes:
-    """The program that the archive of `target` in `archives` holds, byte for
-    byte."""
+def program_of(release: Release, archives: Path, target: str, file: str = PROGRAM) -> bytes:
+    """The program, or the file `file`, that the archive of `target` in
+    `archives` holds, byte for byte."""
     name = release.archive_name(target)
     path = archives / name
     if not path.is_file():
         refuse(f"`{path}` is missing, and the image holds the program of each Linux archive")
-    member = f"{name.removesuffix('.tar.gz')}/{PROGRAM}"
+    member = f"{name.removesuffix('.tar.gz')}/{file}"
     with tarfile.open(path, "r:gz") as tar:
         try:
             found = tar.extractfile(member)
@@ -91,7 +93,7 @@ def program_of(release: Release, archives: Path, target: str) -> bytes:
 def context(release: Release, archives: Path, out: Path) -> list[Path]:
     """Writes the build context into `out`: the Containerfile, and the program
     of each Linux archive in `archives` as `kinegraph-<architecture>`, the bytes
-    the archive holds."""
+    the archive holds, and the first such archive's licence files."""
     if out.exists():
         shutil.rmtree(out)
     written = [out / "Containerfile"]
@@ -101,16 +103,21 @@ def context(release: Release, archives: Path, out: Path) -> list[Path]:
         path = out / f"{PROGRAM}-{architecture}"
         write_bytes(path, program_of(release, archives, target), 0o555)
         written.append(path)
+    first = next(iter(ARCHITECTURES))
+    for name in LICENCE_FILES:
+        path = out / name
+        write_bytes(path, program_of(release, archives, first, name))
+        written.append(path)
     return written
 
 
-def holds_program(layer: bytes) -> bytes | None:
-    """The program at the root of a layer, gzipped or not, where it holds
-    one."""
+def holds_program(layer: bytes, file: str = PROGRAM) -> bytes | None:
+    """The program at the root of a layer, or the file `file`, gzipped or not,
+    where it holds one."""
     data = gzip.decompress(layer) if layer[:2] == b"\x1f\x8b" else layer
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as tar:
         for member in tar.getmembers():
-            if member.name.lstrip("./") == PROGRAM and member.isfile():
+            if member.name.lstrip("./") == file and member.isfile():
                 found = tar.extractfile(member)
                 return found.read() if found else None
     return None
@@ -129,9 +136,10 @@ def image_index(layout: Path) -> bytes:
 def checked(release: Release, layout: Path, archives: Path) -> bytes:
     """Holds the layout to the image the release states: one index of
     the platforms of `ARCHITECTURES` alone, each manifest's config running the
-    program as the user and entrypoint stated, and one of its layers holding
+    program as the user and entrypoint stated, one of its layers holding
     at `/kinegraph` the program of that platform's archive in `archives`, byte for
-    byte. Returns the index's bytes."""
+    byte, and one holding each of that archive's licence files under `/usr/share/doc/kinegraph/`.
+    Returns the index's bytes."""
     data = image_index(layout)
     index = json.loads(data)
     platforms: dict[str, Manifest] = {}
@@ -165,6 +173,17 @@ def checked(release: Release, layout: Path, archives: Path) -> bytes:
                 f"the {architecture} image does not hold the program of "
                 f"`{release.archive_name(target)}` at `/{PROGRAM}`, once"
             )
+        for name in LICENCE_FILES:
+            docs = [
+                found
+                for layer in manifest["layers"]
+                if (found := holds_program(blob(layout, layer), f"{DOCS}/{name}")) is not None
+            ]
+            if docs != [program_of(release, archives, target, name)]:
+                refuse(
+                    f"the {architecture} image does not hold the `{name}` of "
+                    f"`{release.archive_name(target)}` at `/{DOCS}/{name}`, once"
+                )
     return data
 
 

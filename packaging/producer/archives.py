@@ -55,7 +55,7 @@ def archive(release: Release, target: str, binary: bytes, out: Path) -> Path:
     """`kinegraph-<version>-<target>.tar.gz`: the program, its readme and licence."""
     path = out / release.archive_name(target)
     files = [(PROGRAM, binary, 0o755), ("README.md", release.readme.encode(), 0o644)]
-    files += [(name, data, 0o644) for name, data in licence_files()]
+    files += [(name, data, 0o644) for name, data in licence_files(release)]
     return tar_gz(path, path.name.removesuffix(".tar.gz"), files)
 
 

@@ -15,6 +15,10 @@ pypi-project = "kinegraph-cli"
 # pinned `uv` installs.
 python = "3.14.10"
 
+# The version of cargo-about that writes `THIRD-PARTY-NOTICES`, which CI installs
+# by `cargo install --locked`.
+cargo-about = "0.9.3"
+
 # The container image (`packaging/image/Containerfile`), of the Linux program that
 # CI builds: its base, distroless's static image that runs as `nonroot`, which
 # holds nothing that runs but the program; the BuildKit that builds it, each by its

@@ -22,8 +22,21 @@ from pathlib import Path
 from unittest import mock
 
 from producer.archives import gzip_bytes, tar_gz
-from producer.image import ARCHITECTURES, ENTRYPOINT, INDEX, MANIFEST, USER, context, pack, pushed
-from producer.release import PROGRAM, Release
+from producer.image import (
+    ARCHITECTURES,
+    DOCS,
+    ENTRYPOINT,
+    INDEX,
+    MANIFEST,
+    USER,
+    context,
+    pack,
+    pushed,
+)
+from producer.release import LICENCE_FILES, NOTICES, PROGRAM, Release
+
+# The licence files that each archive of the cases holds.
+LICENCES = {name: f"the {name} of the cases".encode() for name in LICENCE_FILES}
 
 
 def layer(files: list[tuple[str, bytes]]) -> bytes:
@@ -61,12 +74,13 @@ def laid_out(
     runs: dict[str, object] | None = None,
     *,
     again: bool = False,
+    docs: dict[str, bytes] = LICENCES,
 ) -> None:
     """An OCI layout as `docker buildx` writes one, by hand: an index of one
     manifest for each architecture of `programs`, each on a base layer and a
     layer holding its program at `/kinegraph`, run as the image states unless
-    `runs` gives another user or entrypoint. With `again`, the index names the first
-    manifest twice."""
+    `runs` gives another user or entrypoint, and the licence files `docs` under
+    `/usr/share/doc/kinegraph/`. With `again`, the index names the first manifest twice."""
     base = stored(
         layout,
         layer([("etc/passwd", b"nonroot:x:65532:65532::/home/nonroot:/sbin/nologin\n")]),
@@ -83,7 +97,9 @@ def laid_out(
             layout, json.dumps(config).encode(), "application/vnd.oci.image.config.v1+json"
         )
         own = stored(
-            layout, layer([(PROGRAM, program)]), "application/vnd.oci.image.layer.v1.tar+gzip"
+            layout,
+            layer([(PROGRAM, program), *((f"{DOCS}/{n}", d) for n, d in docs.items())]),
+            "application/vnd.oci.image.layer.v1.tar+gzip",
         )
         manifest = {
             "schemaVersion": 2,
@@ -141,14 +157,18 @@ def image_cases(release: Release) -> list[tuple[str, bool]]:
             tar_gz(
                 archives / release.archive_name(target),
                 stem,
-                [(PROGRAM, programs[architecture], 0o755)],
+                [
+                    (PROGRAM, programs[architecture], 0o755),
+                    *((n, d, 0o644) for n, d in LICENCES.items()),
+                ],
             )
         written = context(release, archives, root / "context")
         held = {path.name: path.read_bytes() for path in written}
         results.append(
             (
-                "the image's context holds each Linux archive's program, byte for byte",
-                all(held[f"{PROGRAM}-{a}"] == p for a, p in programs.items()),
+                "the image's context holds each Linux archive's program and licence files",
+                all(held[f"{PROGRAM}-{a}"] == p for a, p in programs.items())
+                and all(held[n] == d for n, d in LICENCES.items()),
             )
         )
         laid_out(root / "good", programs)
@@ -204,6 +224,17 @@ def refusals(
                 refused(
                     lambda: pack(release, root / "more", archives, root / "m"),
                     "the image index holds the platforms",
+                ),
+            )
+        )
+        without = {n: d for n, d in LICENCES.items() if n != NOTICES}
+        laid_out(root / "bare", programs, docs=without)
+        results.append(
+            (
+                "a layout that lacks the notices is refused",
+                refused(
+                    lambda: pack(release, root / "bare", archives, root / "b"),
+                    f"does not hold the `{NOTICES}`",
                 ),
             )
         )
