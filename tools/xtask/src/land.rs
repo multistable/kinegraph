@@ -5,7 +5,7 @@
 //!
 //! 1. the checkout is `main`'s commit, as GitHub has it, so that the owners it reads are `main`'s: the code that runs is the checkout's own, so run it from a clean checkout of `main`;
 //! 2. the pull request is open, and against `main`;
-//! 3. a code owner opened it, by `.github/CODEOWNERS` at that commit;
+//! 3. a code owner opened it, by `.github/CODEOWNERS` at that commit, and no bot; or Dependabot did, GitHub's app, as `gh` names it: a bot whose login is `app/dependabot`, and no account that only bears its name;
 //! 4. it is no draft;
 //! 5. the newest record of a read, in a code owner's comment, names its head, or a commit that gives the head's tree once merged with `main` and nothing else.
 //!
@@ -20,6 +20,9 @@ use serde_json::Value;
 
 use crate::UNJUDGED;
 use crate::finding::{Failure, Finding, Form};
+
+/// The login that `gh` gives Dependabot, GitHub's own app, from <https://github.com/multistable/munus> at 671a23c3ec720c92c389a290ec361e584e57cd76.
+const DEPENDABOT: &str = "app/dependabot";
 
 /// The file that names the code owners.
 const OWNERS: &str = ".github/CODEOWNERS";
@@ -115,13 +118,15 @@ fn checked(number: u64) -> Result<Checked, Stop> {
     let codeowners = git(&["show", &format!("HEAD:{OWNERS}")])?;
     let owners = owners(&codeowners);
     let author = text(&pull, "/author/login");
-    if !owners.contains(&author) {
-        let what = format!("`{author}` opened it, and `{OWNERS}` names no such owner");
-        return refused(
-            OWNERS,
-            &what,
-            "A code owner opens the pull request that lands",
+    let bot = pull.pointer("/author/is_bot") == Some(&Value::Bool(true));
+    let owner = !bot && owners.contains(&author);
+    let dependabot = bot && author == DEPENDABOT;
+    if !owner && !dependabot {
+        let what = format!(
+            "`{author}` opened it, and is neither a code owner of `{OWNERS}` who is no bot nor Dependabot, GitHub's app"
         );
+        let fix = "A code owner, who is no bot, or Dependabot, GitHub's app, opens the pull request that lands";
+        return refused(OWNERS, &what, fix);
     }
     if pull.get("isDraft") != Some(&Value::Bool(false)) {
         let fix = "Mark it ready once its read is recorded: `gh pr ready <n>`";

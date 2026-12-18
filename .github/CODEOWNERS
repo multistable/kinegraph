@@ -4,8 +4,10 @@
 # matches a file counts.
 
 # What judges a change: the workflows and this file, the repository's own tool with its
-# rules, pins and hooks, the members and their checks, and the map.
+# rules, pins and hooks, the members and their checks, the map, and perch's rules and the
+# pin of the program that asks them.
 /.github/ @raufer
+/.perch/ @raufer
 /tools/ @raufer
 /members.toml @raufer
 /crates/map.toml @raufer

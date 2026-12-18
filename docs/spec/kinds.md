@@ -196,7 +196,7 @@ A placeholder stands where a kind is still to be written, and holds what that ki
 
 A placeholder's shape is `effect` (manifest §1). It has an effect's two ports (manifest §3), `main`, whose type is `output_schema`, and `error`, and it takes `retry` and `timeout_seconds` as an effect does. The check holds `arguments` to `input_schema` as it holds a node's configuration to its kind's `config` (types §2.3), and it types each read of `main` by `output_schema`. So the graph around the node is checked before its kind exists. When the kind is written the node names it, what stood under `arguments` stands under `with`, and the rest of the node stays as it is.
 
-Nothing does a placeholder's work. A rehearsal answers for its attempts as it answers for any effect's, and `example_output` is its example (manifest §4). A deployment of a document that holds a placeholder is refused ([releases](releases.md)), so no run meets one.
+Nothing does a placeholder's work. A rehearsal answers for its attempts as it answers for any effect's, and `example_output` is its example (manifest §4). A deployment of a document that holds a placeholder is refused ([deployments](deployments.md) §3), so no run meets one.
 
 ## 9. What the check refuses
 
