@@ -79,7 +79,7 @@ A document reads from these sources, and each has a type:
 | The run and its space | fixed by the engine |
 | A secret | text. The machine carries its name alone |
 
-A read names a source and then a path of keys and indexes into it. Four rules give it a type or refuse it.
+A read names a source and then a path of keys and indexes into it. Five rules give it a type or refuse it.
 
 1. **A reference names an ancestor.** A node reads what a node before it in the graph emitted, never itself and never a node after it.
 2. **A key that need not be there reads as its type or null.** A read of a missing key gives no value, and its destination takes null (§2.6). So a read of a key that its schema does not require has the type "T or null". So has a read of an item of a list, which may be shorter, and so has every read below such a key or item. In an object that an expression builds, such a key need not be there.
@@ -90,6 +90,7 @@ A read names a source and then a path of keys and indexes into it. Four rules gi
 
    The document is refused in the first case until the path is mended, and in the third until a type is stated where the value is made. A read may end at a declared position whose type is `unknown`.
 4. **Several ports are taken in turn.** Where the reader can be reached from more than one port of the node that it reads, the check takes each of those ports in turn and checks the reader once for each. Every read of that node is then typed from the one port, and so is each expression that holds such a read, so no read needs a type that covers two ports. A key that one port declares and another cannot take gives null from the other. The read is a mistake only where none of them declares the key. A read into a tagged union takes each member in turn, in the same way.
+5. **A node that need not have fired reads as its type or null.** A node fires when its join is satisfied, and only `all_success` needs every in-edge taken. So a read of an earlier node is *sure* where a path of edges leads from the port to the reader through nodes that all join by `all_success`, the reader among them: the reader then fires only where that port was active. Any other read of a node may find nothing, and has the type "T or null". What an edge or a message edge reads, in its guard or its payload, it reads where its port is active: it is sure of that port's node, and of an earlier node by the same rule, with the port's node as the reader. Every read of a node in the graph's output has the type "T or null": the output is read when the run completes, whatever was skipped on the way.
 
 A type is stated where a value is made: in the workflow's input schema, in the schema that a trigger declares for its event, and in a node's configuration, for a port whose kind leaves a position `unknown`. A kind that has such a position in a port says which field of the node's configuration states it. The engine validates the value against the stated schema when the value is made (§2.5).
 
@@ -158,6 +159,8 @@ Where the answer is `unknown` and something reads into the result, rule 3 of §2
 
 A guard is a destination that takes a boolean. The check refuses a guard whose tree gives another type, "a boolean or null" included. Where the tree gives `unknown`, the guard is its own stated type, since a guard has nowhere else to state one: its result is validated as a boolean when it runs, and a guard that gives anything else fails what it guards, as a guard that cannot be evaluated does.
 
+A guard may also be written as text in CEL. The check parses it and takes its reads from the tree, and the rules of §2.2 judge them like any others. It does not work out what the text gives, so the guard's result is validated as a boolean when it runs.
+
 A predicate's operands have types too. An ordering takes two numbers or two texts, a test of text takes text, and a test of membership takes a list. A comparison whose operands can never have one type is false in every run, and the check refuses it and says so.
 
 ### 2.5 Where a value enters
@@ -187,6 +190,7 @@ A value is null, a boolean, a number, text, a list or an object. A run carries n
 - **Each form says what it does with a missing operand.**
   - A predicate compares it as null, and has tests of its own for whether a key is there and whether it is null.
   - In an expression, a test that two values are equal is false where either is missing, and so is a test that they differ. An ordering and arithmetic give no value, and a joining of text takes it as empty text.
+  - In a guard written in CEL, a read of a missing key is an error, so the guard cannot be evaluated. CEL has a test of its own for whether a key is there.
 - **A number is one kind of value.** An integer is a number with no fraction: `1` and `1.0` are the same value, and the canonical form writes both as `1`. A whole number is exact up to 2^53. An identifier that may be larger is text.
 - **An instant is text**, in the form of RFC 3339 and in UTC. The time that a run reads is one.
 - **No value changes its type by itself.** A boolean is not a number and text is not a number: `true` does not equal `1`, and `"1"` does not equal `1`. A field that expects a number is not fed text that looks like one. An expression that wants another type says so, with a function or with an operator that is defined to give one, as a joining gives text.
@@ -244,6 +248,7 @@ These add to the words of the foundations. The page that owns a word says more a
 | **`unknown`** | the type of a position that its schema says nothing about |
 | **exact**, **loose** | of an object: it takes no key that it does not name, or it takes any |
 | **missing** | of a key: not there, which is not the same as being null |
+| **sure** | of a read of an earlier node: the reader fires only where that node's port was active |
 | **refinement** | what a schema says that narrows a type and leaves it that type |
 | **stated type** | a schema that an author gives for a position that would be `unknown` |
 | **expression** | text in JSONata, which reads values and gives one |
@@ -275,7 +280,7 @@ Never said, with what is said instead:
 
 **Why the check may leave a keyword out.** A keyword only narrows, so what the check proves from some keywords stays true when the others are added. That is what lets one position be `unknown` without its port being so, and a refinement stand beside a type without hiding it.
 
-**Why a key that need not be there reads as "T or null".** That is what the run does: a missing key gives no value, and its destination takes null. A check that called the read T would pass a document that fails on the first input without the key.
+**Why a key that need not be there reads as "T or null".** That is what the run does: a missing key gives no value, and its destination takes null. A check that called the read T would pass a document that fails on the first input without the key. A node that need not have fired is the same case: a join that does not need every in-edge lets its node fire beside a branch that was skipped, and a read of that branch gives no value.
 
 **Why a read names only what is declared.** A read of a key that no schema declares cannot be told from a typing mistake, and such a mistake gives null in every run and says nothing. The price is a stated type where a value enters from outside, and where an expression's result cannot be worked out and is read.
 
@@ -289,7 +294,7 @@ Never said, with what is said instead:
 
 **Why one validator and one violation.** A fault that is described in another way at each point where it can arise has to be learned once for each point. One description lets an agent mend the fault from the message alone, wherever it arose.
 
-**Why each form keeps its own rule for a missing operand.** An expression is JSONata, and JSONata says what its operators do with a missing operand. A predicate compares one as null. Making either follow the other would change what documents written in it mean, so the page states both, once.
+**Why each form keeps its own rule for a missing operand.** An expression is JSONata, and JSONata says what its operators do with a missing operand. A predicate compares one as null, and CEL calls it an error. Making one follow another would change what documents written in it mean, so the page states each, once.
 
 **Why no value changes its type by itself.** A conversion that helps in one field hides a mistake in another: a boolean that equals 1, text that orders as a number. An author who wants a conversion writes it.
 
