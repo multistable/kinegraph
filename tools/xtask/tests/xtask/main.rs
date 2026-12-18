@@ -15,6 +15,8 @@ mod pushes;
 mod reports;
 #[cfg(test)]
 mod tree;
+#[cfg(test)]
+mod verdict;
 
 #[cfg(test)]
 use crate::tree::Tree;

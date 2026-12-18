@@ -14,6 +14,7 @@ mod pins;
 mod reports;
 mod shape;
 mod tool;
+mod verdict;
 mod verify;
 
 use std::io::{self, Write};
@@ -49,6 +50,7 @@ fn run(words: &[String], out: &mut impl Write, err: &mut impl Write) -> io::Resu
         Ok(Asked::Folders(most, folders)) => shape::folders(most, &folders, out),
         Ok(Asked::Lints(folders)) => shape::lints(&folders, out),
         Ok(Asked::Explain(rule)) => explain::run(&rule, out, err),
+        Ok(Asked::Verdict(needs)) => verdict::run(&needs, out, err),
         Ok(Asked::Guides) => guides::check(out, err),
         Ok(Asked::Map(pathspecs)) => map::check(&pathspecs, out, err),
         Err(refused) => {

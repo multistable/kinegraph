@@ -5,6 +5,7 @@
 - **A check is data.** A check is a section of `members.toml`, and the tool knows no member's command: add one there, with its `report` and its `fix`. Held by a reader.
 - **A finding has one form,** `[rule] path:line: what is wrong — fix: what to do`, whatever tool found the fault, and only `tools/xtask/src/reports.rs`, with `tools/xtask/src/reports/cargo.rs` for cargo, reads a tool's own form. Held by `a_fault_is_one_line_in_each_form` and `what_a_tool_prints_of_a_fault_becomes_a_finding`.
 - **A tool that could not judge is never a pass and never a finding:** the run says which tool failed, and exits 2 unless there is a finding too. Held by `a_tool_that_could_not_judge_is_a_failed_tool`.
+- **A run of CI is green only when every job succeeded,** and the job `ci-ok` says so for all of them. A job that was cancelled or skipped judged nothing: the run has no verdict, and runs again. Held by `only_a_run_whose_every_job_succeeded_is_green`. That `ci-ok` waits for every job of `.github/workflows/ci.yml`, and runs however they end: held by `every_job_is_judged_however_it_ends`.
 - **Words that ask for nothing are refused,** so that no empty run reads as a clean one. Held by `words_that_ask_for_nothing_are_refused`.
 - **A rule enters with its planted fault:** a file that breaks it, and no other rule, under `tools/xtask/planted/`. Held by a reader. That each planted fault is refused at its line, by its own rule alone, so that a setting that is loosened and a check that is dropped both fail: held by `each_planted_fault_is_refused_by_its_own_rule_alone`.
 - **A rule of our own is one file for each language,** `tools/xtask/rules/<rule>.<language>.yml`, and its message ends with a line `help:` that says the mend. A rule that cannot be written for a language says at its head what holds it there. Held by a reader.
@@ -42,6 +43,7 @@ Owns:
 - **planted fault**: a file that breaks one rule and no other, kept to prove that the rule refuses it.
 - **pin**: an entry of `tools/xtask/tools.toml`: a tool, its version, and the SHA-256 of its archive for one kind of machine.
 - **failed tool**: a check that could not judge. It is neither a pass nor a finding.
+- **verdict**: what `ci-ok` says of a whole run of CI. A run in which a job judged nothing, and none failed, has none.
 
 Uses **fault** and **finding** as the root hub gives them.
 

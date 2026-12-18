@@ -14,6 +14,7 @@ The project is owned and published by the organisation that holds its repository
 
 - A change arrives by pull request, and is squashed when it merges. Deletion and force pushes are refused.
 - Review threads are resolved before a change merges.
+- A change to a file that [`.github/CODEOWNERS`](.github/CODEOWNERS) lists waits for its owner's approval. A change that the owner's own account opens, as the project's agents' do, is asked for none.
 
 ## Who merges
 
