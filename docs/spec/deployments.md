@@ -6,7 +6,7 @@ How a revision comes to be live: what a deployment is given, how it is judged, w
 
 In a space, a workflow is known by its name, which is the `name` of its documents (document §1). A document under another name is another workflow: nothing carries revisions, runs or keys from one name to another.
 
-A revision is a document together with the manifests that it names (manifest §5). **A revision is named by its digest.** That is the SHA-256 of the canonical form (document §1) of an object with two fields. `document` holds the document's digest. `kinds` holds one field for each kind that the document names and that is not kinegraph's own: the field's name is the kind and its version as a node writes them, as in `shop.refund@1`, and its value is the digest of that kind's manifest. A digest is written as text: `sha256:` and then its 64 hexadecimal digits, in lower case. kinegraph's own kinds are no part of a revision, since the check carries their manifests with it (manifest §1).
+A revision is a document together with the manifests that it names (manifest §5). **A revision is named by its digest.** That is the SHA-256 of the canonical form (document §1) of an object with two fields. `document` holds the document's digest. `kinds` is an object that holds one field for each kind that the document names and that is not kinegraph's own: the field's name is the kind and its version as a node writes them, as in `shop.refund@1`, and its value is the digest of that kind's manifest. It is always there, and is an empty object where the document names no such kind. A digest is written as text: `sha256:` and then its 64 hexadecimal digits, in lower case. kinegraph's own kinds are no part of a revision, since the check carries their manifests with it (manifest §1).
 
 So one document beside the same manifests is one revision, whoever deploys it and however often, and a change to a manifest alone gives another (manifest §5).
 
@@ -30,7 +30,7 @@ Whether a principal may deploy in a space is [access](access.md)'s to say, and i
 A deployment is judged in three stages, in this order. A stage that finds a reason to refuse is the last, and the refusal gives every reason that the stage found (§8). So an author sees at once all that is wrong at one stage, and nothing is judged together that is not right alone.
 
 1. **What it was given:** the workflows that it states and the manifests, as §2 says.
-2. **Each document alone.** The check reads each document beside the manifests that the deployment gave, and the document of each revision that is stated by its digest beside that revision's own. It is the check that a document gets anywhere (types, statement 1), and each of its findings is a reason. A document that holds a placeholder is refused here (kinds §8).
+2. **Each document alone.** The check reads each document beside the manifests that the deployment gave, and the document of each revision that is stated by its digest beside that revision's own. It is the check that a document gets anywhere (types, statement 1), and each of its findings is a reason. A document that holds a placeholder is refused here (kinds §8). The check alone leaves to the third stage what only a callee can settle: a call's ports, what the caller reads of its callee, and a message edge's receive (document §3, types §2.7).
 3. **The workflows together** (§4), over what the deployment would leave.
 
 A deployment that passes the three is made (§5), and nothing else refuses one. A deployment asks no outside system. It does not look for a worker that carries a kind, nor for a secret that a node names: each is met where the work is done, and its lack fails the attempt that needs it ([worker](worker.md) §4).
@@ -49,7 +49,7 @@ A workflow that the deployment does not state is judged with the rest. So a call
 
 ## 5. What a deployment makes
 
-A deployment is made whole or not at all. One that is refused changes nothing. One that is made does all of this as one act:
+A deployment is made whole or not at all. One that is refused changes nothing, and releases keeps nothing of it: the refusal is its answer. One that is made does all of this as one act:
 
 - For each workflow that it states, the revision stated becomes the live one, and is kept first where it is new. Where it is the live one already, nothing changes for that workflow.
 - Where it prunes, each live workflow that it does not state is retired.
@@ -62,7 +62,7 @@ A deployment that states what is live already makes no change. It is kept as any
 
 ## 6. A plan
 
-A plan is a deployment that is judged and not made. It is given what a deployment is given, and it is answered with the refusal that the deployment would get, or with the changes that it would make. A change is one of three:
+A plan is what a deployment would change, shown before it is made ([releases](releases.md)). It is had by judging the deployment and not making it: a plan is given what a deployment is given, and it is answered with the refusal that the deployment would get, or with the changes that it would make. A change is one of three:
 
 | Change | What it says |
 |---|---|
@@ -70,7 +70,7 @@ A plan is a deployment that is judged and not made. It is given what a deploymen
 | a workflow is **retired** | it has a live revision, and would have none |
 | a workflow is **changed** | its live revision would be another, and the change says what differs between the two |
 
-What differs between two revisions is said in three lists. The first names, by its id, each node that only one of the two documents has, and each node that both have and whose objects differ. The second names each other field of the document that differs, such as `edges` or `output`. The third names each kind whose manifest differs. Two values differ where their canonical forms do (document §1), so every difference between two revisions is in at least one of the lists.
+What differs between two revisions is said in three lists. The first names, by its id, each node that only one of the two documents has, and each node that both have and whose objects differ. The second names each other field of the document that differs, such as `edges` or `output`. The third names each kind that only one of the two names, and each whose manifest differs. Two values differ where their canonical forms do (document §1), so every difference between two revisions is in at least one of the lists.
 
 A workflow whose live revision would stay is no change, and a plan does not name it.
 
@@ -82,11 +82,11 @@ A plan binds nothing. It answers for the space as it stands when it is asked, an
 
 **A start** that is taken after a deployment runs what is live then (starts §1). A start of a retired workflow is refused, and one whose key names a run is still answered with that run (starts §2).
 
-**A call** chooses its callee when it fires (kinds §5). So a run that started before a deployment may call a revision that became live after it. The deployment judged the callers that it left live against that callee. It did not judge the runs of an earlier revision that are still in flight: for those, the call's arguments are validated when it fires (types §2.7), and a call of a retired workflow closes on `failed`.
+**A call** chooses its callee when it fires (kinds §5). So a run that started before a deployment may call a revision that became live after it. The deployment judged the callers that it left live against that callee. It did not judge the runs of an earlier revision that are still in flight. For those, the call's arguments are validated when it fires (types §2.7), a read of what the newer callee no longer gives is missing (types §2.6), a port for an emit that it no longer has never emits (machine §2), and a call of a retired workflow closes on `failed`.
 
 **The changes of a space are numbered** in the order in which they were made, from 1 and with no gap, those of one deployment in the order of their workflows' names. Each says its workflow, the revision that is live after it, or that none is, and its deployment. A reader that has read up to a number asks for the changes after it.
 
-**A reader that keeps a list of its own learns from the changes,** as intake does for its registrations (starts §4.4). Such a list is behind for a moment after a deployment. What is live is what releases answers at that instant, and the door's first check is of that (starts §4.3).
+**A reader that keeps a list of its own learns from the changes,** as intake does for its registrations (starts §4.4). Such a list is behind for a moment after a deployment. Until it catches up, the door finds a trigger as its registration has it, and the start that a delivery makes is judged against what is live at that instant, as every start is (starts §2).
 
 ## 8. What a deployment refuses
 
@@ -96,7 +96,7 @@ At the first stage:
 
 1. two of the workflows that it states have one name;
 2. a workflow is stated with a digest that is not written as §1 says, or that names no revision of that workflow;
-3. a manifest is given that no document names, or two are given of one kind and version;
+3. a manifest is given that no document names, or of a kind that is kinegraph's own, or two are given of one kind and version;
 4. a manifest that the check refuses (manifest §7).
 
 At the second:

@@ -17,11 +17,11 @@ Owns, defined here:
 
 | Word | Meaning |
 |---|---|
-| **workflow** | what a document states, kept under a name in a space, with one of its revisions live at a time |
+| **workflow** | what a document states, kept under a name in a space, with at most one of its revisions live at a time |
 | **live** | of a revision: the one that a new run of its workflow starts from |
 | **deployment** | the one act that makes revisions live, for every workflow of a space that it covers |
 | **plan** | what a deployment would change, shown before it is made |
-| **change** | one difference that a plan shows: a workflow added, retired or changed, with what differs in it |
+| **change** | one difference that a deployment makes, or that a plan shows it would: a workflow added, retired or changed, with what differs in it |
 | **refusal** | a deployment that is not made, with why |
 
 **Reads from below:** checked graphs, manifests and digests from graphs; spaces and permissions from access.
@@ -32,7 +32,7 @@ Never says, with what it says instead:
 |---|---|
 | version, of a workflow | revision |
 
-**Translates at:** **lock file**: graphs' word, which a deployment reads. **refusal**: here a deployment that is not made; the machine refuses an emission and a message, and the check refuses a document, each in the plain sense; intake's word for a delivery that it does not take is rejected delivery. **version**: a kind has a version, a workflow a revision, and the engine an edition. **change**: here a difference in a plan, which names a node; never a change to a running run.
+**Translates at:** **lock file**: graphs' word, which a deployment reads. **refusal**: here a deployment that is not made; the machine refuses an emission and a message, and the check refuses a document, each in the plain sense; intake's word for a delivery that it does not take is rejected delivery. **version**: a kind has a version, a workflow a revision, and the engine an edition. **change**: here a difference that a deployment makes in what is live, which names a workflow and what differs in it; never a change to a running run.
 
 ## Laws
 
