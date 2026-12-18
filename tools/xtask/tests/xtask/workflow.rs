@@ -44,22 +44,38 @@ fn the_cache_is_written_from_main_alone() {
     let keeps = members
         .iter()
         .find(|step| step.contains("actions/cache/save@"));
-    assert!(
-        keeps
-            .unwrap()
-            .contains("if: ${{ github.ref == 'refs/heads/main' && ")
-    );
+    let only = "\n        if: ${{ github.ref == 'refs/heads/main' && steps.tools.outputs.hit != 'true' }}\n";
+    assert!(keeps.unwrap().contains(only));
 }
 
 /// A command that asks a registry is run up to three times, and no more once it succeeded.
 ///
-/// Scenario: a pull fails twice and then succeeds, and another fails each time.
+/// Scenario: a pull fails twice and then succeeds, and another fails each time; and `ci.yml` is read.
 ///
 /// Expected behavior:
+/// - the workflow tries only a pull more than once: Docker's, in the step `images`, and the two of `BuildKit`, in the step `base`;
 /// - the first ends well after three tries, with a warning for each that failed;
 /// - the second ends as its last try did, after three.
 #[test]
 fn a_pull_is_tried_three_times() {
+    let workflow = held("workflows/ci.yml");
+    let code = workflow
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.starts_with('#'));
+    let tried = code.filter(|line| line.contains("thrice.sh")).count();
+    let cluster = steps(&workflow, "cluster");
+    let pulls = |id: &str, pull: &str| {
+        let step = cluster
+            .iter()
+            .find(|step| step.contains(&format!("\n        id: {id}\n")));
+        let lines = step.unwrap().lines().map(str::trim);
+        lines
+            .filter(|line| line.starts_with(&format!(".github/thrice.sh docker {pull}")))
+            .count()
+    };
+    let buildkit = pulls("base", "buildx create ") + pulls("base", "buildx build ");
+    assert_eq!((pulls("images", "pull "), buildkit, tried), (1, 2, 3));
     let tree = Tree::new("thrice", "");
     tree.write("thrice.sh", &held("thrice.sh"));
     tree.write("sleep", "#!/bin/sh\n");
