@@ -7,6 +7,7 @@
 import json
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import TypedDict
 
@@ -138,13 +139,16 @@ def said(what: str, missing: list[str], extra: list[str], linked_by: str) -> boo
     return True
 
 
-def notices_cover(release: Release, notices: Path, bills: Path) -> None:
-    """Refuses notices and bills that do not name exactly the crates the program links:
-    the notices every crate it links on any released target, and each platform's bill
-    every crate the binary of that platform links, but the program itself, which is the
-    bill's subject. Empty notices name no crate, and are refused."""
+def notices_cover(
+    release: Release, notices: Path, bills: Path, links: Callable[[str], set[str]] = linked
+) -> None:
+    """Refuses notices that do not name exactly the crates the program links on any
+    released target (`links`), and a platform's bill that leaves out a crate the binary
+    of that platform links, but the program itself, which is the bill's subject. Empty
+    notices name no crate, and are refused. A bill names nothing more by construction:
+    `boms` cuts it to the same `links`."""
     named = named_crates(notices.read_text(encoding="utf-8"))
-    by_target = {p["target"]: linked(p["target"]) for p in release.platforms}
+    by_target = {p["target"]: links(p["target"]) for p in release.platforms}
     everywhere = {name for crates in by_target.values() for name in crates}
     failed = said(notices.name, *differ(named, everywhere), "the program links")
     program = {f"{PROGRAM} {release.version}"}
@@ -154,4 +158,4 @@ def notices_cover(release: Release, notices: Path, bills: Path) -> None:
         found = differ(bill_crates(bill), crates - program)
         failed = said(name, *found, f"the program links on {target}") or failed
     if failed:
-        sys.exit(1)
+        sys.exit("package.py: the notices or a bill do not name the crates the program links.")

@@ -6,7 +6,6 @@
 
 import gzip
 import hashlib
-import json
 import os
 import subprocess
 import sys
@@ -19,7 +18,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from producer.archives import Entry, archive, tar_gz, write_zip
-from producer.bills import Bill, bill_crates, cut, differ, linked_crates, named_crates
+from producer.bills_cases import bills_cases
 from producer.binaries import meets_tags, stand_in_binary
 from producer.image_cases import image_cases
 from producer.release import (
@@ -74,7 +73,7 @@ def self_check(release: Release) -> None:
     results += archive_cases(release, program)
     results += notices_cases(release)
     results += sums_cases(release)
-    results += cover_cases()
+    results += bills_cases(release)
     results.extend(image_cases(release))
     results.extend(loading())
     for what, passed in results:
@@ -328,62 +327,6 @@ def sums_cases(release: Release) -> Cases:
         )
     )
     return results
-
-
-def cover_cases() -> Cases:
-    """The cases of the notices and the bills held to the crates the program links."""
-    linked = linked_crates("kinegraph v1.0.0 (/w)\nserde v1.0.0\nmemchr v2.7.0 (*)\n")
-    named = named_crates("- kinegraph 1.0.0\n- serde 1.0.0\n- memchr 2.7.0\n")
-    wide: Bill = {
-        "components": [
-            {"type": "library", "bom-ref": "serde", "name": "serde", "version": "1.0.0"},
-            {"type": "library", "bom-ref": "memchr", "name": "memchr", "version": "2.7.0"},
-            {"type": "library", "bom-ref": "h2", "name": "h2", "version": "0.4.20"},
-        ],
-        "dependencies": [
-            {"ref": "kinegraph", "dependsOn": ["serde", "h2"]},
-            {"ref": "serde", "dependsOn": ["memchr"]},
-            {"ref": "h2", "dependsOn": ["memchr"]},
-        ],
-    }
-    narrow = cut(json.loads(json.dumps(wide)), linked)
-    program = linked - {"kinegraph 1.0.0"}
-    return [
-        (
-            "cargo tree's lines are read as the crates linked",
-            linked == {"kinegraph 1.0.0", "serde 1.0.0", "memchr 2.7.0"},
-        ),
-        ("notices that name exactly the crates linked pass", differ(named, linked) == ([], [])),
-        (
-            "notices that leave a linked crate out are refused, naming it",
-            differ(named - {"memchr 2.7.0"}, linked) == (["memchr 2.7.0"], []),
-        ),
-        (
-            "notices that name a crate the program does not link are refused, naming it",
-            differ(named | {"windows-sys 0.61.2"}, linked) == ([], ["windows-sys 0.61.2"]),
-        ),
-        (
-            "empty notices name no crate, and are refused",
-            differ(named_crates(""), linked)[0] == sorted(linked),
-        ),
-        (
-            "a program's bill is cut to the crates it links, each other's entry and mention out",
-            bill_crates(narrow) == {"serde 1.0.0", "memchr 2.7.0"}
-            and narrow.get("dependencies")
-            == [
-                {"ref": "kinegraph", "dependsOn": ["serde"]},
-                {"ref": "serde", "dependsOn": ["memchr"]},
-            ],
-        ),
-        (
-            "a program's bill that names exactly what it links, but itself, passes",
-            differ(bill_crates(narrow), program) == ([], []),
-        ),
-        (
-            "a program's bill that names a crate the program does not link is refused",
-            differ(bill_crates(wide), program) == ([], ["h2 0.4.20"]),
-        ),
-    ]
 
 
 def notices_cases(release: Release) -> Cases:
