@@ -43,10 +43,11 @@ const CRATES: [(&str, &[&str]); 15] = [
 
 /// The map refuses what imports upward or across its exceptions, a crate or folder at no place, and an order of Python's that is not its own, and allows the rest.
 ///
-/// Scenario: the repository's own map, over a workspace in which some crates import downward, one imports upward for its tests alone, and one of each kind imports where the map says no, a build's import and a pack's of a pack among them; a Python package whose layers swap two contexts, with a module named for none; two TypeScript packages with an import down, an import up in double quotes and by `import(` in single ones, a context's import of the UI's shell in single quotes, one that leaves its package, a folder named for no context, the UI's shell, and a planted folder that the words leave out; and a contexts' page with a block above its map, and whose map swaps two contexts.
+/// Scenario: the repository's own map, over a workspace in which some crates import downward, one imports upward for its tests alone, and one of each kind imports where the map says no, a build's import and a pack's of a pack among them; a Python package whose layers swap two contexts, with a module named for none; two TypeScript packages with an import down, an import up in double quotes and by `import(` in single ones, a context's import of the UI's shell in single quotes, one that leaves its package, a folder named for no context, the UI's shell, and a planted folder that the words leave out; and a contexts' page with a block above its map, and whose map swaps two contexts; then that page with no block, and no page.
 ///
 /// Expected behavior:
 /// - `map` exits 1, and prints each refused crate, import and folder once, and nothing that the map allows;
+/// - a page with no block under its heading, and no page, are each refused;
 /// - without a map it exits 2, and says which file and what to do.
 #[test]
 fn the_map_refuses_what_imports_against_it_and_allows_the_rest() {
@@ -144,7 +145,7 @@ fn the_map_refuses_what_imports_against_it_and_allows_the_rest() {
         "crates/packs/first/Cargo.toml: it imports `two`, and `packs` imports `sdk`, `formats` alone",
         "crates/utils/built/Cargo.toml: it imports `top`, and the row `hosts` is above `utils`",
         "ui/app/src/shell/page.tsx:2: `../../../../typescript/kinegraph/src/a.ts`: the path leaves the package `ui/app`",
-        "docs/spec/contexts.md:7: the page's map stands as intake | rehearsals, releases, runs, graphs, access, and the map's as intake | rehearsals, runs, releases, graphs, access",
+        "docs/spec/contexts.md:7: the page's map stands as intake | rehearsals, releases, runs, graphs, access, and the map's is intake | rehearsals, runs, releases, graphs, access; write the map's lines in a fenced block under `## 2. The map`, one line from the top for each, strangers on one line split by `|`",
     ];
     let mut printed: Vec<&str> = said.out.lines().collect();
     let mut owed: Vec<String> = refused
@@ -159,6 +160,16 @@ fn the_map_refuses_what_imports_against_it_and_allows_the_rest() {
         "{}",
         said.err
     );
+    tree.write(
+        "docs/spec/contexts.md",
+        "# Contexts\n## 2. The map\nNo block.\n",
+    );
+    let said = tree.xtask("map :!*/src/planted/*");
+    let none = "[ERROR] docs/spec/contexts.md:1: there is no block under `## 2. The map`, and the map's is intake | rehearsals, runs, releases, graphs, access; write the map's lines in a fenced block under `## 2. The map`, one line from the top for each, strangers on one line split by `|`";
+    assert!(said.out.lines().any(|line| line == none), "{}", said.out);
+    tree.run("rm docs/spec/contexts.md");
+    let said = tree.xtask("map :!*/src/planted/*");
+    assert!(said.out.lines().any(|line| line == none), "{}", said.out);
     tree.run("rm crates/map.toml");
     let said = tree.xtask("map");
     assert_eq!((said.exit, said.out.as_str()), (Some(2), ""));

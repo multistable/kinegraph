@@ -302,9 +302,13 @@ impl Map {
             let lines: Vec<String> = lines.iter().map(|names| names.join(" | ")).collect();
             lines.join(", ")
         };
+        let stands = if held.is_empty() {
+            format!("there is no block under `{MAP_HEADING}`")
+        } else {
+            format!("the page's map stands as {}", said(&held))
+        };
         vec![format!(
-            "{PAGE}:{start}: the page's map stands as {}, and the map's as {}",
-            said(&held),
+            "{PAGE}:{start}: {stands}, and the map's is {}; write the map's lines in a fenced block under `{MAP_HEADING}`, one line from the top for each, strangers on one line split by `|`",
             said(&owed)
         )]
     }

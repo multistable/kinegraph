@@ -1,6 +1,6 @@
 # Contexts
 
-How kinegraph is cut into parts: six bounded contexts, what each is about, which may use which, and where a word changes its meaning from one to another. A context is a part of the engine with a language of its own; its page says what it owns. The words of a run and of a graph are stated on the [foundations](foundations.md) and [types](types.md) pages, and a context's page links to them.
+How kinegraph is cut into parts: six bounded contexts, what each is about, which may use which, and where a word changes its meaning from one to another. A context is a part of the engine with a language of its own; its page says what it owns. Most words are stated on the specification's other pages, [foundations](foundations.md), [types](types.md) and [document](document.md), and a context's page links to them.
 
 ## 1. The six
 
@@ -30,7 +30,7 @@ access
 `cargo xtask map` holds this block to `contexts` and `strangers` in [`crates/map.toml`](../../crates/map.toml): the order from the top, and which contexts share a line. What the rest of this page says of the map is prose, and a reader holds it.
 
 - **releases sits below runs.** Starting a run by its workflow's name needs the live revision, and so does a call, which finds its callee's live revision when it fires.
-- **So releases does not show runs or rehearsals.** A deployment's plan is shown with the results of its scenarios and the runs in flight, and the command line and the UI put those together from each context's API. A deployment keeps them as evidence, which releases does not read.
+- **So releases shows neither runs nor rehearsals.** A deployment's plan is shown with the results of its scenarios and the runs in flight, and the command line and the UI put that view together from each context's API.
 - **intake learns what to listen for from releases.** A trigger is a node of a graph. intake reads the changes that releases makes live, and keeps one registration for each live trigger.
 - **Two contexts build their model on another's.** runs on graphs, since running a graph is its whole work; and rehearsals on runs, since a rehearsal drives the same machine. Each uses the lower context as the map allows; the page says so because the dependence is more than a call.
 
@@ -64,7 +64,7 @@ Each context keeps its own sense of a word it shares, and its page says where th
 | history and timelines | the reading side of a run, so runs |
 | approvals | a wait that a person ends: the request, the answer and its expiry are runs' words |
 | the catalogue of kinds | part of what a graph may say, so graphs |
-| packs and providers | what the engine runs, not a language of it: a pack is a row of its own, and a provider is code outside the server whose kinds are manifests |
+| packs and providers | what the engine runs, not a language of it: a pack is a row of its own, and a provider is code outside the server, whose kinds have manifests like any other kind's |
 
 ## Why
 
@@ -74,4 +74,4 @@ Each context keeps its own sense of a word it shares, and its page says where th
 
 **Why a strict order.** A context that may use only what is below it can be read, built and tested from the bottom up, and a cycle cannot arise. The alternative, contexts that call each other through events in both directions, was rejected: it hides the order instead of removing it.
 
-**Why the map is data.** The order is said once, in `crates/map.toml`, and the code, the Python package, the TypeScript folders and this page are held to it. A second statement of it that nothing checks would drift.
+**Why the map is data.** The order is said once, in `crates/map.toml`, and `cargo xtask map` holds the crates, the Python package, the TypeScript folders and this page to it. A second statement of it that nothing checks would drift.
