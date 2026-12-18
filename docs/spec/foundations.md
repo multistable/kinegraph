@@ -118,7 +118,7 @@ A run gives each message that arrives the first verdict that applies:
 
 1. the run has ended, or was asked to stop;
 2. the run has no such receive;
-3. the payload does not fit the receive's schema;
+3. the payload does not pass the receive's schema;
 4. it is a duplicate: an arrival with its id was taken before;
 5. the receive takes one message, and has taken it;
 6. the receive is at its cap;
@@ -158,8 +158,8 @@ A law is a sentence that must be true of every run. The machine is not built yet
 | L2 | **Replay equals live.** Applying a run's occurrences from the start gives its state, and so does a snapshot with the occurrences that came after it | a suite of properties, and a stop at every step of each runner that keeps state |
 | L3 | **Forward only.** The log of tokens only grows. A firing's phase never moves back: from pending, through running or not, to one settled phase | a suite of properties |
 | L4 | **A duplicate changes nothing.** An arrival whose id was already taken leaves every firing and token as it was, and asks for no command. A duplicate message adds its verdict to the record, and nothing else | a suite of properties |
-| L5 | **At most once.** A node fires at most once for each tag. A port that emits once takes one emission of a firing, a closed firing takes none, and a port at its cap takes none and stops its emitter. An emission is given the first refusal that applies, in this order: the run has ended or was asked to stop; its firing is closed; the run has no such firing or port; its payload does not fit; it is a duplicate; its port has emitted its once; its port is at its cap. Only the last asks for a command | a suite of properties |
-| L6 | **Fit.** Every token's payload fits the schema that the checked graph gives its port | one check when running, and a suite of properties |
+| L5 | **At most once.** A node fires at most once for each tag. A port that emits once takes one emission of a firing, a closed firing takes none, and a port at its cap takes none and stops its emitter. An emission is given the first refusal that applies, in this order: the run has ended or was asked to stop; its firing is closed; the run has no such firing or port; its payload does not pass its port's schema; it is a duplicate; its port has emitted its once; its port is at its cap. Only the last asks for a command | a suite of properties |
+| L6 | **A payload passes its schema.** Every token's payload passes the schema that the checked graph gives its port | one check when running, and a suite of properties |
 | L7 | **Independence.** Two independent occurrences (§2.4) give the same run in either order: the same firings and tokens, with the same phases and payloads, the same verdicts and receipts, and the same commands, whose order may differ | a suite of properties |
 | L8 | **A join is local and total.** Its answer depends only on one state for each in-edge, and every combination of states has an answer | the types, and a test of every combination up to four in-edges |
 | L9 | **No silent stall.** A run that is not final has something open that its state names: a job, a timer, a process, a called run, an approval or a held step. These six kinds are all there are. A run that is quiet while a firing is not settled has stalled, in whichever region, and ends as a failure that says so | a suite of properties over generated graphs |
@@ -171,7 +171,7 @@ A law is a sentence that must be true of every run. The machine is not built yet
 | L15 | **Round trip.** A document that is written and read back is itself. The canonical form of a canonical form is itself. Converting a converted document changes nothing | a suite of properties |
 | L16 | **References.** A reference is legal exactly when it names an ancestor of the node that holds it, and a graph has no cycle | a suite of properties |
 | L17 | **No secret value.** No state, command or record holds a secret's value: the machine holds names alone | the types, and a suite of properties |
-| L18 | **Fit follows direction.** Where the check says that one type fits another, every value of the first passes the second's check when running | a suite of properties over generated pairs of schemas |
+| L18 | **Fit follows direction.** Where the check says that one type fits another, every value of the first is a value of the second. What a schema says beyond its type is no part of fit, and is held where a value enters | a suite of properties over generated pairs of schemas |
 
 ## 5. Words
 
@@ -233,7 +233,7 @@ Other words used here:
 | **verdict** | what a run decided about a message that arrived |
 | **receipt** | what became of a message that a message edge was to send |
 | **schema** | what a payload must be like |
-| **type**, **fit** | what a value may be, and that one type may stand where another is expected |
+| **type**, **fit** | what a value may be, and that one type may stand where another is expected. The [types](types.md) page states both |
 | **canonical form** | the one written form of a document: two documents that say the same have the same one |
 | **error code** | the fixed name of a kind of failure |
 
