@@ -11,6 +11,7 @@ Owns, each word with the page that defines it:
 | Word | Defined on |
 |---|---|
 | **revision** | [manifest](manifest.md) |
+| **retired**, **prune**, **evidence** | [deployments](deployments.md) |
 
 Owns, defined here:
 
@@ -20,7 +21,7 @@ Owns, defined here:
 | **live** | of a revision: the one that a new run of its workflow starts from |
 | **deployment** | the one act that makes revisions live, for every workflow of a space that it covers |
 | **plan** | what a deployment would change, shown before it is made |
-| **change** | one difference that a plan shows: a workflow added, removed, or a node that differs |
+| **change** | one difference that a plan shows: a workflow added, retired or changed, with what differs in it |
 | **refusal** | a deployment that is not made, with why |
 
 **Reads from below:** checked graphs, manifests and digests from graphs; spaces and permissions from access.
@@ -35,7 +36,7 @@ Never says, with what it says instead:
 
 ## Laws
 
-releases keeps no law of the [foundations](foundations.md) or the [types](types.md) page yet. Its own laws arrive with its contract page.
+releases keeps D1 to D6 of the [deployments](deployments.md) page: a deployment is made whole or not at all, a workflow has one live revision at most, a digest names one revision, a plan is what is made, twice is once, and what is live fits together.
 
 ## Why
 
