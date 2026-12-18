@@ -30,7 +30,7 @@ from producer.release import (
     licence_files,
     python_spelling,
 )
-from producer.sums import files, unsummed
+from producer.sums import dev_tag, files, unsummed
 from producer.wheels import Build, pypi_accepts, record_line, wheel, wheel_problems
 
 Cases = list[tuple[str, bool]]
@@ -322,10 +322,23 @@ def sums_cases(release: Release) -> Cases:
         )
     results.append(
         (
-            "a run makes an archive, a wheel and a bill of materials for each platform",
-            len(files(release)) == 3 * len(release.platforms),
+            "a run makes an archive, a wheel and a bill for each platform, and the image",
+            len(files(release)) == 3 * len(release.platforms) + 2,
         )
     )
+    commit = "0123456789abcdef0123456789abcdef01234567"
+    results.append(
+        (
+            "a development build's tag is `dev-` and its full commit, never a release's `v*`",
+            dev_tag(commit) == f"dev-{commit}" and not dev_tag(commit).startswith("v"),
+        )
+    )
+    try:
+        dev_tag(commit[:12])
+        short = False
+    except SystemExit:
+        short = True
+    results.append(("a development build is never named by a short commit", short))
     return results
 
 

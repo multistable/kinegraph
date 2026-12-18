@@ -305,6 +305,111 @@ fn the_release_takes_the_checks_pins() {
     );
 }
 
+/// A development build is made for a push to `main` of this repository alone, and its identity reaches no registry's environment.
+///
+/// Scenario: `release.yml` is read: its trigger and its job `dev`, up to its steps.
+///
+/// Expected behavior:
+/// - it runs for a push to `main`;
+/// - the job `dev` runs only for a push to `main` of `multistable/kinegraph`, never for a pull request, a fork or another branch;
+/// - it names no environment, so a registry that trusts the workflow in the environment `release` refuses its identity.
+#[test]
+fn a_development_build_runs_for_a_push_to_main_alone() {
+    let release = held("workflows/release.yml");
+    assert!(release.contains("\n  push:\n    branches: [main]\n"));
+
+    let (_, dev) = release.split_once("\n  dev:\n").unwrap();
+    let (head, _) = dev.split_once("\n    steps:\n").unwrap();
+    let condition = head
+        .lines()
+        .find(|line| line.starts_with("    if: "))
+        .unwrap();
+    assert_eq!(
+        condition,
+        "    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'multistable/kinegraph'"
+    );
+    assert!(!head.contains("environment"), "{head}");
+}
+
+/// Returns each job of `workflow` by its name, with the permissions it holds, each without its comment.
+fn permissions(workflow: &str) -> Vec<(String, Vec<String>)> {
+    let (_, jobs) = workflow.split_once("\njobs:\n").unwrap();
+    let mut held: Vec<(String, Vec<String>)> = Vec::new();
+    let mut within = false;
+    for line in jobs.lines() {
+        let job = line.strip_prefix("  ").and_then(|l| l.strip_suffix(':'));
+        if let Some(name) = job.filter(|name| !name.starts_with([' ', '#'])) {
+            held.push((name.to_owned(), Vec::new()));
+            within = false;
+        } else if line == "    permissions:" {
+            within = true;
+        } else if within && line.starts_with("      ") && !line.starts_with("       ") {
+            let permission = line.trim().split(" #").next().unwrap().to_owned();
+            held.last_mut().unwrap().1.push(permission);
+        } else {
+            within = false;
+        }
+    }
+    held
+}
+
+/// Only the development build may write, and it holds exactly what it needs.
+///
+/// Scenario: `release.yml` is read, and the permissions of each of its jobs listed.
+///
+/// Expected behavior:
+/// - every job but `dev`, each of which a pull request runs, reads the repository and nothing else;
+/// - `dev` writes the repository's releases, its package and its attestations, and signs with the run's identity, and holds nothing more.
+#[test]
+fn only_the_development_build_writes() {
+    let jobs = permissions(&held("workflows/release.yml"));
+    assert!(jobs.len() > 5, "{jobs:?}");
+    for (job, held) in jobs {
+        let wanted: &[&str] = if job == "dev" {
+            &[
+                "contents: write",
+                "packages: write",
+                "id-token: write",
+                "attestations: write",
+            ]
+        } else {
+            &["contents: read"]
+        };
+        assert_eq!(held, wanted, "{job}");
+    }
+}
+
+/// The development build hands on only the files of its own run, each checked first.
+///
+/// Scenario: the steps of the job `dev` in `release.yml` are read in order.
+///
+/// Expected behavior:
+/// - no step of `dev`, nor the job, goes on past a failure;
+/// - a step checks every file against the run's `SHA256SUMS` before every step that sends something out: an attestation, a push of the image, or the pre-release.
+#[test]
+fn the_development_build_checks_each_file_before_anything_leaves() {
+    let release = held("workflows/release.yml");
+    let (_, dev) = release.split_once("\n  dev:\n").unwrap();
+    assert!(!dev.contains("continue-on-error"), "{dev}");
+
+    let steps = steps(&release, "dev");
+    let checked = steps.iter().position(|step| {
+        step.contains("\n          python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*\n")
+    });
+    let Some(checked) = checked else {
+        panic!("no step of `dev` checks the files against `SHA256SUMS`")
+    };
+    let sends = ["uses: actions/attest@", "skopeo ", "gh release "];
+    let leaving: Vec<usize> = (0..steps.len())
+        .filter(|at| sends.iter().any(|send| steps[*at].contains(send)))
+        .collect();
+    assert_ne!(leaving, Vec::<usize>::new());
+    assert!(
+        leaving.iter().all(|at| *at > checked),
+        "{checked} {leaving:?}"
+    );
+}
+
 /// The one step that holds perch's key, as it stands in `semantic.yml`.
 const PERCH_STEP: &str = r#"name: Ask the rules of the change's code
         env:
