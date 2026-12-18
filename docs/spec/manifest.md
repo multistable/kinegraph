@@ -1,0 +1,198 @@
+# The manifest
+
+What a kind states of itself, as a file that the check reads without the kind's code. This page builds on the [foundations](foundations.md), on [types](types.md) and on [the document](document.md), and uses their words. The types page says what a manifest is for, and when a version of a kind keeps its promise (types §2.7). This page says how a manifest is written, what each part of it tells the check, and how a manifest travels from a kind's code to a run.
+
+## 1. The manifest
+
+A kind has one *manifest* for each of its versions. A manifest is a JSON object with these fields:
+
+| Field | What it holds | |
+|---|---|---|
+| `manifest` | the version of this format, which is `1` | required |
+| `kind` | the kind's name, as a document writes it before the `@` (document §2) | required |
+| `version` | the kind's version, as a document writes it after the `@` | required |
+| `shape` | how the kind's work is done: `effect` or `process` | required |
+| `description` | what a node of the kind does, for whoever chooses it | required |
+| `config` | the schema of a node's configuration: what `with` takes (§2) | required |
+| `ports` | the kind's ports, by name (§3) | required |
+| `messages` | the messages that a process takes, by name (§3) | a process alone |
+| `state` | the schema of what a process keeps between its turns (§3) | a process, required |
+| `secrets` | the names of the secrets that the kind's code reads | |
+| `retry`, `timeout_seconds` | what a node of the kind takes where it leaves them out (document §2) | |
+| `examples` | what the kind gives for what it is given (§4) | required |
+
+```json
+{
+  "manifest": 1,
+  "kind": "shop.refund",
+  "version": "1",
+  "shape": "effect",
+  "description": "Refund an order at the shop's payment desk.",
+  "config": {
+    "type": "object",
+    "properties": {
+      "order_id": {"type": "string", "x-takes": "expression"},
+      "cents": {"type": "integer", "minimum": 1, "x-takes": "expression"},
+      "note": {"type": "string", "x-takes": "template"}
+    },
+    "required": ["order_id", "cents"],
+    "additionalProperties": false
+  },
+  "ports": {
+    "main": {
+      "schema": {"type": "object", "properties": {"refund_id": {"type": "string"}}, "required": ["refund_id"]}
+    }
+  },
+  "secrets": ["SHOP_KEY"],
+  "retry": {"attempts": 3},
+  "examples": [
+    {"with": {"order_id": "o1", "cents": 500}, "port": "main", "output": {"refund_id": "r1"}}
+  ]
+}
+```
+
+**A kind has one of two shapes.** An *effect* does its work in attempts and settles once. A *process* stays open: it waits for what happens to it and takes each thing in one turn (foundations §2.1). The machine knows a node by its shape and never by its kind's name, so a new kind asks nothing of the engine.
+
+**A kind that is not kinegraph's own has a namespace** (document §2). kinegraph's own kinds have manifests too, which the check carries with it. Some of them have shapes of their own, such as a choice and a map.
+
+**Every field is one that something reads,** as in a document: the check refuses a field that this page does not name.
+
+## 2. The configuration
+
+`config` is the schema of an exact object, so a node that writes a field which its kind does not take is refused. Each of its positions says, with the keyword `x-takes`, what form of value a node may write there:
+
+| `x-takes` | A node may write |
+|---|---|
+| left out | a literal. The value is the same in every run, and the check can read it |
+| `expression` | a literal or an expression (document §4) |
+| `template` | a literal, a template or an expression. The position is text |
+
+The keyword covers its position and every position inside it. The schema at a position that takes an expression says what the value must be once the node's reads are resolved. The check proves that each read fits it (types §2.3), and the engine validates the whole configuration against `config` before any work is asked for (types §2.5).
+
+## 3. Ports, messages and state
+
+`ports` gives each port a name, written as a node's id is, and an object with two fields:
+
+| Field | What it holds | |
+|---|---|---|
+| `schema` | the schema of what the port emits | required |
+| `cap` | the most emissions that one firing makes on the port. Left out, the port emits once | |
+
+**An effect states one port, `main`.** Its shape gives it a second, `error`, which has the type of an error (document §4). **A process states each port that it emits or closes on.** Its shape gives it one more, `failed`, on which it closes where its work fails (foundations §2.3), also with the type of an error. A manifest states no port named `error` or `failed`.
+
+**A position that the node states.** A manifest may leave a position of a port's schema to each node, with the keyword `x-stated-by` and the name of a field of `config`:
+
+```json
+{"schema": {"type": "object", "properties": {"data": {"x-stated-by": "data_schema"}}, "required": ["data"]}}
+```
+
+That field holds a schema and takes no expression. On each node it states the type of the position, and the engine validates what the port emits against it (types §2.2). Where the node leaves the field out, the position is `unknown`.
+
+**A process says two things more.** `messages` gives a name and a schema to each message of its own that it takes. `state` is the schema of what the engine keeps for it between its turns. The engine validates each as it enters (types §2.5):
+
+```json
+{
+  "manifest": 1,
+  "kind": "shop.pick",
+  "version": "1",
+  "shape": "process",
+  "description": "Wait for a packer to pick an order, for three days at most.",
+  "config": {
+    "type": "object",
+    "properties": {"order_id": {"type": "string", "x-takes": "expression"}},
+    "required": ["order_id"],
+    "additionalProperties": false
+  },
+  "ports": {
+    "picked": {"schema": {"type": "object", "properties": {"by": {"type": "string"}}, "required": ["by"]}},
+    "expired": {"schema": {"type": "object"}}
+  },
+  "messages": {
+    "pick": {"type": "object", "properties": {"by": {"type": "string"}}, "required": ["by"], "additionalProperties": false}
+  },
+  "state": {"type": "object", "properties": {"order_id": {"type": "string"}}, "required": ["order_id"]},
+  "examples": [
+    {"with": {"order_id": "o1"}, "port": "picked", "output": {"by": "ana"}}
+  ]
+}
+```
+
+## 4. Examples
+
+A manifest holds at least one *example*: an object with a configuration under `with`, the name of a port under `port`, and what that port gave under `output`. The configuration is one whose reads are resolved, so it holds no expression.
+
+The check validates each example against the manifest that holds it: `with` against `config`, and `output` against the schema of the port. An example is how a reader learns what the kind gives before running it, and a rehearsal, which does none of the kind's work, answers for the kind from one.
+
+## 5. From the code to a run
+
+**A manifest is worked out, never written by hand.** The library that a kind's code is written with makes it from the code: the types of what the code takes and gives become the schemas.
+
+**A project keeps its manifests in one file, the *lock file*,** `kinds.lock.json`, in its repository beside its documents. It is a JSON object with two fields: `lock`, the version of the file's format, which is `1`, and `kinds`, a list that holds one manifest for each kind and version, sorted by kind and then by version, each as text. The check reads a document beside its project's lock file, so it needs neither the code nor a server.
+
+**A manifest's *digest* is the SHA-256 of its canonical form** (document §1). Like a document's, the form is of the manifest as it was worked out: no schema in it is rewritten.
+
+**A deployment carries the manifests that its documents name.** A revision of a workflow is its document together with those manifests, each by its digest. A run keeps its revision, and so the manifests that it started with. A change to a manifest alone makes a new revision of each workflow that names the kind.
+
+So a manifest has one home, the repository, and a change to it is seen where a change to the code is seen. No server keeps a list of kinds.
+
+## 6. What a version keeps
+
+A version is a promise, and the types page says when its types keep it: what the kind takes may only grow, what it gives still fits what it promised, and a process still reads what it saved (types §2.7). A version also keeps three things that are not types:
+
+- its shape;
+- its ports: none is added and none is taken away;
+- each port's cap.
+
+A process may take a new message under the same version, since that is growth in what it takes. Any other change to these owes a new version.
+
+## 7. What the check refuses
+
+The check refuses a manifest in which:
+
+1. an object holds a field that it does not take, or `manifest` is not `1`;
+2. `kind` or `version` is not written as a document writes one, or a kind that is not kinegraph's own has no namespace;
+3. `config` is not the schema of an exact object;
+4. `x-takes` holds another value, or says `template` at a position that is not text;
+5. `x-stated-by` names a field that `config` does not declare, or one that takes an expression;
+6. an effect states a port other than `main`, a process states none, or a port is named `error` or `failed`;
+7. an effect holds `messages` or `state`, or a process holds no `state`;
+8. there is no example, or an example names a port that the kind does not have, or does not pass the schema that it is held to.
+
+It refuses a lock file that holds two manifests of one kind and version. A document that names a kind which the lock file does not hold is refused as the document page says (document §2).
+
+## 8. Words
+
+These add to the words of the three pages that this one builds on.
+
+| Word | Meaning |
+|---|---|
+| **shape** | how a kind's work is done, which is all that the machine knows of a kind |
+| **effect** | a kind whose work is done in attempts and settles once |
+| **example** | a configuration, a port and what the port gave, held in a manifest |
+| **lock file** | the file in which a project keeps the manifests of its kinds |
+
+Never said, with what is said instead:
+
+| Not said | Said |
+|---|---|
+| registry | the lock file. No server keeps a list of kinds |
+| contract, of a kind | manifest |
+| step type | kind |
+
+## Why
+
+**Why a kind states itself in a file.** The check, a rehearsal and a screen each need to know what a node takes and gives, and none of them should have to start the kind's code to learn it. A file can be read offline, in any language, and compared with the file before it.
+
+**Why the manifest marks what takes an expression.** A field that is the same in every run is one that the check can read: a schema that states a type, a name that the graph depends on. The mark tells the check which fields those are, and tells an author where a read may stand.
+
+**Why the configuration is exact.** A field that a kind does not take is a mistake in the document, most often a misspelt name. An exact object lets the check say so, where a loose one would carry the field to the code and lose it there.
+
+**Why an effect states `main` alone.** Every effect fails in one way, with an error of one type. A port that each manifest wrote out again could differ from one kind to the next, and every reader of an error would have to ask which kind it came from.
+
+**Why an example is required.** A schema says what a value may be, and an example shows one. An author who has never run the kind reads the example first, and a rehearsal needs an answer to give for the kind's work. The check holds the example to the schemas, so it cannot go stale.
+
+**Why the lock file is in the repository.** A manifest that lived on a server would be a second home for what the code already says, and the two would drift. In the repository, a change to a kind arrives in the same pull request as the change to its code, and is reviewed with it.
+
+**Why the digest is of the manifest as worked out.** Two libraries may write one kind's schemas in two ways. Rewriting each schema into one form before the digest is taken would make the digest depend on the rewriting. The promise of a version is judged by fit, which compares types, so nothing needs two manifests of one kind to be the same bytes.
+
+**Why a version keeps its ports.** A document is written against the ports that it saw. A port that appears later is one on which a process may close with no edge to follow it, and the document's author never chose that.

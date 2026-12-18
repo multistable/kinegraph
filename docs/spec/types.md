@@ -176,6 +176,7 @@ A value *passes* a schema when every keyword of the schema is true of it, the re
 | What the engine itself works out for a port, as a transform's result | the schema of the port | The firing fails |
 | An emission of a firing that stays open | the schema of its port | The emission is refused, in its turn among the refusals of law 5. A closing emission that does not pass becomes a closing on the `failed` port, with the violation as its error |
 | A message | the schema of the receive that it names | It gets the verdict that says so, and nothing else changes |
+| A message of a process's own | the schema that the process's kind declares for it | It is refused, and the process takes no turn for it |
 | The state that a process keeps between its turns | the schema that its kind declares for it | The turn fails as an attempt |
 
 A value that does not pass is described by one *violation*, the same at every point of entry: the point, a pointer to the position in the value, what the schema expected there, and the kind of value that was found. A violation never carries the value itself.
