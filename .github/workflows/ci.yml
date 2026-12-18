@@ -350,7 +350,8 @@ jobs:
           BUILDKIT: ${{ steps.pins.outputs.buildkit }}
         run: |
           .github/thrice.sh docker buildx create --use --bootstrap --driver docker-container --driver-opt "image=$BUILDKIT"
-          echo "FROM $(python3 -I packaging/package.py image-pin base)" > "$RUNNER_TEMP/base"
+          base=$(python3 -I packaging/package.py image-pin base)
+          echo "FROM $base" > "$RUNNER_TEMP/base"
           .github/thrice.sh docker buildx build --platform linux/amd64 --output type=oci,dest=/dev/null --file "$RUNNER_TEMP/base" charts
       - name: Build the image twice, refused unless both builds are the same bytes, each holding the archive's program
         id: image
@@ -451,8 +452,8 @@ jobs:
         run: |
           .github/what-to-read.sh <<'READ'
           pins: Its last lines say what `packaging/package.py` did not find in `packaging/release.toml`.
-          images: A registry answered none of three tries. Nothing in the change is judged yet. Run again.
-          base: A registry answered none of three tries. Nothing in the change is judged yet. Run again.
+          images: A registry answered none of three tries. Nothing in the change is judged yet. Run again. Where it fails again, a pin is wrong: `NODE` and `REGISTRY` stand in `.github/workflows/ci.yml`, and BuildKit and the base in `packaging/release.toml`.
+          base: A registry answered none of three tries, or `packaging/package.py` read no base. Nothing in the change is judged yet. Run again. Where it fails again, a pin is wrong: `NODE` and `REGISTRY` stand in `.github/workflows/ci.yml`, and BuildKit and the base in `packaging/release.toml`.
           image: Its last lines say what differs between the two builds, or what `packaging/package.py` refused.
           start: Nothing in the change is judged yet. Run again; where it fails again, the runner's kind may have changed.
           push: Its last lines say how the registry's index differs from the one that was built.
