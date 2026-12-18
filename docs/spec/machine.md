@@ -61,7 +61,7 @@ A command asks the runner for one thing, and carries a key (§4), so that carryi
 | `ask`, `withdraw` | an approval's request, and its end | the title, the context, and the instant at which the window ends |
 | `finish` | the end of the run | the final status, and the output or the error |
 
-What an attempt at an effect's work is given is the node's configuration with its reads resolved. A read of a secret is not resolved: its position is left empty, and the command names the secret and the position ([worker](worker.md) §2). What a turn is given is the state that the process keeps and one event: its start, with the configuration; a message of its own; or one of its timers.
+What an attempt at an effect's work is given is the node's configuration with its reads resolved. A read of a secret is not resolved: its position is left empty, and the command names the secret and the position ([worker](worker.md) §2). What a turn is given is that configuration too, the same at every turn, with the state that the process keeps and one event: its start, a message of its own, or one of its timers.
 
 **The record is no command.** A runner writes a run's record from the state after each step. What a record holds is not this page's to say.
 
@@ -189,12 +189,13 @@ A run's state is one value. It holds:
 - the log of tokens, each with its id, node, port, tag and payload;
 - every id that was taken, so that a duplicate is known;
 - what is open: each job, timer, called run, approval and held step, by its key;
+- for each open firing whose work a worker does, its configuration as it was resolved when the firing started;
 - for each process, the state that it keeps, and the events that wait for its next turn;
 - for each receive, how many messages it has admitted, and each message's verdict;
 - each receipt of a message edge;
 - the request to stop, where there is one, and the run's status.
 
-A *snapshot* is that value, saved. A snapshot and the occurrences recorded after it give the state that the whole record gives (law 2), which is how a long run goes on from a snapshot where its record is cut (foundations §2.6). The state holds no secret's value (law 17): a configuration that reads a secret is kept and handed over with the secret's name where its value would be, and the worker reads the value where the work is done.
+A *snapshot* is that value, saved. A snapshot and the occurrences recorded after it give the state that the whole record gives (law 2), which is how a long run goes on from a snapshot where its record is cut (foundations §2.6). The machine puts no secret's value in the state (law 17): a configuration that reads a secret is kept and handed over with that position empty and the secret's name beside it, and the worker's library puts the value in where the work is done ([worker](worker.md) §2).
 
 ## 8. Words
 

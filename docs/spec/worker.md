@@ -4,9 +4,9 @@ How the work that the machine asks for reaches the code that does it, and how th
 
 ## 1. A worker and a job
 
-A *worker* is a program that takes jobs and does their work. It carries the code of some kinds. A *job* is a firing's work, or one turn of a process (machine §4). A job is tried in *attempts*, and what a worker is handed is one attempt at a job.
+A worker takes jobs and does their work, and it carries the code of some kinds. A job is a firing's work, or one turn of a process, and it is tried in attempts (foundations §5). What a worker is handed is one attempt at a job.
 
-A worker asks for jobs of the kinds that it carries, each by its name and version, in one space. There is no registration: a worker is known for as long as it asks, and one that stops asking is forgotten. Any worker that carries a kind and version may take any job of it. No worker is refused for the build that it runs, and no worker sends a manifest (manifest §5).
+A worker asks for jobs of the kinds that it carries, each by its name and version, in one space. There is no registration: a worker is known for as long as it asks, and one that stops asking is forgotten. Any worker that carries a kind and version may take any job of it in that space. No worker is refused for the build that it runs, and no worker sends a manifest (manifest §5). A worker may ask for a kind that no live document names: it waits, and is handed nothing.
 
 ## 2. What a worker is handed
 
@@ -21,47 +21,60 @@ A worker asks for jobs of the kinds that it carries, each by its name and versio
 | `deadline` | the instant by which the attempt must be settled |
 | `trace` | the trace under which the runner asked for this attempt, as the W3C's Trace Context writes one, so that the worker's spans join it. It is the runner's own, and no part of the run's state |
 
-**What the work is given.** For an effect, `given` holds `config`: the node's configuration with its reads resolved. For a turn of a process, it holds `state`, which is what the process kept, and null at its first turn; and `event`, an object with exactly one of three keys. `started` holds the node's `config`. `message` holds the message's `name` and `payload`. `timer` holds the timer's `name`, as the turn that set it gave it.
+**What the work is given.** `given` holds `config`: the node's configuration as it was resolved when the firing started (machine §5.2), the same at every attempt and at every turn. For a turn of a process it holds two things more: `state`, which is what the process kept, and null at its first turn; and `event`, an object with exactly one of three keys. `started` holds an empty object. `message` holds the message's `name` and `payload`. `timer` holds the timer's `name`, as the turn that set it gave it.
 
-**A secret travels as a name and a position.** `secrets` is a list with one object for each read of a secret in the configuration: `name`, the secret's name, and `at`, the JSON Pointer (RFC 6901) into `config` of the position that the read fills. In `config` that position holds null. The worker's library looks each name up where the worker runs, in its environment or in a file, and puts the value at its position before it calls the kind's code. So no value of a secret passes through the engine (L17), and nothing inside `config` says "this is a secret": data that came from outside the run cannot ask for one.
+**A secret travels as a name and a position.** `secrets` is a list with one object for each read of a secret in the configuration: `name`, the secret's name, and `at`, the JSON Pointer (RFC 6901) into `config` of the position that the read fills. In `config` that position holds null. The worker's library looks each name up where the worker runs, in its environment or in a file, and puts the value at its position before it calls the kind's code, at every attempt and at every turn. So the machine never has a secret's value (L17), and nothing inside `config` says "this is a secret": data that came from outside the run cannot ask for one.
 
-The machine validates a configuration with each such position counted as text (document §4). The library validates it again once the values are in. A value that does not pass, and a name that the worker cannot find, fail the attempt, with an error that allows no other.
+The machine validates a configuration with each such position counted as text (document §4). The library validates it again once the values are in. A configuration that then does not pass, and a name that the worker cannot find, fail the attempt (§4).
 
-**What a worker gives back holds no secret.** Before a result or a failure leaves the worker, the library *withholds*: in every text of it, each value of four characters or more of a secret that the job read is replaced by the text `[withheld]`.
+**What a worker gives back is withheld.** Before a result or a failure leaves the worker, the library *withholds*: in every text of it, the keys of its objects among them, each value of a secret that the attempt was given is replaced by the text `[withheld]`. So a process cannot keep a secret in its `state`, and has no need to, since each turn is given it again.
+
+Withholding finds a value as it was given, of four characters or more. It does not find one that the code changed, by encoding it or by cutting it, nor a shorter one. So a kind's code puts no secret in what it gives back. That rule is the code's to keep and a reader's to check, and withholding is the net under it.
 
 ## 3. The three calls
 
-A worker makes three calls. Each carries the protocol's version, which is `1`, and the engine refuses a version that it does not speak, with the versions that it does.
+A worker makes three calls. Each names the space, and carries the protocol's version, which is `1`. The engine refuses a version that it does not speak, with the versions that it does.
 
 | Call | What the worker says | What the engine answers |
 |---|---|---|
 | `take` | the kinds and versions that it carries, how many jobs it will take, and how long it will wait for one; and its name and its build, which the engine shows beside what the worker took and reads for nothing else | the jobs, which may be none |
-| `beat` | an attempt, by its `key` and `attempt` | `go_on`, or `stop` where the attempt was cancelled or is settled |
-| `settle` | an attempt, and either a `result` or a `failure` | `accepted`; `already_settled`; or, of a result alone, `violated`, with the violation |
+| `beat` | an attempt, by its `key` and `attempt` | `go_on`, or `stop` where the attempt has ended |
+| `settle` | an attempt, and either a `result` or a `failure` | `accepted`; `ended`; or, of a result alone, `violated`, with the violation |
 
-**A result** of an effect is its `payload`, which is what the node emits on `main`. A result of a turn holds `state`, the state to keep; `emissions`, a list of objects with a `port` and a `payload`, in the order in which the turn made them; and `timers`, with `set`, a list of objects with a `name` and either `until`, an instant, or `duration_seconds`, and `cancel`, a list of names.
+A `beat` or a `settle` that names an attempt that the engine never handed out is refused, as a request that it cannot read is.
+
+**A result** of an effect is its `payload`, which is what the node emits on `main`. A result of a turn holds `state`, the state to keep; `emissions`, a list of objects with a `port` and a `payload`, in the order in which the turn made them; and `timers`, with `set`, a list of objects with a `name` and either `until`, an instant, or `duration_seconds`, counted from `now` of the step that takes the result (machine §1), and `cancel`, a list of names.
 
 **A failure** holds an error's `type`, `message` and `details` (document §4); `retryable`, which is false where another attempt could not help; and `retry_after_seconds`, where what failed said how long to wait.
 
-Each answer to a `settle` says what became of it. `accepted` means that the attempt is settled as the worker said. `already_settled` means that the attempt was settled before, and the first settlement stands. `violated` means that the result did not pass a schema: an effect's payload against its port's, a turn's state against the manifest's `state`, or an emission against its port's. The attempt is then a failed one, with the violation as its error (machine §5.3), and the answer tells the worker why.
+Each answer to a `settle` says what became of it. `accepted` means that the attempt is settled as the worker said. `ended` means that the attempt had ended before the settlement arrived (§4), and the settlement changes nothing. `violated` means that the result did not pass a schema: an effect's payload against its port's, a turn's state against the manifest's `state`, or an emission against its port's. The attempt is then a failed one, with the violation as its error (machine §5.3), and the answer tells the worker why.
 
 ## 4. What each side may rely on
 
-**An attempt may reach a worker more than once, and a job is tried in more than one attempt.** An answer can be lost, and so can a worker or a runner. So a kind's code makes what it does safe to repeat, by the job's `key`, which every attempt carries. `"attempts": 1` on a node means that the machine asks for no second attempt. It does not mean that the work is done at most once.
+**An attempt is handed out at most once, and a job may be tried in more than one attempt.** An attempt is *handed out* at the instant at which the engine records that it answers a `take` with it, and the record is made before the answer leaves. Where the answer is lost on its way, no worker has the attempt, and it ends as lost (below). So the work of an attempt is started at most once, and the work of a job may be started once for each attempt, and left half done by any of them. A kind's code makes what it does safe to repeat by the job's `key`, which every attempt carries. `"attempts": 1` on a node means that the machine asks for one attempt, so the work is started at most once, unless a person runs a held step again (machine §5.3).
 
-**The first settlement of an attempt counts.** Where two workers hold one attempt, each may settle it, and the second is answered `already_settled`.
+**An attempt ends once.** It ends when a worker settles it, when the engine settles it as failed by one of the three rules below, or when it is cancelled. The first of these counts. A `settle` for an attempt that has ended is answered `ended`, and a `beat` for one is answered `stop`.
 
 **A job is not handed out early.** Where the machine named an instant before which an attempt must not start (machine §5.3), no worker is handed it before then.
 
-**A worker holds an attempt while it beats.** A worker says `beat` for an attempt at least every 30 seconds until it settles it. An attempt with no beat for 90 seconds is *lost*: it is settled as failed, and the machine's rule for another attempt decides what follows. A `settle` that arrives after that is answered `already_settled`.
+**A worker holds an attempt while it beats.** A worker says `beat` for an attempt at least every 30 seconds until it settles it. An attempt with no beat for 90 seconds, counted from the instant at which it was handed out and then from each beat, is *lost*: the engine settles it as failed.
 
-**An attempt ends by its deadline.** `deadline` is the instant at which the attempt was handed out and the node's `timeout_seconds` after it (document §2). An attempt that is not settled by then is settled as failed, and the worker is told `stop` at its next `beat`.
+**An attempt ends by its deadline.** `deadline` is the instant at which the attempt was handed out and the node's `timeout_seconds` after it (document §2). The engine settles as failed an attempt that has not ended by then.
 
-**An attempt that no worker takes waits.** It waits for a worker that carries its kind and version for the node's `timeout_seconds`, from the instant at which it may start. Then it is settled as failed.
+**An attempt that no worker takes waits.** It waits for a worker that carries its kind and version for the node's `timeout_seconds`, counted from the instant at which it may start. Then the engine settles it as failed. The wait and the deadline are two limits of that one length: an attempt may wait that long, and then take that long.
 
-**A cancelled attempt is told at its next beat.** The machine's `cancel` reaches the worker as `stop`. A worker that is told `stop` ends the work as soon as it can and settles nothing. What it had already done stays done: the key is what keeps a later attempt from doing it twice.
+**A cancelled attempt is told at its next beat.** The machine's `cancel` ends the attempt, and reaches the worker as `stop`. A worker that is told `stop` ends the work as soon as it can and settles nothing. What it had already done stays done: the key is what keeps a later attempt from doing it twice.
 
-**The protocol makes three errors of its own:** of an attempt that was lost, of one that passed its deadline, and of one that no worker took. Each has a type of its own, and each allows another attempt. A node that must not repeat after one of them names its type among its `non_retryable_error_types` (document §2).
+**Six errors are not the kind's own.** The engine makes four of them and the worker's library two. Each has a type, which a node may name among its `non_retryable_error_types` (document §2), and each says whether another attempt may be made (machine §5.3):
+
+| `type` | Made where | Another attempt |
+|---|---|---|
+| `attempt.lost` | the engine had no beat for 90 seconds | allowed |
+| `attempt.timed_out` | the attempt had not ended by its deadline | allowed |
+| `attempt.no_worker` | no worker took the attempt in time | allowed |
+| `result.violated` | a result did not pass a schema (§3) | allowed |
+| `config.violated` | the library found that the configuration, with its secrets in, does not pass the kind's schema | not allowed |
+| `secret.not_found` | the library found no secret of a name that the configuration reads | not allowed |
 
 ## 5. Over HTTP, and over a runner's own queues
 
@@ -77,8 +90,10 @@ These add to the words of the pages that this one builds on.
 
 | Word | Meaning |
 |---|---|
+| **handed out**, of an attempt | recorded by the engine as the answer to a worker's `take` |
 | **beat** | a worker's word that it still holds an attempt |
 | **lost**, of an attempt | with no beat for 90 seconds |
+| **ended**, of an attempt | settled, by a worker or by the engine, or cancelled |
 | **withheld**, of a secret's value | replaced by the text `[withheld]` in what leaves a worker |
 
 Never said, with what is said instead:
@@ -96,12 +111,14 @@ Never said, with what is said instead:
 
 **Why there is no registration.** A list of workers that the engine keeps is a second statement of what the workers themselves say each time they ask. It would have to be kept true when a worker dies without saying so, which is the usual way.
 
-**Why work may be done twice.** A network cannot say whether a lost answer was lost on the way out or on the way back. An engine that promised to hand each job out once would be promising what it cannot know. It promises the key, and the code makes the work safe to repeat.
+**Why an attempt is handed out at most once.** A network cannot say whether a lost answer was lost on the way out or on the way back, so no engine can promise that work is done exactly once. It can promise that an attempt is never handed out twice, or that one is never lost, and not both. This one promises the first. The machine already tries a job again, by a rule that the node's author wrote (`retry`). A second way of repeating work, beneath that rule, would be one that the author could not turn off.
 
 **Why an attempt is named by the job's key and a number.** Both are the machine's own (machine §4), so the calls need no name that the protocol would have to make and keep.
+
+**Why the configuration comes at every turn.** A process that had to keep its configuration would keep it in its state, and its secrets with it, and the state is the engine's. Given again at each turn, the configuration needs no keeping, and the state holds only what changes.
 
 **Why the engine sets the beat and the limit.** A worker that chose its own limit would have to tell the engine, and the engine would have to keep a limit for each worker. Two numbers that are the same everywhere need no telling.
 
 **Why a result that does not pass is told to the worker.** The attempt has failed either way, and the machine decides what follows. The worker's own log is where the author of the kind looks first, and the violation there says which field was wrong.
 
-**Why a secret travels as a name and a position.** A value that passed through the engine would be in its state, in its records and in whatever reads them. A name can be kept anywhere, and the value is read only where the work is done. The position stands beside the configuration and not inside it because what is inside may have come from anyone: a mark in the data that asked for a secret could be written by whoever sent the data.
+**Why a secret travels as a name and a position.** A value that passed through the engine would be in its state, in its records and in whatever reads them. A name can be kept anywhere, and the value is read only where the work is done. The position stands beside the configuration and not inside it because what is inside may have come from anyone: a mark in the data that asked for a secret could be written by whoever sent the data. The position decides which field a secret fills, and nothing more. Where a kind's code then sends it is the code's, and a document that gives such a kind an address from a run's data sends the secret to that address.
