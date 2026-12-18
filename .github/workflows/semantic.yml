@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: Apache-2.0
+# The semantic tier: perch asks the rules of `.perch/rules/` of the code a pull request
+# changes, and prints what breaks them in the job's log. No rule gates, and `ci-ok` does
+# not read this workflow, so nothing here holds a merge back.
+#
+# A pull request from the repository itself alone: a fork's pull request, and
+# Dependabot's, run no step here. The key is the repository's secret `PERCH_API_KEY`, read
+# by the one step that runs perch and by no other. That step names the endpoint in
+# `PERCH_BASE_URL`, a value and no secret: with it set, perch sends its questions, the
+# changed methods with their callers and callees and each rule's text, to that address
+# alone, and signs in to no cloud of its own.
+#
+# From https://github.com/multistable/munus at
+# 671a23c3ec720c92c389a290ec361e584e57cd76, by The munus Authors: its workflow `semantic`,
+# running perch's own pinned program in place of munus's `cargo xtask semantic`.
+name: semantic
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+# A newer push ends the run of the older one, and with it the questions not yet asked.
+concurrency:
+  group: semantic-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+
+env:
+  NO_COLOR: 1
+
+jobs:
+  semantic:
+    name: semantic
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      # The whole history: perch reads the change against the base commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The versions that the checks run, from `tools/xtask/tools.toml`, and no cache.
+      - name: Read the pins of Node and pnpm
+        id: pins
+        run: |
+          python3 -I - >> "$GITHUB_OUTPUT" <<'PY'
+          import tomllib
+          with open("tools/xtask/tools.toml", "rb") as pins:
+              tools = tomllib.load(pins)["tool"]
+          on_linux = {tool["name"]: tool for tool in tools if tool["machine"] == "linux-x86_64"}
+          print(f"node={on_linux['node']['version']}")
+          print(f"pnpm-url={on_linux['pnpm']['url']}")
+          print(f"pnpm-sha256={on_linux['pnpm']['sha256']}")
+          PY
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ steps.pins.outputs.node }}
+          package-manager-cache: false
+      - name: Install pnpm at its pin, by its digest
+        env:
+          URL: ${{ steps.pins.outputs.pnpm-url }}
+          SHA256: ${{ steps.pins.outputs.pnpm-sha256 }}
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/pnpm.tar.gz" "$URL"
+          echo "$SHA256  $RUNNER_TEMP/pnpm.tar.gz" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/pnpm"
+          tar --extract --gzip --file "$RUNNER_TEMP/pnpm.tar.gz" --directory "$RUNNER_TEMP/pnpm"
+          echo "$RUNNER_TEMP/pnpm" >> "$GITHUB_PATH"
+      # Every package at the version and the hash its lockfile records, and no package's
+      # install script.
+      - name: Install perch from its lockfile
+        run: pnpm --dir .perch install --frozen-lockfile --ignore-scripts
+      # perch from its own file, so that no other perch answers, with a home of its own, so
+      # that no saved login or configuration is read. `--filter type=lint` asks the rules
+      # alone, and none of perch's own questions.
+      - name: Ask the rules of the change's code
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PERCH_API_KEY: ${{ secrets.PERCH_API_KEY }}
+          PERCH_BASE_URL: https://api.typesafe.ai/v1/systemone
+        run: |
+          export HOME="$RUNNER_TEMP/home"
+          mkdir "$HOME"
+          node .perch/node_modules/@lakeday/perch/bin/perch.mjs scan --since "$BASE" --filter type=lint --out "$RUNNER_TEMP/perch"

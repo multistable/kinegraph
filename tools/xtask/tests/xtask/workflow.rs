@@ -260,3 +260,28 @@ fn the_rules_of_main_are_held() {
         assert!(said.out.starts_with(&named), "{rule}: {}", said.out);
     }
 }
+
+/// perch's key reaches the one step that runs perch, and only on a pull request from the repository itself.
+///
+/// Scenario: the workflow `semantic.yml` is read, its job's condition and each of its steps.
+///
+/// Expected behavior:
+/// - the job runs only when the pull request's head is this repository, and not Dependabot's;
+/// - the workflow names a secret once, `PERCH_API_KEY`, in the one step that runs perch.
+#[test]
+fn perch_s_key_reaches_one_step_of_the_repository_s_own_pull_requests() {
+    let workflow = held("workflows/semantic.yml");
+    let guard = "\n    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' }}\n";
+    let (_, job) = workflow.split_once("\n  semantic:\n").unwrap();
+    let (head, _) = job.split_once("\n    steps:\n").unwrap();
+    assert!(format!("\n{head}\n").contains(guard), "{head}");
+
+    assert_eq!(workflow.matches("secrets.").count(), 1);
+    let named: Vec<&str> = steps(&workflow, "semantic")
+        .into_iter()
+        .filter(|step| step.contains("secrets."))
+        .collect();
+    assert_eq!(named.len(), 1);
+    assert!(named[0].contains("PERCH_API_KEY: ${{ secrets.PERCH_API_KEY }}"));
+    assert!(named[0].contains("perch.mjs scan "));
+}
