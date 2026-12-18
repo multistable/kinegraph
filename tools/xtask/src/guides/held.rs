@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! "Held by": each name in backticks that a guide gives after the words, in the same sentence of its paragraph, is something that holds. The words before a name say what it is: after `check` a check of `members.toml`, after `setting` a key of a TOML, JSON or YAML file, and after `in` or `of` a path or such a key. Other names are read by their form: `ast-grep/<rule>` a rule of ours, a tool's rule by its prefix, a path, and else a definition, `fn`, `def` or `function`, of that name. The form is that of <https://github.com/multistable/ordy>'s `claims/held.rs`.
+//! "Held by": each name in backticks that a guide gives after the words, in the same sentence of its paragraph, is something that holds. The words before a name say what it is: after `check` a check of `members.toml`, after `setting` a key of a TOML, JSON or YAML file, and after `in` or `of` a path, such a key or a definition. Other names are read by their form: `ast-grep/<rule>` a rule of ours, a tool's rule by its prefix, a path, and else a definition, `fn`, `def` or `function`, of that name. The form is that of <https://github.com/multistable/ordy>'s `claims/held.rs`.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -26,7 +26,7 @@ enum Said {
     Check,
     /// A setting's key.
     Setting,
-    /// A place where a holder stands, after `in` or `of`: a path, or a table of a setting's file.
+    /// A place where a holder stands, after `in` or `of`: a path, a table of a setting's file, or a definition.
     Place,
     /// Nothing: the name is read by its form.
     Form,
@@ -56,9 +56,9 @@ impl Holders {
         let formed = name.contains('/');
         match (said, name.strip_prefix("ast-grep/")) {
             (Said::Check, _) if !formed => self.checks.contains(name),
-            (Said::Setting, _) if !formed => bounded(&self.settings, name),
+            (Said::Setting, _) if !formed => keyed(&self.settings, name),
             (Said::Place, _) if !formed => {
-                Path::new(name).exists() || bounded(&self.settings, name)
+                Path::new(name).exists() || keyed(&self.settings, name) || self.defines(name)
             }
             (_, Some(rule)) => std::fs::read_dir("tools/xtask/rules")
                 .into_iter()
@@ -71,11 +71,31 @@ impl Holders {
                 }),
             (_, None) if TOOLS.iter().any(|tool| name.starts_with(tool)) => true,
             (_, None) if formed => Path::new(name).exists(),
-            (_, None) => ["fn", "def", "function"]
-                .iter()
-                .any(|word| bounded(&self.code, &format!("{word} {name}"))),
+            (_, None) => self.defines(name),
         }
     }
+
+    /// Returns whether the code defines `name`.
+    fn defines(&self, name: &str) -> bool {
+        ["fn", "def", "function"]
+            .iter()
+            .any(|word| bounded(&self.code, &format!("{word} {name}")))
+    }
+}
+
+/// Returns whether `text` holds `name` as a key: a table written whole, or a name on boundaries that a `=` or `:` follows, after a closing quote and blanks.
+fn keyed(text: &str, name: &str) -> bool {
+    let word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || matches!(c, '_' | '-'));
+    let table = name.starts_with('[') && text.contains(name);
+    table
+        || text.match_indices(name).any(|(at, _)| {
+            let before = text.get(..at).and_then(|before| before.chars().next_back());
+            let after = text.get(at + name.len()..).unwrap_or_default();
+            let then = after.trim_start_matches(['"', '\'', ' ']);
+            !word(before)
+                && !word(after.chars().next())
+                && (then.starts_with('=') || then.starts_with(':'))
+        })
 }
 
 /// Returns whether `text` holds `name` with no letter, digit or `_` on either side.
