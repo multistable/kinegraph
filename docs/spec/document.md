@@ -46,9 +46,9 @@ A workflow is stated by one file, its *document*. The file is JSON in UTF-8, and
 }
 ```
 
-**Every field is one that something reads.** An object of a document takes the fields that this page names for it, or that its kind's manifest names under `with`, and the check refuses any other. A document has no place for a note that the engine carries and never reads.
+**Every field is one that something reads.** An object of a document takes the fields that this page names for it, or that its kind's manifest names under `with`, and the check refuses any other. A document holds no note that the engine carries and never reads.
 
-**The canonical form.** A document's *canonical form* is the same JSON as RFC 8785 writes it, and its *digest* is the SHA-256 of that form. Two files with one canonical form are one document. The form is of the document as it was written: a field that is left out is not filled in, so a document that writes a default and one that leaves it out are two documents that mean the same. A list keeps its order. The order of `nodes` is part of what a document means, because the commands of one step come in it (foundations §2.4).
+**The canonical form.** RFC 8785 gives every JSON value one written form: its keys in one order, each number and each text written in one way, and no space between. A document's canonical form is the document written so, and its *digest* is the SHA-256 of that form. Two files with one canonical form are one document. The form changes how a document is written and nothing of what it says. A field that is left out is not filled in, so a document that writes a default and one that leaves it out are two documents that mean the same. A schema stays in the draft that it was written to. A list keeps its order. The order of `nodes` is part of what a document means, because the commands of one step come in it (foundations §2.4).
 
 ## 2. Nodes
 
@@ -114,7 +114,7 @@ A value is written in one of four forms. The types page says where each may stan
 
 **A literal** is any JSON value, and gives itself.
 
-**An expression** is an object with the one key `$expr`, whose value is the text in JSONata: `{"$expr": "input.cents / 100"}`. An object with a key `$expr` is never a literal. It may stand where a field takes an expression, as a guard, and in the `output`, and the check refuses it anywhere else. Where a field takes an expression, so does each position inside a literal object or list that is written there:
+**An expression** is an object with the one key `$expr`, whose value is the text in JSONata: `{"$expr": "input.cents / 100"}`. A field of a node's configuration takes an expression where its kind's manifest says so. Three fields take one whatever the kind: a message edge's `payload`, a trigger's `input_mapping`, and the document's `output`. A guard may be one too. The check refuses an expression anywhere else. Where a field takes an expression, so does each position inside a literal object or list that is written there:
 
 ```json
 {"headers": {"x-order": {"$expr": "input.order_id"}, "accept": "application/json"}}
@@ -122,9 +122,11 @@ A value is written in one of four forms. The types page says where each may stan
 
 Such an object or list has the type of one that an expression builds from the same keys or items (types §2.4).
 
+An object with a key `$expr` is never a literal. Data that must carry a key of that name is built by an expression, which may give an object any key.
+
 A text is never read as an expression. In a field that takes one, a literal text that opens with `$.` and is nothing but a path from a source, such as `"$.input.order_id"`, is refused, and the finding gives the expression that was meant.
 
-**A template** is text with *slots*. A slot is a path between `{{` and `}}`, with any spaces around it: `"Order {{ input.order_id }}"`. A template stands in a text field that its kind marks as taking one, and there every `{{` opens a slot. In any other field the same characters are plain text.
+**A template** is text with *slots*. A slot is a path between `{{` and `}}`, with any spaces around it: `"Order {{ input.order_id }}"`. A template stands in a text field that its kind marks as taking one, and there every `{{` opens a slot. In any other field the same characters are plain text. A template has no way to write `{{` as text. A field that takes a template takes an expression too, and a text that must hold those characters is built by one.
 
 **A predicate** is an object with a key `op`, and is written only as a guard. Three operators join other predicates, and the rest test one *subject*, which is a path:
 
@@ -142,29 +144,31 @@ A text is never read as an expression. In a field that takes one, a literal text
 | `is_null`, `is_not_null` | `subject` | the subject is there and is null; it is there and is not null |
 | `is_truthy`, `is_falsy` | `subject` | the subject is there and is none of null, false, zero, empty text, an empty list and an empty object |
 
-Each row says when its first operator is true. A second operator that opens with `not_` is true exactly where the first is false, and so is `is_falsy` where `is_truthy` is false. `is_not_null` is the exception that its row states: it and `is_null` are both false of a subject that is missing. A pattern is a regular expression as Rust's `regex` crate reads one, which has no look-around and no back-reference.
+Each row says when its first operator is true. A second operator that opens with `not_` is true exactly where the first is false, and so is `is_falsy` where `is_truthy` is false. `is_not_null` is the exception that its row states: it and `is_null` are both false of a subject that is missing. Two values are equal as the types page says of values: a boolean equals no number, and text equals no number (types §2.6). A pattern is a regular expression as Rust's `regex` crate reads one, which has no look-around and no back-reference.
 
 **A guard** is written under the field `when`, wherever it stands: on a node, on an edge, on a message edge, and on each case of a choice. It is an expression that gives a boolean, a predicate, or text in CEL, which is written as an expression is, with a second key: `{"$expr": "input.cents > 10000", "lang": "cel"}`. `lang` is `jsonata` where it is left out, and only a guard may say `cel`.
 
-**A path** is written as JSONata writes one, in every form: keys joined by dots, and an index into a list between brackets, as in `steps.fetch.output.items[0].id`. A key that is not a plain name stands between backticks, and a node's id with a hyphen in it is such a key: `` steps.`write-records`.output.deal ``. `$` names the whole of what a path reads from, so `$.input.cents` and `input.cents` are one path. A path starts at one of these *sources*:
+**A path** is written as JSONata writes one, in every form: keys joined by dots, and an index into a list between brackets, as in `steps.fetch.output.items[0].id`. A key that is not a plain name stands between backticks, and a node's id with a hyphen in it is such a key: `` steps.`write-records`.output.deal ``. At the start of a path, `$` names the whole of what the path reads from, so `$.input.cents` and `input.cents` are one path. A path starts at one of these *sources*:
 
 | Source | What it reads |
 |---|---|
 | `input` | the run's input |
 | `steps.<id>.output` | what the node with that id emitted, on the port by which the reader is reached (types §2.2) |
 | `steps.<id>.successful`, `.skipped`, `.upstream_failed` | how that node's firing settled, each as a boolean |
-| `steps.<id>.error` | the error of a firing that failed: its `type`, its `message`, and `details`, which is `unknown` |
+| `steps.<id>.error` | the error of a firing that failed: its `type`, its `message`, and `details`, which is `unknown`. It is null of any other firing |
 | `now` | the time of the step in which the read is made, as an instant |
 | `run` | the run: its `id`, the `revision` that it runs, the instant at which it `started_at`, and its `depth`, which counts the calls above it |
 | `space` | the name of the run's space |
 | `secrets.<name>` | a secret, by name. The machine carries the name alone |
 | `event` | a trigger's event. Only a trigger's `input_mapping` reads it (§5) |
 
+A firing that failed is the one with an error. A firing that was cancelled has none, and `successful`, `skipped` and `upstream_failed` are each false of it.
+
 Inside a map's region, the item is what the map emitted on its port. What a collect gathered is what the collect emitted, and so is the event of a trigger: each is a read of `steps.<id>.output`.
 
 ## 5. Triggers and the input
 
-A run starts when an *event* is delivered to one of its workflow's triggers, and it starts from that trigger alone. A document has at least one trigger. What delivers an event is the trigger's kind to say: a start by the workflow's name, a call from another workflow, a request at a door. Where more than one trigger of a workflow takes a start by name, the start says which it means, by the trigger's id.
+A run starts when an *event* is delivered to one of its workflow's triggers, and it starts from that trigger alone. The workflow's other triggers settle as skipped as the run starts, so the edges that leave them are not taken (foundations §2.2). A document has at least one trigger. What delivers an event is the trigger's kind to say: a start by the workflow's name, a call from another workflow, a request at a door. Where more than one trigger of a workflow takes a start by name, the start says which it means, by the trigger's id.
 
 Every trigger's kind takes two fields under `with`:
 
@@ -195,10 +199,10 @@ Before any type is looked at, the check refuses a document in which:
 6. there is no trigger;
 7. an edge leaves the `error` port of a node that does not say `on_error: continue` (foundations §2.3);
 8. a message edge's `to` is not a call node;
-9. `retry` or `timeout_seconds` stands on a node whose kind's work is not done in attempts;
+9. `retry` or `timeout_seconds` stands on a node whose kind's work is not done in attempts, or `join`, `when` or `on_error` stands on a receive, which has no firing (foundations §2.5);
 10. an expression stands where none may, a slot holds what is not a path, a literal text is a path that opens with `$.` where an expression may stand, or the text of an expression, of a guard in CEL or of a pattern does not parse.
 
-The foundations add what the check refuses of regions and of joins (§2.1, §2.2), and the types page what it refuses of reads and of fit. The check reports every finding, each with its place in the file (types §3).
+The foundations add what the check refuses of regions and of joins (§2.1, §2.2), and the types page what it refuses of reads and of fit. The check reports every finding, each with its file, line and column (types §3).
 
 Two laws of the foundations are this page's to explain: a document that is written and read back is itself (L15), and a reference is legal exactly when it names an ancestor (L16).
 
@@ -208,15 +212,14 @@ These add to the words of the foundations and of the types page.
 
 | Word | Meaning |
 |---|---|
-| **canonical form** | a document as RFC 8785 writes it |
-| **digest** | the SHA-256 of a canonical form |
+| **digest** | the SHA-256 of a document's canonical form |
 | **configuration** | what a node gives its kind, under `with` |
 | **namespace** | the part of a kind's name before its first dot, which says whose kind it is |
-| **event** | what is delivered to a trigger, and starts a run |
+| **event**, of a trigger | what is delivered to the trigger, and starts a run |
 | **input** | what a run is given at its start |
-| **output** | what a run that completed returns |
+| **output** | what a run that completed returns, as the document's `output` states it. In a path, `steps.<id>.output` is what that node emitted |
 | **source** | where a path starts: the input, a node, the time, the run, its space, a secret, an event |
-| **slot** | the place in a template where the value at a path is printed |
+| **slot** | a path between `{{` and `}}` in a template. The value at the path is printed there |
 | **subject** | the path that a predicate tests |
 
 Never said, with what is said instead:
@@ -243,7 +246,7 @@ Never said, with what is said instead:
 
 **Why a guard is always `when`.** A guard means the same wherever it stands, so it is written the same.
 
-**Why the canonical form is of the document as written.** Filling in what is left out would need each kind's manifest, and then one file would have a different digest beside each version of a kind. As written, a document's digest depends on the document alone.
+**Why the canonical form is of the document as written.** Filling in what is left out would need each kind's manifest, and then one file would have a different digest beside each version of a kind. Rewriting a schema into another draft would tie the digest to how the check reads schemas. As written, a document's digest depends on the document alone.
 
 **Why there is no field that nothing reads.** A field that the engine carries and never reads is a promise with no one to keep it: its meaning is whatever each reader takes it to be. A fact about a workflow that the engine does not need belongs where it is used.
 

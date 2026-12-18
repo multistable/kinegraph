@@ -47,7 +47,7 @@ An object that takes no other key is *exact*, and one that takes any is *loose*.
 
 A position is an object or a list only where `type` says so. `properties` and `items` say nothing of a value of another type, so without `type` beside them the position is `unknown`.
 
-A schema names its draft, and one that names none is read as the 2020-12 draft of JSON Schema, which is also a schema's canonical form. The check reads Draft 7 too. Within the language the two drafts differ in one thing: Draft 7 ignores every keyword beside a `$ref`. The check follows it, and the canonical form of a Draft 7 schema leaves those keywords out.
+A schema names its draft, and one that names none is read as the 2020-12 draft of JSON Schema. The check reads Draft 7 too. Within the language the two drafts differ in one thing: Draft 7 ignores every keyword beside a `$ref`. The check follows it, and reads a Draft 7 schema as the 2020-12 schema that leaves those keywords out.
 
 A schema may say more than a type:
 
@@ -232,7 +232,7 @@ The foundations state the laws of a run. Two of them are this page's to explain:
 | T1 | **Checked or nothing.** Every checked graph was made by the check. The machine, the stores and a deployment have no way to take a graph that it did not make | the types |
 | T2 | **Nothing is `unknown` in silence.** In a checked graph every read names only what a schema declares. A value of type `unknown` reaches only a destination that takes any value, or a guard, whose result is validated when it runs | a suite of properties over generated documents |
 | T3 | **One violation, one consequence.** A value that does not pass a schema gives the same violation at every point of entry, and each point does the one thing that §2.5 says | the types, and a test for each point |
-| T4 | **A schema means the same in its canonical form.** A schema written to Draft 7 and its canonical form give the same types, and the same values pass both | a suite of properties |
+| T4 | **A schema means the same in either draft.** A schema written to Draft 7, and the 2020-12 schema that the check reads it as, give the same types, and the same values pass both | a suite of properties |
 | T5 | **Values are equal in one way.** Every form of expression gives the same answer on whether two values that are there are equal, and no form changes a value's type to compare it | a suite of properties over generated values |
 
 ## 5. Words

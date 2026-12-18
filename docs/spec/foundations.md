@@ -34,7 +34,7 @@ A token carries its firing's tag, except where a tag is made. Three things make 
 - a node that stays open and fires under the root tag, for each of its emissions, on whichever port, the closing one included;
 - a receive, for each message that it admits.
 
-A port whose tokens make tags opens a *region*: the nodes that those tokens reach, each of which fires at most once for each of them. A map's region ends at its collect, which fires once, under the root tag, when the region's work has settled or the collect stops waiting for it (§2.4). No other region ends: it runs to the end of the graph. Every node that is in no region is in the *root region*, and fires at most once, under the root tag. A map, a collect and a receive are always in the root region.
+A port whose tokens make tags opens a *region*: the nodes that those tokens reach, each of which fires at most once for each of them. A map's region ends at its collect, which fires once, under the root tag, when the region's work has settled or the collect stops waiting for it (§2.4). No other region ends: it runs to the end of the graph. Every node that is in no region is in the *root region*, and fires at most once, under the root tag. A map, a collect and a receive are always in the root region. Every in-edge of a collect leaves one map's port or a node of that map's region. The check refuses a collect that is fed from anywhere else, since it would have no one list of items to gather.
 
 A node that stays open may stand inside a region if none of its ports emits more than once. Its firing keeps the tag that it started under, its closing emission makes no tag, and what follows it stays in the region. So no region opens inside another, and the check refuses what would open one: inside a region, a map, and a node with a port that emits more than once.
 
@@ -64,7 +64,7 @@ A node names one of six joins:
 | `any_failed` | at least one in-edge failed |
 | `all_failed` | every in-edge failed, and there is at least one |
 
-Each waits until every in-edge that it reads has settled, and then answers. A join that is not satisfied settles its node as `upstream_failed` if any in-edge failed, and as `skipped` otherwise (§2.3 lists the phases). A node with no in-edge may name `all_success` or `all_done` alone.
+Each waits until every in-edge that it reads has settled, and then answers. A join that is not satisfied settles its node as `upstream_failed` if any in-edge failed, and as `skipped` otherwise (§2.3 lists the phases). A node with no in-edge may name `all_success` or `all_done` alone. The check refuses `all_success` on a node with more than one in-edge where one of them has a guard, leaves a choice, or leaves a node that also has an edge on its `error` port. Such an edge is not taken in some runs, and the node would be skipped in each of them: its author names the join that is meant.
 
 A *guard* is a condition that is true or false. A node's own guard is read after its join is satisfied, and where it is false the node is skipped. A guard that cannot be evaluated is neither true nor false: it fails what it guards. A node's own guard fails that node, an edge's guard fails the edge's target, and a choice's guard fails the choice. A message's guard guards no node, so there the message is not sent, and its receipt says why (§2.5).
 
@@ -234,7 +234,7 @@ Other words used here:
 | **receipt** | what became of a message that a message edge was to send |
 | **schema** | what a payload must be like |
 | **type**, **fit** | what a value may be, and that one type may stand where another is expected. The [types](types.md) page states both |
-| **canonical form** | the one written form of a document: two documents that say the same have the same one |
+| **canonical form** | the one written form of a JSON value, and so of a document: two files that hold the same value have the same one |
 | **error code** | the fixed name of a kind of failure |
 
 Never said, with what is said instead:
