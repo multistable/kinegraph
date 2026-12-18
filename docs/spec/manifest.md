@@ -20,7 +20,7 @@ A kind has one *manifest* for each of its versions. A manifest is a JSON object 
 | `state` | the schema of what a process keeps between its turns (§3) | a process, required |
 | `retry`, `timeout_seconds` | what a node of the kind takes where it leaves them out (document §2) | |
 | `connection` | whether a node of the kind names a connection: `required` or `optional`. Left out, it names none ([providers](providers.md) §3) | |
-| `examples` | what the kind gives for what it is given (§4) | required of a manifest that is made from a kind's code |
+| `examples` | what the kind gives for what it is given (§4) | required of a manifest that is made from a kind's code, which its library asks for |
 
 ```json
 {
