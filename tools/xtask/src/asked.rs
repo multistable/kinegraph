@@ -22,7 +22,10 @@ cargo xtask folders <most> <folder>...
     exit 0: none; 1: at least one; 2: git cannot list the files of a folder, or the words ask for nothing
 cargo xtask lints <folder>...
     prints each crate among these folders whose manifest does not take the lints of the workspace
-    exit 0: none; 1: at least one; 2: git cannot list the files of a folder";
+    exit 0: none; 1: at least one; 2: git cannot list the files of a folder
+cargo xtask map [<pathspec>...]
+    prints each crate, Python layer, TypeScript folder and import that `crates/map.toml` refuses; git's pathspecs leave out files of the Python and TypeScript folders
+    exit 0: none; 1: at least one; 2: the map, cargo or git cannot be read";
 
 /// What the words ask for.
 pub(crate) enum Asked {
@@ -36,6 +39,8 @@ pub(crate) enum Asked {
     Folders(usize, Vec<String>),
     /// The folders whose crates are held to the workspace's lints.
     Lints(Vec<String>),
+    /// The tree, held to the map, with git's pathspecs that leave files out.
+    Map(Vec<String>),
 }
 
 /// What to do about what a checkout needs beside its files.
@@ -65,6 +70,7 @@ pub(crate) fn read(words: &[String]) -> Result<Asked, String> {
         Some("verify") => {}
         Some("doctor") => return doctor(words).map(Asked::Doctor),
         Some("lints") => return Ok(Asked::Lints(words.map(str::to_owned).collect())),
+        Some("map") => return Ok(Asked::Map(words.map(str::to_owned).collect())),
         Some("folders") => {
             let most = words.next().and_then(|most| most.parse().ok());
             let most = most.ok_or("`folders` takes a number first")?;

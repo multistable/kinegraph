@@ -83,6 +83,12 @@ fix = "Change the code as `tools/xtask/rules/` says, which holds a file of `{cod
 
 # A folder holds 15 files of code, in each member that holds code. Git reads the folders, and
 # ignores what it ignores.
+# The planted faults of other rules stand in folders that name no context.
+[member.crates.check.map]
+run = "xtask map :!*/src/planted/*"
+report = "cases"
+fix = "Import only what `crates/map.toml` puts below, and name each folder for a context of it."
+
 [member.crates.check.folder-size]
 run = "xtask folders 15 crates tools/xtask/src tools/xtask/tests"
 report = "cases"
