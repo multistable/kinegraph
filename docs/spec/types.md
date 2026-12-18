@@ -82,15 +82,15 @@ A document reads from these sources, and each has a type:
 A read names a source and then a path of keys and indexes into it. Five rules give it a type or refuse it.
 
 1. **A reference names an ancestor.** A node reads what a node before it in the graph emitted, never itself and never a node after it. A node inside a region other than the root region is read only from inside that region: it fires once for each tag of the region, so a read of it by a node outside the region, or by the graph's output, names no one firing, and the check refuses it. What a collect gathered is the way out of its map's region.
-2. **A key that need not be there reads as its type or null.** A read of a missing key gives no value, and its destination takes null (§2.6). So a read of a key that its schema does not require has the type "T or null". So has a read of an item of a list, which may be shorter, and so has every read below such a key or item. In an object that an expression builds, such a key need not be there.
+2. **A key that need not be there reads as its type, and may be missing.** A read of a missing key gives no value, and nothing makes a null of it (§2.6). So a read of a key that its schema does not require has the key's type, and the check knows one thing more of it: it *may be missing*. So may a read of an item of a list, which may be shorter, and so may every read below such a key or item. An object that is given such a read at a key need not have the key, whether an expression builds the object or a document writes it. A key that is there and holds null is another matter: its schema says whether it may, as "T or null".
 3. **A read names only what a schema declares.** The check decides each key by what it is read from:
    - an exact object, or a position that takes no object: the key cannot be there, and the read is a mistake. A step by key through a list is such a mistake in a slot and in a predicate. In an expression it maps over the list (§2.4);
-   - an object whose other keys have one type: the read has that type or null;
+   - an object whose other keys have one type: the read has that type, and may be missing;
    - a loose object, or an `unknown` position: the key may be there, and the check cannot tell the read from a mistake.
 
    The document is refused in the first case until the path is mended, and in the third until a type is stated where the value is made. A read may end at a declared position whose type is `unknown`.
-4. **Several ports are taken in turn.** Where the reader can be reached from more than one port of the node that it reads, the check takes each of those ports in turn and checks the reader once for each. Every read of that node is then typed from the one port, and so is each expression that holds such a read, so no read needs a type that covers two ports. A key that one port declares and another cannot take gives null from the other. The read is a mistake only where none of them declares the key. A read into a tagged union takes each member in turn, in the same way.
-5. **A node that need not have fired reads as its type or null.** A node fires when its join is satisfied, and only `all_success` needs every in-edge taken. So a read of an earlier node is *sure* where a path of edges leads from the port to the reader and every node on it after the node that is read joins by `all_success`, the reader among them: the reader then fires only where that port was active. No path through a collect makes a read sure: a collect fires when its region's work has settled or it stops waiting, whatever its in-edges came to (foundations §2.1). Any other read of a node may find nothing, and has the type "T or null". What an edge or a message edge reads, in its guard or its payload, it reads where its port is active: it is sure of that port's node, and of an earlier node by the same rule, with the port's node as the reader. Every read of a node in the graph's output has the type "T or null": the output is read when the run completes, whatever was skipped on the way.
+4. **Several ports are taken in turn.** Where the reader can be reached from more than one port of the node that it reads, the check takes each of those ports in turn and checks the reader once for each. Every read of that node is then typed from the one port, and so is each expression that holds such a read, so no read needs a type that covers two ports. A key that one port declares and another cannot take is missing from the other. The read is a mistake only where none of them declares the key. A read into a tagged union takes each member in turn, in the same way.
+5. **A read of a node that need not have fired may be missing.** A node fires when its join is satisfied, and only `all_success` needs every in-edge taken. So a read of an earlier node is *sure* where a path of edges leads from the port to the reader and every node on it after the node that is read joins by `all_success`, the reader among them: the reader then fires only where that port was active. No path through a collect makes a read sure: a collect fires when its region's work has settled or it stops waiting, whatever its in-edges came to (foundations §2.1). Any other read of a node may be missing. What an edge or a message edge reads, in its guard or its payload, it reads where its port is active: it is sure of that port's node, and of an earlier node by the same rule, with the port's node as the reader. Every read of a node in the graph's output may be missing: the output is read when the run completes, whatever was skipped on the way.
 
 A type is stated where a value is made: in the workflow's input schema, in the schema that a trigger declares for its event, and in a node's configuration, for a port whose kind leaves a position `unknown`. A kind that has such a position in a port says which field of the node's configuration states it. The engine validates the value against the stated schema when the value is made (§2.5).
 
@@ -115,6 +115,10 @@ An object says what its other keys may be, the ones that it does not name: nothi
 - what the first says of its other keys fits what the second says of its own, and fits the type of each key that the second alone names. Where the first says nothing may be there, this is true.
 
 So a loose object never fits an exact one: it may carry a key that the exact one refuses. Where an object is refused for that alone, the finding says so and names `additionalProperties` as the mend.
+
+Whether a read may be missing is no part of its type. It shows in the object that holds the read, where the key need not be there (§2.2), and a node's configuration is such an object. So the first of the four conditions answers for it. A destination that requires the key refuses the read: the finding names the key, and the key or the item that need not be there where the value is made. A destination that does not require the key takes the read where its type fits, and in a run where the read gives no value the key is left out (§2.6). Fit answers for what a schema requires of a key and for no more: a requirement that the language of types cannot say, as that one of two keys be there, is the run's to enforce, when the configuration is validated after its reads are resolved (§2.5).
+
+Three values a document writes whole, with no object around them whose schema could let them go: the graph's `output`, a trigger's `input_mapping` and a message edge's `payload`. Nothing can leave such a value out, so it has to be there. The check refuses one whose tree may be missing, as it refuses a read at a key that its destination requires. In a run where one gives no value all the same, as where its type is `unknown`, it cannot be worked out, and the page that states it says what follows. What those pages say of the value left out, they say of a document that does not write it, and of nothing else.
 
 A refinement is no part of fit. Where a destination has a refinement, the check answers for the type, and the run validates the value against the refinement as it enters (§2.5).
 
@@ -141,25 +145,25 @@ The check works out what an expression gives from its tree:
 | a path that steps through a list by a key | `unknown`. The step maps over the list, and gives one value where the list has one item, a list where it has more, and no value where it has none |
 | a literal | fixed values |
 | a test that two values are equal or differ, or `and` and `or` | a boolean |
-| an ordering | a boolean, or null where an operand may be missing |
-| arithmetic | a number, or null where an operand may be missing |
+| an ordering | a boolean. It may be missing where an operand may be |
+| arithmetic | a number. It may be missing where an operand may be |
 | a joining of text | text, whatever is joined |
 | an object built key by key, with its keys written out | an exact object. Each key has the type of what it is given, and need not be there where that may be missing |
 | a list built item by item | a list. Its items have the type that the written items share, where they share one. An item that is a path or another expression which may give a list is spread into the list, and the items are then `unknown` |
-| a built-in function whose result has one type whatever it is given | that type, or null where an argument may be missing |
+| a built-in function whose result has one type whatever it is given | that type. It may be missing where an argument may be |
 | anything else | `unknown` |
 
-Where a row says "or null", the tree gives no value there, which is null to its destination (§2.6).
+Where a row says that the result may be missing, the tree gives no value there, and §2.6 says what becomes of that where it is fed.
 
 Arithmetic takes numbers, an ordering takes two numbers or two texts, and a built-in function takes what each of its parameters says. The check refuses an operand or an argument of another type, `unknown` included: the author states the type where the value is made. Every other operand is a destination that takes any value, and so are a parameter that takes any value, a slot, and a key or an item of what an expression builds.
 
 An expression can still fail when it runs, as where a function is given text that it cannot read as a number. It then fails the firing that it feeds, as a configuration that does not pass does (§2.5).
 
-Where the answer is `unknown` and something reads into the result, rule 3 of §2.2 applies: the author states the result's type on the node that carries the expression, and the engine validates the result against it.
+Where the answer is `unknown` and something reads into the result, rule 3 of §2.2 applies: the author states the result's type on the node that carries the expression, and the engine validates the result against it. A stated type promises a value: the position that it states is required, so a result that is not there does not pass.
 
-A guard is a destination that takes a boolean. The check refuses a guard whose tree gives another type, "a boolean or null" included. Where the tree gives `unknown`, the guard is its own stated type, since a guard has nowhere else to state one: its result is validated as a boolean when it runs, and a guard that gives anything else fails what it guards, as a guard that cannot be evaluated does.
+A guard is a destination that takes a boolean. The check refuses a guard whose tree gives another type, "a boolean or null" included, and a guard whose tree may be missing. Where the tree gives `unknown`, the guard is its own stated type, since a guard has nowhere else to state one: its result is validated as a boolean when it runs, and a guard that gives anything else, or no value, fails what it guards, as a guard that cannot be evaluated does.
 
-A guard may also be written as text in CEL. The check parses it and takes its reads from the tree, and rules 1, 3 and 4 of §2.2 judge them like any others: a read in CEL names an ancestor and a key that a schema declares. The check does not work out what the text gives, so the guard's result is validated as a boolean when it runs. Nor does it tell a text that tests whether a key is there from one that does not. Where rule 2 or rule 5 says that a read may find nothing, CEL calls the read an error in the run where it does (§2.6): the guard cannot be evaluated, and it fails what it guards. What §2.6 says of values holds in CEL as in the other forms, and T5 covers it.
+A guard may also be written as text in CEL. The check parses it and takes its reads from the tree, and rules 1, 3 and 4 of §2.2 judge them like any others: a read in CEL names an ancestor and a key that a schema declares. The check does not work out what the text gives, so the guard's result is validated as a boolean when it runs. Nor does it tell a text that tests whether a key is there from one that does not. Where rule 2 or rule 5 says that a read may be missing, CEL calls the read an error in the run where it does (§2.6): the guard cannot be evaluated, and it fails what it guards. What §2.6 says of values holds in CEL as in the other forms, and T5 covers it.
 
 A predicate's operands have types too. An ordering takes two numbers or two texts, a test of text takes text, and a test of membership takes a list. A comparison whose operands can never have one type is false in every run, and the check refuses it and says so.
 
@@ -187,7 +191,7 @@ Every schema that a document or a manifest can state belongs to one row of this 
 
 A value is null, a boolean, a number, text, a list or an object. A run carries nothing else: a date and a decimal are not values of their own.
 
-- **Missing is not null.** A key that is not there is *missing*, and a read of it gives no value. A destination that is fed no value takes null: a field, a guard, the whole result of an expression. A slot prints it as empty text, and an object or a list that an expression builds leaves it out.
+- **Missing is not null, and stays missing.** A key that is not there is *missing*, and a read of it gives no value. Nothing makes a null of no value. Where a document or an expression would hold the value, it is left out of what would hold it: a field of a node's configuration, as though the node had not written it, and a key of an object or an item of a list, whether an expression builds it or a document writes it. A slot prints it as empty text. A guard that is given no value fails what it guards (§2.4), and a value that a document writes whole cannot be worked out (§2.3). An operand is not held: the next point says what each form does with a missing one.
 - **Each form says what it does with a missing operand.**
   - A predicate compares it as null, and has tests of its own for whether a key is there and whether it is null.
   - In an expression, a test that two values are equal is false where either is missing, and so is a test that they differ. An ordering and arithmetic give no value, and a joining of text takes it as empty text.
@@ -235,6 +239,7 @@ The foundations state the laws of a run. Two of them are this page's to explain:
 | T3 | **One violation, one consequence.** A value that does not pass a schema gives the same violation at every point of entry, and each point does the one thing that §2.5 says | the types, and a test for each point |
 | T4 | **A schema means the same in either draft.** A schema written to Draft 7, and the 2020-12 schema that the check reads it as, give the same types, and the same values pass both | a suite of properties |
 | T5 | **Values are equal in one way.** Every form of expression gives the same answer on whether two values that are there are equal, and no form changes a value's type to compare it | a suite of properties over generated values |
+| T6 | **Missing stays missing.** A read that gives no value leaves nothing where its value would be held: no null, no key and no item. What would hold it is left out, a slot prints empty text, a guard fails what it guards, and a value that a document writes whole cannot be worked out. What a form does with a missing operand is the form's own rule (§2.6) | a suite of properties over generated documents and inputs |
 
 ## 5. Words
 
@@ -249,6 +254,7 @@ These add to the words of the foundations. The page that owns a word says more a
 | **`unknown`** | the type of a position that its schema says nothing about |
 | **exact**, **loose** | of an object: it takes no key that it does not name, or it takes any |
 | **missing** | of a key: not there, which is not the same as being null |
+| **may be missing** | of a read, or of what an expression gives: there are runs in which it gives no value |
 | **sure** | of a read of an earlier node: the reader fires only where that node's port was active |
 | **refinement** | what a schema says that narrows a type and leaves it that type |
 | **stated type** | a schema that an author gives for a position that would be `unknown` |
@@ -281,9 +287,9 @@ Never said, with what is said instead:
 
 **Why the check may leave a keyword out.** A keyword only narrows, so what the check proves from some keywords stays true when the others are added. That is what lets one position be `unknown` without its port being so, and a refinement stand beside a type without hiding it.
 
-**Why a key that need not be there reads as "T or null".** That is what the run does: a missing key gives no value, and its destination takes null. A check that called the read T would pass a document that fails on the first input without the key. A node that need not have fired is the same case: a join that does not need every in-edge lets its node fire beside a branch that was skipped, and a read of that branch gives no value.
+**Why missing stays missing.** Null is a value, and a schema says where it may stand. An engine that wrote null wherever a read found nothing would put a value where the schema's author allowed none: every field that need not be there would have to take null as well, or every read of one would have to be guarded. And a field that holds null is not a field left out. A kind says what a field left out means, and that is what a node gets which does not write the field, so it is what a node gets whose read found nothing. Where a value must be there, the check says so before a run: it refuses a read that may be missing at a key that its destination requires, and in a guard. A node that need not have fired is the same case: a join that does not need every in-edge lets its node fire beside a branch that was skipped, and a read of that branch gives no value.
 
-**Why a read names only what is declared.** A read of a key that no schema declares cannot be told from a typing mistake, and such a mistake gives null in every run and says nothing. The price is a stated type where a value enters from outside, and where an expression's result cannot be worked out and is read.
+**Why a read names only what is declared.** A read of a key that no schema declares cannot be told from a typing mistake, and such a mistake gives no value in every run and says nothing. The price is a stated type where a value enters from outside, and where an expression's result cannot be worked out and is read.
 
 **Why a loose object never fits an exact one.** The run would refuse the first key that the exact one does not name, as the value enters. The check says so before the run.
 
