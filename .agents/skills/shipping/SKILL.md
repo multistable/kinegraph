@@ -13,9 +13,9 @@ This skill states no rule: each step names the page that holds it. [`CONTRIBUTIN
 2. Commit with the trailers that `CONTRIBUTING.md` names, and read each message back before the push: a tool may add a line that you do not mean.
 3. Push, and open the pull request as a draft against `main`, its description from a file.
 4. Wait for `ci-ok`. A red job says which step failed and what to read; a run with no verdict runs again.
-5. Someone who wrote none of the change reads it, at the depth that `REVIEW.md` names, and leaves its record line as a comment.
+5. Someone who wrote none of the change reads it, at the depth that `REVIEW.md` names, and leaves its record line as a comment once every finding has its verdict: fixed, declined with its reason, or deferred.
 6. Mend each finding that is taken, in a commit of its own, and ask for a `follow-up` of the fixes alone.
-7. Once the newest record names the head, mark the pull request ready, and run `cargo xtask land <n> --check` from a checkout of `main`.
+7. Once the newest record names the head, mark the pull request ready, and run `cargo xtask land <n> --check` from a clean checkout of `main`: the code that runs is the checkout's own.
 8. Whoever `GOVERNANCE.md` says merges runs `cargo xtask land <n>`. It merges by squash at the head it checked, and says the merge's commit and `main`'s newest run.
 
 ## What `land` holds
@@ -26,5 +26,5 @@ Its checks, in their order, stand at the head of `tools/xtask/src/land.rs`; the 
 
 - Never push to `main`, and never rebase or force-push a pushed branch: merge `main` into it. A read names commits.
 - Never merge by hand what `land` refuses: its refusal names the move.
-- Never run `land` from the change's own branch: it refuses, since the `land` that runs must be `main`'s.
+- Never run `land` from the change's own branch: it refuses, since the owners and the head it reads must be `main`'s.
 - Never edit the title while `ci-ok` runs: the edit starts the run again.

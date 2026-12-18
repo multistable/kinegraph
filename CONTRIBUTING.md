@@ -11,7 +11,7 @@ Read [`AGENTS.md`](AGENTS.md) first, and then the `AGENTS.md` nearest the file t
 3. Run `cargo xtask verify`. It runs the checks that CI runs, and prints a line for each fault: where it is, what is wrong and what to do. With `--fast` it runs no test. It needs Rust by rustup, and once in each checkout `cargo xtask doctor --install`. That puts the pinned uv, Node, pnpm, Helm and ast-grep in `target/tools`, changes no other copy that you have, and has git refuse a push that cannot be taken back (see `tools/hooks/pre-push`). To run one of these tools yourself, put `target/tools/bin` first on your `PATH`.
 4. Open a pull request against `main`. A pushed branch is never rebased or force-pushed: merge `main` into it instead.
 5. Someone who did not write the change reads it before it merges. A change from a person outside waits for the maintainer before an agent runs or merges it.
-6. It merges by `cargo xtask land <n>`, from a checkout of `main`, once the newest record of a read names its head. The skill [`shipping`](.agents/skills/shipping/SKILL.md) walks the steps.
+6. It merges by `cargo xtask land <n>`, from a clean checkout of `main`, once the newest record of a read names its head. The skill [`shipping`](.agents/skills/shipping/SKILL.md) walks the steps.
 
 ## Who answers for a contribution
 

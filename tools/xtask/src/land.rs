@@ -3,9 +3,9 @@
 //!
 //! The checks, in order; the first that fails is the refusal:
 //!
-//! 1. the checkout is `main`'s commit, as GitHub has it, so that the `land` that runs is `main`'s and never the change's;
+//! 1. the checkout is `main`'s commit, as GitHub has it, so that the owners it reads are `main`'s: the code that runs is the checkout's own, so run it from a clean checkout of `main`;
 //! 2. the pull request is open, and against `main`;
-//! 3. a code owner opened it, by `.github/CODEOWNERS` as `main` has it;
+//! 3. a code owner opened it, by `.github/CODEOWNERS` at that commit;
 //! 4. it is no draft;
 //! 5. the newest record of a read, in a code owner's comment, names its head, or a commit that gives the head's tree once merged with `main` and nothing else.
 //!
@@ -69,14 +69,17 @@ struct Checked {
 pub(crate) fn run(asked: &Land, out: &mut impl Write, err: &mut impl Write) -> io::Result<u8> {
     let landed = checked(asked.number).and_then(|checked| {
         if asked.check {
-            return Ok(vec![format!("would-merge={}", checked.head)]);
+            return Ok((vec![format!("would-merge={}", checked.head)], Vec::new()));
         }
         merged(asked.number, &checked)
     });
     match landed {
-        Ok(lines) => {
+        Ok((lines, notes)) => {
             for line in lines {
                 writeln!(out, "{line}")?;
+            }
+            for note in notes {
+                writeln!(err, "{note}")?;
             }
             Ok(0)
         }
@@ -109,7 +112,7 @@ fn checked(number: u64) -> Result<Checked, Stop> {
             "Land an open pull request against `main`",
         );
     }
-    let codeowners = std::fs::read_to_string(OWNERS).unwrap_or_default();
+    let codeowners = git(&["show", &format!("HEAD:{OWNERS}")])?;
     let owners = owners(&codeowners);
     let author = text(&pull, "/author/login");
     if !owners.contains(&author) {
@@ -171,7 +174,8 @@ fn newest_read(pull: &Value, owners: &[&str]) -> Option<String> {
 fn trailers(pull: &Value) -> String {
     let mut trailers: Vec<&str> = Vec::new();
     for line in items(pull, "commits").flat_map(|commit| text(commit, "/messageBody").lines()) {
-        if line.to_lowercase().starts_with(TRAILER) && !trailers.contains(&line) {
+        let seen = trailers.iter().any(|kept| kept.eq_ignore_ascii_case(line));
+        if line.to_lowercase().starts_with(TRAILER) && !seen {
             trailers.push(line);
         }
     }
@@ -195,8 +199,8 @@ fn items<'a>(value: &'a Value, key: &str) -> impl Iterator<Item = &'a Value> {
         .flatten()
 }
 
-/// Merges at the checked head, and returns the lines to print: the merge's commit and `main`'s newest run.
-fn merged(number: u64, checked: &Checked) -> Result<Vec<String>, Stop> {
+/// Merges at the checked head, and returns the lines to print, and those for stderr: the merge's commit and `main`'s newest run. Once the merge is done, a lookup that fails is a line on stderr, and the landing holds.
+fn merged(number: u64, checked: &Checked) -> Result<(Vec<String>, Vec<String>), Stop> {
     let number = number.to_string();
     let merge = [
         "pr",
@@ -219,12 +223,25 @@ fn merged(number: u64, checked: &Checked) -> Result<Vec<String>, Stop> {
         "mergeCommit",
         "--jq",
         ".mergeCommit.oid",
-    ])?;
-    let run = gh(&["run", "list", "--branch", "main", "--limit", "1"])?;
-    Ok(vec![
-        format!("merged={commit}"),
-        format!("main's newest run: {run}"),
-    ])
+    ]);
+    let run = gh(&["run", "list", "--branch", "main", "--limit", "1"]);
+    let mut lines = vec![format!(
+        "merged={}",
+        commit.as_deref().unwrap_or(&checked.head)
+    )];
+    let mut notes = Vec::new();
+    for (what, read) in [("its merge commit", &commit), ("main's newest run", &run)] {
+        match read {
+            Ok(said) if what.starts_with("main") => lines.push(format!("{what}: {said}")),
+            Ok(_) => {}
+            Err(failure) => notes.push(format!(
+                "It merged at `{}`; {what} could not be read: {}",
+                checked.head,
+                failure.print(Form::Text)
+            )),
+        }
+    }
+    Ok((lines, notes))
 }
 
 /// Returns whether `head`'s tree is that of `read` merged with `main` and nothing else.
@@ -246,9 +263,7 @@ fn recorded(line: &str) -> Option<String> {
 
 /// Returns the names that `codeowners` gives owners, without their `@`.
 fn owners(codeowners: &str) -> Vec<&str> {
-    let lines = codeowners
-        .lines()
-        .filter(|line| !line.trim_start().starts_with('#'));
+    let lines = codeowners.lines().filter_map(|line| line.split('#').next());
     lines
         .flat_map(str::split_whitespace)
         .filter_map(|word| word.strip_prefix('@'))

@@ -5,12 +5,12 @@ use serde_json::{Value, json};
 
 use crate::tree::{Said, Tree};
 
-/// A `gh` that answers what `land` asks from the files beside it, and keeps each call. A merge exits as `merge.exit` says.
+/// A `gh` that answers what `land` asks from the files beside it, and keeps each call. A merge exits as `merge.exit` says; the lookup of its commit fails where `view.exit` is.
 const GH: &str = r#"#!/bin/sh
 echo "$*" >> gh.log
 case "$1 $2" in
   "api "*) cat main.sha ;;
-  "pr view") if [ "$5" = mergeCommit ]; then echo merged-commit; else cat pr.json; fi ;;
+  "pr view") if [ "$5" = mergeCommit ]; then [ -f view.exit ] && exit 1; echo merged-commit; else cat pr.json; fi ;;
   "pr merge") cat merge.err >&2 2>/dev/null; exit "$(cat merge.exit 2>/dev/null || echo 0)" ;;
   "run list") echo "a-run" ;;
   *) exit 9 ;;
@@ -23,8 +23,14 @@ const TRAILER: &str = "Co-Authored-By: A <a@example.com>";
 /// Returns a repository on `main`, whose `origin` holds it, with `owner` its code owner and the fake `gh`.
 fn repository(name: &str) -> Tree {
     let tree = Tree::new(name, "");
-    tree.write(".github/CODEOWNERS", "# Who owns it.\n* @owner\n");
-    tree.write(".gitignore", "/gh*\n/*.json\n/*.sha\n/merge.*\n/far.git/\n");
+    tree.write(
+        ".github/CODEOWNERS",
+        "# Who owns it.\n* @owner # was @stranger\n",
+    );
+    tree.write(
+        ".gitignore",
+        "/gh*\n/*.json\n/*.sha\n/merge.*\n/view.*\n/far.git/\n",
+    );
     tree.write("gh", GH);
     let far = format!("{}/{name}/far.git", env!("CARGO_TARGET_TMPDIR"));
     for line in [
@@ -74,7 +80,11 @@ fn pull(tree: &Tree, head: &str, read: &str) -> Value {
         "state": "OPEN", "baseRefName": "main", "author": {"login": "owner"}, "isDraft": false,
         "headRefOid": head, "title": "the change",
         "comments": [{"author": {"login": "owner"}, "body": format!("Read.\n{record}")}],
-        "commits": [{"messageBody": TRAILER}, {"messageBody": TRAILER}],
+        "commits": [
+            {"messageBody": TRAILER},
+            {"messageBody": TRAILER},
+            {"messageBody": TRAILER.replace("Co-Authored-By", "Co-authored-by")},
+        ],
     })
 }
 
@@ -87,11 +97,11 @@ fn landed(tree: &Tree, said: &Value, words: &str) -> Said {
 
 /// A pull request that holds is checked, then merged by squash at its head, with each trailer once.
 ///
-/// Scenario: a change of two commits, each with the same trailer, read at its head by a code owner; `land --check`, then `land`.
+/// Scenario: a change of three commits, each with the same trailer, the third in GitHub's spelling `Co-authored-by`, read at its head by a code owner; `land --check`, then `land`.
 ///
 /// Expected behavior:
 /// - the check says the head that it would merge, and asks GitHub to merge nothing;
-/// - `land` asks for a squash at that exact head, with the title and number as subject and the trailer once, and says the merge's commit and `main`'s newest run.
+/// - `land` asks for a squash at that exact head, with the title and number as subject and a body that holds the trailer once, and says the merge's commit and `main`'s newest run.
 #[test]
 fn a_change_that_holds_is_landed() {
     let tree = repository("land-holds");
@@ -116,7 +126,7 @@ fn a_change_that_holds_is_landed() {
         "merged=merged-commit\nmain's newest run: a-run\n"
     );
     let asked = format!(
-        "pr merge 7 --squash --match-head-commit {head} --subject the change (#7) --body {TRAILER}\n"
+        "pr merge 7 --squash --match-head-commit {head} --subject the change (#7) --body {TRAILER}\npr view 7 --json mergeCommit"
     );
     assert!(
         tree.read("gh.log").contains(&asked),
@@ -164,7 +174,7 @@ fn a_record_of_the_head_before_main_was_merged_holds() {
 
 /// Each check refuses alone, says what to do, and asks GitHub to merge nothing.
 ///
-/// Scenario: a change that holds, then broken one way at a time: a checkout that is not `main`, a pull request that is closed, against another branch, opened by no code owner, a draft, without a record, with the record of a code owner in a stranger's comment alone, with a line shaped like a record that is none, and with the record of a commit before its head.
+/// Scenario: a change that holds, then broken one way at a time: a checkout that is not `main`, a pull request that is closed, against another branch, opened by no code owner, a draft, without a record, with the record of a code owner in a stranger's comment alone, with lines shaped like a record that are none (no read's name, too few parts, an empty head), a stale comment in `CODEOWNERS` that names the author, an older record of the head before a newer record of another commit, and with the record of a commit before its head.
 ///
 /// Expected behavior:
 /// - each `land` exits 1 with its own refusal, and the log holds no merge.
@@ -227,6 +237,22 @@ fn each_refusal_names_its_fix() {
         &broken("comments", shaped),
         "No code owner's comment holds the record",
     );
+    let short = format!("- first · high · 3 lines · head {head}");
+    let empty = "- first · high · 3 lines · head  · 1 min · 0 findings";
+    for line in [short.as_str(), empty] {
+        let comment = json!([{"author": {"login": "owner"}, "body": line}]);
+        refused(
+            &broken("comments", comment),
+            "No code owner's comment holds the record",
+        );
+    }
+    let mut newer = holds["comments"].clone();
+    let older = pull(&tree, &head, &before);
+    newer
+        .as_array_mut()
+        .unwrap()
+        .push(older["comments"][0].clone());
+    refused(&broken("comments", newer), "The newest read is of");
     refused(&pull(&tree, &head, &before), "The newest read is of");
 }
 
@@ -248,6 +274,34 @@ fn a_refusal_of_github_is_said() {
     assert_eq!((merged.exit, merged.out.as_str()), (Some(2), ""));
     assert!(
         merged.err.contains("Head branch was modified"),
+        "{}",
+        merged.err
+    );
+}
+
+/// A merge that GitHub made is said to have merged, even where what follows it cannot be read.
+///
+/// Scenario: a change that holds, a `gh pr merge` that succeeds, and a `gh pr view` of its merge commit that fails.
+///
+/// Expected behavior:
+/// - `land` exits 0, says `merged=` with the head, and says on stderr that it merged and what could not be read.
+#[test]
+fn a_merge_whose_lookup_fails_is_said_merged() {
+    let tree = repository("land-lookup");
+    tree.run("git switch --quiet --create work");
+    let head = change(&tree, "a");
+    let said = pull(&tree, &head, &head);
+    tree.write("view.exit", "1\n");
+    let merged = landed(&tree, &said, "7");
+    assert_eq!(merged.exit, Some(0), "{}", merged.err);
+    assert!(
+        merged.out.starts_with(&format!("merged={head}\n")),
+        "{}",
+        merged.out
+    );
+    assert!(
+        merged.err.contains("It merged at")
+            && merged.err.contains("its merge commit could not be read"),
         "{}",
         merged.err
     );
