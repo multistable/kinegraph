@@ -4,7 +4,8 @@
 # to `main`. Each job runs the tools that `tools/xtask/tools.toml` pins. Beside them it builds
 # the web page once, gives it to the job that builds the program, loads it from that
 # program in a browser, packs the same program as a wheel and as an image, and runs
-# the image in a cluster of the job's own. The last job, `ci-ok`, answers for them all.
+# the image in a cluster of the job's own. The job `scans` reads the workflows, the
+# licences and the commits. The last job, `ci-ok`, answers for them all.
 # It reads the repository and no secret, and publishes nothing.
 #
 # The steps that pack the wheel, build the image and push it are munus's, from its
@@ -108,6 +109,56 @@ jobs:
       - name: Show all that each tool printed
         if: failure()
         run: tail -n +1 target/xtask/*.log | sed 's/^/| /'
+
+  # What is of no member: each reads the whole repository.
+  scans:
+    name: scans
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Take the repository's own tool, and the tools that it pins
+        id: tools
+        uses: $/.github/actions/tools
+      - name: Read the workflows for what lets a stranger in
+        id: workflows
+        run: zizmor --offline --no-progress --format github .github
+      - name: Read each file's licence
+        id: licences
+        run: |
+          uv venv --quiet --no-config "$RUNNER_TEMP/reuse"
+          uv pip install --quiet --no-config --python "$RUNNER_TEMP/reuse" --require-hashes --only-binary :all: -r tools/xtask/reuse.txt
+          "$RUNNER_TEMP/reuse/bin/reuse" lint --lines
+      # The scan is munus's, as its canary is: the commits that the change adds, with
+      # their messages, and no waiver honoured, whoever wrote it.
+      - name: Read the change's commits for secrets, once the scan finds its canary
+        id: secrets
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          mkdir "$RUNNER_TEMP/no-waivers" "$RUNNER_TEMP/messages"
+          strict=(--redact --no-banner --ignore-gitleaks-allow --gitleaks-ignore-path "$RUNNER_TEMP/no-waivers" --config .github/betterleaks.toml)
+          .github/secrets-canary.sh "$RUNNER_TEMP/canary" "${strict[@]}"
+          echo "The scan reads $(git rev-list --count "$BASE..HEAD") commits."
+          git log --format='%H%n%B' "$BASE..HEAD" > "$RUNNER_TEMP/messages/messages.txt"
+          betterleaks git . "${strict[@]}" --log-opts="--diff-merges=first-parent $BASE..HEAD"
+          betterleaks dir "$RUNNER_TEMP/messages" "${strict[@]}"
+      - name: Say what to read
+        if: failure()
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: |
+          .github/what-to-read.sh <<'READ'
+          tools: Its log names what did not build, or the pin that did not install. Where the network failed it, run again.
+          workflows: Each annotation names the audit, and https://docs.zizmor.sh/audits/ says of each what to do.
+          licences: Its log names each file. One that can carry a comment states its licence there, and `REUSE.toml` states the others'. Where reuse was not installed, its pins are in `tools/xtask/reuse.txt`.
+          secrets: Its log names the file and the rule, and no secret. Revoke a real one first, since a push is public, and then take it out of the branch's commits. Where the canary was missed, the scan itself is at fault.
+          READ
 
   bundle:
     name: bundle
@@ -427,7 +478,7 @@ jobs:
   # that `members` built, by its hash.
   ci-ok:
     name: ci-ok
-    needs: [members, checks, bundle, program, cluster]
+    needs: [members, checks, scans, bundle, program, cluster]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5

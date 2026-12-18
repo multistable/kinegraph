@@ -37,6 +37,6 @@ runs:
         cargo build --locked --package xtask
     - name: Install what is not there, and put it first on the PATH
       shell: bash --noprofile --norc -euo pipefail {0}
-      run: |
+      run: | # zizmor: ignore[github-env] the folder is this checkout's, and no one's input
         target/debug/xtask doctor --install
         echo "$GITHUB_WORKSPACE/target/tools/bin" >> "$GITHUB_PATH"

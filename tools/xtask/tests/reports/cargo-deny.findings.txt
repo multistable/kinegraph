@@ -1,0 +1,4 @@
+[cargo-deny/banned] Cargo.lock:1: `rusqlite 1.0.0`: crate 'rusqlite = 1.0.0' is explicitly banned: only its adapter. — fix: See `banned`.
+[cargo-deny/rejected] Cargo.lock:1: `rusqlite 1.0.0`: failed to satisfy license requirements: GPL-3.0-only. — fix: See `rejected`.
+[cargo-deny/source-not-allowed] Cargo.lock:1: `dep 1.0.0`: detected 'git' source not explicitly allowed: git+file:///opt/gitdep. — fix: See `source-not-allowed`.
+[cargo-deny/license-not-encountered] deny.toml:4: License was not encountered: Zlib. — fix: See `license-not-encountered`.
