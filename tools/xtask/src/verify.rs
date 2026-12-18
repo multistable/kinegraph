@@ -55,13 +55,7 @@ pub(crate) fn run(asked: &Verify, out: &mut impl Write, err: &mut impl Write) ->
     };
     // Read before any command runs. Rust's tests build the tool again, and Linux no longer says where a running program came from once another file stands in its place.
     let own = std::env::current_exe().unwrap_or_else(|_| "xtask".into());
-    let (ended, took) = timed(|| {
-        let run = |(name, of): &(String, Member)| commands((&root, &path, &own), name, of, asked);
-        tool::at_once(&members, run)
-            .into_iter()
-            .flatten()
-            .collect::<Vec<_>>()
-    });
+    let (ended, took) = timed(|| ran((&root, &path, &own), &members, asked));
     let (mut findings, mut failures, commands) = (Vec::new(), Vec::new(), ended.len());
     for Ended { name, took, judged } in ended {
         let came_to = match &judged {
@@ -127,17 +121,43 @@ fn owed<'a>(of: &'a Member, asked: &Verify) -> impl Iterator<Item = &'a (String,
     checks.filter(move |(_, check)| !fast || check.kind == Kind::Lint)
 }
 
-/// Runs the commands of one member, and returns what each came to. Where its packages cannot be made ready, no check of it runs.
+/// Makes each member's packages ready in turn, since two installs that stage one package in one store at once can each remove what the other wrote; then runs the checks of the members that are ready, at once. Returns what each command came to.
+fn ran(place: (&Path, &OsStr, &Path), members: &[(String, Member)], asked: &Verify) -> Vec<Ended> {
+    let prepared: Vec<Vec<Ended>> = members
+        .iter()
+        .map(|(name, of)| {
+            commands(
+                place,
+                name,
+                of.prepare
+                    .iter()
+                    .map(|run| ("prepare", run, None))
+                    .collect(),
+            )
+        })
+        .collect();
+    let ready: Vec<&(String, Member)> = members
+        .iter()
+        .zip(&prepared)
+        .filter(|(_, ended)| ended.iter().all(|one| one.judged.is_ok()))
+        .map(|(member, _)| member)
+        .collect();
+    let run = |(name, of): &&(String, Member)| {
+        let checks = owed(of, asked).map(|(own, check)| (own.as_str(), &check.run, Some(check)));
+        commands(place, name, checks.collect())
+    };
+    let checked = tool::at_once(&ready, run);
+    prepared.into_iter().chain(checked).flatten().collect()
+}
+
+/// Runs `listed`, the commands of one member, and returns what each came to. A `prepare` that fails stops the rest.
 fn commands(
     place: (&Path, &OsStr, &Path),
     member: &str,
-    of: &Member,
-    asked: &Verify,
+    listed: Vec<(&str, &String, Option<&Check>)>,
 ) -> Vec<Ended> {
-    let prepare = of.prepare.iter().map(|run| ("prepare", run, None));
-    let checks = owed(of, asked).map(|(name, check)| (name.as_str(), &check.run, Some(check)));
     let mut all = Vec::new();
-    for (own, run, check) in prepare.chain(checks) {
+    for (own, run, check) in listed {
         let name = format!("{member}/{own}");
         let (judged, took) = timed(|| {
             let printed = match tool::run(place, &name, run, check.and_then(|check| check.limit))? {
