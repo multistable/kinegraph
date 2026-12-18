@@ -116,6 +116,8 @@ def release_lists(release: Release, args: argparse.Namespace) -> None:
         print(sums.matrix(release, musl=args.musl))
     elif args.command == "files":
         print("\n".join(sums.files(release)))
+    elif args.command == "dev-tag":
+        print(sums.dev_tag(args.commit))
     else:
         problems = sums.unsummed(args.check, args.files)
         for problem in problems:
@@ -176,6 +178,7 @@ def commands_of() -> argparse.ArgumentParser:
     cover.add_argument("--boms", required=True, type=Path)
     commands.add_parser("matrix").add_argument("--musl", action="store_true")
     commands.add_parser("files")
+    commands.add_parser("dev-tag").add_argument("commit")
     summed = commands.add_parser("sums")
     summed.add_argument("--check", required=True, type=Path)
     summed.add_argument("files", nargs="+", type=Path)
@@ -202,7 +205,7 @@ def main() -> None:
         print(f"the registry holds {digest}, the image that was packed")
     elif args.command in ("boms", "notices-cover"):
         bills(release, args)
-    elif args.command in ("matrix", "files", "sums"):
+    elif args.command in ("matrix", "files", "sums", "dev-tag"):
         release_lists(release, args)
     elif args.command in ("image-pin", "image-name", "pin", "runtime"):
         print(named(release, args.command, getattr(args, "name", "")))
