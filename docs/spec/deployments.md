@@ -17,7 +17,7 @@ A revision is never changed, and no deployment removes one. At most one revision
 A deployment is one act on one space. It is given:
 
 - **The workflows that it states.** Each is stated in one of two ways: by a document, or by a workflow's name with the digest of a revision that the workflow already has. No two are of one name.
-- **The manifests that its documents name:** one for each kind and version that is not kinegraph's own, and no other. A revision that is stated by its digest has its own.
+- **The manifests that its documents name:** one for each kind and version that is not kinegraph's own, and no other. A revision that is stated by its digest has its own, and none is given for it.
 - **Whether it prunes.** A deployment that *prunes* retires every workflow that is live in the space and that it does not state. One that does not prune leaves those as they are. A deployment prunes only where it says so.
 - **Labels and evidence.** Labels are as a start's (starts §1). *Evidence* is one JSON object that whoever deploys attaches for a reader, such as the results of the scenarios that it ran. releases keeps both with the deployment as they were given, and reads neither.
 
@@ -96,7 +96,7 @@ At the first stage:
 
 1. two of the workflows that it states have one name;
 2. a workflow is stated with a digest that is not written as §1 says, or that names no revision of that workflow;
-3. a manifest is given that no document names, or of a kind that is kinegraph's own, or two are given of one kind and version;
+3. a manifest is given of a kind and version that none of the documents it was given names, or of a kind that is kinegraph's own, or two are given of one kind and version;
 4. a manifest that the check refuses (manifest §7).
 
 At the second:
