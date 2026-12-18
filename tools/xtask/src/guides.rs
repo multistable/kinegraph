@@ -10,10 +10,7 @@ use serde::Deserialize;
 
 use crate::UNJUDGED;
 
-/// The prefixes of a tool's own rules, which are read by their prefix alone.
-const TOOLS: [&str; 7] = [
-    "ruff/", "clippy/", "rustc/", "rustdoc/", "oxlint/", "pyright/", "tsc/",
-];
+mod held;
 
 /// The table of `members.toml` that this reads.
 #[derive(Deserialize)]
@@ -112,13 +109,16 @@ fn links(file: &str, text: &str) -> Vec<String> {
     let mut faults = Vec::new();
     let mut fenced = false;
     for (number, line) in text.lines().enumerate() {
-        fenced ^= line.trim_start().starts_with("```");
+        fenced ^= fence(line);
+        // Inline code is no link.
+        let line: String = line.split('`').step_by(2).collect();
         for target in line.split("](").skip(1).filter(|_| !fenced) {
             let target = target.split([')', ' ']).next().unwrap_or_default();
             if target.contains("://") || target.starts_with("mailto:") {
                 continue;
             }
             let (path, anchor) = target.split_once('#').unwrap_or((target, ""));
+            let path = &decoded(path);
             let to = if path.is_empty() {
                 file.to_owned()
             } else {
@@ -137,21 +137,50 @@ fn links(file: &str, text: &str) -> Vec<String> {
     faults
 }
 
-/// Returns the anchors of the headings of the Markdown file `file`, as GitHub makes them.
+/// Returns the anchors of the headings of the Markdown file `file`, outside fenced blocks, as GitHub makes them: a heading said again takes `-1`, then `-2`.
 fn headings(file: &str) -> BTreeSet<String> {
     let text = std::fs::read_to_string(file).unwrap_or_default();
-    let titles = text
-        .lines()
-        .filter_map(|line| line.strip_prefix('#'))
-        .map(|title| title.trim_start_matches('#').trim());
-    let anchor = |title: &str| {
-        let lower = title.to_lowercase();
+    let mut fenced = false;
+    let mut anchors = BTreeSet::new();
+    for line in text.lines() {
+        fenced ^= fence(line);
+        let Some(title) = line.strip_prefix('#').filter(|_| !fenced) else {
+            continue;
+        };
+        let lower = title.trim_start_matches('#').trim().to_lowercase();
         let kept = lower
             .chars()
             .filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_'));
-        kept.map(|c| if c == ' ' { '-' } else { c }).collect()
-    };
-    titles.map(anchor).collect()
+        let anchor: String = kept.map(|c| if c == ' ' { '-' } else { c }).collect();
+        let mut again = (0..).map(|n| {
+            if n == 0 {
+                anchor.clone()
+            } else {
+                format!("{anchor}-{n}")
+            }
+        });
+        let free = again.find(|one| !anchors.contains(one));
+        anchors.extend(free);
+    }
+    anchors
+}
+
+/// Returns `path` with each `%` and two hexadecimal digits read as the byte they name.
+fn decoded(path: &str) -> String {
+    let mut bytes = Vec::new();
+    let mut rest = path.as_bytes();
+    while let Some((&first, after)) = rest.split_first() {
+        let two = after.get(..2).and_then(|two| std::str::from_utf8(two).ok());
+        let byte = two.and_then(|two| u8::from_str_radix(two, 16).ok());
+        if let Some(byte) = byte.filter(|_| first == b'%') {
+            bytes.push(byte);
+            rest = after.get(2..).unwrap_or_default();
+        } else {
+            bytes.push(first);
+            rest = after;
+        }
+    }
+    String::from_utf8_lossy(&bytes).into_owned()
 }
 
 /// Returns the path that `path`, written in `file`, names from the repository's root.
@@ -248,56 +277,28 @@ fn budgets(budgets: &Budgets, files: &[&str]) -> Vec<String> {
     faults
 }
 
-/// Returns a fault for each name in backticks that a guide gives after "held by", in the same sentence, that holds nothing: a rule of ours that has no file, a path that is not there, and a name that is no check and that no file of the repository but a guide holds. A tool's rule is read by its prefix alone.
+/// Returns a fault for each name after "held by" in a guide that holds nothing.
 fn held(members: &Members, files: &[&str]) -> Vec<String> {
-    let checks: BTreeSet<&str> = members
+    let checks = members
         .member
         .values()
-        .filter_map(|member| member.get("check")?.as_table())
-        .flat_map(|checks| checks.keys().map(String::as_str))
-        .collect();
-    let code: String = files
-        .iter()
-        .filter(|file| !markdown(file))
-        .filter_map(|file| std::fs::read_to_string(file).ok())
-        .collect();
-    // A name after `check ` is the name of a check; any other is read by its form.
-    let holds = |before: &str, name: &str| match name.strip_prefix("ast-grep/") {
-        _ if before.ends_with("check ") || before.ends_with("checks ") => checks.contains(name),
-        Some(rule) => std::fs::read_dir("tools/xtask/rules")
-            .into_iter()
-            .flatten()
-            .flatten()
-            .any(|file| {
-                file.file_name()
-                    .to_string_lossy()
-                    .starts_with(&format!("{rule}."))
-            }),
-        None if TOOLS.iter().any(|tool| name.starts_with(tool)) => true,
-        None if name.contains('/') => Path::new(name).exists(),
-        None => code.contains(name),
-    };
+        .filter_map(|member| member.get("check")?.as_table());
+    let checks = checks.flat_map(|checks| checks.keys().cloned()).collect();
+    let holders = held::Holders::new(files, checks);
     let mut faults = Vec::new();
     for file in files {
         let text = std::fs::read_to_string(file).unwrap_or_default();
         if kind(&members.guides, file, &text).is_some() {
-            for (number, line) in text.lines().enumerate() {
-                let lower = line.to_lowercase();
-                for (at, _) in lower.match_indices("held by") {
-                    let said = line.get(at..).unwrap_or_default();
-                    let said = said.split(". ").next().unwrap_or(said);
-                    let parts: Vec<&str> = said.split('`').collect();
-                    let names = parts
-                        .chunks(2)
-                        .filter_map(|pair| Some((*pair.first()?, *pair.get(1)?)));
-                    for (_, name) in names.filter(|(before, name)| !holds(before, name)) {
-                        faults.push(format!("{file}:{}: `{name}` is held by nothing: no check, rule, path or file of code names it", number + 1));
-                    }
-                }
-            }
+            faults.extend(held::faults(file, &text, &holders));
         }
     }
     faults
+}
+
+/// Returns whether `line` opens or closes a fenced block.
+fn fence(line: &str) -> bool {
+    let line = line.trim_start();
+    line.starts_with("```") || line.starts_with("~~~")
 }
 
 /// Returns whether `file` is a Markdown file.

@@ -88,14 +88,14 @@ run = "xtask folders 15 crates tools/xtask/src tools/xtask/tests"
 report = "cases"
 fix = "Part the folder into folders, each for one thing."
 
-# The planted runner puts the faults of other rules in `src/planted/` of each TypeScript
-# package, a folder that names no context, so the map leaves it out.
 # The guides of the whole repository, whose budgets are the table `[guides]` below.
 [member.crates.check.guides]
 run = "xtask guides"
 report = "cases"
 fix = "Mend the link, part the guide, or name what holds the rule."
 
+# The planted runner puts the faults of other rules in `src/planted/` of each TypeScript
+# package, a folder that names no context, so the map leaves it out.
 [member.crates.check.map]
 run = "xtask map :!*/src/planted/*"
 report = "cases"
