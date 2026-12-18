@@ -25,7 +25,7 @@ Each takes `retry` and `timeout_seconds`, as every effect does (document §2). T
 1. Its scheme is `http` or `https`, it has a host, and it holds no user information. It may name a port. A fragment is not sent.
 2. Where the host is written as an address, the address is public. Where it is a name, every address that the name resolves to is public.
 
-An address is *public* where it is not multicast, and the lists of special-purpose addresses (RFC 6890, with RFC 8190) either do not hold it or say that it is globally reachable. So no loopback, private, link-local, shared or unspecified address is public, and no reserved one. An IPv6 address that carries an IPv4 one, in the mapped form (`::ffff:0:0/96`) or under the translation prefix (`64:ff9b::/96`), is judged as the IPv4 address that it carries.
+An address is judged in two steps, in this order. First, an IPv6 address in the mapped form (`::ffff:0:0/96`) or under the translation prefix (`64:ff9b::/96`) is taken as the IPv4 address that it carries, and that address is the one judged. Then the address is *public* where it is not multicast, and the registries of special-purpose addresses that RFC 6890 sets up, as they stand when the worker is built, either do not hold it or hold it as globally reachable. An entry that says anything else of reachability, as one that calls the question not applicable, makes its addresses not public. So no loopback, private, link-local, shared or unspecified address is public, and no reserved one.
 
 A url that does not pass fails the attempt with `http.blocked_url`, and no further attempt is made. A name that resolves to no address fails as a connection that was not made does (§3), and may be tried again.
 
@@ -125,12 +125,12 @@ Where `output_schema` is stated, the model is made to answer with one value of t
 
 | The service answers | What follows |
 |---|---|
-| with what was asked | `main` |
+| status 200 | `main` where the answer holds what was asked. Where it does not, the failure that the paragraph above names |
 | status 429 | a failure of type `llm.rate_limited`, retryable. It says to wait what the service says, and 30 seconds where it says nothing |
 | status 401 or 403 | a failure of type `llm.auth_error`, not retryable |
 | status 400, 404 or 422 | a failure of type `llm.bad_request`, not retryable |
 | any other status in the 400s | a failure of type `llm.api_error`, not retryable |
-| a status in the 500s, any other answer, or none | a failure of type `llm.unavailable`, retryable |
+| any other status, or no answer | a failure of type `llm.unavailable`, retryable |
 
 Each failure that is not retryable holds the status in its `details`.
 
@@ -162,7 +162,7 @@ These add to the words of the pages that this one builds on.
 
 | Word | Meaning |
 |---|---|
-| **public**, of an address | one that is not multicast, and that the lists of special-purpose addresses do not hold or hold as globally reachable |
+| **public**, of an address | one that is not multicast, and that the registries of special-purpose addresses do not hold or hold as globally reachable (§2) |
 
 Never said, with what is said instead:
 
