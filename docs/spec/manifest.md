@@ -99,7 +99,7 @@ That field is an object in `config` and takes no expression. On each node it hol
 }
 ```
 
-That field of `config` is a list of objects and takes no expression. The schema of its items requires `name`, a text, and declares `cap`, an integer, beside whatever else the kind gives an item. On each node, each item of the list states one port. The item's `name` is the port's name, written as a node's id is. Its `cap` is the most emissions that one firing makes on the port, and is 500 where the item leaves it out (foundations §2.6). Such a port does not close. Inside `node_ports`, `x-stated-by` names a field of the item and not of `config`, so each item states the position for its own port:
+That field of `config` is a list of objects and takes no expression. The schema of its items requires `name`, a text, and declares `cap`, an integer, beside whatever else the kind gives an item. On each node, each item of the list states one port. The item's `name` is the port's name, written as a node's id is. Its `cap` is the most emissions that one firing makes on the port, and is 500 where the item leaves it out (foundations §2.6), whatever the items' schema says of a default. A bound that the schema gives `cap` holds as any refinement of `config` does. Such a port does not close. Inside `node_ports`, `x-stated-by` names a field of the item and not of `config`, so each item states the position for its own port:
 
 ```json
 {
