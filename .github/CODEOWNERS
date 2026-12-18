@@ -16,6 +16,7 @@
 /.prettierignore @raufer
 /.prettierrc.yaml @raufer
 /clippy.toml @raufer
+/deny.toml @raufer
 /rust-toolchain.toml @raufer
 /sgconfig.yml @raufer
 /tsconfig.base.json @raufer

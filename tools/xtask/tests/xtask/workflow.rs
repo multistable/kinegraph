@@ -4,13 +4,13 @@
 use crate::tree::{Said, Tree};
 
 /// Returns the text of a file of this repository, by its path under `.github/`.
-fn held(path: &str) -> String {
+pub(crate) fn held(path: &str) -> String {
     let github = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github");
     std::fs::read_to_string(github.join(path)).unwrap()
 }
 
 /// Returns the steps of the job `job`, each as its lines stand.
-fn steps<'a>(workflow: &'a str, job: &str) -> Vec<&'a str> {
+pub(crate) fn steps<'a>(workflow: &'a str, job: &str) -> Vec<&'a str> {
     let (_, rest) = workflow.split_once(&format!("\n  {job}:\n")).unwrap();
     let (_, rest) = rest.split_once("\n    steps:\n").unwrap();
     // A script may hold an empty line, so the job ends where a line stands at two spaces.
@@ -21,7 +21,7 @@ fn steps<'a>(workflow: &'a str, job: &str) -> Vec<&'a str> {
 }
 
 /// Runs `script` in `tree`, with `given` set before it, and the programs of the tree's root found first.
-fn ran(tree: &Tree, given: &str, script: &str) -> Said {
+pub(crate) fn ran(tree: &Tree, given: &str, script: &str) -> Said {
     tree.write("case.sh", &format!("set -e\nexport {given}\n{script}"));
     tree.run("chmod -R u+x .");
     tree.run("bash case.sh")
@@ -100,7 +100,7 @@ fn a_pull_is_tried_three_times() {
 
 /// A red job of shell steps says which step failed, and what to read.
 ///
-/// Scenario: the jobs `bundle`, `program` and `cluster` are read; then what they run to say it is given a failed step, and then none.
+/// Scenario: the jobs `scans`, `bundle`, `program` and `cluster` are read; then what they run to say it is given a failed step, and then none.
 ///
 /// Expected behavior:
 /// - each step that runs a script, before the one that says it, has an id, and the job has a line for that id;
@@ -109,7 +109,7 @@ fn a_pull_is_tried_three_times() {
 #[test]
 fn a_red_job_says_what_to_read() {
     let workflow = held("workflows/ci.yml");
-    for job in ["bundle", "program", "cluster"] {
+    for job in ["scans", "bundle", "program", "cluster"] {
         let steps = steps(&workflow, job);
         let says = steps
             .iter()

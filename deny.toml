@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: Apache-2.0
+# What the Rust workspace may depend on, which cargo-deny holds. The check `dependencies`
+# of `members.toml` runs it, for the lists below. The advisories need a database that
+# changes by itself, so they are no check of a change.
+
+[graph]
+# With every feature, so that no optional dependency escapes.
+all-features = true
+
+[licenses]
+# The project is Apache-2.0. A licence is allowed where a dependency in fact carries it
+# and it asks for no more than its notice. A crate of several is met by one of them.
+allow = [
+    "Apache-2.0",
+    "MIT",
+    # borrow-or-share, which the tests alone reach.
+    "MIT-0",
+    # unicode-ident, beside `MIT OR Apache-2.0`.
+    "Unicode-3.0",
+    # foldhash.
+    "Zlib",
+]
+# What only tests use is held to the list too.
+include-dev = true
+# So the list stays the list of what is in fact carried.
+unused-allowed-license = "deny"
+
+[bans]
+multiple-versions = "allow"
+# A supplier's crate enters by one door. No crate here is a door yet, so each of these is
+# refused everywhere. The change that adds a supplier's adapter names it on the line, as
+# `wrappers = ["<the adapter's package>"]`, and a supplier that is not here gets a line.
+deny = [
+    { crate = "rusqlite", reason = "SQLite is reached through its adapter alone" },
+    { crate = "libsqlite3-sys", reason = "SQLite is reached through its adapter alone" },
+    { crate = "tokio-postgres", reason = "Postgres is reached through its adapter alone" },
+    { crate = "temporalio-client", reason = "Temporal is reached through its runner and the SDK's adapter alone" },
+    { crate = "temporalio-sdk", reason = "Temporal is reached through its runner and the SDK's adapter alone" },
+]
+
+[sources]
+# The registry crates.io alone, and no git repository.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

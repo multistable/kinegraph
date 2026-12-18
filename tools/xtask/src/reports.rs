@@ -17,6 +17,8 @@ const STALE: &str = "the file is not what its generator writes now";
 pub(crate) enum Report {
     /// Cargo's: the compilers' messages as JSON, cargo's own lints, and the tests that fail.
     Cargo,
+    /// Cargo-deny's, as JSON.
+    CargoDeny,
     /// `FAIL: <case>`, and Helm's `[ERROR] <path>: <what>`, which the chart's own check prints too.
     Cases,
     /// A unified diff, from a generated file to what its generator writes now.
@@ -54,6 +56,7 @@ impl Report {
         let each = |read: fn(&str) -> Option<Told>| stdout.lines().filter_map(read).collect();
         match self {
             Self::Cargo => cargo::read(stdout, &printed.stderr),
+            Self::CargoDeny => printed.stderr.lines().filter_map(denied).collect(),
             Self::Cases => each(case),
             Self::Diff => diff(stdout),
             Self::Files => each(file),
@@ -118,6 +121,21 @@ fn case(line: &str) -> Option<Told> {
         message,
         None,
     ))
+}
+
+/// Reads an error of cargo-deny's: of a crate, which the lock file holds, or of a line of its settings that no crate meets.
+fn denied(line: &str) -> Option<Told> {
+    let said: Value = serde_json::from_str(line).ok()?;
+    let said = said.get("fields")?;
+    let label = said["labels"].as_array()?.last()?;
+    let mut message = format!("{}: {}", said["message"].as_str()?, label["span"].as_str()?);
+    let mut at = ("deny.toml", number(&label["line"])?);
+    if let Some(of) = said.pointer("/graphs/0/Krate") {
+        let of = format!("{} {}", of["name"].as_str()?, of["version"].as_str()?);
+        (message, at) = (format!("`{of}`: {message}"), ("Cargo.lock", 1));
+    }
+    let rule = format!("cargo-deny/{}", said["code"].as_str()?);
+    (said["severity"] == "error").then(|| Told::new(Some(rule), Some(at), &message, None))
 }
 
 /// Reads a file that its tool would write otherwise. A path that is not whole is told from a tool's other words by its having no space.

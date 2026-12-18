@@ -8,10 +8,11 @@ use std::fs;
 use crate::tree::Tree;
 
 /// Each report: its name, the form and the other keys of its check, and the stream that it was printed on.
-const REPORTS: [(&str, &str, u8); 15] = [
+const REPORTS: [(&str, &str, u8); 16] = [
     ("clippy", "cargo\"", 1),
     ("rustdoc", "cargo\"", 1),
     ("cargo-lint", "cargo\"", 2),
+    ("cargo-deny", "cargo-deny\"", 2),
     ("cargo-test", "cargo\"\nkind = \"test\"", 1),
     ("ruff", "github\"", 1),
     ("oxlint", "github\"\nat = \"typescript/kinegraph\"", 1),
