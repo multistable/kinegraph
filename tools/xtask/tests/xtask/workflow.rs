@@ -403,7 +403,7 @@ fn the_development_build_checks_each_file_before_anything_leaves() {
     let leaving: Vec<usize> = (0..steps.len())
         .filter(|at| sends.iter().any(|send| steps[*at].contains(send)))
         .collect();
-    assert!(!leaving.is_empty());
+    assert_ne!(leaving, Vec::<usize>::new());
     assert!(
         leaving.iter().all(|at| *at > checked),
         "{checked} {leaving:?}"
