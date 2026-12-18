@@ -6,6 +6,8 @@ mod doctor;
 #[cfg(test)]
 mod guides;
 #[cfg(test)]
+mod land;
+#[cfg(test)]
 mod map;
 #[cfg(test)]
 mod planted;

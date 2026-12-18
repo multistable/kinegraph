@@ -8,6 +8,7 @@ mod doctor;
 mod explain;
 mod finding;
 mod guides;
+mod land;
 mod map;
 mod members;
 mod pins;
@@ -53,6 +54,7 @@ fn run(words: &[String], out: &mut impl Write, err: &mut impl Write) -> io::Resu
         Ok(Asked::Verdict(needs)) => verdict::run(&needs, out, err),
         Ok(Asked::Guides) => guides::check(out, err),
         Ok(Asked::Map(pathspecs)) => map::check(&pathspecs, out, err),
+        Ok(Asked::Land(asked)) => land::run(&asked, out, err),
         Err(refused) => {
             writeln!(err, "xtask: {refused}. The commands:\n{COMMANDS}").map(|()| UNJUDGED)
         }
