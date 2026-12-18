@@ -43,7 +43,7 @@ What is not known is typed as unknown, and the code narrows it before use.
 
 The names are those that `crates/map.toml` lists, and what belongs to a context is named for it.
 
-- **In Rust:** `crates/contexts/<context>/`. Held by a reader. That the program's answer names the map's six is held by `the_answer_and_the_map_agree`.
+- **In Rust:** `crates/contexts/<context>/`. Held by a reader. That the program's answer names the map's six: held by `the_answer_and_the_map_agree`.
 - **In Python:** `kinegraph.<context>`. Held by the check `imports`, which refuses a module that its order does not list.
 - **In TypeScript:** `kinegraph/<context>`. Held by a reader.
 
@@ -51,13 +51,13 @@ The names are those that `crates/map.toml` lists, and what belongs to a context 
 
 Every case is matched by its name. A branch for "anything else" hides the next case from the compiler, and a boolean parameter is two cases without names.
 
-- **In Rust:** an `enum`, and a `match` with no `_` arm. Held by `clippy/wildcard_enum_match_arm` and `clippy/match_wildcard_for_single_variants`; a pattern of a case names each field, never `..`, by `ast-grep/closed-set`; no boolean parameter, by `clippy/fn_params_excessive_bools`.
+- **In Rust:** an `enum`, and a `match` with no `_` arm. Held by `clippy/wildcard_enum_match_arm` and `clippy/match_wildcard_for_single_variants`. A pattern of a case names each field, never `..`: held by `ast-grep/closed-set`. No boolean parameter: held by `clippy/fn_params_excessive_bools`.
 - **In Python:** a union or an `Enum`, and a `match` over all of it. Held by `pyright/reportMatchNotExhaustive`; no positional boolean, by `ruff/FBT001`. A `case _:`, or a bare name, ends it only as `case _: assert_never(<value>)`, by `ast-grep/closed-set`. `match` is kept for a closed set: a value of no closed set, such as a text, a number or a mapping, is told apart with `if` and `elif`, since a `match` over it is whole only with a `case _:`. Held by `ast-grep/closed-set`.
 - **In TypeScript:** a union with a tag, and a `switch` over the tag. Held by `oxlint/typescript/switch-exhaustiveness-check`. No boolean parameter: held by a reader.
 
 ## A failure is told by its type, never by its words
 
-A caller must be able to do something else for each failure without reading a message. A refusal that a caller acts on carries a code, the same in every language: held by a reader.
+A caller must be able to do something else for each failure without reading a message. A refusal that a caller acts on carries a code, the same in every language. Held by a reader.
 
 - **In Rust:** a `Result` whose error is an enum or a struct of the crate, with a case for each thing that a caller does otherwise: never a text, never `Box<dyn Error>`. Held by `ast-grep/typed-failure` in a crate's `src` under `crates/`; in the tool and in an example, by a reader. Nothing panics outside a test: no `unwrap`, `expect`, `panic!` or index. Held by `clippy/unwrap_used`, `clippy/expect_used`, `clippy/panic` and `clippy/indexing_slicing`.
 - **In Python:** raise a class that the package defines, which may be a subclass of a built-in one. Held by `ast-grep/typed-failure` and `ruff/TRY002`. Catch by class, never everything. Held by `ruff/BLE001`.
@@ -65,15 +65,15 @@ A caller must be able to do something else for each failure without reading a me
 
 ## Every file opens with what it is, and every public name is documented
 
-The licence line is the first, and the file's text starts on the second. It says what the file is, why it exists, and each law it keeps where it keeps one: what a caller may rely on, and what no change may break. A doc comment is full sentences in the third person: "Returns the …", never "Return the …". A text holds for its code: change it in the change that makes it false. What a text says is held by a reader; that it is there, by these:
+The licence line is the first, and the file's text starts on the second. It says what the file is, why it exists, and each law it keeps where it keeps one: what a caller may rely on, and what no change may break. A doc comment is full sentences in the third person: "Returns the …", never "Return the …". A text holds for its code: change it in the change that makes it false. What a text says: held by a reader. That it is there: held by these.
 
-- **In Rust:** `//!` for the file and `///` for an item. Held by `ast-grep/opening-text`, by `rustc/missing_docs` for what a crate exports, and by `rustdoc/broken_intra_doc_links` for a link. The text of a private item is held by a reader.
+- **In Rust:** `//!` for the file and `///` for an item. Held by `ast-grep/opening-text`, `rustc/missing_docs` for what a crate exports, and `rustdoc/broken_intra_doc_links` for a link. The text of a private item: held by a reader.
 - **In Python:** a docstring for the module and for each public class and function. Held by ruff's family `D`, such as `ruff/D100` and `ruff/D103`, and by `ast-grep/opening-text` for a module whose name opens with `_`.
 - **In TypeScript:** a `//` comment for the file, and `/** */` above each export under `src`. Held by `ast-grep/opening-text` and `ast-grep/documented-export`.
 
 ## A suppression is in place, names its rule and says why
 
-It silences one line or one item, never a file, and it fails once it silences nothing. That its reason is true is held by a reader. No rule of our own is ever silenced: `tools/AGENTS.md` says why.
+It silences one line or one item, never a file, and it fails once it silences nothing. That its reason is true: held by a reader. No rule of our own is ever silenced: `tools/AGENTS.md` says why.
 
 - **In Rust:** `#[expect(<lint>, reason = "<reason>")]` on the item, never `#[allow]`, and never `#![…]` for the file. Held by `clippy/allow_attributes`, `clippy/allow_attributes_without_reason`, `rustc/unfulfilled_lint_expectations` and `ast-grep/suppression-in-place`.
 - **In Python:** `# noqa: <rule> -- <reason>` and `# pyright: ignore[<rule>] -- <reason>`. A `# type: ignore` silences nothing here. Held by `ruff/PGH003`, `ruff/PGH004`, `ruff/RUF100`, `pyright/reportUnnecessaryTypeIgnoreComment`, `ast-grep/suppression-in-place` and `ast-grep/suppression-reason`.
@@ -83,17 +83,17 @@ It silences one line or one item, never a file, and it fails once it silences no
 
 A function holds 80 lines, counted without blank and comment lines, a file 500, and a folder 15 files of code. Split by what the parts are, not to pass. The folder is held in every language by the check `folder-size` of each member that holds code.
 
-- **In Rust:** a function, held by `clippy/too_many_lines`; a file, by `ast-grep/file-size`.
-- **In Python:** a function, without its docstring, held by `ast-grep/function-size`, and `ruff/PLR0915` refuses one of more than 50 statements; a file, by `ast-grep/file-size`.
-- **In TypeScript:** held by `oxlint/eslint/max-lines-per-function` and `oxlint/eslint/max-lines`, which counts every line of the file.
+- **In Rust:** a function: held by `clippy/too_many_lines`. A file: held by `ast-grep/file-size`.
+- **In Python:** a function, without its docstring: held by `ast-grep/function-size`, and one of more than 50 statements by `ruff/PLR0915`. A file: held by `ast-grep/file-size`.
+- **In TypeScript:** `oxlint/eslint/max-lines` counts every line of the file. Held by `oxlint/eslint/max-lines-per-function` and `oxlint/eslint/max-lines`.
 
 ## A library says nothing by itself, and is handed the time
 
 Only a program's `main` writes to a stream. What needs the time takes a value that gives it, and nothing sleeps: it waits on an event.
 
-- **In Rust:** held by `clippy/print_stdout`, `clippy/print_stderr`, `clippy/dbg_macro` and, for the clock, the sleep and the streams, `clippy/disallowed_methods` with the list of `clippy.toml`.
-- **In Python:** no `print`, held by `ruff/T201`. The clock and the sleep: held by a reader.
-- **In TypeScript:** no `console`, held by `oxlint/eslint/no-console`. The clock and the sleep: held by a reader.
+- **In Rust:** the streams, the clock and the sleep are listed in `clippy.toml`. Held by `clippy/print_stdout`, `clippy/print_stderr`, `clippy/dbg_macro` and `clippy/disallowed_methods`.
+- **In Python:** no `print`: held by `ruff/T201`. The clock and the sleep: held by a reader.
+- **In TypeScript:** no `console`: held by `oxlint/eslint/no-console`. The clock and the sleep: held by a reader.
 
 ## A generated file is never edited
 

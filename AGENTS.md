@@ -27,7 +27,7 @@ No hub and no skill of this one loads by itself. Every path in a hub or a skill 
 - **A rule is the same in Rust, Python and TypeScript:** one that enters a language enters all three in the same change, or says why it cannot. Held by a reader.
 - **A sentence that says something is held names what holds it,** a setting, a rule or a test, and says "a reader" where nothing does, so that no text promises what nothing checks. Held by a reader.
 - **Only what is in this repository is cited,** in code, guides, commits and pull requests, so that every citation resolves and nothing private is published. Held by a reader.
-- **A push is three steps: commit, read each message again, push,** since a tool may have added a line that says more than you mean to. The reading is held by a reader. A push to `main`, a forced push and a trailer that `CONTRIBUTING.md` does not name are refused by `tools/hooks/pre-push`, once `cargo xtask doctor --install` has switched it on.
+- **A push is three steps: commit, read each message again, push,** as a tool may add a line you do not mean. Reading: held by a reader. No push to `main`, no forced push, no trailer that `CONTRIBUTING.md` does not name, once `cargo xtask doctor --install` has switched it on: held by `tools/hooks/pre-push`.
 - **Every file states its licence:** an SPDX line at its head, or a line of `REUSE.toml` for Markdown and for a form that carries no comment. Held by `ruff/CPY001` in Python, and elsewhere by a reader.
 - **A member reads another only through what that one publishes,** as `members.toml` lists. Held by a reader.
 - **A generated file is never edited:** change its source and run its generator. Held by the checks `schemas`, `models` and `types`.
