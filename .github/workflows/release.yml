@@ -1,0 +1,391 @@
+# SPDX-License-Identifier: Apache-2.0
+# The release: builds the program once for each platform of packaging/release.toml,
+# packs its archive and its wheel with the notices of what it is built from, lists
+# every artefact with its digest in SHA256SUMS, names what a release attests, and
+# proves each archive and wheel on its own platform. Every run is a dry run, and
+# publishes nothing, until the release jobs that publish arrive.
+#
+# A push to `main` builds only when it changes the workspace's version, which is
+# what merging a release's pull request does; any other push plans and stops, so
+# that no push builds twice what ci.yml builds for it. A run started by hand on
+# `main`, and a pull request that changes this file or `packaging/`, build all.
+#
+# Each artefact is built once and passes from job to job through the run's own
+# artefact store alone, and a job that uploads or publishes a file checks it first
+# against the SHA256SUMS of the same run (`package.py sums --check`).
+#
+# No job uses an Actions cache, here or in an action (`enable-cache` and
+# `package-manager-cache` are off): a cache that a pull request could write is a
+# way into what a release builds. The pins are read from tools/xtask/tools.toml.
+#
+# The registries trust this workflow by its file name, `release.yml`.
+#
+# From https://github.com/multistable/munus at
+# 671a23c3ec720c92c389a290ec361e584e57cd76, by The munus Authors: its jobs `plan`,
+# `build`, `boms` but for its second writing of the bills, `digests`, `attest`, `prove` and `prove-musl`.
+name: release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - packaging/**
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    # A failed command stops its step, in a pipe too, and so does an unset
+    # variable.
+    shell: bash --noprofile --norc -euo pipefail {0}
+
+env:
+  CARGO_TERM_COLOR: never
+  NO_COLOR: 1
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      due: ${{ steps.due.outputs.due }}
+      platforms: ${{ steps.plan.outputs.platforms }}
+      musl: ${{ steps.plan.outputs.musl }}
+      uv: ${{ steps.pins.outputs.uv }}
+      node: ${{ steps.pins.outputs.node }}
+      pnpm-url: ${{ steps.pins.outputs.pnpm-url }}
+      pnpm-sha256: ${{ steps.pins.outputs.pnpm-sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - id: due
+        name: Say whether this run builds, which a push does only when it changes the version
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          version() { git show "$1:Cargo.toml" | python3 -I -c 'import sys, tomllib; print(tomllib.loads(sys.stdin.read())["workspace"]["package"]["version"])'; }
+          if [ "$EVENT" != push ] || [ "$(version HEAD)" != "$(version HEAD^)" ]; then
+            echo "due=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "due=false" >> "$GITHUB_OUTPUT"
+            echo "The push leaves the version at $(version HEAD): nothing is built." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - id: plan
+        name: Read the platforms and the artefacts from packaging/release.toml
+        run: |
+          {
+            echo "platforms=$(python3 -I packaging/package.py matrix)"
+            echo "musl=$(python3 -I packaging/package.py matrix --musl)"
+          } >> "$GITHUB_OUTPUT"
+          python3 -I packaging/package.py files
+      # The versions that the checks run, from `tools/xtask/tools.toml`. Not by the action
+      # `tools`, whose files come from a cache: what is published is built from nothing kept.
+      - name: Read the pins of uv, Node and pnpm
+        id: pins
+        run: |
+          python3 -I - >> "$GITHUB_OUTPUT" <<'PY'
+          import tomllib
+          with open("tools/xtask/tools.toml", "rb") as pins:
+              tools = tomllib.load(pins)["tool"]
+          on_linux = {tool["name"]: tool for tool in tools if tool["machine"] == "linux-x86_64"}
+          print(f"uv={on_linux['uv']['version']}")
+          print(f"node={on_linux['node']['version']}")
+          print(f"pnpm-url={on_linux['pnpm']['url']}")
+          print(f"pnpm-sha256={on_linux['pnpm']['sha256']}")
+          PY
+
+  bundle:
+    name: bundle
+    needs: plan
+    if: needs.plan.outputs.due == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ needs.plan.outputs.node }}
+          package-manager-cache: false
+      - name: Install pnpm at its pin, by its digest
+        env:
+          URL: ${{ needs.plan.outputs.pnpm-url }}
+          SHA256: ${{ needs.plan.outputs.pnpm-sha256 }}
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/pnpm.tar.gz" "$URL"
+          echo "$SHA256  $RUNNER_TEMP/pnpm.tar.gz" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/pnpm"
+          tar --extract --gzip --file "$RUNNER_TEMP/pnpm.tar.gz" --directory "$RUNNER_TEMP/pnpm"
+          echo "$RUNNER_TEMP/pnpm" >> "$GITHUB_PATH"
+      - name: Build the web page, and the notices of what it bundles
+        run: |
+          pnpm --version
+          pnpm --dir ui install --frozen-lockfile
+          pnpm --dir ui --recursive run build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle
+          path: ui/bundle/files
+          if-no-files-found: error
+          retention-days: 30
+
+  notices:
+    name: notices
+    needs: [plan, bundle]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bundle
+          path: bundle
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - name: Install cargo-about and cargo-cyclonedx at their pins
+        run: |
+          cargo install --locked --features cli cargo-about --version "$(python3 -I packaging/package.py pin cargo-about)" --root "$RUNNER_TEMP/tools"
+          cargo install --locked cargo-cyclonedx --version "$(python3 -I packaging/package.py pin cargo-cyclonedx)" --root "$RUNNER_TEMP/tools"
+          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
+      - name: Write a bill of materials of the program on each platform
+        run: python3 -I packaging/package.py boms --out boms
+      - name: Write the notices of every crate the program links, hold them and the bills to what each platform links, and add the page's
+        run: |
+          mkdir notices
+          cargo about generate --locked --config packaging/notices/about.toml --manifest-path crates/hosts/kinegraph/Cargo.toml -o notices/THIRD-PARTY-NOTICES packaging/notices/notices.hbs
+          python3 -I packaging/package.py notices-cover --notices notices/THIRD-PARTY-NOTICES --boms boms
+          printf '\n------------------------------------------------------------------------------\nThe web page\n\n' >> notices/THIRD-PARTY-NOTICES
+          cat bundle/licenses.md >> notices/THIRD-PARTY-NOTICES
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notices
+          path: notices/THIRD-PARTY-NOTICES
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: boms
+          path: boms/*.cdx.json
+          if-no-files-found: error
+          retention-days: 30
+
+  build:
+    name: build ${{ matrix.target }}
+    needs: [plan, bundle, notices]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.platforms) }}
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain and the target
+        run: |
+          rustup toolchain install
+          rustup target add "$TARGET"
+          rustc --version
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bundle
+          path: ui/bundle/files
+      - name: Build the program
+        run: cargo build --release --locked --package kinegraph --target "$TARGET"
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ needs.plan.outputs.uv }}
+          enable-cache: false
+      - name: Install hatchling and what it needs, each by its hash in the lock
+        run: |
+          uv venv --no-config --python "$(python3 -I packaging/package.py runtime python)" wheel-env
+          uv pip install --no-config --python wheel-env --require-hashes --only-binary :all: -r packaging/wheel/build.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notices
+          path: notices
+      - name: Pack the archive and the wheel (by hatchling), each with the one binary
+        run: |
+          wheel-env/bin/python -I packaging/package.py platform --target "$TARGET" --binary "target/$TARGET/release/kinegraph" --notices notices/THIRD-PARTY-NOTICES --out out
+          shasum -a 256 "target/$TARGET/release/kinegraph" out/*.tar.gz out/*.whl
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: platform-${{ matrix.target }}
+          path: |
+            out/*.tar.gz
+            out/*.whl
+          if-no-files-found: error
+          retention-days: 30
+
+  digests:
+    name: digests
+    needs: [notices, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{platform-*,boms}"
+          path: artefacts
+          merge-multiple: true
+      - name: Check that the run made every artefact the release names, and nothing else
+        run: |
+          python3 -I packaging/package.py files > expected.txt
+          (cd artefacts && ls -1) | LC_ALL=C sort > made.txt
+          diff -u expected.txt made.txt
+      - name: List each artefact with its size and digest
+        run: |
+          {
+            echo "## Artefacts"
+            echo
+            echo "| Artefact | Bytes | SHA-256 |"
+            echo "|---|---:|---|"
+            for file in artefacts/*; do
+              echo "| \`$(basename "$file")\` | $(stat -c %s "$file") | \`$(sha256sum "$file" | cut -d' ' -f1)\` |"
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          (cd artefacts && sha256sum -- *) > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digests
+          path: SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
+
+  # A dry run names what a release attests, and attests nothing: it holds no
+  # `id-token`. The attestation of a release arrives with the jobs that publish.
+  attest:
+    name: attest
+    needs: digests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{platform-*,boms}"
+          path: artefacts
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: digests
+          path: sums
+      - name: Name the subjects, each checked against this run's SHA256SUMS
+        run: python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
+
+  prove:
+    name: run ${{ matrix.target }} from its archive and by uvx
+    needs: [plan, digests]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.platforms) }}
+    env:
+      TARGET: ${{ matrix.target }}
+      WHEEL: ${{ matrix.wheel }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ needs.plan.outputs.uv }}
+          enable-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: platform-${{ matrix.target }}
+          path: artefacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: digests
+          path: sums
+      - name: Check each file against this run's SHA256SUMS, and the wheel against the one list of what it may hold
+        run: |
+          python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
+          python3 -I packaging/package.py check-wheel "artefacts/$WHEEL"
+      - name: Run the program from its archive, and from the wheel by uvx with no index, and compare what each says
+        run: |
+          mkdir unpacked
+          tar --extract --gzip --file artefacts/kinegraph-*-"$TARGET".tar.gz --directory unpacked
+          unpacked/*/kinegraph describe > archive.txt
+          uv --version
+          uvx --offline --no-index --no-config --isolated --from "artefacts/$WHEEL" kinegraph describe > uvx.txt
+          cmp archive.txt uvx.txt
+          cat archive.txt
+
+  prove-musl:
+    name: run ${{ matrix.target }} from its archive and its wheel on Alpine
+    needs: [plan, digests]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.musl) }}
+    env:
+      TARGET: ${{ matrix.target }}
+      WHEEL: ${{ matrix.wheel }}
+      ALPINE: public.ecr.aws/docker/library/alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: platform-${{ matrix.target }}
+          path: artefacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: digests
+          path: sums
+      - name: Check each file against this run's SHA256SUMS
+        run: python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
+      - name: Run the program from its archive, and from its wheel installed by pip, on musl, and compare what each says
+        run: |
+          docker run --rm -v "$PWD:/w:ro" -e WHEEL -e TARGET "$ALPINE" sh -euc '
+            apk add --no-cache python3 py3-pip > /dev/null
+            mkdir /tmp/unpacked
+            tar -xzf /w/artefacts/kinegraph-*-"$TARGET".tar.gz -C /tmp/unpacked
+            /tmp/unpacked/*/kinegraph describe > /tmp/archive.txt
+            python3 -m venv /tmp/venv
+            /tmp/venv/bin/pip install --quiet --no-index "/w/artefacts/$WHEEL"
+            /tmp/venv/bin/kinegraph describe > /tmp/wheel.txt
+            cmp /tmp/archive.txt /tmp/wheel.txt
+            cat /tmp/archive.txt
+          '
