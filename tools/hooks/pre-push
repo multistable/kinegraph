@@ -3,7 +3,8 @@
 # Git runs this before each push, once `cargo xtask doctor --install` has switched it on.
 # It first runs the clone's own check, `pre-push.local` in the hooks folder that each
 # worktree of the clone shares, where one stands, with git's arguments and the same lines;
-# when that refuses, or cannot be run, so does this, since no push goes unread by it. Then it refuses what a public repository cannot take back:
+# when that refuses, or cannot be run, so does this, since no push goes unread by it.
+# Then it refuses what a public repository cannot take back:
 #
 # - a push to `main`, which takes a change by pull request alone;
 # - a forced push, which takes away commits that others may have read;
@@ -28,7 +29,7 @@ refuse() {
 # Git gives the lines once; both checks read them.
 lines=$(cat)
 own="$(git rev-parse --git-common-dir)/hooks/pre-push.local"
-if [ -f "$own" ] && ! { [ -z "$lines" ] || printf '%s\n' "$lines"; } | "$own" "$@"; then
+if { [ -e "$own" ] || [ -L "$own" ]; } && ! { [ -z "$lines" ] || printf '%s\n' "$lines"; } | "$own" "$@"; then
   refuse "This clone's own check, \`$own\`, refused the push, or cannot be run." "Read what it said above. Where it cannot be run, make it so with \`chmod u+x\`, or take it away."
 fi
 
