@@ -50,7 +50,7 @@ A command asks the runner for one thing, and carries a key (§4), so that carryi
 
 | Command | What it asks for | What it carries beside its key |
 |---|---|---|
-| `run` | one attempt at a firing's work, or at a turn | the job's key, the kind and its version, what the work is given, the names of the secrets that it reads, how long it may take, and the instant before which it must not start |
+| `run` | one attempt at a firing's work, or at a turn | the job's key, the kind and its version, what the work is given, the secrets that it reads, each by its name and its position in what the work is given, how long it may take, and the instant before which it must not start |
 | `cancel` | that a job still at work be told to stop | |
 | `set_timer`, `cancel_timer` | a timer, and its end | the instant |
 | `start_run` | a run of another workflow | the workflow's name, the arguments, and the caller: this run, the call's node and tag, and the depth |
@@ -61,7 +61,7 @@ A command asks the runner for one thing, and carries a key (§4), so that carryi
 | `ask`, `withdraw` | an approval's request, and its end | the title, the context, and the instant at which the window ends |
 | `finish` | the end of the run | the final status, and the output or the error |
 
-What an attempt at an effect's work is given is the node's configuration with its reads resolved. What a turn is given is the state that the process keeps and one event: its start, with the configuration; a message of its own; or one of its timers.
+What an attempt at an effect's work is given is the node's configuration with its reads resolved. A read of a secret is not resolved: its position is left empty, and the command names the secret and the position ([worker](worker.md) §2). What a turn is given is the state that the process keeps and one event: its start, with the configuration; a message of its own; or one of its timers.
 
 **The record is no command.** A runner writes a run's record from the state after each step. What a record holds is not this page's to say.
 
