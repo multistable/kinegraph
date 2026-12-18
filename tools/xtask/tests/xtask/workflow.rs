@@ -304,3 +304,52 @@ fn the_release_takes_the_checks_pins() {
         "uv=1.0.1\nnode=2.0.1\npnpm-url=https://pnpm/linux-x86_64\npnpm-sha256=pnpm-linux-x86_64\n"
     );
 }
+
+/// The one step that holds perch's key, as it stands in `semantic.yml`.
+const PERCH_STEP: &str = r#"name: Ask the rules of the change's code
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PERCH_API_KEY: ${{ secrets.PERCH_API_KEY }}
+          PERCH_BASE_URL: https://api.typesafe.ai/v1/systemone
+        run: |
+          export HOME="$RUNNER_TEMP/home"
+          mkdir "$HOME"
+          node .perch/node_modules/@lakeday/perch/bin/perch.mjs scan --since "$BASE" --filter type=lint --out "$RUNNER_TEMP/perch"
+"#;
+
+/// perch's key reaches the one step that runs perch, and only on a pull request from the repository itself.
+///
+/// Scenario: the workflow `semantic.yml` is read: its trigger, its permissions, its job's condition and each of its steps.
+///
+/// Expected behavior:
+/// - it starts on a pull request alone, opened, pushed to or reopened, and on no other event;
+/// - the workflow holds no permission, and the job reads the repository and nothing else;
+/// - the job runs only when the pull request's head is this repository, and not Dependabot's;
+/// - the workflow names a secret once, `PERCH_API_KEY`, in the one step that runs perch, which stands exactly as written: it sends to the one endpoint and hands the key to no later step.
+#[test]
+fn perch_s_key_reaches_one_step_of_the_repository_s_own_pull_requests() {
+    let workflow = held("workflows/semantic.yml");
+    let (_, on) = workflow.split_once("\non:\n").unwrap();
+    let (on, _) = on.split_once("\npermissions:").unwrap();
+    assert_eq!(
+        on,
+        "  pull_request:\n    types: [opened, synchronize, reopened]\n"
+    );
+    assert_eq!(workflow.matches("permissions:").count(), 2);
+    assert!(workflow.contains("\npermissions: {}\n"));
+
+    let guard = "\n    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' }}\n";
+    let (_, job) = workflow.split_once("\n  semantic:\n").unwrap();
+    let (head, _) = job.split_once("\n    steps:\n").unwrap();
+    assert!(format!("\n{head}\n").contains(guard), "{head}");
+    let (_, granted) = head.split_once("\n    permissions:\n").unwrap();
+    assert_eq!(granted, "      contents: read");
+
+    assert_eq!(workflow.matches("secrets").count(), 1);
+    let named: Vec<&str> = steps(&workflow, "semantic")
+        .into_iter()
+        .filter(|step| step.contains("secrets"))
+        .collect();
+    assert_eq!(named.len(), 1);
+    assert_eq!(named[0], PERCH_STEP);
+}
