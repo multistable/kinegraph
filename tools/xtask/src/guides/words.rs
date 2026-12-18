@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The phrases never said: each that `tools/xtask/words.toml` lists is refused in a tracked file, whatever its case, with what is said instead. The rows of a table whose header is `| Not said | Said |` are where a page names them, and the list itself is read by no other check, so both are passed over. A fault is a line `[ERROR] <path>:<line>: <what>`, the form that `members.toml` calls `cases`.
+//! The phrases never said: each that `tools/xtask/words.toml` lists is refused in a tracked file, whatever its case, with what is said instead. The rows of a table whose header is `| Not said | Said |` are where a page names them, and the list itself is read by no other check, so both are passed over. It matches a phrase on one line, its words one space apart, in a file that reads as text; any other writing of it is a reader's to find. A fault is a line `[ERROR] <path>:<line>: <what>`, the form that `members.toml` calls `cases`.
 
 use std::io::{self, Write};
 use std::process::Command;
@@ -62,7 +62,7 @@ pub(crate) fn check(out: &mut impl Write, err: &mut impl Write) -> io::Result<u8
     let mut faults = 0;
     for file in listed
         .split('\0')
-        .filter(|file| *file != LIST && !file.starts_with("tools/xtask/planted/"))
+        .filter(|file| *file != LIST && !file.starts_with("tools/xtask/planted/words/"))
     {
         let Ok(text) = std::fs::read_to_string(file) else {
             continue;

@@ -5,20 +5,20 @@ use crate::tree::Tree;
 
 /// A phrase of the list is refused at its line whatever its case, and a word that two senses share is not.
 ///
-/// Scenario: a list of two made-up phrases, so that this file says none of the real list's; a file that says one in other letters' case, a page that names both in a table headed `| Not said | Said |`, and a text that says "token" as what moves through a graph and as a bearer token.
+/// Scenario: a list of two made-up phrases, one written with a capital, so that this file says none of the real list's; a file that says one in other letters' case, a page that names both in a table headed `| Not said | Said |` and says one on the line after it, and a text that says "token" as what moves through a graph and as a bearer token.
 ///
 /// Expected behavior:
-/// - it exits 1, and names the one line with the phrase and what is said instead, and nothing else;
+/// - it exits 1, and names each line that says a phrase outside the table, with what is said instead, and nothing else;
 /// - without the list it exits 2, and says what to do.
 #[test]
 fn a_phrase_never_said_is_refused_and_a_shared_word_is_not() {
     let tree = Tree::new("words", "");
-    let list = "[[phrase]]\nsaid = \"warp drive\"\ninstead = \"engine\"\n[[phrase]]\nsaid = \"flux capacitor\"\ninstead = \"store\"\n";
+    let list = "[[phrase]]\nsaid = \"warp drive\"\ninstead = \"engine\"\n[[phrase]]\nsaid = \"Flux capacitor\"\ninstead = \"store\"\n";
     tree.write("tools/xtask/words.toml", list);
-    tree.write("a.md", "One line.\nIt holds a FLUX capacitor.\n");
+    tree.write("a.md", "One line.\nIt holds a flux capacitor.\n");
     tree.write(
         "b.md",
-        "| Not said | Said |\n|---|---|\n| warp drive, flux capacitor | engine, store |\n",
+        "| Not said | Said |\n|---|---|\n| warp drive, flux capacitor | engine, store |\nAfter it, a warp drive.\n",
     );
     tree.write(
         "c.rs",
@@ -31,7 +31,7 @@ fn a_phrase_never_said_is_refused_and_a_shared_word_is_not() {
         (said.exit, said.out.as_str()),
         (
             Some(1),
-            "[ERROR] a.md:2: It says \"flux capacitor\", which is never said: say \"store\"\n"
+            "[ERROR] a.md:2: It says \"Flux capacitor\", which is never said: say \"store\"\n[ERROR] b.md:4: It says \"warp drive\", which is never said: say \"engine\"\n"
         ),
         "{}",
         said.err
