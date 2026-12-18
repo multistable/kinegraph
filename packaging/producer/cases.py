@@ -5,6 +5,8 @@
 """The producer's own cases, which `package.py check` runs."""
 
 import gzip
+import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -17,6 +19,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from producer.archives import Entry, archive, tar_gz, write_zip
+from producer.bills import Bill, bill_crates, cut, differ, linked_crates, named_crates
 from producer.binaries import meets_tags, stand_in_binary
 from producer.image_cases import image_cases
 from producer.release import (
@@ -28,6 +31,7 @@ from producer.release import (
     licence_files,
     python_spelling,
 )
+from producer.sums import files, unsummed
 from producer.wheels import Build, pypi_accepts, record_line, wheel, wheel_problems
 
 Cases = list[tuple[str, bool]]
@@ -69,6 +73,8 @@ def self_check(release: Release) -> None:
     results += platform_cases(release, platform, program)
     results += archive_cases(release, program)
     results += notices_cases(release)
+    results += sums_cases(release)
+    results += cover_cases()
     results.extend(image_cases(release))
     results.extend(loading())
     for what, passed in results:
@@ -286,6 +292,98 @@ def platform_cases(release: Release, platform: Platform, program: bytes) -> Case
         )
     )
     return results
+
+
+def sums_cases(release: Release) -> Cases:
+    """The cases of the check of a file against the run's `SHA256SUMS`."""
+    results: Cases = []
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        built = root / files(release)[0]
+        built.write_bytes(b"built")
+        other = root / "other.whl"
+        other.write_bytes(b"other")
+        sums = root / "SHA256SUMS"
+        sums.write_text(f"{hashlib.sha256(b'built').hexdigest()}  {built.name}\n")
+        results.append(
+            ("a file that `SHA256SUMS` names with its digest passes", unsummed(sums, [built]) == [])
+        )
+        results.append(
+            (
+                "a file that `SHA256SUMS` does not name is refused",
+                "is not named" in " ".join(unsummed(sums, [other])),
+            )
+        )
+        built.write_bytes(b"built again")
+        results.append(
+            (
+                "a file whose bytes are not the ones `SHA256SUMS` names is refused",
+                "names" in " ".join(unsummed(sums, [built])),
+            )
+        )
+    results.append(
+        (
+            "a run makes an archive, a wheel and a bill of materials for each platform",
+            len(files(release)) == 3 * len(release.platforms),
+        )
+    )
+    return results
+
+
+def cover_cases() -> Cases:
+    """The cases of the notices and the bills held to the crates the program links."""
+    linked = linked_crates("kinegraph v1.0.0 (/w)\nserde v1.0.0\nmemchr v2.7.0 (*)\n")
+    named = named_crates("- kinegraph 1.0.0\n- serde 1.0.0\n- memchr 2.7.0\n")
+    wide: Bill = {
+        "components": [
+            {"type": "library", "bom-ref": "serde", "name": "serde", "version": "1.0.0"},
+            {"type": "library", "bom-ref": "memchr", "name": "memchr", "version": "2.7.0"},
+            {"type": "library", "bom-ref": "h2", "name": "h2", "version": "0.4.20"},
+        ],
+        "dependencies": [
+            {"ref": "kinegraph", "dependsOn": ["serde", "h2"]},
+            {"ref": "serde", "dependsOn": ["memchr"]},
+            {"ref": "h2", "dependsOn": ["memchr"]},
+        ],
+    }
+    narrow = cut(json.loads(json.dumps(wide)), linked)
+    program = linked - {"kinegraph 1.0.0"}
+    return [
+        (
+            "cargo tree's lines are read as the crates linked",
+            linked == {"kinegraph 1.0.0", "serde 1.0.0", "memchr 2.7.0"},
+        ),
+        ("notices that name exactly the crates linked pass", differ(named, linked) == ([], [])),
+        (
+            "notices that leave a linked crate out are refused, naming it",
+            differ(named - {"memchr 2.7.0"}, linked) == (["memchr 2.7.0"], []),
+        ),
+        (
+            "notices that name a crate the program does not link are refused, naming it",
+            differ(named | {"windows-sys 0.61.2"}, linked) == ([], ["windows-sys 0.61.2"]),
+        ),
+        (
+            "empty notices name no crate, and are refused",
+            differ(named_crates(""), linked)[0] == sorted(linked),
+        ),
+        (
+            "a program's bill is cut to the crates it links, each other's entry and mention out",
+            bill_crates(narrow) == {"serde 1.0.0", "memchr 2.7.0"}
+            and narrow.get("dependencies")
+            == [
+                {"ref": "kinegraph", "dependsOn": ["serde"]},
+                {"ref": "serde", "dependsOn": ["memchr"]},
+            ],
+        ),
+        (
+            "a program's bill that names exactly what it links, but itself, passes",
+            differ(bill_crates(narrow), program) == ([], []),
+        ),
+        (
+            "a program's bill that names a crate the program does not link is refused",
+            differ(bill_crates(wide), program) == ([], ["h2 0.4.20"]),
+        ),
+    ]
 
 
 def notices_cases(release: Release) -> Cases:
