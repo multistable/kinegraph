@@ -19,7 +19,11 @@ A run keeps one *edition* from its start, and its state names it. This page stat
 
 ## 2. Occurrences
 
-Every occurrence carries an id. The id is made of parts, as a key is (§4), by whoever records the occurrence, and the table gives the parts. The first occurrence with an id is the one that counts: a later one with that id changes nothing, whatever it carries (law 4). There are ten kinds:
+Every occurrence carries an id. The id is made of parts, as a key is (§4), by whoever records the occurrence, and the table gives the parts. The first occurrence with an id is the one that counts: a later one with that id changes nothing, whatever it carries (law 4).
+
+An id's first part says where it is from. For an occurrence that the table names by one of the machine's own keys, it is the occurrence's kind. An emission's id and a message's id come from outside the run, and both are written with the one word `arrival` first. So a message that carries the id of an emission that was taken is its duplicate (foundations §2.5), and no id from outside the run meets one that the machine's parts make.
+
+There are ten kinds:
 
 | Occurrence | What happened | Its id | What it carries |
 |---|---|---|---|
@@ -109,13 +113,13 @@ A result is validated against the schema of its port (types §2.5), and a result
 
 On a failed attempt the node's `retry` decides (document §2). Another attempt is made where the failure allows one, its error's type is not among `non_retryable_error_types`, and fewer than `attempts` have been made since the firing started or was last run again. The step then asks `run` again, with the next number and with the instant before which it must not start: `now` and the wait, which is `first_seconds` before the second attempt and `factor` times longer before each one after. A longer wait that the failure itself names is taken instead.
 
-Where no other attempt is made, the firing fails, or, where the node says `exhausted: hold`, it becomes a held step: the step asks `set_timer` for the hold's window (`hold_seconds`), and the run waits for a person. `hold_answered` asks `cancel_timer` for that window. With "run it again" the step asks `run` for the next attempt, under the same job's key, and the count of attempts starts again. With "fail it", and when the window ends, the firing fails with its last error.
+Where no other attempt is made, the firing fails, or, where the node says `exhausted: hold`, it becomes a held step: the step asks `set_timer` for the hold's window (`hold_seconds`), and the run waits for a person. `hold_answered` asks `cancel_timer` for that window. An answer and the window's end are two occurrences with two ids: whichever is recorded first ends the hold, and the other finds a firing that is held no longer and changes nothing (§5.9). With "run it again" the step asks `run` for the next attempt, under the same job's key, and the count of attempts starts again. With "fail it", and when the window ends, the firing fails with its last error.
 
 ### 5.4 A turn that settles
 
 An attempt at a turn that fails gives nothing: no state, no emission and no timer. Another attempt at it is given the same state and the same event.
 
-On a result, the machine keeps the state that the turn gave, and then takes the turn's emissions in the order in which the turn made them, each by the rules of law 5. An emission on a port that closes ends the firing: the emissions after it are refused, and the firing's timers are cancelled. Then the timers that the turn cancelled are cancelled, and those that it set are set.
+On a result, the machine keeps the state that the turn gave, and then takes the turn's emissions in the order in which the turn made them, each by the rules of law 5. An emission on a port that closes ends the firing: the emissions after it are refused, the firing's timers are cancelled, and the timers that the turn set are not set. In a turn that does not close its firing, the timers that it cancelled are cancelled, and those that it set are set.
 
 A process takes one turn at a time. A message of its own or a timer that arrives while a turn is at work waits in the state, in the order of arrival, and the next turn starts when the one before it has settled. What still waits when the process closes is taken by no turn.
 
@@ -165,7 +169,7 @@ Once a run has ended, an occurrence changes nothing. A message alone still gets 
 
 The foundations fix the order of what a step sends and fires (§2.4). The whole order of one step's commands is:
 
-1. what answers the occurrence for its own firing, in this order: the `cancel_timer` of a window or a hold that was answered, and of the timers of a process that closed; the `withdraw` of an approval whose window ended; the timers that a turn cancelled and then those that it set, each in the turn's order; a held step's `set_timer`; the next attempt's `run`, or the process's next turn; a `stop_emitting`;
+1. what answers the occurrence for its own firing, in this order: the `cancel_timer` of a window or a hold that was answered, and of the timers of a process that closed; the `withdraw` of an approval whose window ended; the timers that a turn cancelled and then those that it set, each in the turn's order, where the turn did not close its firing; a held step's `set_timer`; the next attempt's `run`, or the process's next turn; a `stop_emitting`;
 2. what the step ends in other firings, where a collect fires early or the run is asked to stop: in the order of the document's nodes, and for one node in the order of its tags (foundations §2.4), each firing's `cancel`, then its `cancel_timer`, its `stop_run` and its `withdraw`;
 3. the messages that the step sends, in the order of the document's message edges;
 4. the firings that it starts under the root tag, in the order of the document's nodes, each with the commands of §5.2;
