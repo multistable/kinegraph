@@ -8,7 +8,7 @@ The change, the tree, git's history and the pull request: its description, its c
 
 ## What a finding is
 
-A finding reports one fault: the input or state that goes wrong, what happens then, and the line. Report one only when you can name that input:
+"Finding" and "fault" are as the `## Language` of [`AGENTS.md`](AGENTS.md) says. A reader reports a finding only when it names the input or state that reaches the fault:
 
 - a wrong answer or a crash, on a path that input reaches;
 - a broken promise of a published form: an exit code, a field, a line a reader parses;
@@ -27,16 +27,11 @@ No third severity and no style: nothing on format, taste in names, or what you w
 
 ## The duty that a test bites
 
-For each judgment the change adds (a branch, a bound, a refusal), break it with a one-line change and name the test that fails. If none fails, that is a finding: give the one-line break.
+Repeat the breaks the description names, as "A test bites" in `writing-tests` asks; a judgment with no named break is a finding.
 
 ## What only a reader holds
 
-Every rule a guide marks "Held by a reader". Most often missed:
-
-- a test stands in the mirror of its file, as `writing-tests` says;
-- each tool has one configuration, and each language one lock;
-- a sentence that says something is held names what holds it;
-- `match` is kept for closed sets, with no catch-all arm.
+Every rule a guide marks "Held by a reader". Most often missed: where a test stands (`writing-tests`), what a sentence that says something is held must name (`AGENTS.md`'s Rules), and closed sets (`coding-style`).
 
 ## Out of scope
 
@@ -78,4 +73,4 @@ The head is the exact commit read. Every count is written, zeros too; one findin
 
 ## What a reader never does
 
-Merge, approve, or mend: a reader reports, and the change's author fixes. [`GOVERNANCE.md`](GOVERNANCE.md) says who merges.
+Merge, approve, or apply a mend: a reader reports, and the change's author fixes. [`GOVERNANCE.md`](GOVERNANCE.md) says who merges.
