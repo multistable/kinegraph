@@ -119,7 +119,7 @@ Where no other attempt is made, the firing fails, or, where the node says `exhau
 
 An attempt at a turn that fails gives nothing: no state, no emission and no timer. Another attempt at it is given the same state and the same event.
 
-On a result, the machine keeps the state that the turn gave, and then takes the turn's emissions in the order in which the turn made them, each by the rules of law 5. An emission on a port that closes ends the firing: the emissions after it are refused, the firing's timers are cancelled, and the timers that the turn set are not set. In a turn that does not close its firing, the timers that it cancelled are cancelled, and those that it set are set.
+On a result, the machine keeps the state that the turn gave, and then takes the turn's emissions in the order in which the turn made them, each by the rules of law 5. Each has an id of the machine's making: the job's key and the emission's number in the turn, from 1. It is the id in the tag of the token that the emission makes (§4), and it is no arrival's id, so no message can be its duplicate. An emission on a port that closes ends the firing: the emissions after it are refused, the firing's timers are cancelled, and the timers that the turn set are not set. In a turn that does not close its firing, the timers that it cancelled are cancelled, and those that it set are set.
 
 A process takes one turn at a time. A message of its own or a timer that arrives while a turn is at work waits in the state, in the order of arrival, and the next turn starts when the one before it has settled. What still waits when the process closes is taken by no turn.
 
