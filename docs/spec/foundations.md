@@ -228,7 +228,7 @@ Other words used here:
 | Word | Meaning |
 |---|---|
 | **attempt** | one try at a job |
-| **job** | a firing's work, or one turn of a process, as a worker is asked to do it. A job is tried in attempts |
+| **job** | a firing's work, one turn of a process, or a provider's upkeep ([providers](providers.md) §5), as a worker is asked to do it. A job is tried in attempts |
 | **timer** | a time that the run waits for |
 | **held step** | a firing whose attempts ran out and which waits for a person to run it again or fail it |
 | **message** | a payload sent to one of a run's receives |
