@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Weekly updates of every ecosystem the repository locks, each ecosystem's in
 # one grouped pull request, and none of a version younger than fourteen days:
-# most malicious releases are pulled within days. A change here, and each
-# update of an action under `.github/`, waits for its code owner.
+# most malicious releases are pulled within days. A change here, each update
+# of an action under `.github/`, and each update of perch, waits for its code
+# owner.
 # From https://github.com/multistable/munus at
 # 5ab447bd31afb14566779abdb615758c324d802e, by The munus Authors.
 version: 2
