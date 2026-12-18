@@ -254,12 +254,16 @@ fn a_check_past_its_limit_is_stopped_with_all_that_it_started() {
     );
     let pid = |file: &str| Pid::from_raw(tree.read(file).trim().parse().unwrap());
     // A signal ends a program a moment after it is sent, so its end is waited for, 5 s at most.
-    let (_never, tick) = std::sync::mpsc::channel::<()>();
     let ended = (0..250).any(|_| {
-        kill(pid("waits.pid"), None) == Err(Errno::ESRCH)
-            || tick
-                .recv_timeout(std::time::Duration::from_millis(20))
-                .is_ok()
+        if kill(pid("waits.pid"), None) == Err(Errno::ESRCH) {
+            return true;
+        }
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a non-child's death sends no event; polled for 5 s at most"
+        )]
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        false
     });
     assert!(
         ended,
