@@ -1,6 +1,6 @@
 # The kinds that kinegraph carries
 
-The kinds that shape a graph and that start a run. An author's own kinds are effects and processes, each stated by its manifest. These twelve are kinegraph's own, with a thirteenth, `on_webhook`, that the [starts](starts.md) page states: the check and the machine carry them, a document names them with no namespace, and each is at version `1`. This page builds on the [foundations](foundations.md), on [types](types.md), on [the document](document.md) and on [the manifest](manifest.md), and uses their words. It says, for each kind, what `with` takes, which ports the node has and what each emits, and what the node does.
+The kinds that shape a graph and that start a run. An author's own kinds are effects and processes, each stated by its manifest. These twelve are kinegraph's own, with a thirteenth, `on_webhook`, that the [starts](starts.md) page states: the check and the machine carry them, a document names them with no namespace, and each is at version `1`. Three kinds more have no namespace, effects whose work a worker does, and the [pack](pack.md) page states them. This page builds on the [foundations](foundations.md), on [types](types.md), on [the document](document.md) and on [the manifest](manifest.md), and uses their words. It says, for each kind, what `with` takes, which ports the node has and what each emits, and what the node does.
 
 ## 1. The twelve
 

@@ -126,7 +126,7 @@ Beside what the document page and the kinds page refuse, the check refuses an `o
 1. `slug` is left out or is not written as §4.1 says, or another `on_webhook` of the document has the same one;
 2. `methods` is empty, names a method twice, or names one that is not of the three;
 3. `auth` is left out, or holds anything but exactly one of `bearer` and `hmac`, or names no secret;
-4. `signed_payload_format` is `slack_v0` and `timestamp_header` is left out, or `timestamp_tolerance_seconds` is below 0;
+4. `signed_payload_format` is `slack_v0` and `timestamp_header` is left out, or it is `stripe_v1` and `signature_format` is not `github_v1`, so that no instant of signing could be found, or `timestamp_tolerance_seconds` is below 0;
 5. `key` holds a read of anything but `event`, or the check can prove that it does not give a text (types §2.4).
 
 ## 6. Laws
