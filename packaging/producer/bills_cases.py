@@ -107,7 +107,7 @@ def cover_check_cases(release: Release) -> Cases:
             with contextlib.redirect_stdout(io.StringIO()):
                 return refused(lambda: notices_cover(release, notices, root, lambda _: links), "")
 
-        return [
+        held = [
             (
                 "notices that name every linked crate pass the cover check",
                 not cover("- serde 1.0.0\n- memchr 2.7.0\n"),
@@ -118,3 +118,15 @@ def cover_check_cases(release: Release) -> Cases:
                 cover("- serde 1.0.0\n"),
             ),
         ]
+        first = root / bill_name(release, release.platforms[0]["target"])
+        first.write_text(
+            json.dumps({"components": [{"type": "library", "name": "serde", "version": "1.0.0"}]}),
+            encoding="utf-8",
+        )
+        held.append(
+            (
+                "a platform's bill that leaves a linked crate out is refused by the cover check",
+                cover("- serde 1.0.0\n- memchr 2.7.0\n"),
+            )
+        )
+        return held
