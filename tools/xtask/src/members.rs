@@ -19,6 +19,9 @@ struct Members {
     /// Each member by its name, in the file's order.
     #[serde(deserialize_with = "ordered")]
     member: Vec<(String, Member)>,
+    /// The budgets of the guides, which `cargo xtask guides` reads.
+    #[serde(default, rename = "guides")]
+    _guides: toml::Table,
 }
 
 /// One member.
@@ -86,7 +89,7 @@ pub(crate) fn root() -> Result<PathBuf, String> {
 /// Returns the members that the file in `root` lists, or `one` of them alone.
 pub(crate) fn chosen(root: &Path, one: Option<&str>) -> Result<Vec<(String, Member)>, String> {
     let text = std::fs::read_to_string(root.join(FILE)).map_err(|error| error.to_string())?;
-    let Members { mut member } =
+    let Members { mut member, .. } =
         toml::from_str(&text).map_err(|error| format!("`{FILE}`: {error}"))?;
     if let Some(one) = one {
         let names = member
