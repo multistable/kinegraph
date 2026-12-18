@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: Apache-2.0
+# Who owns the files that judge a change, that say what is released, and that hold the
+# project's terms. `GOVERNANCE.md` says what that asks of a change. The last line that
+# matches a file counts.
+
+# What judges a change: the workflows and this file, the repository's own tool with its
+# rules, pins and hooks, the members and their checks, and the map.
+/.github/ @raufer
+/tools/ @raufer
+/members.toml @raufer
+/crates/map.toml @raufer
+
+# The settings that the checks read.
+/.cargo/ @raufer
+/.oxlintrc.jsonc @raufer
+/.prettierignore @raufer
+/.prettierrc.yaml @raufer
+/clippy.toml @raufer
+/rust-toolchain.toml @raufer
+/sgconfig.yml @raufer
+/tsconfig.base.json @raufer
+/charts/kinegraph/ci/ @raufer
+/typescript/kinegraph/pnpm-workspace.yaml @raufer
+/typescript/kinegraph/tsconfig.json @raufer
+/ui/app/package.json @raufer
+/ui/app/tsconfig.json @raufer
+/ui/app/vite.config.ts @raufer
+/ui/package.json @raufer
+/ui/pnpm-workspace.yaml @raufer
+
+# What is packed, and the files that hold a version. The first of them holds the
+# program's, and the workspace's lints.
+/packaging/ @raufer
+/Cargo.toml @raufer
+/charts/kinegraph/Chart.yaml @raufer
+/python/pyproject.toml @raufer
+/python/kinegraph/pyproject.toml @raufer
+/typescript/kinegraph/package.json @raufer
+
+# The project's terms, and how it is run.
+/LICENSE @raufer
+/LICENSES/ @raufer
+/NOTICE @raufer
+/REUSE.toml @raufer
+/GOVERNANCE.md @raufer
+/REVIEW.md @raufer
+/SECURITY.md @raufer

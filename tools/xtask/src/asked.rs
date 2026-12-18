@@ -26,6 +26,9 @@ cargo xtask lints <folder>...
 cargo xtask explain <rule>
     prints what a rule holds and what to do, from its file in `tools/xtask/rules`, or where its tool explains it
     exit 0: it is printed; 2: no file and no tool names the rule
+cargo xtask ci-ok <file>
+    judges a run of CI by what GitHub says of its jobs, the context `needs` in <file>: only a run whose every job succeeded is green
+    exit 0: each succeeded; 1: at least one failed; 2: none failed, and one judged nothing, so the run has no verdict and has to run again
 cargo xtask guides
     prints each link of a Markdown file that leads nowhere, each guide over the budget of `[guides]` in `members.toml`, and each name after `held by` that holds nothing
     exit 0: none; 1: at least one; 2: `members.toml` or git cannot be read
@@ -47,6 +50,8 @@ pub(crate) enum Asked {
     Lints(Vec<String>),
     /// The rule to explain, as a finding names it.
     Explain(String),
+    /// The file that says how each job of a run of CI ended.
+    Verdict(String),
     /// The guides, held to their links, budgets and holders.
     Guides,
     /// The tree, held to the map, with git's pathspecs that leave files out.
@@ -83,6 +88,10 @@ pub(crate) fn read(words: &[String]) -> Result<Asked, String> {
         Some("explain") => {
             let rule = words.next().ok_or("`explain` takes a rule")?;
             return Ok(Asked::Explain(rule.to_owned()));
+        }
+        Some("ci-ok") => {
+            let needs = words.next().ok_or("`ci-ok` takes a file")?;
+            return Ok(Asked::Verdict(needs.to_owned()));
         }
         Some("guides") => {
             return words.next().map_or(Ok(Asked::Guides), |word| {
