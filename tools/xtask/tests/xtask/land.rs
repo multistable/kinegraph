@@ -77,7 +77,7 @@ fn pull(tree: &Tree, head: &str, read: &str) -> Value {
         read.get(..7).unwrap()
     );
     json!({
-        "state": "OPEN", "baseRefName": "main", "author": {"login": "owner"}, "isDraft": false,
+        "state": "OPEN", "baseRefName": "main", "author": {"is_bot": false, "login": "owner"}, "isDraft": false,
         "headRefOid": head, "title": "the change",
         "comments": [{"author": {"login": "owner"}, "body": format!("Read.\n{record}")}],
         "commits": [
@@ -134,6 +134,65 @@ fn a_change_that_holds_is_landed() {
         "{}",
         tree.read("gh.log")
     );
+}
+
+/// Only a code owner who is no bot, or Dependabot, GitHub's app, opens a change that lands.
+///
+/// Scenario: a change that holds, opened in turn by an account named as Dependabot that is no bot, by another bot, and by a code owner flagged as a bot.
+///
+/// Expected behavior:
+/// - each `land` exits 1, names the one who opened it as neither a code owner nor Dependabot, and the log holds no merge.
+#[test]
+fn only_a_code_owner_or_dependabot_opens_what_lands() {
+    let tree = repository("land-opener");
+    tree.run("git switch --quiet --create work");
+    let head = change(&tree, "a");
+    let holds = pull(&tree, &head, &head);
+    for (login, bot) in [
+        ("app/dependabot", false),
+        ("app/renovate", true),
+        ("owner", true),
+    ] {
+        let mut said = holds.clone();
+        said["author"] = json!({"login": login, "is_bot": bot});
+        let refused = landed(&tree, &said, "7");
+        assert_eq!(refused.exit, Some(1), "{login}: {}", refused.err);
+        let why = format!("`{login}` opened it, and is neither a code owner");
+        assert!(refused.out.contains(&why), "{login}: {}", refused.out);
+        assert!(!tree.read("gh.log").contains("pr merge"), "{login}");
+    }
+}
+
+/// A pull request that Dependabot opened lands as one that a code owner opened, with no trailer of Dependabot's in its body.
+///
+/// Scenario: a change opened by Dependabot, GitHub's app, whose one commit carries Dependabot's `Signed-off-by` line and no `Co-Authored-By`, read at its head by a code owner; `land`.
+///
+/// Expected behavior:
+/// - `land` exits 0 and says the merge's commit;
+/// - it asks for a squash at the head with an empty body, which holds no `Signed-off-by` line.
+#[test]
+fn a_change_that_dependabot_opened_is_landed() {
+    let tree = repository("land-dependabot");
+    tree.run("git switch --quiet --create work");
+    let head = change(&tree, "a");
+    let mut said = pull(&tree, &head, &head);
+    said["author"] = json!({"login": "app/dependabot", "is_bot": true});
+    said["commits"] =
+        json!([{"messageBody": "Signed-off-by: dependabot[bot] <support@github.com>"}]);
+
+    let merged = landed(&tree, &said, "7");
+    assert_eq!(merged.exit, Some(0), "{}", merged.err);
+    assert!(
+        merged.out.starts_with("merged=merged-commit\n"),
+        "{}",
+        merged.out
+    );
+    let asked = format!(
+        "pr merge 7 --squash --match-head-commit {head} --subject the change (#7) --body \npr view 7"
+    );
+    let log = tree.read("gh.log");
+    assert!(log.contains(&asked), "{log}");
+    assert!(!log.contains("Signed-off-by"), "{log}");
 }
 
 /// A read of a commit holds for the head that merged `main` into it and changed nothing else, and not for one that changed more.
