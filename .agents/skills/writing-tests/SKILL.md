@@ -31,7 +31,7 @@ fn the_answer_and_the_map_agree() {
 - **In Python:** the docstring of each `test_*` function of a `test_*.py` file: the sentence on its first line, an empty line, then `Scenario:`. Held by `ast-grep/test-in-three-parts`.
 - **In TypeScript:** a `/** */` comment directly above each `test(` and `it(` of a `*.test.ts` or `*.test.tsx` file: the sentence on its second line, and the list directly under `Expected behavior:`. A test stands at the file's top level, never inside `describe(`: there the rule asks for the comment at the margin, and Prettier indents it. Held by `ast-grep/test-in-three-parts` and the check `layout`.
 
-The two labels are exact. The rule reads the form alone: that the list says what the body asserts, and all of it, is held by a reader. So is the test's name, which is the sentence in short: `the_answer_and_the_map_agree`.
+The two labels are exact. The rule reads the form alone. That the list says what the body asserts, and all of it, and that the test's name is the sentence in short, such as `the_answer_and_the_map_agree`: held by a reader.
 
 ## A test stands where a reader of the code looks for it
 
@@ -55,7 +55,7 @@ An example that was run: in `tools/hooks/pre-push`, put `:` in place of the line
 
 The author says in the pull request, for each judgment that the change adds, which line was broken and which test failed. A reader can then repeat it.
 
-For a rule, the break is its planted fault, and `tools/AGENTS.md` says how to plant one. The duty is the same in the three languages, and a reader holds it.
+For a rule, the break is its planted fault, and `tools/AGENTS.md` says how to plant one. The duty is the same in the three languages. Held by a reader.
 
 ## A failing test is mended at its cause
 
