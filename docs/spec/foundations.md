@@ -10,7 +10,7 @@ What kinegraph's engine is, said once: the model in nine statements, the rules t
 
 **3. What is recorded is what arrived.** A runner keeps the occurrences in the order in which they arrived, and `apply` works everything else out again. So `apply` gives the same answer every time, and a run keeps one edition from its start.
 
-**4. A workflow is an acyclic graph of nodes with ports, and data moves as tagged tokens.** A *node* is a step written in the graph, and a *port* is a named output of a node. A *firing* is one piece of work at a node. An *emission* is one output of a firing on one port, and a *token* is an emission that the machine accepted. Every token is kept in one log. A *tag* tells one item's work from another's, and a node fires at most once for each tag. The *root tag* marks what happens once.
+**4. A workflow is an acyclic graph of nodes with ports, and data moves as tagged tokens.** A *node* is a step written in the graph, and a *port* is a named output of a node. A *firing* is one piece of work at a node. An *emission* is one output of a firing on one port. A *token* is what the machine took in on a port: an emission that it accepted, or a message that a receive admitted. Every token is kept in one log. Every firing and every token has a *tag*, which tells one item's work from another's, and a node fires at most once for each tag. The *root tag* marks what happens once.
 
 **5. Every edge settles to one of three states:** taken, not taken, or failed. A branch that is not taken tells its successors so. A *join* is the rule by which a node decides, from its in-edges, whether to fire: it waits until each in-edge has a state, and then its answer is a lookup in a table.
 
@@ -20,75 +20,117 @@ What kinegraph's engine is, said once: the model in nine statements, the rules t
 
 **8. A workflow's interface is worked out from its graph:** what it takes in, what it emits, the messages it receives and what it returns. Whether two workflows fit each other is a rule about who writes and who reads.
 
-**9. Messages are a second relation, outside the graph.** A message gates no node and takes no part in a join. A receive is a mailbox: every arrival gets one verdict, and a refusal is recorded, never raised.
+**9. Messages are a second relation, outside the graph's edges.** No join reads a message. A receive is a mailbox that a run offers: every message that arrives gets one verdict, and a refusal is recorded, never raised.
 
 ## 2. The rules that the statements leave open
 
 ### 2.1 Tags and regions
 
-A tag is made in three places: a map makes one for each item, a port that may fire more than once makes one for each emission, and a receive makes one for each message it admits. The nodes that such tags reach are a *region*, and they fire once for each of its tags. A collect closes a map's region. Everything else is the *root region*, and fires under the root tag.
+A node's work settles once or stays open. A firing that *settles once* does its work and is over, with what it emitted. A firing that *stays open* emits when something happens to it, and is over after its *closing* emission. A process, a call to another workflow and an approval stay open. Every other node settles once.
 
-A join reads each in-edge by where its source stands:
+A token carries its firing's tag, except where a tag is made. Three things make a tag, a new one for each token:
 
-- a source in the root region has one firing, and a node in any region reads it under every tag;
-- a source in the same region is read under the same tag;
-- a source in another region reads as not taken, and never makes the join wait.
+- a map, for each item;
+- a node that stays open and fires under the root tag, for each of its emissions, on whichever port, the closing one included;
+- a receive, for each message that it admits.
 
-A node that a region's tags reach is in that region, so no edge leaves a region, except through the collect that closes a map's. No region stands inside another: inside a region the check refuses a map, and a node with a port that fires more than once. It also refuses a join that needs its in-edges to agree, `all_success` or `all_failed`, where they come from two regions, since under any one tag only one of them settles as the join needs.
+A port whose tokens make tags opens a *region*: the nodes that those tokens reach, each of which fires at most once for each of them. A map's region ends at its collect, which fires once, under the root tag, when the region's work has settled or the collect stops waiting for it (§2.4). No other region ends: it runs to the end of the graph. Every node that is in no region is in the *root region*, and fires at most once, under the root tag. A map, a collect and a receive are always in the root region.
+
+A node that stays open may stand inside a region if none of its ports emits more than once. Its firing keeps the tag that it started under, its closing emission makes no tag, and what follows it stays in the region. So no region opens inside another, and the check refuses what would open one: inside a region, a map, and a node with a port that emits more than once.
+
+Under a tag, a node reads each in-edge by the port that the edge leaves:
+
+- a port that makes tags: the port's token with that tag. Under every other tag the edge is not taken;
+- any other port of a node in the root region: that node's one firing, which is read under every tag;
+- a port of a node in the same region: that node's firing under the same tag;
+- a port of a node in another region: nothing. The edge is not taken, and no join waits for it.
+
+So a node that two regions reach fires once for each token of each. The check refuses a join that needs its in-edges to agree, `all_success` or `all_failed`, where they come from two regions or from two triggers: under one tag only one region's edges are ever taken or failed, and one run starts from one trigger.
 
 ### 2.2 Edges and joins
 
-An edge is *taken* when its source succeeded, the port it leaves is active and its guard holds. It is *failed* when its source failed and no edge of the source answers the failure, or when its source was itself stopped by a failure upstream. In every other settled case it is *not taken*: its source was skipped or cancelled, its port was not active, or its guard was false. A failed source with an edge on its `error` port takes that edge and leaves its others not taken.
+Under a tag, an edge has a state once what it reads has settled.
 
-A node names one of six joins: `all_success`, which is the default, `none_failed_min_one_success`, `all_done`, `any_success`, `any_failed` and `all_failed`. Each waits for every in-edge to settle before it answers. A join that is not satisfied settles its node as `upstream_failed` if any in-edge failed, and as `skipped` otherwise (§2.3 lists the phases).
+It is *taken* when it reads a token and its guard holds, or when it reads a firing that succeeded, the firing made the edge's port active, and its guard holds. It is *failed* when it reads a firing that failed and no edge leaves that node's `error` port, or a firing that is `upstream_failed`. In every other case it is *not taken*: it reads nothing, its port was not active, its guard was false, or its firing was skipped or cancelled. Where an edge does leave the `error` port of a node whose firing failed, that edge is taken if its guard holds, and the node's other edges are not taken.
 
-A *guard* is a condition that is true or false. One that cannot be evaluated is neither: it fails the node it guards. A node's own guard fails that node, an edge's guard fails the edge's target, and a choice's guard fails the choice. A message edge guards no node, so there the message is not sent, and its receipt says why.
+A node names one of six joins:
+
+| Join | Satisfied when |
+|---|---|
+| `all_success`, the default | every in-edge is taken |
+| `none_failed_min_one_success` | no in-edge failed, and at least one is taken |
+| `all_done` | always |
+| `any_success` | at least one in-edge is taken |
+| `any_failed` | at least one in-edge failed |
+| `all_failed` | every in-edge failed, and there is at least one |
+
+Each waits until every in-edge that it reads has settled, and then answers. A join that is not satisfied settles its node as `upstream_failed` if any in-edge failed, and as `skipped` otherwise (§2.3 lists the phases). A node with no in-edge may name `all_success` or `all_done` alone.
+
+A *guard* is a condition that is true or false. A node's own guard is read after its join is satisfied, and where it is false the node is skipped. A guard that cannot be evaluated is neither true nor false: it fails what it guards. A node's own guard fails that node, an edge's guard fails the edge's target, and a choice's guard fails the choice. A message's guard guards no node, so there the message is not sent, and its receipt says why (§2.5).
 
 ### 2.3 Phases and statuses
 
-A firing's phase is one of seven: `pending`, `running`, and the five settled ones, `succeeded`, `failed`, `skipped`, `upstream_failed` and `cancelled`. A settled firing never changes.
+A firing's phase is one of seven: `pending`, `running`, and the five settled ones, `succeeded`, `failed`, `skipped`, `upstream_failed` and `cancelled`. A settled firing never changes. A firing is *closed* once it has settled or has made its closing emission, and what arrives for a closed firing is refused (law 5).
 
-A run's status is `pending`, `running`, or one of three final ones that the machine works out: `completed`, `failed` and `cancelled`. Two more are not the machine's: `terminated` and `timed_out` are written by whoever observes that a run was ended from outside it.
+A node that settles once fails as a firing. A node that stays open reports the failure of its work through a port: it closes on its `failed` port, and its firing has succeeded.
 
-When a run ends, each firing that is still pending is settled as skipped, and each that is still running as failed.
+A run's status is `pending`, `running`, or one of three final ones that the machine works out: `completed`, `failed` and `cancelled`. A run ends when it is asked to stop, or when it is quiet, and its final status is the first of these that applies:
+
+1. `cancelled`, where the run was asked to stop;
+2. `failed`, where a firing is not settled: the run has stalled (law 9);
+3. `failed`, where a failure was left unanswered. A node answers its own failures by saying `on_error: continue`, and only such a node may have an edge on its `error` port. Of a node that does not say so, these fail the run: a firing that failed; and, where the node stays open, a closing on its `failed` port that no edge leaves and that no collect counts;
+4. `completed` otherwise.
+
+Two more statuses are not the machine's: `terminated` and `timed_out` are written by whoever observes that a run was ended from outside it.
+
+When a run ends as `failed` or `cancelled`, each firing that is still pending is settled as skipped, and each that is still running as failed, with the run's end as its reason. A run that ends as `completed` has none left (law 10).
 
 ### 2.4 Order
 
-The outcome of a run does not depend on the order in which independent occurrences arrive (law 7). These pairs are not independent. For each, the order in which the runner recorded the two decides:
+The machine takes one occurrence at a time, in the order in which the runner recorded them. Most pairs of occurrences can be swapped without a change to the run (law 7). Two occurrences *contend* when both bear on one thing in this table, and then the order in which they were recorded decides:
 
-| The pair | What the order decides |
-|---|---|
-| A collect's deadline and a late item | The item first: it is counted. The deadline first: the item's place is cancelled |
-| Two emissions at a port that fires once, or two messages at a receive that takes one | The first is taken, and the second is refused |
-| Two emissions at a port that is one short of its cap | The first is taken, and the second stops its emitter |
-| A firing's closing emission and another emission of that firing | The closing one first: the other is refused. The other first: both are taken |
-| Two items of a map that limits how many run at once | Which starts first. Both run, and the results are the same |
-| Two requests to stop one run | The first is the one kept |
+| What they contend for | The two occurrences | What the order decides |
+|---|---|---|
+| A port's count in one firing | Two emissions at a port that emits once, or at a port that is one short of its cap | The first is taken. The second is refused, and at the cap it also stops its emitter |
+| A firing's closing | A firing's closing emission and another emission of that firing | The closing one first: the other is refused. The other first: both are taken |
+| A receive's count | Two messages at a receive that takes one, or that is one short of its cap | The first is admitted, and the second is refused |
+| A collect's closing | The end of an item's work, and either the deadline after which the collect waits no longer or the failure that breaks its tolerance | The item first: it counts as it ended. The other first: the item's firings that are still running are cancelled, and what they emit later is refused |
+| A run's stopping | A request to stop the run, and an emission, a message or a second request | The request first: what follows it is refused, and a second request changes nothing. The other first: it is taken |
+| A called run's ending | A message to a called run, and that run's end | The message first: it is sent. The end first: it is not, and its receipt says so |
 
-A message sent to a run that has ended is not delivered, and its receipt says so.
+Two occurrences that contend for nothing are *independent*.
 
-The commands that one step asks for are in a stated order too: firings under the root tag in the order of the document's nodes, then firings under other tags, by the order of their tokens and then of the nodes, then collects. That order is part of the contract, and all three runners keep it.
+The commands that one step asks for come in a stated order. First are the messages that the step sends. Then come the firings that it starts under the root tag, in the order of the document's nodes. Then come the firings that it starts under other tags, tag by tag, and under one tag in the order of the document's nodes. Last are the collects that it fires, in the order of the document's nodes.
+
+The tags are taken in this order: by the node whose port made them, nodes in the order in which each first made a tag; then by port, in the order in which each port of that node first made one; then in the order in which the port's tokens were taken.
+
+That order is part of the contract, and all three runners keep it. A step may ask for other commands too, such as cancelling a timer or stopping an emitter. Where those fall is for the contract of the machine to say, and it may not change the order above.
 
 ### 2.5 Messages
 
-Messages are delivered in the order in which the runner recorded them. Each arrival is given the first verdict that applies:
+A message reaches a run from outside it, or along a *message edge* of the workflow that called it. A message edge goes from a port to a call node, and names a receive of the workflow that the node calls. Each time its port is active under a tag, and its guard holds, the edge sends one message to the run that the call node started, at most once for each tag. Each message of an edge gets a *receipt*, which says whether it was sent and, if not, why: its guard was false or could not be evaluated, its payload could not be worked out, the called run was no longer live, or the sending failed.
 
-1. the run has no such receive;
-2. the payload does not fit the receive's schema;
-3. it is a duplicate: an arrival with its id was admitted before;
-4. the receive takes one message, and has taken it;
-5. the receive is at its cap;
-6. it is admitted.
+A call node in the root region starts one run, which takes messages from any sender. A call node inside a region starts one run for each tag, so a message edge into it must leave a node of the same region, and its message goes to the run that was started under the sender's tag.
 
-An arrival at a run that has been asked to stop is refused as that, before any of the six.
+A run gives each message that arrives the first verdict that applies:
 
-A receive stands in the root region. One that admits nothing has no firing, and holds no run open: a run does not wait for a message that may never come. A message sent along a message edge to a node inside a region goes under the sender's tag.
+1. the run was asked to stop;
+2. the run has no such receive;
+3. the payload does not fit the receive's schema;
+4. it is a duplicate: an arrival with its id was taken before;
+5. the receive takes one message, and has taken it;
+6. the receive is at its cap;
+7. it is admitted.
+
+One set of ids serves every arrival of a run, so a message that carries the id of an emission that was taken is a duplicate too.
+
+A receive has no in-edge and no firing. Each message that it admits is a token with a tag of its own (§2.1), and the nodes that follow the receive fire once for each. So a receive holds no run open: a run does not wait for a message that may never come.
 
 ### 2.6 Bounds
 
-The graph has no cycle. One firing emits on one port up to that port's cap, which is 500 unless the node says otherwise. A map takes items up to its cap, which is 500 unless it says otherwise. Calls nest at most 5 deep. A run's record of occurrences is cut at a fixed size, where the run goes on from a snapshot.
+The graph has no cycle. A firing emits on a port up to the port's cap, which is 500 unless its node says another number, and a receive admits messages up to its cap in the same way. A map takes items up to its cap, which is 500 unless it says another number. Calls nest at most 5 deep. A run's record of occurrences is cut at a fixed size, where the run goes on from a snapshot.
 
-These bound the work of a run, and not how long it lasts: a run waits for as long as something it names is still live.
+So the firings and tokens of a run are bounded by numbers that its documents state or leave at these defaults, and no run makes firings without end. Two things have no bound: the events that one firing which stays open takes in, and the time that a run lasts. A run waits for as long as something that it names is still open.
 
 ## 3. What two runs must agree on
 
@@ -96,10 +138,11 @@ Two engines, or two runners, give *the same* run when these observations are equ
 
 - the run's final status, its error code and its output;
 - each firing's node, tag, phase, active ports and payload, after secrets are withheld;
+- each token's node, port, tag and payload, after secrets are withheld;
 - the commands with their keys, in order;
-- each message's verdict.
+- each message's verdict, and each receipt.
 
-An id that is made at random is replaced by the order in which it was first seen. Times and the wording of messages are not compared.
+An id that is made at random is replaced by the order in which it was first seen. Times and the wording of an error are not compared.
 
 ## 4. Laws
 
@@ -110,15 +153,15 @@ A law is a sentence that must be true of every run. The machine is not built yet
 | L1 | **Same in, same out.** `apply` reads no clock, no random source and no network: the same state and occurrence always give the same state and commands | the types, and a suite of properties |
 | L2 | **Replay equals live.** Applying a run's occurrences from the start gives its state, and so does a snapshot with the occurrences that came after it | a suite of properties, and a stop at every step of each runner that keeps state |
 | L3 | **Forward only.** The log of tokens only grows. A firing's phase never moves back: from pending, through running or not, to one settled phase | a suite of properties |
-| L4 | **A duplicate changes nothing.** An occurrence that was already applied leaves every firing and token as it was, and asks for no command | a suite of properties |
-| L5 | **At most once.** A node fires at most once for each tag. A port that fires once takes one emission of a firing, a closed firing takes none, and a port at its cap takes none and stops its emitter. Where more than one refusal applies, the first of this order is given: no such emitter, no such port, a payload that does not fit, a duplicate, a closed firing, a port that has fired its once, a port at its cap | a suite of properties |
-| L6 | **Fit.** A recorded payload fits the schema that the checked graph gives its port | one check when running, and a suite of properties |
-| L7 | **Independence.** Two independent occurrences give the same state and the same commands in either order. §2.4 lists the pairs that are not independent | a suite of properties |
+| L4 | **A duplicate changes nothing.** An arrival whose id was already taken leaves every firing and token as it was, and asks for no command. A duplicate message adds its verdict to the record, and nothing else | a suite of properties |
+| L5 | **At most once.** A node fires at most once for each tag. A port that emits once takes one emission of a firing, a closed firing takes none, and a port at its cap takes none and stops its emitter. An emission is given the first refusal that applies, in this order: the run was asked to stop; its firing is closed; the run has no such firing or port; its payload does not fit; it is a duplicate; its port has emitted its once; its port is at its cap. Only the last asks for a command | a suite of properties |
+| L6 | **Fit.** Every token's payload fits the schema that the checked graph gives its port | one check when running, and a suite of properties |
+| L7 | **Independence.** Two independent occurrences (§2.4) give the same run in either order: the same firings and tokens, with the same phases and payloads, the same verdicts and receipts, and the same commands, whose order may differ | a suite of properties |
 | L8 | **A join is local and total.** Its answer depends only on one state for each in-edge, and every combination of states has an answer | the types, and a test of every combination up to four in-edges |
-| L9 | **No silent stall.** A run is final, or it waits on something named: a timer, a message, an approval, a held step, a job, a process or a called run. A run that is quiet while a firing is unsettled has stalled, in whichever region, and ends as a failure that says so | a suite of properties over generated graphs |
-| L10 | **Nothing left open.** In a final run every firing is settled | a suite of properties |
+| L9 | **No silent stall.** A run that is not final has something open that its state names: a job, a timer, a process, a called run, an approval or a held step. These six kinds are all there are. A run that is quiet while a firing is not settled has stalled, in whichever region, and ends as a failure that says so | a suite of properties over generated graphs |
+| L10 | **Nothing left open.** In a final run every firing is settled, and in a run that completed none was settled by the run's end | a suite of properties |
 | L11 | **Status is worked out.** Working a run's status out again from its state gives the status that is stored, for every status that is the machine's | one function, and a suite of properties |
-| L12 | **Regions agree.** A node that the check places in a region fires only under that region's tags, and one that it places in the root region only under the root tag | a suite of properties over generated graphs |
+| L12 | **Regions agree.** A node that the check puts in a region fires only under tags that the region's port made, and one that it puts in the root region only under the root tag. A token carries a tag that its port made, or else its firing's tag | a suite of properties over generated graphs |
 | L13 | **One behaviour on every runner.** The rehearsal, the local runner and the Temporal runner give the same observations for the same graph, input and occurrences | the runners' shared suite |
 | L14 | **Replacement.** On the recorded answers of the engine that kinegraph replaces, this engine gives the same observations, apart from the differences that are listed with their reasons | the recorded answers |
 | L15 | **Round trip.** A document that is written and read back is itself. The canonical form of a canonical form is itself. Converting a converted document changes nothing | a suite of properties |
@@ -128,30 +171,69 @@ A law is a sentence that must be true of every run. The machine is not built yet
 
 ## 5. Words
 
-Each word has one meaning in the specification. A word that a later page owns is defined there.
+Each word has one meaning in the specification. The page that owns a word says more about it, and never something else.
+
+The model's words:
 
 | Word | Meaning |
 |---|---|
+| **document** | the file that states a workflow |
+| **check** | what turns a document into a checked graph, or refuses it. The machine takes a checked graph alone |
 | **graph** | a workflow's nodes and edges, as its document states them |
 | **node** | a step written in a graph. Always the written thing: the work at a node is a firing |
 | **edge** | a dependency from one node's port to another node |
-| **port** | a named output of a node |
+| **port** | a named output of a node. A firing makes a port *active* by emitting on it |
+| **cap** | the most tokens that a port takes from one firing, or that a receive admits |
 | **join** | the rule by which a node decides from its in-edges whether to fire |
 | **guard** | a condition, true or false, on a node, an edge, a choice or a message |
-| **region** | the nodes that fire once for each tag of one map, port or receive |
+| **reference** | where a node's configuration reads what another node emitted |
+| **region** | the root region, or the nodes that the tokens of one tag-making port reach |
 | **run** | one real execution of a workflow |
 | **firing** | one piece of work at a node, in a run, under one tag |
-| **emission** | one output of a firing on one port |
-| **token** | an emission that the machine accepted: its id, port, tag and payload |
-| **tag** | what tells one item's firings from another's |
+| **emission** | one output of a firing on one port. A firing that stays open ends with its *closing* emission |
+| **token** | what the machine took in on a port: an accepted emission or an admitted message, with its id, port, tag and payload |
+| **payload** | the data that a token carries |
+| **tag** | what tells one item's firings and tokens from another's. The *root tag* marks what happens once |
 | **phase** | where a firing is in its life |
 | **occurrence** | something that happened to a run, which the machine takes in |
 | **command** | something the machine asks a runner to do |
-| **runner** | what carries out the machine's commands and keeps its occurrences |
+| **key** | the name that a command carries, so that carrying it out twice counts once |
+| **snapshot** | a run's state, saved |
+| **runner** | what carries out the machine's commands and keeps its occurrences. There are three: the *rehearsal*, which pretends, with a clock that it holds; the *local runner*, on one server; and the *Temporal runner* |
 | **edition** | the version of the engine's rules that a run keeps |
 | **law** | a sentence that must be true of every run, with what holds it |
 
-Never said, with what is said in its place:
+The kinds of node that the rules name:
+
+| Word | Meaning |
+|---|---|
+| **trigger** | the node that a run starts from |
+| **choice** | a node that makes some of its ports active, by its guards |
+| **map** | a node that emits one token for each item of a list |
+| **collect** | the node that ends a map's region: it fires once, gathers what each item's work gave, and counts the items that failed against what it tolerates |
+| **receive** | a mailbox for messages, which a workflow offers by name |
+| **process** | a node whose work waits for events, such as a message of its own or a timer, and takes each in one turn |
+| **call** | a node that runs another workflow, and emits what that run emits and how it ended |
+| **approval** | a node that waits for a person's answer |
+
+Other words used here:
+
+| Word | Meaning |
+|---|---|
+| **attempt** | one try at a firing's work |
+| **job** | one attempt, or one turn of a process, handed to a worker |
+| **timer** | a time that the run waits for |
+| **held step** | a firing whose attempts ran out and which waits for a person to run it again or fail it |
+| **message** | a payload sent to one of a run's receives |
+| **message edge** | what sends a message from a port to the run that a call node started |
+| **verdict** | what a run decided about a message that arrived |
+| **receipt** | what became of a message that a message edge was to send |
+| **schema** | what a payload must be like |
+| **type**, **fit** | what a value may be, and that one type may stand where another is expected |
+| **canonical form** | the one written form of a document: two documents that say the same have the same one |
+| **error code** | the fixed name of a kind of failure |
+
+Never said, with what is said instead:
 
 | Not said | Said |
 |---|---|
@@ -160,8 +242,8 @@ Never said, with what is said in its place:
 | wave | region, or a step of the machine |
 | token game, coloured Petri net | tagged-token dataflow |
 | soundness, proper completion | the stall of law 9 |
-| liveness | a node fires at most once for each tag |
-| confluence | independent occurrences give the same result (law 7) |
+| liveness | what can fire does fire, or the run says that it stalled (law 9) |
+| confluence | independent occurrences give the same run (law 7) |
 | substitution transition, socket | a call node, a port that a caller reads |
 | accordance | fit |
 
@@ -172,7 +254,7 @@ The engine is modelled on none of these as a whole. Each row says what was taken
 | Idea here | From | Taken, and not taken |
 |---|---|---|
 | Tokens carry tags, and a node fires once for each tag | Tagged-token dataflow: Arvind and Nikhil, "Executing a Program on the MIT Tagged-Token Dataflow Architecture", IEEE Transactions on Computers, 1990 | The tag, which keeps one item's work apart from another's. Not a tag inside a tag, not the hardware, and not streams without end |
-| A branch that is not taken tells its successors | Dead-path elimination, as workflow languages such as WS-BPEL name it | The three states of an edge |
+| A branch that is not taken tells its successors | Dead-path elimination, the name it has in workflow languages: van Breugel and Koshkina, "Dead-Path-Elimination in BPEL4WS", 2005, describes it there | The three states of an edge |
 | The joins | Apache Airflow's trigger rules | Four names: `all_success`, `all_failed`, `all_done` and `none_failed_min_one_success`. Airflow's `one_success` and `one_failed` answer as soon as one input does. Ours wait for every input, and are named `any_success` and `any_failed` to say so |
 | One function decides, and the state is a fold | Jérémie Chassaing, "Functional Event Sourcing Decider", 2021 | `decide`, `evolve` and a first state, joined here into `apply` |
 | Who is told when a process ends, and who ends with it | Erlang and OTP: links and monitors | The two ways to attach to a process |
@@ -183,13 +265,17 @@ The engine is modelled on none of these as a whole. Each row says what was taken
 
 ## Why
 
-**Why one state.** The engine that kinegraph replaces kept what admits an emission in one place, what makes a node ready in another, and a few facts that change both in its host. Each was right, and no text could say what "the state" was. One value can be saved, compared and replayed, and laws 2 and 11 can be stated at all.
+**Why one state.** The engine that kinegraph replaces kept what admits an emission in one store, what makes a node ready in another, and a few facts that change both in its host. Each was right, and no text could say what "the state" was. One value can be saved, compared and replayed, and laws 2 and 11 can be stated at all.
 
 **Why the record is what arrived.** A record of what was decided would have to be kept true to the rules that decided it, across editions. A record of what arrived needs only that the rules give the same answer twice, which law 1 holds.
 
-**Why three states for an edge, and joins that wait.** A join that answers before its in-edges settle must guess whether more can still arrive. A graph with no cycle, in which every branch that is not taken says so, never has to guess: a join becomes a table. The cost is that no join answers early. Collect's deadline is the one place where the engine stops waiting, and §2.4 says what decides there.
+**Why a firing and a token are two things.** A node that stays open works once and emits many times. The engine that kinegraph replaces recorded each emission as one more firing of its node, so one name covered the work and what the work gave. Here the work is the firing, what it gave is the token, and a receive, which does no work, has tokens and no firing.
 
-**Why a stall is a failure in every region.** With these rules a quiet run with an unsettled firing cannot happen. If it does, a rule is broken, and a run that says so is worth more than one that ends as completed with the firing quietly skipped.
+**Why every emission of a node that stays open makes a tag in the root region.** What follows an emission happens once for that emission, and one rule covers every port, the closing one included. The cost is that two such nodes cannot be joined by a join that needs both: each of their emissions is a tag of its own. A collect is the one node where tags meet again.
+
+**Why three states for an edge, and joins that wait.** A join that answers before its in-edges settle must guess whether more can still arrive. A graph with no cycle, in which every branch that is not taken says so, never has to guess: a join becomes a table. The cost is that no join answers early. A collect is the one node that stops waiting, and §2.4 says what decides there.
+
+**Why a stall is a failure in every region.** With these rules a quiet run with a firing that is not settled cannot happen. If it does, a rule is broken, and a run that says so is worth more than one that ends as completed with the firing quietly skipped.
 
 **Why a guard that cannot be evaluated fails.** Read as false, a mistake in a guard routes a run down the wrong branch and leaves no trace. A failure names the guard.
 
