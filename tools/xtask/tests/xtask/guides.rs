@@ -71,18 +71,20 @@ fn a_guide_leads_somewhere_keeps_its_budget_and_names_what_holds() {
 
 /// A name after "held by" holds only as what the words before it say, and else as a definition of that name.
 ///
-/// Scenario: a hub says a check, a setting with the table it lies in, and a test that is defined; and names a check that is only a setting, a setting that is only a part of two longer keys, and a test that the code only calls and names in a comment, the second sentence over two lines. Then, after `in`, a test that is defined and two files that are not there; a list of checks whose last name is a test and no check; and a setting that is only a value.
+/// Scenario: a hub says a check, a setting with the table it lies in, and a test that is defined; and names a check that is only a setting, a setting that is only a part of two longer keys, and a test that the code only calls and names in a comment, the second sentence over two lines. Then, after `in`, a test that is defined and two files that are not there; a list of checks whose last name is a test and no check; a setting that is only a value; and a quoted key of a JSON file and a plain one of a YAML file, in a table that is not there.
 ///
 /// Expected behavior:
-/// - it exits 1, and names the seven that hold nothing, each on its own line.
+/// - it exits 1, and names the eight that hold nothing, each on its own line.
 #[test]
 fn a_name_holds_only_as_what_it_is_said_to_be() {
     let tree = Tree::new("held", MEMBERS);
-    tree.write("AGENTS.md", "Held by the check `layout`, the setting `strict` in `[tool.x]`, and `a_test`.\nHeld by the check `strict`, the setting `timeout`,\nand by `called`.\nHeld by `a_test`, which runs in `not_called`, in `src/gone.rs` and in `gone.toml`.\nHeld by the check `layout`, `layout` and `a_test`.\nHeld by `a_test` in `x.toml` and the setting `xtask`.\n");
+    tree.write("AGENTS.md", "Held by the check `layout`, the setting `strict` in `[tool.x]`, and `a_test`.\nHeld by the check `strict`, the setting `timeout`,\nand by `called`.\nHeld by `a_test`, which runs in `not_called`, in `src/gone.rs` and in `gone.toml`.\nHeld by the check `layout`, `layout` and `a_test`.\nHeld by `a_test` in `x.toml` and the setting `xtask`. Held by the settings `quoted` and `plain` in `[gone.x]`.\n");
     tree.write(
         "x.toml",
         "[tool.x]\nstrict = true\ntimeouts = 1\nlong-timeout = 1\nrun = \"xtask\"\n",
     );
+    tree.write("x.json", "{ \"quoted\": 1 }\n");
+    tree.write("x.yaml", "plain: 1\n");
     tree.write(
         "src/x.rs",
         "fn a_test() { called(); } // called\nfn not_called() {}\n",
@@ -99,6 +101,7 @@ fn a_name_holds_only_as_what_it_is_said_to_be() {
         "AGENTS.md:4: `gone.toml`",
         "AGENTS.md:5: `a_test`",
         "AGENTS.md:6: `xtask`",
+        "AGENTS.md:6: `[gone.x]`",
     ];
     let owed = faults.map(|fault| format!("[ERROR] {fault} is held by nothing: no check, setting, rule, path or definition is named so\n")).concat();
     assert_eq!((said.exit, said.out), (Some(1), owed), "{}", said.err);
