@@ -18,13 +18,13 @@ Where more than one trigger of a workflow takes a start by name, the start says 
 
 A start runs the revision of the workflow that is live at the instant at which the start is taken, and the run keeps it (manifest §5).
 
-**Labels.** A *label* is a name with a text for its value. A start may carry labels, the run keeps them, and a label may be added to a run later. Runs are found by them. The machine never reads a label, so none changes what a run does.
+**Labels.** A *label* is a name with a text for its value. A start may carry labels, and a principal that has the permission (access) may add one to a run later. runs keeps a run's labels with its record, and runs are found by them. The machine never reads a label, so none changes what a run does.
 
 ## 2. How a start is judged
 
 A start is settled in this order, at the first step that settles it. What steps 3 to 5 work out, the machine's own code works out, with no run yet (machine §2).
 
-1. **Its key, where the caller gave one.** A start whose key names a run is answered with that run (§3).
+1. **Its key, where the start carries one already:** a caller's, or a call's. A start whose key names a run is answered with that run (§3).
 2. **Its workflow and trigger.** The start is refused where no workflow of that name is live in the space, where the workflow has no trigger that takes a start this way, or where the start names a trigger that is not one of them.
 3. **Its event.** The start is refused where the event does not pass the trigger's `event_schema`.
 4. **Its key, where the trigger works one out** (§4.1). The start is refused where `key` cannot be worked out, or gives anything but a text of at least one character. A start whose key names a run is answered with that run.
@@ -40,7 +40,7 @@ A start's key is a text. A caller chooses it, a trigger at the door works it out
 
 A start whose key names a run makes none. It changes nothing, whatever it carries, and it is answered with that run, whether the run is live or has ended. This is L4's rule for an occurrence, kept for a start: the first counts. Two starts with one key that arrive at one instant make one run, and each is answered with it.
 
-A start with no key always makes a run.
+A start with no key always makes a run. A workflow's keys are one set, whichever of its triggers a start came by: a start by name whose key is one that a trigger at the door worked out is answered with that delivery's run.
 
 So a caller that sends a start again, because it could not tell whether the first arrived, sends it with the same key and gets the same run. What it gets does not depend on what became of the workflow since: the key is looked up before the workflow is (§2), so the run is named though a newer revision is live, or none. A caller that wants a second run for the same thing, after the first has ended, gives it another key.
 
@@ -48,7 +48,7 @@ A key that a trigger works out is the live trigger's to work out. A delivery tha
 
 ## 4. The door
 
-`on_webhook` is a trigger that takes a request from outside. The server takes such a request at the address `/v1/hooks/{space}/{slug}`, which holds the space and a slug. A request whose sender is proven is a *delivery*, and a delivery that passes the rest of the door's checks is a start.
+`on_webhook` is a trigger that takes a request from outside. The server takes such a request at the address `/v1/hooks/{space}/{slug}`, which holds the space and a slug. A request whose sender is proven is a delivery, in [intake](intake.md)'s sense, and a delivery that passes the rest of the door's checks is a start. The slug in the address is compared with a trigger's exactly as written.
 
 ### 4.1 What `with` takes
 
@@ -67,7 +67,7 @@ The event is the request's body, read as JSON, and an empty body is an empty obj
 
 `auth` is an object with exactly one of two keys. Each names a secret by its name, as a literal text: the door reads the value where the server runs, at each request, and keeps it nowhere.
 
-**`bearer`** holds `secret`. A request passes where its `Authorization` header holds the word `Bearer`, in any case of letters, a space, and the secret's value.
+**`bearer`** holds `secret`. A request passes where its `Authorization` header holds the word `Bearer`, in any case of letters, a space, and the secret's value. Spaces and tabs around the value are taken off before it is compared.
 
 **`hmac`** holds:
 
@@ -84,7 +84,7 @@ The event is the request's body, read as JSON, and an empty body is an empty obj
 A request passes by these steps, and fails at the first that does not hold:
 
 1. The header that `header_name` names is there.
-2. *The instant of signing* is found. With `stripe_v1` it is the first `t=` field of the signature's header. Otherwise, where `timestamp_header` is set, it is that header's value. Otherwise there is none. Where one is looked for, it is there and is a whole number.
+2. *The instant of signing* is found. With `stripe_v1` it is the first `t=` field of the signature's header. Otherwise, where `timestamp_header` is set, it is that header's value. Otherwise there is none. Where one is looked for, it is there and is written in digits alone.
 3. Where there is an instant of signing, it differs from the door's clock by no more than the tolerance, earlier or later.
 4. *The signed bytes* are the body's bytes with `body_only`; the text `v0:`, the instant, `:` and the body with `slack_v0`; and the instant, `.` and the body with `stripe_v1`.
 5. *The expected signature* is the HMAC of the signed bytes, with the algorithm, under the secret's value as UTF-8. It is written in lower-case hexadecimal with `hex` and `github_v1`, and in padded base64 with `base64`.
@@ -107,17 +107,17 @@ A request that does not pass is told which step did not hold, and nothing of wha
 | 6 | its body is not JSON | 400 |
 | 7 | the start is refused (§2) | 422 |
 
-A request that passes check 5 is a delivery, and intake records it, whatever follows. One that fails an earlier check is no delivery: nothing of it is kept but a count.
+A request that passes check 5 is a delivery, and intake records it, whatever follows. One that fails an earlier check is no delivery, and intake keeps nothing of it but a count.
 
-A delivery that passes every check is a start. Its *verdict* is `started` where the start made a run, and `duplicate` where its key named one already (§3). The door answers both with status 200 and an object of two keys, the verdict and the run's id: `{"verdict": "started", "run": "…"}`. A delivery that fails check 6 or 7 is a *rejected delivery*, and its verdict is `rejected`, with why.
+A delivery that passes every check is a start. Its verdict (foundations §5) is `started` where the start made a run, and `duplicate` where its key named one already (§3). The door answers both with status 200 and an object of two keys, the verdict and the run's id: `{"verdict": "started", "run": "…"}`. A delivery that fails check 6 or 7 is a rejected delivery, and its verdict is `rejected`, with why.
 
 **What intake keeps of a delivery:** the trigger that it was for, the instant, its verdict, its key where it had one, and the run that it started or found. It keeps the body of a rejected delivery, so that what the sender got wrong can be seen, and of no other: a run keeps its own event.
 
 ### 4.4 Registrations
 
-intake keeps one *registration* for each `on_webhook` trigger of a live revision, and the door finds a trigger by it. Registrations follow what releases changes: a deployment that makes a revision live makes its registrations and ends those of the revision before it, and a workflow that is retired loses its own.
+intake keeps one registration for each `on_webhook` trigger of a live revision, and the door finds a trigger by it. Registrations follow what releases changes: a deployment that makes a revision live makes its registrations and ends those of the revision before it, and a workflow that is retired loses its own.
 
-In a space, no two live triggers share a slug. The check refuses two in one document (§5), and a deployment that would make two workflows share one is refused.
+In a space, no two live triggers share a slug. The check refuses two in one document (§5), and releases refuses a deployment that would make two workflows share one.
 
 ## 5. What the check refuses
 
@@ -167,7 +167,7 @@ Never said, with what is said instead:
 
 **Why a key that the caller gave is looked up first.** A caller sends a start again to learn what became of the first. Judged first, the answer would change with the workflow: a start that made a run would be refused a day later, because a newer revision asks more of its event or because the workflow was retired, and the caller would take a run that exists for one that was never made.
 
-**Why `auth` is required.** An address that starts runs for whoever finds it is not a trigger that an author would choose knowingly, and a default that allows it is how one is made unknowingly. A sender that cannot sign can present a bearer.
+**Why `auth` is required.** An address that starts runs for whoever finds it is not a trigger that an author would choose knowingly, and a default that allows it is how one is made unknowingly. A sender that cannot sign can present a credential, as `bearer`.
 
 **Why the sender is proven before the body is read.** What an unproven sender sent is read as bytes, to check the signature, and as nothing else. No parser, schema or expression is given input from a sender that nobody has named.
 
