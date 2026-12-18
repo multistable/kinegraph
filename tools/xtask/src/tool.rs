@@ -12,6 +12,7 @@ use std::process::{Command, ExitStatus, Stdio};
 use std::sync::mpsc;
 use std::time::Duration;
 
+use nix::errno::Errno;
 use nix::sys::signal::{Signal, killpg};
 use nix::unistd::Pid;
 
@@ -178,7 +179,11 @@ fn ended(
     if let Ok(status) = wait.recv_timeout(Duration::from_secs(limit)) {
         return status.map(Some).map_err(|error| lost(&error));
     }
-    killpg(group, Signal::SIGKILL).map_err(|error| lost(&error))?;
+    // The group may have ended in the instant after the limit, and then there is none to signal.
+    match killpg(group, Signal::SIGKILL) {
+        Ok(()) | Err(Errno::ESRCH) => {}
+        Err(error) => return Err(lost(&error)),
+    }
     let status = wait.recv().map_err(|error| lost(&error))?;
     status.map(|_| None).map_err(|error| lost(&error))
 }

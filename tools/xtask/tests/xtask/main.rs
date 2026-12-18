@@ -14,6 +14,12 @@ mod tree;
 
 #[cfg(test)]
 use crate::tree::Tree;
+#[cfg(test)]
+use nix::{
+    errno::Errno,
+    sys::signal::{Signal, kill},
+    unistd::Pid,
+};
 
 /// Two members. The tool of `zebra` names the files of `found.txt` and ends badly; those of `ant` print the same, and are content.
 #[cfg(test)]
@@ -246,9 +252,9 @@ fn a_check_past_its_limit_is_stopped_with_all_that_it_started() {
             "[limit] one:1: `sh waits.sh` ran for its limit of 1 s, and was stopped. The last lines that it printed: started the_slow_test / {wide}. — fix: Read `target/xtask/one-test.log` for what waits without end, and correct it; raise the check's `limit` in `members.toml` only where it needs more time.\n"
         )
     );
-    let alive = |file: &str| tree.run(&format!("ps -p {}", tree.read(file).trim())).exit == Some(0);
-    assert!(!alive("waits.pid"));
-    tree.run(&format!("/bin/kill {}", tree.read("leaves.pid").trim()));
+    let pid = |file: &str| Pid::from_raw(tree.read(file).trim().parse().unwrap());
+    assert_eq!(kill(pid("waits.pid"), None), Err(Errno::ESRCH));
+    kill(pid("leaves.pid"), Signal::SIGKILL).unwrap();
 }
 
 /// A tool that could not judge is never a pass, and never a finding.
