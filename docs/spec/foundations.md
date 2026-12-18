@@ -81,7 +81,7 @@ A run's status is `pending`, `running`, or one of three final ones that the mach
 3. `failed`, where a failure was left unanswered. A node answers its own failures by saying `on_error: continue`, and only such a node may have an edge on its `error` port. Of a node that does not say so, these fail the run: a firing that failed; and, where the node stays open, a closing on its `failed` port that no edge leaves and that no collect counts;
 4. `completed` otherwise.
 
-Two more statuses are not the machine's: `terminated` and `timed_out` are written by whoever observes that a run was ended from outside it.
+The machine writes those. Three endings are written from outside it, by whoever observes them, and a run's record says who wrote its status: `terminated` and `timed_out`, where a run was ended from outside it; and `failed`, where the engine itself could not go on, with an error code that says so.
 
 When a run ends as `failed` or `cancelled`, each firing that is still pending is settled as skipped, and each that is still running as failed, with the run's end as its reason. A run that ends as `completed` has none left (law 10).
 
@@ -94,8 +94,10 @@ The machine takes one occurrence at a time, in the order in which the runner rec
 | A port's count in one firing | Two emissions at a port that emits once, or at a port that is one short of its cap | The first is taken. The second is refused, and at the cap it also stops its emitter |
 | A firing's closing | A firing's closing emission and another emission of that firing | The closing one first: the other is refused. The other first: both are taken |
 | A receive's count | Two messages at a receive that takes one, or that is one short of its cap | The first is admitted, and the second is refused |
-| A collect's closing | The end of an item's work, and either the deadline after which the collect waits no longer or the failure that breaks its tolerance | The item first: it counts as it ended. The other first: the item's firings that are still running are cancelled, and what they emit later is refused |
-| A run's stopping | A request to stop the run, and an emission, a message or a second request | The request first: what follows it is refused, and a second request changes nothing. The other first: it is taken |
+| A collect's closing | The end of an item's work, and either the deadline after which the collect waits no longer or the failure that breaks its tolerance | The item first: it counts as it ended. The other first: the item's firings that have not settled are cancelled, whether they had started or not, and what arrives for the item later is refused |
+| A run's stopping | A request to stop the run, and an emission or a message | The request first: the other is refused. The other first: it is taken |
+| A run's stopping | Two requests to stop the run | The first is kept, and the second changes nothing |
+| A run's ending | A message, and the occurrence that leaves the run quiet | The message first: it is judged as any other, and the run goes on if it is admitted. The other first: the run has ended, and the message is refused |
 | A called run's ending | A message to a called run, and that run's end | The message first: it is sent. The end first: it is not, and its receipt says so |
 
 Two occurrences that contend for nothing are *independent*.
@@ -114,7 +116,7 @@ A call node in the root region starts one run, which takes messages from any sen
 
 A run gives each message that arrives the first verdict that applies:
 
-1. the run was asked to stop;
+1. the run has ended, or was asked to stop;
 2. the run has no such receive;
 3. the payload does not fit the receive's schema;
 4. it is a duplicate: an arrival with its id was taken before;
@@ -154,13 +156,13 @@ A law is a sentence that must be true of every run. The machine is not built yet
 | L2 | **Replay equals live.** Applying a run's occurrences from the start gives its state, and so does a snapshot with the occurrences that came after it | a suite of properties, and a stop at every step of each runner that keeps state |
 | L3 | **Forward only.** The log of tokens only grows. A firing's phase never moves back: from pending, through running or not, to one settled phase | a suite of properties |
 | L4 | **A duplicate changes nothing.** An arrival whose id was already taken leaves every firing and token as it was, and asks for no command. A duplicate message adds its verdict to the record, and nothing else | a suite of properties |
-| L5 | **At most once.** A node fires at most once for each tag. A port that emits once takes one emission of a firing, a closed firing takes none, and a port at its cap takes none and stops its emitter. An emission is given the first refusal that applies, in this order: the run was asked to stop; its firing is closed; the run has no such firing or port; its payload does not fit; it is a duplicate; its port has emitted its once; its port is at its cap. Only the last asks for a command | a suite of properties |
+| L5 | **At most once.** A node fires at most once for each tag. A port that emits once takes one emission of a firing, a closed firing takes none, and a port at its cap takes none and stops its emitter. An emission is given the first refusal that applies, in this order: the run has ended or was asked to stop; its firing is closed; the run has no such firing or port; its payload does not fit; it is a duplicate; its port has emitted its once; its port is at its cap. Only the last asks for a command | a suite of properties |
 | L6 | **Fit.** Every token's payload fits the schema that the checked graph gives its port | one check when running, and a suite of properties |
 | L7 | **Independence.** Two independent occurrences (§2.4) give the same run in either order: the same firings and tokens, with the same phases and payloads, the same verdicts and receipts, and the same commands, whose order may differ | a suite of properties |
 | L8 | **A join is local and total.** Its answer depends only on one state for each in-edge, and every combination of states has an answer | the types, and a test of every combination up to four in-edges |
 | L9 | **No silent stall.** A run that is not final has something open that its state names: a job, a timer, a process, a called run, an approval or a held step. These six kinds are all there are. A run that is quiet while a firing is not settled has stalled, in whichever region, and ends as a failure that says so | a suite of properties over generated graphs |
 | L10 | **Nothing left open.** In a final run every firing is settled, and in a run that completed none was settled by the run's end | a suite of properties |
-| L11 | **Status is worked out.** Working a run's status out again from its state gives the status that is stored, for every status that is the machine's | one function, and a suite of properties |
+| L11 | **Status is worked out.** Working a run's status out again from its state gives the status that is stored, wherever the machine wrote it | one function, and a suite of properties |
 | L12 | **Regions agree.** A node that the check puts in a region fires only under tags that the region's port made, and one that it puts in the root region only under the root tag. A token carries a tag that its port made, or else its firing's tag | a suite of properties over generated graphs |
 | L13 | **One behaviour on every runner.** The rehearsal, the local runner and the Temporal runner give the same observations for the same graph, input and occurrences | the runners' shared suite |
 | L14 | **Replacement.** On the recorded answers of the engine that kinegraph replaces, this engine gives the same observations, apart from the differences that are listed with their reasons | the recorded answers |
@@ -257,7 +259,7 @@ The engine is modelled on none of these as a whole. Each row says what was taken
 | A branch that is not taken tells its successors | Dead-path elimination, the name it has in workflow languages: van Breugel and Koshkina, "Dead-Path-Elimination in BPEL4WS", 2005, describes it there | The three states of an edge |
 | The joins | Apache Airflow's trigger rules | Four names: `all_success`, `all_failed`, `all_done` and `none_failed_min_one_success`. Airflow's `one_success` and `one_failed` answer as soon as one input does. Ours wait for every input, and are named `any_success` and `any_failed` to say so |
 | One function decides, and the state is a fold | Jérémie Chassaing, "Functional Event Sourcing Decider", 2021 | `decide`, `evolve` and a first state, joined here into `apply` |
-| Who is told when a process ends, and who ends with it | Erlang and OTP: links and monitors | The two ways to attach to a process |
+| Who is told when a called run ends, and who ends with it | Erlang and OTP: links and monitors | The two ways in which one run attaches to another |
 | Regions are worked out before a run | Forward dataflow analysis, of the family of Kildall's and of Kam and Ullman's frameworks | One analysis over the graph, of what may reach a node |
 | Messages stand outside the graph | BPMN, where a message flow is no sequence flow | The second relation. Nothing else of BPMN |
 | The words token and firing | Petri nets | The words alone. Here a firing consumes nothing, and what is ready is read from states, not from a count of tokens |
