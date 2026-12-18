@@ -81,6 +81,13 @@ run = "ast-grep scan --format github crates tools/xtask/src tools/xtask/tests"
 report = "github"
 fix = "Change the code as `tools/xtask/rules/` says, which holds a file of `{code}` for each language."
 
+# The licences, the sources and the suppliers of what the workspace depends on, by
+# `deny.toml`. On a fresh machine it fetches the crates of every platform.
+[member.crates.check.dependencies]
+run = "cargo-deny --locked --format json --config deny.toml check licenses bans sources"
+report = "cargo-deny"
+fix = "Take another crate, or change `deny.toml`, which says of each of its lists what may stand there."
+
 # A folder holds 15 files of code, in each member that holds code. Git reads the folders, and
 # ignores what it ignores.
 [member.crates.check.folder-size]

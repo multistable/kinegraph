@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# The settings of the secret scan: the scanner's own rules, with no file skipped. Its own
+# `prefilter` skips images, fonts and lock files, and this one, which wins over it, none.
+title = "kinegraph"
+prefilter = '''false'''
+
+[extend]
+useDefault = true

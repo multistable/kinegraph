@@ -40,6 +40,8 @@ impl Tree {
         let tree = Self(PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name));
         fs::create_dir_all(&tree.0).unwrap();
         tree.run("git init --quiet");
+        // What a test staged would be kept, though this repository holds it no more.
+        tree.run("git read-tree --empty");
         tree.run("git clean --quiet --force -d");
         let here = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let listed = Command::new("git")

@@ -14,6 +14,8 @@ mod pushes;
 #[cfg(test)]
 mod reports;
 #[cfg(test)]
+mod scans;
+#[cfg(test)]
 mod tree;
 #[cfg(test)]
 mod verdict;
@@ -376,7 +378,9 @@ fn findings_are_sorted_and_a_person_is_shown_the_first() {
 #[test]
 fn a_rule_is_explained_by_its_own_words() {
     let tree = Tree::new("explain", "");
+    // REUSE-IgnoreStart
     let rule = "# SPDX-License-Identifier: Apache-2.0\n# Why it holds.\nid: a\nlanguage: rust\nmessage: |-\n  what is wrong\n    help: what to do\nrule: { kind: x }\n";
+    // REUSE-IgnoreEnd
     tree.write("tools/xtask/rules/a-rule.rust.yml", rule);
     tree.write("tools/xtask/rules/a-rule.python.yml", rule);
     tree.write("tools/xtask/rules/a-rule-more.rust.yml", rule);
