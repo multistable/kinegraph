@@ -51,8 +51,8 @@ The names are those that `crates/map.toml` lists, and what belongs to a context 
 
 Every case is matched by its name. A branch for "anything else" hides the next case from the compiler, and a boolean parameter is two cases without names.
 
-- **In Rust:** an `enum`, and a `match` with no `_` arm. Held by `clippy/wildcard_enum_match_arm` and `clippy/match_wildcard_for_single_variants`; no boolean parameter, by `clippy/fn_params_excessive_bools`.
-- **In Python:** a union or an `Enum`, and a `match` over all of it. Held by `pyright/reportMatchNotExhaustive`; no positional boolean, by `ruff/FBT001`. That no `case _:` stands in for the cases is held by a reader. `match` is kept for a closed set: a value of no closed set, such as a text, a number or a mapping, is told apart with `if` and `elif`, since a `match` over it is whole only with a `case _:`. Held by a reader.
+- **In Rust:** an `enum`, and a `match` with no `_` arm. Held by `clippy/wildcard_enum_match_arm` and `clippy/match_wildcard_for_single_variants`; a pattern of a case names each field, never `..`, by `ast-grep/closed-set`; no boolean parameter, by `clippy/fn_params_excessive_bools`.
+- **In Python:** a union or an `Enum`, and a `match` over all of it. Held by `pyright/reportMatchNotExhaustive`; no positional boolean, by `ruff/FBT001`. A `case _:`, or a bare name, ends it only as `case _: assert_never(<value>)`, by `ast-grep/closed-set`. `match` is kept for a closed set: a value of no closed set, such as a text, a number or a mapping, is told apart with `if` and `elif`, since a `match` over it is whole only with a `case _:`. Held by `ast-grep/closed-set`.
 - **In TypeScript:** a union with a tag, and a `switch` over the tag. Held by `oxlint/typescript/switch-exhaustiveness-check`. No boolean parameter: held by a reader.
 
 ## A failure is told by its type, never by its words
@@ -79,12 +79,12 @@ It silences one line or one item, never a file, and it fails once it silences no
 - **In Python:** `# noqa: <rule> -- <reason>` and `# pyright: ignore[<rule>] -- <reason>`. A `# type: ignore` silences nothing here. Held by `ruff/PGH003`, `ruff/PGH004`, `ruff/RUF100`, `pyright/reportUnnecessaryTypeIgnoreComment`, `ast-grep/suppression-in-place` and `ast-grep/suppression-reason`.
 - **In TypeScript:** `// oxlint-disable-next-line <plugin>/<rule> -- <reason>`, and for the compiler `// @ts-expect-error: <reason>` alone. Held by `oxlint/unicorn/no-abusive-eslint-disable`, `oxlint/typescript/ban-ts-comment`, `ast-grep/suppression-in-place` and `ast-grep/suppression-reason`; one that silences nothing, by the check `lint`.
 
-## A function and a file have a size limit
+## A function, a file and a folder have a size limit
 
-A function holds 80 lines, counted without blank and comment lines, and a file 500. Split by what the parts are, not to pass.
+A function holds 80 lines, counted without blank and comment lines, a file 500, and a folder 15 files of code. Split by what the parts are, not to pass. The folder is held in every language by the check `folder-size` of each member that holds code.
 
-- **In Rust:** a function, held by `clippy/too_many_lines`. A file, by a reader.
-- **In Python:** both by a reader. `ruff/PLR0915` refuses a function of more than 50 statements.
+- **In Rust:** a function, held by `clippy/too_many_lines`; a file, by `ast-grep/file-size`.
+- **In Python:** a function, without its docstring, held by `ast-grep/function-size`, and `ruff/PLR0915` refuses one of more than 50 statements; a file, by `ast-grep/file-size`.
 - **In TypeScript:** held by `oxlint/eslint/max-lines-per-function` and `oxlint/eslint/max-lines`, which counts every line of the file.
 
 ## A library says nothing by itself, and is handed the time
