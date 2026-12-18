@@ -77,6 +77,7 @@ class Release:
         self.pypi_action: dict[str, str] = release["pypi-action"]
         self.platforms: list[Platform] = release["platform"]
         self.python: str = release["python"]
+        self.client_python: str = release["client-python"]
         # The image's base and the BuildKit that builds it, each by its
         # digest.
         self.image: dict[str, str] = release["image"]

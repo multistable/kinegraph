@@ -26,6 +26,11 @@ pypi-action = { image = "ghcr.io/pypa/gh-action-pypi-publish:7245906fb61fa33a135
 # pinned `uv` installs.
 python = "3.14.10"
 
+# The Python that the clients' proof installs the Python client on, exactly: the
+# lowest that the client states (`requires-python` of `python/kinegraph`), so that
+# the proof runs on its floor.
+client-python = "3.11.18"
+
 # The version of cargo-about that writes `THIRD-PARTY-NOTICES`, which CI installs
 # by `cargo install --locked`.
 cargo-about = "0.9.3"
