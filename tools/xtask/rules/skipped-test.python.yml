@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# A condition or an expected failure skips as surely as `skip` does.
+id: skipped-test.python
+language: python
+severity: error
+message: |-
+  the test is skipped, or expected to fail, so it holds nothing while it still reads as held
+    help: make it pass and take the mark or the call away, or delete the test
+rule:
+  any:
+    - { kind: attribute, regex: '^pytest\.mark\.(skip|skipif|xfail)$' }
+    - { kind: call, has: { field: function, regex: '^pytest\.(skip|importorskip|xfail)$' } }
