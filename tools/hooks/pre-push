@@ -1,7 +1,10 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
 # Git runs this before each push, once `cargo xtask doctor --install` has switched it on.
-# It refuses what a public repository cannot take back:
+# It first runs the clone's own check, `pre-push.local` in the hooks folder that each
+# worktree of the clone shares, where one stands, with git's arguments and the same lines;
+# when that refuses, or cannot be run, so does this, since no push goes unread by it.
+# Then it refuses what a public repository cannot take back:
 #
 # - a push to `main`, which takes a change by pull request alone;
 # - a forced push, which takes away commits that others may have read;
@@ -22,6 +25,13 @@ refuse() {
   echo "refused: $1 — fix: $2" >&2
   wrong=1
 }
+
+# Git gives the lines once; both checks read them.
+lines=$(cat)
+own="$(git rev-parse --git-common-dir)/hooks/pre-push.local"
+if { [ -e "$own" ] || [ -L "$own" ]; } && ! { [ -z "$lines" ] || printf '%s\n' "$lines"; } | "$own" "$@"; then
+  refuse "This clone's own check, \`$own\`, refused the push, or cannot be run." "Read what it said above. Where it cannot be run, make it so with \`chmod u+x\`, or take it away."
+fi
 
 names=
 if [ -n "$list" ]; then
@@ -62,5 +72,7 @@ END
       refuse "The commit $(git rev-parse --short "$commit") holds a name of the list that \`kinegraph.privateNames\` names." "Take the name out, and write the commit again: none of these is pushed yet."
     fi
   done
-done
+done << END
+$lines
+END
 exit "$wrong"
