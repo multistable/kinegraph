@@ -27,7 +27,7 @@ A reader must be able to judge a test without its body, and to tell a wrong test
 fn the_answer_and_the_map_agree() {
 ```
 
-- **In Rust:** `///` lines directly above `#[test]`, or above an attribute that ends in `::test`. Held by `ast-grep/test-in-three-parts`, which reads the sentence and the two labels; the list under `Expected behavior:` is held by a reader.
+- **In Rust:** `///` lines directly above `#[test]`, or above an attribute that ends in `::test`. Held by `ast-grep/test-in-three-parts`, which reads the sentence and the two labels. The list under `Expected behavior:` is held by a reader.
 - **In Python:** the docstring of each `test_*` function of a `test_*.py` file: the sentence on its first line, an empty line, then `Scenario:`. Held by `ast-grep/test-in-three-parts`.
 - **In TypeScript:** a `/** */` comment directly above each `test(` and `it(` of a `*.test.ts` or `*.test.tsx` file: the sentence on its second line, and the list directly under `Expected behavior:`. A test stands at the file's top level, never inside `describe(`: there the rule asks for the comment at the margin, and Prettier indents it. Held by `ast-grep/test-in-three-parts` and the check `layout`.
 
@@ -44,8 +44,8 @@ The two labels are exact. The rule reads the form alone. That the list says what
 A slow test is run less often, and a warning that passes is a fault that nobody reads.
 
 - **In Rust:** nothing bounds a test's time. Held by a reader. A test may `unwrap`, `expect`, panic and index, since its failure is the panic: `clippy.toml` admits them in tests alone.
-- **In Python:** a test fails after 4 seconds and on any warning, and one that is expected to fail and passes fails too. Held by `timeout`, `filterwarnings` and `xfail_strict` in `[tool.pytest.ini_options]` of `python/pyproject.toml`.
-- **In TypeScript:** a test fails after 4 seconds. Held by `--testTimeout` in `typescript/kinegraph/package.json`.
+- **In Python:** a test fails after 4 seconds and on any warning, and one that is expected to fail and passes fails too. Held by the settings `timeout`, `filterwarnings` and `xfail_strict` in `[tool.pytest.ini_options]` of `python/pyproject.toml`.
+- **In TypeScript:** a test fails after 4 seconds. Held by the setting `--testTimeout` in `typescript/kinegraph/package.json`.
 
 ## A test bites
 

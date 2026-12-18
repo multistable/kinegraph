@@ -8,8 +8,8 @@
 - **Every family of ruff's rules is on,** and each exception stands in the settings with its reason. Held by the check `ruff`.
 - **`python/kinegraph/src/kinegraph/describe.py` is written from `contracts/schemas/describe.v1.json`,** never by hand. Held by the check `models`.
 - **A test file mirrors its module:** `python/kinegraph/tests/test_<module>.py` for `python/kinegraph/src/kinegraph/<module>.py`. Held by a reader.
-- **A test ends within 4 seconds, and a warning fails it.** Held by `timeout` and `filterwarnings` in `[tool.pytest.ini_options]`.
-- **The code is read as Python 3.11,** the oldest that the packages support. Held by `pythonVersion` in `[tool.pyright]`.
+- **A test ends within 4 seconds, and a warning fails it.** Held by the settings `timeout` and `filterwarnings` in `[tool.pytest.ini_options]`.
+- **The code is read as Python 3.11,** the oldest that the packages support. Held by the setting `pythonVersion` in `[tool.pyright]`.
 - **Change this file in the change that adds a package, or a rule that is Python's alone.**
 
 ## Map

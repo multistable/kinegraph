@@ -59,7 +59,7 @@ Every case is matched by its name. A branch for "anything else" hides the next c
 
 A caller must be able to do something else for each failure without reading a message. A refusal that a caller acts on carries a code, the same in every language. Held by a reader.
 
-- **In Rust:** a `Result` whose error is an enum or a struct of the crate, with a case for each thing that a caller does otherwise: never a text, never `Box<dyn Error>`. Held by `ast-grep/typed-failure` in a crate's `src` under `crates/`; in the tool and in an example, by a reader. Nothing panics outside a test: no `unwrap`, `expect`, `panic!` or index. Held by `clippy/unwrap_used`, `clippy/expect_used`, `clippy/panic` and `clippy/indexing_slicing`.
+- **In Rust:** a `Result` whose error is an enum or a struct of the crate, with a case for each thing that a caller does otherwise: never a text, never `Box<dyn Error>`. Held by `ast-grep/typed-failure` in a crate's source under `crates/`; in the tool and in an example, by a reader. Nothing panics outside a test: no `unwrap`, `expect`, `panic!` or index. Held by `clippy/unwrap_used`, `clippy/expect_used`, `clippy/panic` and `clippy/indexing_slicing`.
 - **In Python:** raise a class that the package defines, which may be a subclass of a built-in one. Held by `ast-grep/typed-failure` and `ruff/TRY002`. Catch by class, never everything. Held by `ruff/BLE001`.
 - **In TypeScript:** throw a class that the package defines and that extends `Error`, and read a caught value as `unknown`. Held by `ast-grep/typed-failure`, `oxlint/typescript/only-throw-error` and `oxlint/typescript/use-unknown-in-catch-callback-variable`. A refusal that a caller handles is returned, as a case of a tagged union. Held by a reader.
 
@@ -68,7 +68,7 @@ A caller must be able to do something else for each failure without reading a me
 The licence line is the first, and the file's text starts on the second. It says what the file is, why it exists, and each law it keeps where it keeps one: what a caller may rely on, and what no change may break. A doc comment is full sentences in the third person: "Returns the …", never "Return the …". A text holds for its code: change it in the change that makes it false. What a text says: held by a reader. That it is there: held by these.
 
 - **In Rust:** `//!` for the file and `///` for an item. Held by `ast-grep/opening-text`, `rustc/missing_docs` for what a crate exports, and `rustdoc/broken_intra_doc_links` for a link. The text of a private item: held by a reader.
-- **In Python:** a docstring for the module and for each public class and function. Held by ruff's family `D`, such as `ruff/D100` and `ruff/D103`, and by `ast-grep/opening-text` for a module whose name opens with `_`.
+- **In Python:** a docstring for the module and for each public class and function. Held by ruff's family D, such as `ruff/D100` and `ruff/D103`, and by `ast-grep/opening-text` for a module whose name opens with an underscore.
 - **In TypeScript:** a `//` comment for the file, and `/** */` above each export under `src`. Held by `ast-grep/opening-text` and `ast-grep/documented-export`.
 
 ## A suppression is in place, names its rule and says why

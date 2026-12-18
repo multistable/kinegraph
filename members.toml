@@ -88,6 +88,12 @@ run = "xtask folders 15 crates tools/xtask/src tools/xtask/tests"
 report = "cases"
 fix = "Part the folder into folders, each for one thing."
 
+# The guides of the whole repository, whose budgets are the table `[guides]` below.
+[member.crates.check.guides]
+run = "xtask guides"
+report = "cases"
+fix = "Mend the link, part the guide, or name what holds the rule."
+
 # The planted runner puts the faults of other rules in `src/planted/` of each TypeScript
 # package, a folder that names no context, so the map leaves it out.
 [member.crates.check.map]
@@ -290,3 +296,20 @@ kind = "test"
 limit = 300
 report = "github"
 fix = "Make the code do what the test expects, or change the test where what it expects is wrong. `pnpm --dir ui --recursive run test` shows the whole report."
+
+# The budgets of the guides, which `cargo xtask guides` holds. A guide is of the first
+# kind whose `file` its path meets: `*` stands for a part of a path or the start of one,
+# and `**` for any parts. A kind with `language = true` takes only a hub that holds a
+# `## Language` section. A token is four characters. `chain` is what a hub holds together
+# with the hubs above it, the root's among them.
+[guides]
+chain = { tokens = 7800, bytes = 32768 }
+kind = [
+  { name = "root hub", file = "AGENTS.md", lines = 100, tokens = 1200 },
+  { name = "workspace hub", file = "crates/AGENTS.md", lines = 80, tokens = 800 },
+  { name = "hub with a language", file = "**/AGENTS.md", language = true, lines = 200, tokens = 2600 },
+  { name = "hub", file = "**/AGENTS.md", lines = 60, tokens = 700 },
+  { name = "review standard", file = "REVIEW.md", lines = 100, tokens = 1200 },
+  { name = "skill", file = ".agents/skills/*/SKILL.md", lines = 300, tokens = 5000 },
+  { name = "skill's reference", file = ".agents/skills/*/references/*.md", lines = 500, tokens = 8000 },
+]

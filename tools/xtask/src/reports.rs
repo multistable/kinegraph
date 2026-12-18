@@ -108,7 +108,16 @@ fn case(line: &str) -> Option<Told> {
         return Some(Told::test(name, None, std::iter::once("it does not hold")));
     }
     let (path, message) = line.strip_prefix("[ERROR] ")?.split_once(": ")?;
-    Some(Told::new(None, Some((path, 1)), message, None))
+    // A fault may name its line after its path.
+    let at = path
+        .rsplit_once(':')
+        .and_then(|(file, line)| Some((file, line.parse().ok()?)));
+    Some(Told::new(
+        None,
+        Some(at.unwrap_or((path, 1))),
+        message,
+        None,
+    ))
 }
 
 /// Reads a file that its tool would write otherwise. A path that is not whole is told from a tool's other words by its having no space.
