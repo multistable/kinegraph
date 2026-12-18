@@ -161,7 +161,7 @@ Each row says when its first operator is true. A second operator that opens with
 | `run` | the run: its `id`, the `revision` that it runs, the instant at which it `started_at`, and its `depth`, which counts the calls above it |
 | `space` | the name of the run's space |
 | `secrets.<name>` | a secret, by name. The machine carries the name alone, so a secret is read only where a worker does the work (below) |
-| `event` | a trigger's event. Only a trigger's `input_mapping` reads it (§5) |
+| `event` | a trigger's event. A trigger's `input_mapping` reads it (§5), and so does the `key` of a trigger at the door ([starts](starts.md) §4), and nothing else |
 
 A read of a secret is the whole of an expression, as in `{"$expr": "secrets.shop_key"}`, and it stands in the configuration of a node whose work a worker does: an effect or a process. The machine has no value to work anything out with, so it reads a secret nowhere else: not inside a longer expression, not in a template or a guard, and not in the configuration of a node whose work the machine does itself. The position has the type text, and the worker's library fills it ([worker](worker.md) §2).
 

@@ -38,7 +38,7 @@ There are ten kinds:
 | `hold_answered` | a person answered a held step | the key of the hold's timer | whether to run the firing again or to fail it, and who answered |
 | `stop_requested` | the run was asked to stop | the run's id and the word `stop` | who asked |
 
-**A start is judged before the run exists.** The same pure code that the machine is made of judges it: the event against the trigger's schema, the trigger's mapping, and the input against the workflow's input schema (types §2.5). A start that does not pass is refused, and no run exists. One that passes becomes the run's first occurrence. Whether a start makes a new run or reaches one that is live is decided before the machine too, and is not this page's to say.
+**A start is judged before the run exists.** The same pure code that the machine is made of judges it: the event against the trigger's schema, the trigger's `key` where it has one, the trigger's mapping, and the input against the workflow's input schema (types §2.5). A start that does not pass is refused, and no run exists. One that passes becomes the run's first occurrence, unless its key names a run already. The [starts](starts.md) page says in which order a start is judged, and what a key does.
 
 **A result** of an attempt at an effect's work is the payload for `main`. A result of a turn is three things: the state that the process keeps, the emissions that the turn made, in order, and the timers that it set and cancelled. **A failure** is an error, with whether another attempt may be made and how long to wait first, where the worker says so.
 
