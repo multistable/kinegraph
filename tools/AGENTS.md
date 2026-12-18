@@ -29,7 +29,7 @@
 - `tools/xtask/planted/`: the planted faults, a folder for each rule under the folder of its language, and under `tools/xtask/planted/python-modules/` for a rule that reads the package's own modules. The head of `tools/xtask/tests/xtask/planted.rs` says where each is put.
 - `tools/xtask/tests/xtask/`: the tool's tests, a file for each behaviour. `tools/xtask/tests/reports/` holds what each tool printed of a fault, and what is to be said of it.
 - `tools/xtask/tools.toml`: the pins.
-- `tools/hooks/pre-push`: the push hook. It first runs a clone's own check, `hooks/pre-push.local` in the clone's git folder, where one can be run, and refuses the push when that refuses.
+- `tools/hooks/pre-push`: the push hook. It first runs a clone's own check, `hooks/pre-push.local` in the git folder that each worktree of the clone shares, where one stands, and refuses the push when that refuses or cannot be run.
 
 ## To plant a fault
 

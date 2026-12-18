@@ -178,17 +178,21 @@ fn a_name_of_the_private_list_is_refused_and_never_said() {
     assert_eq!(push().exit, Some(0), "{}", push().err);
 }
 
-/// A clone's own check is run first, with what git gives the hook, and its refusal is the push's.
+/// A clone's own check is run first, from each worktree of the clone, with what git gives the hook, and its refusal is the push's.
 ///
-/// Scenario: a new commit is pushed beside a `pre-push.local` in the clone's hooks folder that keeps what it was given and refuses; then again with none there.
+/// Scenario: a new commit is pushed beside a `pre-push.local` in the clone's hooks folder that keeps what it was given and refuses: from the clone, and from a worktree of it; then beside one that cannot be run; then with none there.
 ///
 /// Expected behavior:
-/// - the first push fails, says so, leaves the other repository as it was, and the check was given the remote and the ref's line;
-/// - the second is pushed.
+/// - each of the first three pushes fails, says so, and leaves the other repository as it was, and the check was given the remote and the ref's line;
+/// - the last is pushed.
 #[test]
 fn a_clone_s_own_check_is_run_first() {
     let tree = pushed("push-own-check");
     commit(&tree, "two\n");
+    // A worktree reads the other repository by a path that holds from anywhere.
+    let far = concat!(env!("CARGO_TARGET_TMPDIR"), "/push-own-check/far.git");
+    tree.run(&format!("git remote set-url origin {far}"));
+    tree.run("git worktree add --quiet linked");
     let own = ".git/hooks/pre-push.local";
     tree.write(
         own,
@@ -196,20 +200,29 @@ fn a_clone_s_own_check_is_run_first() {
     );
     tree.run(&format!("chmod u+x {own}"));
     let there = tree.run("git ls-remote origin").out;
-    let said = tree.run("git push origin work");
-    assert_ne!(said.exit, Some(0));
-    assert!(
-        said.err
-            .contains("own check, `.git/hooks/pre-push.local`, refused the push."),
-        "{}",
-        said.err
-    );
-    assert_eq!(tree.run("git ls-remote origin").out, there);
-    let given = tree.read("given");
-    assert!(
-        given.starts_with("origin\nrefs/heads/work ") && given.contains(" refs/heads/work "),
-        "{given}"
-    );
+    let refused = |line: &str, why: &str| {
+        let said = tree.run(line);
+        assert_ne!(said.exit, Some(0), "{line}");
+        let says = format!("{own}`, refused the push, or cannot be run.");
+        assert!(
+            said.err.contains(&says) && said.err.contains(why),
+            "{line}: {}",
+            said.err
+        );
+        assert_eq!(tree.run("git ls-remote origin").out, there, "{line}");
+    };
+    for (line, given, branch) in [
+        ("git push origin work", "given", "work"),
+        ("git -C linked push origin linked", "linked/given", "linked"),
+    ] {
+        refused(line, "");
+        let given = tree.read(given);
+        let line = format!("origin\nrefs/heads/{branch} ");
+        assert!(given.starts_with(&line), "{given}");
+    }
+
+    tree.run(&format!("chmod u-x {own}"));
+    refused("git push origin work", "Permission denied");
 
     tree.run(&format!("rm {own}"));
     let said = tree.run("git push --quiet origin work");
