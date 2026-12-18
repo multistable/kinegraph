@@ -41,7 +41,17 @@ Run with `uv run --no-project packaging/package.py <command>`:
   digest, or the version of `buildx` that builds it.
 - `image-name archive|index` prints the name of the image's layout, as one
   tar, or of its index.
-- `pin cargo-about` prints the version of cargo-about that writes the notices.
+- `matrix [--musl]` prints the platforms as a job's matrix: each target, its
+  runner and its wheel's name; with `--musl`, the Linux targets alone.
+- `files` prints the name of every artefact that a release run makes, one a line.
+- `sums --check S FILE...` refuses unless the `SHA256SUMS` S names each FILE with its
+  SHA-256; a job that uploads or publishes runs it on each file first.
+- `pin TOOL` prints the version of cargo-about, which writes the notices, or of
+  cargo-cyclonedx, which writes the bills of materials.
+- `boms --out D` writes into D the bill of materials of the program on each platform.
+- `notices-cover --notices F --boms D` refuses notices that do not name exactly the
+  crates the program links, and bills that do not name exactly what each platform's
+  binary links.
 - `check` runs the producer's own cases.
 
 Every artefact takes the version of the workspace, `version` of
@@ -88,7 +98,9 @@ def own(name: str) -> ModuleType:
 
 
 own("producer")
+from producer import sums
 from producer.archives import archive
+from producer.bills import boms, notices_cover
 from producer.binaries import meets_tags
 from producer.cases import self_check
 from producer.image import context as image_context
@@ -98,17 +110,43 @@ from producer.release import Release
 from producer.wheels import check_wheels, wheel
 
 
+def release_lists(release: Release, args: argparse.Namespace) -> None:
+    """What `matrix`, `files` and `sums` print, or the refusal of `sums`."""
+    if args.command == "matrix":
+        print(sums.matrix(release, musl=args.musl))
+    elif args.command == "files":
+        print("\n".join(sums.files(release)))
+    else:
+        problems = sums.unsummed(args.check, args.files)
+        for problem in problems:
+            print(f"package.py: {problem}")
+        if problems:
+            sys.exit(1)
+        print(f"each file is named in `{args.check.name}` with its SHA-256")
+
+
 def named(release: Release, command: str, name: str) -> str:
     """What one of the commands that print one value from the release prints."""
     if command == "image-pin":
         return release.image[name]
     if command == "image-name":
         return release.image_archive() if name == "archive" else release.image_index()
-    return release.cargo_about if command == "pin" else release.python
+    if command == "pin":
+        return release.cargo_about if name == "cargo-about" else release.cargo_cyclonedx
+    return release.python
 
 
-def main() -> None:
-    """Does what the command line asks for."""
+def bills(release: Release, args: argparse.Namespace) -> None:
+    """Writes the bills of materials, or holds the notices and the bills to what is linked."""
+    if args.command == "boms":
+        for written in boms(release, args.out):
+            print(written)
+    else:
+        notices_cover(release, args.notices, args.boms)
+
+
+def commands_of() -> argparse.ArgumentParser:
+    """The command line's commands and their arguments."""
     says = (__doc__ or "").partition("\n")[0]
     parser = argparse.ArgumentParser(prog="package.py", description=says)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -131,8 +169,22 @@ def main() -> None:
     commands.add_parser("image-pin").add_argument("name", choices=["base", "buildkit", "buildx"])
     commands.add_parser("image-name").add_argument("name", choices=["archive", "index"])
     commands.add_parser("runtime").add_argument("name", choices=["python"])
-    commands.add_parser("pin").add_argument("tool", choices=["cargo-about"])
-    args = parser.parse_args()
+    commands.add_parser("pin").add_argument("name", choices=["cargo-about", "cargo-cyclonedx"])
+    commands.add_parser("boms").add_argument("--out", required=True, type=Path)
+    cover = commands.add_parser("notices-cover")
+    cover.add_argument("--notices", required=True, type=Path)
+    cover.add_argument("--boms", required=True, type=Path)
+    commands.add_parser("matrix").add_argument("--musl", action="store_true")
+    commands.add_parser("files")
+    summed = commands.add_parser("sums")
+    summed.add_argument("--check", required=True, type=Path)
+    summed.add_argument("files", nargs="+", type=Path)
+    return parser
+
+
+def main() -> None:
+    """Does what the command line asks for."""
+    args = commands_of().parse_args()
 
     release = Release()
     if args.command == "check-wheel":
@@ -148,6 +200,10 @@ def main() -> None:
     elif args.command == "image-pushed":
         digest = image_pushed(args.index, sys.stdin.buffer.read())
         print(f"the registry holds {digest}, the image that was packed")
+    elif args.command in ("boms", "notices-cover"):
+        bills(release, args)
+    elif args.command in ("matrix", "files", "sums"):
+        release_lists(release, args)
     elif args.command in ("image-pin", "image-name", "pin", "runtime"):
         print(named(release, args.command, getattr(args, "name", "")))
     elif args.command == "version":

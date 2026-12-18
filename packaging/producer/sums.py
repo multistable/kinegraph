@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: Apache-2.0
+"""What the release run makes, and the check of each file against its `SHA256SUMS`.
+
+Every artefact of a run passes from job to job through the run's own artefact store, and a job
+that uploads or publishes a file checks it here first, against the `SHA256SUMS` that the job
+`digests` wrote in the same run: the files it hands on are the files that were built, and attested.
+"""
+
+import hashlib
+import json
+from pathlib import Path
+
+from producer.bills import bill_name
+from producer.release import Release
+
+
+def matrix(release: Release, *, musl: bool = False) -> str:
+    """The platforms as the JSON of a job's matrix: each target, its runner and its wheel's
+    name; with `musl`, the Linux targets alone."""
+    rows = [
+        {"target": p["target"], "runner": p["runner"], "wheel": release.wheel_name(p)}
+        for p in release.platforms
+        if not musl or p["target"].endswith("-linux-musl")
+    ]
+    return json.dumps({"include": rows})
+
+
+def files(release: Release) -> list[str]:
+    """The name of every artefact that a run makes, sorted: each platform's archive, wheel and
+    bill of materials."""
+    names = [release.archive_name(p["target"]) for p in release.platforms]
+    names += [release.wheel_name(p) for p in release.platforms]
+    names += [bill_name(release, p["target"]) for p in release.platforms]
+    return sorted(names)
+
+
+def unsummed(sums: Path, paths: list[Path]) -> list[str]:
+    """What is wrong with each of `paths` against `sums`: a file that it does not name, or names
+    with another SHA-256."""
+    named: dict[str, str] = {}
+    for line in sums.read_text(encoding="utf-8").splitlines():
+        digest, _, name = line.partition("  ")
+        named[name] = digest
+    problems: list[str] = []
+    for path in paths:
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        if path.name not in named:
+            problems.append(f"`{path.name}` is not named in `{sums.name}`")
+        elif named[path.name] != digest:
+            problems.append(
+                f"`{path.name}` is {digest}, and `{sums.name}` names {named[path.name]}"
+            )
+    return problems

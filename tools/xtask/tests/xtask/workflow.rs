@@ -261,6 +261,50 @@ fn the_rules_of_main_are_held() {
     }
 }
 
+/// The release takes the versions of uv, Node and pnpm that the checks run, and nothing from a cache.
+///
+/// Scenario: `release.yml` is read, and its step `pins` runs over a `tools/xtask/tools.toml` whose rows for each kind of machine pin other versions.
+///
+/// Expected behavior:
+/// - it uses no action `tools`, and gives the actions that install uv and Node the versions that the step read;
+/// - the step reads the versions, and pnpm's address and digest, of the rows for this kind of runner.
+#[test]
+fn the_release_takes_the_checks_pins() {
+    let release = held("workflows/release.yml");
+    assert!(!release.contains("actions/tools"));
+    assert!(release.contains("\n          version: ${{ needs.plan.outputs.uv }}\n"));
+    assert!(release.contains("\n          node-version: ${{ needs.plan.outputs.node }}\n"));
+
+    let (_, script) = release.split_once("<<'PY'\n").unwrap();
+    let (script, _) = script.split_once("          PY\n").unwrap();
+    let lines: Vec<&str> = script
+        .lines()
+        .map(|line| line.trim_start_matches("          "))
+        .collect();
+    let row = |name: &str, version: &str, machine: &str| {
+        format!(
+            "[[tool]]\nname = \"{name}\"\nversion = \"{version}\"\nmachine = \"{machine}\"\nurl = \"https://{name}/{machine}\"\nsha256 = \"{name}-{machine}\"\n"
+        )
+    };
+    let pins = [
+        row("uv", "1.0.0", "macos-aarch64"),
+        row("uv", "1.0.1", "linux-x86_64"),
+        row("node", "2.0.1", "linux-x86_64"),
+        row("node", "2.0.0", "macos-aarch64"),
+        row("pnpm", "3.0.0", "macos-aarch64"),
+        row("pnpm", "3.0.1", "linux-x86_64"),
+    ];
+    let tree = Tree::new("release-pins", "");
+    tree.write("tools/xtask/tools.toml", &pins.concat());
+    tree.write("pins.py", &lines.join("\n"));
+    let said = tree.run("python3 -I pins.py");
+    assert_eq!(said.exit, Some(0), "{}", said.err);
+    assert_eq!(
+        said.out,
+        "uv=1.0.1\nnode=2.0.1\npnpm-url=https://pnpm/linux-x86_64\npnpm-sha256=pnpm-linux-x86_64\n"
+    );
+}
+
 /// The one step that holds perch's key, as it stands in `semantic.yml`.
 const PERCH_STEP: &str = r#"name: Ask the rules of the change's code
         env:
