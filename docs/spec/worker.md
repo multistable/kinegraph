@@ -4,9 +4,9 @@ How the work that the machine asks for reaches the code that does it, and how th
 
 ## 1. A worker and a job
 
-A worker takes jobs and does their work, and it carries the code of some kinds. A job is a firing's work, or one turn of a process, and it is tried in attempts (foundations §5). What a worker is handed is one attempt at a job.
+A worker takes jobs and does their work, and it carries the code of some kinds. A job is a firing's work, one turn of a process, or the upkeep of a provider's subscriptions ([providers](providers.md) §5), and it is tried in attempts (foundations §5). What a worker is handed is one attempt at a job.
 
-A worker asks for jobs of the kinds that it carries, each by its name and version, in one space. There is no registration: a worker is known for as long as it asks, and one that stops asking is forgotten. Any worker that carries a kind and version may take any job of it in that space. No worker is refused for the build that it runs, and no worker sends a manifest (manifest §5). A worker may ask for a kind that no live document names: it waits, and is handed nothing.
+A worker asks for jobs of the kinds that it carries, each by its name and version, in one space. A provider's worker may ask by namespace ([providers](providers.md) §4). There is no registration: a worker is known for as long as it asks, and one that stops asking is forgotten. Any worker that carries a kind and version may take any job of it in that space. No worker is refused for the build that it runs, and no worker sends a manifest (manifest §5). A worker may ask for a kind that no live document names: it waits, and is handed nothing.
 
 ## 2. What a worker is handed
 
@@ -17,6 +17,7 @@ A worker asks for jobs of the kinds that it carries, each by its name and versio
 | `kind`, `version` | which code is asked for |
 | `run`, `node`, `tag` | the run and the firing that the work is for, which a worker writes in its logs |
 | `given` | what the work is given (below) |
+| `connection` | the connection that the node names, where it names one ([providers](providers.md) §3) |
 | `secrets` | the secrets that the configuration reads (below) |
 | `deadline` | the instant by which the attempt must be settled |
 | `trace` | the trace under which the runner asked for this attempt, as the W3C's Trace Context writes one, so that the worker's spans join it. It is the runner's own, and no part of the run's state |

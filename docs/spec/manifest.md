@@ -11,7 +11,7 @@ A kind has one *manifest* for each of its versions. A manifest is a JSON object 
 | `manifest` | the version of this format, which is `1` | required |
 | `kind` | the kind's name, as a document writes it before the `@` (document §2) | required |
 | `version` | the kind's version, as a document writes it after the `@` | required |
-| `shape` | how the kind's work is done: `effect` or `process` | required |
+| `shape` | how the kind's work is done: `effect` or `process`. A provider's event has a third, `trigger`, whose manifest the [providers](providers.md) page states (§2) | required |
 | `description` | what a node of the kind does, for whoever chooses it | required |
 | `config` | the schema of a node's configuration: what `with` takes (§2) | required |
 | `ports` | the kind's ports, by name (§3) | required |
@@ -19,6 +19,7 @@ A kind has one *manifest* for each of its versions. A manifest is a JSON object 
 | `messages` | the messages that a process takes, by name (§3) | a process alone |
 | `state` | the schema of what a process keeps between its turns (§3) | a process, required |
 | `retry`, `timeout_seconds` | what a node of the kind takes where it leaves them out (document §2) | |
+| `connection` | whether a node of the kind names a connection: `required` or `optional`. Left out, it names none ([providers](providers.md) §3) | |
 | `examples` | what the kind gives for what it is given (§4) | required |
 
 ```json
@@ -149,7 +150,7 @@ On one node no two ports share a name, with the case of letters ignored. The che
 
 ## 4. Examples
 
-A manifest holds at least one *example*: an object with a configuration under `with`, the name of a port under `port`, and what that port gave under `output`. The port is one of the kind's own, or one that the example's own `with` states (§3). The configuration is one whose reads are resolved, so it holds no expression.
+A manifest holds *examples*. Each is an object with a configuration under `with`, the name of a port under `port`, and what that port gave under `output`. A manifest that a library makes from a kind's code holds at least one, which the library asks of the kind's author. One that comes from a provider's catalogue may hold none ([providers](providers.md) §7). The port is one of the kind's own, or one that the example's own `with` states (§3). The configuration is one whose reads are resolved, so it holds no expression.
 
 The check validates each example against the manifest that holds it: `with` against `config`, and `output` against the schema of the port. An example is how a reader learns what the kind gives before running it, and a rehearsal, which does none of the kind's work, answers for the kind from one.
 
@@ -170,6 +171,7 @@ So a manifest has one home, the repository, and a change to it is seen where a c
 A version is a promise, and the types page says when its types keep it: what the kind takes may only grow, what it gives still fits what it promised, and a process still reads what it saved (types §2.7). A version also keeps these, which are not types:
 
 - its shape;
+- whether it takes a connection: a kind that takes one goes on taking it, and one that does not require one does not come to ([providers](providers.md) §3);
 - its ports: none is added and none is taken away, and each keeps whether it closes and its cap;
 - its messages: none is taken away. A new one is growth in what the kind takes;
 - what each position of `config` takes: each `x-takes` stays as it is. A wider one would read text that a document already holds in another way, as where `{{` becomes a slot;
@@ -191,7 +193,7 @@ The check refuses a manifest in which:
 6. an effect holds `node_ports`; or `stated_by` names a field that `config` does not declare, that is not there a list of objects whose schema requires `name`, a text, and declares `cap`, an integer, or that takes an expression;
 7. an effect states a port other than `main`, or gives it `closes` or `cap`; a process states no port that closes, or gives a `cap` to one that does; or a port is named `error` or `failed`;
 8. an effect holds `messages` or `state`, or a process holds no `state`;
-9. there is no example, or an example names a port that neither the kind nor the example's own `with` states, or does not pass the schema that it is held to.
+9. an example names a port that neither the kind nor the example's own `with` states, or does not pass the schema that it is held to.
 
 It refuses a lock file that holds two manifests of one kind and version. A document that names a kind which the lock file does not hold is refused as the document page says (document §2).
 

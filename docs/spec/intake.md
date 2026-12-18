@@ -2,7 +2,7 @@
 
 What arrives from outside, and what it starts: the registrations it keeps for live triggers, the subscriptions it keeps at a provider, and each delivery that comes in, which it checks and either starts or answers a run with, or rejects.
 
-**What it may use:** runs, to start or answer a run; releases, whose live triggers it registers; graphs; and access. rehearsals is a stranger to it.
+**What it may use:** runs, to start or answer a run, and to have a provider's upkeep done as a job; releases, whose live triggers it registers; graphs; and access. rehearsals is a stranger to it.
 
 ## Language
 
@@ -18,15 +18,17 @@ Owns, defined here:
 | **duplicate** | a delivery whose key names a run that an earlier start made |
 | **slug** | [starts](starts.md) |
 | **door** | [starts](starts.md) |
+| **upkeep** | [providers](providers.md) |
+| **hand in** | [providers](providers.md) |
 | **rejected delivery** | a delivery that intake takes no further, with why |
 
-**Reads from below:** the [event of a trigger](document.md) and [provider](graphs.md), graphs' words; changes of live revisions from releases; runs' start and message; graphs' types of an event; access's secret names, to check a signature.
+**Reads from below:** the [event of a trigger](document.md) and [provider](graphs.md), graphs' words; changes of live revisions from releases; runs' start and message; graphs' types of an event; access's secret names, to check a signature, and its connection, which is part of what names a subscription.
 
 **Translates at:** **event**: intake delivers it; graphs says its type; the machine never takes an event, only an occurrence. **delivery**: here an arrival from outside; a node receives a message.
 
 ## Laws
 
-intake keeps S2 and S3 of the [starts](starts.md) page: no request becomes a delivery before its sender is proven, and every delivery has one verdict. S1, a key and one run, is runs'.
+intake keeps S2 and S3 of the [starts](starts.md) page: no request becomes a delivery before its sender is proven, and every delivery has one verdict. S1, a key and one run, is runs'. It keeps V2 and V3 of the [providers](providers.md) page: a removal stays owed, and an event that is handed in twice starts once.
 
 ## Why
 
