@@ -125,7 +125,7 @@ Where `output_schema` is stated, the model is made to answer with one value of t
 
 | The service answers | What follows |
 |---|---|
-| status 200 | `main` where the answer holds what was asked. Where it does not, the failure that the paragraph above names |
+| status 200 | `main` where the answer holds what was asked. Where it does not, `llm.schema_mismatch` or `llm.empty_response`, as the paragraph on `output_schema` says |
 | status 429 | a failure of type `llm.rate_limited`, retryable. It says to wait what the service says, and 30 seconds where it says nothing |
 | status 401 or 403 | a failure of type `llm.auth_error`, not retryable |
 | status 400, 404 or 422 | a failure of type `llm.bad_request`, not retryable |
