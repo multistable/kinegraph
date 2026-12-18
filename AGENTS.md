@@ -15,6 +15,7 @@ This is the root hub. Read it first; the hub nearest your file adds to it.
 | add a dependency, or move a version | `tools/AGENTS.md` |
 | add a member, or change what one publishes or reads | the head of `members.toml` |
 | commit, push or open a pull request | `CONTRIBUTING.md` |
+| read a change, or leave its record | `REVIEW.md` |
 
 ## If your session started in another repository
 
