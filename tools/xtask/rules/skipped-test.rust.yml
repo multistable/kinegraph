@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-# A test that runs on one platform alone is compiled there alone, by `#[cfg]`.
+# A test that runs on one platform alone is compiled there alone, by `#[cfg]`. A bare
+# `#[ignore]` is clippy's `ignore_without_reason` too.
 id: skipped-test.rust
 language: rust
 severity: error
 message: |-
   the test is skipped, so it holds nothing while it still reads as held
-    help: make it pass and take `#[ignore]` away, or delete the test
-rule: { kind: attribute_item, regex: '^#\[ignore\s*(\]|=|\()' }
+    help: make it pass and take `ignore` away, or delete the test
+rule: { kind: attribute_item, regex: '^#\[(ignore\s*(\]|=|\()|cfg_attr\(.*\bignore\b)' }

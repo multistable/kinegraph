@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A planted fault.
 
+#[cfg(test)]
+mod cfg;
+
 fn main() {}
 
 /// Tests that one is one.

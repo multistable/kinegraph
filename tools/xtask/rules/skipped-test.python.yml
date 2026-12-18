@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-# A condition or an expected failure skips as surely as `skip` does.
+# A condition or an expected failure skips as surely as `skip` does. pytest is spelled
+# `pytest.` alone, which ruff's PT013 holds, so that no other name hides a mark or a call.
 id: skipped-test.python
 language: python
 severity: error
