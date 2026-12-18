@@ -8,6 +8,8 @@ that uploads or publishes a file checks it here first, against the `SHA256SUMS` 
 
 import hashlib
 import json
+import re
+import sys
 from pathlib import Path
 
 from producer.bills import bill_name
@@ -27,11 +29,21 @@ def matrix(release: Release, *, musl: bool = False) -> str:
 
 def files(release: Release) -> list[str]:
     """The name of every artefact that a run makes, sorted: each platform's archive, wheel and
-    bill of materials."""
+    bill of materials, and the image's layout and index."""
     names = [release.archive_name(p["target"]) for p in release.platforms]
     names += [release.wheel_name(p) for p in release.platforms]
     names += [bill_name(release, p["target"]) for p in release.platforms]
+    names += [release.image_archive(), release.image_index()]
     return sorted(names)
+
+
+def dev_tag(commit: str) -> str:
+    """The tag of the development build of `commit`, a full commit id: `dev-<commit>`, outside
+    `v*`, which the release's own tags and their rule hold, and one name for the image and the
+    pre-release alike."""
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        sys.exit(f"package.py: `{commit}` is no full commit id, and a build is named by one.")
+    return f"dev-{commit}"
 
 
 def unsummed(sums: Path, paths: list[Path]) -> list[str]:

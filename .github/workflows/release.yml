@@ -2,13 +2,13 @@
 # The release: builds the program once for each platform of packaging/release.toml,
 # packs its archive and its wheel with the notices of what it is built from, lists
 # every artefact with its digest in SHA256SUMS, names what a release attests, and
-# proves each archive and wheel on its own platform. Every run is a dry run, and
-# publishes nothing, until the release jobs that publish arrive.
+# proves each archive and wheel on its own platform. It publishes nothing to a
+# registry until the release jobs that publish arrive. A push to `main` also
+# publishes its development build (the job `dev`).
 #
-# A push to `main` builds only when it changes the workspace's version, which is
-# what merging a release's pull request does; any other push plans and stops, so
-# that no push builds twice what ci.yml builds for it. A run started by hand on
-# `main`, and a pull request that changes this file or `packaging/`, build all.
+# A push to `main` and a pull request run it when they change what the release is
+# built from, the one list of paths below; nothing else they change could make other
+# bytes. A run started by hand builds all.
 #
 # Each artefact is built once and passes from job to job through the run's own
 # artefact store alone, and a job that uploads or publishes a file checks it first
@@ -28,10 +28,22 @@ name: release
 on:
   push:
     branches: [main]
-  pull_request:
-    paths:
+    # What the release is built from: the program's crates and their lock, the page
+    # it serves, the packaging, the pins, the licence files and this workflow.
+    paths: &built
+      - .cargo/**
       - .github/workflows/release.yml
+      - Cargo.lock
+      - Cargo.toml
+      - LICENSE
+      - NOTICE
+      - crates/**
       - packaging/**
+      - rust-toolchain.toml
+      - tools/xtask/tools.toml
+      - ui/**
+  pull_request:
+    paths: *built
   workflow_dispatch:
 
 permissions: {}
@@ -58,7 +70,6 @@ jobs:
     permissions:
       contents: read
     outputs:
-      due: ${{ steps.due.outputs.due }}
       platforms: ${{ steps.plan.outputs.platforms }}
       musl: ${{ steps.plan.outputs.musl }}
       uv: ${{ steps.pins.outputs.uv }}
@@ -69,19 +80,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2
-      - id: due
-        name: Say whether this run builds, which a push does only when it changes the version
-        env:
-          EVENT: ${{ github.event_name }}
-        run: |
-          version() { git show "$1:Cargo.toml" | python3 -I -c 'import sys, tomllib; print(tomllib.loads(sys.stdin.read())["workspace"]["package"]["version"])'; }
-          if [ "$EVENT" != push ] || [ "$(version HEAD)" != "$(version HEAD^)" ]; then
-            echo "due=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "due=false" >> "$GITHUB_OUTPUT"
-            echo "The push leaves the version at $(version HEAD): nothing is built." >> "$GITHUB_STEP_SUMMARY"
-          fi
       - id: plan
         name: Read the platforms and the artefacts from packaging/release.toml
         run: |
@@ -109,7 +107,6 @@ jobs:
   bundle:
     name: bundle
     needs: plan
-    if: needs.plan.outputs.due == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -240,9 +237,64 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # The image, of the Linux program of its archive, built twice by the pinned
+  # BuildKit and refused unless both builds are the same bytes, as ci.yml builds it.
+  image:
+    name: image
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: platform-x86_64-unknown-linux-musl
+          path: platform
+      - name: Read the pins of buildx and BuildKit
+        id: pins
+        run: |
+          echo "buildx=$(python3 -I packaging/package.py image-pin buildx)" >> "$GITHUB_OUTPUT"
+          echo "buildkit=$(python3 -I packaging/package.py image-pin buildkit)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          version: v${{ steps.pins.outputs.buildx }}
+          driver: docker
+          cache-binary: false
+      - name: Start BuildKit, tried three times
+        env:
+          BUILDKIT: ${{ steps.pins.outputs.buildkit }}
+        run: .github/thrice.sh docker buildx create --use --bootstrap --driver docker-container --driver-opt "image=$BUILDKIT"
+      - name: Build the image twice, refused unless both builds are the same bytes, each holding the archive's program
+        env:
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
+          REVISION: ${{ github.sha }}
+        run: |
+          docker buildx version | grep -F " v$(python3 -I packaging/package.py image-pin buildx) "
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          base=$(python3 -I packaging/package.py image-pin base)
+          version=$(python3 -I packaging/package.py version | jq -r .version)
+          for n in 1 2; do
+            python3 -I packaging/package.py image-context --archives platform --out "context-$n"
+            find "context-$n" -exec touch --date "$n days" {} +
+            docker buildx build --no-cache --platform linux/amd64 --build-arg BUILDKIT_MULTI_PLATFORM=1 --provenance=false --sbom=false --build-arg BASE="$base" --build-arg SOURCE="$SOURCE" --build-arg VERSION="$version" --build-arg REVISION="$REVISION" --file "context-$n/Containerfile" --output "type=oci,tar=false,dest=layout-$n,rewrite-timestamp=true" "context-$n"
+            python3 -I packaging/package.py image-pack --layout "layout-$n" --archives platform --out "image-$n"
+          done
+          diff -r image-1 image-2
+          sha256sum image-1/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image
+          path: image-1/*
+          if-no-files-found: error
+          retention-days: 30
+
   digests:
     name: digests
-    needs: [notices, build]
+    needs: [notices, build, image]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -253,7 +305,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: "{platform-*,boms}"
+          pattern: "{platform-*,boms,image}"
           path: artefacts
           merge-multiple: true
       - name: Check that the run made every artefact the release names, and nothing else
@@ -295,7 +347,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: "{platform-*,boms}"
+          pattern: "{platform-*,boms,image}"
           path: artefacts
           merge-multiple: true
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -389,3 +441,92 @@ jobs:
             cmp /tmp/archive.txt /tmp/wheel.txt
             cat /tmp/archive.txt
           '
+
+  # The development build of a push to `main`: every file of the run, each checked
+  # against its SHA256SUMS and attested with this workflow's identity; the image
+  # pushed to `ghcr.io/<repository>:dev-<commit>`, and the files to the pre-release
+  # `dev-<commit>`, one name for both. It names no environment, so no registry that
+  # trusts this workflow in the environment `release` takes its identity: it reaches
+  # the repository's own releases and its own package, and nothing else.
+  dev:
+    name: development build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'multistable/kinegraph'
+    needs: [attest, prove, prove-musl]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # to make the pre-release and its tag
+      packages: write # to push the image to the repository's own package
+      id-token: write # to sign the attestations with the run's identity
+      attestations: write # to store them with the repository
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{platform-*,boms,image}"
+          path: artefacts
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: digests
+          path: sums
+      - id: tag
+        name: Check each file against this run's SHA256SUMS, and name the build
+        env:
+          REVISION: ${{ github.sha }}
+        run: |
+          python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
+          echo "tag=$(python3 -I packaging/package.py dev-tag "$REVISION")" >> "$GITHUB_OUTPUT"
+      - name: Attest each file's provenance with this workflow's identity
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: artefacts/*
+      # One login, written to Docker's own file, which the push and the attestation
+      # both read: `actions/attest` takes its credential from that file alone.
+      - id: push
+        name: Push the image byte for byte, and refuse unless the registry holds its index
+        env:
+          TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          name="ghcr.io/${REPOSITORY,,}"
+          index="artefacts/$(python3 -I packaging/package.py image-name index)"
+          archive="artefacts/$(python3 -I packaging/package.py image-name archive)"
+          printf '%s' "$TOKEN" | skopeo login --authfile "$HOME/.docker/config.json" ghcr.io --username "$ACTOR" --password-stdin
+          skopeo copy --all --preserve-digests --authfile "$HOME/.docker/config.json" "oci-archive:$archive" "docker://$name:$TAG"
+          skopeo inspect --raw --authfile "$HOME/.docker/config.json" "docker://$name:$TAG" | python3 -I packaging/package.py image-pushed --index "$index"
+          digest="sha256:$(sha256sum "$index" | cut -d' ' -f1)"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "The image \`$name:$TAG\` is \`$name@$digest\`: pin that digest." >> "$GITHUB_STEP_SUMMARY"
+      - name: Attest the image's provenance with this workflow's identity
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.push.outputs.name }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      # A draft first, then its files, then published, which makes the tag. A
+      # published release is immutable, so a run again of the same commit finds it
+      # published and changes nothing.
+      - name: Make the pre-release of the build, with every file and SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          REVISION: ${{ github.sha }}
+        run: |
+          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null || echo none)
+          if [ "$draft" = false ]; then
+            echo "The pre-release \`$TAG\` is published already, and nothing is changed." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$draft" = none ]; then
+            gh release create "$TAG" --draft --prerelease --target "$REVISION" --title "$TAG" --notes "The development build of $REVISION, no release. docs/guide/release.md says how to install it by its digest."
+          fi
+          gh release upload "$TAG" --clobber artefacts/* sums/SHA256SUMS
+          gh release edit "$TAG" --draft=false
+          echo "The pre-release is \`$TAG\`." >> "$GITHUB_STEP_SUMMARY"
