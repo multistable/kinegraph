@@ -116,7 +116,7 @@ The check refuses a literal that is out of range. A value that is worked out in 
 
 An emit hands its payload to the run's caller: the call node that started the run emits it, on its port of that name. So a workflow's emits are part of its interface (types §2.7).
 
-`main` emits an object with `name`, `payload` and `delivered`. `delivered` is false where the run has no caller, where the call node has no port of that name, where that port is at its cap, and where the handing over failed. The emit has succeeded all the same: a workflow runs alike whether it was called or started.
+`main` emits an object with `name`, `payload` and `delivered`. `delivered` is false where the run has no caller, where the call node has no port of that name, and where the caller has said that the port is at its cap ([machine](machine.md) §5.7). It says what the run knew as the emit fired. The emit has succeeded all the same: a workflow runs alike whether it was called or started.
 
 Where `data_schema` is stated, the engine validates the payload against it, and a payload that does not pass fails the firing (types §2.5). No two emits of a document share a name, with the case of letters ignored, and none is named `completed` or `failed`, which are a call's own ports.
 

@@ -79,7 +79,8 @@ A run's status is `pending`, `running`, or one of three final ones that the mach
 1. `cancelled`, where the run was asked to stop;
 2. `failed`, where a firing is not settled: the run has stalled (law 9);
 3. `failed`, where a failure was left unanswered. A node answers its own failures by saying `on_error: continue`, and only such a node may have an edge on its `error` port. Of a node that does not say so, these fail the run: a firing that failed; and, where the node stays open, a closing on its `failed` port that no edge leaves and that no collect counts;
-4. `completed` otherwise.
+4. `failed`, where the run would complete and its output cannot be worked out;
+5. `completed` otherwise.
 
 The machine writes those. Three endings are written from outside it, by whoever observes them, and a run's record says who wrote its status: `terminated` and `timed_out`, where a run was ended from outside it; and `failed`, where the engine itself could not go on: its runner writes that, with an error code that says so.
 
@@ -99,6 +100,8 @@ The machine takes one occurrence at a time, in the order in which the runner rec
 | A run's stopping | Two requests to stop the run | The first is kept, and the second changes nothing |
 | A run's ending | A message, and the occurrence that leaves the run quiet | The message first: it is judged as any other, and the run goes on if it is admitted. The other first: the run has ended, and the message is refused |
 | A called run's ending | A message to a called run, and that run's end | The message first: it is sent. The end first: it is not, and its receipt says so |
+| A wait for a person | A person's answer, to an approval or to a held step, and the timer that ends its window | The answer first: it counts, and the timer changes nothing. The timer first: the window has ended, and the answer changes nothing |
+| A process's closing | A message of a process's own, and the turn whose emission closes the process | The message first: it is admitted, and no turn takes it. The closing first: the message gets the verdict that the run has no such receive |
 
 Two occurrences that contend for nothing are *independent*.
 
