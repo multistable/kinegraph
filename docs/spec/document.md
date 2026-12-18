@@ -188,7 +188,7 @@ A trigger emits once, on `main`, an object with two keys: `event`, the event as 
 
 `output` is a value (§4): a literal, with an expression at any position that reads from the run. It is worked out once, when the run ends as `completed`, and it is the run's output. A run that ends in any other way has none. Left out, the output is an empty object.
 
-What the output may read is the types page's to say (types §2.2): it reads the input, and nodes of the root region, and each read of a node may be missing, since a run completes whatever was skipped on the way. So an output that is one read of a node is refused (types §2.3): an output states its keys, and a key whose read gives no value is left out. The type of the output is part of the workflow's interface (types §2.7), so a caller's read of a key that the output does not state is refused where the two are deployed.
+What the output may read is the types page's to say (types §2.2): it reads the input, and nodes of the root region, and each read of a node may be missing, since a run completes whatever was skipped on the way. So an output whose tree may be missing is refused (types §2.3), as one read of a node always is: an output states its keys, and a key whose read gives no value is left out. The type of the output is part of the workflow's interface (types §2.7), so a caller's read of a key that the output does not state is refused where the two are deployed.
 
 ## 7. What the check refuses
 
