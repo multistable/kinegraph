@@ -14,7 +14,7 @@ Each takes `retry` and `timeout_seconds`, as every effect does (document §2). T
 
 **One attempt, one sending.** An attempt sends its request once, or asks its question once. Nothing is tried again inside an attempt. Whether the work is tried again is the machine's to decide (machine §5.3), from what the failure says: `retryable`, and `retry_after_seconds` where what answered said how long to wait (worker §3).
 
-**One limit of time.** The worker gives a request until the attempt's deadline (worker §4) and no longer, and an attempt that has no answer by then ends as `attempt.timed_out`, as any attempt does. No field of these kinds states another limit.
+**One limit of time.** The worker gives a request until the attempt's deadline (worker §4) and no longer. At the deadline the worker abandons the request and settles nothing: the engine ends the attempt as `attempt.timed_out`, as it ends any attempt (worker §4). No field of these kinds states another limit.
 
 **A secret is read where it is used.** A bearer's token, a signing secret and the key for a model are each written as the read of a secret, alone at its position (document §4). So the worker's library fills it, the machine never has it (L17), and what the node gives back is withheld (worker §2).
 
@@ -22,14 +22,14 @@ Each takes `retry` and `timeout_seconds`, as every effect does (document §2). T
 
 `http_request` and `webhook` send to the address that `url` gives once the node's reads are resolved. Before a request is sent, the worker checks the url:
 
-1. Its scheme is `http` or `https`, and it has a host.
+1. Its scheme is `http` or `https`, it has a host, and it holds no user information. It may name a port. A fragment is not sent.
 2. Where the host is written as an address, the address is public. Where it is a name, every address that the name resolves to is public.
 
-An address is *public* where no special-purpose range holds it (RFC 6890): it is not loopback, private, link-local, shared, multicast, unspecified or reserved. An IPv4 address that is carried inside an IPv6 one is judged as the IPv4 address.
+An address is *public* where it is not multicast, and the lists of special-purpose addresses (RFC 6890, with RFC 8190) either do not hold it or say that it is globally reachable. So no loopback, private, link-local, shared or unspecified address is public, and no reserved one. An IPv6 address that carries an IPv4 one, in the mapped form (`::ffff:0:0/96`) or under the translation prefix (`64:ff9b::/96`), is judged as the IPv4 address that it carries.
 
-A url that does not pass fails the attempt with `http.blocked_url`, and no further attempt is made.
+A url that does not pass fails the attempt with `http.blocked_url`, and no further attempt is made. A name that resolves to no address fails as a connection that was not made does (§3), and may be tried again.
 
-The request is sent to one of the addresses that were checked, and to no other, so a name that resolves otherwise a moment later changes nothing. A redirect is not followed: an answer whose status is in the 300s is an answer like any other, judged by its status.
+The request is sent to one of the addresses that were checked, directly and through no proxy, and to no other, so a name that resolves otherwise a moment later changes nothing. A redirect is not followed: an answer whose status is in the 300s is an answer like any other, judged by its status.
 
 ## 3. `http_request`
 
@@ -43,7 +43,7 @@ The request is sent to one of the addresses that were checked, and to no other, 
 | `auth` | the proof that the request carries (§5) | none | as §5 says |
 | `fail_on_status` | whether an answer outside the 200s is a failure | `true` | a literal |
 
-**What is sent.** The node's headers; then the headers of the proof, each in the stead of a header of the same name; then two that the worker adds where the node wrote none of that name. `Content-Type: application/json` is added where a body is sent. `Idempotency-Key`, which holds the job's key (machine §4), is added where the method is not `GET`: the key is the same at every attempt, so a receiver that keeps it does the work once.
+**What is sent.** The node's headers; then the headers of the proof, each in the stead of a header of the same name; then two that the worker adds where the node wrote none of that name. `Content-Type: application/json` is added where a body is sent. `Idempotency-Key` is added where the method is not `GET`. It holds the SHA-256 of the job's key (machine §4) as UTF-8, in lower-case hexadecimal, since a key may hold characters that a header may not. It is the same at every attempt, so a receiver that keeps it does the work once.
 
 **What `main` gives.**
 
@@ -63,7 +63,7 @@ At most 524,288 bytes of a body are read. `body` is null where the answer has no
 | a status in the 200s | `main` |
 | status 429 | a failure of type `http.rate_limited`, retryable. It says to wait what the answer's `Retry-After` says, where that is a number of seconds written in digits alone, and 30 seconds otherwise |
 | status 408, or one in the 500s | a failure of type `http.unavailable`, retryable |
-| any other status | a failure of type `http.status`, not retryable. Its `details` hold `status_code` and `body_excerpt`, the first 500 bytes of the body |
+| any other status | a failure of type `http.status`, not retryable. Its `details` hold `status_code` and `body_excerpt`, the first 500 bytes of the body, read as text as `body` is |
 | none: no connection was made, or it broke | a failure of type `http.unreachable`, retryable |
 
 Where `fail_on_status` is `false`, every answer goes to `main`, whatever its status, and only the last row fails.
@@ -80,7 +80,7 @@ Where `fail_on_status` is `false`, every answer goes to `main`, whatever its sta
 
 What is sent is as §3 says, and both of the worker's headers are added, since there is always a body and the method is never `GET`.
 
-`main` gives `status_code` and `duration_ms`, as §3 does, and nothing of the answer's body. The answer is judged as §3's table judges it, with one row changed: any status that is not in the 200s, 408, 429 or in the 500s is a failure of type `webhook.rejected`, not retryable, with the same `details`.
+`main` gives `status_code` and `duration_ms`, as §3 does, and nothing of the answer's body. The answer is judged as §3's table judges it, so its failures are `http.rate_limited`, `http.unavailable` and `http.unreachable` as there, with one row changed: any status that is not in the 200s, 408, 429 or in the 500s is a failure of type `webhook.rejected`, not retryable, with the same `details`.
 
 ## 5. The proof that a request carries
 
@@ -88,7 +88,7 @@ What is sent is as §3 says, and both of the worker's headers are added, since t
 
 **`bearer`** holds `token`, the read of a secret. It adds the header `Authorization`, with the word `Bearer`, a space and the secret's value.
 
-**`hmac`** holds `secret`, the read of a secret, and five fields with the meanings and the values where left out that the starts page gives them: `algorithm`, `header_name`, `signature_format`, `signed_payload_format` and `timestamp_header`. It has no tolerance, since it checks nothing.
+**`hmac`** holds `secret`, the read of a secret, and five fields with the meanings and the values where left out that the starts page gives them: `algorithm`, `header_name`, `signature_format`, `signed_payload_format` and `timestamp_header`. It has no tolerance, since it checks nothing. `token` and `secret` each take an expression, and each of the five other fields takes a literal (manifest §2).
 
 - *The instant of signing* is the worker's clock at the sending, in whole seconds.
 - *The signed bytes* are made as the door makes them, from the body exactly as it is sent, and from no bytes where there is no body.
@@ -119,7 +119,7 @@ A node of this kind asks one question of a model through Anthropic's Messages AP
 | `model` | the name of the model that answered |
 | `usage` | an object of two whole numbers, `input_tokens` and `output_tokens` |
 
-Where `output_schema` is stated, the model is made to answer with one value of that schema, and the worker validates the value against it (types §2.5). An answer that holds no such value, or one that does not pass, is a failure of type `llm.schema_mismatch`, retryable, and its message holds the first five violations. Where none is stated, an answer that holds no text is a failure of type `llm.empty_response`, retryable.
+Where `output_schema` is stated, the model is made to answer with one value of that schema, and the worker validates the value against it (types §2.5). An answer that holds no such value, or one that does not pass, is a failure of type `llm.schema_mismatch`, retryable; where the value does not pass, the failure's message holds the violation (types §2.5). Where none is stated, an answer that holds no text is a failure of type `llm.empty_response`, retryable.
 
 **How the service's answer is judged:**
 
@@ -130,7 +130,7 @@ Where `output_schema` is stated, the model is made to answer with one value of t
 | status 401 or 403 | a failure of type `llm.auth_error`, not retryable |
 | status 400, 404 or 422 | a failure of type `llm.bad_request`, not retryable |
 | any other status in the 400s | a failure of type `llm.api_error`, not retryable |
-| a status in the 500s, or nothing | a failure of type `llm.unavailable`, retryable |
+| a status in the 500s, any other answer, or none | a failure of type `llm.unavailable`, retryable |
 
 Each failure that is not retryable holds the status in its `details`.
 
@@ -140,8 +140,8 @@ An attempt that is made again asks again, and the service counts the question ag
 
 The manifests of the three refuse most of what can be written wrongly, as any manifest does (manifest §2). Beside that, the check refuses a node of these kinds in which:
 
-1. `url` is a literal whose scheme is neither `http` nor `https`;
-2. `auth` holds anything but exactly one of `bearer` and `hmac`, or its secret is anything but the read of a secret;
+1. `url` is a literal whose scheme is neither `http` nor `https`, or that holds user information;
+2. `auth` holds anything but exactly one of `bearer` and `hmac`, or its secret, or `api_key`, is anything but the read of a secret;
 3. `signed_payload_format` is `slack_v0` and `timestamp_header` is left out;
 4. `signed_payload_format` is `stripe_v1` and `signature_format` is not `github_v1`: no receiver could find the instant of signing;
 5. `output_schema` is not the schema of an object.
@@ -162,7 +162,7 @@ These add to the words of the pages that this one builds on.
 
 | Word | Meaning |
 |---|---|
-| **public**, of an address | one that no special-purpose range holds |
+| **public**, of an address | one that is not multicast, and that the lists of special-purpose addresses do not hold or hold as globally reachable |
 
 Never said, with what is said instead:
 
@@ -180,7 +180,7 @@ Never said, with what is said instead:
 
 **Why there is one limit of time.** A request's own limit under an attempt's limit is two numbers for one question, how long this work may take, and the smaller always wins.
 
-**Why only a public address, and why the request goes to the address that was checked.** A worker runs inside someone's network, and a document's author chooses the url. An address inside that network, or the one at which a machine reads its own credentials, is not for a document to reach. A check of the name alone would not hold: the name can resolve to a public address when it is checked and to another when the request is sent.
+**Why only a public address, and why the request goes to the address that was checked.** A worker runs inside someone's network, and a document's author chooses the url. An address inside that network, or the one at which a machine reads its own credentials, is not for a document to reach. A check of the name alone would not hold: the name can resolve to a public address when it is checked and to another when the request is sent. A proxy would resolve the name by itself, so the request goes through none. User information in a url would be a credential written in a document, which `auth` exists to keep out of one.
 
 **Why a redirect is not followed.** It would send the request, with its proof, to an address that the document never named and nobody checked.
 
