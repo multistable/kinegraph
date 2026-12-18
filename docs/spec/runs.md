@@ -37,6 +37,8 @@ Owns, each word with the page that defines it:
 | **pass** | [types](types.md) |
 | **point of entry** | [types](types.md) |
 | **violation** | [types](types.md) |
+| **called run** | [kinds](kinds.md) |
+| **window** | [kinds](kinds.md) |
 
 Owns, defined here:
 
@@ -58,7 +60,7 @@ Never says, with what it says instead, from the [foundations](foundations.md):
 | liveness | what can fire does fire, or the run says that it stalled (law 9) |
 | confluence | independent occurrences give the same run (law 7) |
 
-**Translates at:** **result**: here what an attempt gave back; an expression's result on the [types](types.md) page is the plain word. **token**: here what the machine took in on a port; access says credential for what a caller presents. **call**: a call node runs another workflow; a worker takes a job, and is never said to be called. **runner** and **host**: a runner carries out commands; a host is a program someone runs.
+**Translates at:** **wait**: a kind of node, a timer, on the [kinds](kinds.md) page; runs owns no other word "wait". **result**: here what an attempt gave back; an expression's result on the [types](types.md) page is the plain word. **token**: here what the machine took in on a port; access says credential for what a caller presents. **call**: a call node runs another workflow; a worker takes a job, and is never said to be called. **runner** and **host**: a runner carries out commands; a host is a program someone runs.
 
 ## Laws
 

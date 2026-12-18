@@ -71,7 +71,7 @@ Owns, defined here:
 
 **Reads from below:** a space and a principal from access, when a document is checked for one.
 
-Never says, with what it says instead (the last rows from the foundations, where a page names what it never says):
+Never says, with what it says instead (each row from the page on which it stands: document, manifest, types, foundations and kinds):
 
 | Not said | Said |
 |---|---|
@@ -88,6 +88,9 @@ Never says, with what it says instead (the last rows from the foundations, where
 | soundness, proper completion | the stall of law 9 |
 | substitution transition, socket | a call node, a port that a caller reads |
 | accordance | fit |
+| scatter, fan-out, fan-in | a map takes items; a collect gathers |
+| subscribed port | a call's port for an emission of its callee |
+| cardinality | a port emits once, or up to its cap |
 | closed and open, of an object | exact and loose |
 
 **Translates at:** **finding**: the tool's own word, in the root hub, is a report of a fault in the tree; here it is what the check says of a document. **port**: here a node's named output; in the code's layers, a trait that an adapter implements. **event**: intake delivers an event; graphs says only what type it has.
