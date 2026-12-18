@@ -4,7 +4,7 @@ What a reader is shown of a run: what its record holds, who writes it and when, 
 
 ## 1. A record
 
-A run's *record* is what a reader is shown of the run. It is a reading of the run's state (machine §7), with what its runner saw beside it: the instants, the worker that took an attempt, and who started the run. It keeps what the state held and holds no longer, such as the configuration of a firing that has settled.
+A run's *record* is what a reader is shown of the run. It is a reading of the run's state (machine §7), with what its runner saw beside it: the instants, the worker that took an attempt, and who started the run. It keeps what the state held and holds no longer, such as the configuration of a firing that has settled, and what an occurrence or a command carried that the state never kept: an earlier attempt's failure, a refused message's payload, what an approval asked.
 
 A record is not what a run goes on from. A run goes on from the occurrences that its runner kept and from its snapshots (foundations, statement 3). No reader is shown those, and nothing that decides what a run does reads a record. So a record may be behind its run for a moment, and it is never ahead of it.
 
@@ -168,7 +168,7 @@ How a reader waits for a change without asking again and again is not this page'
 
 | | Law | Held by |
 |---|---|---|
-| R1 | **Never ahead, never back.** Of what a run did, a record shows nothing that the run's state did not hold. Beside the state it holds only what its runner saw (§1), the run's labels, and an ending that its runner wrote (§3). Its number never goes down, and a write that arrives after a later one changes nothing | a suite of properties over each store, with a runner's writes delayed, repeated and out of order |
+| R1 | **Never ahead, never back.** Of what a run did, a record shows nothing that the run's occurrences, its state and the commands of its steps did not hold. Beside those it holds only what its runner saw (§1), the run's labels, and an ending that its runner wrote (§3). Its number never goes down, and a write that arrives after a later one changes nothing | a suite of properties over each store, with a runner's writes delayed, repeated and out of order |
 | R2 | **Whole at the end.** Once a run has ended and its runner has written, its record holds what the state held: every firing settled, every token, every verdict and receipt, the output or the error. Where the runner wrote the ending, it holds what the state last held, settled as §3 says | the suite that every runner passes, with a write lost at each step |
 | R3 | **Nothing missed.** A record as of any number, with the update for that number, is the record as it stands | a suite of properties over generated runs, with a reader that asks at every number |
 | R4 | **An ended run's record stays.** After a run has ended and its runner has written, its record changes in its labels alone, until its time is up or it is deleted | a suite of properties over each store |
