@@ -84,7 +84,7 @@ A plan binds nothing. It answers for the space as it stands when it is asked, an
 
 **A call** chooses its callee when it fires (kinds §5). So a run that started before a deployment may call a revision that became live after it. The deployment judged the callers that it left live against that callee. It did not judge the runs of an earlier revision that are still in flight. For those, the call's arguments are validated when it fires (types §2.7), a read of what the newer callee no longer gives is missing (types §2.6), a port for an emit that it no longer has never emits (machine §2), and a call of a retired workflow closes on `failed`.
 
-**The deployments of a space are numbered** in the order in which they were made, from 1 and with no gap. Each holds its changes in the order of their workflows' names, and a change says its workflow and the revision that is live after it, or that none is. A reader that has read up to a number asks for the deployments after it.
+**The deployments of a space are numbered** in the order in which they were made, from 1 and with no gap: only a deployment that is made takes a number, and one that is refused, or a plan, takes none. Each holds its changes in the order of their workflows' names, and a change says its workflow and the revision that is live after it, or that none is. A reader that has read up to a number asks for the deployments after it.
 
 **A reader that keeps a list of its own learns from them,** as intake does for its registrations (starts §4.4). It sees every deployment, the one that changed nothing too, so what it must do at each deployment it can do at each. Such a list is behind for a moment after a deployment. Until it catches up, the door finds a trigger and proves its sender as the registration has them (starts §4.3). The start that a delivery makes is then judged against what is live at that instant, as every start is (starts §2), and is refused where the trigger is no longer live. So a sender is still proven as the revision before asked, for no longer than its registration is behind.
 
@@ -116,7 +116,7 @@ At the third:
 
 | | Law | Held by |
 |---|---|---|
-| D1 | **Whole or not at all.** A deployment that is refused changes nothing. One that is made is made whole: no reader finds some of its revisions live and others not yet | a suite of properties over each store, with a failure planted at each write |
+| D1 | **Whole or not at all.** A deployment that is refused changes nothing. One that is made is made whole: no reader finds some of its revisions live and others not yet, nor a deployment under its number with only some of its changes | a suite of properties over each store, with a failure planted at each write |
 | D2 | **One live revision.** A workflow has at most one live revision at every instant, and a start or a call finds that one or none | a suite of properties over each store, with deployments and starts that race |
 | D3 | **A digest, one revision.** A revision is never changed, and one document beside the same manifests is one revision however often it is deployed | a suite of properties over generated documents and manifests |
 | D4 | **A plan is what is made.** For a space as it stands, the changes that a plan shows are the changes that the deployment given the same makes, and a plan's refusal is that deployment's | a suite of properties over generated spaces |
