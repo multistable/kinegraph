@@ -7,7 +7,8 @@
 # row, or in its own row to another crate of it; in `contexts`, to a lower context,
 # or in its own context to its own layer or a lower one. The same order holds the
 # Python package's modules and the TypeScript folders, each a context by its name.
-# Four exceptions, the entries below the lists, are what the order cannot show.
+# Four exceptions, the entries below the lists, are what the order cannot show;
+# `imports-alone` holds even within a row, so a pack imports no pack.
 #
 # `cargo xtask map` reads this file, and holds the workspace, the Python order and the
 # TypeScript folders to it.

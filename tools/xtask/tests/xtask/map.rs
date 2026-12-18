@@ -4,7 +4,9 @@
 use crate::tree::Tree;
 
 /// Each crate, with the crates of the workspace that it imports.
-const CRATES: [(&str, &[&str]); 13] = [
+const CRATES: [(&str, &[&str]); 15] = [
+    ("packs/first", &["packs/two"]),
+    ("packs/two", &[]),
     ("contexts/rehearsals/domain/trial", &[]),
     (
         "hosts/top",
@@ -41,11 +43,11 @@ const CRATES: [(&str, &[&str]); 13] = [
 
 /// The map refuses what imports upward or across its exceptions, a crate or folder at no place, and an order of Python's that is not its own, and allows the rest.
 ///
-/// Scenario: the repository's own map, over a workspace in which some crates import downward, and one of each kind imports where the map says no; a Python package whose layers swap two contexts, with a module named for none; two TypeScript packages with an import down, an import up, one that leaves its package, a folder named for no context, the UI's shell, and a planted folder that the words leave out.
+/// Scenario: the repository's own map, over a workspace in which some crates import downward, one imports upward for its tests alone, and one of each kind imports where the map says no, a build's import and a pack's of a pack among them; a Python package whose layers swap two contexts, with a module named for none; two TypeScript packages with an import down, an import up in double quotes and by `import(` in single ones, a context's import of the UI's shell in single quotes, one that leaves its package, a folder named for no context, the UI's shell, and a planted folder that the words leave out.
 ///
 /// Expected behavior:
 /// - `map` exits 1, and prints each refused crate, import and folder once, and nothing that the map allows;
-/// - without a map it exits 2.
+/// - without a map it exits 2, and says which file and what to do.
 #[test]
 fn the_map_refuses_what_imports_against_it_and_allows_the_rest() {
     let tree = Tree::new("map", "");
@@ -76,6 +78,15 @@ fn the_map_refuses_what_imports_against_it_and_allows_the_rest() {
         "[package]\nname = \"one\"\nversion = \"0.0.0\"\nedition = \"2024\"\n",
     );
     tree.write("crates/odd/one/src/lib.rs", "");
+    let top = "top = { path = \"../../hosts/top\" }";
+    for (name, table) in [
+        ("tested", "dev-dependencies"),
+        ("built", "build-dependencies"),
+    ] {
+        tree.write(&format!("crates/utils/{name}/Cargo.toml"), &format!("[package]\nname = \"{name}\"\nversion = \"0.0.0\"\nedition = \"2024\"\n[{table}]\n{top}\n"));
+        tree.write(&format!("crates/utils/{name}/src/lib.rs"), "");
+        members.push(format!("\"crates/utils/{name}\""));
+    }
     tree.write(
         "Cargo.toml",
         &format!(
@@ -93,11 +104,11 @@ fn the_map_refuses_what_imports_against_it_and_allows_the_rest() {
     tree.write("python/kinegraph/src/kinegraph/misc/__init__.py", "");
     tree.write(
         "ui/app/src/runs/list.ts",
-        "import { text } from \"../graphs/text.ts\";\n",
+        "import { text } from \"../graphs/text.ts\";\nimport { page } from '../shell/page.tsx';\n",
     );
     tree.write(
         "ui/app/src/graphs/text.ts",
-        "import { list } from \"../runs/list.ts\";\n",
+        "import { list } from \"../runs/list.ts\";\nconst later = import('../runs/list.ts');\n",
     );
     tree.write("ui/app/src/shell/page.tsx", "import \"../runs/list.ts\";\nimport { a } from \"../../../../typescript/kinegraph/src/a.ts\";\n");
     tree.write(
@@ -124,6 +135,10 @@ fn the_map_refuses_what_imports_against_it_and_allows_the_rest() {
         "python/pyproject.toml: import-linter's layers stand as intake | rehearsals, releases, runs, graphs, access, and the map's as intake | rehearsals, runs, releases, graphs, access",
         "typescript/kinegraph/src/stuff: the folder names no context of the map",
         "ui/app/src/graphs/text.ts:1: `../runs/list.ts`: the context `runs` is not below `graphs`",
+        "ui/app/src/graphs/text.ts:2: `../runs/list.ts`: the context `runs` is not below `graphs`",
+        "ui/app/src/runs/list.ts:2: `../shell/page.tsx`: `shell` stands above every context",
+        "crates/packs/first/Cargo.toml: it imports `two`, and `packs` imports `sdk`, `formats` alone",
+        "crates/utils/built/Cargo.toml: it imports `top`, and the row `hosts` is above `utils`",
         "ui/app/src/shell/page.tsx:2: `../../../../typescript/kinegraph/src/a.ts`: the path leaves the package `ui/app`",
     ];
     let mut printed: Vec<&str> = said.out.lines().collect();
@@ -140,5 +155,10 @@ fn the_map_refuses_what_imports_against_it_and_allows_the_rest() {
         said.err
     );
     tree.run("rm crates/map.toml");
-    assert_eq!(tree.xtask("map").exit, Some(2));
+    let said = tree.xtask("map");
+    assert_eq!((said.exit, said.out.as_str()), (Some(2), ""));
+    assert_eq!(
+        said.err,
+        "xtask map: `crates/map.toml` cannot be read: No such file or directory (os error 2). — fix: Run it from the repository's root.\n"
+    );
 }

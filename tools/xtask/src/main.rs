@@ -46,7 +46,7 @@ fn run(words: &[String], out: &mut impl Write, err: &mut impl Write) -> io::Resu
         Ok(Asked::Doctor(asked)) => doctor::run(asked, out, err),
         Ok(Asked::Folders(most, folders)) => shape::folders(most, &folders, out),
         Ok(Asked::Lints(folders)) => shape::lints(&folders, out),
-        Ok(Asked::Map(pathspecs)) => map::check(&pathspecs, out),
+        Ok(Asked::Map(pathspecs)) => map::check(&pathspecs, out, err),
         Err(refused) => {
             writeln!(err, "xtask: {refused}. The commands:\n{COMMANDS}").map(|()| UNJUDGED)
         }

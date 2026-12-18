@@ -49,29 +49,65 @@ struct Place<'a> {
     part: Option<(&'a str, &'a str)>,
 }
 
-/// Prints each fault of the tree against the map, with `pathspecs` of git's that leave out files of the TypeScript and Python folders, and returns the exit: 1 for any, and 2 where the map, cargo or git cannot be read.
-pub(crate) fn check(pathspecs: &[String], out: &mut impl Write) -> io::Result<u8> {
-    let Some(map) = std::fs::read_to_string(FILE)
-        .ok()
-        .and_then(|text| toml::from_str::<Map>(&text).ok())
-    else {
-        writeln!(out, "`{FILE}` cannot be read as the map")?;
-        return Ok(UNJUDGED);
+/// Prints each fault of the tree against the map, with `pathspecs` of git's that leave out files of the TypeScript and Python folders, and returns the exit: 1 for any, and 2 where the map, cargo, git or the Python project cannot be read, which `err` says.
+pub(crate) fn check(
+    pathspecs: &[String],
+    out: &mut impl Write,
+    err: &mut impl Write,
+) -> io::Result<u8> {
+    match faults(pathspecs) {
+        Ok(faults) => {
+            for fault in &faults {
+                writeln!(out, "[ERROR] {fault}")?;
+            }
+            Ok(u8::from(!faults.is_empty()))
+        }
+        Err((what, fix)) => writeln!(err, "xtask map: {what} — fix: {fix}").map(|()| UNJUDGED),
+    }
+}
+
+/// Returns each fault of the tree against the map, or what cannot be read and what to do.
+fn faults(pathspecs: &[String]) -> Result<Vec<String>, (String, String)> {
+    let file = |path: &str| {
+        std::fs::read_to_string(path).map_err(|error| {
+            (
+                format!("`{path}` cannot be read: {error}."),
+                "Run it from the repository's root.".to_owned(),
+            )
+        })
     };
+    let map: Map = toml::from_str(&file(FILE)?).map_err(|error| {
+        (
+            format!("`{FILE}` is not the map's form: {error}"),
+            format!("Write `{FILE}` as its header says."),
+        )
+    })?;
     let read = |program: &str, words: &[&str]| {
         let ran = Command::new(program)
             .args(words)
             .args(pathspecs.iter().filter(|_| program == "git"))
-            .stderr(Stdio::inherit())
+            .stdin(Stdio::null())
             .output();
-        ran.ok()
-            .filter(|ran| ran.status.success())
-            .map(|ran| String::from_utf8_lossy(&ran.stdout).into_owned())
+        let line = format!("`{program} {}`", words.join(" "));
+        let ran = ran.map_err(|error| {
+            (
+                format!("{line} did not start: {error}."),
+                format!("Install `{program}`, and put it on `PATH`."),
+            )
+        })?;
+        let said = String::from_utf8_lossy(&ran.stderr);
+        if !ran.status.success() {
+            return Err((
+                format!("{line} failed: {}.", said.trim()),
+                "Correct what it says.".to_owned(),
+            ));
+        }
+        Ok(String::from_utf8_lossy(&ran.stdout).into_owned())
     };
     let metadata = read(
         "cargo",
         &["metadata", "--format-version", "1", "--no-deps", "--locked"],
-    );
+    )?;
     let listed = read(
         "git",
         &[
@@ -85,14 +121,14 @@ pub(crate) fn check(pathspecs: &[String], out: &mut impl Write) -> io::Result<u8
             PACKAGES[1],
             PYTHON,
         ],
-    );
-    let pyproject = std::fs::read_to_string("python/pyproject.toml").ok();
-    let (Some(metadata), Some(listed), Some(pyproject)) = (metadata, listed, pyproject) else {
-        return Ok(UNJUDGED);
-    };
-    let Ok(metadata) = serde_json::from_str::<Value>(&metadata) else {
-        return Ok(UNJUDGED);
-    };
+    )?;
+    let pyproject = file("python/pyproject.toml")?;
+    let metadata: Value = serde_json::from_str(&metadata).map_err(|error| {
+        (
+            format!("`cargo metadata` said no JSON: {error}."),
+            "Correct what cargo says.".to_owned(),
+        )
+    })?;
     let files: Vec<&str> = listed
         .split('\0')
         .filter(|file| std::path::Path::new(file).exists())
@@ -100,10 +136,7 @@ pub(crate) fn check(pathspecs: &[String], out: &mut impl Write) -> io::Result<u8
     let mut faults = map.crates(&metadata);
     faults.extend(map.python(&pyproject, &files));
     faults.extend(map.typescript(&files));
-    for fault in &faults {
-        writeln!(out, "[ERROR] {fault}")?;
-    }
-    Ok(u8::from(!faults.is_empty()))
+    Ok(faults)
 }
 
 impl Map {
@@ -304,15 +337,7 @@ impl Map {
             };
             let text = std::fs::read_to_string(file).unwrap_or_default();
             for (number, line) in text.lines().enumerate() {
-                let spoken = line
-                    .split_once(" from \"")
-                    .or_else(|| line.split_once("import \""))
-                    .map(|(_, rest)| rest);
-                let Some(path) = spoken
-                    .and_then(|rest| rest.split_once('"'))
-                    .map(|(path, _)| path)
-                    .filter(|path| path.starts_with('.'))
-                else {
+                let Some(path) = spoken(line).filter(|path| path.starts_with('.')) else {
                     continue;
                 };
                 let to = joined(file, path);
@@ -327,7 +352,12 @@ impl Map {
                             && self.contexts.contains(above)
                             && self.contexts.contains(below)
                     });
-                    both.and_then(|(above, below)| self.order(&above, &below))
+                    let shell = context(file).zip(context(&to)).filter(|(above, below)| {
+                        self.contexts.contains(above) && self.ui.contains(below)
+                    });
+                    let shell =
+                        shell.map(|(_, below)| format!("`{below}` stands above every context"));
+                    shell.or_else(|| both.and_then(|(above, below)| self.order(&above, &below)))
                 } else {
                     Some(format!("the path leaves the package `{package}`"))
                 };
@@ -358,6 +388,20 @@ impl Map {
             .map(|name| format!("{folder}/{name}: the folder names no context of the map"))
             .collect()
     }
+}
+
+/// Returns the path that `line` imports, in either quotes, by `from`, `import` or `import(`.
+fn spoken(line: &str) -> Option<&str> {
+    for marker in [" from ", "import ", "import("] {
+        let Some((_, rest)) = line.split_once(marker) else {
+            continue;
+        };
+        let rest = rest.trim_start();
+        if let Some(quote @ ('"' | '\'')) = rest.chars().next() {
+            return rest.get(1..)?.split_once(quote).map(|(path, _)| path);
+        }
+    }
+    None
 }
 
 /// Returns the path that `path`, written in `file`, names from the repository's root.
