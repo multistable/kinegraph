@@ -110,3 +110,49 @@ fn every_other_push_goes_through() {
     goes("git push origin work work:new");
     goes("git push origin :new");
 }
+
+/// A name of the private list is refused in a new commit's message or added lines, and never said.
+///
+/// Scenario: with no list, a commit that names a company is pushed. Then git's setting names a list of one name after a blank line, and new commits name it: in a file, in a message in other capitals, and in a line that the commit takes away.
+///
+/// Expected behavior:
+/// - with no list, and for the line taken away, the push arrives;
+/// - each other push fails, names its commit and the setting, and never the name.
+#[test]
+fn a_name_of_the_private_list_is_refused_and_never_said() {
+    let tree = pushed("push-names");
+    let push = || tree.run("git push origin work");
+    tree.write("said.txt", "made for Zyxwares\n");
+    tree.run("git add said.txt");
+    commit(&tree, "two");
+    assert_eq!(push().exit, Some(0));
+    tree.write("names", "\nzyxwares\n");
+    tree.run("git config kinegraph.privateNames names");
+    let refused = || {
+        let said = push();
+        assert_ne!(said.exit, Some(0));
+        assert!(
+            said.err
+                .contains("holds a name of the list that `kinegraph.privateNames` names"),
+            "{}",
+            said.err
+        );
+        assert!(
+            !said.err.to_lowercase().contains("zyxwares"),
+            "{}",
+            said.err
+        );
+    };
+
+    commit(&tree, "three for ZYXWARES");
+    refused();
+    tree.run("git reset --quiet --hard HEAD~1");
+    tree.write("more.txt", "and Zyxwares again\n");
+    tree.run("git add more.txt");
+    commit(&tree, "three");
+    refused();
+    tree.run("git reset --quiet --hard HEAD~1");
+    tree.run("git rm --quiet said.txt");
+    commit(&tree, "three");
+    assert_eq!(push().exit, Some(0), "{}", push().err);
+}

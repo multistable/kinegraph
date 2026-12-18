@@ -6,13 +6,17 @@
 # - a push to `main`, which takes a change by pull request alone;
 # - a forced push, which takes away commits that others may have read;
 # - a new commit that ends with a trailer which `CONTRIBUTING.md` does not name, since a
-#   tool may have put it there, and it says more than its author means to.
+#   tool may have put it there, and it says more than its author means to;
+# - a new commit whose message or added lines hold a name of a private list: a file
+#   outside the repository, one name to a line, which `git config kinegraph.privateNames`
+#   names. The name is never printed. Without the setting, nothing is read.
 #
 # Git gives it one line for each ref: the local ref and its commit, then the remote ref
 # and the commit that it is at. A commit of zeros is none.
 set -eu
 
 wrong=0
+list=$(git config --get kinegraph.privateNames || true)
 refuse() {
   echo "refused: $1 — fix: $2" >&2
   wrong=1
@@ -40,5 +44,12 @@ while read -r _ new to old; do
   done << END
 $strange
 END
+  names=$(grep -v '^[[:space:]]*$' "$list" 2> /dev/null || true)
+  [ -n "$names" ] || continue
+  for commit in $(git rev-list "$new" --not --remotes); do
+    if git show --format=%B --unified=0 "$commit" | grep -v -e '^-' -e '^@@' | grep -q -F -i -e "$names"; then
+      refuse "The commit $(git rev-parse --short "$commit") holds a name of the list that \`kinegraph.privateNames\` names." "Take the name out, and write the commit again: none of these is pushed yet."
+    fi
+  done
 done
 exit "$wrong"
