@@ -1,8 +1,8 @@
 # The kinds that kinegraph carries
 
-The kinds that shape a graph and that start a run. An author's own kinds are effects and processes, each stated by its manifest. These twelve are kinegraph's own, with a thirteenth, `on_webhook`, that the [starts](starts.md) page states: the check and the machine carry them, a document names them with no namespace, and each is at version `1`. Three kinds more have no namespace, effects whose work a worker does, and the [pack](pack.md) page states them. This page builds on the [foundations](foundations.md), on [types](types.md), on [the document](document.md) and on [the manifest](manifest.md), and uses their words. It says, for each kind, what `with` takes, which ports the node has and what each emits, and what the node does.
+The kinds that shape a graph and that start a run. An author's own kinds are effects and processes, each stated by its manifest. These thirteen are kinegraph's own, with a fourteenth, `on_webhook`, that the [starts](starts.md) page states: the check and the machine carry them, a document names them with no namespace, and each is at version `1`. Three kinds more have no namespace, effects whose work a worker does, and the [pack](pack.md) page states them. This page builds on the [foundations](foundations.md), on [types](types.md), on [the document](document.md) and on [the manifest](manifest.md), and uses their words. It says, for each kind, what `with` takes, which ports the node has and what each emits, and what the node does.
 
-## 1. The twelve
+## 1. The thirteen
 
 | Kind | What a node of it is | Its work |
 |---|---|---|
@@ -16,8 +16,9 @@ The kinds that shape a graph and that start a run. An author's own kinds are eff
 | `call` | a call | stays open |
 | `approval` | an approval | stays open |
 | `on_start`, `on_call` | a trigger | settles once |
+| `placeholder` | a node whose kind is not written yet | settles once, in attempts |
 
-In the tables below, "takes" says what form of value a node may write in a field, as a manifest's `x-takes` does (manifest §2): a literal alone, an expression, or a template. None of these kinds does its work in attempts, so none takes `retry` or `timeout_seconds` (document §7).
+In the tables below, "takes" says what form of value a node may write in a field, as a manifest's `x-takes` does (manifest §2): a literal alone, an expression, or a template. None of these kinds but `placeholder` does its work in attempts, so none but it takes `retry` or `timeout_seconds` (document §7).
 
 ## 2. A value and a choice
 
@@ -180,7 +181,24 @@ A trigger emits its event on `main` (document §5).
 - **`on_webhook`** takes a request from outside. The [starts](starts.md) page states it, with the door at which such a request arrives (§4).
 - **`on_call`** takes a call from another workflow. Its event is the call's `arguments`, and they are the run's input as they stand: `input_schema` is their schema, the event that the trigger emits has that type, and an `on_call` takes neither `event_schema` nor `input_mapping`. A document has at most one.
 
-## 8. What the check refuses
+## 8. A kind that is not written yet
+
+### placeholder
+
+| Field | What it holds | Takes | |
+|---|---|---|---|
+| `input_schema` | the schema of the object that the kind is to take | a literal | required |
+| `output_schema` | the schema of what the kind is to give | a literal | required |
+| `example_output` | a value that the kind could give | a literal | required |
+| `arguments` | what a node of the kind would be given. Left out, it is an empty object, which the check holds to `input_schema` as it holds what is written | an expression | |
+
+A placeholder stands where a kind is still to be written, and holds what that kind is to take and give. The node's `description` says what the kind is to do (document §2). `input_schema` and `output_schema` each hold a schema, which the check reads, and refuses where it is not one.
+
+A placeholder's shape is `effect` (manifest §1). It has an effect's two ports (manifest §3), `main`, whose type is `output_schema`, and `error`, and it takes `retry` and `timeout_seconds` as an effect does. The check holds `arguments` to `input_schema` as it holds a node's configuration to its kind's `config` (types §2.3), and it types each read of `main` by `output_schema`. So the graph around the node is checked before its kind exists. When the kind is written the node names it, what stood under `arguments` stands under `with`, and the rest of the node stays as it is.
+
+Nothing does a placeholder's work. A rehearsal answers for its attempts as it answers for any effect's, and `example_output` is its example (manifest §4). A deployment of a document that holds a placeholder is refused ([releases](releases.md)), so no run meets one.
+
+## 9. What the check refuses
 
 Beside what the document page refuses of every node (document §7), the check refuses:
 
@@ -190,11 +208,12 @@ Beside what the document page refuses of every node (document §7), the check re
 4. a wait that states both of its fields or neither, or a literal one that is out of range;
 5. two emits, or two receives, that share a name, and an emit named `completed` or `failed`;
 6. an `approval` whose `window_seconds` is out of range, or whose `title` is a literal with no character;
-7. a second `on_call` trigger, or an `on_call` that states `event_schema` or `input_mapping`.
+7. a second `on_call` trigger, or an `on_call` that states `event_schema` or `input_mapping`;
+8. a placeholder whose `input_schema` or `output_schema` is not a schema, whose `input_schema` is not the schema of an object, or whose `example_output` does not pass `output_schema`.
 
 The foundations add what the check refuses of a map and of a collect in the graph (§2.1).
 
-## 9. Words
+## 10. Words
 
 These add to the words of the four pages that this one builds on.
 
@@ -224,5 +243,11 @@ Never said, with what is said instead:
 **Why an emit succeeds where nothing was delivered.** A workflow is written once and run both ways, called and started. An emit that failed with no caller would make every such workflow fail when started by its name.
 
 **Why an approval's wait is `window_seconds`.** `timeout_seconds` is how long one attempt may take (document §2), and an approval makes no attempt. One name for two lengths of time would have each read as the other.
+
+**Why a placeholder is a node.** A graph is most often drawn before every kind in it is written. With the node in the graph, its edges, the reads of what it gives and everything after it are checked and rehearsed now, and what the kind has to take and give is written where the kind's author will read it. A note beside the document would be held to nothing.
+
+**Why a placeholder has an effect's ports.** Most kinds that an author writes are effects. A node that already has `main` and `error` becomes the real one by naming its kind, and no edge or read around it changes.
+
+**Why a deployment refuses a placeholder.** A live workflow with a node whose work nothing can do would fail at that node in every run. The refusal says so once, before any run starts.
 
 **Why the names of emits and of receives ignore case.** A caller names an emit as a port and a sender names a receive in a message edge. Two that differed only in the case of a letter would be told apart by the engine and confused by everyone who wrote them.
