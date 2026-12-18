@@ -12,7 +12,9 @@ Everything that kinegraph keeps belongs to exactly one space, and a name is uniq
 
 ## 2. A credential
 
-A request presents its credential in the `Authorization` header: the word `Bearer`, a space, and the credential, which is 8 KiB at most. A person at the server's own pages presents a session instead (§2.2). A server takes credentials of the kinds that its settings name, and of no other.
+A request presents its credential in the `Authorization` header: the word `Bearer`, a space, and the credential, which is 8 KiB at most. A person at the server's own pages presents a session instead (§2.2). Where a request presents both, the header's credential is checked and the session is not read.
+
+A server takes credentials of the kinds that its settings name, and of no other. A credential longer than 8 KiB fails the check `form` (§2.1) before anything else of it is read. One that has a listed credential's form (§2.3) is looked up among the listed, and every other is checked as a signed credential.
 
 ### 2.1 A signed credential
 
@@ -39,7 +41,7 @@ A signed credential is checked in this order, and refused at the first check tha
 | 4 | `key` | that provider's keys hold none with its `kid` |
 | 5 | `signature` | the key does not prove it |
 | 6 | `audience` | its `aud` does not hold the provider's audience |
-| 7 | `expired`, `early`, `issued` | the server's clock is past its `exp`, short of its `nbf`, or short of its `iat`, each by more than 30 seconds |
+| 7 | `expired`, `early`, `issued` | the server's clock is past its `exp`, short of its `nbf`, or short of its `iat`, each by more than 30 seconds. One with no `exp` fails `expired`, and one with no `iat` fails `issued`. `nbf` is checked where the credential has it |
 | 8 | `claims` | a required claim is missing or has another value, or the claim that names the principal is missing or empty |
 | 9 | `space` | the claim that holds its space is missing, or is not a space's name (§1) |
 | 10 | `role` | the claim that gives its role is missing, or none of its values gives one |
@@ -48,15 +50,17 @@ The principal's name is the provider's prefix, a colon, and the text of the clai
 
 ### 2.2 A session
 
-A *session* is what a person has after signing in. The settings name at most one identity provider for people, as §2.1's table has it, with the client that kinegraph is to it, the client's secret where the provider asks for one, which is read from a file, and the scopes to ask for. A person signs in there by OpenID Connect's authorization code flow with a proof key (RFC 7636), and kinegraph keeps no password.
+A *session* is what a person has after signing in. The settings may mark one of the identity providers of §2.1 as the one for people. Of that one they say also the client that kinegraph is to it, which is its `audience`; the client's secret, where the provider asks for one, by the file that holds it; and the OpenID Connect scopes to ask for beside `openid`. A person signs in there by OpenID Connect's authorization code flow with a proof key (RFC 7636), and kinegraph keeps no password.
 
-The session is the credential that the provider gives for the person. The server puts it in a cookie that no script can read, and that a browser sends over TLS alone and to the server's own pages alone. It is checked at each request, as §2.1 says. So a session ends when that credential does or when the person signs out, and a server keeps none.
+The session is the ID token that the provider gives for the person. The server puts it in a cookie that no script can read, and that a browser sends over TLS alone and to the server's own pages alone. It is checked at each request, as §2.1 says. So a session ends when that credential does or when the person signs out, and a server keeps none.
 
 A request that presents a session and asks for more than a read is refused as `foreign_origin` where its `Origin` header is not the server's own address.
 
 ### 2.3 A listed credential
 
-A *listed credential* is for a server that has no identity provider. The settings list each by a name, a role, a space or every space, and the SHA-256 of the credential, which is a random text of 32 bytes or more. The principal's name is the word `listed`, a colon, and the name.
+A *listed credential* is for a principal that no identity provider names: a worker, say, of a server that has none, or that has one for people alone. It is 32 random bytes or more, written in base64url with no padding (RFC 4648): 43 characters or more of letters, digits, `-` and `_`. So it holds no dot, and no signed credential is written as one.
+
+The settings list each by a name, a role, a space or every space, and the SHA-256 of the credential as it is presented. A credential that is written so is looked up by its SHA-256, and is refused, at the check `listed`, where the settings list none with it. The principal's name is the word `listed`, a colon, and the name.
 
 ### 2.4 The development identity
 
@@ -115,10 +119,11 @@ Acts are read with `read`, newest first, and may be asked for by principal, by p
 A server does not start where its settings:
 
 1. ask for the development identity in production mode, or list no credential and name no identity provider there;
-2. name an identity provider with no `audience`, or with `keys` at an address that is neither `https` nor on the server's own machine;
-3. name two identity providers with one `issuer` or one `prefix`, give one the prefix `listed` or `dev`, or list two credentials under one name;
-4. give a role that is not one of the four, or a space whose name §1 does not admit;
-5. list a credential whose SHA-256 is not 64 hexadecimal digits.
+2. name more than eight identity providers, or mark more than one as the one for people;
+3. name an identity provider with no `audience`, with `keys` at an address that is neither `https` nor on the server's own machine, or with a `prefix` that is not written as §2.1 says;
+4. name two identity providers with one `issuer` or one `prefix`, give one the prefix `listed` or `dev`, or list two credentials under one name;
+5. give a role that is not one of the four, or a space whose name §1 does not admit;
+6. list a credential whose SHA-256 is not 64 hexadecimal digits.
 
 ## 7. Laws
 
@@ -137,8 +142,8 @@ These add to access's words.
 | Word | Meaning | Whose |
 |---|---|---|
 | **signed credential** | a credential that an identity provider signed | access |
-| **session** | a person's signed credential, kept by their browser from signing in until it ends or they sign out | access |
-| **listed credential** | a credential that a server's settings list, for a server with no identity provider | access |
+| **session** | the ID token of a person who signed in, kept by their browser until it ends or they sign out | access |
+| **listed credential** | a credential that a server's settings list by its SHA-256, for a principal that no identity provider names | access |
 | **development identity** | the one principal of the development mode | access |
 
 Never said, with what is said instead:
@@ -150,7 +155,7 @@ Never said, with what is said instead:
 | issuer, of an outside system | identity provider. `issuer` is the name of one of its settings |
 | API key, service account | listed credential, or signed credential |
 | audit log | acts |
-| grant, policy, scope, of what a principal may do | a role's permissions |
+| grant, policy, scope, of what a principal may do here | a role's permissions. A scope is OpenID Connect's word for what a client asks an identity provider for |
 
 ## Why
 
