@@ -84,6 +84,7 @@ fn pull(tree: &Tree, head: &str, read: &str) -> Value {
             {"messageBody": TRAILER},
             {"messageBody": TRAILER},
             {"messageBody": TRAILER.replace("Co-Authored-By", "Co-authored-by")},
+            {"messageBody": "Co-authored-by: G <g@example.com>"},
         ],
     })
 }
@@ -97,7 +98,7 @@ fn landed(tree: &Tree, said: &Value, words: &str) -> Said {
 
 /// A pull request that holds is checked, then merged by squash at its head, with each trailer once.
 ///
-/// Scenario: a change of three commits, each with the same trailer, the third in GitHub's spelling `Co-authored-by`, read at its head by a code owner; `land --check`, then `land`.
+/// Scenario: a change of three commits, each with the same trailer, the third in GitHub's spelling `Co-authored-by`, and a fourth whose only trailer, in that spelling, names another, read at its head by a code owner; `land --check`, then `land`.
 ///
 /// Expected behavior:
 /// - the check says the head that it would merge, and asks GitHub to merge nothing;
@@ -126,7 +127,7 @@ fn a_change_that_holds_is_landed() {
         "merged=merged-commit\nmain's newest run: a-run\n"
     );
     let asked = format!(
-        "pr merge 7 --squash --match-head-commit {head} --subject the change (#7) --body {TRAILER}\npr view 7 --json mergeCommit"
+        "pr merge 7 --squash --match-head-commit {head} --subject the change (#7) --body {TRAILER}\nCo-authored-by: G <g@example.com>\npr view 7 --json mergeCommit"
     );
     assert!(
         tree.read("gh.log").contains(&asked),
@@ -174,7 +175,7 @@ fn a_record_of_the_head_before_main_was_merged_holds() {
 
 /// Each check refuses alone, says what to do, and asks GitHub to merge nothing.
 ///
-/// Scenario: a change that holds, then broken one way at a time: a checkout that is not `main`, a pull request that is closed, against another branch, opened by no code owner, a draft, without a record, with the record of a code owner in a stranger's comment alone, with lines shaped like a record that are none (no read's name, too few parts, an empty head), a stale comment in `CODEOWNERS` that names the author, an older record of the head before a newer record of another commit, and with the record of a commit before its head.
+/// Scenario: a change that holds, then broken one way at a time: a checkout that is not `main`, a pull request that is closed, against another branch, opened by no code owner, a draft, without a record, with the record of a code owner in a stranger's comment alone, with lines shaped like a record that are none (no read's name, too few parts, an empty head), a stale comment in `CODEOWNERS` that names the author, an older record of the head before a newer record of another commit, with the record of a commit before its head, and an owner added to `CODEOWNERS` in the working tree alone.
 ///
 /// Expected behavior:
 /// - each `land` exits 1 with its own refusal, and the log holds no merge.
@@ -254,6 +255,11 @@ fn each_refusal_names_its_fix() {
         .push(older["comments"][0].clone());
     refused(&broken("comments", newer), "The newest read is of");
     refused(&pull(&tree, &head, &before), "The newest read is of");
+    tree.write(".github/CODEOWNERS", "* @owner @stranger\n");
+    refused(
+        &broken("author", json!({"login": "stranger"})),
+        "`stranger` opened it",
+    );
 }
 
 /// A merge that GitHub refuses is said in GitHub's words, and nothing is said to have merged.
@@ -284,7 +290,7 @@ fn a_refusal_of_github_is_said() {
 /// Scenario: a change that holds, a `gh pr merge` that succeeds, and a `gh pr view` of its merge commit that fails.
 ///
 /// Expected behavior:
-/// - `land` exits 0, says `merged=` with the head, and says on stderr that it merged and what could not be read.
+/// - `land` exits 0, says `merged-head=` with the head, and says on stderr that it merged and what could not be read.
 #[test]
 fn a_merge_whose_lookup_fails_is_said_merged() {
     let tree = repository("land-lookup");
@@ -295,7 +301,7 @@ fn a_merge_whose_lookup_fails_is_said_merged() {
     let merged = landed(&tree, &said, "7");
     assert_eq!(merged.exit, Some(0), "{}", merged.err);
     assert!(
-        merged.out.starts_with(&format!("merged={head}\n")),
+        merged.out.starts_with(&format!("merged-head={head}\n")),
         "{}",
         merged.out
     );

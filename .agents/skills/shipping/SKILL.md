@@ -16,7 +16,7 @@ This skill states no rule: each step names the page that holds it. [`CONTRIBUTIN
 5. Someone who wrote none of the change reads it, at the depth that `REVIEW.md` names, and leaves its record line as a comment once every finding has its verdict: fixed, declined with its reason, or deferred.
 6. Mend each finding that is taken, in a commit of its own, and ask for a `follow-up` of the fixes alone.
 7. Once the newest record names the head, mark the pull request ready, and run `cargo xtask land <n> --check` from a clean checkout of `main`: the code that runs is the checkout's own.
-8. Whoever `GOVERNANCE.md` says merges runs `cargo xtask land <n>`. It merges by squash at the head it checked, and says the merge's commit and `main`'s newest run.
+8. Whoever `GOVERNANCE.md` says merges runs `cargo xtask land <n>`. It merges by squash at the head it checked, and says the merge's commit as `merged=<commit>` and `main`'s newest run; where the commit cannot be read once it merged, it says `merged-head=<head>` and why on stderr.
 
 ## What `land` holds
 

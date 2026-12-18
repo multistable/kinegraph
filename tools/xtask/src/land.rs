@@ -225,10 +225,10 @@ fn merged(number: u64, checked: &Checked) -> Result<(Vec<String>, Vec<String>), 
         ".mergeCommit.oid",
     ]);
     let run = gh(&["run", "list", "--branch", "main", "--limit", "1"]);
-    let mut lines = vec![format!(
-        "merged={}",
-        commit.as_deref().unwrap_or(&checked.head)
-    )];
+    let mut lines = vec![match &commit {
+        Ok(commit) => format!("merged={commit}"),
+        Err(_) => format!("merged-head={}", checked.head),
+    }];
     let mut notes = Vec::new();
     for (what, read) in [("its merge commit", &commit), ("main's newest run", &run)] {
         match read {
