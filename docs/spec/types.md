@@ -89,7 +89,7 @@ A read names a source and then a path of keys and indexes into it. Four rules gi
    - a loose object, or an `unknown` position: the key may be there, and the check cannot tell the read from a mistake.
 
    The document is refused in the first case until the path is mended, and in the third until a type is stated where the value is made. A read may end at a declared position whose type is `unknown`.
-4. **Several ports are taken in turn.** Where the reader can be reached from more than one port of the node that it reads, the check takes each of those ports in turn, and the read must fit its destination from each. A key that one of them declares and another cannot take gives null from the other. The read is a mistake only where none of them declares the key. A read into a tagged union takes each member in turn, in the same way.
+4. **Several ports are taken in turn.** Where the reader can be reached from more than one port of the node that it reads, the check takes each of those ports in turn and checks the reader once for each. Every read of that node is then typed from the one port, and so is each expression that holds such a read, so no read needs a type that covers two ports. A key that one port declares and another cannot take gives null from the other. The read is a mistake only where none of them declares the key. A read into a tagged union takes each member in turn, in the same way.
 
 A type is stated where a value is made: in the workflow's input schema, in the schema that a trigger declares for its event, and in a node's configuration, for a port whose kind leaves a position `unknown`. A kind that has such a position in a port says which field of the node's configuration states it. The engine validates the value against the stated schema when the value is made (§2.5).
 
@@ -117,7 +117,7 @@ So a loose object never fits an exact one: it may carry a key that the exact one
 
 A refinement is no part of fit. Where a destination has a refinement, the check answers for the type, and the run validates the value against the refinement as it enters (§2.5).
 
-So `unknown` flows only into a destination that takes any value. A value that the check knows nothing about never reaches a field that expects a type: the author states its type first.
+So `unknown` flows only into a destination that takes any value. A value that the check knows nothing about never reaches a field that expects a type: the author states its type first. A guard is the one exception, and it is validated when it runs (§2.4).
 
 ### 2.4 Expressions
 
@@ -144,17 +144,19 @@ The check works out what an expression gives from its tree:
 | arithmetic | a number, or null where an operand may be missing |
 | a joining of text | text, whatever is joined |
 | an object built key by key, with its keys written out | an exact object. Each key has the type of what it is given, and need not be there where that may be missing |
-| a list built item by item | a list. Its items have the type that the written items share, where they share one and none of them is itself a list, and `unknown` otherwise |
+| a list built item by item | a list. Its items have the type that the written items share, where they share one. An item that is a path or another expression which may give a list is spread into the list, and the items are then `unknown` |
 | a built-in function whose result has one type whatever it is given | that type, or null where an argument may be missing |
 | anything else | `unknown` |
 
 Where a row says "or null", the tree gives no value there, which is null to its destination (§2.6).
 
-Arithmetic takes numbers, and an ordering takes two numbers or two texts. The check refuses an operand of another type. An operand whose type is `unknown` is found out only in the run: the expression fails, and so does the firing that it feeds, as with a configuration that does not pass (§2.5).
+Arithmetic takes numbers, and an ordering takes two numbers or two texts. The check refuses an operand of another type, `unknown` included: the author states the type where the value is made. Every other operand is a destination that takes any value, and so are a slot, and a key or an item of what an expression builds.
+
+An expression that fails when it runs fails the firing that it feeds, as a configuration that does not pass does (§2.5).
 
 Where the answer is `unknown` and something reads into the result, rule 3 of §2.2 applies: the author states the result's type on the node that carries the expression, and the engine validates the result against it.
 
-A guard is a destination that takes a boolean. The check refuses a guard whose tree gives another type, "a boolean or null" included. Where the tree gives `unknown`, the guard is its own stated type: its result is validated as a boolean when it runs, and a guard that gives anything else fails what it guards, as a guard that cannot be evaluated does.
+A guard is a destination that takes a boolean. The check refuses a guard whose tree gives another type, "a boolean or null" included. Where the tree gives `unknown`, the guard is its own stated type, since a guard has nowhere else to state one: its result is validated as a boolean when it runs, and a guard that gives anything else fails what it guards, as a guard that cannot be evaluated does.
 
 A predicate's operands have types too. An ordering takes two numbers or two texts, a test of text takes text, and a test of membership takes a list. A comparison whose operands can never have one type is false in every run, and the check refuses it and says so.
 
