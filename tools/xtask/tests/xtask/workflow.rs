@@ -384,20 +384,29 @@ fn only_the_development_build_writes() {
 /// Scenario: the steps of the job `dev` in `release.yml` are read in order.
 ///
 /// Expected behavior:
-/// - a step checks every file against the run's `SHA256SUMS` before the first step that attests one.
+/// - no step of `dev`, nor the job, goes on past a failure;
+/// - a step checks every file against the run's `SHA256SUMS` before every step that sends something out: an attestation, a push of the image, or the pre-release.
 #[test]
-fn the_development_build_checks_each_file_before_it_attests() {
+fn the_development_build_checks_each_file_before_anything_leaves() {
     let release = held("workflows/release.yml");
+    let (_, dev) = release.split_once("\n  dev:\n").unwrap();
+    assert!(!dev.contains("continue-on-error"), "{dev}");
+
     let steps = steps(&release, "dev");
     let checked = steps.iter().position(|step| {
         step.contains("\n          python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*\n")
     });
-    let attested = steps
-        .iter()
-        .position(|step| step.contains("uses: actions/attest@"));
+    let Some(checked) = checked else {
+        panic!("no step of `dev` checks the files against `SHA256SUMS`")
+    };
+    let sends = ["uses: actions/attest@", "skopeo ", "gh release "];
+    let leaving: Vec<usize> = (0..steps.len())
+        .filter(|at| sends.iter().any(|send| steps[*at].contains(send)))
+        .collect();
+    assert!(!leaving.is_empty());
     assert!(
-        matches!((checked, attested), (Some(c), Some(a)) if c < a),
-        "{checked:?} {attested:?}"
+        leaving.iter().all(|at| *at > checked),
+        "{checked} {leaving:?}"
     );
 }
 
