@@ -30,7 +30,7 @@ Whether a principal may deploy in a space is [access](access.md)'s to say, and i
 A deployment is judged in three stages, in this order. A stage that finds a reason to refuse is the last, and the refusal gives every reason that the stage found (§8). So an author sees at once all that is wrong at one stage, and nothing is judged together that is not right alone.
 
 1. **What it was given:** the workflows that it states and the manifests, as §2 says.
-2. **Each document alone.** The check reads each document beside the manifests that the deployment gave, and the document of each revision that is stated by its digest beside that revision's own. It is the check that a document gets anywhere (types, statement 1), and each of its findings is a reason. A document that holds a placeholder is refused here (kinds §8). The check alone leaves to the third stage what only a callee can settle: a call's ports, what the caller reads of its callee, and a message edge's receive (document §3, types §2.7).
+2. **Each document alone.** The check reads each document beside the manifests that the deployment gave, and the document of each revision that is stated by its digest beside that revision's own. It is the check that a document gets anywhere (types, statement 1), and each of its findings is a reason. A document that holds a placeholder is refused here (kinds §8). The check alone leaves to the third stage what only a callee can settle: whether a call's `arguments` fit, a call's ports, what the caller reads of its callee, and a message edge's receive (document §3, types §2.7).
 3. **The workflows together** (§4), over what the deployment would leave.
 
 A deployment that passes the three is made (§5), and nothing else refuses one. A deployment asks no outside system. It does not look for a worker that carries a kind, nor for a secret that a node names: each is met where the work is done, and its lack fails the attempt that needs it ([worker](worker.md) §4).
@@ -86,7 +86,7 @@ A plan binds nothing. It answers for the space as it stands when it is asked, an
 
 **The changes of a space are numbered** in the order in which they were made, from 1 and with no gap, those of one deployment in the order of their workflows' names. Each says its workflow, the revision that is live after it, or that none is, and its deployment. A reader that has read up to a number asks for the changes after it.
 
-**A reader that keeps a list of its own learns from the changes,** as intake does for its registrations (starts §4.4). Such a list is behind for a moment after a deployment. Until it catches up, the door finds a trigger as its registration has it, and the start that a delivery makes is judged against what is live at that instant, as every start is (starts §2).
+**A reader that keeps a list of its own learns from the changes,** as intake does for its registrations (starts §4.4). Such a list is behind for a moment after a deployment. Until it catches up, the door finds a trigger and proves its sender as the registration has them (starts §4.3). The start that a delivery makes is then judged against what is live at that instant, as every start is (starts §2), and is refused where the trigger is no longer live. So for that moment a sender is still proven as the revision before asked, and never for longer.
 
 ## 8. What a deployment refuses
 
