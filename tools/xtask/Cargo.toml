@@ -15,6 +15,9 @@ workspace = true
 # `preserve_order`, because a member's checks run in the order in which
 # `members.toml` lists them.
 [dependencies]
+# `nix`, to end a stopped check's whole process group with no program of its
+# own, such as `kill`, which a slim image lacks, and no `unsafe`.
+nix = { version = "0.32.0", default-features = false, features = ["signal"] }
 serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
 serde_json.workspace = true
 toml = { version = "1.2.2", default-features = false, features = ["parse", "preserve_order", "serde", "std"] }

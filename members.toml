@@ -30,7 +30,7 @@
 # - `limit` is the seconds that a check may run for. Past it, the check and all that
 #   it started are stopped, and the finding shows the last lines that it printed:
 #   pytest's `-v` names the test that runs, libtest names one only once it has run
-#   60 seconds, and vitest names none. A check with no limit runs as long as it takes.
+#   60 seconds, and vitest names none. Each check of `kind = "test"` has one. A check with no limit runs as long as it takes.
 # - `report` is the form of what the tool prints: `tools/xtask/src/reports.rs` lists
 #   them, and says what each reads.
 # - `at` is the folder that the tool names files from, where that is not the root.
@@ -145,6 +145,7 @@ fix = "Part the folder into folders, each for one thing."
 [member.packaging.check.cases]
 run = "uv run --no-project packaging/package.py check"
 kind = "test"
+limit = 300
 report = "cases"
 fix = "Change `packaging/producer/` so that the case holds. `uv run --no-project packaging/package.py check` runs them all."
 

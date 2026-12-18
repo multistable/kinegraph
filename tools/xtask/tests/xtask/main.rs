@@ -207,10 +207,10 @@ fn the_tool_starts_itself_once_its_file_is_replaced() {
 
 /// A check that runs for its limit is stopped with all that it started, and a program that outlives its check holds nothing.
 ///
-/// Scenario: one member's check names a test, starts a program that sleeps, and sleeps itself, with a limit of 1 second; another member's check, with no limit, starts a program that sleeps and ends at once. Each sleeping program writes its number to a file.
+/// Scenario: a `kill` that ends nothing stands first on the path. One member's check names a test, prints a line of 250 characters and one of JSON, starts a program that sleeps, and sleeps itself, with a limit of 1 second; another member's check, with no limit, starts a program that sleeps and ends at once. Each sleeping program writes its number to a file.
 ///
 /// Expected behavior:
-/// - the run ends within seconds, exits 1, and its one finding names the check, its limit and the last line that it printed;
+/// - the run ends within seconds, exits 1, and its one finding names the check, its limit and the last lines that it printed, each cut to 200 characters, with no JSON and no empty stream;
 /// - the program that the stopped check started is ended too.
 #[test]
 fn a_check_past_its_limit_is_stopped_with_all_that_it_started() {
@@ -223,9 +223,12 @@ fn a_check_past_its_limit_is_stopped_with_all_that_it_started() {
     let tree = Tree::new("limit", &members);
     tree.write(
         "waits.sh",
-        "echo started the_slow_test\nsleep 60 &\necho $! > waits.pid\nsleep 60\n",
+        "echo started the_slow_test\nprintf '%0250d\\n' 0\necho '{\"reason\":\"x\"}'\nsleep 60 &\necho $! > waits.pid\nsleep 60\n",
     );
     tree.write("leaves.sh", "sleep 60 &\necho $! > leaves.pid\n");
+    // A `kill` that ends nothing stands first on the path: the stop needs no program.
+    tree.write("kill", "exit 0\n");
+    tree.run("chmod +x kill");
 
     let said = tree.xtask("verify");
 
@@ -236,17 +239,16 @@ fn a_check_past_its_limit_is_stopped_with_all_that_it_started() {
         said.err
     );
     assert_eq!(said.exit, Some(1), "{}", said.err);
+    let wide = "0".repeat(200);
     assert_eq!(
         said.out,
-        "[limit] one:1: `sh waits.sh` ran for its limit of 1 s, and was stopped. The last lines that it printed: started the_slow_test | . — fix: Read `target/xtask/one-test.log` for what waits without end, and correct it; raise the check's `limit` in `members.toml` only where it needs more time.\n"
+        format!(
+            "[limit] one:1: `sh waits.sh` ran for its limit of 1 s, and was stopped. The last lines that it printed: started the_slow_test / {wide}. — fix: Read `target/xtask/one-test.log` for what waits without end, and correct it; raise the check's `limit` in `members.toml` only where it needs more time.\n"
+        )
     );
-    let alive = |file: &str| {
-        tree.run(&format!("kill -0 {}", tree.read(file).trim()))
-            .exit
-            == Some(0)
-    };
+    let alive = |file: &str| tree.run(&format!("ps -p {}", tree.read(file).trim())).exit == Some(0);
     assert!(!alive("waits.pid"));
-    tree.run(&format!("kill {}", tree.read("leaves.pid").trim()));
+    tree.run(&format!("/bin/kill {}", tree.read("leaves.pid").trim()));
 }
 
 /// A tool that could not judge is never a pass, and never a finding.
