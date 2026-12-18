@@ -1,17 +1,17 @@
 # Contexts
 
-How kinegraph is cut into parts: six bounded contexts, what each is about, which may use which, and where a word changes its meaning from one to another. A context is a part of the engine with a language of its own; its page says what it owns. Most words are stated on the specification's other pages, [foundations](foundations.md), [types](types.md) and [document](document.md), and a context's page links to them.
+How kinegraph is cut into parts: six bounded contexts, what each is about, which may use which, and where a word changes its meaning from one to another. A context is a part of the engine with a language of its own; its page says what it owns. Most words are stated on the specification's other pages, and a context's page links to them.
 
 ## 1. The six
 
 | Context | Grade | What it is about |
 |---|---|---|
-| graphs | core | what a workflow's document says, and whether it is right |
-| releases | supporting | what is live, and how it got there |
-| runs | core | what happens when a graph runs |
-| rehearsals | supporting | what would happen |
-| intake | supporting | what arrives from outside, and what it starts |
-| access | generic | who is asking, in which space, and whether they may |
+| [graphs](graphs.md) | core | what a workflow's document says, and whether it is right |
+| [releases](releases.md) | supporting | what is live, and how it got there |
+| [runs](runs.md) | core | what happens when a graph runs |
+| [rehearsals](rehearsals.md) | supporting | what would happen |
+| [intake](intake.md) | supporting | what arrives from outside, and what it starts |
+| [access](access.md) | generic | who is asking, in which space, and whether they may |
 
 A *core* context is where the engine's value lies, a *supporting* one serves the core, and a *generic* one is a problem every system has.
 
