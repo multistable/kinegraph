@@ -14,7 +14,7 @@ use crate::finding::{Failure, Finding, Form, sentence};
 use crate::members::{self, Check, Kind, Member};
 use crate::pins;
 use crate::reports::Told;
-use crate::tool;
+use crate::tool::{self, Ran};
 
 /// How many findings are printed in words.
 const SHOWN: usize = 50;
@@ -128,8 +128,12 @@ fn commands(
     for (own, run, check) in prepare.chain(checks) {
         let name = format!("{member}/{own}");
         let (judged, took) = timed(|| {
-            let Some(printed) = tool::run(place, &name, run)? else {
-                return Ok(Vec::new());
+            let printed = match tool::run(place, &name, run, check.and_then(|check| check.limit))? {
+                Ran::Content => return Ok(Vec::new()),
+                Ran::Printed(printed) => printed,
+                Ran::Stopped(limit, last) => {
+                    return Ok(vec![stopped((member, own), run, check, (limit, &last))]);
+                }
             };
             let found: Vec<Finding> = check.map_or_else(Vec::new, |check| {
                 let told = check.report.read(&printed).into_iter();
@@ -149,6 +153,29 @@ fn commands(
         }
     }
     all
+}
+
+/// Returns the finding of a check that ran for its `limit` and was stopped, with the `last` lines that it printed.
+fn stopped(
+    (member, name): (&str, &str),
+    run: &str,
+    check: Option<&Check>,
+    (limit, last): (u64, &str),
+) -> Finding {
+    let log = tool::log(&format!("{member}/{name}"));
+    Finding {
+        path: check
+            .and_then(|check| check.at.clone())
+            .unwrap_or_else(|| member.to_owned()),
+        line: 1,
+        rule: "limit".to_owned(),
+        message: format!(
+            "`{run}` ran for its limit of {limit} s, and was stopped. The last lines that it printed: {last}."
+        ),
+        fix: format!(
+            "Read `{log}` for what waits without end, and correct it; raise the check's `limit` in `members.toml` only where it needs more time."
+        ),
+    }
 }
 
 /// Returns the finding of what a tool said: its place from the root, and the member's folder and the check's fix where the tool names none.

@@ -27,6 +27,10 @@
 # - `run` is the command. Its words are parted by spaces, and no shell reads them.
 #   The program `xtask` is the tool that reads this file, as it runs.
 # - `kind = "test"` marks a check that runs tests, which `--fast` leaves out.
+# - `limit` is the seconds that a check may run for. Past it, the check and all that
+#   it started are stopped, and the finding shows the last lines that it printed:
+#   pytest's `-v` names the test that runs, libtest names one only once it has run
+#   60 seconds, and vitest names none. Each check of `kind = "test"` has one. A check with no limit runs as long as it takes.
 # - `report` is the form of what the tool prints: `tools/xtask/src/reports.rs` lists
 #   them, and says what each reads.
 # - `at` is the folder that the tool names files from, where that is not the root.
@@ -98,6 +102,7 @@ fix = "Add `[lints]` with `workspace = true` to the manifest."
 [member.crates.check.test]
 run = "cargo test --locked --workspace --no-fail-fast --message-format json"
 kind = "test"
+limit = 600
 report = "cargo"
 fix = "Make the code do what the test expects, or change the test where what it expects is wrong. `cargo test --workspace` shows the whole report."
 
@@ -140,6 +145,7 @@ fix = "Part the folder into folders, each for one thing."
 [member.packaging.check.cases]
 run = "uv run --no-project packaging/package.py check"
 kind = "test"
+limit = 300
 report = "cases"
 fix = "Change `packaging/producer/` so that the case holds. `uv run --no-project packaging/package.py check` runs them all."
 
@@ -188,6 +194,7 @@ fix = "Part the folder into folders, each for one thing."
 [member.python.check.test]
 run = "uv run --directory python --locked pytest --tb=short"
 kind = "test"
+limit = 300
 at = "python"
 report = "pytest"
 fix = "Make the code do what the test expects, or change the test where what it expects is wrong. `uv run --directory python --locked pytest` shows the whole report."
@@ -233,6 +240,7 @@ fix = "Part the folder into folders, each for one thing."
 [member.typescript.check.test]
 run = "pnpm --dir typescript/kinegraph run test --reporter=default --reporter=github-actions"
 kind = "test"
+limit = 300
 report = "github"
 fix = "Make the code do what the test expects, or change the test where what it expects is wrong. `pnpm --dir typescript/kinegraph run test` shows the whole report."
 
@@ -272,5 +280,6 @@ fix = "Part the folder into folders, each for one thing."
 [member.ui.check.test]
 run = "pnpm --dir ui --recursive run test --reporter=default --reporter=github-actions"
 kind = "test"
+limit = 300
 report = "github"
 fix = "Make the code do what the test expects, or change the test where what it expects is wrong. `pnpm --dir ui --recursive run test` shows the whole report."

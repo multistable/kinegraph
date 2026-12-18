@@ -14,6 +14,12 @@ mod tree;
 
 #[cfg(test)]
 use crate::tree::Tree;
+#[cfg(test)]
+use nix::{
+    errno::Errno,
+    sys::signal::{Signal, kill},
+    unistd::Pid,
+};
 
 /// Two members. The tool of `zebra` names the files of `found.txt` and ends badly; those of `ant` print the same, and are content.
 #[cfg(test)]
@@ -203,6 +209,67 @@ fn the_tool_starts_itself_once_its_file_is_replaced() {
         "{}",
         said.err
     );
+}
+
+/// A check that runs for its limit is stopped with all that it started, and a program that outlives its check holds nothing.
+///
+/// Scenario: a `kill` that ends nothing stands first on the path. One member's check names a test, prints a line of 250 characters and one of JSON, starts a program that sleeps, and sleeps itself, with a limit of 1 second; another member's check, with no limit, starts a program that sleeps and ends at once. Each sleeping program writes its number to a file.
+///
+/// Expected behavior:
+/// - the run ends within seconds, exits 1, and its one finding names the check, its limit and the last lines that it printed, each cut to 200 characters, with no JSON and no empty stream;
+/// - the program that the stopped check started is ended too.
+#[test]
+fn a_check_past_its_limit_is_stopped_with_all_that_it_started() {
+    let check = |member: &str, run: &str, limit: &str| {
+        format!(
+            "[member.{member}]\nholds = \"\"\n[member.{member}.check.test]\nrun = \"{run}\"\n{limit}report = \"files\"\nfix = \"x\"\n"
+        )
+    };
+    let members = check("one", "sh waits.sh", "limit = 1\n") + &check("two", "sh leaves.sh", "");
+    let tree = Tree::new("limit", &members);
+    tree.write(
+        "waits.sh",
+        "echo started the_slow_test\nprintf '%0250d\\n' 0\necho '{\"reason\":\"x\"}'\nsleep 60 &\necho $! > waits.pid\nsleep 60\n",
+    );
+    tree.write("leaves.sh", "sleep 60 &\necho $! > leaves.pid\n");
+    // A `kill` that ends nothing stands first on the path: the stop needs no program.
+    tree.write("kill", "exit 0\n");
+    tree.run("chmod +x kill");
+
+    let said = tree.xtask("verify");
+
+    let took = said.err.trim_end().rsplit(", ").next().unwrap();
+    assert!(
+        took.trim_end_matches(" s").parse::<f64>().unwrap() < 20.0,
+        "{}",
+        said.err
+    );
+    assert_eq!(said.exit, Some(1), "{}", said.err);
+    let wide = "0".repeat(200);
+    assert_eq!(
+        said.out,
+        format!(
+            "[limit] one:1: `sh waits.sh` ran for its limit of 1 s, and was stopped. The last lines that it printed: started the_slow_test / {wide}. — fix: Read `target/xtask/one-test.log` for what waits without end, and correct it; raise the check's `limit` in `members.toml` only where it needs more time.\n"
+        )
+    );
+    let pid = |file: &str| Pid::from_raw(tree.read(file).trim().parse().unwrap());
+    // A signal ends a program a moment after it is sent, so its end is waited for, 5 s at most.
+    let ended = (0..250).any(|_| {
+        if kill(pid("waits.pid"), None) == Err(Errno::ESRCH) {
+            return true;
+        }
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a non-child's death sends no event; polled for 5 s at most"
+        )]
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        false
+    });
+    assert!(
+        ended,
+        "the program that the stopped check started still runs"
+    );
+    kill(pid("leaves.pid"), Signal::SIGKILL).unwrap();
 }
 
 /// A tool that could not judge is never a pass, and never a finding.
