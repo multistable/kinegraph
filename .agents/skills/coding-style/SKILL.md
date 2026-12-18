@@ -77,14 +77,14 @@ It silences one line or one item, never a file, and it fails once it silences no
 
 - **In Rust:** `#[expect(<lint>, reason = "<reason>")]` on the item, never `#[allow]`, and never `#![…]` for the file. Held by `clippy/allow_attributes`, `clippy/allow_attributes_without_reason`, `rustc/unfulfilled_lint_expectations` and `ast-grep/suppression-in-place`.
 - **In Python:** `# noqa: <rule> -- <reason>` and `# pyright: ignore[<rule>] -- <reason>`. A `# type: ignore` silences nothing here. Held by `ruff/PGH003`, `ruff/PGH004`, `ruff/RUF100`, `pyright/reportUnnecessaryTypeIgnoreComment`, `ast-grep/suppression-in-place` and `ast-grep/suppression-reason`.
-- **In TypeScript:** `// oxlint-disable-next-line <plugin>/<rule> -- <reason>`, and for the compiler `// @ts-expect-error: <reason>` alone. Held by `oxlint/unicorn/no-abusive-eslint-disable`, `oxlint/typescript/ban-ts-comment`, `ast-grep/suppression-in-place` and `ast-grep/suppression-reason`; one that silences nothing, by the check `lint`.
+- **In TypeScript:** `// oxlint-disable-next-line <plugin>/<rule> -- <reason>`, and for the compiler `// @ts-expect-error: <reason>` alone. Held by `oxlint/unicorn/no-abusive-eslint-disable`, `oxlint/typescript/ban-ts-comment`, `ast-grep/suppression-in-place` and `ast-grep/suppression-reason`. One that silences nothing: held by the check `lint`.
 
 ## A function, a file and a folder have a size limit
 
-A function holds 80 lines, counted without blank and comment lines, a file 500, and a folder 15 files of code. Split by what the parts are, not to pass. The folder is held in every language by the check `folder-size` of each member that holds code.
+A function holds 80 lines, counted without blank and comment lines, a file 500, and a folder 15 files of code. Split by what the parts are, not to pass. The folder, in every language: held by the check `folder-size` of each member that holds code.
 
 - **In Rust:** a function: held by `clippy/too_many_lines`. A file: held by `ast-grep/file-size`.
-- **In Python:** a function, without its docstring: held by `ast-grep/function-size`, and one of more than 50 statements by `ruff/PLR0915`. A file: held by `ast-grep/file-size`.
+- **In Python:** a function, without its docstring: held by `ast-grep/function-size`. One of more than 50 statements: held by `ruff/PLR0915`. A file: held by `ast-grep/file-size`.
 - **In TypeScript:** `oxlint/eslint/max-lines` counts every line of the file. Held by `oxlint/eslint/max-lines-per-function` and `oxlint/eslint/max-lines`.
 
 ## A library says nothing by itself, and is handed the time

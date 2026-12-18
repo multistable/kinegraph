@@ -23,12 +23,12 @@ No hub and no skill of this one loads by itself. Every path in a hub or a skill 
 
 ## Rules
 
-- **`cargo xtask verify` judges every change, on a laptop and in CI alike.** Held by `.github/workflows/ci.yml`, whose jobs run it, one for each member. The head of `members.toml` says what its jobs `bundle`, `program` and `cluster` judge beyond it.
+- **`cargo xtask verify` judges every change, on a laptop and in CI alike.** CI runs it, a job for each member. Held by `.github/workflows/ci.yml`. The head of `members.toml` says what its jobs `bundle`, `program` and `cluster` judge beyond it.
 - **A rule is the same in Rust, Python and TypeScript:** one that enters a language enters all three in the same change, or says why it cannot. Held by a reader.
 - **A sentence that says something is held names what holds it,** a setting, a rule or a test, and says "a reader" where nothing does, so that no text promises what nothing checks. Held by a reader.
 - **Only what is in this repository is cited,** in code, guides, commits and pull requests, so that every citation resolves and nothing private is published. Held by a reader.
 - **A push is three steps: commit, read each message again, push,** as a tool may add a line you do not mean. Reading: held by a reader. No push to `main`, no forced push, no trailer that `CONTRIBUTING.md` does not name, once `cargo xtask doctor --install` has switched it on: held by `tools/hooks/pre-push`.
-- **Every file states its licence:** an SPDX line at its head, or a line of `REUSE.toml` for Markdown and for a form that carries no comment. Held by `ruff/CPY001` in Python, and elsewhere by a reader.
+- **Every file states its licence:** an SPDX line at its head, or a line of `REUSE.toml` for Markdown and for a form that carries no comment. In Python: held by `ruff/CPY001`. Elsewhere: held by a reader.
 - **A member reads another only through what that one publishes,** as `members.toml` lists. Held by a reader.
 - **A generated file is never edited:** change its source and run its generator. Held by the checks `schemas`, `models` and `types`.
 - **An agent works in a git worktree and on a branch of its own,** never in a checkout that another session uses, **and runs heavy commands one at a time,** so that no two builds share a folder or starve each other. Held by a reader.
