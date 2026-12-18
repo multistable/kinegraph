@@ -137,7 +137,7 @@ report = "files"
 fix = "Run `cargo run --package kinegraph-output --example schemas`, and commit what it writes."
 
 # It also reads two files at the top, which are no member's: `LICENSE` and `NOTICE`,
-# which the archive and the wheel hold.
+# which the archive, the wheel and the image hold.
 [member.packaging]
 holds = "What packs the built program for each place that it is installed from: today an archive, a wheel and a container image."
 reads = ["crates", "python"]

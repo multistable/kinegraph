@@ -5,6 +5,7 @@
 """The producer's own cases, which `package.py check` runs."""
 
 import gzip
+import hashlib
 import os
 import subprocess
 import sys
@@ -17,6 +18,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from producer.archives import Entry, archive, tar_gz, write_zip
+from producer.bills_cases import bills_cases
 from producer.binaries import meets_tags, stand_in_binary
 from producer.image_cases import image_cases
 from producer.release import (
@@ -28,6 +30,7 @@ from producer.release import (
     licence_files,
     python_spelling,
 )
+from producer.sums import files, unsummed
 from producer.wheels import Build, pypi_accepts, record_line, wheel, wheel_problems
 
 Cases = list[tuple[str, bool]]
@@ -69,6 +72,8 @@ def self_check(release: Release) -> None:
     results += platform_cases(release, platform, program)
     results += archive_cases(release, program)
     results += notices_cases(release)
+    results += sums_cases(release)
+    results += bills_cases(release)
     results.extend(image_cases(release))
     results.extend(loading())
     for what, passed in results:
@@ -283,6 +288,42 @@ def platform_cases(release: Release, platform: Platform, program: bytes) -> Case
         (
             "a Linux binary that loads a C library is refused",
             "loads a C library" in meets(linux, stand_in_binary(linux["target"], interpreter=True)),
+        )
+    )
+    return results
+
+
+def sums_cases(release: Release) -> Cases:
+    """The cases of the check of a file against the run's `SHA256SUMS`."""
+    results: Cases = []
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        built = root / files(release)[0]
+        built.write_bytes(b"built")
+        other = root / "other.whl"
+        other.write_bytes(b"other")
+        sums = root / "SHA256SUMS"
+        sums.write_text(f"{hashlib.sha256(b'built').hexdigest()}  {built.name}\n")
+        results.append(
+            ("a file that `SHA256SUMS` names with its digest passes", unsummed(sums, [built]) == [])
+        )
+        results.append(
+            (
+                "a file that `SHA256SUMS` does not name is refused",
+                "is not named" in " ".join(unsummed(sums, [other])),
+            )
+        )
+        built.write_bytes(b"built again")
+        results.append(
+            (
+                "a file whose bytes are not the ones `SHA256SUMS` names is refused",
+                "names" in " ".join(unsummed(sums, [built])),
+            )
+        )
+    results.append(
+        (
+            "a run makes an archive, a wheel and a bill of materials for each platform",
+            len(files(release)) == 3 * len(release.platforms),
         )
     )
     return results

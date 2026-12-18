@@ -79,6 +79,8 @@ class Release:
         self.image: dict[str, str] = release["image"]
         # The version of cargo-about that writes the notices.
         self.cargo_about: str = release["cargo-about"]
+        # The version of cargo-cyclonedx that writes the bills of materials.
+        self.cargo_cyclonedx: str = release["cargo-cyclonedx"]
         # The notices, when a command that packs is given them.
         self.notices: bytes | None = None
         self.version: str = workspace["workspace"]["package"]["version"]
