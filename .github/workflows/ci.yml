@@ -21,7 +21,8 @@ on:
 permissions: {}
 
 # A newer push to a pull request ends the run of the older one. No run of `main`
-# is ended.
+# is ended. What one job keeps for another is kept 3 days, so that a run of Friday's can
+# be run again on Monday from where it failed. Past them the whole is run again.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
@@ -66,7 +67,7 @@ jobs:
           name: judge
           path: target/debug/xtask
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 3
 
   checks:
     name: ${{ matrix.member }}
@@ -119,7 +120,7 @@ jobs:
           name: bundle
           path: ui/bundle/files
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 3
 
   # It does not wait for the members' checks, so that the run is no longer than the
   # longer of the two. The `crates` job has no bundle, as whoever builds the Rust
@@ -194,7 +195,7 @@ jobs:
             ${{ runner.temp }}/out/*.tar.gz
             ${{ runner.temp }}/out/*.whl
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 3
       - name: Load the page from the program, in the runner's Chrome
         run: |
           pnpm --dir ui install --frozen-lockfile
@@ -352,7 +353,7 @@ jobs:
               echo "::error title=ci-ok::The job members failed, which builds the tool that judges the run. Mend what it reports."
               exit 1 ;;
             *)
-              echo "::error title=ci-ok::No verdict, run again: the job members ended $MEMBERS. Run gh run rerun $GITHUB_RUN_ID --failed."
+              echo "::error title=ci-ok::No verdict, run again: the job members ended $MEMBERS. Run gh run rerun $GITHUB_RUN_ID --failed, or after 3 days without --failed."
               exit 2 ;;
           esac
       - name: Take the tool

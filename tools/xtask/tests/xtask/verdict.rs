@@ -56,6 +56,7 @@ fn only_a_run_whose_every_job_succeeded_is_green() {
 /// - each job's line is its plain name and a colon, so that none is missed;
 /// - `ci-ok` needs each other job of the file, and nothing else;
 /// - it runs always, since GitHub counts a required check that was skipped as passed;
+/// - what one job keeps for another is kept 3 days, each alike, as the verdict's advice says;
 /// - its last line is the verdict alone, so that nothing after it ends the job otherwise;
 /// - outside comments, neither file holds the word `continue-on-error`, by which GitHub reports a failed job or step as a success.
 #[test]
@@ -80,6 +81,11 @@ fn every_job_is_judged_however_it_ends() {
         "{names:?}"
     );
     assert!(last.contains("\n    if: ${{ always() }}\n"));
+    let kept = workflow
+        .lines()
+        .filter(|line| line.contains("retention-days"));
+    let kept: Vec<&str> = kept.map(str::trim).collect();
+    assert_eq!(kept, ["retention-days: 3"; 3]);
     let judges = last.lines().last().unwrap().trim();
     assert_eq!(judges, "judge/xtask ci-ok needs.json");
     for line in workflow.lines().chain(action.lines()) {
