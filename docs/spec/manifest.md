@@ -143,7 +143,7 @@ A version is a promise, and the types page says when its types keep it: what the
 - its messages: none is taken away. A new one is growth in what the kind takes;
 - what each position of `config` takes: each `x-takes` stays as it is. A wider one would read text that a document already holds in another way, as where `{{` becomes a slot;
 - each `x-stated-by`;
-- the refinements of what it takes, in `config`, in each message and in `state`: none is added and none is changed, though one may be taken away. Fit does not see a refinement (types §2.3), and a narrower one would refuse a value that a document already writes or that a process already saved.
+- what the schemas of what it takes say beyond a type, in `config`, in each message and in `state`: a refinement, and any other keyword that can refuse a value (types §2.1). None is added and none is changed, though one may be taken away. Fit does not see these (types §2.3), and a narrower one would refuse a value that a document already writes or that a process already saved.
 
 A change to any of these owes a new version. The description, the examples, and what `retry` and `timeout_seconds` are where a node leaves them out may change under one version. No document that was right becomes wrong by them, though a node that left one out follows the new number.
 
