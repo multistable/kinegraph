@@ -84,7 +84,7 @@ A collect has one port, `main`, which emits an object:
 
 The node before the collect is the one that its in-edge leaves. Where a collect has several in-edges, it reads for each item the first of them, in the order of the document's edges, whose node fired for that item. `results` is a list of what that node emits. Where the in-edges leave nodes that emit different types, its items are `unknown`.
 
-An item's work *succeeded* where that node's firing succeeded and did not close on `failed`. It *failed* where the firing failed, is `upstream_failed` or closed on `failed`, and where no node before the collect fired for the item at all. It was *cancelled* where it had not settled when the collect fired.
+An item's work *succeeded* where that node's firing succeeded and did not close on `failed`. It *failed* where the firing failed, is `upstream_failed` or closed on `failed`, and where no node before the collect fired for the item at all. It was *cancelled* where it had not settled when the collect fired. So an item that a guard skipped counts as a failed one: a list is narrowed in the map's `over`, before its items are taken.
 
 A collect fires when the work of every item has settled, or when its `straggler_timeout_seconds` have passed. Then each item still at work is cancelled. A cancelled item counts as neither a success nor a failure. Under `{"count": n}` the collect fails once more than n items have failed, and under `{"fraction": f}` once more than f of the items taken have, the product rounded down. It fails as soon as that is so, without waiting for the rest, and the items still at work are cancelled.
 
@@ -177,7 +177,7 @@ An approval asks no work of anything outside the engine, so nothing of it can fa
 A trigger emits its event on `main` (document §5).
 
 - **`on_start`** takes a start of the workflow by its name. Its event is what the start gives, and an empty object where the start gives nothing. It takes `event_schema` and `input_mapping`, and nothing more.
-- **`on_call`** takes a call from another workflow. Its event is the call's `arguments`, and they are the run's input as they stand: `input_schema` is their schema, and an `on_call` takes neither `event_schema` nor `input_mapping`. A document has at most one.
+- **`on_call`** takes a call from another workflow. Its event is the call's `arguments`, and they are the run's input as they stand: `input_schema` is their schema, the event that the trigger emits has that type, and an `on_call` takes neither `event_schema` nor `input_mapping`. A document has at most one.
 
 ## 8. What the check refuses
 
