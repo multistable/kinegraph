@@ -81,7 +81,7 @@ A run's status is `pending`, `running`, or one of three final ones that the mach
 3. `failed`, where a failure was left unanswered. A node answers its own failures by saying `on_error: continue`, and only such a node may have an edge on its `error` port. Of a node that does not say so, these fail the run: a firing that failed; and, where the node stays open, a closing on its `failed` port that no edge leaves and that no collect counts;
 4. `completed` otherwise.
 
-The machine writes those. Three endings are written from outside it, by whoever observes them, and a run's record says who wrote its status: `terminated` and `timed_out`, where a run was ended from outside it; and `failed`, where the engine itself could not go on, with an error code that says so.
+The machine writes those. Three endings are written from outside it, by whoever observes them, and a run's record says who wrote its status: `terminated` and `timed_out`, where a run was ended from outside it; and `failed`, where the engine itself could not go on: its runner writes that, with an error code that says so.
 
 When a run ends as `failed` or `cancelled`, each firing that is still pending is settled as skipped, and each that is still running as failed, with the run's end as its reason. A run that ends as `completed` has none left (law 10).
 
@@ -125,6 +125,8 @@ A run gives each message that arrives the first verdict that applies:
 7. it is admitted.
 
 One set of ids serves every arrival of a run, so a message that carries the id of an emission that was taken is a duplicate too.
+
+A run keeps each verdict in its record, with one exception. A run that has ended keeps nothing more: the sender is told that it has ended, and the run's record stays as it ended.
 
 A receive has no in-edge and no firing. Each message that it admits is a token with a tag of its own (§2.1), and the nodes that follow the receive fire once for each. So a receive holds no run open: a run does not wait for a message that may never come.
 
