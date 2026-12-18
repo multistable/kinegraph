@@ -72,7 +72,7 @@ No key is made at random. Each is made of parts, in this order, and is written a
 | Key of | Its parts |
 |---|---|
 | a firing | the node's id and the tag |
-| a tag | nothing, for the root tag; or the node, the port and the id of what was taken on it: an item's index, an emission's id, a message's id |
+| a tag | nothing, for the root tag; or the node, the port and the id of the token that made it, which the paragraph below the table gives |
 | a job | the run's id, the firing, and for a process the turn's number, from 1 |
 | an attempt, which is the key of `run` | the job's key and the attempt's number, from 1, which never repeats for a job |
 | a timer | the run's id, the firing, the timer's name, and its number among the timers of that name that the firing has set, from 1 |
