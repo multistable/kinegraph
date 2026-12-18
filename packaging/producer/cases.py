@@ -326,7 +326,7 @@ def sums_cases(release: Release) -> Cases:
         )
     results.append(
         (
-            "a run makes each platform's archive, wheel, bill and npm package, the image, the clients and the chooser",
+            "a run makes each platform's four files, the image, the clients and the chooser",
             len(files(release)) == 4 * len(release.platforms) + 6,
         )
     )

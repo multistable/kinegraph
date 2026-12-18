@@ -34,7 +34,8 @@ def matrix(release: Release, *, musl: bool = False) -> str:
 
 def files(release: Release) -> list[str]:
     """The name of every artefact that a run makes, sorted: each platform's archive, wheel and
-    bill of materials, the image's layout and index, the two clients, and the program's npm packages."""
+    bill of materials, the image's layout and index, the two clients, and the program's npm
+    packages."""
     names = [release.archive_name(p["target"]) for p in release.platforms]
     names += [release.wheel_name(p) for p in release.platforms]
     names += [bill_name(release, p["target"]) for p in release.platforms]

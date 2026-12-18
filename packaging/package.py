@@ -105,9 +105,9 @@ from producer.binaries import meets_tags
 from producer.cases import self_check
 from producer.clients import python_client, typescript_client
 from producer.image import context as image_context
-from producer.npm import chooser, platform_package
 from producer.image import pack as image_pack
 from producer.image import pushed as image_pushed
+from producer.npm import chooser, platform_package
 from producer.release import Release
 from producer.wheels import check_wheels, wheel
 
@@ -121,6 +121,8 @@ CLIENT_COMMANDS = (
     "pypi-files",
     "chooser",
     "npm-tag",
+    "npm-name",
+    "npm-file",
 )
 
 
@@ -140,6 +142,10 @@ def clients(release: Release, args: argparse.Namespace) -> None:
         print(chooser(release, args.out))
     elif args.command == "npm-tag":
         print(release.npm_tag())
+    elif args.command in ("npm-name", "npm-file"):
+        chosen = args.package == "chooser"
+        word = release.chooser if chosen else release.platform(args.package)["npm"]
+        print(release.npm_name(word) if args.command == "npm-name" else release.npm_file(word))
     else:
         print("\n".join(sums.pypi_files(release)))
 
@@ -226,6 +232,8 @@ def commands_of() -> argparse.ArgumentParser:
     packed.add_argument("--notices", required=True, type=Path)
     packed.add_argument("--out", required=True, type=Path)
     commands.add_parser("npm-tag")
+    commands.add_parser("npm-name").add_argument("package")
+    commands.add_parser("npm-file").add_argument("package")
     commands.add_parser("dev-tag").add_argument("commit")
     summed = commands.add_parser("sums")
     summed.add_argument("--check", required=True, type=Path)

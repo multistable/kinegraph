@@ -21,7 +21,10 @@ def held(path: Path) -> Held:
     with tarfile.open(path, "r:gz") as tar:
         for member in tar.getmembers():
             data = tar.extractfile(member)
-            found[member.name.removeprefix("package/")] = (data.read() if data else b"", member.mode)
+            found[member.name.removeprefix("package/")] = (
+                data.read() if data else b"",
+                member.mode,
+            )
     return found
 
 
@@ -44,18 +47,19 @@ def npm_cases(release: Release) -> Cases:
             sorted(ours) == sorted([*listed, BINARY]),
         ),
         (
-            "a platform's package holds the program byte for byte, where the launcher looks, runnable",
+            "a platform's package holds the program byte for byte at `bin/kinegraph`, runnable",
             ours[BINARY] == (program, 0o755),
         ),
         (
-            "a platform's package is `<scope>/<npm>` at the version, for its own system and processor",
+            "a platform's package is `<scope>/<npm>` at the version, for its system and processor",
             manifest["name"] == f"{release.scope}/{platform['npm']}"
             and manifest["version"] == release.version
             and (manifest["os"], manifest["cpu"]) == ([system], [cpu]),
         ),
         (
             "the package that chooses holds its manifest, readme, licence files and the launcher",
-            sorted(chosen) == sorted([*listed, SCRIPT]) and chosen[SCRIPT][0] == LAUNCHER.read_bytes(),
+            sorted(chosen) == sorted([*listed, SCRIPT])
+            and chosen[SCRIPT][0] == LAUNCHER.read_bytes(),
         ),
         (
             "the package that chooses is `<scope>/<npm-chooser>`, the command `kinegraph`",
@@ -63,7 +67,7 @@ def npm_cases(release: Release) -> Cases:
             and choosing["bin"] == {"kinegraph": SCRIPT},
         ),
         (
-            "the package that chooses depends on each platform's, optionally, at the version exactly",
+            "the package that chooses depends on each platform's, optionally, at the version",
             choosing["optionalDependencies"] == optional and "dependencies" not in choosing,
         ),
         (
