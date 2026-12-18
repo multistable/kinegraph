@@ -28,7 +28,7 @@ In the tables below, "takes" says what form of value a node may write in a field
 | `value` | what to work out | an expression | required |
 | `value_schema` | a schema that states the value's type, where the check cannot work it out (types §2.4) | a literal | |
 
-`main` emits an object with one key, `value`. Where the expression gives no value, `value` is null (types §2.6). An expression that fails when it runs fails the firing. Where `value_schema` is stated, the engine validates the value against it (types §2.5).
+`main` emits an object with one key, `value`. Where the expression gives no value, the key is left out (types §2.6), and the check knows a read of it as one that may be missing. An expression that fails when it runs fails the firing. Where `value_schema` is stated, the engine validates the value against it (types §2.5), and an expression that gives no value does not pass.
 
 ### switch
 
