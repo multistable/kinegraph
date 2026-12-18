@@ -119,7 +119,7 @@ A call node in the root region starts one run, which takes messages from any sen
 
 A run gives each message that arrives the first verdict that applies, and each has a name:
 
-1. `ended`: the run has ended, or was asked to stop;
+1. `run_ended`: the run has ended, or was asked to stop;
 2. `no_receive`: the run has no such receive;
 3. `violated`: the payload does not pass the receive's schema;
 4. `duplicate`: an arrival with its id was taken before;

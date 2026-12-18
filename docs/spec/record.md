@@ -132,11 +132,11 @@ It is `runner` for the three endings that are written from outside the machine (
 
 The record of a live run is kept. The record of a run that has ended is kept for 90 days from the instant at which it ended. A server's settings may give another time, of one day or more, for the server, and for a space. The time that counts for a run is the one in force when it ends, and `expires_at` says when it is up.
 
-When its time is up, a record is removed whole. The run is then not found, by its id, its key or its labels, and its key names no run (starts §3): a start with that key makes a new one.
+When its time is up, a record is removed whole. The run is then not found, by its id, its key or its labels, and its key names no run (starts §3): a start with that key makes a new one. Each run's record is kept and removed on its own: the record of a called run does not go with its caller's, nor stay for it.
 
 **Deleting.** A principal with the permission `delete` may delete the record of a run that has ended. It is removed at once and whole, exactly as when its time is up. Deleting the record of a live run is refused: the run is stopped first.
 
-An act (principals §5) is kept for the time that a record of its space is kept, counted from the act's own instant. So who deleted a record can be read after the record has gone.
+An act (principals §5) is kept for the time that its space's records are kept, as that time is in force at the act's instant and counted from it. So who deleted a record can be read after the record has gone.
 
 ## 6. How runs are found
 
@@ -168,7 +168,7 @@ How a reader waits for a change without asking again and again is not this page'
 
 | | Law | Held by |
 |---|---|---|
-| R1 | **Never ahead, never back.** A record shows nothing that its run's state did not hold, but for an ending that its runner wrote (§3). Its number never goes down, and a write that arrives after a later one changes nothing | a suite of properties over each store, with a runner's writes delayed, repeated and out of order |
+| R1 | **Never ahead, never back.** Of what a run did, a record shows nothing that the run's state did not hold. Beside the state it holds only what its runner saw (§1), the run's labels, and an ending that its runner wrote (§3). Its number never goes down, and a write that arrives after a later one changes nothing | a suite of properties over each store, with a runner's writes delayed, repeated and out of order |
 | R2 | **Whole at the end.** Once a run has ended and its runner has written, its record holds what the state held: every firing settled, every token, every verdict and receipt, the output or the error. Where the runner wrote the ending, it holds what the state last held, settled as §3 says | the suite that every runner passes, with a write lost at each step |
 | R3 | **Nothing missed.** A record as of any number, with the update for that number, is the record as it stands | a suite of properties over generated runs, with a reader that asks at every number |
 | R4 | **An ended run's record stays.** After a run has ended and its runner has written, its record changes in its labels alone, until its time is up or it is deleted | a suite of properties over each store |

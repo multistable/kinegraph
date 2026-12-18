@@ -177,4 +177,4 @@ Never said, with what is said instead:
 
 **Why acts are kept apart from what they changed.** A run's record goes when its time is up, and a deleted record is gone at once. Who deleted it is then the one fact that is still asked for.
 
-**Why a refused request keeps no act.** It changed nothing, and anyone may send requests that are refused: a record of them is one that strangers write.
+**Why a refused request keeps no act.** It changed nothing, and anyone may send requests that are refused: a list of them is one that strangers write.

@@ -172,6 +172,6 @@ Never said, with what is said instead:
 
 **Why the sender is proven before the body is read.** What an unproven sender sent is read as bytes, to check the signature, and as nothing else. No parser, schema or expression is given input from a sender that nobody has named.
 
-**Why only a proven request is recorded.** A record of every request would let anyone fill the store by asking. Counted, an unproven request costs a number.
+**Why only a proven request is recorded.** Keeping every request would let anyone fill the store by asking. Counted, an unproven request costs a number.
 
 **Why the event is the body alone.** A trigger's event is what the rest of the document reads, and a schema can be stated for a body. What a sender's headers hold beyond the proof differs from one sender to the next, and nothing in a document reads them.

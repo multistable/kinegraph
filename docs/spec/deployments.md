@@ -152,7 +152,7 @@ Never said, with what is said instead:
 
 **Why a deployment is judged in stages, each with every reason.** An author who is told one fault at a time deploys once for each. But a caller cannot be judged against a callee whose own document does not pass, so what is wrong together is looked for only among documents that are right alone.
 
-**Why a deployment asks no outside system.** One that waited for another system could be made and still have failed: its revisions live, and its record saying that it did not go through. What another system must be told follows from the deployments, as their reader learns of them (§7), and is the work of whoever speaks to that system, as intake speaks to a provider. So a deployment has two outcomes, made or refused, and neither is half of one.
+**Why a deployment asks no outside system.** One that waited for another system could be made and still have failed: its revisions live, and what is kept of it saying that it did not go through. What another system must be told follows from the deployments, as their reader learns of them (§7), and is the work of whoever speaks to that system, as intake speaks to a provider. So a deployment has two outcomes, made or refused, and neither is half of one.
 
 **Why a deployment stops no run.** It says what a new run starts from. A deployment that refused to retire a workflow while runs of it are in flight would wait on work that may take weeks, and one that stopped them would be two acts under one permission. A principal that wants them stopped stops them.
 

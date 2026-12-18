@@ -246,7 +246,7 @@ Never said, with what is said instead:
 
 **Why a failed upkeep leaves a subscription its id.** The outside system may well still send, and what it sends must still find its triggers. The state says that the last upkeep could not confirm the subscription, and the id is what a delivery is found by.
 
-**Why deliveries are intake's, and not each adopter's to turn into starts.** Which triggers an event is for, whether it came before, and the record of what arrived would then be written again by every adopter, each a little differently. Handed in, an event gets the key, the verdict and the record that a request at the door gets.
+**Why deliveries are intake's, and not each adopter's to turn into starts.** Which triggers an event is for, whether it came before, and what is kept of what arrived would then be written again by every adopter, each a little differently. Handed in, an event gets the key and the verdict that a request at the door gets, and is kept as one is.
 
 **Why a trigger of a provider's kind has no filter of its own.** What a node writes under `with` is the outside system's own way to say which events it wants, and the system filters at the source. An event that arrives starts a run, and a workflow that wants fewer chooses in its first node. A run that started and ended there is also the record that the event came.
 
