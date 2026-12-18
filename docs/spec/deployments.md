@@ -53,12 +53,12 @@ A deployment is made whole or not at all. One that is refused changes nothing, a
 
 - For each workflow that it states, the revision stated becomes the live one, and is kept first where it is new. Where it is the live one already, nothing changes for that workflow.
 - Where it prunes, each live workflow that it does not state is retired.
-- Each workflow whose live revision is another than before, or none, is one change (§6), and the change gets its number (§7).
-- The deployment itself is kept: who made it and when, its labels and its evidence, and its changes.
+- Each workflow whose live revision is another than before, or none, is one change (§6).
+- The deployment itself is kept, under its number in the space (§7): who made it and when, its labels and its evidence, and its changes.
 
 The deployments of one space are made one after another, each judged against the space as the one before it left it.
 
-A deployment that states what is live already makes no change. It is kept as any other is, and its labels say what the space was last compared with.
+A deployment that states what is live already makes no change. It is kept and numbered as any other is, and its labels say what the space was last compared with.
 
 ## 6. A plan
 
@@ -84,9 +84,9 @@ A plan binds nothing. It answers for the space as it stands when it is asked, an
 
 **A call** chooses its callee when it fires (kinds §5). So a run that started before a deployment may call a revision that became live after it. The deployment judged the callers that it left live against that callee. It did not judge the runs of an earlier revision that are still in flight. For those, the call's arguments are validated when it fires (types §2.7), a read of what the newer callee no longer gives is missing (types §2.6), a port for an emit that it no longer has never emits (machine §2), and a call of a retired workflow closes on `failed`.
 
-**The changes of a space are numbered** in the order in which they were made, from 1 and with no gap, those of one deployment in the order of their workflows' names. Each says its workflow, the revision that is live after it, or that none is, and its deployment. A reader that has read up to a number asks for the changes after it.
+**The deployments of a space are numbered** in the order in which they were made, from 1 and with no gap. Each holds its changes in the order of their workflows' names, and a change says its workflow and the revision that is live after it, or that none is. A reader that has read up to a number asks for the deployments after it.
 
-**A reader that keeps a list of its own learns from the changes,** as intake does for its registrations (starts §4.4). Such a list is behind for a moment after a deployment. Until it catches up, the door finds a trigger and proves its sender as the registration has them (starts §4.3). The start that a delivery makes is then judged against what is live at that instant, as every start is (starts §2), and is refused where the trigger is no longer live. So for that moment a sender is still proven as the revision before asked, and never for longer.
+**A reader that keeps a list of its own learns from them,** as intake does for its registrations (starts §4.4). It sees every deployment, the one that changed nothing too, so what it must do at each deployment it can do at each. Such a list is behind for a moment after a deployment. Until it catches up, the door finds a trigger and proves its sender as the registration has them (starts §4.3). The start that a delivery makes is then judged against what is live at that instant, as every start is (starts §2), and is refused where the trigger is no longer live. So a sender is still proven as the revision before asked, for no longer than its registration is behind.
 
 ## 8. What a deployment refuses
 
@@ -152,7 +152,7 @@ Never said, with what is said instead:
 
 **Why a deployment is judged in stages, each with every reason.** An author who is told one fault at a time deploys once for each. But a caller cannot be judged against a callee whose own document does not pass, so what is wrong together is looked for only among documents that are right alone.
 
-**Why a deployment asks no outside system.** One that waited for another system could be made and still have failed: its revisions live, and its record saying that it did not go through. What another system must be told follows from the changes, and is the work of whoever speaks to that system, as intake speaks to a provider. So a deployment has two outcomes, made or refused, and neither is half of one.
+**Why a deployment asks no outside system.** One that waited for another system could be made and still have failed: its revisions live, and its record saying that it did not go through. What another system must be told follows from the deployments, as their reader learns of them (§7), and is the work of whoever speaks to that system, as intake speaks to a provider. So a deployment has two outcomes, made or refused, and neither is half of one.
 
 **Why a deployment stops no run.** It says what a new run starts from. A deployment that refused to retire a workflow while runs of it are in flight would wait on work that may take weeks, and one that stopped them would be two acts under one permission. A principal that wants them stopped stops them.
 
