@@ -132,7 +132,7 @@ A receive has no in-edge and no firing. Each message that it admits is a token w
 
 ### 2.6 Bounds
 
-The graph has no cycle. A firing emits on a port up to the port's cap, which is 500 unless its node says another number, and a receive admits messages up to its cap in the same way. A map takes items up to its cap, which is 500 unless it says another number. Calls nest at most 5 deep. A run's record of occurrences is cut at a fixed size, where the run goes on from a snapshot.
+The graph has no cycle. A firing emits on a port up to the port's cap. The cap is the number that the kind's manifest states for the port, and a port for which it states none emits once. Where a node's own configuration declares the port, the cap is 500 unless the node says another number. A receive admits messages up to its cap, which is 500 unless it says another number. A map takes items up to its cap, which is 500 unless it says another number. Calls nest at most 5 deep. A run's record of occurrences is cut at a fixed size, where the run goes on from a snapshot.
 
 So the firings and tokens of a run are bounded by numbers that its documents state or leave at these defaults, and no run makes firings without end. Two things have no bound: the events that one firing which stays open takes in, and the time that a run lasts. A run waits for as long as something that it names is still open.
 
