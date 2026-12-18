@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+# Asks of one test at a time, in Rust, Python and TypeScript (`tsx` is TypeScript with
+# markup), whether the text above it says what its body sets up and checks. It sees the
+# code the test calls, reports at 70% or more, and gates nothing. Its cases, three that
+# breach and four that hold, are under `tools/perch-cases/a-test-says-what-it-checks/`.
+- name: a-test-says-what-it-checks
+  each: test
+  language: [rust, python, typescript, tsx]
+  sees: calls
+  min: 70
+  gate: false
+  ensure: >-
+    The text above this test (its doc comment in Rust, its docstring in Python, the
+    comment above it in TypeScript) opens with a sentence, then a paragraph that opens
+    with `Scenario:`, then `Expected behavior:` and a list. The scenario describes the
+    situation that the body sets up, and every item of the list is an outcome that an
+    assertion of the body checks. A scenario that describes another situation than the
+    body's breaks this rule, and so does an item that no assertion checks. A test with
+    no such text satisfies this rule.
