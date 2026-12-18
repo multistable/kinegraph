@@ -333,10 +333,8 @@ jobs:
           echo "buildkit=$(python3 -I packaging/package.py image-pin buildkit)" >> "$GITHUB_OUTPUT"
       - name: Pull the images that run here, each tried three times
         id: images
-        env:
-          BUILDKIT: ${{ steps.pins.outputs.buildkit }}
         run: |
-          for image in "$NODE" "$REGISTRY" "$BUILDKIT"; do
+          for image in "$NODE" "$REGISTRY"; do
             .github/thrice.sh docker pull --quiet "$image"
           done
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -344,14 +342,14 @@ jobs:
           version: v${{ steps.pins.outputs.buildx }}
           driver: docker
           cache-binary: false
-      # `create` takes the BuildKit that was pulled where the registry gives none, as the
-      # action above would not. BuildKit keeps its images apart from Docker's.
-      - name: Pull the base of our own image, tried three times
+      # The action above would pull BuildKit once. BuildKit keeps its images apart from
+      # Docker's, so it pulls the base itself.
+      - name: Start BuildKit, and pull the base of our own image, each tried three times
         id: base
         env:
           BUILDKIT: ${{ steps.pins.outputs.buildkit }}
         run: |
-          docker buildx create --use --driver docker-container --driver-opt "image=$BUILDKIT"
+          .github/thrice.sh docker buildx create --use --bootstrap --driver docker-container --driver-opt "image=$BUILDKIT"
           echo "FROM $(python3 -I packaging/package.py image-pin base)" > "$RUNNER_TEMP/base"
           .github/thrice.sh docker buildx build --platform linux/amd64 --output type=oci,dest=/dev/null --file "$RUNNER_TEMP/base" charts
       - name: Build the image twice, refused unless both builds are the same bytes, each holding the archive's program
