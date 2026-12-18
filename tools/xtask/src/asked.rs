@@ -2,6 +2,7 @@
 //! What the words after `cargo xtask` ask for.
 
 use crate::finding::Form;
+use crate::land::Land;
 
 /// Every command, with what it does.
 pub(crate) const COMMANDS: &str = "\
@@ -34,7 +35,11 @@ cargo xtask guides
     exit 0: none; 1: at least one; 2: `members.toml` or git cannot be read
 cargo xtask map [<pathspec>...]
     prints each crate, Python layer, TypeScript folder and import that `crates/map.toml` refuses; git's pathspecs leave out files of the Python and TypeScript folders
-    exit 0: none; 1: at least one; 2: the map, cargo or git cannot be read";
+    exit 0: none; 1: at least one; 2: the map, cargo or git cannot be read
+cargo xtask land <n> [--check]
+    merges the pull request <n> by squash at the head it checked, from a checkout of `main`, once its newest record of a read names that head
+    --check    runs every check, and merges nothing
+    exit 0: it merged, or would; 1: a check refused, and says what to do; 2: `gh` or git failed, and nothing merged";
 
 /// What the words ask for.
 pub(crate) enum Asked {
@@ -56,6 +61,8 @@ pub(crate) enum Asked {
     Guides,
     /// The tree, held to the map, with git's pathspecs that leave files out.
     Map(Vec<String>),
+    /// The pull request to land, or to check.
+    Land(Land),
 }
 
 /// What to do about what a checkout needs beside its files.
@@ -99,6 +106,16 @@ pub(crate) fn read(words: &[String]) -> Result<Asked, String> {
             });
         }
         Some("map") => return Ok(Asked::Map(words.map(str::to_owned).collect())),
+        Some("land") => {
+            let number = words.next().and_then(|number| number.parse().ok());
+            let number = number.ok_or("`land` takes a pull request's number first")?;
+            let check = match words.next() {
+                None => false,
+                Some("--check") => true,
+                Some(other) => return Err(format!("`land` takes no `{other}`")),
+            };
+            return Ok(Asked::Land(Land { number, check }));
+        }
         Some("folders") => {
             let most = words.next().and_then(|most| most.parse().ok());
             let most = most.ok_or("`folders` takes a number first")?;
