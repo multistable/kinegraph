@@ -50,18 +50,18 @@ fn only_a_run_whose_every_job_succeeded_is_green() {
 
 /// The workflow gives `ci-ok` every other job, and runs it however they end.
 ///
-/// Scenario: this repository's `ci.yml` is read, by its lines.
+/// Scenario: this repository's `ci.yml`, and the action that its jobs take, are read by their lines.
 ///
 /// Expected behavior:
 /// - `ci-ok` needs each other job of the file, and nothing else;
 /// - it runs always, since GitHub counts a required check that was skipped as passed;
-/// - no job is forgiven its failure by `continue-on-error`, which GitHub reports as a success.
+/// - its last line is the verdict alone, so that nothing after it ends the job otherwise;
+/// - outside comments, neither file holds the word `continue-on-error`, by which GitHub reports a failed job or step as a success.
 #[test]
 fn every_job_is_judged_however_it_ends() {
-    let workflow = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows/ci.yml"),
-    )
-    .unwrap();
+    let github = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github");
+    let held = |path: &str| std::fs::read_to_string(github.join(path)).unwrap();
+    let (workflow, action) = (held("workflows/ci.yml"), held("actions/tools/action.yml"));
     let (_, jobs) = workflow.split_once("\njobs:\n").unwrap();
     let (_, last) = jobs.split_once("\n  ci-ok:\n").unwrap();
     let names = jobs.lines().filter_map(|line| {
@@ -75,5 +75,10 @@ fn every_job_is_judged_however_it_ends() {
         "{names:?}"
     );
     assert!(last.contains("\n    if: ${{ always() }}\n"));
-    assert!(!jobs.contains("\n    continue-on-error:"));
+    let judges = last.lines().last().unwrap().trim();
+    assert_eq!(judges, "judge/xtask ci-ok needs.json");
+    for line in workflow.lines().chain(action.lines()) {
+        let comment = line.trim_start().starts_with('#');
+        assert!(comment || !line.contains("continue-on-error"), "{line}");
+    }
 }
