@@ -81,6 +81,8 @@ No key is made at random. Each is made of parts, in this order, and is written a
 | an emission that an emit hands over | the run's id and the emit's firing |
 | a stop of an emitter | the called run's key, or the job's, and the port |
 
+Every token has an id, and it is the id in the tag that the token makes, where it makes one. A token that an arrival made has the arrival's id. A map's item has its index. A turn's emission has the id that §5.4 gives it. Every other token has its firing's key and its port, since a firing emits there once: an effect's result, what the machine works out for a port, and the closing of a call, of an approval or of a process on `failed`.
+
 Two keys do two things. The attempt's key tells one `run` from the next, so that a runner carries each out once. The job's key is the same for every attempt of the job, and a worker that makes its effect safe to repeat by that key does it once, however many attempts are made: law 5 holds the machine to one firing, and the job's key holds the world to one effect.
 
 A timer's name says what it is for. The machine's own are `wait` for a wait node, `window` for an approval, `straggler` for a collect and `hold` for a held step. A process's own timer has the name that its turn gave, after the prefix `own.`, so it meets none of the machine's.
