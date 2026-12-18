@@ -81,11 +81,13 @@ fn every_job_is_judged_however_it_ends() {
         "{names:?}"
     );
     assert!(last.contains("\n    if: ${{ always() }}\n"));
-    let kept = workflow
-        .lines()
-        .filter(|line| line.contains("retention-days"));
-    let kept: Vec<&str> = kept.map(str::trim).collect();
-    assert_eq!(kept, ["retention-days: 3"; 3]);
+    let code = |text: &'static str| {
+        let lines = workflow.lines().map(str::trim);
+        lines.filter(move |line| !line.starts_with('#') && line.contains(text))
+    };
+    assert!(code("retention-days").all(|line| line == "retention-days: 3"));
+    let uploads = code("actions/upload-artifact@").count();
+    assert_eq!(code("retention-days").count(), uploads);
     let judges = last.lines().last().unwrap().trim();
     assert_eq!(judges, "judge/xtask ci-ok needs.json");
     for line in workflow.lines().chain(action.lines()) {
