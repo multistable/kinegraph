@@ -11,6 +11,7 @@ use serde::Deserialize;
 use crate::UNJUDGED;
 
 mod held;
+pub(crate) mod words;
 
 /// The table of `members.toml` that this reads.
 #[derive(Deserialize)]

@@ -53,6 +53,7 @@ fn run(words: &[String], out: &mut impl Write, err: &mut impl Write) -> io::Resu
         Ok(Asked::Explain(rule)) => explain::run(&rule, out, err),
         Ok(Asked::Verdict(needs)) => verdict::run(&needs, out, err),
         Ok(Asked::Guides) => guides::check(out, err),
+        Ok(Asked::Words) => guides::words::check(out, err),
         Ok(Asked::Map(pathspecs)) => map::check(&pathspecs, out, err),
         Ok(Asked::Land(asked)) => land::run(&asked, out, err),
         Err(refused) => {
