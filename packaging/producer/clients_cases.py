@@ -27,38 +27,50 @@ from producer.sums import pypi_files
 Cases = list[tuple[str, bool]]
 
 
-def metadata(release: Release, dependencies: list[str]) -> bytes:
-    """Core metadata as hatchling writes it, with `dependencies`."""
+def metadata(release: Release, dependencies: list[str], other: dict[str, str]) -> bytes:
+    """Core metadata as hatchling writes it, with `dependencies`, and each field of `other`
+    given its value there."""
     project = project_of()
+    fields = {
+        "Name": release.client_project,
+        "Version": release.python_version,
+        "Requires-Python": project["requires-python"],
+    } | other
     lines = [
         "Metadata-Version: 2.4",
-        f"Name: {release.client_project}",
-        f"Version: {release.python_version}",
-        f"Requires-Python: {project['requires-python']}",
+        *(f"{name}: {value}" for name, value in fields.items()),
         *(f"Requires-Dist: {d}" for d in dependencies),
     ]
     return ("\n".join(lines) + "\n\nThe description.\n").encode()
 
 
 def laid_out(
-    release: Release, out: Path, *, extra: str = "", depends: list[str] | None = None
+    release: Release,
+    out: Path,
+    *,
+    extra: tuple[str, str] = ("", ""),
+    depends: list[str] | None = None,
+    other: dict[str, str] | None = None,
 ) -> tuple[Path, Path]:
-    """The client's wheel and source distribution as hatchling lays them out, with a file
-    `extra` beside the package's own, and `depends` for its dependencies."""
+    """The client's wheel and source distribution as hatchling lays them out, with the files
+    of `extra`, one beside the wheel's package and one beside the source's, `depends`
+    for its dependencies, and the metadata's fields of `other`."""
     listed = depends if depends is not None else dependencies()
     wheel_name, sdist_name = release.client_files()[:2]
     info = f"{wheel_name.split('-py3')[0]}.dist-info"
-    held = metadata(release, listed)
+    held = metadata(release, listed, other or {})
     files = [(name, data, 0o644) for name, data in modules()]
     files += [(f"{info}/{n}", held, 0o644) for n in ("METADATA",)]
     files += [(f"{info}/{n}", b"x\n", 0o644) for n in ("WHEEL", "RECORD")]
     files += [(f"{info}/licenses/{n}", b"x\n", 0o644) for n in LICENCES]
-    if extra:
-        files.append((extra, b"x\n", 0o644))
+    if extra[0]:
+        files.append((extra[0], b"x\n", 0o644))
     wheel = write_zip(out / wheel_name, files)
     source = [(f"src/{name}", data, 0o644) for name, data in modules()]
     source += [(n, b"x\n", 0o644) for n in (*LICENCES, "pyproject.toml")]
     source.append(("PKG-INFO", held, 0o644))
+    if extra[1]:
+        source.append((extra[1], b"x\n", 0o644))
     sdist = tar_gz(out / sdist_name, sdist_name.removesuffix(".tar.gz"), source)
     return wheel, sdist
 
@@ -66,8 +78,15 @@ def laid_out(
 def python_cases(release: Release, root: Path) -> Cases:
     """The cases of the Python client's wheel and source distribution."""
     good = laid_out(release, root / "good")
-    extra = laid_out(release, root / "extra", extra="kinegraph/secret.py")
+    extra = laid_out(release, root / "extra", extra=("kinegraph/secret.py", ""))
     other = laid_out(release, root / "other", depends=["pydantic>=1"])
+    source = laid_out(release, root / "source", extra=("", "setup.py"))
+
+    def refused(field: str, value: str) -> bool:
+        """Whether metadata whose `field` is `value` is refused, by its value."""
+        files = laid_out(release, root / field, other={field: value})
+        return value in " ".join(client_problems(release, *files))
+
     return [
         (
             "the Python client as hatchling lays it out passes",
@@ -80,6 +99,19 @@ def python_cases(release: Release, root: Path) -> Cases:
         (
             "a Python client that requires what `python/kinegraph` does not state is refused",
             "pydantic>=1" in " ".join(client_problems(release, *other)),
+        ),
+        (
+            "a source distribution that holds a file beyond its list is refused",
+            "setup.py" in " ".join(client_problems(release, *source)),
+        ),
+        (
+            "a Python client whose metadata names another project is refused",
+            refused("Name", "other-project"),
+        ),
+        ("a Python client at another version is refused", refused("Version", "9.9.9")),
+        (
+            "a Python client that states another lowest Python is refused",
+            refused("Requires-Python", ">=3.99"),
         ),
     ]
 

@@ -158,7 +158,7 @@ def named(release: Release, command: str, name: str) -> str:
         return release.image_archive() if name == "archive" else release.image_index()
     if command == "pin":
         return release.cargo_about if name == "cargo-about" else release.cargo_cyclonedx
-    return release.python
+    return release.client_python if name == "client-python" else release.python
 
 
 def bills(release: Release, args: argparse.Namespace) -> None:
@@ -193,7 +193,7 @@ def commands_of() -> argparse.ArgumentParser:
     commands.add_parser("image-pushed").add_argument("--index", required=True, type=Path)
     commands.add_parser("image-pin").add_argument("name", choices=["base", "buildkit", "buildx"])
     commands.add_parser("image-name").add_argument("name", choices=["archive", "index"])
-    commands.add_parser("runtime").add_argument("name", choices=["python"])
+    commands.add_parser("runtime").add_argument("name", choices=["python", "client-python"])
     commands.add_parser("pin").add_argument("name", choices=["cargo-about", "cargo-cyclonedx"])
     commands.add_parser("boms").add_argument("--out", required=True, type=Path)
     cover = commands.add_parser("notices-cover")

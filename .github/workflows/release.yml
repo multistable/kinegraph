@@ -549,13 +549,13 @@ jobs:
       - name: Install the Python client with its dependencies by the hashes of `python/uv.lock`, and read what the program says with it
         run: |
           uv export --directory python --package kinegraph --no-dev --frozen --format requirements-txt --no-emit-workspace --output-file "$RUNNER_TEMP/dependencies.txt"
-          uv venv --no-config --python 3.11 client-env
+          uv venv --no-config --python "$(python3 -I packaging/package.py runtime client-python)" client-env
           uv pip install --no-config --python client-env --require-hashes --only-binary :all: -r "$RUNNER_TEMP/dependencies.txt"
           uv pip install --no-config --python client-env --no-deps --offline "artefacts/$(python3 -I packaging/package.py client-file wheel)"
           client-env/bin/python -I -c 'import sys; from kinegraph.describe import Description; print(Description.model_validate_json(open(sys.argv[1]).read()))' said.json
       - name: Check, with twine at its hashes, every file that PyPI would take, by the list its upload names
         run: |
-          uv venv --no-config --python 3.11 twine-env
+          uv venv --no-config --python "$(python3 -I packaging/package.py runtime client-python)" twine-env
           uv pip install --no-config --python twine-env --require-hashes --only-binary :all: -r packaging/pypi/twine.txt
           mapfile -t files < <(python3 -I packaging/package.py pypi-files)
           twine-env/bin/twine check --strict "${files[@]/#/artefacts/}"
