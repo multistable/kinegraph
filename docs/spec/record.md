@@ -1,0 +1,216 @@
+# A run's record
+
+What a reader is shown of a run: what its record holds, who writes it and when, what is never in it, how long it is kept, how runs are found, and how a reader keeps up with a run that is going on. This page is one of [runs](runs.md)' contracts. It builds on [the machine](machine.md), which says that a runner writes a run's record from the state after each step (§3); on the [foundations](foundations.md), which say that a record names who wrote the run's status (§2.3) and keeps each message's verdict (§2.5); and on [starting a run](starts.md), which says that a key names a run for as long as its record is kept (§3). Who may read a record, and who may delete one, is [access](principals.md)'s to say (§3).
+
+## 1. A record
+
+A run's *record* is what a reader is shown of the run. It is a reading of the run's state (machine §7), with what its runner saw beside it: the instants, the worker that took an attempt, and who started the run. It keeps what the state held and holds no longer, such as the configuration of a firing that has settled.
+
+A record is not what a run goes on from. A run goes on from the occurrences that its runner kept and from its snapshots (foundations, statement 3). No reader is shown those, and nothing that decides what a run does reads a record. So a record may be behind its run for a moment, and it is never ahead of it.
+
+**The runner writes it,** after each step of the machine. Its writes take effect in the order of their steps: one that arrives after a later one changes nothing. A write that is lost is made good by a later one, and when a run has ended its record holds what its state held (R2).
+
+**A record has a number.** It starts at 1, and goes up by one at every write that changes the record: a runner's, and a label that is put on the run (starts §1). Each part of a record says the number of the write that last changed it (§7).
+
+## 2. What a record holds
+
+### 2.1 Of the run
+
+| Field | What it is |
+|---|---|
+| `run` | the run's id |
+| `workflow` | the workflow's name |
+| `revision` | the digest of the revision that the run started from (deployments §1) |
+| `edition` | the edition that the run keeps |
+| `status` | `pending`, `running`, or how the run ended (§3) |
+| `written_by` | who wrote the status: `machine` or `runner` (§3) |
+| `error` | where the run ended as `failed`: an error's `type`, `message` and `details` (document §4) |
+| `trigger` | the id of the trigger that the run started from. Its firing's emission is the run's event |
+| `started_by` | the name of the principal that started the run, for a start by name. A run that a request at the door, a provider's event or a call started has none |
+| `caller` | where the run was called: the caller's run, node, tag and depth |
+| `key` | the start's key, where it had one |
+| `labels` | the run's labels |
+| `input` | the run's input |
+| `output` | the run's output, where it ended as `completed` |
+| `started_at`, `ended_at` | the instants at which the run started and ended |
+| `stop` | where the run was asked to stop: who asked, and the instant |
+| `open` | what the run waits for (§2.6) |
+| `number` | the record's number |
+| `expires_at` | the instant at which the record's time is up (§5), once the run has ended |
+
+### 2.2 Of a firing
+
+A record holds every firing of the run, each by its node and its tag:
+
+| Field | What it is |
+|---|---|
+| `node`, `tag` | the firing's key (machine §4) |
+| `phase` | the firing's phase (foundations §2.3) |
+| `ports` | the ports that it made active |
+| `config`, `secrets` | for a firing whose work a worker does: its configuration as it was resolved when the firing started, and the secrets that it reads, as a job carries both (worker §2) |
+| `asked` | for an approval: its title and its context as they were resolved (kinds §6) |
+| `error` | where the firing failed: the error's `type`, `message` and `details` |
+| `attempts` | the attempts at its work (§2.3) |
+| `turns` | for a process: how many turns it has taken |
+| `called_run` | for a call: the id of the run that it started |
+| `started_at`, `ended_at` | the instants at which the firing started and settled |
+| `changed` | the record's number at the write that last changed the firing |
+
+A firing that was skipped, or that failed because of what came before it, is there with its phase and nothing more. What a firing emitted is not in its own entry: each token is an entry of its own (§2.4).
+
+### 2.3 Of an attempt
+
+A firing's `attempts` are those at its job, and for a process those at its newest turn alone. So a process that takes turns for months keeps no more of them than an effect does.
+
+| Field | What it is |
+|---|---|
+| `attempt` | the attempt's number, from 1 |
+| `worker` | the name and the build of the worker that took it (worker §3), where one did |
+| `handed_out_at`, `ended_at` | the instants at which it was handed out and at which it ended |
+| `failure` | where it failed: the failure as the worker or the engine settled it, with its `type`, `message`, `details` and `retryable` (worker §3, §4) |
+
+### 2.4 Of a token
+
+A record holds every token of the run (machine §7), in the order in which the machine took them:
+
+| Field | What it is |
+|---|---|
+| `id` | the token's id |
+| `node`, `tag` | the firing that emitted it |
+| `port` | the port that it was emitted on |
+| `payload` | its payload |
+| `at` | the instant at which the machine took it |
+| `changed` | the record's number at the write that added it |
+
+A token never changes (law 3).
+
+### 2.5 Of a message, and of what a message edge sent
+
+A record holds each message that arrived for the run while it was live (foundations §2.5):
+
+| Field | What it is |
+|---|---|
+| `id` | the message's id, which its sender gave |
+| `for` | the receive's name, or the process's firing and the message's name |
+| `sender` | who sent it: a principal's name, or the run and the message edge that sent it |
+| `verdict` | its verdict, by the name that the foundations give it |
+| `at` | the instant at which the machine took it |
+| `payload` | its payload. A message that a receive admitted has none here: its payload is that of the token that the receive emitted (§2.4) |
+| `changed` | the record's number at the write that added it |
+
+A message that arrives after the run has ended adds nothing (foundations §2.5).
+
+A record holds each receipt too: the message edge's id, the tag, whether the message was sent or why it was not, by the name that the foundations give, the instant, and `changed`.
+
+### 2.6 Of what a run waits for
+
+`open` lists what is open (law 9), each with its kind, its firing and its key (machine §4):
+
+| Kind | What else it says |
+|---|---|
+| `job` | the kind and version of the node, and whether an attempt is handed out |
+| `timer` | the timer's name, and the instant at which it is due |
+| `called_run` | the called run's id |
+| `approval` | the instant at which its window ends. Its firing says what is asked (§2.2) |
+| `held_step` | the instant at which its window ends. The firing's last attempt says why it is held |
+
+A run that is live and whose `open` is empty is between two steps.
+
+## 3. Who wrote the status
+
+`written_by` is `machine` where the machine worked the status out: `pending`, `running`, `completed`, `failed` and `cancelled` (foundations §2.3).
+
+It is `runner` for the three endings that are written from outside the machine (foundations §2.3): `terminated` and `timed_out`, where the run was ended from outside it, and `failed`, with an error that says so, where the engine itself could not go on. The runner observes such an ending and writes it. No step is made for it, so the state says nothing of it, and the runner settles the record as the machine settles a run that ends as `failed`: each firing that was pending is shown as skipped, each that was running as failed, with the run's end as its reason, and `open` is empty.
+
+## 4. What is whole, and what is never there
+
+**Every payload is whole.** A record cuts no payload short, and replaces no value because of its key's name. What a firing was given, what it emitted and what a message carried are read as they were.
+
+**No secret's value is there** (law 17). A configuration that reads a secret is kept with that position empty and the secret's name beside it (machine §7), and a worker's library withholds a secret's value from what the worker gives back (worker §2). A record needs no rule of its own for either.
+
+## 5. How long a record is kept
+
+The record of a live run is kept. The record of a run that has ended is kept for 90 days from the instant at which it ended. A server's settings may give another time, of one day or more, for the server, and for a space. The time that counts for a run is the one in force when it ends, and `expires_at` says when it is up.
+
+When its time is up, a record is removed whole. The run is then not found, by its id, its key or its labels, and its key names no run (starts §3): a start with that key makes a new one.
+
+**Deleting.** A principal with the permission `delete` may delete the record of a run that has ended. It is removed at once and whole, exactly as when its time is up. Deleting the record of a live run is refused: the run is stopped first.
+
+An act (principals §5) is kept for the time that a record of its space is kept, counted from the act's own instant. So who deleted a record can be read after the record has gone.
+
+## 6. How runs are found
+
+Within a space, runs are found by any of these, and by several together:
+
+- the workflow's name, and the revision;
+- the status, one or several;
+- a label's name and its value;
+- the key;
+- the run that called them;
+- the instants between which they started;
+- what they wait for, by its kind (§2.6).
+
+They come newest first, by the instant at which they started. How many come at once is not this page's to say.
+
+So the approvals that wait for an answer in a space are the open `approval`s of its runs, each with what its firing asks, and its held steps are their open `held_step`s. Neither is kept anywhere else.
+
+## 7. Keeping up with a run
+
+The *parts* of a record are the run's own fields (§2.1), taken together as one part; each firing; each token; each message; and each receipt. No part is removed while the record is kept, and each says, as `changed`, the record's number at the write that last changed it.
+
+A reader that holds a record as of a number asks for what changed after it. It is answered with an *update*: the record's number, and each part whose `changed` is greater than the number that the reader gave, as that part now stands. A reader that puts each part of an update where the one that it holds was has the record as it stands (R3).
+
+An update says what is true now, and not each change on the way: a firing that started and settled between two asks comes once, settled. Every part carries its own instants, so the order in which things happened is read from the record itself. A token, a message and a receipt come in one update and in no later one, since none of them changes.
+
+How a reader waits for a change without asking again and again is not this page's to say.
+
+## 8. Laws
+
+| | Law | Held by |
+|---|---|---|
+| R1 | **Never ahead, never back.** A record shows nothing that its run's state did not hold, but for an ending that its runner wrote (§3). Its number never goes down, and a write that arrives after a later one changes nothing | a suite of properties over each store, with a runner's writes delayed, repeated and out of order |
+| R2 | **Whole at the end.** Once a run has ended and its runner has written, its record holds what the state held: every firing settled, every token, every verdict and receipt, the output or the error. Where the runner wrote the ending, it holds what the state last held, settled as §3 says | the suite that every runner passes, with a write lost at each step |
+| R3 | **Nothing missed.** A record as of any number, with the update for that number, is the record as it stands | a suite of properties over generated runs, with a reader that asks at every number |
+| R4 | **An ended run's record stays.** After a run has ended and its runner has written, its record changes in its labels alone, until its time is up or it is deleted | a suite of properties over each store |
+
+The four are runs' to keep. Law 17 of the foundations, no secret value, covers a record as it covers a state.
+
+## 9. Words
+
+These add to runs' words.
+
+| Word | Meaning | Whose |
+|---|---|---|
+| **record** | what a reader is shown of a run | runs |
+| **number**, of a record | how many writes have changed it | runs |
+| **part**, of a record | the run's own fields, a firing, a token, a message or a receipt | runs |
+| **update** | the parts of a record that changed after a number, as they now stand | runs |
+
+Never said, with what is said instead:
+
+| Not said | Said |
+|---|---|
+| history, of a run | its record. What a runner keeps to go on from are the run's occurrences |
+| timeline | the record, read by its instants |
+| redact, mask | withhold, which a worker's library does to a secret's value (worker §2). A record changes no payload |
+| purge | delete, of a record |
+
+## Why
+
+**Why a record is a reading, and the run goes on from something else.** What a run goes on from must be exact and in order, and nothing may read it but the machine. What a reader wants is the run as it stands, found by a label or a status, in a store that can be asked. One thing made to serve both would hold a run up whenever a reader's store was slow.
+
+**Why a write that is lost is not sent again as it was.** A runner that kept every write until it was taken would have a second list to keep in step with the run. A write made from the state needs none: the next one carries what the last one would have.
+
+**Why an update says what is true now.** A reader that was away for an hour wants the run as it is, and not ten thousand changes to replay. The parts carry their own instants, so nothing about the order is lost.
+
+**Why every payload is whole.** A reader who asks what a firing was given, or what it emitted, is debugging, and a payload that was cut short answers a different question. A rule that reads the names of keys replaces a model's count of its tokens as readily as a credential, and it keeps nothing out that is not kept out already: a secret is a name from the document to the worker (law 17).
+
+**Why the attempts of the newest turn alone.** A process may take turns for months. Its tokens are bounded by its ports' caps, and its attempts would be bounded by nothing.
+
+**Why a token is a part of its own.** A firing that stays open may emit hundreds of times. Were its tokens inside its entry, each update would carry all of them again.
+
+**Why 90 days from the end, and not from the start.** A run may wait for a person for weeks. A record whose time ran from the start could go while its run was live.
+
+**Why a deleted record's key is free.** A key says that a start counts once for as long as there is a run to answer with (starts §3). With the record gone there is none, and a start that could neither find its run nor make one would be refused for a reason that nobody could read.
+
+**Why approvals are found among records.** A second list of what waits for an answer would have to be kept in step with the runs that wait, at every answer, window and stop. What a run waits for is already in its record.

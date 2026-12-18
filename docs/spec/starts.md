@@ -37,7 +37,7 @@ A refusal says which step it is, with the violation where there is one (types §
 
 A start's key is a text. A caller chooses it, a trigger at the door works it out from the event (§4.1), and a called run's is the key of the command that starts it, as the machine page writes it (machine §4).
 
-**In a space, a workflow's name and a key name at most one run, for as long as that run's record is kept.** How long that is is not this page's to say.
+**In a space, a workflow's name and a key name at most one run, for as long as that run's record is kept.** How long that is, the [record](record.md) page says (§5).
 
 A start whose key names a run makes none. It changes nothing, whatever it carries, and it is answered with that run, whether the run is live or has ended. This is L4's rule for an occurrence, kept for a start: the first counts. Two starts with one key that arrive at one instant make one run, and each is answered with it.
 
