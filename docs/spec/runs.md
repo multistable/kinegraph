@@ -38,6 +38,8 @@ Owns, each word with the page that defines it:
 | **point of entry** | [types](types.md) |
 | **violation** | [types](types.md) |
 | **called run** | [kinds](kinds.md) |
+| **start** | [starts](starts.md) |
+| **label** | [starts](starts.md) |
 | **window** | [kinds](kinds.md) |
 
 Owns, defined here:
@@ -65,7 +67,7 @@ Never says, with what it says instead, from the [foundations](foundations.md):
 
 ## Laws
 
-runs keeps L1 to L13 and L17 of the [foundations](foundations.md), with T3 of the [types](types.md) page. L14 is the engine's as a whole, stated in the foundations.
+runs keeps L1 to L13 and L17 of the [foundations](foundations.md), with T3 of the [types](types.md) page and S1 of the [starts](starts.md) page. L14 is the engine's as a whole, stated in the foundations.
 
 ## Why
 

@@ -177,6 +177,7 @@ An approval asks no work of anything outside the engine, so nothing of it can fa
 A trigger emits its event on `main` (document §5).
 
 - **`on_start`** takes a start of the workflow by its name. Its event is what the start gives, and an empty object where the start gives nothing. It takes `event_schema` and `input_mapping`, and nothing more.
+- **`on_webhook`** takes a request from outside. The [starts](starts.md) page states it, with the door at which such a request arrives (§4), and it is kinegraph's own as these twelve are.
 - **`on_call`** takes a call from another workflow. Its event is the call's `arguments`, and they are the run's input as they stand: `input_schema` is their schema, the event that the trigger emits has that type, and an `on_call` takes neither `event_schema` nor `input_mapping`. A document has at most one.
 
 ## 8. What the check refuses
