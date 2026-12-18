@@ -426,3 +426,34 @@ fn a_rule_is_explained_by_its_own_words() {
         refused.err
     );
 }
+
+/// Each member's packages are made ready in turn, never two at once, before any check runs.
+///
+/// Scenario: two members whose `prepare` each writes a line as it starts and one as it ends, with a pause between them, and a check that passes.
+///
+/// Expected behavior:
+/// - `verify` exits 0, and the lines come in pairs: each member's end follows its own start, with no other between them.
+#[test]
+fn packages_are_made_ready_in_turn() {
+    let member = |name: &str| {
+        format!(
+            "[member.{name}]\nholds = \"\"\nprepare = \"sh turn.sh {name}\"\n[member.{name}.check.layout]\nrun = \"true\"\nreport = \"cases\"\nfix = \"x\"\n"
+        )
+    };
+    let tree = Tree::new("turns", &(member("one") + &member("two")));
+    tree.write(
+        "turn.sh",
+        "echo \"start $1\" >> turns.log\nsleep 0.3\necho \"end $1\" >> turns.log\n",
+    );
+
+    let said = tree.xtask("verify");
+
+    assert_eq!(said.exit, Some(0), "{}", said.err);
+    let turns = tree.read("turns.log");
+    let lines: Vec<&str> = turns.lines().collect();
+    assert_eq!(lines.len(), 4, "{turns}");
+    for pair in lines.chunks(2) {
+        let name = pair[0].strip_prefix("start ").unwrap();
+        assert_eq!(pair[1], format!("end {name}"), "{turns}");
+    }
+}
