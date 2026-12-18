@@ -6,9 +6,11 @@
 # registry until the release jobs that publish arrive. A push to `main` also
 # publishes its development build (the job `dev`).
 #
-# A push to `main` and a pull request run it when they change what the release is
-# built from, the one list of paths below; nothing else they change could make other
-# bytes. A run started by hand builds all.
+# A push to `main` runs it when it changes what a release is made of, the first list
+# of paths below; nothing else it changes could make other bytes, so the newest
+# development build is that of the last commit that changed them. A pull request
+# runs it when it changes how a release is made, the second list. A run started by
+# hand builds all.
 #
 # Each artefact is built once and passes from job to job through the run's own
 # artefact store alone, and a job that uploads or publishes a file checks it first
@@ -30,7 +32,7 @@ on:
     branches: [main]
     # What the release is built from: the program's crates and their lock, the page
     # it serves, the packaging, the pins, the licence files and this workflow.
-    paths: &built
+    paths:
       - .cargo/**
       - .github/workflows/release.yml
       - Cargo.lock
@@ -42,8 +44,13 @@ on:
       - rust-toolchain.toml
       - tools/xtask/tools.toml
       - ui/**
+  # How the release is made: a pull request that changes it proves the whole as a
+  # dry run before it lands. A pull request that changes only what the release is
+  # made of is proved by ci.yml, and builds here after it merges.
   pull_request:
-    paths: *built
+    paths:
+      - .github/workflows/release.yml
+      - packaging/**
   workflow_dispatch:
 
 permissions: {}

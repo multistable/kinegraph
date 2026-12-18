@@ -310,16 +310,13 @@ fn the_release_takes_the_checks_pins() {
 /// Scenario: `release.yml` is read: its trigger and its job `dev`, up to its steps.
 ///
 /// Expected behavior:
-/// - a push and a pull request run it on one list of paths, the same for both;
+/// - it runs for a push to `main`;
 /// - the job `dev` runs only for a push to `main` of `multistable/kinegraph`, never for a pull request, a fork or another branch;
 /// - it names no environment, so a registry that trusts the workflow in the environment `release` refuses its identity.
 #[test]
 fn a_development_build_runs_for_a_push_to_main_alone() {
     let release = held("workflows/release.yml");
     assert!(release.contains("\n  push:\n    branches: [main]\n"));
-    assert!(release.contains("\n    paths: &built\n"));
-    assert!(release.contains("\n  pull_request:\n    paths: *built\n"));
-    assert_eq!(release.matches("paths:").count(), 2);
 
     let (_, dev) = release.split_once("\n  dev:\n").unwrap();
     let (head, _) = dev.split_once("\n    steps:\n").unwrap();
