@@ -101,6 +101,12 @@ run = "xtask guides"
 report = "cases"
 fix = "Mend the link, part the guide, or name what holds the rule."
 
+# The phrases never said, which `tools/xtask/words.toml` lists, in every tracked file.
+[member.crates.check.words]
+run = "xtask words"
+report = "cases"
+fix = "Say what the finding gives instead; a page names a phrase it never says in a table headed `| Not said | Said |`."
+
 # The planted runner puts the faults of other rules in `src/planted/` of each TypeScript
 # package, a folder that names no context, so the map leaves it out.
 [member.crates.check.map]
