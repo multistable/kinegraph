@@ -1,6 +1,6 @@
 # The kinds that kinegraph carries
 
-The kinds that shape a graph and that start a run. An author's own kinds are effects and processes, each stated by its manifest. These twelve are kinegraph's own: the check and the machine carry them, a document names them with no namespace, and each is at version `1`. This page builds on the [foundations](foundations.md), on [types](types.md), on [the document](document.md) and on [the manifest](manifest.md), and uses their words. It says, for each kind, what `with` takes, which ports the node has and what each emits, and what the node does.
+The kinds that shape a graph and that start a run. An author's own kinds are effects and processes, each stated by its manifest. These twelve are kinegraph's own, with a thirteenth, `on_webhook`, that the [starts](starts.md) page states: the check and the machine carry them, a document names them with no namespace, and each is at version `1`. This page builds on the [foundations](foundations.md), on [types](types.md), on [the document](document.md) and on [the manifest](manifest.md), and uses their words. It says, for each kind, what `with` takes, which ports the node has and what each emits, and what the node does.
 
 ## 1. The twelve
 
@@ -177,6 +177,7 @@ An approval asks no work of anything outside the engine, so nothing of it can fa
 A trigger emits its event on `main` (document §5).
 
 - **`on_start`** takes a start of the workflow by its name. Its event is what the start gives, and an empty object where the start gives nothing. It takes `event_schema` and `input_mapping`, and nothing more.
+- **`on_webhook`** takes a request from outside. The [starts](starts.md) page states it, with the door at which such a request arrives (§4).
 - **`on_call`** takes a call from another workflow. Its event is the call's `arguments`, and they are the run's input as they stand: `input_schema` is their schema, the event that the trigger emits has that type, and an `on_call` takes neither `event_schema` nor `input_mapping`. A document has at most one.
 
 ## 8. What the check refuses

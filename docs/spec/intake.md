@@ -12,10 +12,12 @@ Owns, defined here:
 |---|---|
 | **registration** | what intake keeps for one live trigger, so that a delivery finds it |
 | **subscription** | what a provider sets at an outside system so that the system sends a trigger's events |
-| **delivery** | one arrival from outside, holding an event |
+| **delivery** | one arrival from outside whose sender is proven. It holds an event, unless what was sent cannot be read as one |
 | **sender** | who made a delivery |
 | **signature** | what proves a delivery came from its sender |
-| **duplicate** | a delivery that intake has already taken |
+| **duplicate** | a delivery whose key names a run that an earlier start made |
+| **slug** | [starts](starts.md) |
+| **door** | [starts](starts.md) |
 | **rejected delivery** | a delivery that intake takes no further, with why |
 
 **Reads from below:** the [event of a trigger](document.md) and [provider](graphs.md), graphs' words; changes of live revisions from releases; runs' start and message; graphs' types of an event; access's secret names, to check a signature.
@@ -24,7 +26,7 @@ Owns, defined here:
 
 ## Laws
 
-intake keeps no law of the [foundations](foundations.md) or the [types](types.md) page yet. Its own laws arrive with its contract page.
+intake keeps S2 and S3 of the [starts](starts.md) page: no request becomes a delivery before its sender is proven, and every delivery has one verdict. S1, a key and one run, is runs'.
 
 ## Why
 

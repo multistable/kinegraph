@@ -204,7 +204,7 @@ The model's words:
 | **phase** | where a firing is in its life |
 | **occurrence** | something that happened to a run, which the machine takes in |
 | **command** | something the machine asks a runner to do |
-| **key** | the name that a command carries, so that carrying it out twice counts once |
+| **key** | the name that a command or a start carries, so that carrying it out twice counts once |
 | **snapshot** | a run's state, saved |
 | **runner** | what carries out the machine's commands and keeps its occurrences. There are three: the *rehearsal*, which pretends, with a clock that it holds; the *local runner*, on one server; and the *Temporal runner* |
 | **edition** | the version of the engine's rules that a run keeps |
@@ -233,7 +233,7 @@ Other words used here:
 | **held step** | a firing whose attempts ran out and which waits for a person to run it again or fail it |
 | **message** | a payload sent to one of a run's receives |
 | **message edge** | what sends a message from a port to the run that a call node started |
-| **verdict** | what a run decided about a message that arrived |
+| **verdict** | what was decided about something that arrived: a run decides about a message, and intake about a delivery |
 | **receipt** | what became of a message that a message edge was to send |
 | **schema** | what a payload must be like |
 | **type**, **fit** | what a value may be, and that one type may stand where another is expected. The [types](types.md) page states both |
