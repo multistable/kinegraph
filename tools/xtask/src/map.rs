@@ -12,6 +12,12 @@ use serde_json::Value;
 
 use crate::UNJUDGED;
 
+/// The contexts' page, whose map block this holds to the map.
+const PAGE: &str = "docs/spec/contexts.md";
+
+/// The heading above the contexts' page's map block.
+const MAP_HEADING: &str = "## 2. The map";
+
 /// The map's file, from the repository's root.
 const FILE: &str = "crates/map.toml";
 
@@ -136,6 +142,7 @@ fn faults(pathspecs: &[String]) -> Result<Vec<String>, (String, String)> {
     let mut faults = map.crates(&metadata);
     faults.extend(map.python(&pyproject, &files));
     faults.extend(map.typescript(&files));
+    faults.extend(map.page(&std::fs::read_to_string(PAGE).unwrap_or_default()));
     Ok(faults)
 }
 
@@ -253,6 +260,55 @@ impl Map {
             .then(|| format!("the context `{below}` is not below `{above}`"))
     }
 
+    /// Returns the contexts from the top, a line for each, with strangers on one line.
+    fn lines(&self) -> Vec<Vec<String>> {
+        let mut lines: Vec<Vec<String>> = Vec::new();
+        for context in &self.contexts {
+            match lines.last_mut() {
+                Some(last)
+                    if self.strangers.iter().any(|pair| {
+                        pair.contains(context)
+                            && last.first().is_some_and(|first| pair.contains(first))
+                    }) =>
+                {
+                    last.push(context.clone());
+                }
+                _ => lines.push(vec![context.clone()]),
+            }
+        }
+        lines
+    }
+
+    /// Returns the fault of the contexts' page, where the block under its heading `## 2. The map` is not the map's lines.
+    fn page(&self, text: &str) -> Vec<String> {
+        let below = text
+            .lines()
+            .enumerate()
+            .skip_while(|(_, line)| *line != MAP_HEADING);
+        let mut block = below
+            .skip_while(|(_, line)| !line.starts_with("```"))
+            .skip(1);
+        let start = block.clone().next().map_or(1, |(number, _)| number + 1);
+        let held: Vec<Vec<String>> = block
+            .by_ref()
+            .take_while(|(_, line)| !line.starts_with("```"))
+            .map(|(_, line)| line.split('|').map(|name| name.trim().to_owned()).collect())
+            .collect();
+        let owed = self.lines();
+        if held == owed {
+            return Vec::new();
+        }
+        let said = |lines: &[Vec<String>]| {
+            let lines: Vec<String> = lines.iter().map(|names| names.join(" | ")).collect();
+            lines.join(", ")
+        };
+        vec![format!(
+            "{PAGE}:{start}: the page's map stands as {}, and the map's as {}",
+            said(&held),
+            said(&owed)
+        )]
+    }
+
     /// Returns the faults of the Python package: a module's folder that names no context, and an order of import-linter's layers that is not the map's, two strangers on one line.
     fn python(&self, pyproject: &str, files: &[&str]) -> Vec<String> {
         let mut faults = self.unnamed(files, PYTHON, &[]);
@@ -283,20 +339,7 @@ impl Map {
             })
             .filter(|names| !names.is_empty())
             .collect();
-        let mut owed: Vec<Vec<String>> = Vec::new();
-        for context in &self.contexts {
-            match owed.last_mut() {
-                Some(last)
-                    if self.strangers.iter().any(|pair| {
-                        pair.contains(context)
-                            && last.first().is_some_and(|first| pair.contains(first))
-                    }) =>
-                {
-                    last.push(context.clone());
-                }
-                _ => owed.push(vec![context.clone()]),
-            }
-        }
+        let owed = self.lines();
         if held != owed {
             let line = |layers: &[Vec<String>]| {
                 layers

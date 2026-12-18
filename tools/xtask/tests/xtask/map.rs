@@ -43,7 +43,7 @@ const CRATES: [(&str, &[&str]); 15] = [
 
 /// The map refuses what imports upward or across its exceptions, a crate or folder at no place, and an order of Python's that is not its own, and allows the rest.
 ///
-/// Scenario: the repository's own map, over a workspace in which some crates import downward, one imports upward for its tests alone, and one of each kind imports where the map says no, a build's import and a pack's of a pack among them; a Python package whose layers swap two contexts, with a module named for none; two TypeScript packages with an import down, an import up in double quotes and by `import(` in single ones, a context's import of the UI's shell in single quotes, one that leaves its package, a folder named for no context, the UI's shell, and a planted folder that the words leave out.
+/// Scenario: the repository's own map, over a workspace in which some crates import downward, one imports upward for its tests alone, and one of each kind imports where the map says no, a build's import and a pack's of a pack among them; a Python package whose layers swap two contexts, with a module named for none; two TypeScript packages with an import down, an import up in double quotes and by `import(` in single ones, a context's import of the UI's shell in single quotes, one that leaves its package, a folder named for no context, the UI's shell, and a planted folder that the words leave out; and a contexts' page with a block above its map, and whose map swaps two contexts.
 ///
 /// Expected behavior:
 /// - `map` exits 1, and prints each refused crate, import and folder once, and nothing that the map allows;
@@ -119,6 +119,10 @@ fn the_map_refuses_what_imports_against_it_and_allows_the_rest() {
         "typescript/kinegraph/src/planted/x/b.ts",
         "import \"../../../../c.ts\";\n",
     );
+    tree.write(
+        "docs/spec/contexts.md",
+        "# Contexts\n```\nruns\n```\n## 2. The map\n```\nintake | rehearsals\nreleases\nruns\ngraphs\naccess\n```\n",
+    );
     tree.run("git init --quiet");
 
     let said = tree.xtask("map :!*/src/planted/*");
@@ -140,6 +144,7 @@ fn the_map_refuses_what_imports_against_it_and_allows_the_rest() {
         "crates/packs/first/Cargo.toml: it imports `two`, and `packs` imports `sdk`, `formats` alone",
         "crates/utils/built/Cargo.toml: it imports `top`, and the row `hosts` is above `utils`",
         "ui/app/src/shell/page.tsx:2: `../../../../typescript/kinegraph/src/a.ts`: the path leaves the package `ui/app`",
+        "docs/spec/contexts.md:7: the page's map stands as intake | rehearsals, releases, runs, graphs, access, and the map's as intake | rehearsals, runs, releases, graphs, access",
     ];
     let mut printed: Vec<&str> = said.out.lines().collect();
     let mut owed: Vec<String> = refused
