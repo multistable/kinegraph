@@ -74,7 +74,7 @@ A document reads from these sources, and each has a type:
 | Inside a map's region, the item | the type of the items of the list that the map is over |
 | What a collect gathered | a list of what each item's work gave |
 | What a called workflow gave: its emissions and its output | its interface (§2.7), as the deployment that carries the caller leaves the callee |
-| A trigger's event | the schema that the trigger declares for it, and `unknown` where it declares none |
+| A trigger's event | the schema that the trigger declares for it, and `unknown` where it declares none. For the trigger that takes a call, the workflow's input schema, since a call's arguments are the run's input |
 | The time | text, an instant (§2.6) |
 | The run and its space | fixed by the engine |
 | A secret | text. The machine carries its name alone |
