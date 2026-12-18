@@ -141,7 +141,7 @@ A version is a promise, and the types page says when its types keep it: what the
 - its shape;
 - its ports: none is added and none is taken away, and each keeps whether it closes and its cap;
 - its messages: none is taken away. A new one is growth in what the kind takes;
-- what each position of `config` takes: `x-takes` may only widen, from a literal to an expression to a template;
+- what each position of `config` takes: each `x-takes` stays as it is. A wider one would read text that a document already holds in another way, as where `{{` becomes a slot;
 - each `x-stated-by`.
 
 A change to any of these owes a new version. The description, the examples, and what `retry` and `timeout_seconds` are where a node leaves them out may change under one version. No document that was right becomes wrong by them, though a node that left one out follows the new number.
