@@ -28,10 +28,6 @@ A port is a trait, and a trait costs a second place to read. It is earned when o
 
 A port is passed as one value, not as a set of loose functions. Its suite is written once, and every implementation passes it. The context's hub says why each port exists, when the context has a hub.
 
-## A context's own data
-
-Each context keeps its own data: its own tables and its own migrations, in its own `infrastructure`. No context reads another's tables; it asks the other's application instead.
-
 ## What a layer folder holds
 
 A layer of a context is a folder of crates, `crates/contexts/<context>/<layer>/<crate>`. A layer has a folder only once it has code, and a context has only the layers it needs: a context with no supplier has no `infrastructure`. Held by the check `map`, which also refuses a crate at no place of the map.

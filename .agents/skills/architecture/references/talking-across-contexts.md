@@ -2,11 +2,11 @@
 
 How one context uses another, and what crosses between them. The map says which may use which; this says how.
 
-## Only the published language crosses
+## What a context may import of a lower one
 
-A context reaches a lower one through that one's `application` alone: it calls a use case, and is given back a value of the lower context's published language. It never imports the lower one's `domain`, `ports`, `infrastructure` or `processes`. Stores, ports and runners stay inside the context that owns them.
+A context may import any layer of a lower context but its `infrastructure`, which only a host imports. Held by the check `map`.
 
-The published language is `formats`, one crate for each context, in the same order as the map. A type that crosses a boundary, or that another program reads, is defined there, with a version. A type that stays inside its context is defined in its context.
+The published language is `formats`, one crate for each context, in the same order as the map: what another program reads is defined there. A type that stays inside its context is defined in its context.
 
 ## Calls go down; news goes up by being read
 
@@ -28,8 +28,8 @@ intake and rehearsals stand on one line of the map: neither uses the other. A re
 
 ## A word on both sides
 
-Where a word stands in two contexts, each keeps its own sense, and each context's page says where the sense changes under "Translates at". At the boundary, the code translates: a value of one context's word becomes a value of the other's, in the higher context's `application`. One concept with two words, or one word for two concepts in one context, is held by a reader.
+Where a word stands in two contexts, each keeps its own sense, and each context's page says where the sense changes under "Translates at". At the boundary, the code translates: a value of one context's word becomes a value of the other's, in the higher context. One concept with two words, or one word for two concepts in one context, is held by a reader.
 
 ## No shared kernel
 
-There is no shared crate of types that every context uses. Ids that cross a boundary are part of the published language of the context that owns them. A type that two contexts both define is a sign that one of them owns it and the other should read it.
+There is no shared crate of types that every context uses. Ids that cross a boundary are part of the published language of the context that owns them. A type that two contexts both define is a sign that one of them owns it and the other should read it. Held by a reader.

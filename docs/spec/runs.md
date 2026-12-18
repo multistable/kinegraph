@@ -46,6 +46,7 @@ Owns, defined here:
 |---|---|
 | **result** | what an attempt's work gave back |
 | **answer** | what a person gives an approval |
+| **host** | a program that someone runs |
 | **worker** | a program that takes jobs and does their work |
 
 **Reads from below:** checked graphs from graphs; live revisions from releases; spaces, principals and secret names from access.

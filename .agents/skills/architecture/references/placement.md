@@ -12,14 +12,14 @@ How to decide where a piece of code goes, by examples. Each names the question t
 | Checks a delivery's signature from an outside system | delivery, signature, sender: intake's | `contexts/intake`, `domain`; the key it needs comes through a port |
 | Says whether a principal may deploy in a space | principal, permission, act, space: access' | `contexts/access`, `domain` |
 | Evaluates an expression in a query language over a JSON value | none of kinegraph's | `mechanisms` |
-| Holds every caller of a listener to its bounds | none of kinegraph's | `utils` |
+| Embeds the web page's files in the program | none of kinegraph's | `utils` |
 | The type that a run's record has when another program reads it | runs' words, published | `formats`, in runs' crate |
 
 ## When it uses two contexts
 
 Code that needs words of two contexts goes in the higher of the two, which may use the lower:
 
-- Starting a run of a workflow by its name needs the live revision (releases) and a run (runs). runs stands above releases, so the use case is runs', and it calls releases' application.
+- Starting a run of a workflow by its name needs the live revision (releases) and a run (runs). runs stands above releases, so the use case is runs', and it uses releases.
 - A rehearsal drives the machine of runs with a held clock. rehearsals stands above runs, so the rehearsal is rehearsals', and it calls runs.
 
 When the lower context seems to need the higher one, the design is upside down. Showing a deploy plan with the runs in flight needs runs, which stands above releases, so releases does not do it: the command line and the UI put the view together from each context's API.

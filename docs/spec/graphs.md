@@ -39,6 +39,7 @@ Owns, each word with the page that defines it:
 | **slot** | [document](document.md) |
 | **subject** | [document](document.md) |
 | **shape** | [manifest](manifest.md) |
+| **version**, of a kind | [document](document.md) |
 | **effect** | [manifest](manifest.md) |
 | **example** | [manifest](manifest.md) |
 | **lock file** | [manifest](manifest.md) |
