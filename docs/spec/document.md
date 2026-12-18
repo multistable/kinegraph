@@ -70,7 +70,7 @@ Everything that a kind defines stands under `with`, and the kind's manifest says
 
 **A kind is named `name@version`.** The name may open with a *namespace*, which is a lower-case letter and then lower-case letters, digits and `_`, with a dot after it. A name with no namespace is one of kinegraph's own, and has no dot. After the namespace the name is 1 to 128 of letters, digits, `_`, `.` and `-`. The version is 1 to 64 of the same characters. Both are compared exactly as written. The check takes a document together with the manifests of the kinds that it names, and refuses a `kind` that it has no manifest for.
 
-**`retry`** holds any of five fields. Each that is left out takes what the kind's manifest says, and where the manifest says nothing, the value here:
+**`retry`** holds any of six fields. Each that is left out takes what the kind's manifest says, and where the manifest says nothing, the value here:
 
 | Field | What it holds | Left out |
 |---|---|---|
@@ -79,6 +79,7 @@ Everything that a kind defines stands under `with`, and the kind's manifest says
 | `factor` | what each later wait is multiplied by | 2 |
 | `non_retryable_error_types` | the types of error after which no further attempt is made | none |
 | `exhausted` | what follows the last failed attempt: `fail`, or `hold`, which makes the firing a held step | `fail` |
+| `hold_seconds` | how long a held step waits for a person, from 60 to 2,592,000 | 259,200 |
 
 `timeout_seconds` is 60 where the node and its manifest both leave it out.
 
