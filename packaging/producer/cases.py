@@ -22,6 +22,7 @@ from producer.bills_cases import bills_cases
 from producer.binaries import meets_tags, stand_in_binary
 from producer.clients_cases import clients_cases
 from producer.image_cases import image_cases
+from producer.npm_cases import npm_cases
 from producer.release import (
     NOTICES,
     PROGRAM,
@@ -77,6 +78,7 @@ def self_check(release: Release) -> None:
     results += bills_cases(release)
     results.extend(image_cases(release))
     results += clients_cases(release)
+    results += npm_cases(release)
     results.extend(loading())
     for what, passed in results:
         print(("pass: " if passed else "FAIL: ") + what)
@@ -324,8 +326,8 @@ def sums_cases(release: Release) -> Cases:
         )
     results.append(
         (
-            "a run makes each platform's archive, wheel and bill, the image and the clients",
-            len(files(release)) == 3 * len(release.platforms) + 5,
+            "a run makes each platform's archive, wheel, bill and npm package, the image, the clients and the chooser",
+            len(files(release)) == 4 * len(release.platforms) + 6,
         )
     )
     commit = "0123456789abcdef0123456789abcdef01234567"

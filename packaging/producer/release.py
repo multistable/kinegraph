@@ -55,6 +55,14 @@ def python_spelling(version: str) -> str:
     return f"{major}.{minor}.{patch}" + (f"{PYTHON_PRE[pre]}{number}" if pre else "")
 
 
+def npm_tag(version: str) -> str:
+    """The dist-tag that npm takes `version` under: `latest` for `X.Y.Z`, and the
+    pre-release's word for a pre-release, since npm takes no pre-release without a tag and
+    `latest` is a release's alone."""
+    found = VERSION.fullmatch(version)
+    return (found.group(4) if found else None) or "latest"
+
+
 class Platform(TypedDict):
     """A platform of `release.toml`: its Rust target, GitHub's runner, and its wheel's tags."""
 
@@ -115,11 +123,8 @@ class Release:
         return f"{self.scope.removeprefix('@')}-{word}-{self.version}.tgz"
 
     def npm_tag(self) -> str:
-        """The dist-tag that npm takes the version under: `latest` for `X.Y.Z`, and the
-        pre-release's word for a pre-release, since npm takes no pre-release without a tag
-        and `latest` is a release's alone."""
-        found = VERSION.fullmatch(self.version)
-        return (found.group(4) if found else None) or "latest"
+        """The dist-tag that npm takes this version under (`npm_tag`)."""
+        return npm_tag(self.version)
 
     def client_files(self) -> list[str]:
         """The names of the Python client's wheel and source distribution, and of the

@@ -18,9 +18,14 @@ from producer.release import Release
 
 def matrix(release: Release, *, musl: bool = False) -> str:
     """The platforms as the JSON of a job's matrix: each target, its runner and its wheel's
-    name; with `musl`, the Linux targets alone."""
+    name and its npm package's file; with `musl`, the Linux targets alone."""
     rows = [
-        {"target": p["target"], "runner": p["runner"], "wheel": release.wheel_name(p)}
+        {
+            "target": p["target"],
+            "runner": p["runner"],
+            "wheel": release.wheel_name(p),
+            "npm": release.npm_file(p["npm"]),
+        }
         for p in release.platforms
         if not musl or p["target"].endswith("-linux-musl")
     ]
@@ -29,12 +34,14 @@ def matrix(release: Release, *, musl: bool = False) -> str:
 
 def files(release: Release) -> list[str]:
     """The name of every artefact that a run makes, sorted: each platform's archive, wheel and
-    bill of materials, the image's layout and index, and the two clients."""
+    bill of materials, the image's layout and index, the two clients, and the program's npm packages."""
     names = [release.archive_name(p["target"]) for p in release.platforms]
     names += [release.wheel_name(p) for p in release.platforms]
     names += [bill_name(release, p["target"]) for p in release.platforms]
     names += [release.image_archive(), release.image_index()]
     names += release.client_files()
+    names += [release.npm_file(p["npm"]) for p in release.platforms]
+    names.append(release.npm_file(release.chooser))
     return sorted(names)
 
 
