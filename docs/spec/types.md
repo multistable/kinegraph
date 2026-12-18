@@ -81,7 +81,7 @@ A document reads from these sources, and each has a type:
 
 A read names a source and then a path of keys and indexes into it. Five rules give it a type or refuse it.
 
-1. **A reference names an ancestor.** A node reads what a node before it in the graph emitted, never itself and never a node after it. A node inside a region is read only from inside it: it fires once for each tag of the region, so a read of it by a node outside the region, or by the graph's output, names no one firing, and the check refuses it. What a collect gathered is the way out of its map's region.
+1. **A reference names an ancestor.** A node reads what a node before it in the graph emitted, never itself and never a node after it. A node inside a region other than the root region is read only from inside that region: it fires once for each tag of the region, so a read of it by a node outside the region, or by the graph's output, names no one firing, and the check refuses it. What a collect gathered is the way out of its map's region.
 2. **A key that need not be there reads as its type or null.** A read of a missing key gives no value, and its destination takes null (§2.6). So a read of a key that its schema does not require has the type "T or null". So has a read of an item of a list, which may be shorter, and so has every read below such a key or item. In an object that an expression builds, such a key need not be there.
 3. **A read names only what a schema declares.** The check decides each key by what it is read from:
    - an exact object, or a position that takes no object: the key cannot be there, and the read is a mistake. A step by key through a list is such a mistake in a slot and in a predicate. In an expression it maps over the list (§2.4);
