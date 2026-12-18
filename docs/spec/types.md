@@ -150,9 +150,9 @@ The check works out what an expression gives from its tree:
 
 Where a row says "or null", the tree gives no value there, which is null to its destination (§2.6).
 
-Arithmetic takes numbers, and an ordering takes two numbers or two texts. The check refuses an operand of another type, `unknown` included: the author states the type where the value is made. Every other operand is a destination that takes any value, and so are a slot, and a key or an item of what an expression builds.
+Arithmetic takes numbers, an ordering takes two numbers or two texts, and a built-in function takes what each of its parameters says. The check refuses an operand or an argument of another type, `unknown` included: the author states the type where the value is made. Every other operand is a destination that takes any value, and so are a parameter that takes any value, a slot, and a key or an item of what an expression builds.
 
-An expression that fails when it runs fails the firing that it feeds, as a configuration that does not pass does (§2.5).
+An expression can still fail when it runs, as where a function is given text that it cannot read as a number. It then fails the firing that it feeds, as a configuration that does not pass does (§2.5).
 
 Where the answer is `unknown` and something reads into the result, rule 3 of §2.2 applies: the author states the result's type on the node that carries the expression, and the engine validates the result against it.
 
