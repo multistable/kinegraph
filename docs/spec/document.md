@@ -64,6 +64,7 @@ A workflow is stated by one file, its *document*. The file is JSON in UTF-8, and
 | `when` | the node's own guard (§4) | |
 | `on_error` | `fail_run`, which it is where left out, or `continue` (foundations §2.3) | |
 | `retry`, `timeout_seconds` | how the node's work is tried again, and how long one attempt may take | where the kind's work is done in attempts |
+| `connection` | the name of the connection that the node acts under, or listens on ([providers](providers.md) §3) | where the kind's manifest takes one |
 | `with` | the node's configuration: what its kind takes | |
 
 Everything that a kind defines stands under `with`, and the kind's manifest says what `with` takes (types §2.7). So a field of a kind is never taken for one of the fields above, and a new field here breaks no kind.
@@ -177,7 +178,7 @@ Every trigger's kind takes two fields under `with`, but for the trigger that tak
 
 | Field | What it holds |
 |---|---|
-| `event_schema` | the schema of the trigger's event. Left out, the event is `unknown` |
+| `event_schema` | the schema of the trigger's event. Left out, the event is `unknown`, but for a trigger of a provider's kind, whose manifest states its event ([providers](providers.md) §2) |
 | `input_mapping` | a value (§4) that reads `event` and gives the run's input. Left out, the event is the input |
 
 The event is validated against `event_schema`, and the input against the document's `input_schema`, each as it enters (types §2.5). The check proves what it can before that: each read of an `input_mapping` fits the position of `input_schema` that it feeds. Where there is no mapping, there is no read to check, and the validation of the input is what holds.
