@@ -108,8 +108,16 @@ fn a_pull_is_tried_three_times() {
 /// - where no step with an id failed, they name an action's step.
 #[test]
 fn a_red_job_says_what_to_read() {
-    let workflow = held("workflows/ci.yml");
-    for job in ["scans", "bundle", "program", "cluster"] {
+    let jobs = [
+        ("workflows/ci.yml", "scans"),
+        ("workflows/ci.yml", "bundle"),
+        ("workflows/ci.yml", "program"),
+        ("workflows/ci.yml", "cluster"),
+        ("workflows/daily.yml", "advisories"),
+        ("workflows/daily.yml", "rules"),
+    ];
+    for (file, job) in jobs {
+        let workflow = held(file);
         let steps = steps(&workflow, job);
         let says = steps
             .iter()
@@ -197,4 +205,95 @@ fn a_slow_run_warns_and_fails_nothing() {
     assert_eq!(said(119), "");
     tree.write("gh", "#!/bin/sh\nexit 1\n");
     assert!(said(119).starts_with("::notice title=job times::GitHub did not say"));
+}
+
+/// The daily job holds the rules of `main` to what the repository expects.
+///
+/// Scenario: the check reads the rules as GitHub's API gives them, whole, then four times with one of them taken out or changed.
+///
+/// Expected behavior:
+/// - the whole rules pass, and nothing is said;
+/// - each time one is missing, the check fails and names that rule alone.
+#[test]
+fn the_rules_of_main_are_held() {
+    let tree = Tree::new("rules", "");
+    tree.write("rules.sh", &held("rules.sh"));
+    let rules = [
+        r#"{"type":"deletion","parameters":null}"#,
+        r#"{"type":"non_fast_forward","parameters":null}"#,
+        r#"{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"ci-ok","integration_id":15368}]}}"#,
+        r#"{"type":"pull_request","parameters":{"require_code_owner_review":true}}"#,
+    ];
+    let checked = |rules: &[String]| {
+        tree.write("rules.json", &format!("[{}]", rules.join(",")));
+        ran(&tree, "A=1", "sh rules.sh rules.json")
+    };
+    let whole = rules.map(str::to_owned);
+    let said = checked(&whole);
+    assert_eq!(
+        (said.exit, said.out.as_str()),
+        (Some(0), ""),
+        "{}",
+        said.err
+    );
+
+    let other = rules[2].replace("15368", "1");
+    for (at, rule) in [
+        "deletion",
+        "non_fast_forward",
+        "required_status_checks",
+        "pull_request",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut broken = whole.to_vec();
+        if rule == "required_status_checks" {
+            broken[at].clone_from(&other);
+        } else {
+            broken.remove(at);
+        }
+        let said = checked(&broken);
+        let named = format!("::error title=rules of main::The rule `{rule}` is not in force:");
+        assert_eq!(said.exit, Some(1), "{rule}");
+        assert_eq!(said.out.lines().count(), 1, "{rule}: {}", said.out);
+        assert!(said.out.starts_with(&named), "{rule}: {}", said.out);
+    }
+}
+
+/// The release takes the versions of uv and Node that the checks run, and nothing from a cache.
+///
+/// Scenario: `release.yml` is read, and its step `pins` runs over a `tools/xtask/tools.toml` whose rows for each kind of machine pin other versions.
+///
+/// Expected behavior:
+/// - it uses no action `tools`, and gives the actions that install uv and Node the versions that the step read;
+/// - the step reads the versions of the rows for this kind of runner.
+#[test]
+fn the_release_takes_the_checks_pins() {
+    let release = held("workflows/release.yml");
+    assert!(!release.contains("actions/tools"));
+    assert!(release.contains("\n          version: ${{ steps.pins.outputs.uv }}\n"));
+    assert!(release.contains("\n          node-version: ${{ steps.pins.outputs.node }}\n"));
+
+    let (_, script) = release.split_once("<<'PY'\n").unwrap();
+    let (script, _) = script.split_once("          PY\n").unwrap();
+    let lines: Vec<&str> = script
+        .lines()
+        .map(|line| line.trim_start_matches("          "))
+        .collect();
+    let row = |name: &str, version: &str, machine: &str| {
+        format!("[[tool]]\nname = \"{name}\"\nversion = \"{version}\"\nmachine = \"{machine}\"\n")
+    };
+    let pins = [
+        row("uv", "1.0.0", "macos-aarch64"),
+        row("uv", "1.0.1", "linux-x86_64"),
+        row("node", "2.0.1", "linux-x86_64"),
+        row("node", "2.0.0", "macos-aarch64"),
+    ];
+    let tree = Tree::new("release-pins", "");
+    tree.write("tools/xtask/tools.toml", &pins.concat());
+    tree.write("pins.py", &lines.join("\n"));
+    let said = tree.run("python3 -I pins.py");
+    assert_eq!(said.exit, Some(0), "{}", said.err);
+    assert_eq!(said.out, "uv=1.0.1\nnode=2.0.1\n");
 }

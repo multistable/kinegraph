@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: Apache-2.0
+# What is judged of the repository once a day, and on each push to `main`, apart from
+# the changes that `ci.yml` judges: the advisories published against what the four lock
+# files hold, and the rules of `main`. Neither is a check of a change, since an advisory
+# comes out on a day that no change did, so neither is in `ci-ok`. A red run is told by
+# GitHub's own notice of a failed scheduled run.
+# It reads the repository and no secret, and publishes nothing.
+name: daily
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: daily-${{ github.ref }}
+  cancel-in-progress: false
+
+# No tool colours what it prints: the codes hide the words that a search asks for.
+env:
+  CARGO_TERM_COLOR: never
+  NO_COLOR: 1
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+
+jobs:
+  # Each lock file is read, whatever another found.
+  advisories:
+    name: advisories
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Take the repository's own tool, and the tools that it pins
+        id: tools
+        uses: $/.github/actions/tools
+      - name: Read the advisories against `Cargo.lock`
+        id: cargo
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: cargo-deny --locked --config deny.toml check advisories
+      - name: Read the advisories against `ui/pnpm-lock.yaml`
+        id: ui
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: pnpm --dir ui audit
+      - name: Read the advisories against `typescript/kinegraph/pnpm-lock.yaml`
+        id: typescript
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: pnpm --dir typescript/kinegraph audit
+      # uv calls its audit a preview, and says so on each run unless it is named.
+      - name: Read the advisories against `python/uv.lock`
+        id: python
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: uv --directory python audit --frozen --preview-features audit-command
+      - name: Say what to read
+        if: failure()
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: |
+          .github/what-to-read.sh <<'READ'
+          cargo: Its log names each crate and advisory. Take the release that mends it at once, with the advisory's number in the commit message; where none does, its page says what to do.
+          ui: Its log names each package and advisory. Take the release that mends it at once, with the advisory's number in the commit message.
+          typescript: Its log names each package and advisory. Take the release that mends it at once, with the advisory's number in the commit message.
+          python: Its log names each package and advisory. Take the release that mends it at once, with the advisory's number in the commit message.
+          READ
+
+  rules:
+    name: rules of main
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The token reads the API here, and the check runs in the next step with no token.
+      - name: Read the rules of main
+        id: read
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/rules/branches/main" > "$RUNNER_TEMP/rules.json"
+      - name: Hold the rules of main to what the repository expects
+        id: held
+        run: .github/rules.sh "$RUNNER_TEMP/rules.json"
+      - name: Say what to read
+        if: failure()
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: |
+          .github/what-to-read.sh <<'READ'
+          read: Its log says what the API answered. Where it was the network, run again.
+          held: Each annotation names a rule of `main` that is not in force, and how to put it back.
+          READ
