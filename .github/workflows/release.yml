@@ -363,10 +363,19 @@ jobs:
       WHEEL: ${{ matrix.wheel }}
       ALPINE: public.ecr.aws/docker/library/alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: platform-${{ matrix.target }}
           path: artefacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: digests
+          path: sums
+      - name: Check each file against this run's SHA256SUMS
+        run: python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
       - name: Run the program from its archive, and from its wheel installed by pip, on musl, and compare what each says
         run: |
           docker run --rm -v "$PWD:/w:ro" -e WHEEL -e TARGET "$ALPINE" sh -euc '
