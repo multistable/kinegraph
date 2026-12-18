@@ -42,6 +42,25 @@ Owns, each word with the page that defines it:
 | **effect** | [manifest](manifest.md) |
 | **example** | [manifest](manifest.md) |
 | **lock file** | [manifest](manifest.md) |
+| **cap** | [foundations](foundations.md) |
+| **choice** | [foundations](foundations.md) |
+| **map** | [foundations](foundations.md) |
+| **collect** | [foundations](foundations.md) |
+| **receive** | [foundations](foundations.md) |
+| **process** | [foundations](foundations.md) |
+| **call** | [foundations](foundations.md) |
+| **destination** | [types](types.md) |
+| **path** | [types](types.md) |
+| **position** | [types](types.md) |
+| **`unknown`** | [types](types.md) |
+| **exact, loose** | [types](types.md) |
+| **missing** | [types](types.md) |
+| **sure** | [types](types.md) |
+| **refinement** | [types](types.md) |
+| **stated type** | [types](types.md) |
+| **expression** | [types](types.md) |
+| **template** | [types](types.md) |
+| **predicate** | [types](types.md) |
 
 Owns, defined here:
 
@@ -52,7 +71,7 @@ Owns, defined here:
 
 **Reads from below:** a space and a principal from access, when a document is checked for one.
 
-Never says, with what it says instead:
+Never says, with what it says instead (the last rows from the foundations, where a page names what it never says):
 
 | Not said | Said |
 |---|---|
@@ -64,6 +83,11 @@ Never says, with what it says instead:
 | step type | kind |
 | dynamic, untyped | `unknown` |
 | compatible, subtype | fit |
+| coerce, cast | convert, which the engine never does by itself |
+| place, transition | port, node |
+| soundness, proper completion | the stall of law 9 |
+| substitution transition, socket | a call node, a port that a caller reads |
+| accordance | fit |
 | closed and open, of an object | exact and loose |
 
 **Translates at:** **finding**: the tool's own word, in the root hub, is a report of a fault in the tree; here it is what the check says of a document. **port**: here a node's named output; in the code's layers, a trait that an adapter implements. **event**: intake delivers an event; graphs says only what type it has.

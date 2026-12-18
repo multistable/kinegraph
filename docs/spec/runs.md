@@ -33,24 +33,36 @@ Owns, each word with the page that defines it:
 | **receipt** | [foundations](foundations.md) |
 | **approval** | [foundations](foundations.md) |
 | **input** | [document](document.md) |
+| **validate** | [types](types.md) |
+| **pass** | [types](types.md) |
+| **point of entry** | [types](types.md) |
+| **violation** | [types](types.md) |
 
 Owns, defined here:
 
 | Word | Meaning |
 |---|---|
 | **result** | what an attempt's work gave back |
-| **wait** | what a run that is not final is open on: a job, a timer, a process, a called run, an approval or a held step |
 | **answer** | what a person gives an approval |
-| **label** | a name and value that a run carries for those who search for it |
 | **worker** | a program that takes jobs and does their work |
 
 **Reads from below:** checked graphs from graphs; live revisions from releases; spaces, principals and secret names from access.
 
-**Translates at:** **token**: here what the machine took in on a port; access says credential for what a caller presents. **call**: a call node runs another workflow; a worker takes a job, and is never said to be called. **runner** and **host**: a runner carries out commands; a host is a program someone runs.
+Never says, with what it says instead, from the [foundations](foundations.md):
+
+| Not said | Said |
+|---|---|
+| marking | the state |
+| wave | region, or a step of the machine |
+| token game, coloured Petri net | tagged-token dataflow |
+| liveness | what can fire does fire, or the run says that it stalled (law 9) |
+| confluence | independent occurrences give the same run (law 7) |
+
+**Translates at:** **result**: here what an attempt gave back; an expression's result on the [types](types.md) page is the plain word. **token**: here what the machine took in on a port; access says credential for what a caller presents. **call**: a call node runs another workflow; a worker takes a job, and is never said to be called. **runner** and **host**: a runner carries out commands; a host is a program someone runs.
 
 ## Laws
 
-runs keeps L1 to L13 and L17 of the [foundations](foundations.md), with T3 of the [types](types.md) page. L14, replacement, is the engine's as a whole: the recorded answers hold it.
+runs keeps L1 to L13 and L17 of the [foundations](foundations.md), with T3 of the [types](types.md) page. L14 is the engine's as a whole, stated in the foundations.
 
 ## Why
 

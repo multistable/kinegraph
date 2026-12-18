@@ -24,12 +24,6 @@ Owns, defined here:
 
 **Reads from below:** runs' machine and its words; graphs' checked graphs; a live revision from releases, where a scenario names one.
 
-Never says, with what it says instead:
-
-| Not said | Said |
-|---|---|
-| test run | rehearsal |
-
 **Translates at:** **run**: a run is real; a rehearsal pretends, on the same machine. **failure**: a rehearsal reports a difference, never a failed run.
 
 ## Laws

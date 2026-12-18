@@ -56,6 +56,8 @@ A boundary stands where a word changes its meaning. Each row is a word that more
 
 Each context keeps its own sense of a word it shares, and its page says where the sense changes. That one concept has one word is held by a reader, and by perch once a context has its language rule.
 
+"Law" is the specification's own word, and no context's: each context page lists the laws that it keeps.
+
 ## 4. What is no context
 
 | Not a context | Where it belongs |

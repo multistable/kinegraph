@@ -6,26 +6,19 @@ What arrives from outside, and what it starts: the registrations it keeps for li
 
 ## Language
 
-Owns, each word with the page that defines it:
-
-| Word | Defined on |
-|---|---|
-| **event, of a trigger** | [document](document.md) |
-| **provider** | [graphs](graphs.md) |
-
 Owns, defined here:
 
 | Word | Meaning |
 |---|---|
 | **registration** | what intake keeps for one live trigger, so that a delivery finds it |
-| **subscription** | a registration that a provider keeps for intake at an outside system |
+| **subscription** | what a provider sets at an outside system so that the system sends a trigger's events |
 | **delivery** | one arrival from outside, holding an event |
 | **sender** | who made a delivery |
 | **signature** | what proves a delivery came from its sender |
 | **duplicate** | a delivery that intake has already taken |
 | **rejected delivery** | a delivery that intake takes no further, with why |
 
-**Reads from below:** changes of live revisions from releases; runs' start and message; graphs' types of an event; access's secret names, to check a signature.
+**Reads from below:** the [event of a trigger](document.md) and [provider](graphs.md), graphs' words; changes of live revisions from releases; runs' start and message; graphs' types of an event; access's secret names, to check a signature.
 
 **Translates at:** **event**: intake delivers it; graphs says its type; the machine never takes an event, only an occurrence. **delivery**: here an arrival from outside; a node receives a message.
 

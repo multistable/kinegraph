@@ -6,11 +6,6 @@ Who is asking, in which space, and whether they may: every other context asks it
 
 ## Language
 
-Owns, each word with the page that defines it:
-
-| Word | Defined on |
-|---|---|
-
 Owns, defined here:
 
 | Word | Meaning |
@@ -23,7 +18,7 @@ Owns, defined here:
 | **permission** | leave to do one act |
 | **act** | one thing that a principal asks to do |
 | **secret name** | the name of a secret; the value is never in a state, a command or a record |
-| **connection name** | the name of an account at an outside system that a node may use |
+| **connection** | the name of an account at an outside system, which a node names |
 
 **Reads from below:** nothing.
 
