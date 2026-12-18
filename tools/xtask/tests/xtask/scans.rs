@@ -176,13 +176,14 @@ fn a_scan_that_misses_its_canary_is_not_trusted() {
     assert!(!trusted(&format!("{strict} --disable-rule github-pat")));
 }
 
-/// The secret scan reads each commit of the change, its files and its message, with no waiver honoured, and names what it finds.
+/// The secret scan reads each commit of the change, its files and its message, with no waiver honoured, and names what it finds without saying it.
 ///
-/// Scenario: in a repository of the test's own, the job's own step reads a change whose one commit adds a token under `src/` beside a waiver mark, then a change whose one commit holds a token in its message. Each token is made for the run.
+/// Scenario: in a repository of the test's own, the job's own step reads a change whose first commit adds a token at the root, beside a waiver mark, and holds another in its message, and whose second takes the file out; then a change whose first commit holds a token in its message alone, and whose second holds none. Each token is made for the run.
 ///
 /// Expected behavior:
 /// - the step takes the base of the change from the event, a pull request's base or the commit before a push;
-/// - each run fails, and names the file or the messages, and not the other.
+/// - each run fails, and names the file, by its rule and commit, or the messages, and not the other;
+/// - no 8 characters of any token are said.
 #[test]
 fn a_secret_in_a_change_is_found() {
     let workflow = held("workflows/ci.yml");
@@ -201,11 +202,10 @@ fn a_secret_in_a_change_is_found() {
     tree.write(".github/betterleaks.toml", &held("betterleaks.toml"));
     tree.write(".github/secrets-canary.sh", &held("secrets-canary.sh"));
     tree.write(".gitignore", "/betterleaks\n/target/\n/*.sh\n");
-    // A token as the canary makes one: random, at the scanner's entropy, and in no file of this repository.
-    let token = "t=ghp_$(openssl rand -base64 96 | tr -dc A-Za-z0-9 | head -c 36)";
+    // Tokens as the canary makes them: random, at the scanner's entropy, and in no file of this repository.
     tree.write(
         "make.sh",
-        &format!("set -e\n{token}\nmkdir -p src\necho \"token = '$t' # gitleaks:allow\" > src/key.txt\necho \"the token: $t\" > target/message\n"),
+        "set -e\nmkdir -p target\nfor name in file message alone; do echo ghp_$(openssl rand -base64 96 | tr -dc A-Za-z0-9 | head -c 36) > target/$name; done\necho \"token = '$(cat target/file)' # gitleaks:allow\" > settings.txt\necho \"the token: $(cat target/message)\" > target/first\necho \"the token: $(cat target/alone)\" > target/third\n",
     );
     tree.write(
         "scan.sh",
@@ -217,28 +217,39 @@ fn a_secret_in_a_change_is_found() {
         "git add .",
         "git commit --quiet --message=base",
         "git tag base",
-        "mkdir target",
         "bash make.sh",
-        "git add src",
-        "git commit --quiet --message=a-file",
+        "git add settings.txt",
+        "git commit --quiet --file=target/first",
+        "git rm --quiet settings.txt",
+        "git commit --quiet --message=taken-out",
         "git tag file",
+        "git commit --quiet --allow-empty --file=target/third",
+        "git commit --quiet --allow-empty --message=none",
     ] {
         assert_eq!(tree.run(line).exit, Some(0), "{line}");
     }
+    let tokens = ["file", "message", "alone"].map(|name| tree.read(&format!("target/{name}")));
+    let unsaid = |said: &str| {
+        tokens.iter().all(|token| {
+            let mut eights = token.trim().as_bytes().windows(8);
+            eights.all(|eight| !said.as_bytes().windows(8).any(|there| there == eight))
+        })
+    };
+
     let file = tree.run("bash scan.sh base");
     assert_eq!(file.exit, Some(1), "{}", file.err);
     assert!(
-        file.out.contains("src/key.txt") && !file.out.contains("messages.txt"),
+        file.out
+            .contains("settings.txt: github-pat, in the commit "),
         "{}",
         file.out
     );
+    assert!(!file.out.contains("messages.txt"), "{}", file.out);
+    assert!(unsaid(&file.out) && unsaid(&file.err));
 
-    tree.run("git commit --quiet --allow-empty --file=target/message");
     let message = tree.run("bash scan.sh file");
     assert_eq!(message.exit, Some(1), "{}", message.err);
-    assert!(
-        message.out.contains("messages.txt") && !message.out.contains("src/key.txt"),
-        "{}",
-        message.out
-    );
+    assert!(message.out.contains("messages.txt"), "{}", message.out);
+    assert!(!message.out.contains("settings.txt"), "{}", message.out);
+    assert!(unsaid(&message.out) && unsaid(&message.err));
 }
