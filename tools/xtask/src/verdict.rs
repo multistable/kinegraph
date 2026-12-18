@@ -79,7 +79,7 @@ fn unjudged(why: &str, err: &mut impl Write) -> io::Result<u8> {
     let failure = Failure::new(
         "ci-ok",
         &format!("No verdict, run again: {why}"),
-        "Run what did not succeed again, by `gh run rerun <run> --failed`. A job past its `timeout-minutes` is cancelled too: where it is again, its log says what waits",
+        "Run what did not succeed again, by `gh run rerun <run> --failed`, or after 3 days the whole, without `--failed`, since what its jobs kept is gone. A job past its `timeout-minutes` is cancelled too: where it is again, its log says what waits",
     );
     writeln!(err, "{}", failure.print(Form::Github)).map(|()| UNJUDGED)
 }

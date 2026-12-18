@@ -19,6 +19,14 @@
 /rust-toolchain.toml @raufer
 /sgconfig.yml @raufer
 /tsconfig.base.json @raufer
+/charts/kinegraph/ci/ @raufer
+/typescript/kinegraph/pnpm-workspace.yaml @raufer
+/typescript/kinegraph/tsconfig.json @raufer
+/ui/app/package.json @raufer
+/ui/app/tsconfig.json @raufer
+/ui/app/vite.config.ts @raufer
+/ui/package.json @raufer
+/ui/pnpm-workspace.yaml @raufer
 
 # What is packed, and the files that hold a version. The first of them holds the
 # program's, and the workspace's lints.

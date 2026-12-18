@@ -50,23 +50,29 @@ fn only_a_run_whose_every_job_succeeded_is_green() {
 
 /// The workflow gives `ci-ok` every other job, and runs it however they end.
 ///
-/// Scenario: this repository's `ci.yml` is read, by its lines.
+/// Scenario: this repository's `ci.yml`, and the action that its jobs take, are read by their lines.
 ///
 /// Expected behavior:
+/// - each job's line is its plain name and a colon, so that none is missed;
 /// - `ci-ok` needs each other job of the file, and nothing else;
 /// - it runs always, since GitHub counts a required check that was skipped as passed;
-/// - no job is forgiven its failure by `continue-on-error`, which GitHub reports as a success.
+/// - what one job keeps for another is kept 3 days, each alike, as the verdict's advice says;
+/// - its last line is the verdict alone, so that nothing after it ends the job otherwise;
+/// - outside comments, neither file holds the word `continue-on-error`, by which GitHub reports a failed job or step as a success.
 #[test]
 fn every_job_is_judged_however_it_ends() {
-    let workflow = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows/ci.yml"),
-    )
-    .unwrap();
+    let github = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github");
+    let held = |path: &str| std::fs::read_to_string(github.join(path)).unwrap();
+    let (workflow, action) = (held("workflows/ci.yml"), held("actions/tools/action.yml"));
     let (_, jobs) = workflow.split_once("\njobs:\n").unwrap();
     let (_, last) = jobs.split_once("\n  ci-ok:\n").unwrap();
-    let names = jobs.lines().filter_map(|line| {
-        let name = line.strip_prefix("  ")?.strip_suffix(':')?;
-        (!name.starts_with([' ', '#'])).then_some(name)
+    let heads = jobs.lines().filter_map(|line| line.strip_prefix("  "));
+    let heads = heads.filter(|line| !line.starts_with([' ', '#']));
+    let names = heads.map(|line| {
+        let name = line.strip_suffix(':').unwrap_or_default();
+        let plain = |letter: char| letter.is_ascii_alphanumeric() || "-_".contains(letter);
+        assert!(!name.is_empty() && name.chars().all(plain), "{line}");
+        name
     });
     let names: Vec<&str> = names.filter(|name| *name != "ci-ok").collect();
 
@@ -75,5 +81,15 @@ fn every_job_is_judged_however_it_ends() {
         "{names:?}"
     );
     assert!(last.contains("\n    if: ${{ always() }}\n"));
-    assert!(!jobs.contains("\n    continue-on-error:"));
+    let kept = workflow
+        .lines()
+        .filter(|line| line.contains("retention-days"));
+    let kept: Vec<&str> = kept.map(str::trim).collect();
+    assert_eq!(kept, ["retention-days: 3"; 3]);
+    let judges = last.lines().last().unwrap().trim();
+    assert_eq!(judges, "judge/xtask ci-ok needs.json");
+    for line in workflow.lines().chain(action.lines()) {
+        let comment = line.trim_start().starts_with('#');
+        assert!(comment || !line.contains("continue-on-error"), "{line}");
+    }
 }
