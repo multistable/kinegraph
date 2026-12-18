@@ -261,6 +261,18 @@ fn the_rules_of_main_are_held() {
     }
 }
 
+/// The one step that holds perch's key, as it stands in `semantic.yml`.
+const PERCH_STEP: &str = r#"name: Ask the rules of the change's code
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PERCH_API_KEY: ${{ secrets.PERCH_API_KEY }}
+          PERCH_BASE_URL: https://api.typesafe.ai/v1/systemone
+        run: |
+          export HOME="$RUNNER_TEMP/home"
+          mkdir "$HOME"
+          node .perch/node_modules/@lakeday/perch/bin/perch.mjs scan --since "$BASE" --filter type=lint --out "$RUNNER_TEMP/perch"
+"#;
+
 /// perch's key reaches the one step that runs perch, and only on a pull request from the repository itself.
 ///
 /// Scenario: the workflow `semantic.yml` is read: its trigger, its permissions, its job's condition and each of its steps.
@@ -269,15 +281,15 @@ fn the_rules_of_main_are_held() {
 /// - it starts on a pull request alone, opened, pushed to or reopened, and on no other event;
 /// - the workflow holds no permission, and the job reads the repository and nothing else;
 /// - the job runs only when the pull request's head is this repository, and not Dependabot's;
-/// - the workflow names a secret once, `PERCH_API_KEY`, in the one step that runs perch.
+/// - the workflow names a secret once, `PERCH_API_KEY`, in the one step that runs perch, which stands exactly as written: it sends to the one endpoint and hands the key to no later step.
 #[test]
 fn perch_s_key_reaches_one_step_of_the_repository_s_own_pull_requests() {
     let workflow = held("workflows/semantic.yml");
     let (_, on) = workflow.split_once("\non:\n").unwrap();
-    let (on, _) = on.split_once("\n\n").unwrap();
+    let (on, _) = on.split_once("\npermissions:").unwrap();
     assert_eq!(
         on,
-        "  pull_request:\n    types: [opened, synchronize, reopened]"
+        "  pull_request:\n    types: [opened, synchronize, reopened]\n"
     );
     assert_eq!(workflow.matches("permissions:").count(), 2);
     assert!(workflow.contains("\npermissions: {}\n"));
@@ -295,6 +307,5 @@ fn perch_s_key_reaches_one_step_of_the_repository_s_own_pull_requests() {
         .filter(|step| step.contains("secrets"))
         .collect();
     assert_eq!(named.len(), 1);
-    assert!(named[0].contains("PERCH_API_KEY: ${{ secrets.PERCH_API_KEY }}\n"));
-    assert!(named[0].contains("perch.mjs scan "));
+    assert_eq!(named[0], PERCH_STEP);
 }
