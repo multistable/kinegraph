@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import tomllib
 import warnings
 import zlib
 from collections.abc import Callable
@@ -18,7 +19,15 @@ from pathlib import Path
 from producer.archives import Entry, archive, tar_gz, write_zip
 from producer.binaries import meets_tags, stand_in_binary
 from producer.image_cases import image_cases
-from producer.release import PROGRAM, ROOT, Platform, Release, licence_files, python_spelling
+from producer.release import (
+    NOTICES,
+    PROGRAM,
+    ROOT,
+    Platform,
+    Release,
+    licence_files,
+    python_spelling,
+)
 from producer.wheels import Build, pypi_accepts, record_line, wheel, wheel_problems
 
 Cases = list[tuple[str, bool]]
@@ -32,6 +41,7 @@ def self_check(release: Release) -> None:
     non-zero when one fails."""
     platform = release.platforms[0]
     program = b"\x7fprogram"
+    release.notices = b"THIRD-PARTY NOTICES\n\n- serde 1.0.0\n"
     stem = f"{release.project.replace('-', '_')}-{release.python_version}"
     info = f"{stem}.dist-info"
     script = f"{stem}.data/scripts/{PROGRAM}"
@@ -45,7 +55,7 @@ def self_check(release: Release) -> None:
     files += [
         (f"{info}/WHEEL", f"Wheel-Version: 1.0\nRoot-Is-Purelib: false\n{tags}".encode(), 0o644)
     ]
-    files += [(f"{info}/licenses/{name}", data, 0o644) for name, data in licence_files()]
+    files += [(f"{info}/licenses/{name}", data, 0o644) for name, data in licence_files(release)]
     files.append(
         (
             f"{info}/RECORD",
@@ -58,6 +68,7 @@ def self_check(release: Release) -> None:
     results += fault_cases(release, platform, program, files)
     results += platform_cases(release, platform, program)
     results += archive_cases(release, program)
+    results += notices_cases(release)
     results.extend(image_cases(release))
     results.extend(loading())
     for what, passed in results:
@@ -162,6 +173,11 @@ def fault_cases(release: Release, platform: Platform, program: bytes, files: lis
             "names a dependency",
         )
         planted("lacks-the-program", lambda f: f[1:], f"lacks `{script}`")
+        planted(
+            "lacks-the-notices",
+            lambda f: [entry for entry in f if not entry[0].endswith(f"/{NOTICES}")],
+            f"/licenses/{NOTICES}`",
+        )
         planted(
             "holds-the-program-unexecutable",
             lambda f: [(f[0][0], f[0][1], 0o644), *f[1:]],
@@ -272,6 +288,31 @@ def platform_cases(release: Release, platform: Platform, program: bytes) -> Case
     return results
 
 
+def notices_cases(release: Release) -> Cases:
+    """The cases of cargo-about's configuration, held to the policy and to the release."""
+    results: Cases = []
+    about = tomllib.loads(
+        (ROOT / "packaging" / "notices" / "about.toml").read_text(encoding="utf-8")
+    )
+    allow = tomllib.loads((ROOT / "deny.toml").read_text(encoding="utf-8"))["licenses"]["allow"]
+    results.append(
+        (
+            "cargo-about accepts exactly the licences the policy admits",
+            sorted(about["accepted"]) == sorted(allow),
+        )
+    )
+    results.append(
+        (
+            (
+                "cargo-about reads exactly the release's targets, "
+                "so the notices name what the released binaries link"
+            ),
+            sorted(about["targets"]) == sorted(p["target"] for p in release.platforms),
+        )
+    )
+    return results
+
+
 def archive_cases(release: Release, program: bytes) -> Cases:
     """The cases of a version's spelling, of the licence files, and of an archive."""
     results: Cases = []
@@ -294,9 +335,13 @@ def archive_cases(release: Release, program: bytes) -> Cases:
     )
     results.append(
         (
-            "the licence files of each package are `LICENSE` and `NOTICE`, as they stand here",
-            licence_files()
-            == [(name, (ROOT / name).read_bytes()) for name in ("LICENSE", "NOTICE")],
+            (
+                "the licence files of each package are `LICENSE` and `NOTICE`, "
+                "as they stand here, and the notices given"
+            ),
+            licence_files(release)
+            == [(name, (ROOT / name).read_bytes()) for name in ("LICENSE", "NOTICE")]
+            + [(NOTICES, release.notices or b"")],
         )
     )
     with tempfile.TemporaryDirectory() as folder:
@@ -310,7 +355,7 @@ def archive_cases(release: Release, program: bytes) -> Cases:
     wanted = {
         PROGRAM: (program, 0o755),
         "README.md": (release.readme.encode(), 0o644),
-        **{name: (data, 0o644) for name, data in licence_files()},
+        **{name: (data, 0o644) for name, data in licence_files(release)},
     }
     results.append(
         (

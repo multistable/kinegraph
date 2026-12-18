@@ -2,7 +2,7 @@
 # From https://github.com/multistable/munus at
 # eb1d956e0904efbd6d0225760ed756fecdb49b23, by The munus Authors, without the
 # commands of a release: its plan, its crates, its npm packages, its Python client,
-# its bills of materials and notices, and the licences of its tools.
+# its bills of materials, and the licences of its tools.
 # /// script
 # requires-python = ">=3.11"
 # ///
@@ -10,10 +10,10 @@
 
 Run with `uv run --no-project packaging/package.py <command>`:
 
-- `platform --target T --binary B --out D` writes, from the binary B built
-  for T, the archive and the wheel into D. hatchling writes the wheel, so this
-  command runs with the interpreter of an environment installed from
-  `wheel/build.txt`.
+- `platform --target T --binary B --notices N --out D` writes, from the binary
+  B built for T and the notices N, the archive and the wheel into D. hatchling
+  writes the wheel, so this command runs with the interpreter of an environment
+  installed from `wheel/build.txt`.
 - `check-wheel FILE...` checks each file PyPI receives against the one list
   of what it may hold, by its name: a platform's wheel, and its tags against
   PyPI's own rule; every such file is checked so when it is written, and again
@@ -23,12 +23,14 @@ Run with `uv run --no-project packaging/package.py <command>`:
 - `runtime python` prints the exact Python that `release.toml` pins to build the
   wheel with.
 - `image-context --archives A --out D` writes into D the image's build
-  context: `image/Containerfile`, and the program of each Linux archive in A
-  as `kinegraph-<architecture>`, its bytes as the archive holds them.
+  context: `image/Containerfile`, the program of each Linux archive in A
+  as `kinegraph-<architecture>`, its bytes as the archive holds them, and the
+  first archive's licence files.
 - `image-pack --layout L --archives A --out D` holds the OCI layout L that
   `docker buildx` wrote to the image that is stated (one index of
   `linux/amd64`, running as `65532:65532` from `/kinegraph`, the program of its
-  archive in A, byte for byte) and writes it into D as
+  archive in A, byte for byte, and its licence files under
+  `/usr/share/doc/kinegraph/`) and writes it into D as
   `kinegraph-<version>-image.oci.tar`, the same bytes on any machine, and its
   index as `kinegraph-<version>-image-index.json`, whose SHA-256 is the image's
   digest.
@@ -39,6 +41,7 @@ Run with `uv run --no-project packaging/package.py <command>`:
   digest, or the version of `buildx` that builds it.
 - `image-name archive|index` prints the name of the image's layout, as one
   tar, or of its index.
+- `pin cargo-about` prints the version of cargo-about that writes the notices.
 - `check` runs the producer's own cases.
 
 Every artefact takes the version of the workspace, `version` of
@@ -95,6 +98,15 @@ from producer.release import Release
 from producer.wheels import check_wheels, wheel
 
 
+def named(release: Release, command: str, name: str) -> str:
+    """What one of the commands that print one value from the release prints."""
+    if command == "image-pin":
+        return release.image[name]
+    if command == "image-name":
+        return release.image_archive() if name == "archive" else release.image_index()
+    return release.cargo_about if command == "pin" else release.python
+
+
 def main() -> None:
     """Does what the command line asks for."""
     says = (__doc__ or "").partition("\n")[0]
@@ -103,6 +115,7 @@ def main() -> None:
     platform = commands.add_parser("platform")
     platform.add_argument("--target", required=True)
     platform.add_argument("--binary", required=True, type=Path)
+    platform.add_argument("--notices", required=True, type=Path)
     platform.add_argument("--out", required=True, type=Path)
     commands.add_parser("check-wheel").add_argument("files", nargs="+", type=Path)
     commands.add_parser("check")
@@ -118,6 +131,7 @@ def main() -> None:
     commands.add_parser("image-pin").add_argument("name", choices=["base", "buildkit", "buildx"])
     commands.add_parser("image-name").add_argument("name", choices=["archive", "index"])
     commands.add_parser("runtime").add_argument("name", choices=["python"])
+    commands.add_parser("pin").add_argument("tool", choices=["cargo-about"])
     args = parser.parse_args()
 
     release = Release()
@@ -134,12 +148,8 @@ def main() -> None:
     elif args.command == "image-pushed":
         digest = image_pushed(args.index, sys.stdin.buffer.read())
         print(f"the registry holds {digest}, the image that was packed")
-    elif args.command == "image-pin":
-        print(release.image[args.name])
-    elif args.command == "image-name":
-        print(release.image_archive() if args.name == "archive" else release.image_index())
-    elif args.command == "runtime":
-        print(release.python)
+    elif args.command in ("image-pin", "image-name", "pin", "runtime"):
+        print(named(release, args.command, getattr(args, "name", "")))
     elif args.command == "version":
         print(
             json.dumps(
@@ -152,6 +162,7 @@ def main() -> None:
             )
         )
     else:
+        release.notices = args.notices.read_bytes()
         found = release.platform(args.target)
         binary = args.binary.read_bytes()
         meets_tags(found, binary)

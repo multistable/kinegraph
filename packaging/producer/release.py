@@ -21,8 +21,11 @@ RELEASE = ROOT / "packaging" / "release.toml"
 WHEEL_HOOK = ROOT / "packaging" / "wheel" / "hatch_build.py"
 PROGRAM = "kinegraph"
 PROGRAM_CRATE = ROOT / "crates" / "hosts" / PROGRAM
-# The licence files that each archive and wheel holds: the project's own.
-LICENCE_FILES = ("LICENSE", "NOTICE")
+# The licence files that each archive, wheel and image holds: the project's own,
+# and the notices of what the program is built from, which the job `program`
+# writes with cargo-about (`packaging/notices/`) and `platform` takes as `--notices`.
+NOTICES = "THIRD-PARTY-NOTICES"
+LICENCE_FILES = ("LICENSE", "NOTICE", NOTICES)
 # A fixed time for every entry of a zip or a tar, so that a rebuild is the
 # same file: the earliest a zip can hold.
 EPOCH = (1980, 1, 1, 0, 0, 0)
@@ -74,6 +77,10 @@ class Release:
         # The image's base and the BuildKit that builds it, each by its
         # digest.
         self.image: dict[str, str] = release["image"]
+        # The version of cargo-about that writes the notices.
+        self.cargo_about: str = release["cargo-about"]
+        # The notices, when a command that packs is given them.
+        self.notices: bytes | None = None
         self.version: str = workspace["workspace"]["package"]["version"]
         self.python_version: str = python_spelling(self.version)
         self.licence: str = workspace["workspace"]["package"]["license"]
@@ -112,9 +119,17 @@ class Release:
         return f"Name: {project['name']}\nVersion: {project['version']}\n"
 
 
-def licence_files() -> list[tuple[str, bytes]]:
-    """The licence files' names and bytes."""
-    return [(name, (ROOT / name).read_bytes()) for name in LICENCE_FILES]
+def licence_files(release: Release) -> list[tuple[str, bytes]]:
+    """The licence files' names and bytes; the notices are the ones given."""
+    if release.notices is None:
+        sys.exit(
+            f"package.py: give the notices with `--notices`, "
+            f"the `{NOTICES}` that the job `program` writes."
+        )
+    return [
+        (name, release.notices if name == NOTICES else (ROOT / name).read_bytes())
+        for name in LICENCE_FILES
+    ]
 
 
 def wheel_project(release: Release, platform: Platform) -> str:
