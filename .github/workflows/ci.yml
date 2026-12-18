@@ -146,8 +146,8 @@ jobs:
           .github/secrets-canary.sh "$RUNNER_TEMP/canary" "${strict[@]}"
           echo "The scan reads $(git rev-list --count "$BASE..HEAD") commits."
           git log --format='%H%n%B' "$BASE..HEAD" > "$RUNNER_TEMP/messages/messages.txt"
-          betterleaks git . "${strict[@]}" --log-opts="--diff-merges=first-parent $BASE..HEAD"
-          betterleaks dir "$RUNNER_TEMP/messages" "${strict[@]}"
+          betterleaks git . "${strict[@]}" --verbose --log-opts="--diff-merges=first-parent $BASE..HEAD"
+          betterleaks dir "$RUNNER_TEMP/messages" "${strict[@]}" --verbose
       - name: Say what to read
         if: failure()
         env:
