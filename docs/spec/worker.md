@@ -38,10 +38,10 @@ A worker makes three calls. Each names the space, and carries the protocol's ver
 | Call | What the worker says | What the engine answers |
 |---|---|---|
 | `take` | the kinds and versions that it carries, how many jobs it will take, and how long it will wait for one; and its name and its build, which the engine shows beside what the worker took and reads for nothing else | the jobs, which may be none |
-| `beat` | an attempt, by its `key` and `attempt` | `go_on`, or `stop` where the attempt has ended |
-| `settle` | an attempt, and either a `result` or a `failure` | `accepted`; `ended`; or, of a result alone, `violated`, with the violation |
+| `beat` | an attempt, by its `key` and `attempt` | `go_on`; `stop`, where the attempt has ended; or `unknown` |
+| `settle` | an attempt, and either a `result` or a `failure` | `accepted`; `ended`; `unknown`; or, of a result alone, `violated`, with the violation |
 
-A `beat` or a `settle` that names an attempt that the engine never handed out is refused, as a request that it cannot read is.
+`unknown` answers a `beat` or a `settle` that names an attempt that the engine never handed out. It changes nothing, and a worker that is told it ends the work and settles nothing.
 
 **A result** of an effect is its `payload`, which is what the node emits on `main`. A result of a turn holds `state`, the state to keep; `emissions`, a list of objects with a `port` and a `payload`, in the order in which the turn made them; and `timers`, with `set`, a list of objects with a `name` and either `until`, an instant, or `duration_seconds`, counted from `now` of the step that takes the result (machine §1), and `cancel`, a list of names.
 
@@ -80,7 +80,7 @@ Each answer to a `settle` says what became of it. `accepted` means that the atte
 
 The local runner serves the three calls over HTTP, as requests of a worker to the engine. `take` is a request that the engine holds open for as long as the worker said it would wait, at most 60 seconds, and answers as soon as it has a job. A worker presents a credential with every call, and what that credential may take is access's to say.
 
-The Temporal runner hands jobs to workers through Temporal's own queues, and a worker for it is built with Temporal's library. What a worker is handed and what it gives back are the same, field for field, so a kind's code is the same on both.
+The Temporal runner hands jobs to workers through Temporal's own queues, and a worker for it is built with Temporal's library. It gives each `run` one attempt of Temporal's: Temporal's own way of trying work again never stands in for the machine's (§4). What a worker is handed and what it gives back are the same, field for field, so a kind's code is the same on both.
 
 A rehearsal hands out no job: it answers for a kind from the kind's examples, or from what its scenario says (manifest §4).
 
