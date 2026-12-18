@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: Apache-2.0
+# The semantic tier: perch asks the rules of `.perch/rules/`, and nothing else, of the code
+# a pull request changes, and prints what breaks them in the job's log. Every rule is
+# written `gate: false`, so a break it finds leaves perch's exit at 0; the run turns red
+# only when perch cannot run or gets no answer (exit 1), is given a wrong command line
+# (exit 2), or a rule that gates finds a break (exit 3). A red run blocks nothing: `ci-ok`
+# does not read this workflow, and `main` requires `ci-ok` alone.
+#
+# A pull request from the repository itself alone: a fork's pull request, and
+# Dependabot's, run no step here. The key is the repository's secret `PERCH_API_KEY`, read
+# by the one step that runs perch and by no other. That step names the endpoint in
+# `PERCH_BASE_URL`, a value and no secret: with it set, perch sends its questions, the
+# changed methods with their callers and callees and each rule's text, to that address
+# alone, and signs in to no cloud of its own.
+#
+# From https://github.com/multistable/munus at
+# 671a23c3ec720c92c389a290ec361e584e57cd76, by The munus Authors: its workflow `semantic`,
+# running perch's own pinned program in place of munus's `cargo xtask semantic`.
+name: semantic
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+# A newer push ends the run of the older one, and with it the questions not yet asked.
+concurrency:
+  group: semantic-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+
+env:
+  NO_COLOR: 1
+
+jobs:
+  semantic:
+    name: semantic
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      # The whole history: perch reads the change against the base commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Node and pnpm at the pins of `tools/xtask/tools.toml`, each by its SHA-256, as the
+      # checks of `ci.yml` take them.
+      - name: Take the repository's own tool, and the tools that it pins
+        uses: $/.github/actions/tools
+      # Every package at the version and the hash its lockfile records, and no package's
+      # install script.
+      - name: Install perch from its lockfile
+        run: pnpm --dir .perch install --frozen-lockfile --ignore-scripts
+      # perch from its own file, so that no other perch answers, with a home of its own, so
+      # that no saved login or configuration is read. `--filter type=lint` asks the rules
+      # alone, and none of perch's own questions.
+      - name: Ask the rules of the change's code
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PERCH_API_KEY: ${{ secrets.PERCH_API_KEY }}
+          PERCH_BASE_URL: https://api.typesafe.ai/v1/systemone
+        run: |
+          export HOME="$RUNNER_TEMP/home"
+          mkdir "$HOME"
+          node .perch/node_modules/@lakeday/perch/bin/perch.mjs scan --since "$BASE" --filter type=lint --out "$RUNNER_TEMP/perch"

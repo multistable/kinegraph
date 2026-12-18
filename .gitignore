@@ -7,4 +7,5 @@
 /typescript/kinegraph/node_modules/
 /ui/node_modules/
 /ui/app/node_modules/
+/.perch/node_modules/
 __pycache__/
