@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-# The semantic tier: perch asks the rules of `.perch/rules/` of the code a pull request
-# changes, and prints what breaks them in the job's log. No rule gates, and `ci-ok` does
-# not read this workflow, so nothing here holds a merge back.
+# The semantic tier: perch asks the rules of `.perch/rules/`, and nothing else, of the code
+# a pull request changes, and prints what breaks them in the job's log. Every rule is
+# written `gate: false`, so a break it finds leaves perch's exit at 0; the run turns red
+# only when perch cannot run or gets no answer (exit 1), is given a wrong command line
+# (exit 2), or a rule that gates finds a break (exit 3). A red run blocks nothing: `ci-ok`
+# does not read this workflow, and `main` requires `ci-ok` alone.
 #
 # A pull request from the repository itself alone: a fork's pull request, and
 # Dependabot's, run no step here. The key is the repository's secret `PERCH_API_KEY`, read
@@ -47,33 +50,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # The versions that the checks run, from `tools/xtask/tools.toml`, and no cache.
-      - name: Read the pins of Node and pnpm
-        id: pins
-        run: |
-          python3 -I - >> "$GITHUB_OUTPUT" <<'PY'
-          import tomllib
-          with open("tools/xtask/tools.toml", "rb") as pins:
-              tools = tomllib.load(pins)["tool"]
-          on_linux = {tool["name"]: tool for tool in tools if tool["machine"] == "linux-x86_64"}
-          print(f"node={on_linux['node']['version']}")
-          print(f"pnpm-url={on_linux['pnpm']['url']}")
-          print(f"pnpm-sha256={on_linux['pnpm']['sha256']}")
-          PY
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: ${{ steps.pins.outputs.node }}
-          package-manager-cache: false
-      - name: Install pnpm at its pin, by its digest
-        env:
-          URL: ${{ steps.pins.outputs.pnpm-url }}
-          SHA256: ${{ steps.pins.outputs.pnpm-sha256 }}
-        run: |
-          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/pnpm.tar.gz" "$URL"
-          echo "$SHA256  $RUNNER_TEMP/pnpm.tar.gz" | sha256sum --check --strict
-          mkdir "$RUNNER_TEMP/pnpm"
-          tar --extract --gzip --file "$RUNNER_TEMP/pnpm.tar.gz" --directory "$RUNNER_TEMP/pnpm"
-          echo "$RUNNER_TEMP/pnpm" >> "$GITHUB_PATH"
+      # Node and pnpm at the pins of `tools/xtask/tools.toml`, each by its SHA-256, as the
+      # checks of `ci.yml` take them.
+      - name: Take the repository's own tool, and the tools that it pins
+        uses: $/.github/actions/tools
       # Every package at the version and the hash its lockfile records, and no package's
       # install script.
       - name: Install perch from its lockfile
