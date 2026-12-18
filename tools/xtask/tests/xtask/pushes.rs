@@ -177,3 +177,42 @@ fn a_name_of_the_private_list_is_refused_and_never_said() {
     commit(&tree, "three");
     assert_eq!(push().exit, Some(0), "{}", push().err);
 }
+
+/// A clone's own check is run first, with what git gives the hook, and its refusal is the push's.
+///
+/// Scenario: a new commit is pushed beside a `pre-push.local` in the clone's hooks folder that keeps what it was given and refuses; then again with none there.
+///
+/// Expected behavior:
+/// - the first push fails, says so, leaves the other repository as it was, and the check was given the remote and the ref's line;
+/// - the second is pushed.
+#[test]
+fn a_clone_s_own_check_is_run_first() {
+    let tree = pushed("push-own-check");
+    commit(&tree, "two\n");
+    let own = ".git/hooks/pre-push.local";
+    tree.write(
+        own,
+        "#!/bin/sh\necho \"$1\" > given\ncat >> given\nexit 3\n",
+    );
+    tree.run(&format!("chmod u+x {own}"));
+    let there = tree.run("git ls-remote origin").out;
+    let said = tree.run("git push origin work");
+    assert_ne!(said.exit, Some(0));
+    assert!(
+        said.err
+            .contains("own check, `.git/hooks/pre-push.local`, refused the push."),
+        "{}",
+        said.err
+    );
+    assert_eq!(tree.run("git ls-remote origin").out, there);
+    let given = tree.read("given");
+    assert!(
+        given.starts_with("origin\nrefs/heads/work ") && given.contains(" refs/heads/work "),
+        "{given}"
+    );
+
+    tree.run(&format!("rm {own}"));
+    let said = tree.run("git push --quiet origin work");
+    assert_eq!(said.exit, Some(0), "{}", said.err);
+    assert_ne!(tree.run("git ls-remote origin").out, there);
+}
