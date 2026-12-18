@@ -22,6 +22,8 @@ mod tree;
 #[cfg(test)]
 mod verdict;
 #[cfg(test)]
+mod words;
+#[cfg(test)]
 mod workflow;
 
 #[cfg(test)]

@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+# The phrases that this repository never says, each with what it says instead, from the
+# table "Never said" of `docs/spec/foundations.md`. `cargo xtask words` refuses each in
+# a tracked file, whatever its case. A phrase is of more than one word: an ordinary word
+# is on no list, since its other senses are rightful.
+[[phrase]]
+said = "token game"
+instead = "tagged-token dataflow"
+
+[[phrase]]
+said = "coloured Petri net"
+instead = "tagged-token dataflow"
+
+[[phrase]]
+said = "colored Petri net"
+instead = "tagged-token dataflow"
+
+[[phrase]]
+said = "proper completion"
+instead = "the stall of law 9"
+
+[[phrase]]
+said = "substitution transition"
+instead = "a call node"
