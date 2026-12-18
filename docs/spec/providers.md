@@ -104,18 +104,18 @@ A job that such a worker is handed for a node is the job that any worker is hand
 
 A *subscription* is what a provider sets at an outside system so that the system sends a trigger's events (intake). intake keeps one registration for each live trigger of a provider's kind, as it keeps one for each `on_webhook` (starts §4.4), and each such registration wants a subscription.
 
-**A subscription is named by its key:** the text `sha256:` and then, in lower-case hexadecimal, the SHA-256 of the canonical form (document §1) of an object with four fields. `space` holds the space's name. `kind` holds the kind and its version as the node writes them. `connection` holds the node's connection, and null where it names none. `config` holds what the node writes under `with`, without `input_mapping` and `key`. Two live triggers of a space whose keys are equal want one subscription, and it is wanted for as long as one of them is live.
+**A subscription is named by its key:** the text `sha256:` and then, in lower-case hexadecimal, the SHA-256 of the canonical form (document §1) of an object with four fields. `space` holds the space's name. `kind` holds the kind and its version as the node writes them. `connection` holds the node's connection, and null where it names none. `config` holds what the node writes under `with`, without `event_schema`, `input_mapping` and `key`: those say what the node makes of an event, and nothing of which events it wants. Two live triggers of a space whose keys are equal want one subscription, and it is wanted for as long as one of them is live.
 
 A subscription is in one of four states:
 
 | State | Means |
 |---|---|
-| `pending` | it is wanted, and no upkeep has answered for it yet |
+| `pending` | it is wanted, and no upkeep has answered for it since it came to be wanted |
 | `listening` | its provider answered with the *id* that the outside system, or the provider, knows it by |
 | `failed` | the last upkeep did not make it, with the error |
 | `removing` | it is no longer wanted, it has an id, and its provider has not yet said that it is gone |
 
-A subscription keeps its id from the first answer that gives one until it is removed, whatever its state becomes. One that is no longer wanted and never had an id is forgotten at once.
+A subscription keeps its id from the first answer that gives one until its provider answers that it is gone, whatever its state becomes meanwhile. One that is no longer wanted and has no id is forgotten at once. One that is wanted again while it is `removing` is `pending`, and keeps its id.
 
 **Upkeep follows every deployment.** After each deployment of a space that is made, the one that changed nothing too (deployments §5), intake asks runs for one job of each namespace that has a subscription in the space. The job states the whole of what is wanted, not what changed:
 
@@ -128,16 +128,25 @@ A subscription keeps its id from the first answer that gives one until it is rem
 
 This object is the job's `given`. `deployment` is the deployment's number (deployments §7). `wanted` holds every subscription of the namespace that a live trigger wants. `unwanted` holds every one that is `removing`. The job has no kind, run, node or tag of its own: it names its `namespace` in their stead, and only a worker that said that namespace takes it (§4).
 
-**The job is tried as a node's work is,** with the retry and the timeout that a node has where it and its kind say nothing (document §2), and by the worker protocol's rules (worker §4). Its key is made from the space, the namespace and the deployment's number, so it is the same at every attempt and is no other upkeep's. Its result holds two lists:
+**The job is tried as a firing's work is.** runs tries it in attempts by the worker protocol's rules (worker §4), with the retry and the timeout that a node has where it and its kind say nothing (document §2), and makes another attempt by the rule that a firing's work has (machine §5.3). Then it tells intake how the job ended: with a result, or with its last attempt's failure. The job's key is written as the machine writes one (machine §4), from four parts: the word `upkeep`, the space's name, the namespace and the deployment's number. So it is the same at every attempt and is no other upkeep's. Its result holds two lists:
 
 | Field | Holds, for each |
 |---|---|
 | `subscribed` | wanted key: the `key`, and either the subscription's `id`, a text, or an `error` (document §4) |
 | `removed` | unwanted subscription: its `id`, and an `error` where it could not be removed |
 
-When the job settles with a result, each wanted subscription is `listening` under the id that was answered for it, or `failed` with its error. One that the result does not name is `failed`, and its error says that the provider gave no answer for it. Each unwanted one that is answered without an error is forgotten, and every other stays `removing`. When the job's last attempt fails, every wanted subscription is `failed` with that attempt's error, and every unwanted one stays `removing`. Each subscription says the number of the deployment whose upkeep last settled it, so a reader can tell an answer to its own deployment from an earlier one.
+A result that does not hold the two lists in this form does not pass, and its attempt is a failed one, as any attempt is whose result does not pass (worker §3).
 
-**One upkeep of a namespace is in flight in a space at a time.** Where a deployment is made while one is in flight, its own is asked when that one ends, and where several were made meanwhile, the newest alone is asked: each states the whole.
+**An answer is applied to a subscription as it then is,** which a deployment may have changed since the job was asked. When the job settles with a result:
+
+- A key that the job asked for, and that is still wanted, is `listening` under the `id` that was answered for it, or `failed` with its `error`. One that the result does not name is `failed`, and its error says that the provider gave no answer for it.
+- An `id` that is answered for a key that is no longer wanted is kept, and its subscription is `removing`, so that the next upkeep asks for its removal.
+- A subscription whose removal is answered without an error is forgotten. Where it is wanted again, it loses its id and stays `pending`, and the next upkeep asks for it anew.
+- Any other removal that the job asked for changes nothing: its subscription stays as it is. What a result names that the job did not ask is ignored.
+
+When the job's last attempt fails, each key that the job asked for, and that is still wanted, is `failed` with that attempt's error, and nothing else changes. A subscription that came to be wanted after the job was asked stays `pending` either way. Each subscription says the number of the deployment whose upkeep last settled it, so a reader can tell an answer to its own deployment from an earlier one.
+
+**One upkeep of a namespace is in flight in a space at a time.** Where a deployment is made while one is in flight, its own is asked when that one ends, and states what is wanted and unwanted then. Where several were made meanwhile, the newest alone is asked: each states the whole.
 
 **What a provider promises of it.** A key that is asked for twice has one subscription at the outside system, and the same id is answered for it. A subscription that is asked to be removed twice is no error: one that is gone already is answered as removed. A provider may answer one id for more than one key, where the outside system sends them by one road: an event that is handed in under the id is then for the triggers of each (§6).
 
@@ -157,18 +166,18 @@ An outside system sends its events to the provider, at an address that the provi
 The call is settled in this order:
 
 1. **Its caller.** It is refused where the caller may not hand in for the space. The provider is the sender whom intake's law asks to be proven (S2): it answers for the outside system's proof, and intake for the provider's.
-2. **Its subscription.** Where no live trigger of the namespace wants a subscription of that id, the call is answered `unlistened`. It makes no delivery, and intake keeps nothing of it but a count.
-3. **Each trigger that wants the subscription,** in the order of their workflows' names and then of their nodes' ids. For each, intake makes one delivery, and the delivery is a start (starts §1): it comes from a provider, its trigger is of the provider's kind, its event is the event handed in, and its key is what the trigger's `key` gives, or the event's `id` where the trigger states none.
+2. **Its subscription.** intake finds the triggers of the namespace that want a subscription of that id as its registrations have them, which may be behind a deployment for a moment (deployments §7). Where it finds none, the call is answered `unlistened`. It makes no delivery, and intake keeps nothing of it but a count.
+3. **Each trigger that it found,** in the order of their workflows' names and then of their nodes' ids. For each, intake makes one delivery, and the delivery is a start (starts §1): it comes from a provider, its trigger is of the provider's kind, its event is the event handed in, and its key is what the trigger's `key` gives, or the event's `id` where the trigger states none.
 
-Each start is judged as every start is (starts §2), with the manifest's `event` as the schema of its event. Each delivery has one verdict, as at the door (starts §4.3): `started`, `duplicate`, or `rejected` with why. The call is answered with one object for each delivery, in their order: the workflow's name, the trigger's id, the verdict, and the run's id where there is one. intake keeps of each delivery what it keeps of one at the door.
+Each start is judged as every start is (starts §2), against what is live at that instant, and its event is held as §2 says. A start whose trigger is no longer live is refused. Each delivery has one verdict, as at the door (starts §4.3): `started`, `duplicate`, or `rejected` with why. The call is answered with one object for each delivery, in their order: the workflow's name, the trigger's id, the verdict, and the run's id where there is one. intake keeps of each delivery what it keeps of one at the door.
 
-**An event that is handed in twice starts nothing twice.** The second call makes the same starts with the same keys, each is answered `duplicate` with the first's run (starts §3), and the provider is told the same runs. So a provider that cannot tell whether a call arrived makes it again. No order between events is promised: an outside system promises none.
+**An event that is handed in twice starts nothing twice.** The second call makes the same starts with the same keys, each is answered `duplicate` with the first's run (starts §3), and the provider is told the same runs. So a provider that cannot tell whether a call arrived makes it again. A trigger whose `key` a deployment changed between two hand-ins gives the second another key, and that one may start a run: a key that a trigger works out is the live trigger's to work out (starts §3). No order between events is promised: an outside system promises none.
 
 **A workflow's keys are one set** (starts §3). Where an event is for two triggers of one workflow and both give it one key, the first of them starts the run and the second is answered with it.
 
 ## 7. In a rehearsal
 
-A rehearsal asks no provider. A scenario delivers an event to a provider's trigger as it does to any trigger, and the event is held to the manifest's `event`. A rehearsal answers for a provider's action as for any effect: from one of the kind's examples, or from what its scenario says (manifest §4). A catalogue seldom holds an example, so a provider's manifest of an effect may hold none, and then the scenario says.
+A rehearsal asks no provider. A scenario delivers an event to a provider's trigger as it does to any trigger, and the event is held to the manifest's `event`. A rehearsal answers for a provider's action as for any effect: from one of the kind's examples, or from what its scenario says (manifest §4). A catalogue seldom holds an example, so a provider's manifest of an effect may hold none, and then the scenario says. A rehearsal that reaches a node of such a kind, and whose scenario says nothing for it, stops there and names the node that it could not answer for.
 
 ## 8. What the check refuses
 
@@ -183,7 +192,7 @@ Beside what the document page refuses, it refuses a node which:
 
 3. names a connection where its kind takes none, names none where its kind requires one, or names one that is not a text of 1 to 128 characters;
 4. is a trigger of a provider's kind whose `event_schema` does not fit the manifest's `event`, or whose `key` holds a read of anything but `event`, or one that the check can prove does not give a text (types §2.4);
-5. is a trigger of a provider's kind whose kind, connection and configuration are those of another trigger of its document.
+5. is a trigger of a provider's kind that wants the subscription which another trigger of its document wants: their kind, connection and `config` are the same, as a subscription's key holds them (§5).
 
 A deployment refuses nothing more for a provider's kinds than for any other (deployments §8).
 
@@ -191,9 +200,9 @@ A deployment refuses nothing more for a provider's kinds than for any other (dep
 
 | | Law | Held by |
 |---|---|---|
-| V1 | **A key, one subscription.** However often upkeep asks for a key, its provider keeps one subscription for it at the outside system and answers one id | the suite that a provider's library gives every provider, run against a stand-in for the outside system |
+| V1 | **A key, one subscription.** However often upkeep asks for a key, its provider keeps one subscription for it at the outside system and answers one id | the cases that kinegraph's own libraries hold for a provider, run with a stand-in for the outside system against each provider that this repository holds. A provider that is written elsewhere is given the same cases, and its author runs them |
 | V2 | **A removal stays owed.** A subscription that is no longer wanted and has an id is in the `unwanted` of every upkeep of its namespace until its provider answers that it is gone | a suite of properties over each store, with removals that fail |
-| V3 | **Handed in twice, started once.** However often an event is handed in under one id, each trigger starts at most one run from it | the cases of `deliver`, with calls that race |
+| V3 | **Handed in twice, started once.** However often an event is handed in under one id, each trigger starts at most one run from it, for as long as the trigger gives the event the same key and that run's record is kept (S1) | the cases of `deliver`, with calls that race |
 
 V1 is a provider's to keep, and V2 is intake's. V3 is intake's too, and rests on S1, which is runs'.
 
@@ -232,6 +241,8 @@ Never said, with what is said instead:
 **Why upkeep follows a deployment that changed nothing.** What is set at an outside system can be undone there by other hands. A deployment says what a space is to be, and its upkeep says the same of the outside system, so a deployment made again is the mend.
 
 **Why a deployment does not wait for a subscription.** A deployment covers a space. Were it to wait, one outside system's failure would hold every other workflow's change, and a deployment could no longer be judged without asking anyone.
+
+**Why an id that is answered for a key no longer wanted is kept.** The provider has set something at the outside system by then. Were the answer dropped, nothing would ever ask for its removal.
 
 **Why a failed upkeep leaves a subscription its id.** The outside system may well still send, and what it sends must still find its triggers. The state says that the last upkeep could not confirm the subscription, and the id is what a delivery is found by.
 

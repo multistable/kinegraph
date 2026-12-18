@@ -12,7 +12,7 @@ Owns, defined here:
 |---|---|
 | **registration** | what intake keeps for one live trigger, so that a delivery finds it |
 | **subscription** | what a provider sets at an outside system so that the system sends a trigger's events |
-| **delivery** | one arrival from outside whose sender is proven. It holds an event, unless what was sent cannot be read as one |
+| **delivery** | one arrival from outside that a registration is found for and whose sender is proven. It holds an event, unless what was sent cannot be read as one |
 | **sender** | who made a delivery |
 | **signature** | what proves a delivery came from its sender |
 | **duplicate** | a delivery whose key names a run that an earlier start made |

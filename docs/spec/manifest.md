@@ -14,13 +14,13 @@ A kind has one *manifest* for each of its versions. A manifest is a JSON object 
 | `shape` | how the kind's work is done: `effect` or `process`. A provider's event has a third, `trigger`, whose manifest the [providers](providers.md) page states (§2) | required |
 | `description` | what a node of the kind does, for whoever chooses it | required |
 | `config` | the schema of a node's configuration: what `with` takes (§2) | required |
-| `ports` | the kind's ports, by name (§3) | required |
+| `ports` | the kind's ports, by name (§3) | an effect and a process, required |
 | `node_ports` | the ports that each node of the kind states for itself (§3) | a process alone |
 | `messages` | the messages that a process takes, by name (§3) | a process alone |
 | `state` | the schema of what a process keeps between its turns (§3) | a process, required |
 | `retry`, `timeout_seconds` | what a node of the kind takes where it leaves them out (document §2) | |
 | `connection` | whether a node of the kind names a connection: `required` or `optional`. Left out, it names none ([providers](providers.md) §3) | |
-| `examples` | what the kind gives for what it is given (§4) | required |
+| `examples` | what the kind gives for what it is given (§4) | required of a manifest that is made from a kind's code |
 
 ```json
 {

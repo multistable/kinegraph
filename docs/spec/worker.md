@@ -16,6 +16,7 @@ A worker asks for jobs of the kinds that it carries, each by its name and versio
 | `attempt` | the attempt's number, from 1. With `key` it names this attempt in the calls that follow |
 | `kind`, `version` | which code is asked for |
 | `run`, `node`, `tag` | the run and the firing that the work is for, which a worker writes in its logs |
+| `namespace` | on a job of upkeep alone, the provider's namespace, in place of `kind`, `version`, `run`, `node` and `tag` ([providers](providers.md) §5) |
 | `given` | what the work is given (below) |
 | `connection` | the connection that the node names, where it names one ([providers](providers.md) §3) |
 | `secrets` | the secrets that the configuration reads (below) |
@@ -23,6 +24,8 @@ A worker asks for jobs of the kinds that it carries, each by its name and versio
 | `trace` | the trace under which the runner asked for this attempt, as the W3C's Trace Context writes one, so that the worker's spans join it. It is the runner's own, and no part of the run's state |
 
 **What the work is given.** `given` holds `config`: the node's configuration as it was resolved when the firing started (machine §5.2), the same at every attempt and at every turn. For a turn of a process it holds two things more: `state`, which is what the process kept, and null at its first turn; and `event`, an object with exactly one of three keys. `started` holds an empty object. `message` holds the message's `name` and `payload`. `timer` holds the timer's `name`, as the turn that set it gave it.
+
+**A job of upkeep is for no firing.** Its `given` is what the providers page states ([providers](providers.md) §5). It names no connection and reads no secret. Where this page speaks of the node's `retry` and `timeout_seconds`, it has what a node has where nothing states them (document §2), and the worker that it waits for is one that said its namespace.
 
 **A secret travels as a name and a position.** `secrets` is a list with one object for each read of a secret in the configuration: `name`, the secret's name, and `at`, the JSON Pointer (RFC 6901) into `config` of the position that the read fills. In `config` that position holds null. The worker's library looks each name up where the worker runs, in its environment or in a file, and puts the value at its position before it calls the kind's code, at every attempt and at every turn. So the machine never has a secret's value (L17), and nothing inside `config` says "this is a secret": data that came from outside the run cannot ask for one.
 
@@ -48,7 +51,7 @@ A worker makes three calls. Each names the space, and carries the protocol's ver
 
 **A failure** holds an error's `type`, `message` and `details` (document §4); `retryable`, which is false where another attempt could not help; and `retry_after_seconds`, where what failed said how long to wait.
 
-Each answer to a `settle` says what became of it. `accepted` means that the attempt is settled as the worker said. `ended` means that the attempt had ended before the settlement arrived (§4), and the settlement changes nothing. `violated` means that the result did not pass a schema: an effect's payload against its port's, a turn's state against the manifest's `state`, or an emission against its port's. The attempt is then a failed one, with the violation as its error (machine §5.3), and the answer tells the worker why.
+Each answer to a `settle` says what became of it. `accepted` means that the attempt is settled as the worker said. `ended` means that the attempt had ended before the settlement arrived (§4), and the settlement changes nothing. `violated` means that the result did not pass a schema: an effect's payload against its port's, a turn's state against the manifest's `state`, an emission against its port's, or an upkeep's result against the form of its two lists ([providers](providers.md) §5). The attempt is then a failed one, with the violation as its error (machine §5.3), and the answer tells the worker why.
 
 ## 4. What each side may rely on
 
