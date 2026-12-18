@@ -77,7 +77,7 @@ fn pull(tree: &Tree, head: &str, read: &str) -> Value {
         read.get(..7).unwrap()
     );
     json!({
-        "state": "OPEN", "baseRefName": "main", "author": {"login": "owner"}, "isDraft": false,
+        "state": "OPEN", "baseRefName": "main", "author": {"is_bot": false, "login": "owner"}, "isDraft": false,
         "headRefOid": head, "title": "the change",
         "comments": [{"author": {"login": "owner"}, "body": format!("Read.\n{record}")}],
         "commits": [
