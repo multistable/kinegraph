@@ -19,6 +19,9 @@ use crate::tool::{self, Ran};
 /// How many findings are printed in words.
 const SHOWN: usize = 50;
 
+/// The file that holds every finding of the last run, each as a JSON line, from the root.
+const FINDINGS: &str = "target/xtask/findings.jsonl";
+
 /// What one command came to.
 struct Ended {
     /// Its member and its own name, such as `crates/clippy`.
@@ -80,6 +83,15 @@ pub(crate) fn run(asked: &Verify, out: &mut impl Write, err: &mut impl Write) ->
     findings.sort_by(|a, b| a.fault().cmp(&b.fault()));
     findings.dedup_by(|b, a| a.fault() == b.fault());
     let all = findings.len();
+    // Every finding as a JSON line, written again each run, so that what a rule catches can be counted.
+    let mut lines = String::new();
+    for finding in &findings {
+        lines += &(finding.print(Form::Json)? + "\n");
+    }
+    let written = std::fs::create_dir_all(root.join("target/xtask"));
+    if let Err(error) = written.and_then(|()| std::fs::write(root.join(FINDINGS), lines)) {
+        writeln!(err, "note: `{FINDINGS}` cannot be written: {error}")?;
+    }
     if asked.form == Form::Text {
         findings.truncate(SHOWN);
     }

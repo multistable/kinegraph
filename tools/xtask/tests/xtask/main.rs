@@ -332,7 +332,7 @@ fn a_tool_that_could_not_judge_is_a_failed_tool() {
 ///
 /// Expected behavior:
 /// - the text is the first 50 files in order, with the fix of the first check, and says that 10 more are left;
-/// - JSON holds all 60.
+/// - JSON holds all 60, and so does `target/xtask/findings.jsonl` after the run in text.
 #[test]
 fn findings_are_sorted_and_a_person_is_shown_the_first() {
     let both = MEMBERS.replacen("found.txt 0 1", "found.txt 1 1", 1);
@@ -342,17 +342,73 @@ fn findings_are_sorted_and_a_person_is_shown_the_first() {
     tree.write("found.txt", &files.join("\n"));
 
     let text = tree.xtask("verify");
+    let counted = tree.read("target/xtask/findings.jsonl");
     let json = tree.xtask("verify --format json");
 
     assert_eq!(
         (text.out.lines().count(), json.out.lines().count()),
         (50, 60)
     );
+    assert_eq!(counted, json.out);
     let first = text.out.lines().next().unwrap();
     assert!(first.starts_with("[layout] 10.txt:1: "), "{first}");
     assert!(first.ends_with(" — fix: Run `layout`."), "{first}");
     assert!(
         text.err
             .contains("note: 10 more; `--format json` prints every one")
+    );
+}
+
+/// `explain` prints a rule of ours from its file, points to a tool's own page for a tool's rule, and refuses one that nothing names.
+///
+/// Scenario: a rule of ours in two languages, a rule of ruff's and one of clippy's, as findings name them, and a word that is no rule.
+///
+/// Expected behavior:
+/// - ours prints each file's opening comment and message, with its help;
+/// - ruff's and clippy's print where the tool explains them;
+/// - the word exits 2, with what to give.
+#[test]
+fn a_rule_is_explained_by_its_own_words() {
+    let tree = Tree::new("explain", "");
+    let rule = "# SPDX-License-Identifier: Apache-2.0\n# Why it holds.\nid: a\nlanguage: rust\nmessage: |-\n  what is wrong\n    help: what to do\nrule: { kind: x }\n";
+    tree.write("tools/xtask/rules/a-rule.rust.yml", rule);
+    tree.write("tools/xtask/rules/a-rule.python.yml", rule);
+    tree.write("tools/xtask/rules/a-rule-more.rust.yml", rule);
+    let said = |rule: &str| {
+        let said = tree.xtask(&format!("explain {rule}"));
+        (said.exit, said.out)
+    };
+
+    let printed = |language: &str| {
+        format!(
+            "tools/xtask/rules/a-rule.{language}.yml:\n  Why it holds.\n  message: |-\n    what is wrong\n      help: what to do\n"
+        )
+    };
+    assert_eq!(
+        said("ast-grep/a-rule"),
+        (Some(0), printed("python") + &printed("rust"))
+    );
+    assert_eq!(
+        said("ruff/T201"),
+        (
+            Some(0),
+            "`uv run --directory python ruff rule T201` explains it\n".to_owned()
+        )
+    );
+    assert_eq!(
+        said("clippy/unwrap_used"),
+        (
+            Some(0),
+            "https://rust-lang.github.io/rust-clippy/stable/index.html#unwrap_used\n".to_owned()
+        )
+    );
+    let refused = tree.xtask("explain no-rule");
+    assert_eq!((refused.exit, refused.out.as_str()), (Some(2), ""));
+    assert!(
+        refused
+            .err
+            .contains("`no-rule` is no rule of `tools/xtask/rules` and of no tool's — fix: "),
+        "{}",
+        refused.err
     );
 }

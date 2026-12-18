@@ -23,6 +23,9 @@ cargo xtask folders <most> <folder>...
 cargo xtask lints <folder>...
     prints each crate among these folders whose manifest does not take the lints of the workspace
     exit 0: none; 1: at least one; 2: git cannot list the files of a folder
+cargo xtask explain <rule>
+    prints what a rule holds and what to do, from its file in `tools/xtask/rules`, or where its tool explains it
+    exit 0: it is printed; 2: no file and no tool names the rule
 cargo xtask map [<pathspec>...]
     prints each crate, Python layer, TypeScript folder and import that `crates/map.toml` refuses; git's pathspecs leave out files of the Python and TypeScript folders
     exit 0: none; 1: at least one; 2: the map, cargo or git cannot be read";
@@ -39,6 +42,8 @@ pub(crate) enum Asked {
     Folders(usize, Vec<String>),
     /// The folders whose crates are held to the workspace's lints.
     Lints(Vec<String>),
+    /// The rule to explain, as a finding names it.
+    Explain(String),
     /// The tree, held to the map, with git's pathspecs that leave files out.
     Map(Vec<String>),
 }
@@ -70,6 +75,10 @@ pub(crate) fn read(words: &[String]) -> Result<Asked, String> {
         Some("verify") => {}
         Some("doctor") => return doctor(words).map(Asked::Doctor),
         Some("lints") => return Ok(Asked::Lints(words.map(str::to_owned).collect())),
+        Some("explain") => {
+            let rule = words.next().ok_or("`explain` takes a rule")?;
+            return Ok(Asked::Explain(rule.to_owned()));
+        }
         Some("map") => return Ok(Asked::Map(words.map(str::to_owned).collect())),
         Some("folders") => {
             let most = words.next().and_then(|most| most.parse().ok());
