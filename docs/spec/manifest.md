@@ -15,6 +15,7 @@ A kind has one *manifest* for each of its versions. A manifest is a JSON object 
 | `description` | what a node of the kind does, for whoever chooses it | required |
 | `config` | the schema of a node's configuration: what `with` takes (§2) | required |
 | `ports` | the kind's ports, by name (§3) | required |
+| `node_ports` | the ports that each node of the kind states for itself (§3) | a process alone |
 | `messages` | the messages that a process takes, by name (§3) | a process alone |
 | `state` | the schema of what a process keeps between its turns (§3) | a process, required |
 | `retry`, `timeout_seconds` | what a node of the kind takes where it leaves them out (document §2) | |
@@ -87,6 +88,36 @@ The keyword covers its position and every position inside it. A position inside 
 
 That field is an object in `config` and takes no expression. On each node it holds a schema, which the check reads, and refuses where it is not one. The schema states the type of the position, and the engine validates what the port emits against it (types §2.2). Where the node leaves the field out, the position is `unknown`.
 
+**Ports that the node states.** A process's manifest may leave further ports to each node, with the field `node_ports`. It is an object with two fields, both required: `stated_by`, the name of a field of `config`, and `schema`, the schema of what each such port emits.
+
+```json
+{
+  "node_ports": {
+    "stated_by": "outcomes",
+    "schema": {"type": "object", "properties": {"data": {"x-stated-by": "data_schema"}}, "required": ["data"]}
+  }
+}
+```
+
+That field of `config` is a list of objects and takes no expression. On each node, each item of the list states one port. The item's `name` is the port's name, written as a node's id is. Its `cap` is the most emissions that one firing makes on the port, and is 500 where the item leaves it out (foundations §2.6). Such a port does not close. Inside `node_ports`, `x-stated-by` names a field of the item and not of `config`, so each item states the position for its own port:
+
+```json
+{
+  "id": "sort",
+  "kind": "shop.sort_return@1",
+  "with": {
+    "outcomes": [
+      {"name": "restock"},
+      {"name": "repair", "cap": 1, "data_schema": {"type": "object", "properties": {"fault": {"type": "string"}}, "required": ["fault"]}}
+    ]
+  }
+}
+```
+
+This node has its kind's own ports and two more. `restock` emits up to 500 times, and its `data` is `unknown`. `repair` emits once, and its `data` is an object with a `fault`.
+
+On one node no two ports share a name, with the case of letters ignored. The check refuses a node whose item takes the name of another item, of a port that the manifest states, or of `error` or `failed`, and an item whose `cap` is below 1. A node that leaves the list out, or writes it empty, has its kind's own ports alone. Inside a region, a node may state only ports whose `cap` is 1, as the foundations say of every node there (§2.1).
+
 **A process says two things more.** `messages` gives a name and a schema to each message of its own that it takes. `state` is the schema of what the engine keeps for it between its turns. The engine validates each as it enters (types §2.5):
 
 ```json
@@ -118,7 +149,7 @@ That field is an object in `config` and takes no expression. On each node it hol
 
 ## 4. Examples
 
-A manifest holds at least one *example*: an object with a configuration under `with`, the name of a port under `port`, and what that port gave under `output`. The configuration is one whose reads are resolved, so it holds no expression.
+A manifest holds at least one *example*: an object with a configuration under `with`, the name of a port under `port`, and what that port gave under `output`. The port is one of the kind's own, or one that the example's own `with` states (§3). The configuration is one whose reads are resolved, so it holds no expression.
 
 The check validates each example against the manifest that holds it: `with` against `config`, and `output` against the schema of the port. An example is how a reader learns what the kind gives before running it, and a rehearsal, which does none of the kind's work, answers for the kind from one.
 
@@ -143,6 +174,7 @@ A version is a promise, and the types page says when its types keep it: what the
 - its messages: none is taken away. A new one is growth in what the kind takes;
 - what each position of `config` takes: each `x-takes` stays as it is. A wider one would read text that a document already holds in another way, as where `{{` becomes a slot;
 - each `x-stated-by`;
+- its `node_ports`: it is neither added nor taken away, and `stated_by` stays as it is. Its `schema` is the type of a port, and is kept as one (types §2.7);
 - what the schemas of what it takes say beyond a type, in `config`, in each message and in `state`: a refinement, and any other keyword that can refuse a value (types §2.1). None is added and none is changed, though one may be taken away. Fit does not see these (types §2.3), and a narrower one would refuse a value that a document already writes or that a process already saved.
 
 A change to any of these owes a new version. The description, the examples, and what `retry` and `timeout_seconds` are where a node leaves them out may change under one version. No document that was right becomes wrong by them, though a node that left one out follows the new number.
@@ -155,10 +187,11 @@ The check refuses a manifest in which:
 2. `kind` or `version` is not written as a document writes one, or a kind that is not kinegraph's own has no namespace;
 3. `config` is not the schema of an exact object;
 4. `x-takes` holds another value, or says `template` at a position that text does not fit;
-5. `x-stated-by` names a field that `config` does not declare, that is not an object there, or that takes an expression;
-6. an effect states a port other than `main`, or gives it `closes` or `cap`; a process states no port that closes, or gives a `cap` to one that does; or a port is named `error` or `failed`;
-7. an effect holds `messages` or `state`, or a process holds no `state`;
-8. there is no example, or an example names a port that the kind does not have, or does not pass the schema that it is held to.
+5. `x-stated-by` names a field that is not declared where it is looked for, in `config`, or among an item's fields inside `node_ports`; or the field is not an object there, or takes an expression;
+6. an effect holds `node_ports`; or `stated_by` names a field that `config` does not declare, that is not there a list of objects which each require a `name`, or that takes an expression;
+7. an effect states a port other than `main`, or gives it `closes` or `cap`; a process states no port that closes, or gives a `cap` to one that does; or a port is named `error` or `failed`;
+8. an effect holds `messages` or `state`, or a process holds no `state`;
+9. there is no example, or an example names a port that neither the kind nor the example's own `with` states, or does not pass the schema that it is held to.
 
 It refuses a lock file that holds two manifests of one kind and version. A document that names a kind which the lock file does not hold is refused as the document page says (document §2).
 
@@ -193,6 +226,8 @@ Never said, with what is said instead:
 **Why an effect states `main` alone.** Every effect fails in one way, with an error of one type. A port that each manifest wrote out again could differ from one kind to the next, and every reader of an error would have to ask which kind it came from.
 
 **Why a port says whether it closes.** Whether an emission ends a firing is a fact about the port, and the same for every node of the kind. Stated once in the manifest, it is there for an author to read before any run, and the kind's code has no second way to say it.
+
+**Why a kind may leave ports to its nodes.** Some work ends in outcomes that only a node's author can name: a kind that sorts what it is given, or one in which a person or a model chooses among answers. A manifest that listed the names would be a kind for each list. Stated on the node, each outcome is a port that an edge leaves, with a cap and a type that the check reads before any run. An effect has no need of them: it settles once, and a switch after it chooses among what it gave.
 
 **Why an example is required.** A schema says what a value may be, and an example shows one. An author who has never run the kind reads the example first, and a rehearsal needs an answer to give for the kind's work. The check holds the example to the schemas, so it cannot go stale.
 
