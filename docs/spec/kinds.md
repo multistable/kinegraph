@@ -50,7 +50,7 @@ No two cases name one port, though `default_port` may name a case's port. Every 
 |---|---|---|---|
 | `when` | a guard | a guard | required |
 
-An `if_else` has two ports, `true` and `false`, and makes one of them active by its guard. The active port emits an object with two keys: `active_ports`, as a switch's, and `result`, the guard's answer. A port of an `if_else` may be left with no edge.
+An `if_else` has two ports, `true` and `false`, and makes one of them active by its guard. The node's own `when`, where it has one, is read first, as on any node (foundations §2.2); `with.when` then chooses the port. The active port emits an object with two keys: `active_ports`, as a switch's, and `result`, the guard's answer. A port of an `if_else` may be left with no edge.
 
 ## 3. A map and its collect
 
@@ -70,7 +70,7 @@ A map takes the first `max_items` items of its list and leaves the rest out. Wit
 
 | Field | What it holds | Takes | |
 |---|---|---|---|
-| `tolerated_failures` | how many failed items the collect tolerates: `{"count": n}`, a number of items, or `{"fraction": f}`, a part of the items taken, from 0 to 1. Left out, it tolerates every failure | a literal | |
+| `tolerated_failures` | how many failed items the collect tolerates, as an object with one of two keys: `{"count": n}`, a number of items, or `{"fraction": f}`, a part of the items taken, from 0 to 1. Left out, it tolerates every failure | a literal | |
 | `straggler_timeout_seconds` | how long the collect waits for the items' work, from when the map emitted. It is at least 1, and where left out the collect waits for all of it | a literal | |
 
 A collect has one port, `main`, which emits an object:
@@ -78,13 +78,15 @@ A collect has one port, `main`, which emits an object:
 | Key | What it holds |
 |---|---|
 | `results` | for each item whose work succeeded, in the order of the list: what the node before the collect emitted for it |
-| `failures` | for each item whose work failed: its `index`, and its `error` |
+| `failures` | for each item whose work failed: its `index`, and an `error` that says why |
 | `count`, `failure_count`, `cancelled_count` | how many items succeeded, failed, and were cancelled |
 | `statuses` | for each item, in the order of the list: `completed`, `failed` or `cancelled` |
 
-The node before the collect is the one that its in-edge leaves. Where a collect has several in-edges, it reads for each item the first of them, in the order of the document's edges, whose node fired for that item.
+The node before the collect is the one that its in-edge leaves. Where a collect has several in-edges, it reads for each item the first of them, in the order of the document's edges, whose node fired for that item. `results` is a list of what that node emits. Where the in-edges leave nodes that emit different types, its items are `unknown`.
 
-A collect fires when the work of every item has settled, or when its `straggler_timeout_seconds` have passed. Then each item still at work is cancelled, and counts as neither a success nor a failure. Under `{"count": n}` the collect fails once more than n items have failed, and under `{"fraction": f}` once more than f of the items taken have, the product rounded down. It fails as soon as that is so, without waiting for the rest, and the items still at work are cancelled.
+An item's work *succeeded* where that node's firing succeeded and did not close on `failed`. It *failed* where the firing failed, is `upstream_failed` or closed on `failed`, and where no node before the collect fired for the item at all. It was *cancelled* where it had not settled when the collect fired.
+
+A collect fires when the work of every item has settled, or when its `straggler_timeout_seconds` have passed. Then each item still at work is cancelled. A cancelled item counts as neither a success nor a failure. Under `{"count": n}` the collect fails once more than n items have failed, and under `{"fraction": f}` once more than f of the items taken have, the product rounded down. It fails as soon as that is so, without waiting for the rest, and the items still at work are cancelled.
 
 What a collect emits is at most 1,048,576 bytes as JSON, and a collect that gathered more fails. Where its map failed or was skipped, the collect is skipped.
 
@@ -114,7 +116,7 @@ The check refuses a literal that is out of range. A value that is worked out in 
 
 An emit hands its payload to the run's caller: the call node that started the run emits it, on its port of that name. So a workflow's emits are part of its interface (types §2.7).
 
-`main` emits an object with `name`, `payload` and `delivered`. `delivered` is false where the run has no caller, where no edge leaves that port of the call node, where that port is at its cap, and where the handing over failed. The emit has succeeded all the same: a workflow runs alike whether it was called or started.
+`main` emits an object with `name`, `payload` and `delivered`. `delivered` is false where the run has no caller, where the call node has no port of that name, where that port is at its cap, and where the handing over failed. The emit has succeeded all the same: a workflow runs alike whether it was called or started.
 
 Where `data_schema` is stated, the engine validates the payload against it, and a payload that does not pass fails the firing (types §2.5). No two emits of a document share a name, with the case of letters ignored, and none is named `completed` or `failed`, which are a call's own ports.
 
@@ -124,7 +126,7 @@ Where `data_schema` is stated, the engine validates the payload against it, and 
 |---|---|---|---|
 | `name` | the receive's name, written as a node's id is | a literal | required |
 | `data_schema` | the schema of a message's payload | a literal | |
-| `cap` | the most messages that the receive admits. It is 500 where left out, and 1 for a receive that takes one message | a literal | |
+| `cap` | the most messages that the receive admits. It is 500 where left out. A receive that takes one message states 1 | a literal | |
 
 A receive has one port, `main`. Each message that it admits is a token there, with the message's payload as it came and a tag of its own (foundations §2.5). A receive has no in-edge and no firing, so it takes no `join`, `when` or `on_error` (document §7).
 
@@ -137,17 +139,17 @@ No two receives of a document share a name, with the case of letters ignored.
 | `workflow` | the name of the workflow to run, in the caller's own space | a literal | required |
 | `arguments` | what the called run is started with | an expression | |
 
-A call states no ports. It has two that close, and one for each emission of the workflow that it calls:
+A call states no ports. It has two that close, and one for each emit of its callee that an edge or a message edge of the caller's document leaves:
 
 | Port | What it emits |
 |---|---|
 | `completed` | the called run's output, where that run ended as `completed` |
 | `failed` | an error, where the call could not start a run or the run ended in another way |
-| one for each emit of the called workflow, under the emit's name | that emit's payload, up to the emit's `cap` |
+| one for an emit of the callee, under the emit's name | that emit's payload, up to the emit's `cap` |
 
-A call chooses its callee when it fires: the live revision of the workflow of that name. The called run starts from the callee's `on_call` trigger, with `arguments` as its event. A document alone does not know its callee, so a deployment checks the two together: that `arguments` fits the callee's input, and that each port which an edge or a message edge of the caller names is one that the callee gives (types §2.7).
+A call chooses its callee when it fires: the live revision of the workflow of that name. The called run starts from the callee's `on_call` trigger, and `arguments` is its input (§7). A document alone does not know its callee, so a deployment checks the two together: that `arguments` fits the callee's input, and that each port of the call is an emit of the callee (types §2.7). A deployment checks the workflows of a space together, so a change to a callee is checked against each of its callers too. Inside a region, a deployment refuses a call with a port for an emit whose `cap` is above 1 (foundations §2.1).
 
-A call closes on `failed` where no workflow of that name is live, where the callee has no `on_call` trigger, where `arguments` does not pass the callee's input schema, where the call would nest deeper than 5 (foundations §2.6), and where the called run ended as `failed` or `cancelled`. The error's `type` says which.
+A call closes on `failed` where no workflow of that name is live, where the callee has no `on_call` trigger, where `arguments` does not pass the callee's input schema, where the call would nest deeper than 5 (foundations §2.6), and where the called run ended in any way other than `completed`. The error's `type` says which. An `arguments` that cannot be worked out is none of these: it fails the firing, as a configuration that cannot be resolved does on any node (types §2.5).
 
 When the caller's run ends, the called run is asked to stop.
 
@@ -157,7 +159,7 @@ When the caller's run ends, the called run is asked to stop.
 
 | Field | What it holds | Takes | |
 |---|---|---|---|
-| `title` | what is asked, in a line | a template | required |
+| `title` | what is asked, in a line of at least one character | a template | required |
 | `context` | what a person needs to know to answer | a template | |
 | `window_seconds` | how long the approval waits for an answer, from 60 to 2,592,000. It is 259,200, three days, where left out | a literal | |
 
@@ -168,14 +170,14 @@ An approval has three ports, and each closes:
 | `approved`, `rejected` | an object with `resolved_by`, who answered; `comment`, their words or null; and `resolved_at`, an instant |
 | `timed_out` | an object with `expired_at`, an instant |
 
-The first answer counts. Where none comes within the window, the approval closes on `timed_out`. Where the run ends first, the approval is withdrawn, and no answer to it is taken.
+An approval asks no work of anything outside the engine, so nothing of it can fail, and it has no `failed` port. The first answer counts. Where none comes within the window, the approval closes on `timed_out`. Where the run ends first, the approval is withdrawn, and no answer to it is taken.
 
 ## 7. Triggers
 
-Every trigger takes `event_schema` and `input_mapping`, and emits its event on `main` (document §5). These two take nothing more.
+A trigger emits its event on `main` (document §5).
 
-- **`on_start`** takes a start of the workflow by its name. Its event is what the start gives, and an empty object where the start gives nothing.
-- **`on_call`** takes a call from another workflow. Its event is the call's `arguments`. A document has at most one.
+- **`on_start`** takes a start of the workflow by its name. Its event is what the start gives, and an empty object where the start gives nothing. It takes `event_schema` and `input_mapping`, and nothing more.
+- **`on_call`** takes a call from another workflow. Its event is the call's `arguments`, and they are the run's input as they stand: `input_schema` is their schema, and an `on_call` takes neither `event_schema` nor `input_mapping`. A document has at most one.
 
 ## 8. What the check refuses
 
@@ -183,11 +185,11 @@ Beside what the document page refuses of every node (document §7), the check re
 
 1. a field under `with` that the kind does not take, or a value that does not pass the kind's schema for it;
 2. a switch with no case, with two cases that name one port, or with a port that no edge leaves;
-3. a `max_items`, a `max_concurrent`, a `straggler_timeout_seconds` or a `cap` below 1, and a `tolerated_failures` that is neither a count of 0 or more nor a fraction from 0 to 1;
+3. a `max_items`, a `max_concurrent`, a `straggler_timeout_seconds` or a `cap` below 1, and a `tolerated_failures` that is not one of a count of 0 or more and a fraction from 0 to 1;
 4. a wait that states both of its fields or neither, or a literal one that is out of range;
 5. two emits, or two receives, that share a name, and an emit named `completed` or `failed`;
-6. an `approval` whose `window_seconds` is out of range;
-7. a second `on_call` trigger.
+6. an `approval` whose `window_seconds` is out of range, or whose `title` is a literal with no character;
+7. a second `on_call` trigger, or an `on_call` that states `event_schema` or `input_mapping`.
 
 The foundations add what the check refuses of a map and of a collect in the graph (§2.1).
 
