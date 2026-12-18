@@ -12,6 +12,13 @@ that changed what is built. Every development build carries the version of
 `Cargo.toml`, so its commit names it, never its version. It is no release: nothing
 reaches crates.io, PyPI or npm.
 
+Beside the program's archives, wheels and image, a build holds the two clients: the
+Python package `kinegraph` (a wheel and its source) and the TypeScript package
+`kinegraph`. Each platform's program has a bill of materials, `<archive>.cdx.json`;
+the clients have none, since the TypeScript client holds no dependency and the
+Python client's one dependency is a range that its installer chooses, not a file
+that the build holds.
+
 ## Install one by its digest
 
 ```sh

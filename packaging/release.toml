@@ -11,6 +11,17 @@
 # The project on PyPI that the program's wheels go to.
 pypi-project = "kinegraph-cli"
 
+# The Python client, `python/kinegraph`, on PyPI: one wheel for every platform
+# and its source distribution, at the program's version as PyPI spells it.
+pypi-client-project = "kinegraph"
+
+# The TypeScript client, `typescript/kinegraph`, on npm, at the program's version.
+npm-client = "kinegraph"
+
+# The image of the action that uploads to PyPI, by the tag that the action names
+# and the digest that tag must give, checked in every dry run.
+pypi-action = { image = "ghcr.io/pypa/gh-action-pypi-publish:7245906fb61fa33a13554f9d5fb856fe61758086", digest = "sha256:411241df99067c98b6d08fd8e26d14e86740a22460599c2af571e6dc26e27ffc" }
+
 # The Python that CI makes the wheel's environment with, exactly, which the
 # pinned `uv` installs.
 python = "3.14.10"
