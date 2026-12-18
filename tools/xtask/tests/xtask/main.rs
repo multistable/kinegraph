@@ -17,6 +17,8 @@ mod reports;
 mod tree;
 #[cfg(test)]
 mod verdict;
+#[cfg(test)]
+mod workflow;
 
 #[cfg(test)]
 use crate::tree::Tree;
