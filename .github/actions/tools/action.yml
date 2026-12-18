@@ -3,17 +3,27 @@
 # `tools/xtask/tools.toml` pins, as `cargo xtask doctor --install` gives them to a
 # person: in the checkout's own folder, each by its SHA-256, and found before the
 # runner's. Both come from the cache where nothing that they are made from has changed.
+# It only reads the cache. The job `members` of `.github/workflows/ci.yml` writes it, on
+# `main` alone, so no pull request leaves anything there for a later run.
 #
 # It is for the checks alone. Nothing that is published is built in a job that uses it,
 # since what comes from a cache is not checked again.
 name: tools
 description: Builds the repository's own tool, and installs the tools that its checks run.
 
+outputs:
+  hit:
+    description: The word `true` where both came from the cache.
+    value: ${{ steps.kept.outputs.cache-hit }}
+  key:
+    description: The key that the cache holds them under.
+    value: ${{ steps.kept.outputs.cache-primary-key }}
+
 runs:
   using: composite
   steps:
     - id: kept
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           target/debug/xtask

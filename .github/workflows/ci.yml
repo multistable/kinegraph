@@ -26,8 +26,10 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
+# No tool colours what it prints: the codes hide the words that a search asks for.
 env:
   CARGO_TERM_COLOR: never
+  NO_COLOR: 1
 
 jobs:
   members:
@@ -55,7 +57,16 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print(f"names={json.dumps(names)}", file=output)
       - name: Take the repository's own tool, and the tools that it pins
+        id: tools
         uses: $/.github/actions/tools
+      - name: Keep them for later runs
+        if: ${{ github.ref == 'refs/heads/main' && steps.tools.outputs.hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            target/debug/xtask
+            target/tools
+          key: ${{ steps.tools.outputs.key }}
       - name: Take the hash of the tool, for the job that judges the run
         id: hash
         run: echo "sha256=$(sha256sum target/debug/xtask | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
@@ -108,8 +119,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Take the repository's own tool, and the tools that it pins
+        id: tools
         uses: $/.github/actions/tools
       - name: Build the web page
+        id: page
         run: |
           pnpm --dir ui install --frozen-lockfile
           pnpm --dir ui --recursive run build
@@ -120,6 +133,15 @@ jobs:
           path: ui/bundle/files
           if-no-files-found: error
           retention-days: 1
+      - name: Say what to read
+        if: failure()
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: |
+          .github/what-to-read.sh <<'READ'
+          tools: Its log names what did not build, or the pin that did not install. Where the network failed it, run again.
+          page: Run `pnpm --dir ui --recursive run build`, which says the same on a laptop.
+          READ
 
   # It does not wait for the members' checks, so that the run is no longer than the
   # longer of the two. The `crates` job has no bundle, as whoever builds the Rust
@@ -139,10 +161,12 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the toolchain that rust-toolchain.toml names, and the target
+        id: toolchain
         run: |
           rustup toolchain install
           rustup target add "$TARGET"
       - name: See a release build with no bundle fail, with the command that builds one
+        id: unbundled
         run: |
           if cargo build --locked --release --package kinegraph --target "$TARGET" 2> "$RUNNER_TEMP/refusal"; then
             echo "::error::a release build with no bundle passed"
@@ -156,20 +180,26 @@ jobs:
           name: bundle
           path: ui/bundle/files
       - name: Test what is embedded, which the job of `crates` sees with no bundle
+        id: embedded
         run: cargo test --locked --package kinegraph-ui-files
       - name: Build the program
+        id: build
         run: cargo build --locked --release --package kinegraph --target "$TARGET"
       - name: Take the repository's own tool, and the tools that it pins
+        id: tools
         uses: $/.github/actions/tools
       - name: Install hatchling and what it needs, each by its hash in the lock
+        id: hatchling
         run: |
           uv venv --no-config --python "$(python3 -I packaging/package.py runtime python)" "$RUNNER_TEMP/wheel-env"
           uv pip install --no-config --python "$RUNNER_TEMP/wheel-env" --require-hashes --only-binary :all: -r packaging/wheel/build.txt
       - name: Pack the archive and the wheel, each with the one program
+        id: pack
         run: |
           "$RUNNER_TEMP/wheel-env/bin/python" -I packaging/package.py platform --target "$TARGET" --binary "$PROGRAM" --out "$RUNNER_TEMP/out"
           sha256sum "$PROGRAM" "$RUNNER_TEMP"/out/*
       - name: Install the wheel by uv and by pip, on the oldest Python and on the newest, and compare what it says with what the program says
+        id: wheel
         run: |
           wheel=$(ls "$RUNNER_TEMP"/out/*.whl)
           python3 -I packaging/package.py check-wheel "$wheel"
@@ -196,9 +226,26 @@ jobs:
           if-no-files-found: error
           retention-days: 1
       - name: Load the page from the program, in the runner's Chrome
+        id: browser
         run: |
           pnpm --dir ui install --frozen-lockfile
           KINEGRAPH="$PROGRAM" pnpm --dir ui --recursive run test:program
+      - name: Say what to read
+        if: failure()
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: |
+          .github/what-to-read.sh <<'READ'
+          toolchain: Nothing in the change is judged yet. Where the network failed it, run again.
+          unbundled: A release build with no web page has to fail, and to name the command that builds one. `crates/utils/ui-files/build.rs` says so.
+          embedded: The failed test is in its log, and run on a laptop once the page is built, by `cargo test --package kinegraph-ui-files`.
+          build: The compiler's error is in its log.
+          tools: Its log names what did not build, or the pin that did not install. Where the network failed it, run again.
+          hatchling: Its log names the package. A hash that differs is in `packaging/wheel/build.txt`. Where the network failed it, run again.
+          pack: Its last lines say what `packaging/package.py` refused.
+          wheel: Its last lines name the Python, and either the installer's error or the first byte that differs.
+          browser: The failed test is in its log, and stands in `ui/app/browser/`.
+          READ
 
   # What the program says of itself, from each place that a person meets it: the
   # program, the command that the wheel installs, the pod that the chart starts, and
@@ -227,18 +274,36 @@ jobs:
         with:
           name: platform-x86_64-unknown-linux-musl
           path: platform
-      - id: pins
-        name: Read the pins of buildx and BuildKit
+      - name: Read the pins of buildx and BuildKit
+        id: pins
         run: |
           echo "buildx=$(python3 -I packaging/package.py image-pin buildx)" >> "$GITHUB_OUTPUT"
           echo "buildkit=$(python3 -I packaging/package.py image-pin buildkit)" >> "$GITHUB_OUTPUT"
+      - name: Pull the images that run here, each tried three times
+        id: images
+        env:
+          BUILDKIT: ${{ steps.pins.outputs.buildkit }}
+        run: |
+          for image in "$NODE" "$REGISTRY" "$BUILDKIT"; do
+            .github/thrice.sh docker pull --quiet "$image"
+          done
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           version: v${{ steps.pins.outputs.buildx }}
-          driver: docker-container
-          driver-opts: image=${{ steps.pins.outputs.buildkit }}
+          driver: docker
           cache-binary: false
+      # `create` takes the BuildKit that was pulled where the registry gives none, as the
+      # action above would not. BuildKit keeps its images apart from Docker's.
+      - name: Pull the base of our own image, tried three times
+        id: base
+        env:
+          BUILDKIT: ${{ steps.pins.outputs.buildkit }}
+        run: |
+          docker buildx create --use --driver docker-container --driver-opt "image=$BUILDKIT"
+          echo "FROM $(python3 -I packaging/package.py image-pin base)" > "$RUNNER_TEMP/base"
+          .github/thrice.sh docker buildx build --platform linux/amd64 --output type=oci,dest=/dev/null --file "$RUNNER_TEMP/base" charts
       - name: Build the image twice, refused unless both builds are the same bytes, each holding the archive's program
+        id: image
         env:
           SOURCE: ${{ github.server_url }}/${{ github.repository }}
           REVISION: ${{ github.sha }}
@@ -261,6 +326,7 @@ jobs:
           diff -r image-1 image-2
           sha256sum image-1/*
       - name: Start a cluster, and a registry that its node reaches by the runner's name for it
+        id: start
         run: |
           echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
           export KUBECONFIG="$RUNNER_TEMP/kubeconfig"
@@ -271,6 +337,7 @@ jobs:
           docker exec kinegraph-control-plane mkdir -p "$hosts"
           echo '[host."http://registry:5000"]' | docker exec --interactive kinegraph-control-plane cp /dev/stdin "$hosts/hosts.toml"
       - name: Push the image, byte for byte, and refuse unless the registry holds its index
+        id: push
         run: |
           index="image-1/$(python3 -I packaging/package.py image-name index)"
           archive="image-1/$(python3 -I packaging/package.py image-name archive)"
@@ -278,8 +345,10 @@ jobs:
           skopeo inspect --raw --tls-verify=false "docker://$IMAGE:built" | python3 -I packaging/package.py image-pushed --index "$index"
           echo "DIGEST=sha256:$(sha256sum "$index" | cut -d' ' -f1)" >> "$GITHUB_ENV"
       - name: Take the repository's own tool, and the tools that it pins
+        id: tools
         uses: $/.github/actions/tools
       - name: Install the chart, where Kubernetes refuses a pod that is not restricted
+        id: chart
         run: |
           kubectl create namespace kinegraph
           kubectl label namespace kinegraph pod-security.kubernetes.io/enforce=restricted
@@ -287,6 +356,7 @@ jobs:
       # Of this, the `restricted` profile asks the user, the seccomp profile and the
       # capabilities alone. `pod.jq` prints each thing that is not as it says.
       - name: Hold the running pod to what the chart's page says of it
+        id: pod
         run: |
           kubectl get pods --namespace kinegraph --output json > "$RUNNER_TEMP/pods"
           jq '.items[] | {spec, status}' "$RUNNER_TEMP/pods"
@@ -298,6 +368,7 @@ jobs:
       # The wheel's command is asked by its full path, so that no other is. The pod is
       # asked at its Service's own address, which the runner reaches through the node.
       - name: Ask the program, the installed wheel and the pod what the program is
+        id: answers
         run: |
           mkdir answers
           tar -xzf platform/*.tar.gz --strip-components 1 --directory answers --wildcards '*/kinegraph'
@@ -317,11 +388,30 @@ jobs:
           cmp answers/program answers/wheel
           cmp answers/program answers/pod
       - name: Load the page from the pod, in the runner's Chrome, and compare what it shows with what the program says
+        id: browser
         run: |
           # With no address the test would start a server of its own, and see no pod.
           echo "The page is loaded from ${KINEGRAPH_URL:?no step gave the address of the pod}"
           pnpm --dir ui install --frozen-lockfile
           pnpm --dir ui --recursive run test:program
+      - name: Say what to read
+        if: failure()
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: |
+          .github/what-to-read.sh <<'READ'
+          pins: Its last lines say what `packaging/package.py` did not find in `packaging/release.toml`.
+          images: A registry answered none of three tries. Nothing in the change is judged yet. Run again.
+          base: A registry answered none of three tries. Nothing in the change is judged yet. Run again.
+          image: Its last lines say what differs between the two builds, or what `packaging/package.py` refused.
+          start: Nothing in the change is judged yet. Run again; where it fails again, the runner's kind may have changed.
+          push: Its last lines say how the registry's index differs from the one that was built.
+          tools: Its log names what did not build, or the pin that did not install. Where the network failed it, run again.
+          chart: The step `Say what the cluster saw` has the pod's events and its log.
+          pod: Each annotation is one thing that the pod has otherwise. `charts/kinegraph/ci/pod.jq` holds them.
+          answers: Its last lines name the two answers that differ, or the request that failed.
+          browser: The failed test is in its log, and stands in `ui/app/browser/`.
+          READ
       - name: Say what the cluster saw
         if: failure()
         run: |
@@ -340,8 +430,35 @@ jobs:
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    permissions: {}
+    permissions:
+      actions: read # to ask how long each job took
     steps:
+      # It judges nothing, so it fails no run. A second attempt holds jobs of the first,
+      # so its times say nothing of a whole run.
+      - name: Say how long each job took
+        if: github.run_attempt == 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # The slowest green run of 18 December 2026, 201 s, and a fifth.
+          BUDGET: 240
+        run: |
+          set +e
+          if ! timeout 30 gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" > jobs.json; then
+            echo "::notice title=job times::GitHub did not say how long the jobs took."
+            exit 0
+          fi
+          jq --raw-output '
+            [.jobs[] | select(.completed_at and .conclusion != "skipped")
+              | .from = (.started_at | fromdateiso8601) | .to = (.completed_at | fromdateiso8601)]
+            | sort_by(.from)
+            | "| Job | Ended | Seconds | The step that failed |", "|---|---|---|---|",
+              (.[] | "| \(.name) | \(.conclusion) | \(.to - .from) | \([.steps[] | select(.conclusion == "failure").name] | join(", ")) |"),
+              "", "The whole: \((map(.to) | max) - (map(.from) | min)) s"' jobs.json > times
+          cat times >> "$GITHUB_STEP_SUMMARY"
+          whole=$(sed -n 's/^The whole: \(.*\) s$/\1/p' times)
+          if [ "$whole" -gt "$BUDGET" ]; then
+            echo "::warning title=job times::The run took $whole s, and its budget is $BUDGET s. Its summary has each job's time."
+          fi
       - name: See that there is a tool to judge with
         env:
           MEMBERS: ${{ needs.members.result }}
