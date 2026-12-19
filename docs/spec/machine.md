@@ -218,7 +218,7 @@ Never said, with what is said instead:
 
 | Not said | Said |
 |---|---|
-| signal, activity, child workflow | an occurrence, a job, a called run or the work of a mounted process: the words of one runner are that runner's |
+| signal, activity, child workflow | an occurrence, a job, a called run or the work of a mounted process: the words of one runner are that runner's, and the [Temporal runner](temporal.md) page says its own |
 | queue, of work | what is ready, which the machine works out from the state |
 | idempotency key | key |
 

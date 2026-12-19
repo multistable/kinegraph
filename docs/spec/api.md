@@ -171,7 +171,7 @@ With no `after`, the answer is the whole record. With `after`, it is the update:
 
 **`delete`.** The record is removed as the record page says (§5). Of a live run it is `run_live`.
 
-**The worker's three calls** are the worker page's (§3), and `protocol` is the version that it states. `kinds` holds each kind and its version as a node writes them, such as `shop.refund@1`, and `namespaces` each namespace that the worker takes by (providers §4). A worker is *seen* while the server holds a `take` of its name open, and for 90 seconds after its last call. Of each that is seen, `workers` says the `name`, the `build`, the `kinds` and the `namespaces` of its last `take`, and `seen_at`, the instant of its last call. Under a runner that hands out jobs through queues of its own (worker §5), no worker makes these calls, and what the list then holds is that runner's to say.
+**The worker's three calls** are the worker page's (§3), and `protocol` is the version that it states. `kinds` holds each kind and its version as a node writes them, such as `shop.refund@1`, and `namespaces` each namespace that the worker takes by (providers §4). A worker is *seen* while the server holds a `take` of its name open, and for 90 seconds after its last call. Of each that is seen, `workers` says the `name`, the `build`, the `kinds` and the `namespaces` of its last `take`, and `seen_at`, the instant of its last call. Under a runner that hands out jobs through queues of its own (worker §5), no worker makes these calls, and what the list then holds is that runner's to say ([Temporal runner](temporal.md) §9).
 
 ### 7.2 releases
 
