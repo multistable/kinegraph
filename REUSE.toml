@@ -69,3 +69,53 @@ path = [
 ]
 SPDX-FileCopyrightText = "The kinegraph Authors"
 SPDX-License-Identifier = "Apache-2.0"
+
+# The design system's files that are kept byte for byte, or carry no comment: its table of
+# design tokens, its pairs of contrast, the design tokens that the generator writes alone, and
+# each canvas as it was signed off.
+[[annotations]]
+path = [
+    "ui/design-system/canvas/kit/tokens.css",
+    "ui/design-system/canvas/kit/tokens.json",
+    "ui/design-system/canvases/**/*.dc.html",
+    "ui/design-system/canvases/**/canvas.json",
+    "ui/design-system/fonts/SOURCE-COMMIT.txt",
+    "ui/design-system/foundations/contrast.json",
+    "ui/design-system/foundations/tokens.json",
+]
+SPDX-FileCopyrightText = "The kinegraph Authors"
+SPDX-License-Identifier = "Apache-2.0"
+
+# The open fonts, each file as published, under its own licence and its authors' copyright.
+[[annotations]]
+path = ["ui/design-system/fonts/OFL-SairaCondensed.txt", "ui/design-system/fonts/SairaCondensed-*.ttf"]
+precedence = "override"
+SPDX-FileCopyrightText = "Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name \"Saira\"."
+SPDX-License-Identifier = "OFL-1.1"
+
+[[annotations]]
+path = ["ui/design-system/fonts/OFL-B612.txt", "ui/design-system/fonts/B612-*.ttf"]
+precedence = "override"
+SPDX-FileCopyrightText = "Copyright 2012 The B612 Project Authors (https://github.com/polarsys/b612)"
+SPDX-License-Identifier = "OFL-1.1"
+
+[[annotations]]
+path = ["ui/design-system/fonts/OFL-AzeretMono.txt", "ui/design-system/fonts/AzeretMono-*.ttf"]
+precedence = "override"
+SPDX-FileCopyrightText = "Copyright 2021 The Azeret Project Authors (https://github.com/displaay/azeret)"
+SPDX-License-Identifier = "OFL-1.1"
+
+# The kit's sheet, which a board links, holds the three open fonts inline with their licences.
+[[annotations]]
+path = [
+    "ui/design-system/canvas/kit/kinegraph.css",
+    "ui/design-system/canvases/**/ds/kinegraph/kinegraph.css",
+]
+precedence = "override"
+SPDX-FileCopyrightText = [
+    "The kinegraph Authors",
+    "Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name \"Saira\".",
+    "Copyright 2012 The B612 Project Authors (https://github.com/polarsys/b612)",
+    "Copyright 2021 The Azeret Project Authors (https://github.com/displaay/azeret)",
+]
+SPDX-License-Identifier = "Apache-2.0 AND OFL-1.1"

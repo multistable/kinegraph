@@ -1,0 +1,34 @@
+# Sign-off record: the system canvas
+
+Signed off by the maintainer on 2026-12-19: "I approved, the design system looks great".
+
+The sign-off covers the canvas as drawn: `canvas.json`, its eighteen boards (`S00-Overview` to `S13-Words` draw the system, and `S14-RunLight` to `S17-ListDark` are specimens), and the kit's sheet that they link, `ds/kinegraph/kinegraph.css`. Every file is kept here byte for byte as signed off.
+
+## The 11 departures
+
+Eleven design rules move something that the chosen direction drew, each from what it drew to what the canvas draws. They are signed off with the canvas:
+
+- **DS-COLOUR-001:** Send a message, Start a run and the selected tab were amber → ink.
+- **DS-COLOUR-002:** the unused role ok (`#1d6a33` / `#7fd18f`) is dropped.
+- **DS-COLOUR-004:** line `#8e8b81` / `#55585e` → frame `#7d7a71` (3.37 : 1) / `#72767d` (3.37 : 1 on surface).
+- **DS-GRAPH-002:** the caption JOB → the kind as written, such as `shop.check_stock@2`.
+- **DS-GRAPH-004:** no unsettled edge was drawn, and a failed edge was a line ending in a cross → a cross at the middle, the edge kept.
+- **DS-KIT-004:** the plate was ink → a colour of its own, dark in both themes; "waits on you" → "waits for a person", the specification's words for a held step.
+- **DS-MOTION-001:** the running lamp blinked at 1 Hz → steady.
+- **DS-STATE-002:** the state "waiting" → the phase running, with an open approval or a held step.
+- **DS-TYPE-001:** the node's kind line, 10 px → 11 px.
+- **DS-TYPE-003:** the readout said RUNNING, and the run's id stood in the display face → mono, as written.
+- **DS-WORDS-001:** the node's caption said JOB → the node's kind.
+
+## Sheet 13's four words
+
+The screen's own words, which sheet 13 (`S13-Words`) put for a decision, are signed off with the canvas:
+
+- "waits for a person": a readout's and a list's caption.
+- "keeping up", "paused", "out of reach": the control that keeps up with a record.
+- "Read again", "Read now", "Read more": a list's and a page's acts.
+- "Reading": a place being read.
+
+## Older than the repository's layout
+
+The Overview board (`S00-Overview`) says that the design rules go into `rules/<area>.md`. The board is older than the repository's layout, and is kept as signed off: the leaves stand in `foundations/`, `components/`, `patterns/` and `words/`, as [`README.md`](../../README.md) maps them.
