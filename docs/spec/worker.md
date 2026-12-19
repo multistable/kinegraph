@@ -15,7 +15,7 @@ A worker asks for jobs of the kinds that it carries, each by its name and versio
 | `key` | the job's key (machine §4), a text that is the same for every attempt at the job. Work that must happen once is made safe to repeat by it |
 | `attempt` | the attempt's number, from 1. With `key` it names this attempt in the calls that follow |
 | `kind`, `version` | which code is asked for |
-| `run`, `node`, `tag` | the run and the firing that the work is for, which a worker writes in its logs |
+| `run`, `node`, `tag` | the run and the firing that the work is for, which a worker writes in its logs, the tag as its SHA-256 ([security](security.md) §4) |
 | `space` | the run's space, and for a job of upkeep the space whose subscriptions it keeps. A worker that asks in one space has said it; one behind a queue that serves several reads it here ([Temporal runner](temporal.md) §5) |
 | `namespace` | on a job of upkeep alone, the provider's namespace, in place of `kind`, `version`, `run`, `node` and `tag` ([providers](providers.md) §5) |
 | `given` | what the work is given (below) |
