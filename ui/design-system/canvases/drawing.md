@@ -39,3 +39,9 @@ A class that the board's own `<style>` defines, past the frame, is an addition t
 A board's names, ids, times and figures are invented: never a person's, a company's or a real run's.
 **Why:** a board is public, and is read as a picture of the product.
 **Held by:** a reader.
+
+### DS-BOARD-006 Every part it names is the kit's
+
+Every class `k-` that a board names is a part that `kinegraph.css` defines. A part that the kit does not hold is drawn as an addition, with a class of the board's own.
+**Why:** a part that the kit does not define draws as nothing, and the board looks whole when it is not.
+**Held by:** the test "a part that the kit does not define is refused" in `ui/tools/tests/boards.test.ts`; the one class that the signed-off boards name and the kit does not define stands in the canvas's sign-off record.

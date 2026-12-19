@@ -2,9 +2,10 @@
 // The board lint: whether a board of a canvas is drawn on the system, as the leaf
 // `ui/design-system/canvases/drawing.md` says.
 //
-// A board is a canvas's `<name>.dc.html`. It links the canvas's stylesheet and the canvas's script alone;
-// every colour, face and design token that it reads is the stylesheet's; every size of type is on the type
-// scale; and a class that its own `<style>` defines, past the frame that every board shares, is an
+// A board is a canvas's `<name>.dc.html`. It links the canvas's stylesheet and the canvas's script
+// alone; every colour, face and design token that it reads is the stylesheet's, and every part `k-`
+// that it names is the kit's; every size of type is on the type scale; and a class that its own
+// `<style>` defines, past the frame that every board shares, is an
 // addition to the system, which a post-it names. A canvas writes a board in one form, and this reads
 // that form as text.
 import type { Table } from "./table.ts";
@@ -16,9 +17,13 @@ export interface Fault {
   readonly says: string;
 }
 
-/** What a board is drawn with: the design tokens that the stylesheet declares, and the type scale. */
+/**
+ * What a board is drawn with: the design tokens that the stylesheet declares, the parts that the kit
+ * defines, and the type scale.
+ */
 export interface System {
   readonly declared: ReadonlySet<string>;
+  readonly classes: ReadonlySet<string>;
   readonly sizes: ReadonlySet<string>;
 }
 
@@ -34,6 +39,13 @@ export const FRAME = new Set(
   ].flat(),
 );
 
+/**
+ * The one class `k-` that the signed-off boards name and the kit defines nowhere: pending is drawn
+ * as the bare node. `ui/design-system/canvases/system/sign-off.md` lists it among the kit's
+ * departures, and no other class is let through.
+ */
+const UNDEFINED_SIGNED_OFF = new Set(["k-node--pending"]);
+
 /** The heading of a post-it that names an addition to the system. */
 export const ADDITION = "Addition to the system";
 
@@ -45,6 +57,7 @@ export const MENDS: Readonly<Record<string, string>> = {
   "board-size": "take a size of the type scale, in `ui/design-system/foundations/tokens.json`",
   "board-token": "read a design token that `kinegraph.css` declares, or declare it on the board",
   "board-addition": `name the class in a post-it headed "${ADDITION}"`,
+  "board-part": "name a part that `kinegraph.css` defines, or draw it as an addition",
 };
 
 const STYLE = /<style>([\s\S]*?)<\/style>/gu;
@@ -78,6 +91,7 @@ export function system(sheet: string, table: Table): System {
   const declared = [...sheet.matchAll(/(?<![\w-])--([\w-]+)\s*:/gu)];
   return {
     declared: new Set(declared.map(([, name = ""]) => name)),
+    classes: new Set([...sheet.matchAll(/\.(k-[\w-]+)/gu)].map(([, name = ""]) => name)),
     sizes: new Set(table.styles.map(({ fontSize }) => fontSize)),
   };
 }
@@ -155,6 +169,20 @@ function ownClasses(source: string): Map<string, number> {
   return found;
 }
 
+/** Returns each class `k-` that a board names and the kit does not define, with where it is first named. */
+function unknownParts(source: string, drawn: System): Map<string, number> {
+  const found = new Map<string, number>();
+  for (const named of source.matchAll(/\sclass="([^"]*)"/gu)) {
+    for (const name of (named[1] ?? "").split(/\s+/u)) {
+      const unknown = !drawn.classes.has(name) && !UNDEFINED_SIGNED_OFF.has(name);
+      if (name.startsWith("k-") && unknown && !found.has(name)) {
+        found.set(name, named.index);
+      }
+    }
+  }
+  return found;
+}
+
 /** Returns each fault of a board, in the order of its lines. */
 export function boardFaults(source: string, drawn: System): Fault[] {
   const line = (at: number): number => source.slice(0, at).split("\n").length;
@@ -190,6 +218,9 @@ export function boardFaults(source: string, drawn: System): Fault[] {
     if (!FRAME.has(name) && !named.some((text) => text.includes(name))) {
       say("board-addition", at, `the class \`${name}\` is an addition, and no post-it names it`);
     }
+  }
+  for (const [name, at] of unknownParts(source, drawn)) {
+    say("board-part", at, `the class \`${name}\` is no part of the kit`);
   }
   return faults.toSorted((one, other) => one.line - other.line);
 }

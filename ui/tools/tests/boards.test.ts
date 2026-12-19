@@ -9,7 +9,11 @@ import { boards, drawnWith } from "../src/files.ts";
 const ROOT = new URL("../../../", import.meta.url);
 
 /** The system as the repository holds it: the canvas's stylesheet, and the type scale. */
-const SYSTEM = drawnWith(ROOT) ?? { declared: new Set<string>(), sizes: new Set<string>() };
+const SYSTEM = drawnWith(ROOT) ?? {
+  declared: new Set<string>(),
+  classes: new Set<string>(),
+  sizes: new Set<string>(),
+};
 
 /** Returns a board as a canvas writes one: its links, its own styles on line 7, then its body. */
 function board(
@@ -152,4 +156,24 @@ test("an addition that no post-it names is refused", () => {
   );
 
   expect(where(boardFaults(source, SYSTEM))).toEqual(["board-addition:9"]);
+});
+
+/**
+ * A class `k-` that the kit does not define is refused, once, where the board first names it.
+ *
+ * Scenario: a board names the kit's `k-chip` and the signed-off `k-node--pending`, and twice
+ * `k-chip--glow`, which the kit does not define.
+ *
+ * Expected behavior:
+ * - `k-chip--glow` alone is refused, at the line that first names it.
+ */
+test("a part that the kit does not define is refused", () => {
+  const source = board(
+    "",
+    '<span class="k-chip">ok</span>\n<span class="k-chip k-chip--glow">new</span>\n<span class="k-node--pending k-chip--glow"></span>',
+  );
+
+  expect(boardFaults(source, SYSTEM).map(({ rule, line, says }) => [rule, line, says])).toEqual([
+    ["board-part", 11, "the class `k-chip--glow` is no part of the kit"],
+  ]);
 });
