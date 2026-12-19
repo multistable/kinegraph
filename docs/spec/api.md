@@ -84,7 +84,7 @@ A problem holds no sentence that is written for the one refusal. What differs fr
 | `keys_unavailable` | 503 | `transient` | the server cannot read the identity provider's keys | |
 | `foreign_origin` | 403 | `refused` | the origin rule refuses it (§3) | |
 | `unknown_route` | 404 | `not_found` | its method and its address name no route | |
-| `not_found` | 404 | `not_found` | its principal has no role in the space, or what it names is not in the space | |
+| `not_found` | 404 | `not_found` | its principal has no role in the space, or what it names is not in the space; or, at the door, no live trigger of the space has the slug (starts §4.3) | |
 | `forbidden` | 403 | `refused` | its principal's role does not hold the permission that the call needs | `permission` and `role` |
 | `unsupported_media_type` | 415 | `invalid_input` | it names a media type that is not JSON | |
 | `too_large` | 413 | `invalid_input` | its body is longer than the call takes (§1) | `limit_bytes` |
@@ -199,7 +199,7 @@ With no `after`, the answer is the whole record. With `after`, it is the update:
 
 **A refusal** is written with `stage` and `reasons`, by the names that the deployments page gives both (§8). Each reason holds `reason`, its name; `workflows`, the names of those that it is about; `kind`, where it is about a manifest, as a node writes the kind and its version; and `finding`, where the check made it, as the check reports one (types §3). A deployment that is refused is `deployment_refused`, and the problem's `details` are this object. A plan of it is answered with status 200 and the same object as `refusal`: the plan was made, and says what the deployment would be told.
 
-**`deployments_after`** is for a reader that keeps a list of its own (deployments §7). It reads on from the number of the last item that it was answered with, and an answer with no item says that it has them all.
+**`deployments_after`** is for a reader that keeps a list of its own (deployments §7). It reads on from the number of the last item that it was answered with, and an answer with no item says that it has them all. The call is no list of §5's: it takes `limit` as a list does, with the same bounds, and it takes no `after` and answers no `next`. Since the numbers have no gap, a reader that reads on so misses no deployment.
 
 ### 7.3 intake
 
@@ -245,7 +245,7 @@ A client that got no answer, or `unavailable`, cannot tell whether its request w
 | any call with the permission `read` or `plan` | changes nothing |
 | `start` with a `key` | makes no second run, and answers `duplicate` with the first's (starts §3) |
 | `start` with no `key` | **makes another run.** A client that may have to ask again gives a key |
-| `message` | is answered `duplicate`, since its `id` was taken (foundations §2.5) |
+| `message` | is given the first verdict that applies, as every message is (foundations §2.5): `duplicate` where the first was taken and the run is live. Where the run has ended since, it is `run_ended`, and the record says what became of the first |
 | `stop`, `label` | changes nothing more |
 | `answer` | is `not_open`, since the first counted. The record says who answered |
 | `delete` | is `not_found`, since the record is gone |
