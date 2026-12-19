@@ -338,7 +338,7 @@
               "description": "The path that the predicate tests."
             },
             "value": {
-              "$ref": "#/$defs/Bound",
+              "$ref": "#/$defs/Comparand",
               "description": "A number or a text."
             }
           },
@@ -362,7 +362,7 @@
               "description": "The path that the predicate tests."
             },
             "value": {
-              "$ref": "#/$defs/Bound",
+              "$ref": "#/$defs/Comparand",
               "description": "A number or a text."
             }
           },
@@ -386,7 +386,7 @@
               "description": "The path that the predicate tests."
             },
             "value": {
-              "$ref": "#/$defs/Bound",
+              "$ref": "#/$defs/Comparand",
               "description": "A number or a text."
             }
           },
@@ -410,7 +410,7 @@
               "description": "The path that the predicate tests."
             },
             "value": {
-              "$ref": "#/$defs/Bound",
+              "$ref": "#/$defs/Comparand",
               "description": "A number or a text."
             }
           },
@@ -707,7 +707,7 @@
       ],
       "description": "A predicate: three operators join other predicates, and the rest test one subject, which is a path (document §4)."
     },
-    "Bound": {
+    "Comparand": {
       "anyOf": [
         {
           "type": "number",

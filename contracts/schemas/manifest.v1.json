@@ -98,8 +98,11 @@
         },
         "ports": {
           "type": "object",
-          "additionalProperties": {
-            "$ref": "#/$defs/ProcessPort"
+          "additionalProperties": false,
+          "patternProperties": {
+            "^[A-Za-z0-9_-]+$": {
+              "$ref": "#/$defs/ProcessPort"
+            }
           },
           "description": "The ports that the process emits on, by name, but for those that it leaves to its nodes (manifest §3)."
         },

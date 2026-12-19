@@ -61,7 +61,7 @@ fn schema<T: JsonSchema>() -> String {
 
 /// Removes from one schema what no published format means.
 ///
-/// A field that may be left out is never `null`: a file leaves it out instead, as every page says of a field that is not required. And `format` goes, since the engine never asserts it (types §2.1), and a reader in another language would take it for a promise.
+/// The `null` that schemars adds to a field that may be left out goes: the pages give such a field no `null`, and the check refuses a value of a form that its page does not give (document §7 and manifest §7, item 1). A field that takes any JSON value, such as a message edge's `payload` or a document's `output`, keeps `null` as one of its values. And `format` goes, since the engine never asserts it (types §2.1), and a reader in another language would take it for a promise.
 fn tighten(schema: &mut Schema) {
     let Some(object) = schema.as_object_mut() else {
         return;

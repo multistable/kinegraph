@@ -17,6 +17,3 @@ schemars = { version = "1.2.3", default-features = false, features = ["derive", 
 serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
 serde_json.workspace = true
 
-[dev-dependencies]
-# The tests validate the pages' examples against the committed schemas.
-jsonschema = { version = "0.64.1", default-features = false }

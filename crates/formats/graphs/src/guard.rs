@@ -124,13 +124,13 @@ pub struct Order {
     /// The path that the predicate tests.
     pub subject: String,
     /// A number or a text.
-    pub value: Bound,
+    pub value: Comparand,
 }
 
 /// The value that a comparison orders the subject against.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(untagged)]
-pub enum Bound {
+pub enum Comparand {
     /// A number.
     Number(Number),
     /// A text.

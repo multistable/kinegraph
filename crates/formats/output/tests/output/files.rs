@@ -78,3 +78,44 @@ fn every_committed_schema_is_what_its_type_says() {
         );
     }
 }
+
+/// Returns the paths, as JSON Pointers, at which a schema holds the keyword `format`.
+fn formats(schema: &serde_json::Value, at: &str) -> Vec<String> {
+    match schema {
+        serde_json::Value::Object(object) => object
+            .iter()
+            .flat_map(|(key, value)| {
+                let here = format!("{at}/{key}");
+                let mut found = formats(value, &here);
+                if key == "format" && value.is_string() {
+                    found.push(here);
+                }
+                found
+            })
+            .collect(),
+        serde_json::Value::Array(items) => items
+            .iter()
+            .enumerate()
+            .flat_map(|(index, item)| formats(item, &format!("{at}/{index}")))
+            .collect(),
+        serde_json::Value::Null
+        | serde_json::Value::Bool(_)
+        | serde_json::Value::Number(_)
+        | serde_json::Value::String(_) => Vec::new(),
+    }
+}
+
+/// No generated schema asserts a `format`, which the engine never asserts.
+///
+/// Scenario: every schema that the crate generates is searched for the keyword `format`.
+///
+/// Expected behavior:
+/// - no schema holds it, at any depth.
+#[test]
+fn no_schema_asserts_a_format() {
+    for file in generated() {
+        let schema: serde_json::Value = serde_json::from_str(&file.text).unwrap();
+
+        assert_eq!(formats(&schema, ""), Vec::<String>::new(), "{}", file.path);
+    }
+}

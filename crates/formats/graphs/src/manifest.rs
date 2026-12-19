@@ -85,7 +85,7 @@ pub struct Process {
     /// The schema of a node's configuration: what `with` takes (manifest §2).
     pub config: Map<String, Value>,
     /// The ports that the process emits on, by name, but for those that it leaves to its nodes (manifest §3).
-    pub ports: BTreeMap<String, ProcessPort>,
+    pub ports: BTreeMap<Name, ProcessPort>,
     /// The ports that each node of the kind states for itself (manifest §3).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub node_ports: Option<NodePorts>,

@@ -12,8 +12,8 @@ mod names;
 pub use document::{Document, Edge, Exhausted, Join, MessageEdge, Node, OnError, Retry};
 pub use format::One;
 pub use guard::{
-    Affix, Bound, Containment, Equality, Guard, GuardExpression, Joined, Lang, Match, Membership,
-    Negated, Order, Predicate, Test,
+    Affix, Comparand, Containment, Equality, Guard, GuardExpression, Joined, Lang, Match,
+    Membership, Negated, Order, Predicate, Test,
 };
 pub use manifest::{
     ConnectionField, Effect, EffectPort, EffectPorts, Example, LockFile, Manifest, NodePorts,

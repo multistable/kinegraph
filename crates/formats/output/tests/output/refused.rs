@@ -81,7 +81,7 @@ fn passed(
 ///
 /// Expected behavior:
 /// - the document without a fault passes;
-/// - each of the planted documents is refused.
+/// - each of the planted documents is refused, among them names that a single hyphen does not join and an input schema that is no object.
 #[test]
 fn a_document_with_a_fault_at_its_top_is_refused() {
     let cases = [
@@ -98,12 +98,36 @@ fn a_document_with_a_fault_at_its_top_is_refused() {
             "name",
             json!("Refunds"),
         ),
+        (
+            "a name with two hyphens together",
+            "",
+            "name",
+            json!("refunds--late"),
+        ),
+        (
+            "a name that opens with a hyphen",
+            "",
+            "name",
+            json!("-refunds"),
+        ),
+        (
+            "an input schema that is no object",
+            "",
+            "input_schema",
+            json!(true),
+        ),
         ("no node", "", "nodes", json!([])),
         (
             "an edge that enters no node",
             "",
             "edges",
             json!([{"from": "start"}]),
+        ),
+        (
+            "an edge whose port is named as no node's id is",
+            "",
+            "edges",
+            json!([{"from": "start", "port": "x.y", "to": "refund"}]),
         ),
         (
             "a message edge with no receive",
@@ -113,25 +137,20 @@ fn a_document_with_a_fault_at_its_top_is_refused() {
         ),
     ];
 
-    assert_eq!(
-        File::Document.complaints(&document()).unwrap(),
-        Vec::<String>::new()
-    );
-    assert_eq!(
-        passed(File::Document, &document(), &cases).unwrap(),
-        Vec::<String>::new()
-    );
+    assert_eq!(File::Document.complaints(&document()), Ok(Vec::new()));
+    assert_eq!(passed(File::Document, &document(), &cases), Ok(Vec::new()));
 }
 
-/// A document's schema refuses each field of a node, and of its `retry`, that the document page does not allow.
+/// A document's schema refuses each field of a node that the document page does not allow.
 ///
-/// Scenario: a document that passes is planted with one fault at a time on a node and in a node's `retry`.
+/// Scenario: a document that passes is planted with one fault at a time on a node.
 ///
 /// Expected behavior:
-/// - each of the planted documents is refused, among them one that writes `null` for a field that may be left out.
+/// - each of the planted documents is refused, among them two that write `null` for a field that may be left out, one through each form in which a schema allows `null`.
 #[test]
 fn a_node_with_a_fault_is_refused() {
     let label = "a".repeat(121);
+    let connection = "a".repeat(129);
     let cases = [
         (
             "a field that a node does not take",
@@ -140,9 +159,15 @@ fn a_node_with_a_fault_is_refused() {
             json!("x"),
         ),
         (
-            "null for a field that may be left out",
+            "null for a text that may be left out",
             "/nodes/0",
             "label",
+            Value::Null,
+        ),
+        (
+            "null for a join that may be left out",
+            "/nodes/1",
+            "join",
             Value::Null,
         ),
         (
@@ -151,6 +176,7 @@ fn a_node_with_a_fault_is_refused() {
             "label",
             json!(label),
         ),
+        ("an id with a space", "/nodes/0", "id", json!("a b")),
         (
             "a kind with no version",
             "/nodes/1",
@@ -175,7 +201,34 @@ fn a_node_with_a_fault_is_refused() {
             "timeout_seconds",
             json!(0),
         ),
+        ("an empty connection", "/nodes/1", "connection", json!("")),
+        (
+            "a connection of 129 characters",
+            "/nodes/1",
+            "connection",
+            json!(connection),
+        ),
+    ];
+
+    assert_eq!(passed(File::Document, &document(), &cases), Ok(Vec::new()));
+}
+
+/// A document's schema refuses each bound of a node's `retry` that the document page gives.
+///
+/// Scenario: a node's `retry`, which passes, is planted with one value at a time beyond its bound.
+///
+/// Expected behavior:
+/// - each of the planted documents is refused, at both ends of the hold's window.
+#[test]
+fn a_retry_beyond_its_bounds_is_refused() {
+    let cases = [
         ("no attempt", "/nodes/1/retry", "attempts", json!(0)),
+        (
+            "a first wait below 0",
+            "/nodes/1/retry",
+            "first_seconds",
+            json!(-1),
+        ),
         ("a factor below 1", "/nodes/1/retry", "factor", json!(0.5)),
         (
             "a hold shorter than a minute",
@@ -183,12 +236,15 @@ fn a_node_with_a_fault_is_refused() {
             "hold_seconds",
             json!(59),
         ),
+        (
+            "a hold longer than 30 days",
+            "/nodes/1/retry",
+            "hold_seconds",
+            json!(2_592_001),
+        ),
     ];
 
-    assert_eq!(
-        passed(File::Document, &document(), &cases).unwrap(),
-        Vec::<String>::new()
-    );
+    assert_eq!(passed(File::Document, &document(), &cases), Ok(Vec::new()));
 }
 
 /// A document's schema refuses each guard that the document page does not allow.
@@ -196,9 +252,10 @@ fn a_node_with_a_fault_is_refused() {
 /// Scenario: a node's guard, which passes, is planted with one fault at a time, or replaced by a predicate with one.
 ///
 /// Expected behavior:
-/// - each of the planted documents is refused.
+/// - each of the planted documents is refused, among them an expression and a pattern one character past their bound.
 #[test]
 fn a_guard_with_a_fault_is_refused() {
+    let long = "a".repeat(8193);
     let cases = [
         (
             "an expression and a predicate at once",
@@ -213,6 +270,12 @@ fn a_guard_with_a_fault_is_refused() {
             json!("python"),
         ),
         (
+            "an expression of 8,193 characters",
+            "/nodes/1/when",
+            "$expr",
+            json!(long),
+        ),
+        (
             "an `and` of one condition",
             "/nodes/1",
             "when",
@@ -224,12 +287,21 @@ fn a_guard_with_a_fault_is_refused() {
             "when",
             json!({"op": "between", "subject": "input.a"}),
         ),
+        (
+            "a comparison against a boolean",
+            "/nodes/1",
+            "when",
+            json!({"op": "greater_than", "subject": "input.a", "value": true}),
+        ),
+        (
+            "a pattern of 8,193 characters",
+            "/nodes/1",
+            "when",
+            json!({"op": "matches", "subject": "input.a", "value": long}),
+        ),
     ];
 
-    assert_eq!(
-        passed(File::Document, &document(), &cases).unwrap(),
-        Vec::<String>::new()
-    );
+    assert_eq!(passed(File::Document, &document(), &cases), Ok(Vec::new()));
 }
 
 /// Asserts that `base` passes the manifest's schema, and that no case of it does.
@@ -244,7 +316,7 @@ fn assert_manifest_refuses(base: &Value, cases: &[(&str, &str, &str, Value)]) {
 ///
 /// Expected behavior:
 /// - the manifest without a fault passes;
-/// - each of the planted manifests is refused, among them one that keeps a state and one whose port closes.
+/// - each of the planted manifests is refused, among them one that keeps a state, one whose port closes, and one whose config schema is no object.
 #[test]
 fn an_effect_with_a_fault_is_refused() {
     let version = "1".repeat(65);
@@ -287,6 +359,12 @@ fn an_effect_with_a_fault_is_refused() {
             "closes",
             json!(true),
         ),
+        (
+            "a config schema that is no object",
+            "",
+            "config",
+            json!(true),
+        ),
     ];
 
     assert_manifest_refuses(&effect(), &cases);
@@ -314,6 +392,12 @@ fn a_process_with_a_fault_is_refused() {
             "/ports/picked",
             "kind",
             json!("x"),
+        ),
+        (
+            "a port named as no node's id is",
+            "/ports",
+            "picked up!",
+            json!({"closes": true, "schema": {}}),
         ),
     ];
 
