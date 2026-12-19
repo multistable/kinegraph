@@ -4,16 +4,17 @@
 // write.
 //
 // The law: `read` refuses a table that its schema, `schema.ts`, refuses, and the schema admits only
-// what the artifact keeps and the stylesheet can write; the checks between fields, here, refuse the
-// rest, and run only on a table that the schema took, so that a field is refused once. The test "a
-// field that the schema refuses is said once, at its path" holds the first half, and the test "a
-// table whose fields disagree is refused, once for each disagreement" the second, both in
-// `ui/tools/tests/table.test.ts`. Between fields: a colour is hex
-// or an alias, `{name}`, of another, in three layers, raw (one hex value), meaning (a raw colour
-// for each theme) and component (a meaning, or a raw colour where no meaning fits), and an alias
-// names a lower layer; every name is one design token's or one style's; a style's face is one of
-// `families`; and the families and their design tokens are as many as the artifact takes.
-import { said, TABLE, type DesignToken, type Font, type Taken } from "./schema.ts";
+// what the artifact keeps and the stylesheet can write, each text built from a closed grammar of
+// CSS; the checks between fields, here, refuse the rest, and run only on a table that the schema
+// took, so that a field is refused once. The test "a field that the schema refuses is said once, at
+// its path", in `ui/tools/tests/schema.test.ts`, holds the first half, with a field planted past
+// each judgment of the schema; the test "a table whose fields disagree is refused, once for each
+// disagreement", in `ui/tools/tests/table.test.ts`, holds the second. Between fields: a colour is
+// hex or an alias, `{name}`, of another, in three layers, raw (one hex value), meaning (a raw
+// colour for each theme) and component (a meaning, or a raw colour where no meaning fits), and an
+// alias names a lower layer; every name is one design token's or one style's; a style's face is
+// one of `families`; and the families and their design tokens are as many as the artifact takes.
+import { ALIAS, HEX, said, TABLE, type DesignToken, type Font, type Taken } from "./schema.ts";
 
 export type { DesignToken, Font } from "./schema.ts";
 
@@ -63,10 +64,7 @@ export type Read =
   | { readonly kind: "taken"; readonly table: Table }
   | { readonly kind: "refused"; readonly faults: readonly string[] };
 
-const HEX = /^#[0-9a-f]{6}$/u;
-const ALIAS = /^\{([A-Za-z0-9][A-Za-z0-9_-]{0,63})\}$/u;
-/** What is no family, and the families that the artifact names. */
-const ABOUT = new Set(["name", "version", "meta"]);
+/** The families that the artifact names. */
 const NAMED = new Set(["color", "type", "spacing", "radius", "shadow"]);
 const MOST_FAMILIES = 12;
 const MOST_DESIGN_TOKENS = 60;
@@ -150,20 +148,39 @@ function colourFaults(colours: readonly DesignToken[], faults: string[]): void {
   }
 }
 
-/** Returns the design tokens of a family that the schema took, by its name. */
-function designTokensOf(taken: Taken, name: string): readonly DesignToken[] {
-  if (name === "color") {
-    return taken.color.tokens;
-  }
-  if (name === "shadow") {
-    return taken.shadow?.tokens ?? [];
-  }
-  return taken[name]?.tokens ?? [];
+/**
+ * Returns the design tokens of each family that the schema took, by the family's name: the colours,
+ * the shadows, then the plain families in the table's order. A name is looked up in the map alone,
+ * so that no name reaches what an object inherits.
+ */
+function designTokensOf(taken: Taken): Map<string, readonly DesignToken[]> {
+  const {
+    name: _name,
+    version: _version,
+    meta: _meta,
+    color,
+    type: _type,
+    shadow,
+    ...plain
+  } = taken;
+  const shadows: [string, readonly DesignToken[]][] =
+    shadow === undefined ? [] : [["shadow", shadow.tokens]];
+  return new Map([
+    ["color", color.tokens],
+    ...shadows,
+    ...Object.entries(plain).map(([name, held]): [string, readonly DesignToken[]] => [
+      name,
+      held.tokens,
+    ]),
+  ]);
 }
 
 /** Adds a fault for each family past the artifact's counts, and each name given twice. */
-function familyFaults(taken: Taken, families: readonly string[], faults: string[]): void {
-  const others = families.filter((name) => !NAMED.has(name));
+function familyFaults(
+  families: ReadonlyMap<string, readonly DesignToken[]>,
+  faults: string[],
+): void {
+  const others = [...families.keys()].filter((name) => !NAMED.has(name));
   if (others.length > MOST_FAMILIES) {
     faults.push(
       `${others.length} families besides the artifact's own, which takes ${MOST_FAMILIES}`,
@@ -175,8 +192,7 @@ function familyFaults(taken: Taken, families: readonly string[], faults: string[
     );
   }
   const names = new Set<string>();
-  for (const name of families) {
-    const designTokens = designTokensOf(taken, name);
+  for (const [name, designTokens] of families) {
     if (!NAMED.has(name) && designTokens.length > MOST_DESIGN_TOKENS) {
       const most = MOST_DESIGN_TOKENS;
       faults.push(
@@ -233,17 +249,17 @@ export function read(source: string): Read {
   }
   const taken = checked.data;
   const faults: string[] = [];
-  const families = Object.keys(taken).filter((name) => !ABOUT.has(name) && name !== "type");
-  familyFaults(taken, families, faults);
+  const families = designTokensOf(taken);
+  familyFaults(families, faults);
   const colours = taken.color.tokens;
   colourFaults(colours, faults);
   const styles = typeStyles(taken, faults);
-  const plain = families
-    .filter((name) => name !== "color" && name !== "shadow")
-    .map((name) => ({ name, designTokens: designTokensOf(taken, name) }));
+  const plain = [...families]
+    .filter(([name]) => name !== "color" && name !== "shadow")
+    .map(([name, designTokens]) => ({ name, designTokens }));
   const table = {
     colours,
-    shadows: designTokensOf(taken, "shadow"),
+    shadows: families.get("shadow") ?? [],
     plain,
     fonts: taken.type.fonts,
     faces: Object.entries(taken.type.families),

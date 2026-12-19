@@ -12,7 +12,7 @@ Holds the three open faces, the scale, and how ids, values and instants are writ
 
 Engraved captions and a node's kind line are 11 px; every other text is 12 px or more. A size comes from the type scale of `tokens.json`.
 **Why:** dense pages stay readable.
-**Held by:** the test "a field that the schema refuses is said once, at its path" in `ui/tools/tests/table.test.ts`, that no type style of `tokens.json` is below 11 px; a reader, until the lint `type-floor`, over the font sizes of the kit and the screens.
+**Held by:** the test "a field that the schema refuses is said once, at its path" in `ui/tools/tests/schema.test.ts`, that no type style of `tokens.json` is below 11 px; a reader, until the lint `type-floor`, over the font sizes of the kit and the screens.
 
 ### DS-TYPE-002 Three open faces, served by the program
 

@@ -1,42 +1,111 @@
 // SPDX-License-Identifier: Apache-2.0
 // The schema of the table of design tokens, `ui/design-system/foundations/tokens.json`, in the
-// Design System artifact's own shape: every object closed, every field typed, and every text that
-// the canvas's stylesheet writes held to what CSS carries at its place, with no `;`, brace, quote,
-// backslash or line break. A field that the schema refuses is said at its path, with what was
-// expected there.
+// Design System artifact's own shape: every object closed, every key and field typed, and every
+// text that the canvas's stylesheet writes built from a closed grammar of what CSS carries at its
+// place. Nothing outside the grammar is admitted, so no text holds a `;`, a brace, a backslash, a
+// line break, a bracket left open, or a quote but around a family in a font stack, and none calls
+// a function that the grammar does not name. A field that the schema refuses is said at its path,
+// with what was expected there.
 //
-// What the schema cannot hold, since it is between fields, `table.ts` holds: what an alias names,
-// the order of the colours' layers, a name given twice, a style's face, and the counts.
+// Each pattern is written here once. What the schema cannot hold, since it is between fields,
+// `table.ts` holds: what an alias names, the order of the colours' layers, a name given twice, a
+// style's face, and the counts.
 import { z } from "zod";
 
-/** The name of a design token or a face, which a custom property takes, or a style's, a class's. */
-const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u;
-/** A colour's value: hex, or an alias of another colour, `{name}`. */
-const COLOUR = /^(?:#[0-9a-f]{6}|\{[A-Za-z0-9][A-Za-z0-9_-]{0,63}\})$/u;
-/** One plain CSS value: no `var()` or `url()`, and none of what ends a declaration or a block. */
-const PLAIN = /^(?!.*\b(?:var|url)\()[A-Za-z0-9 #%(),./+_-]{1,200}$/u;
+import { record } from "./json.ts";
+
+/** Returns a pattern that a whole text matches, by any one of the sources given. */
+function whole(...sources: readonly string[]): RegExp {
+  return new RegExp(`^(?:${sources.join("|")})$`, "u");
+}
+
+/** What follows a name's first character: up to 63 letters, digits, `-` and `_`. */
+const NAME_REST = "[A-Za-z0-9_-]{0,63}";
+/** A name of a design token or a face, which a custom property takes, or of a style, a class's. */
+const NAME_SOURCE = `[A-Za-z0-9]${NAME_REST}`;
+/** A hex colour, in lower case. */
+const HEX_SOURCE = "#[0-9a-f]{6}";
+/** An alias of a colour, `{name}`, which holds the name it aliases. */
+const ALIAS_SOURCE = String.raw`\{(${NAME_SOURCE})\}`;
+/** A number at or above 0, with a fraction or none. */
+const UNSIGNED = String.raw`(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)`;
+/** A number, with a sign where it is below 0. */
+const NUMBER = `-?${UNSIGNED}`;
+/** A length of a shadow: in px, or 0 as CSS writes it bare. */
+const LENGTH = `(?:${NUMBER}px|0)`;
+/** A keyword, such as `linear`: lower-case words, joined by `-`. */
+const KEYWORD = "[a-z]+(?:-[a-z]+)*";
+/** An easing curve: `cubic-bezier` of four numbers. */
+const CURVE = String.raw`cubic-bezier\(${NUMBER}(?:, ${NUMBER}){3}\)`;
 /** A font's family, which the stylesheet writes inside quotes. */
-const FAMILY = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,63}$/u;
-/** A name in a font stack: in quotes, or bare words. */
-const STACKED = String.raw`(?:'[A-Za-z0-9][A-Za-z0-9 _-]*'|[A-Za-z][A-Za-z0-9-]*(?: [A-Za-z][A-Za-z0-9-]*)*)`;
-/** A font stack: its names one after another, each after a comma. */
-const STACK = new RegExp(`^${STACKED}(?:, ${STACKED})*$`, "u");
+const FAMILY_SOURCE = "[A-Za-z0-9][A-Za-z0-9 _-]{0,63}";
+/** A name in a font stack: a family in quotes, or bare words. */
+const STACKED = `(?:'${FAMILY_SOURCE}'|[A-Za-z][A-Za-z0-9-]*(?: [A-Za-z][A-Za-z0-9-]*)*)`;
+/** A font's weight, from 1 to 1000. */
+const ONE_WEIGHT = "(?:1000|[1-9][0-9]{0,2})";
+
+/** A name of a design token, a face or a style. */
+const NAME = whole(NAME_SOURCE);
+/** A colour's hex value. */
+export const HEX = whole(HEX_SOURCE);
+/** A colour's alias of another, whose first group is the name it aliases. */
+export const ALIAS = whole(ALIAS_SOURCE);
+/** A colour's value: hex, or an alias of another colour. */
+const COLOUR = whole(HEX_SOURCE, ALIAS_SOURCE);
+/** The name of a family of design tokens, or of a field of `meta`. */
+const KEY = whole(`[a-z]${NAME_REST}`);
+/**
+ * One plain CSS value, of up to 200 characters: a number, bare or in px or ms, a keyword, or an
+ * easing curve.
+ */
+const PLAIN = new RegExp(
+  String.raw`^(?=.{1,200}$)(?:${NUMBER}(?:px|ms)?|${KEYWORD}|${CURVE})$`,
+  "u",
+);
+/** A shadow: two to four lengths, then a hex colour. */
+const SHADOW = whole(`${LENGTH}(?: ${LENGTH}){1,3} ${HEX_SOURCE}`);
+/** A font's family. */
+const FAMILY = whole(FAMILY_SOURCE);
+/** A font stack: its names one after another, each after a comma and a space. */
+const STACK = whole(`${STACKED}(?:, ${STACKED})*`);
 /** A font's file, beside the stylesheet, which writes it as TrueType. */
 const FILE = /^fonts\/[A-Za-z0-9][A-Za-z0-9_.-]*\.ttf$/u;
-/** A font's weight from 1 to 1000, or a variable font's range of two. */
-const WEIGHT = /^(?:1000|[1-9][0-9]{0,2})(?: (?:1000|[1-9][0-9]{0,2}))?$/u;
-/** A size of type in px, and a letter spacing in em or px. */
-const SIZE = /^[0-9]+(?:\.[0-9]+)?px$/u;
-const SPACING = /^-?(?:[0-9]+|[0-9]*\.[0-9]+)(?:em|px)$/u;
+/** A font's weight, or a variable font's range of two. */
+const WEIGHT = whole(`${ONE_WEIGHT}(?: ${ONE_WEIGHT})?`);
+/** A size of type in px, whose first group is the number. */
+const SIZE = new RegExp(`^(${UNSIGNED})px$`, "u");
+/** A letter spacing, in em or px. */
+const SPACING = whole(`${NUMBER}(?:em|px)`);
 /** The floor of a size of type, in px, as DS-TYPE-001 sets it. */
 const TYPE_FLOOR = 11;
 
 const NAMED = "a name of up to 64 letters, digits, `-` and `_`, which a custom property takes";
 const SIZED = `a size in px, of ${TYPE_FLOOR}px or more`;
+const WEIGHED = "a weight from 1 to 1000";
+const COLOURED = "a hex colour in lower case, `#rrggbb`, or an alias of a colour, `{name}`";
+const KEYED =
+  "a name of up to 64 letters, digits, `-` and `_`, which opens with a letter in lower case";
 
 /** Returns a text held to a pattern, which says what it expects where it is refused. */
 function held(pattern: RegExp, expected: string): z.ZodString {
   return z.string({ error: expected }).regex(pattern, { error: expected });
+}
+
+/**
+ * Returns a map whose every key is held to a pattern, looked at before the map is read: zod's maps
+ * pass over a key `__proto__` without a word, and the table would lose what it holds.
+ */
+function keyed<Held extends z.ZodType>(key: RegExp, expected: string, map: Held) {
+  return z
+    .unknown()
+    .check((payload) => {
+      for (const name of Object.keys(record(payload.value) ?? {})) {
+        if (!key.test(name)) {
+          payload.issues.push({ code: "custom", message: expected, input: name, path: [name] });
+        }
+      }
+    })
+    .pipe(map);
 }
 
 /** Returns a value that is one text for both themes, or one for each. */
@@ -55,16 +124,17 @@ function theme(id: "light" | "dark") {
 }
 
 const USAGE = z.string({ error: "a text that says what the design token is for" });
-const COLOUR_TEXT = held(COLOUR, "a hex colour, `#rrggbb`, or an alias of a colour, `{name}`");
 const PLAIN_TEXT = held(
   PLAIN,
-  "one plain CSS value of up to 200 characters, with no `var()` or `url()`",
+  "one plain CSS value of up to 200 characters: a number, bare or in px or ms, a keyword in " +
+    "lower case, or `cubic-bezier` of four numbers",
 );
+const SHADOWED = "a shadow: two to four lengths in px, then a hex colour in lower case";
 
 /** A colour: its value in each theme, and its usage, which opens with its layer. */
 const COLOUR_TOKEN = z.strictObject({
   name: held(NAME, NAMED),
-  value: themed(COLOUR_TEXT, "a hex colour, `#rrggbb`, or an alias of a colour, `{name}`"),
+  value: themed(held(COLOUR, COLOURED), COLOURED),
   usage: held(
     /^(?:raw|meaning|component)\./iu,
     "a usage that opens with its layer: `Raw.`, `Meaning.` or `Component.`",
@@ -74,7 +144,7 @@ const COLOUR_TOKEN = z.strictObject({
 /** A shadow, whose value may differ by theme. */
 const SHADOW_TOKEN = z.strictObject({
   name: held(NAME, NAMED),
-  value: themed(PLAIN_TEXT, "one plain CSS value"),
+  value: themed(held(SHADOW, SHADOWED), SHADOWED),
   usage: USAGE,
 });
 
@@ -93,7 +163,7 @@ function family<Entry extends z.ZodType>(entry: Entry) {
 const FONT = z.strictObject({
   family: held(FAMILY, "a font's family, of letters, digits, spaces, `-` and `_`"),
   file: held(FILE, "a font's file, `fonts/<name>.ttf`"),
-  weight: held(WEIGHT, "a weight from 1 to 1000, or a range of two such as `100 900`"),
+  weight: held(WEIGHT, `${WEIGHED}, or a range of two such as \`100 900\``),
   style: z.enum(["normal", "italic"], { error: "`normal` or `italic`" }),
 });
 
@@ -105,12 +175,9 @@ const STYLE = z.strictObject({
   family: FACE.optional(),
   fontSize: z
     .string({ error: SIZED })
-    .refine((size) => SIZE.test(size) && Number(size.slice(0, -2)) >= TYPE_FLOOR, { error: SIZED }),
+    .refine((size) => Number(SIZE.exec(size)?.[1]) >= TYPE_FLOOR, { error: SIZED }),
   lineHeight: z.number({ error: "a number above 0" }).gt(0, { error: "a number above 0" }),
-  fontWeight: z
-    .number({ error: "a weight from 1 to 1000" })
-    .min(1, { error: "a weight from 1 to 1000" })
-    .max(1000, { error: "a weight from 1 to 1000" }),
+  fontWeight: z.number({ error: WEIGHED }).min(1, { error: WEIGHED }).max(1000, { error: WEIGHED }),
   letterSpacing: held(SPACING, "a letter spacing in em or px").optional(),
   usage: z.string({ error: "a text that says what the style is for" }),
 });
@@ -123,42 +190,50 @@ const GROUP = z.strictObject({
 });
 
 /** The table of design tokens: every family besides `color`, `type` and `shadow` is plain. */
-export const TABLE = z
-  .object(
-    {
-      name: z.string({ error: "a text" }),
-      version: z.number({ error: "a number" }),
-      meta: z
-        .record(z.string(), z.string({ error: "a text" }), { error: "a map of texts" })
-        .optional(),
-      color: z.strictObject(
-        {
-          themes: z.tuple([theme("light"), theme("dark")], {
-            error: "the themes, light then dark",
-          }),
-          tokens: z.array(COLOUR_TOKEN, { error: "a list of colours" }),
-        },
-        { error: 'the colours: `{"themes": [...], "tokens": [...]}`' },
-      ),
-      type: z.strictObject(
-        {
-          fonts: z.array(FONT, { error: "a list of fonts" }),
-          families: z.record(
-            FACE,
-            held(STACK, "a font stack: names in quotes or bare, after commas"),
-            {
-              error: "a map of each face to its font stack",
-            },
-          ),
-          groups: z.array(GROUP, { error: "a list of groups of type styles" }),
-        },
-        { error: 'the type: `{"fonts": [...], "families": {...}, "groups": [...]}`' },
-      ),
-      shadow: family(SHADOW_TOKEN).optional(),
-    },
-    { error: "a map of families of design tokens" },
-  )
-  .catchall(family(PLAIN_TOKEN));
+export const TABLE = keyed(
+  KEY,
+  KEYED,
+  z
+    .object(
+      {
+        name: z.string({ error: "a text" }),
+        version: z.number({ error: "a number" }),
+        meta: keyed(
+          KEY,
+          KEYED,
+          z.record(z.string(), z.string({ error: "a text" }), { error: "a map of texts" }),
+        ).optional(),
+        color: z.strictObject(
+          {
+            themes: z.tuple([theme("light"), theme("dark")], {
+              error: "the themes, light then dark",
+            }),
+            tokens: z.array(COLOUR_TOKEN, { error: "a list of colours" }),
+          },
+          { error: 'the colours: `{"themes": [...], "tokens": [...]}`' },
+        ),
+        type: z.strictObject(
+          {
+            fonts: z.array(FONT, { error: "a list of fonts" }),
+            families: keyed(
+              NAME,
+              "the name of a face, which a custom property takes",
+              z.record(
+                z.string(),
+                held(STACK, "a font stack: names in quotes or bare, after a comma and a space"),
+                { error: "a map of each face to its font stack" },
+              ),
+            ),
+            groups: z.array(GROUP, { error: "a list of groups of type styles" }),
+          },
+          { error: 'the type: `{"fonts": [...], "families": {...}, "groups": [...]}`' },
+        ),
+        shadow: family(SHADOW_TOKEN).optional(),
+      },
+      { error: "a map of families of design tokens" },
+    )
+    .catchall(family(PLAIN_TOKEN)),
+);
 
 /** The table as the schema takes it. */
 export type Taken = z.infer<typeof TABLE>;
@@ -169,18 +244,24 @@ export type DesignToken = z.infer<typeof COLOUR_TOKEN>;
 /** A font file, and the face that it serves. */
 export type Font = z.infer<typeof FONT>;
 
+/** Returns a key of a path as it is read: after a dot, or in brackets where it holds another character. */
+function step(key: PropertyKey): string {
+  if (typeof key === "number") {
+    return `[${key}]`;
+  }
+  const name = String(key);
+  return /^[A-Za-z0-9_-]+$/u.test(name) ? `.${name}` : `[${JSON.stringify(name)}]`;
+}
+
 /** Returns a field that the schema refuses as a person reads it: its path, and what was expected. */
 export function said(issue: z.core.$ZodIssue): string {
-  const path = issue.path.reduce<string>(
-    (at, key) =>
-      typeof key === "number" ? `${at}[${key}]` : `${at}${at === "" ? "" : "."}${String(key)}`,
-    "",
-  );
+  const path = issue.path
+    .map((key) => step(key))
+    .join("")
+    .replace(/^\./u, "");
   const expected =
     issue.code === "unrecognized_keys"
       ? `takes no field ${issue.keys.map((key) => `\`${key}\``).join(", ")}`
-      : issue.code === "invalid_key"
-        ? (issue.issues[0]?.message ?? issue.message)
-        : issue.message;
+      : issue.message;
   return `\`${path === "" ? "tokens.json" : path}\`: ${expected}`;
 }
