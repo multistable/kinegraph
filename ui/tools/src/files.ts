@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 
 import { format, resolveConfig } from "prettier";
 
+import type { Part, Sources } from "./artifact.ts";
 import { system, type System } from "./boards.ts";
 import { pairs } from "./contrast.ts";
 import { leaf, LEAF_FOLDERS, type Leaf, type Look } from "./leaves.ts";
@@ -153,6 +154,39 @@ export function drawnWith(root: URL): Drawn {
   }
   const sheet = readFileSync(new URL(GENERATED.sheet, root), "utf8");
   return { kind: "drawn", system: system(sheet, taken.table) };
+}
+
+/** Returns what the Design System artifact is built from, as the repository holds it. */
+export function artifactSources(root: URL): Sources {
+  const design = new URL(`${DESIGN}/`, root);
+  const generated = new Set<string>(Object.values(GENERATED));
+  const named = (folder: string, test: (name: string) => boolean): string[] =>
+    readdirSync(new URL(`${folder}/`, design))
+      .filter((name) => test(name))
+      .toSorted()
+      .map((name) => `${folder}/${name}`);
+  const leafPaths = [
+    ...["foundations", "patterns", "words"].flatMap((folder) =>
+      named(folder, (name) => name.endsWith(".md")),
+    ),
+    "components/kit.md",
+  ].filter((path) => !generated.has(`${DESIGN}/${path}`));
+  const kit = ["kinegraph.css", "tokens.json", "tokens.css"].map((name) => ({
+    path: name,
+    body: readFileSync(new URL(`canvas/kit/${name}`, design)),
+  }));
+  const fonts = named("fonts", (name) => /\.ttf$|^OFL-/u.test(name)).map((path) => ({
+    path,
+    body: readFileSync(new URL(path, design)),
+  }));
+  return {
+    drawing: readFileSync(new URL("canvases/drawing.md", design), "utf8"),
+    leaves: leafPaths.map((path): Part => ({
+      path,
+      body: readFileSync(new URL(path, design), "utf8"),
+    })),
+    copied: [...kit, ...fonts],
+  };
 }
 
 /** Returns a page under the comment that names its sources, as Prettier lays it out. */

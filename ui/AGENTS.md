@@ -5,7 +5,7 @@
 | Before you                                                               | Open                                                         |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------ |
 | change a colour, a face, a length, a part of the kit, a leaf or a canvas | `ui/design-system/README.md`                                 |
-| draw a board, or check one                                               | `ui/design-system/canvases/drawing.md`                       |
+| draw a board, check one, or build a screen from one                      | `.agents/skills/drawing-screens/SKILL.md`                    |
 | change the page                                                          | `typescript/AGENTS.md`, then `[member.ui]` of `members.toml` |
 | change what writes or checks the design system                           | `ui/tools/src/files.ts`                                      |
 
@@ -61,5 +61,6 @@ pnpm --dir ui install --frozen-lockfile  # once, and when the lock file changes
 pnpm --dir ui run gen  # writes the design system's generated files again
 pnpm --dir ui run gen --check  # names each stale file, a table, its contrast pairs, a kit or a folder of leaves that does not exist, each field the schema refuses, once it takes the table each disagreement between fields, once none remains each file it names that is missing, then each contrast pair it refuses, then a kit it cannot read, at its line; writes nothing
 pnpm --dir ui run boards  # what the check `boards` runs, over every board of every canvas
+pnpm --dir ui run artifact --hash  # the hash of what the Design System artifact shows, and of each file
 pnpm --dir ui/tools run test tests/files.test.ts  # one file's tests
 ```
