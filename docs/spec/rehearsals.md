@@ -4,6 +4,8 @@ What would happen: a scenario runs a graph on the same machine as a run, with st
 
 **What it may use:** runs, whose machine a rehearsal drives; releases and graphs; and access. intake is a stranger to it.
 
+The [scenario](scenario.md) page states the file, and what a rehearsal does with it.
+
 ## Language
 
 Owns, each word with the page that defines it:
@@ -18,17 +20,17 @@ Owns, defined here:
 |---|---|
 | **scenario** | a graph, its input, what arrives and when, the stand-ins, and what is expected |
 | **stand-in** | the answer that a scenario gives in place of the world: a result of an attempt, a message, a person's answer |
-| **held clock** | the time of a rehearsal, which moves only when the scenario says |
+| **held clock** | the time of a rehearsal, which no clock moves: it goes to the next instant at which something is due |
 | **expectation** | what a scenario says must happen |
 | **difference** | a way in which what happened is not what was expected |
 
-**Reads from below:** runs' machine and its words; graphs' checked graphs; a live revision from releases, where a scenario names one.
+**Reads from below:** runs' machine and its words, and the calls by which a run is steered; graphs' checked graphs, with the manifests that they name; and releases' revision, which a rehearsed run names by its digest.
 
 **Translates at:** **run**: a run is real; a rehearsal pretends, on the same machine. **failure**: a rehearsal reports a difference, never a failed run.
 
 ## Laws
 
-rehearsals keeps no law of its own. L13 of the [foundations](foundations.md) holds its runner to the others.
+rehearsals keeps N1 and N2 of the [scenario](scenario.md) page. L13 of the [foundations](foundations.md) holds its runner to the others.
 
 ## Why
 
