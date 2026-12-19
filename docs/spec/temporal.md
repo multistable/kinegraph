@@ -102,7 +102,7 @@ The work of a mounted process (manifest §1) is a program of Temporal's that its
 
 | Of the program | What it is |
 |---|---|
-| its type | the kind as a node writes it, such as `sales.ingest_lead@1` |
+| its type | the kind as a node writes it, such as `shop.pick@1` |
 | its queue | the queue of its kind's namespace (§5) |
 | its id | the id of the run's program, `/` and the job's key (§4) |
 | its one argument | an object with `key`, the job's key; `space`, `kind`, `version`, `run`, `node` and `tag`; `given`, which holds `config`; `connection`, `secrets` and `trace`: each as a worker is handed it (worker §2) |
