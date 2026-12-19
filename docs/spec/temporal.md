@@ -6,7 +6,7 @@ Temporal has words of its own, and three of them are kinegraph's words with anot
 
 ## 1. What Temporal keeps, and what the store keeps
 
-A server whose runner is Temporal works in one *Temporal namespace*. Its [settings](settings.md) name the address, the Temporal namespace, the file that holds what proves the server to Temporal, and the queues (§2, §5). It has its store as any server has, and each of the two keeps what the other does not:
+A server whose runner is Temporal works in one *Temporal namespace*. Its [settings](settings.md) name the address, the Temporal namespace, the file that holds the API key that proves the server to Temporal, and the queues (§2, §5). It has its store as any server has, and each of the two keeps what the other does not:
 
 | Kept by | What |
 |---|---|

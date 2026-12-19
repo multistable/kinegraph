@@ -27,11 +27,11 @@ A cell that says *none* means that the setting has no value until one is given. 
 | Setting | Takes | Default | In production | Variable | Option | What it says |
 |---|---|---|---|---|---|---|
 | `mode` | `development` or `production` | `development` | | `KINEGRAPH_MODE` | `--mode` | How the server runs. In `development` it listens on this machine alone and gives the development identity (principals §2.4). In `production` it believes the credentials that its settings name, and no other |
-| `listen` | an address and a port, as `127.0.0.1:5463` or `[::1]:5463` | `127.0.0.1:5463` | `0.0.0.0:5463` | `KINEGRAPH_LISTEN` | `--listen` | Where the server listens |
+| `listen` | an IP address and a port, as `127.0.0.1:5463` or `[::1]:5463` | `127.0.0.1:5463` | `0.0.0.0:5463` | `KINEGRAPH_LISTEN` | `--listen` | Where the server listens |
 | `address` | `https://` or `http://`, a host, and a port where it is not the scheme's own, with nothing after it | none | | `KINEGRAPH_ADDRESS` | | The server's own address (API §3): where a person's browser reaches it |
 | `store.kind` | `memory`, `sqlite` or `postgres` | `sqlite` | none | `KINEGRAPH_STORE_KIND` | | Where the store is kept: in memory, and lost when the server stops; in the SQLite file that `store.data` names; or in the Postgres database that `store.url` names |
 | `store.data` | a path | `.kinegraph/dev.db` | none | `KINEGRAPH_STORE_DATA` | | The file of a `sqlite` store. It is made where it is missing, with the directories above it |
-| `store.url` | `postgresql://<user>@<host>:<port>/<database>` | none | | `KINEGRAPH_STORE_URL` | | The database of a `postgres` store. It holds no password. The store verifies the database's certificate and its name. The address's query may say `sslmode=disable`, which turns that off, and nothing else |
+| `store.url` | `postgresql://<user>@<host>:<port>/<database>` | none | | `KINEGRAPH_STORE_URL` | | The database of a `postgres` store. It holds no password. The store verifies the database's certificate and its name. Its query may say `sslmode=disable`, which turns that off, and nothing else |
 | `store.ca` | a path | none | | `KINEGRAPH_STORE_CA` | | A file of certificates, in PEM, against which the database's certificate is verified, in place of the system's own |
 | `store.password_file` | a path | none | | `KINEGRAPH_STORE_PASSWORD_FILE` | | The file that holds the password of the user that `store.url` names |
 | `store.schema` | a text of 1 to 63 characters | `kinegraph` | | `KINEGRAPH_STORE_SCHEMA` | | The schema of the database in which the store's tables are. Two servers with two schemas keep two stores in one database |
@@ -41,7 +41,8 @@ A cell that says *none* means that the setting has no value until one is given. 
 | `runner.temporal.address` | a host and a port, as `127.0.0.1:7233` | none | | `KINEGRAPH_RUNNER_TEMPORAL_ADDRESS` | | Where Temporal is reached |
 | `runner.temporal.namespace` | a text | `default` | | `KINEGRAPH_RUNNER_TEMPORAL_NAMESPACE` | | The Temporal namespace that the server works in (Temporal runner §1) |
 | `runner.temporal.tls` | `true` or `false` | `false` | `true` | `KINEGRAPH_RUNNER_TEMPORAL_TLS` | | Whether the server speaks TLS to Temporal, and verifies its certificate and its name |
-| `runner.temporal.key_file` | a path | none | | `KINEGRAPH_RUNNER_TEMPORAL_KEY_FILE` | | The file that holds the key that proves the server to Temporal. A server with none presents nothing |
+| `runner.temporal.ca` | a path | none | | `KINEGRAPH_RUNNER_TEMPORAL_CA` | | A file of certificates, in PEM, against which Temporal's certificate is verified, in place of the system's own |
+| `runner.temporal.api_key_file` | a path | none | | `KINEGRAPH_RUNNER_TEMPORAL_API_KEY_FILE` | | The file that holds the API key that proves the server to Temporal: one line of text, which the server sends with each request. A server with none presents nothing. No certificate of the server's own is presented |
 | `runner.temporal.queue` | a text | `kinegraph` | | `KINEGRAPH_RUNNER_TEMPORAL_QUEUE` | | The server's queue (Temporal runner §2) |
 | `runner.temporal.queues` | a table from a namespace of kinds (document §2) to a queue's name | empty | | | | The queue of each namespace's jobs (Temporal runner §5). `{space}` in a name stands for the job's space. A namespace that the table leaves out has the queue of its own name |
 | `access.identity_providers` | a list of at most eight tables (§3) | empty | | | | The identity providers that the server trusts (principals §2.1), and which of them is the one for people (principals §2.2) |
@@ -70,13 +71,14 @@ A cell that says *none* means that the setting has no value until one is given. 
 
 A server does not start where its settings do not pass. The strict reading refuses what §1 says, and the principals page says what a start refuses of the identity providers and the listed credentials (§6). Beside those, a start refuses:
 
-1. a server in `development` that listens on an address other than `127.0.0.1` and `::1`;
+1. a server in `development` whose `listen` names another IP address than `127.0.0.1` and `::1`;
 2. a server in `production` that gives no `store.kind`, whose store is in `memory`, or whose `store.url` says `sslmode=disable`;
 3. a `sqlite` store with no `store.data`, a `postgres` store with no `store.url`, and a setting of the store that is given for a kind that `store.kind` does not say: `store.data` for any but `sqlite`, and each of the others for any but `postgres`;
-4. the `temporal` runner with no `runner.temporal.address`, a setting under `runner.temporal` that is given where the runner is `local`, and a `runner.temporal.key_file` where `runner.temporal.tls` is `false`;
+4. the `temporal` runner with no `runner.temporal.address`, a setting under `runner.temporal` that is given where the runner is `local`, and a `runner.temporal.ca` or a `runner.temporal.api_key_file` where `runner.temporal.tls` is `false`;
 5. a key of `runner.temporal.queues` that is no namespace, and a queue's name that holds `{` or `}` other than in `{space}`;
-6. a key of `record.keep_days_by_space` that is no space's name (principals §1);
-7. a file that a setting names and that the server cannot read.
+6. a `client_secret_file` or `scopes` on an identity provider that is not the one for people;
+7. a key of `record.keep_days_by_space` that is no space's name (principals §1);
+8. a file that a setting names and that the server cannot read.
 
 A setting is *given* where a file, a variable or an option says it. A default refuses nothing by being there.
 
@@ -102,7 +104,7 @@ kind = "temporal"
 [runner.temporal]
 address = "temporal.example.com:7233"
 namespace = "workflows"
-key_file = "/run/secrets/kinegraph/temporal-key"
+api_key_file = "/run/secrets/kinegraph/temporal-key"
 
 [runner.temporal.queues]
 shop = "shop-{space}"
