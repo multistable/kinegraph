@@ -7,14 +7,11 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
 
-import { read, resolve, type Table, THEMES } from "../src/table.ts";
+import { resolve, type Table, THEMES } from "../src/table.ts";
+import { tableOf } from "./small.ts";
 
 const DESIGN = new URL("../../design-system/", import.meta.url);
-const taken = read(readFileSync(new URL("foundations/tokens.json", DESIGN), "utf8"));
-const TABLE: Table =
-  taken.kind === "taken"
-    ? taken.table
-    : { colours: [], shadows: [], plain: [], fonts: [], faces: [], styles: [] };
+const TABLE = tableOf(readFileSync(new URL("foundations/tokens.json", DESIGN), "utf8"));
 const KIT = readFileSync(new URL("components/kit.css", DESIGN), "utf8");
 
 /**
