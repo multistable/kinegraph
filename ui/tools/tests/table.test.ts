@@ -50,6 +50,12 @@ const STYLE = TYPE.groups[0]?.styles[0];
 const LONGEST = "n".repeat(64);
 
 /**
+ * A font stack of a quoted name and of bare words that only open with a CSS-wide keyword, each
+ * going on in a small letter, a digit, a capital or `-`.
+ */
+const STACK = "'Face Two', Initially, inherit2, InitialA, unset-x";
+
+/**
  * Each table at a limit that the artifact or the schema sets, with the values at that limit: the
  * most and the fewest of each count, length and repeat; a value for each alternative and each
  * optional part that the schema takes; and the words that only open with one the schema refuses.
@@ -69,6 +75,10 @@ const AT_LIMITS: [string, string][] = [
     small({ [LONGEST]: family([LONGEST, "1px"]) }),
   ],
   [
+    "names that open with a digit and with a capital and hold `_`, in a family keyed with `_`",
+    small({ a_b: family(["9a_B", "1px"], ["Ab", "2px"]) }),
+  ],
+  [
     "plain values of 1 and 200 characters, a fraction with no whole part, words of one letter",
     small({
       size: family(["one", "0"], ["most", "1".repeat(200)], ["point", ".5px"], ["x", "x-y"]),
@@ -80,15 +90,17 @@ const AT_LIMITS: [string, string][] = [
   ],
   [
     "a font stack of a quoted name of two words, and bare words that only open with one",
-    small(typed({ families: { ...TYPE.families, display: "'Face Two', Initially, inherit2" } })),
+    small(typed({ families: { ...TYPE.families, display: STACK } })),
   ],
   [
-    "a font's family and file of one character, a family of 64, and the weights 1 to 1000",
+    "fonts named in one character and in each character they take, of the weights 1 to 1000",
     small(
       typed({
         fonts: [
           { family: "F", file: "fonts/F.ttf", weight: "1 1000", style: "italic" },
           { ...TYPE.fonts[0], family: `F${"a".repeat(63)}` },
+          { ...TYPE.fonts[0], family: "9 Face_x-y0", file: "fonts/9_F.x-y0.ttf" },
+          { ...TYPE.fonts[0], family: "a", file: "fonts/a.ttf" },
         ],
       }),
     ),
@@ -110,12 +122,14 @@ const AT_LIMITS: [string, string][] = [
  * Scenario: the small table is read with the values at each limit, one table at a time: 12
  * families besides the artifact's own, beside each of its own; a family of 60 design tokens; a
  * shadow whose offsets and spread are below 0, with a blur in px; a family and a design token
- * named in 64 characters; plain values of one character and of 200, a fraction with no whole part,
- * and a keyword of words of one letter; the plain values `initially` and `revert-layers`, which
- * only open with a CSS-wide keyword; a font stack of a quoted name of two words and the bare words
- * `Initially` and `inherit2`; fonts whose family and file are of one character and whose family is
- * of 64, of the weights 1 to 1000; and type styles of the weights 1 and 1000, of a letter spacing
- * below 0 in px, and of a face of their own.
+ * named in 64 characters; the design tokens `9a_B` and `Ab` in the family `a_b`; plain values of
+ * one character and of 200, a fraction with no whole part, and a keyword of words of one letter;
+ * the plain values `initially` and `revert-layers`, which only open with a CSS-wide keyword; a font
+ * stack of a quoted name of two words and the bare words `Initially`, `inherit2`, `InitialA` and
+ * `unset-x`; fonts whose family and file are of one character, whose family is of 64, and the
+ * fonts `9 Face_x-y0` in `fonts/9_F.x-y0.ttf` and `a` in `fonts/a.ttf`, of the weights 1 to 1000;
+ * and type styles of the weights 1 and 1000, of a letter spacing below 0 in px, and of a face of
+ * their own.
  *
  * Expected behavior:
  * - each is taken.
@@ -148,7 +162,7 @@ test("an alias comes to its value in each theme", () => {
 /**
  * Each table whose fields the schema takes, and which disagree with each other: a name given
  * twice, the families past the artifact's counts, a colour out of its layer, an alias that goes
- * nowhere or up, and a style in no face.
+ * nowhere or up, and a style in no face, by its group's or by its own.
  */
 const DISAGREEING: [string, Record<string, unknown>][] = [
   ["a name used twice", { spacing: family(["motion-reduced", "4px"]) }],
@@ -188,6 +202,7 @@ const DISAGREEING: [string, Record<string, unknown>][] = [
   ],
   ["a style named twice", styled({}, { ...STYLE })],
   ["a group in no face", typed({ groups: [{ ...TYPE.groups[0], family: "nope" }] })],
+  ["a style in no face, in a group in one", styled({}, { ...STYLE, name: "own", family: "nope" })],
 ];
 
 /**

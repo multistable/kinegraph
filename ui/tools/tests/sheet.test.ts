@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// The canvas's stylesheets: reduced motion, the open fonts, and the kit's parts copied byte for byte.
+// The canvas's stylesheets: reduced motion, the open fonts and their licences, the type styles'
+// faces, and the kit's parts copied byte for byte.
 import { readFileSync } from "node:fs";
 
 import { format } from "prettier";
@@ -7,13 +8,18 @@ import { expect, test } from "vitest";
 
 import { kinegraphCss, licenceFile, parts, type Sources, tokensCss } from "../src/sheet.ts";
 import { read, type Table } from "../src/table.ts";
+import { small, styled, TYPE } from "./small.ts";
 
-const DESIGN = new URL("../../design-system/", import.meta.url);
-const taken = read(readFileSync(new URL("foundations/tokens.json", DESIGN), "utf8"));
-const TABLE: Table =
-  taken.kind === "taken"
+/** Returns the table of a source that is taken, and an empty one where it is refused. */
+function tableOf(source: string): Table {
+  const taken = read(source);
+  return taken.kind === "taken"
     ? taken.table
     : { colours: [], shadows: [], plain: [], fonts: [], faces: [], styles: [] };
+}
+
+const DESIGN = new URL("../../design-system/", import.meta.url);
+const TABLE = tableOf(readFileSync(new URL("foundations/tokens.json", DESIGN), "utf8"));
 const DURATIONS = TABLE.plain.find(({ name }) => name === "duration")?.designTokens ?? [];
 const KIT = readFileSync(new URL("components/kit.css", DESIGN), "utf8");
 const SIGNED_OFF = readFileSync(
@@ -55,6 +61,21 @@ test("under reduced motion, every duration is zero", () => {
 });
 
 /**
+ * A table with no durations sets none under reduced motion, and is written.
+ *
+ * Scenario: the sheet of the design tokens is written from the small table without its family
+ * `duration`.
+ *
+ * Expected behavior:
+ * - the reduced-motion query is written, and sets nothing.
+ */
+test("a table with no durations sets none under reduced motion", () => {
+  const sheet = tokensCss(tableOf(small({ duration: undefined })));
+
+  expect(sheet).toContain("@media (prefers-reduced-motion: reduce) {\n  :root {\n  }\n}\n");
+});
+
+/**
  * Each face has its file and its open licence, and the sheet that a board links carries both.
  *
  * Scenario: the sheet is written from the committed sources, and each font of the table is
@@ -75,6 +96,44 @@ test("each face has its file and its open licence, and the sheet carries both", 
   }
   expect(TABLE.fonts).toHaveLength(4);
   expect(sheet.slice(sheet.indexOf("@font-face"))).not.toMatch(/https?:/u);
+});
+
+/**
+ * A licence is written with each of its lines ending in a line feed, whatever it ended in.
+ *
+ * Scenario: the sheet is written from the committed sources, with each face's licence given in
+ * three lines, the first ending in a carriage return and a line feed, the second in a carriage
+ * return alone.
+ *
+ * Expected behavior:
+ * - each licence is in the sheet, in three lines that each end in a line feed;
+ * - the sheet holds no carriage return.
+ */
+test("a licence is written with each line ending in a line feed", () => {
+  const sheet = kinegraphCss({ ...sources(KIT), licence: () => "one\r\ntwo\rthree\n" });
+
+  expect(sheet.split("Its licence:\n\none\ntwo\nthree\n*/")).toHaveLength(4);
+  expect(sheet).not.toContain("\r");
+});
+
+/**
+ * A type style is written in its own face, and one that names none in its group's.
+ *
+ * Scenario: the sheet of the design tokens is written from the small table, whose style `body` is
+ * in its group's face `text`, with a second style `heavy` of its own face `mono`.
+ *
+ * Expected behavior:
+ * - `body` is written in `var(--font-text)` and `heavy` in `var(--font-mono)`, each as given.
+ */
+test("a type style is written in its own face, and one that names none in its group's", () => {
+  const style = TYPE.groups[0]?.styles[0];
+  const sheet = tokensCss(tableOf(small(styled({}, { ...style, name: "heavy", family: "mono" }))));
+  const rule = "font-size: 14px; line-height: 1.4; font-weight: 400; margin: 0; }";
+
+  expect(sheet.split("\n").filter((line) => line.startsWith(".k-"))).toEqual([
+    `.k-body { font-family: var(--font-text); ${rule}`,
+    `.k-heavy { font-family: var(--font-mono); ${rule}`,
+  ]);
 });
 
 /**

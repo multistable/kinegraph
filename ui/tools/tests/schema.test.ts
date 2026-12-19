@@ -96,6 +96,10 @@ const REFUSED_FIELDS: Planted[] = [
   ["a function that the grammar does not name", ...plain("calc(4px + 2px)")],
   ["a value of 201 characters", ...plain("1".repeat(201))],
   ["a value that ends a declaration", ...plain("4px;")],
+  [
+    "a value that ends a declaration, in a family keyed with each character said after a dot",
+    ...at("a_B-9.tokens[0].value", { "a_B-9": family(["s", "4px;"]) }),
+  ],
   ["a value for each theme, in a plain family", ...plain({ light: "4px", dark: "8px" })],
   ["a unit outside the list", ...plain("4rem")],
   ["a unit in upper case", ...plain("4PX")],
