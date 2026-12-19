@@ -57,6 +57,7 @@ path = [
     ".github/release-please-manifest.json",
     ".perch/package.json",
     ".perch/pnpm-lock.yaml",
+    "CHANGELOG.md",
     "Cargo.lock",
     "contracts/**/*.json",
     "python/.python-version",

@@ -74,7 +74,8 @@ identity on every push to `main`, can publish nothing under the release's identi
 
 `.github/workflows/release-pr.yml` keeps one pull request open with the next version
 and the changelog, written by release-please from the titles of the commits on
-`main` (`.github/release-please-config.json` and its manifest). It rewrites the
+`main` (`.github/release-please-config.json` and its manifest); it creates
+`CHANGELOG.md` with its first pull request. It rewrites the
 workspace's version in `Cargo.toml` and every entry of `Cargo.lock` with no
 `source`: every crate of the workspace takes the workspace's version, and that entry
 rests on it. Merging it makes the version stable and untagged, and the push starts
