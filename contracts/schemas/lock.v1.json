@@ -415,7 +415,7 @@
           "description": "An object of literals."
         }
       ],
-      "description": "A literal: any JSON value in which no object, at any depth, holds the key `$expr`. It gives itself (document §4)."
+      "description": "A literal at a position that takes no expression, so that none stands at any position inside it either: no object in it, at any depth, holds the key `$expr`. It gives itself (document §4)."
     },
     "Name": {
       "type": "string",

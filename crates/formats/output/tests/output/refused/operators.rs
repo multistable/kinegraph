@@ -55,7 +55,7 @@ const TAKES: [(&str, &[&str]); 13] = [
     ("matches", &["a text"]),
 ];
 
-/// Every form of a literal. An expression is none: an object with the key `$expr`, at any depth, is never a literal.
+/// Every form of a literal at a position that takes no expression. An expression is none, and no object in one holds the key `$expr` at any depth.
 const ANY: [&str; 8] = [
     "null",
     "a boolean",

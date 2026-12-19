@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The forms in which a document writes a value (document §4), as far as a schema tells them apart: a literal, which holds no expression; an expression; and a value, which is either, and may hold an expression at any position inside an object or a list.
+//! The forms in which a document writes a value (document §4), as far as a schema tells them apart: an expression; a literal where a position takes no expression, which then holds none at any position inside it; and a value, a literal or an expression, where each position inside a literal object or list is a value too.
 //!
-//! An object with the key `$expr` is never a literal. One that holds that key alone, with text under it, is an expression; one that holds anything beside it, or no text under it, is neither, and is refused. So a literal holds no such object at any depth. Where a field takes an expression, so does each position inside an object or a list that is written there, and such a field holds a value. A template is text and a predicate an object, so each is written as a literal is. A guard is the one expression that may say its language, so a node's configuration, in which a kind may take a guard, holds configuration values. Which position takes an expression is the page's and the manifest's to say, and the check's to judge.
+//! An object with the key `$expr` is never a literal. One that holds that key alone, with text under it, is an expression; one that holds anything beside it, or no text under it, is neither, and is refused. Where a position takes no expression, no position inside the literal written there takes one either, since the check refuses an expression anywhere else: so `Literal` holds no such object at any depth. Where a field takes an expression, so does each position inside an object or a list that is written there, and such a field holds a value. A template is text and a predicate an object, so each is written as a literal is. A guard is the one expression that may say its language, so a node's configuration, in which a kind may take a guard, holds configuration values. Which position takes an expression is the page's and the manifest's to say, and the check's to judge.
 //!
 //! An object's keys are text, so a type here can give one the key `$expr`, which its schema refuses, as a name's pattern refuses a character that its type can hold.
 
@@ -14,7 +14,7 @@ use serde_json::Number;
 
 use crate::GuardExpression;
 
-/// A literal: any JSON value in which no object, at any depth, holds the key `$expr`. It gives itself (document §4).
+/// A literal at a position that takes no expression, so that none stands at any position inside it either: no object in it, at any depth, holds the key `$expr`. It gives itself (document §4).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(untagged)]
 pub enum Literal {
@@ -42,7 +42,7 @@ pub struct Expression {
     pub expr: String,
 }
 
-/// A value: a literal or an expression, where each position inside an object or a list that is written there is a value too (document §4). A message edge's `payload` and the document's `output` hold one.
+/// A value: a literal or an expression, where each position inside a literal object or list is a value too (document §4). A message edge's `payload` and the document's `output` hold one.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(untagged)]
 pub enum Value {

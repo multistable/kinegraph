@@ -761,7 +761,7 @@
           "description": "An object of literals."
         }
       ],
-      "description": "A literal: any JSON value in which no object, at any depth, holds the key `$expr`. It gives itself (document §4)."
+      "description": "A literal at a position that takes no expression, so that none stands at any position inside it either: no object in it, at any depth, holds the key `$expr`. It gives itself (document §4)."
     },
     "Comparand": {
       "anyOf": [
@@ -999,7 +999,7 @@
           "description": "An object of values."
         }
       ],
-      "description": "A value: a literal or an expression, where each position inside an object or a list that is written there is a value too (document §4). A message edge's `payload` and the document's `output` hold one."
+      "description": "A value: a literal or an expression, where each position inside a literal object or list is a value too (document §4). A message edge's `payload` and the document's `output` hold one."
     },
     "Expression": {
       "type": "object",
