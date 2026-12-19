@@ -15,7 +15,7 @@ A server whose runner is Temporal works in one *Temporal namespace*. Its [settin
 
 **How far a run has got is Temporal's to say.** A run goes on from what Temporal kept and from its last snapshot (foundations, statement 3). Its record is written from its state after each step and decides nothing (record §1). **Which run a key names is the store's to say,** for as long as that run's record is kept (starts §3), which may be longer than Temporal keeps a run that has ended.
 
-A store is one runner's, and a server of this runner does not start on a store that the local runner has served ([local runner](local.md) §1).
+A store is one runner's ([local runner](local.md) §1). The first server that serves a store writes its runner there, under this runner as under the local one, and a server of this runner does not start on a store that the local runner has served.
 
 While the store cannot be reached, no start is taken, and a live run goes on: the writes of its record wait, and are made when the store is back. While Temporal cannot be reached, a start is still taken, and its run starts when Temporal is back (§2).
 

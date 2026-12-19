@@ -116,7 +116,7 @@ Each law names what holds it. L2 and L13 of the [foundations](foundations.md) ho
 |---|---|---|
 | J1 | **A step is whole, or it is not there.** Of one step the store holds everything or nothing: that its occurrence was taken, what each of its commands wrote, the record's write, and its snapshot where one is due | this runner's suite, on a `sqlite` store and on a `postgres` one, with the server ended by force at every write of every step |
 | J2 | **What was recorded is taken, once, in its order.** Every occurrence that the store holds for a live run is taken, in the order of its number, and none is taken twice, however often the server is ended meanwhile | this runner's suite, which ends the server at random and reads the order in which each run's occurrences were taken |
-| J3 | **One server, of one runner.** While a server has sole use of a store, no other server makes a step of a run of that store, and no server of the other runner starts on a store that this runner has served | this runner's suite, which starts a second server on a `sqlite` store and on a `postgres` one while the first runs, and again after the first was ended by force, and starts a server of the Temporal runner on a store that this runner served |
+| J3 | **One server, of one runner.** While a server has sole use of a store, no other server makes a step of a run of that store, and no server of one runner starts on a store that the other has served | this runner's suite, which starts a second server on a `sqlite` store and on a `postgres` one while the first runs, and again after the first was ended by force; and which starts a server of each runner on a store that the other served |
 
 ## 9. Words
 
