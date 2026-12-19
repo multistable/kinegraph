@@ -20,7 +20,9 @@ from pathlib import Path
 from producer.archives import Entry, archive, tar_gz, write_zip
 from producer.bills_cases import bills_cases
 from producer.binaries import meets_tags, stand_in_binary
+from producer.clients_cases import clients_cases
 from producer.image_cases import image_cases
+from producer.npm_cases import npm_cases
 from producer.release import (
     NOTICES,
     PROGRAM,
@@ -30,7 +32,7 @@ from producer.release import (
     licence_files,
     python_spelling,
 )
-from producer.sums import dev_tag, files, unsummed
+from producer.sums import dev_tag, files, npm_files, stable, unsummed, untagged
 from producer.wheels import Build, pypi_accepts, record_line, wheel, wheel_problems
 
 Cases = list[tuple[str, bool]]
@@ -75,6 +77,8 @@ def self_check(release: Release) -> None:
     results += sums_cases(release)
     results += bills_cases(release)
     results.extend(image_cases(release))
+    results += clients_cases(release)
+    results += npm_cases(release)
     results.extend(loading())
     for what, passed in results:
         print(("pass: " if passed else "FAIL: ") + what)
@@ -322,10 +326,37 @@ def sums_cases(release: Release) -> Cases:
         )
     results.append(
         (
-            "a run makes an archive, a wheel and a bill for each platform, and the image",
-            len(files(release)) == 3 * len(release.platforms) + 2,
+            "a run makes each platform's four files, the image, the clients and the chooser",
+            len(files(release)) == 4 * len(release.platforms) + 6,
         )
     )
+    taken = npm_files(release)
+    results.append(
+        (
+            "npm takes every `.tgz` of a run, each platform's before the package that chooses",
+            sorted(taken) == sorted(f for f in files(release) if f.endswith(".tgz"))
+            and taken.index(release.npm_file()) == len(release.platforms),
+        )
+    )
+    results.append(
+        ("a tag that `git ls-remote` finds is no untagged version", untagged(0) == "untagged=false")
+    )
+    results.append(
+        (
+            "a tag that `git ls-remote` does not find is an untagged version",
+            untagged(2) == "untagged=true",
+        )
+    )
+    try:
+        untagged(128)
+        unread = False
+    except SystemExit as stop:
+        unread = "cannot be read" in str(stop.code)
+    results.append(("tags that `git ls-remote` cannot read are refused", unread))
+    results.append(
+        ("a version with no pre-release part is stable", stable("1.2.0") == "stable=true")
+    )
+    results.append(("a pre-release is not stable", stable("0.1.0-alpha.0") == "stable=false"))
     commit = "0123456789abcdef0123456789abcdef01234567"
     results.append(
         (

@@ -12,6 +12,8 @@ mod map;
 #[cfg(test)]
 mod planted;
 #[cfg(test)]
+mod publishing;
+#[cfg(test)]
 mod pushes;
 #[cfg(test)]
 mod reports;

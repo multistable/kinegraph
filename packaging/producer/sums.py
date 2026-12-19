@@ -13,14 +13,19 @@ import sys
 from pathlib import Path
 
 from producer.bills import bill_name
-from producer.release import Release
+from producer.release import Release, npm_tag
 
 
 def matrix(release: Release, *, musl: bool = False) -> str:
     """The platforms as the JSON of a job's matrix: each target, its runner and its wheel's
-    name; with `musl`, the Linux targets alone."""
+    name and its npm package's file; with `musl`, the Linux targets alone."""
     rows = [
-        {"target": p["target"], "runner": p["runner"], "wheel": release.wheel_name(p)}
+        {
+            "target": p["target"],
+            "runner": p["runner"],
+            "wheel": release.wheel_name(p),
+            "npm": release.npm_file(p["npm"]),
+        }
         for p in release.platforms
         if not musl or p["target"].endswith("-linux-musl")
     ]
@@ -29,12 +34,49 @@ def matrix(release: Release, *, musl: bool = False) -> str:
 
 def files(release: Release) -> list[str]:
     """The name of every artefact that a run makes, sorted: each platform's archive, wheel and
-    bill of materials, and the image's layout and index."""
+    bill of materials, the image's layout and index, the two clients, and the program's npm
+    packages."""
     names = [release.archive_name(p["target"]) for p in release.platforms]
     names += [release.wheel_name(p) for p in release.platforms]
     names += [bill_name(release, p["target"]) for p in release.platforms]
     names += [release.image_archive(), release.image_index()]
+    names += release.client_files()
+    names += [release.npm_file(p["npm"]) for p in release.platforms]
+    names.append(release.npm_file())
     return sorted(names)
+
+
+def pypi_files(release: Release) -> list[str]:
+    """The name of every file that PyPI takes, in the order of its upload: each platform's
+    wheel, then the Python client's wheel and source distribution."""
+    return [release.wheel_name(p) for p in release.platforms] + release.client_files()[:2]
+
+
+def npm_files(release: Release) -> list[str]:
+    """The name of every file that npm takes, in the order of its upload: each platform's
+    package, then the package that chooses, which depends on them, then the TypeScript
+    client."""
+    platforms = [release.npm_file(p["npm"]) for p in release.platforms]
+    return [*platforms, release.npm_file(), release.client_files()[2]]
+
+
+# The statuses of `git ls-remote --exit-code`: it found the reference, or found none.
+FOUND, NONE = 0, 2
+
+
+def untagged(status: int) -> str:
+    """The output that says whether the version is untagged, from the status of
+    `git ls-remote --exit-code` for its tag: 0 found it, 2 found none, and any other
+    status read nothing, which is refused."""
+    if status not in (FOUND, NONE):
+        sys.exit(f"`git ls-remote` ended with {status}: the tags cannot be read, run again.")
+    return f"untagged={'true' if status == NONE else 'false'}"
+
+
+def stable(version: str) -> str:
+    """The output that says whether `version` is stable: a version with no pre-release
+    part, which a push to `main` publishes, and the one that npm takes under `latest`."""
+    return f"stable={'true' if npm_tag(version) == 'latest' else 'false'}"
 
 
 def dev_tag(commit: str) -> str:

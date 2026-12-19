@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # From https://github.com/multistable/munus at
 # eb1d956e0904efbd6d0225760ed756fecdb49b23, by The munus Authors, without the
-# crates, npm and the Python client.
+# crates, and with the program on npm under no scope.
 #
 # The one home of what the program is packed as, and where it builds. The version
 # is not here: every artefact takes `version` of `[workspace.package]` in the root
@@ -11,9 +11,30 @@
 # The project on PyPI that the program's wheels go to.
 pypi-project = "kinegraph-cli"
 
+# The Python client, `python/kinegraph`, on PyPI: one wheel for every platform
+# and its source distribution, at the program's version as PyPI spells it.
+pypi-client-project = "kinegraph"
+
+# The TypeScript client, `typescript/kinegraph`, on npm, at the program's version.
+npm-client = "kinegraph"
+
+# The program on npm, under no scope: the package that chooses among the
+# platforms' packages, `<npm-program>`, and one for each platform,
+# `<npm-program>-<npm>`.
+npm-program = "kinegraph-cli"
+
+# The image of the action that uploads to PyPI, by the tag that the action names
+# and the digest that tag must give, checked in every dry run.
+pypi-action = { image = "ghcr.io/pypa/gh-action-pypi-publish:7245906fb61fa33a13554f9d5fb856fe61758086", digest = "sha256:411241df99067c98b6d08fd8e26d14e86740a22460599c2af571e6dc26e27ffc" }
+
 # The Python that CI makes the wheel's environment with, exactly, which the
 # pinned `uv` installs.
 python = "3.14.10"
+
+# The Python that the clients' proof installs the Python client on, exactly: the
+# lowest that the client states (`requires-python` of `python/kinegraph`), so that
+# the proof runs on its floor.
+client-python = "3.11.18"
 
 # The version of cargo-about that writes `THIRD-PARTY-NOTICES`, which CI installs
 # by `cargo install --locked`.
@@ -37,25 +58,31 @@ base = "gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2
 buildkit = "mirror.gcr.io/moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c"
 
 # One entry for each platform: the Rust target it is built for, on GitHub's
-# runner `runner`; and `wheel`, the platform tags of its wheel. Linux is built
+# runner `runner`; `npm`, Node's `process.platform` and `process.arch` joined by
+# `-`, as the package that chooses looks the platform's package up; and `wheel`,
+# the platform tags of its wheel. Linux is built
 # against musl, statically, so that one binary runs with glibc or with musl, and
 # its wheel carries both tags.
 [[platform]]
 target = "aarch64-apple-darwin"
 runner = "macos-15"
+npm = "darwin-arm64"
 wheel = ["macosx_11_0_arm64"]
 
 [[platform]]
 target = "x86_64-apple-darwin"
 runner = "macos-15-intel"
+npm = "darwin-x64"
 wheel = ["macosx_10_12_x86_64"]
 
 [[platform]]
 target = "aarch64-unknown-linux-musl"
 runner = "ubuntu-24.04-arm"
+npm = "linux-arm64"
 wheel = ["manylinux_2_17_aarch64", "manylinux2014_aarch64", "musllinux_1_1_aarch64"]
 
 [[platform]]
 target = "x86_64-unknown-linux-musl"
 runner = "ubuntu-24.04"
+npm = "linux-x64"
 wheel = ["manylinux_2_17_x86_64", "manylinux2014_x86_64", "musllinux_1_1_x86_64"]

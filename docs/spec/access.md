@@ -2,6 +2,8 @@
 
 Who is asking, in which space, and whether they may: every other context asks it, and none builds its model on it.
 
+Its contract is [principals and what they may do](principals.md): how a server knows a principal, the four roles and their permissions, and what is kept of who did what.
+
 **What it may use:** nothing: it is at the bottom of the map.
 
 ## Language
@@ -32,7 +34,7 @@ Never says, with what it says instead:
 
 ## Laws
 
-access keeps no law of its own. L17 of the [foundations](foundations.md), no secret value, is runs', and access gives runs names alone.
+access keeps three, A1 to A3, which its contract states with their holders ([principals](principals.md) §7): a space is closed, no permission means no change, and an act names its principal. L17 of the [foundations](foundations.md), no secret value, is runs', and access gives runs names alone. For its own calls it keeps H1 to H4 of the [API](api.md) page.
 
 ## Why
 

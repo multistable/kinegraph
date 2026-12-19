@@ -101,7 +101,7 @@ The machine takes one occurrence at a time, in the order in which the runner rec
 | A run's ending | A message, and the occurrence that leaves the run quiet | The message first: it is judged as any other, and the run goes on if it is admitted. The other first: the run has ended, and the message is refused |
 | A called run's ending | A message to a called run, and that run's end | The message first: it is sent. The end first: it is not, and its receipt says so |
 | A wait for a person | A person's answer, to an approval or to a held step, and the timer that ends its window | The answer first: it counts, and the timer changes nothing. The timer first: the window has ended, and the answer changes nothing |
-| A process's closing | A message of a process's own, and the turn whose emission closes the process | The message first: it is admitted, and no turn takes it. The closing first: the message gets the verdict that the run has no such receive |
+| A process's closing | A message of a process's own, and the emission that closes the process | The message first: it is admitted, and no turn takes it. The closing first: the message gets the verdict that the run has no such receive |
 
 Two occurrences that contend for nothing are *independent*.
 
@@ -113,19 +113,19 @@ That order is part of the contract, and all three runners keep it. A step may as
 
 ### 2.5 Messages
 
-A message reaches a run from outside it, or along a *message edge* of the workflow that called it. A message edge goes from a port to a call node, and names a receive of the workflow that the node calls. Each time its port is active under a tag, and its guard holds, the edge sends one message to the run that the call node started, at most once for each tag. Each message of an edge gets a *receipt*, which says whether it was sent and, if not, why: its guard was false or could not be evaluated, its payload could not be worked out, the called run was no longer live, or the sending failed.
+A message reaches a run from outside it, or along a *message edge* of the workflow that called it. A message edge goes from a port to a call node, and names a receive of the workflow that the node calls. Each time its port is active under a tag, and its guard holds, the edge sends one message to the run that the call node started, at most once for each tag. Each message of an edge gets a *receipt*, which is `sent`, or says why the message was not sent: `guard_false`, where its guard was false; `guard_failed`, where its guard could not be evaluated; `payload_failed`, where its payload could not be worked out; `not_live`, where the called run was no longer live; or `send_failed`, where the sending failed.
 
 A call node in the root region starts one run, which takes messages from any sender. A call node inside a region starts one run for each tag, so a message edge into it must leave a node of the same region, and its message goes to the run that was started under the sender's tag.
 
-A run gives each message that arrives the first verdict that applies:
+A run gives each message that arrives the first verdict that applies, and each has a name:
 
-1. the run has ended, or was asked to stop;
-2. the run has no such receive;
-3. the payload does not pass the receive's schema;
-4. it is a duplicate: an arrival with its id was taken before;
-5. the receive takes one message, and has taken it;
-6. the receive is at its cap;
-7. it is admitted.
+1. `run_ended`: the run has ended, or was asked to stop;
+2. `no_receive`: the run has no such receive;
+3. `violated`: the payload does not pass the receive's schema;
+4. `duplicate`: an arrival with its id was taken before;
+5. `taken`: the receive takes one message, and has taken it;
+6. `full`: the receive is at its cap;
+7. `admitted`.
 
 One set of ids serves every arrival of a run, so a message that carries the id of an emission that was taken is a duplicate too.
 
@@ -135,7 +135,7 @@ A receive has no in-edge and no firing. Each message that it admits is a token w
 
 ### 2.6 Bounds
 
-The graph has no cycle. A firing emits on a port up to the port's cap. The cap is the number that the kind's manifest states for the port, and a port for which it states none emits once. Where a node's own configuration declares the port, the cap is 500 unless the node says another number, and a call's port for an emit of its callee has that emit's cap. A receive admits messages up to its cap, which is 500 unless it says another number. A map takes items up to its cap, which is 500 unless it says another number. Calls nest at most 5 deep. A run's record of occurrences is cut at a fixed size, where the run goes on from a snapshot.
+The graph has no cycle. A firing emits on a port up to the port's cap. The cap is the number that the kind's manifest states for the port, and a port for which it states none emits once. Where a node's own configuration declares the port, the cap is 500 unless the node says another number, and a call's port for an emit of its callee has that emit's cap. A receive admits messages up to its cap, which is 500 unless it says another number. A map takes items up to its cap, which is 500 unless it says another number. Calls nest at most 5 deep. The occurrences that a runner keeps of a run are cut at a fixed size, where the run goes on from a snapshot.
 
 So the firings and tokens of a run are bounded by numbers that its documents state or leave at these defaults, and no run makes firings without end. Two things have no bound: the events that one firing which stays open takes in, and the time that a run lasts. A run waits for as long as something that it names is still open.
 
@@ -173,7 +173,7 @@ A law is a sentence that must be true of every run. The machine is not built yet
 | L14 | **Replacement.** On the recorded answers of the engine that kinegraph replaces, this engine gives the same observations, apart from the differences that are listed with their reasons | the recorded answers |
 | L15 | **Round trip.** A document that is written and read back is itself. The canonical form of a canonical form is itself. Converting a converted document changes nothing | a suite of properties |
 | L16 | **References.** A reference is legal exactly when it names an ancestor of the node that holds it, and a graph has no cycle | a suite of properties |
-| L17 | **No secret value.** The machine never has a secret's value: it holds names alone and resolves none, so no state or command of its making holds one. What a worker gives back is withheld before it leaves the worker, as the worker page says ([worker](worker.md) §2): withholding finds a value as it was given, of four characters or more | the types, and a suite of properties over the machine and over the worker's library |
+| L17 | **No secret value.** The machine never has a secret's value: it holds names alone and resolves none, so no state or command of its making holds one. What a worker gives back, and what the work of a mounted process emits, is withheld before it leaves the worker or the program, as the worker page says ([worker](worker.md) §2, §5): withholding finds a value as it was given, of four characters or more | the types, and a suite of properties over the machine, over the worker's library, and over the library that the work of a mounted process is written with |
 | L18 | **Fit follows direction.** Where the check says that one type fits another, every value of the first is a value of the second. What a schema says beyond its type is no part of fit, and is held where a value enters | a suite of properties over generated pairs of schemas |
 
 ## 5. Words
@@ -219,7 +219,7 @@ The kinds of node that the rules name:
 | **map** | a node that emits one token for each item of a list |
 | **collect** | the node that ends a map's region: it fires once, gathers what each item's work gave, and counts the items that failed against what it tolerates |
 | **receive** | a mailbox for messages, which a workflow offers by name |
-| **process** | a node whose work waits for events, such as a message of its own or a timer, and takes each in one turn |
+| **process** | a node that stays open while its work waits for events, such as a message of its own or a timer. Its work takes each in one turn, or is mounted ([manifest](manifest.md) §1) |
 | **call** | a node that runs another workflow, and emits what that run emits and how it ended |
 | **approval** | a node that waits for a person's answer |
 
@@ -228,7 +228,7 @@ Other words used here:
 | Word | Meaning |
 |---|---|
 | **attempt** | one try at a job |
-| **job** | a firing's work, one turn of a process, or a provider's upkeep ([providers](providers.md) §5), as a worker is asked to do it. A job is tried in attempts |
+| **job** | a firing's work, one turn of a process, or a provider's upkeep ([providers](providers.md) §5), as a worker is asked to do it; or the work of a mounted process, as its runner starts it. A job is tried in attempts |
 | **timer** | a time that the run waits for |
 | **held step** | a firing whose attempts ran out and which waits for a person to run it again or fail it |
 | **message** | a payload sent to one of a run's receives |
@@ -274,7 +274,7 @@ The engine is modelled on none of these as a whole. Each row says what was taken
 
 **Why one state.** The engine that kinegraph replaces kept what admits an emission in one store, what makes a node ready in another, and a few facts that change both in its host. Each was right, and no text could say what "the state" was. One value can be saved, compared and replayed, and laws 2 and 11 can be stated at all.
 
-**Why the record is what arrived.** A record of what was decided would have to be kept true to the rules that decided it, across editions. A record of what arrived needs only that the rules give the same answer twice, which law 1 holds.
+**Why what is recorded is what arrived.** What was decided, once kept, would have to be kept true to the rules that decided it, across editions. What arrived needs only that the rules give the same answer twice, which law 1 holds.
 
 **Why a firing and a token are two things.** A node that stays open works once and emits many times. The engine that kinegraph replaces recorded each emission as one more firing of its node, so one name covered the work and what the work gave. Here the work is the firing, what it gave is the token, and a receive, which does no work, has tokens and no firing.
 

@@ -1,0 +1,331 @@
+# The API
+
+How a client asks a server over HTTP, and how it is answered: the form of a request, the order in which one is judged, the form of a refusal, and every call that a server takes. This page is no single context's contract. Each call belongs to the context under whose name it stands, and what it does is said on that context's pages: [starting a run](starts.md), [the record](record.md), [the worker](worker.md), [deployments](deployments.md), [providers](providers.md) and [principals](principals.md). This page says how each is asked and answered, and it uses their words. A server's own pages ask through it as every other client does, and have no call of their own.
+
+## 1. A request and its answer
+
+**A call is asked with `POST`,** at `/v1/spaces/{space}/{context}/{call}`: the space's name (principals §1), the context that the call is of, which is `runs`, `releases`, `intake` or `access`, and the call's name. So the address alone says in which space a request asks, and for what. Everything else that it says is in its body. One call, which asks who its principal is, names no space (§7.4).
+
+**A body is one JSON object,** in UTF-8, and an empty body is read as an empty object. A request names the media type `application/json` or one that ends in `+json`, and one that names none is read as JSON, as at the door (starts §4.3). A body is 2,097,152 bytes at most, which is twice what a value may be, so that a value at its bound reaches what validates it ([bounds](bounds.md) §1). It is 16,777,216 for `deploy` and `plan`, which carry a space's documents and their manifests.
+
+**A server refuses what it does not know, and a client ignores it.** A body that holds a member that its call does not take is refused (§4), so a misspelt member is never read as one that was left out. An answer may hold a member that its client does not know, and the client reads past it (§9).
+
+**A request that is done is answered with status 200** and one JSON object, as `application/json`. Every other answer is a refusal, and its body is a problem (§4). There are two exceptions: the two routes of signing in that send a browser on (§7.4), and the route of the metrics, which answers in a text format (§7.5).
+
+**What is not there is left out.** Where this page or another says that a member is there where something holds, the member is left out wherever it does not, and is never written as null. Null is written only where a page gives it as a value. An instant is written as the types page says (types §2.6): text in the form of RFC 3339, in UTC.
+
+## 2. The routes that ask no credential
+
+| Route | What it answers |
+|---|---|
+| `GET /livez` | status 200 and an empty object, for as long as the server runs |
+| `GET /readyz` | the same where the server reaches its store, and `unavailable` (§4) where it does not |
+| `GET /v1/reasons`, `GET /v1/reasons/{reason}` | the reasons, or one of them (§4) |
+| `GET /v1/access/sign-in`, `GET /v1/access/sign-in/callback`, `POST /v1/access/sign-out` | signing in, which a browser does by the first two by itself, and signing out (§7.4) |
+| the door, `/v1/hooks/{space}/{slug}` | a request from outside, which its trigger proves and which the door judges in its own order (starts §4.3) |
+
+Every other request is judged as §3 says.
+
+## 3. How a request is judged
+
+A request is judged in this order, and refused at the first check that it fails. The order is the one that access states (principals §4), with the route and the body where each is read.
+
+| | What is judged | Refused as |
+|---|---|---|
+| 1 | **Its credential** (principals §2), and with it the origin rule below | `unauthenticated`, `credential_refused`, `keys_unavailable`, `foreign_origin` |
+| 2 | **Its route:** its method and its address name a call | `unknown_route` |
+| 3 | **Its space:** its principal has a role in the space that the address names | `not_found` |
+| 4 | **Its permission:** that role holds the permission that the call needs | `forbidden` |
+| 5 | **Its body:** its media type, then its length, then that it is a JSON object which holds what the call takes and nothing else | `unsupported_media_type`, `too_large`, `malformed` |
+| 6 | **What it asks,** as the call's own page judges it. What it names and is not in the space is `not_found` | the call's own |
+
+So a request with no good credential learns nothing, not even whether its address names a call. One for a space that is not its principal's is answered as it would be were the space empty, whatever its body holds. And no byte of a body is read for a principal that may not make the call.
+
+**The origin rule.** A browser sends the header `Origin` with every `POST` that a page makes, and a page of another origin can make one with no leave of the server's. So a request whose principal does not come from the `Authorization` header is judged by where it comes from:
+
+- one that presents a session is refused as `foreign_origin` where it has no `Origin` header, or one that is not the server's own address;
+- one that would be given the development identity is refused so where it has an `Origin` header that is not the server's own address. The [command line](cli.md) sends none (§6 there), and passes, as does any client that sends no `Origin` header.
+
+*The server's own address* is the scheme, the host and the port at which the settings say that the server is reached (`address`, [settings](settings.md) §2). Where they say none, a server in development mode takes `http://127.0.0.1` and `http://localhost`, each with the port that it listens on.
+
+## 4. A problem
+
+A refusal is answered with a *problem*: a JSON object in the form of RFC 9457, as `application/problem+json`. It has these members, and no other:
+
+| Member | What it holds |
+|---|---|
+| `type` | `/v1/reasons/` and the reason, a reference that the server itself answers (§2) |
+| `status` | the answer's status |
+| `title` | the reason's sentence, which is the same each time |
+| `code` | the reason's class (below) |
+| `reason` | the reason: the fixed name of why the request was refused |
+| `details` | an object with what this refusal says beyond its reason, under the keys that the reason states in the table below, and an empty object where it states none |
+| `fix` | one sentence that says what the client does next, the same each time for a reason |
+
+A problem holds no sentence that is written for the one refusal. What differs from one refusal to the next is in `details`, under keys that are stated, so a client never reads a message to find out what happened.
+
+**A reason has one of six classes,** which says what its client may do, and which the [command line](cli.md) gives an exit class (§4):
+
+| Class | The client |
+|---|---|
+| `unauthenticated` | presents a credential, or a good one |
+| `not_found` | named something that is not there for it |
+| `invalid_input` | sent a request that is not written as the server takes it, and mends the request |
+| `refused` | was understood, and asked for what may not be done as things stand |
+| `transient` | may make the same request again |
+| `generic` | met a fault of the server's own |
+
+**The reasons** are one list. `GET /v1/reasons` answers `items`, with each reason's name, status, class, title, the keys of its details and its fix, and `GET /v1/reasons/{reason}` answers one of them.
+
+| Reason | Status | Class | A request is refused so where | `details` |
+|---|---|---|---|---|
+| `unauthenticated` | 401 | `unauthenticated` | it is to present a credential and presents none (principals §2.5) | |
+| `credential_refused` | 401 | `unauthenticated` | its credential fails a check | `check`, the check's name (principals §2.1, §2.3) |
+| `keys_unavailable` | 503 | `transient` | the server cannot read the identity provider's keys | |
+| `foreign_origin` | 403 | `refused` | the origin rule refuses it (§3) | |
+| `unknown_route` | 404 | `not_found` | its method and its address name no route | |
+| `not_found` | 404 | `not_found` | its principal has no role in the space, or what it names is not in the space; or, at the door, no live trigger of the space has the slug (starts §4.3) | |
+| `forbidden` | 403 | `refused` | its principal's role does not hold the permission that the call needs | `permission` and `role` |
+| `unsupported_media_type` | 415 | `invalid_input` | it names a media type that is not JSON | |
+| `too_large` | 413 | `invalid_input` | its body is longer than the call takes (§1) | `limit_bytes` |
+| `malformed` | 400 | `invalid_input` | its body is not JSON, is no object, lacks a member that the call needs, or holds one that the call does not take or does not take so | `at`, a JSON Pointer (RFC 6901) to the position in the body; `expected`, what the call takes there; and `found`, the kind of value that is there. They are said as a violation says them (types §2.5), and never hold the value |
+| `version_unspoken` | 400 | `invalid_input` | its `protocol` is a version that the server does not speak (worker §3) | `speaks`, the versions that it does |
+| `start_refused` | 422 | `refused` | a start is refused (starts §2) | `step`, and `violation` where there is one |
+| `deployment_refused` | 422 | `refused` | a deployment is refused (deployments §8) | `stage` and `reasons` (§7.2) |
+| `run_live` | 409 | `refused` | it asks to delete the record of a run that is live (record §5) | |
+| `not_open` | 409 | `refused` | it answers an approval or a held step that is not open, or with an answer that is the other's (§7.1) | |
+| `method_not_allowed` | 405 | `invalid_input` | at the door: its method is not among the trigger's (starts §4.3) | |
+| `sender_unproven` | 401 | `unauthenticated` | at the door: it does not prove its sender (starts §4.2) | `step`, the number of the step that did not hold, where the proof has steps |
+| `unavailable` | 503 | `transient` | the server could not finish what was asked. It may have been done or not, and §8 says what the same request does when it is made again | |
+| `internal_error` | 500 | `generic` | the server met a fault of its own | |
+
+A 401 that §3 gives carries the header `WWW-Authenticate: Bearer`, and a 405 the header `Allow`, as HTTP asks.
+
+## 5. Lists
+
+A call that answers a list takes two members beside its own: `limit`, from 1 to 100, which is 50 where left out; and `after`. It answers `items`, in the order that the call states, and `next` where more remain. `next` is a text that the server made. A client sends it back as `after`, exactly as it came and with the same other members, and is answered with the items that follow.
+
+An item of a list is never a whole payload: a run comes without its input and its output, and a deployment without its evidence. Each is read whole by the call that reads one.
+
+## 6. Requests that wait
+
+There is one way to wait for something: a request that the server holds. Two calls take `wait_seconds`, from 0 to 60, which is 0 where left out: `take` (worker §5) and `read` (§7.1). The server answers as soon as it has what was asked for, and when the time is up it answers with nothing new. It may answer so before the time is up, and the client asks again.
+
+A server sends no stream of events and opens no socket. A reader that keeps up with a run holds its record as of a number, and asks for what changed after it (record §7).
+
+## 7. The calls
+
+In the tables, a member with `?` may be left out, and the permission is the one that the call needs (principals §3). Which calls are kept as acts, access says (principals §5).
+
+### 7.1 runs
+
+| Call | Permission | Its body holds | It answers |
+|---|---|---|---|
+| `start` | `start` | `workflow`, a name; `event?`, an object; `key?`; `labels?`; `trigger?`, a trigger's id (starts §1) | `verdict`, which is `started` or `duplicate`, and `run`, the run's id, as the door does (starts §4.3) |
+| `find` | `read` | what the runs are found by (below), and a list's members (§5) | a list of runs, newest first by the instant at which they started |
+| `read` | `read` | `run`; `after?`, a record's number; `wait_seconds?` | the record, or an update (below) |
+| `message` | `message` | `run`; `id`, the message's id, a text of at least one character; `receive`, a receive's name, or `node`, `tag` and `name`, a process's firing and the message's name; `payload` | `verdict`, by the name that the foundations give it (§2.5), and `violation` beside `violated` |
+| `stop` | `stop` | `run` | `status`, the run's status as it then stands |
+| `answer` | `answer` | `run`; `node` and `tag`, the firing; `answer`, which is `approve` or `reject` of an approval, and `again` or `fail` of a held step; `comment?`, with an approval's answer alone | an empty object |
+| `label` | `label` | `run`; `labels`, an object of names with their texts | `labels`, all that the run then has |
+| `delete` | `delete` | `run` | an empty object |
+| `take` | `work` | `protocol`; `name` and `build`, the worker's; `kinds?` and `namespaces?`, lists of which at least one holds something; `max_jobs`, from 1 to 100; `wait_seconds?` | `jobs`, a list of what a worker is handed (worker §2), which may be empty |
+| `beat` | `work` | `protocol`; `key` and `attempt` | `answer`, which is `go_on`, `stop` or `unknown` (worker §3) |
+| `settle` | `work` | `protocol`; `key` and `attempt`; and exactly one of `result` and `failure` (worker §3) | `answer`, which is `accepted`, `ended`, `unknown` or `violated`, and `violation` beside `violated` |
+| `workers` | `read` | a list's members | a list of the workers that are seen (below), by their names |
+
+**`start`.** A start by name is judged as every start is (starts §2). `labels` is an object of names with their texts. A start that is refused is `start_refused`, and its `step` is the name that the starts page gives the step.
+
+**`find`.** These members say which runs are found (record §6), and several together find the runs that fit them all:
+
+| Member | Finds the runs |
+|---|---|
+| `workflow?` | of the workflow of that name |
+| `revision?` | that started from that revision |
+| `status?` | whose status is one of the list |
+| `labels?` | that have each label of the object, with its text |
+| `key?` | whose key it is |
+| `caller?` | that the run of that id called |
+| `started_from?`, `started_before?` | that started at the first instant or after it, and before the second |
+| `open?` | that wait for something of that kind (record §2.6) |
+
+Each item holds the run's own fields (record §2.1) without `input` and `output`. Beside an open `approval` it holds `asked`, and beside an open `held_step` the `failure` of the firing's last attempt, as the record has them (record §2.2, §2.3). So what waits for a person in a space is read with one request.
+
+**`read`.** A record and an update are written alike:
+
+| Member | What it holds |
+|---|---|
+| `number` | the record's number |
+| `run` | the run's own fields (record §2.1), with their `changed` |
+| `firings`, `tokens`, `messages`, `receipts` | the record's other parts (record §2.2 to §2.5), each kind as a list |
+
+With no `after`, the answer is the whole record. With `after`, it is the update: `number`, and of the rest what changed after that number alone (record §7), so `run` is left out where the run's own fields did not change, and a list may be empty. With `after` and `wait_seconds`, the server holds the request until the record's number is greater than `after` (§6). `wait_seconds` with no `after` is `malformed`.
+
+**`message`.** The principal is the message's sender. A run that has ended, or that was asked to stop, is answered `run_ended`, as the foundations say, and a run that is not in the space is `not_found`.
+
+**`stop`.** A stop of a run that was asked to stop already, or that has ended, changes nothing, and is answered like the first.
+
+**`answer`.** The principal is who answered. The first answer counts (kinds §6, machine §5.3). An answer for a firing that has no open approval and no held step, or one that gives `again` or `fail` to an approval or `approve` or `reject` to a held step, is `not_open`. The record then says how the firing closed, and who answered.
+
+**`label`.** Each label of the body is put on the run, and takes the text of one of its name that the run had. No call takes a label off.
+
+**`delete`.** The record is removed as the record page says (§5). Of a live run it is `run_live`.
+
+**The worker's three calls** are the worker page's (§3), and `protocol` is the version that it states. `kinds` holds each kind and its version as a node writes them, such as `shop.refund@1`, and `namespaces` each namespace that the worker takes by (providers §4). A worker is *seen* while the server holds a `take` of its name open, and for 90 seconds after its last call. Of each that is seen, `workers` says the `name`, the `build`, the `kinds` and the `namespaces` of its last `take`, and `seen_at`, the instant of its last call. Under a runner that hands out jobs through queues of its own (worker §5), no worker makes these calls, and what the list then holds is that runner's to say ([Temporal runner](temporal.md) §9).
+
+### 7.2 releases
+
+| Call | Permission | Its body holds | It answers |
+|---|---|---|---|
+| `deploy` | `deploy` | what a deployment is given (below) | `number`, the deployment's, and `changes`, those that it made |
+| `plan` | `plan` | the same | `changes`, those that the deployment would make; or `refusal`, the one that it would get |
+| `deployments` | `read` | `workflow?`, a name; a list's members | a list of deployments, newest first. With `workflow`, those that changed that workflow |
+| `deployment` | `read` | `number` | the deployment, with its evidence |
+| `deployments_after` | `read` | `number`, which is 0 for the first; `limit?` | `items`, the deployments after that number, oldest first |
+| `workflows` | `read` | a list's members | a list of the space's workflows, by their names: `name`, and `revision`, the digest of the live one, where one is |
+| `revision` | `read` | `workflow` and `revision`, a digest | `document`, and `manifests`, a list of the manifests that the revision holds |
+
+**What a deployment is given** (deployments §2):
+
+| Member | What it holds |
+|---|---|
+| `workflows` | a list in which each item is an object with `document`, a document; or with `name` and `revision`, the digest of a revision that the workflow has |
+| `manifests?` | a list of manifests |
+| `prune?` | true where the deployment prunes |
+| `labels?` | an object of names with their texts |
+| `evidence?` | an object |
+
+**A deployment** is written with `number`; `made_by`, a principal's name; `made_at`; `prune`; `labels`; `evidence`; and `changes`. **A change** is written with `workflow`, a name; `change`, which is `added`, `retired` or `changed`; `revision`, the digest of the revision that is live after it, where one is; and beside `changed`, `differs`, an object with the three lists of what differs, `nodes`, `fields` and `kinds` (deployments §6).
+
+**A refusal** is written with `stage` and `reasons`, by the names that the deployments page gives both (§8). Each reason holds `reason`, its name; `workflows`, the names of those that it is about; `kind`, where it is about a manifest, as a node writes the kind and its version; and `finding`, where the check made it, as the check reports one (types §3). A deployment that is refused is `deployment_refused`, and the problem's `details` are this object. A plan of it is answered with status 200 and the same object as `refusal`: the plan was made, and says what the deployment would be told.
+
+**`deployments_after`** is for a reader that keeps a list of its own (deployments §7). It reads on from the number of the last item that it was answered with, and an answer with no item says that it has them all. The call is no list of §5's: it takes `limit` as a list does, with the same bounds, and it takes no `after` and answers no `next`. Since the numbers have no gap, a reader that reads on so misses no deployment.
+
+### 7.3 intake
+
+| Call | Permission | Its body holds | It answers |
+|---|---|---|---|
+| `deliver` | `hand_in` | `protocol`; and `namespace`, `subscription`, `id` and `event` (providers §6) | `unlistened`, true or false, and `deliveries`, a list |
+| `deliveries` | `read` | `workflow?`; `trigger?`, a trigger's id; `verdict?`; a list's members | a list of deliveries, newest first, each without its body |
+| `delivery` | `read` | `id` | the delivery, with its body where intake kept one |
+| `subscriptions` | `read` | `namespace?`; a list's members | a list of subscriptions, by their namespaces and then their keys |
+
+**`deliver`** is the providers page's call, and `protocol` is the version that the worker page states. Where intake finds no trigger, `unlistened` is true and the list is empty. Otherwise the list holds one object for each delivery, in the order that the providers page gives: `workflow`, `trigger`, `verdict`, and `run` where there is one.
+
+**A delivery** is written with `id`, which intake gives it; `workflow` and `trigger`; `at`; `verdict`; `key`, where it had one; `run`, where it started or found one; and beside `rejected`, `why`: the `reason` and the `details` that a problem would hold. A rejected delivery's `body` is what was sent, as text, with what is not UTF-8 in it written as U+FFFD.
+
+**A subscription** is written with `key`, `namespace`, `kind`, `version`, `connection`, `config`, `state`, `id` and `error`, each where it has one, and `deployment`, the number of the deployment whose upkeep last settled it (providers §5).
+
+### 7.4 access
+
+| Route | Permission | Its body holds | It answers |
+|---|---|---|---|
+| `POST /v1/access/whoami` | none | nothing | `principal`, its name; `spaces`, a list of objects with `space` and `role`; and `every_space`, a role, where the credential is for every space (principals §3) |
+| `POST /v1/spaces/{space}/access/acts` | `read` | `principal?`; `permission?`; `run?` or `deployment?`; a list's members | a list of acts, newest first: `principal`, `permission`, `run` or `deployment`, and `at` (principals §5) |
+| `GET /v1/access/sign-in` | none | nothing. Its address may say `return_to`, a path of the server's own | sends the browser to the identity provider for people (principals §2.2) |
+| `GET /v1/access/sign-in/callback` | none | what the identity provider sends | gives the browser the session, and sends it to `return_to`, or to `/` |
+| `POST /v1/access/sign-out` | none | nothing | an empty object, and has the browser drop the session |
+
+`whoami` names no space, so nothing is judged of it after its credential and its body. With a credential for every space, `spaces` holds each space in which something was deployed, with that role.
+
+The three routes of signing in are there where the settings mark an identity provider for people, and are `unknown_route` where they mark none. A `return_to` that is not a path opening with one `/` is `malformed`. A callback whose credential fails a check is `credential_refused`. `sign-out` asks no credential, and is judged by the origin rule as a request that presents a session is (§3).
+
+### 7.5 The door, and the contexts that take no request
+
+The door is a route of intake's, outside every space's address, and the starts page states it whole (§4). Its refusals are problems too, with the reasons that §4 lists for each of its checks.
+
+**The server's metrics** are answered at `GET /metrics`, to a credential that is for every space with a role that holds `read`, in the text format that Prometheus reads. They are `forbidden` to any other, with the permission `read`, and with the role where the credential is for every space ([security](security.md) §5). The route names no space and takes no body, so nothing else of it is judged.
+
+graphs and rehearsals take no request. A document is checked where it is: by the command line with no server, and by releases in every plan and every deployment (deployments §3). A rehearsal runs where its scenario is, and its result comes to a server as a deployment's evidence.
+
+## 8. A request that is made again
+
+A client that got no answer, or `unavailable`, cannot tell whether its request was done. This table says what the same request does when it is made again:
+
+| The request | Made again |
+|---|---|
+| any call with the permission `read` or `plan` | changes nothing |
+| `start` with a `key` | makes no second run, and answers `duplicate` with the first's (starts §3) |
+| `start` with no `key` | **makes another run.** A client that may have to ask again gives a key |
+| `message` | is given the first verdict that applies, as every message is (foundations §2.5): `duplicate` where the first was taken, and the run has not ended and was not asked to stop. Where it has ended or was asked to stop since, the second is `run_ended`, and the record says what became of the first |
+| `stop`, `label` | changes nothing more |
+| `answer` | is `not_open`, since the first counted. The record says who answered |
+| `delete` | is `not_found`, since the record is gone |
+| `take` | **hands out other attempts.** Those of an answer that was lost end as lost (worker §4) |
+| `beat` | is answered as the attempt then stands |
+| `settle` | is answered `ended`, since the attempt ended with the first (worker §4) |
+| `deploy` | makes no change, and is kept as a deployment of its own (deployments §5) |
+| `deliver` | starts nothing twice: each start is `duplicate` (providers §6) |
+| a request at the door | as the trigger's `key` says (starts §3) |
+
+## 9. What may change
+
+The address says the version, `/v1`, and a request carries no other. The worker's and the provider's calls carry `protocol`, which is their pages' own.
+
+From the first release on, `/v1` changes by adding alone: a call, a member that a body may leave out, a member of an answer, a reason. A client reads past a member that it does not know, and takes a reason that it does not know by its class. Before that release, anything of it may change. The [versions](versions.md) page says what every other version promises.
+
+## 10. Laws
+
+| | Law | Held by |
+|---|---|---|
+| H1 | **One order.** Every request is judged in §3's order: one that would fail two checks is refused by the earlier, and what is judged later changes nothing of its answer | a suite over every route, with a request that fails each pair of checks |
+| H2 | **A refusal is a problem.** Every answer whose status is not 200, but for the two that send a browser on, is a problem whose reason is one of §4's, with that reason's status and class, and with details under that reason's keys alone | the types, which make a problem from a reason alone; and a suite over every route |
+| H3 | **Again is as §8 says.** A request that is made twice, with the first's answer lost or not, leaves what §8 says and nothing else | a suite over every call, with the first answer dropped |
+| H4 | **A list loses nothing.** An item that is in a list from its first answer to its last, whatever is written meanwhile, comes exactly once | a suite over every list, with writes between its answers |
+
+Each context keeps the four for its own calls.
+
+## 11. Words
+
+These are the API's own words, and no context's. Every other word of this page is the one that its context's page defines.
+
+| Word | Meaning |
+|---|---|
+| **route** | a method and an address that a server answers |
+| **call** | here, a named request to one context, as the worker page says it of its three. A call node is the kinds page's |
+| **problem** | the body that answers a request that is refused |
+| **reason** | the fixed name of why a request was refused |
+| **class** | which of six kinds a reason is, written as `code` |
+
+"Answer" is said here in the plain sense, of what a server gives back, as the worker page says it. The answer to an approval is runs' word, and the call `answer` gives one.
+
+Never said, with what is said instead:
+
+| Not said | Said |
+|---|---|
+| endpoint | route, or call |
+| error code, of a refusal | reason. An error code is the foundations' word, for a kind of failure of work |
+| response, of what a server gives its client | answer |
+| cursor, page token | `next`, and `after` |
+| event stream, live feed | an update, which a reader asks for (record §7) |
+| idempotent | what a request does when it is made again (§8) |
+
+## Why
+
+**Why every call is a `POST` with a body.** There is one way to say what is asked, and it is JSON. An address that held a run's id, or a filter in a second notation, would be a second way with its own rules for what may be written in it. And an address that is the same for every request of a call says the space and the permission by itself, so both are judged before a body is read.
+
+**Why 200 alone.** A client asks one question of a status: was it done. What was done is in the answer, under names, and a second status for "done, and something was made" says nothing that `verdict` does not.
+
+**Why a problem, and why it holds no sentence of its own.** RFC 9457 is a form that tools already read. A sentence written for one refusal is what a client ends up parsing, and then no wording can change. So a reason's two sentences are fixed, and what varies has a key.
+
+**Why a class beside the reason.** A client that meets a reason it does not know still has to do something. Six classes are few enough to write a branch for each, and one of them, `transient`, is the only leave to make the same request again.
+
+**Why the credential comes first.** A request that has not said who asks is told nothing, not even that an address names no call. So the list of what a stranger can learn from a server has one line.
+
+**Why the origin rule, and no check of the `Host` header.** A credential in the `Authorization` header is put there by code that holds it, and a page of another origin holds none. A session and the development identity are different: the browser, or the server, supplies them. Without the rule, any page that a person opens could act as that person, or as `dev` on their own machine. The alternative, to compare the `Host` header with the server's address, was rejected: it stops a page that reaches the server under another name, which the origin rule stops too, and it does not stop a page that asks by the right one.
+
+**Why one way to wait, and no stream.** A stream is a second protocol, with its own rules for where a reader takes up again, for what a proxy does to it, and for who may open it. A request that is held needs none of them: where to take up again is the record's number, and it is judged as every request is.
+
+**Why the address alone says the version.** A client and a server that told each other their versions would need a rule for every pair. A version that only gains things needs one rule, which is §9's.
+
+**Why graphs and rehearsals take no request.** A check that needed a server could not run where an author writes, and one more route to it would be one more way for the same document to be judged. A deployment and a plan already judge every document that a server is given.
+
+**Why a list holds no payload.** A list of fifty runs with their inputs, or of fifty deployments with their evidence, has no bound that anyone chose. The call that reads one thing answers one thing whole.
+
+**Why `find` says what an approval asks.** What waits for a person is the one list that a person opens to act on. Without it, that list would cost one request for each of its lines.
+
+**Why the reasons are served.** A problem's `type` is a reference, and one that nothing answers is a name with no meaning behind it. A client, or an agent that has only the server, reads from it everything that it may be refused with.
+
+**Why `unavailable` promises nothing.** A server that lost its store in the middle of a request does not know whether the write was kept. Saying so, with a table of what asking again does, is all that a client can use.
+
+**Why nothing says "too busy".** A server keeps no count of how much each client asks, and has no rule for when it would be too much. Where it cannot serve, it says `unavailable`.

@@ -82,7 +82,7 @@ Everything that a kind defines stands under `with`, and the kind's manifest says
 | `exhausted` | what follows the last failed attempt: `fail`, or `hold`, which makes the firing a held step | `fail` |
 | `hold_seconds` | how long a held step waits for a person, from 60 to 2,592,000 | 259,200 |
 
-`timeout_seconds` is 60 where the node and its manifest both leave it out.
+`timeout_seconds` is 60 where the node and its manifest both leave it out. A node of a mounted process states no `retry`, since its work is tried once, and its manifest always states `timeout_seconds` (manifest §1).
 
 ## 3. Edges and message edges
 
@@ -128,6 +128,8 @@ An object with a key `$expr` is never a literal. Data that must carry a key of t
 
 A text is never read as an expression. In a field that takes one, a literal text that opens with `$.` and is nothing but a path from a source, such as `"$.input.order_id"`, is refused, and the finding gives the expression that was meant.
 
+**An expression works from what it reads, and from nothing else.** It makes no function: it writes no `function`, and no partial application, which makes a function out of another. It names none of JSONata's functions that evaluate a text, read a clock or draw at random, which are `$eval`, `$now`, `$millis`, `$random` and `$shuffle`: not to call one, and not to pass one on or give it another name. Every other function of JSONata's may be called, passed to another as it is, or given another name. The time is the source `now`, which the step gives (below). So the same reads give the same value, wherever and whenever an expression is evaluated, which the machine needs of everything that it works out (foundations, L1). A guard in CEL calls the functions of CEL's standard definitions and no others: none of an extension library, and none of the engine's own. None of those reads a clock or draws at random.
+
 **A template** is text with *slots*. A slot is a path between `{{` and `}}`, with any spaces around it: `"Order {{ input.order_id }}"`. A template stands in a text field that its kind marks as taking one, and there every `{{` opens a slot. In any other field the same characters are plain text. A template has no way to write `{{` as text. A field that takes a template takes an expression too, and a text that must hold those characters is built by one.
 
 **A predicate** is an object with a key `op`, and is written only as a guard. Three operators join other predicates, and the rest test one *subject*, which is a path:
@@ -150,7 +152,7 @@ Each row says when its first operator is true. A second operator that opens with
 
 **A guard** is written under the field `when`, wherever it stands: on a node, on an edge, on a message edge, and on each case of a choice. It is an expression that gives a boolean, a predicate, or text in CEL, which is written as an expression is, with a second key: `{"$expr": "input.cents > 10000", "lang": "cel"}`. `lang` is `jsonata` where it is left out, and only a guard may say `cel`.
 
-**A path** is written as JSONata writes one, in every form: keys joined by dots, and an index into a list between brackets, as in `steps.fetch.output.items[0].id`. A key that is not a plain name stands between backticks, and a node's id with a hyphen in it is such a key: `` steps.`write-records`.output.deal ``. At the start of a path, `$` names the whole of what the path reads from, so `$.input.cents` and `input.cents` are one path. A path starts at one of these *sources*:
+**A path** is written as JSONata writes one, in every form: keys joined by dots, and an index into a list between brackets, as in `steps.fetch.output.items[0].id`. A key that is not a plain name stands between backticks, and a node's id with a hyphen in it is such a key: `` steps.`fetch-order`.output.total ``. At the start of a path, `$` names the whole of what the path reads from, so `$.input.cents` and `input.cents` are one path. A path starts at one of these *sources*:
 
 | Source | What it reads |
 |---|---|
@@ -161,10 +163,10 @@ Each row says when its first operator is true. A second operator that opens with
 | `now` | the time of the step in which the read is made, as an instant |
 | `run` | the run: its `id`, the `revision` that it runs, the instant at which it `started_at`, and its `depth`, which counts the calls above it |
 | `space` | the name of the run's space |
-| `secrets.<name>` | a secret, by name. The machine carries the name alone, so a secret is read only where a worker does the work (below) |
+| `secrets.<name>` | a secret, by name. The machine carries the name alone, so a secret is read only where the work is done outside the machine (below) |
 | `event` | a trigger's event. A trigger's `input_mapping` reads it (§5), and so does the `key` of a trigger at the door ([starts](starts.md) §4), and nothing else |
 
-A read of a secret is the whole of an expression, as in `{"$expr": "secrets.shop_key"}`, and it stands in the configuration of a node whose work a worker does: an effect or a process. The machine has no value to work anything out with, so it reads a secret nowhere else: not inside a longer expression, not in a template or a guard, and not in the configuration of a node whose work the machine does itself. The position has the type text, and the worker's library fills it ([worker](worker.md) §2).
+A read of a secret is the whole of an expression, as in `{"$expr": "secrets.shop_key"}`, and it stands in the configuration of a node whose work is done outside the machine: an effect or a process. The machine has no value to work anything out with, so it reads a secret nowhere else: not inside a longer expression, not in a template or a guard, and not in the configuration of a node whose work the machine does itself. The position has the type text, and the library that the work is written with fills it: a worker's, or that of a mounted process ([worker](worker.md) §2, §5).
 
 A firing that failed is the one with an error. A firing that was cancelled has none, and `successful`, `skipped` and `upstream_failed` are each false of it.
 
@@ -195,7 +197,7 @@ What the output may read is the types page's to say (types §2.2): it reads the 
 
 Before any type is looked at, the check refuses a document in which:
 
-1. an object holds a field that it does not take, or the file names a key twice, or `kinegraph` is not `1`;
+1. an object holds a field that it does not take, or the file names a key twice, or nests deeper than a file may ([bounds](bounds.md) §1), or `kinegraph` is not `1`;
 2. two nodes share an id, two message edges share an id, or two edges share their `from`, `port` and `to`;
 3. an edge or a message edge names a node that the document does not hold, an edge leaves and enters one node, or the edges make a cycle;
 4. an edge or a message edge leaves a port that its node does not have;
@@ -203,9 +205,10 @@ Before any type is looked at, the check refuses a document in which:
 6. there is no trigger;
 7. an edge leaves the `error` port of a node that does not say `on_error: continue` (foundations §2.3);
 8. a message edge's `to` is not a call node;
-9. `retry` or `timeout_seconds` stands on a node whose kind's work is not done in attempts, or `join`, `when` or `on_error` stands on a receive, which has no firing (foundations §2.5);
-10. an expression stands where none may, a slot holds what is not a path, a literal text is a path that opens with `$.` where an expression may stand, or the text of an expression, of a guard in CEL or of a pattern does not parse;
-11. a secret is read anywhere but as the whole of an expression in the configuration of an effect or a process (§4).
+9. `retry` or `timeout_seconds` stands on a node whose kind's work is not done in attempts, `retry` stands on a node of a mounted process, or `join`, `when` or `on_error` stands on a receive, which has no firing (foundations §2.5);
+10. an expression stands where none may, a slot holds what is not a path, a literal text is a path that opens with `$.` where an expression may stand, or the text of an expression, of a guard in CEL or of a pattern does not parse, or one of them, or a predicate, passes its bound (bounds §2);
+11. a secret is read anywhere but as the whole of an expression in the configuration of an effect or a process (§4);
+12. an expression makes a function, or names one that it may not, or a guard in CEL calls a function that is not of CEL's standard definitions (§4).
 
 The foundations add what the check refuses of regions and of joins (§2.1, §2.2), and the types page what it refuses of reads and of fit. The check reports every finding, each with its file, line and column (types §3).
 
@@ -248,6 +251,8 @@ Never said, with what is said instead:
 **Why an expression is always an object.** A text that is sometimes a path makes every text a question, for the author and for the check. With `$expr`, a text is a text, and what reads a value says so.
 
 **Why a path is JSONata's.** An expression is JSONata, and a path alone is the simplest expression. A second way of writing paths, for slots and for subjects, would be a second rule for which keys need quoting and how an index is written. The price is the backticks around a node's id with a hyphen in it.
+
+**Why an expression makes no function and reads no clock.** A function that an expression makes can call itself, and then nothing says that the expression ends. None is made in any form, so that the rule has no edge to argue over. A clock or a draw at random gives one value when a step runs and another when the run is read again, and the two would not be one run (foundations, L1 and L2). A text that is evaluated is an expression that the check never read.
 
 **Why a guard is always `when`.** A guard means the same wherever it stands, so it is written the same.
 

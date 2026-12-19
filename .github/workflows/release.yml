@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # The release: builds the program once for each platform of packaging/release.toml,
 # packs its archive and its wheel with the notices of what it is built from, lists
-# every artefact with its digest in SHA256SUMS, names what a release attests, and
-# proves each archive and wheel on its own platform. It publishes nothing to a
-# registry until the release jobs that publish arrive. A push to `main` also
-# publishes its development build (the job `dev`).
+# every artefact, the two clients among them, with its digest in SHA256SUMS, names what a release attests, and
+# proves each archive and wheel on its own platform. Its publishing jobs run on
+# `main` for a version with no tag: on a push when the version is stable, which the
+# merge of the release pull request makes, and by hand for any version; and only as
+# dry runs while `RELEASE` says `dry`. A push to `main` also publishes its development build (the job `dev`).
 #
 # A push to `main` runs it when it changes what a release is made of, the first list
 # of paths below; no other path is something that the program, the page or the
@@ -33,7 +34,9 @@ on:
   push:
     branches: [main]
     # What the release is built from: the program's crates and their lock, the page
-    # it serves, the packaging, the pins, the licence files and this workflow.
+    # it serves, the two clients, the packaging, the pins, the licence files and this
+    # workflow. `python/uv.lock` names the client's dependencies, which its proof
+    # installs by their hashes.
     paths:
       - .cargo/**
       - .github/workflows/release.yml
@@ -43,9 +46,12 @@ on:
       - NOTICE
       - crates/**
       - packaging/**
+      - python/kinegraph/**
+      - python/uv.lock
       - rust-toolchain.toml
       - tools/xtask/tools.toml
       - tsconfig.base.json
+      - typescript/kinegraph/**
       - ui/**
   # How the release is made: a pull request that changes it proves the whole as a
   # dry run before it lands. A pull request that changes only what the release is
@@ -71,6 +77,10 @@ defaults:
 env:
   CARGO_TERM_COLOR: never
   NO_COLOR: 1
+  # Whether the publishing jobs publish: `dry` makes each registry's dry run, with the
+  # arguments of its publishing step, and reaches no step that publishes. It is this
+  # one value, set nowhere else; the change that makes a release real changes it.
+  RELEASE: dry
 
 jobs:
   plan:
@@ -86,6 +96,8 @@ jobs:
       node: ${{ steps.pins.outputs.node }}
       pnpm-url: ${{ steps.pins.outputs.pnpm-url }}
       pnpm-sha256: ${{ steps.pins.outputs.pnpm-sha256 }}
+      untagged: ${{ steps.tagged.outputs.untagged }}
+      stable: ${{ steps.tagged.outputs.stable }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -98,6 +110,15 @@ jobs:
             echo "musl=$(python3 -I packaging/package.py matrix --musl)"
           } >> "$GITHUB_OUTPUT"
           python3 -I packaging/package.py files
+      # A release makes the tag `v<version>`, so a version untagged is one to publish.
+      - id: tagged
+        name: Say whether the version is untagged
+        run: |
+          version=$(python3 -I packaging/package.py version | jq -r .version)
+          found=0
+          git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null || found=$?
+          python3 -I packaging/package.py untagged "$found" >> "$GITHUB_OUTPUT"
+          python3 -I packaging/package.py stable >> "$GITHUB_OUTPUT"
       # The versions that the checks run, from `tools/xtask/tools.toml`. Not by the action
       # `tools`, whose files come from a cache: what is published is built from nothing kept.
       - name: Read the pins of uv, Node and pnpm
@@ -234,16 +255,17 @@ jobs:
         with:
           name: notices
           path: notices
-      - name: Pack the archive and the wheel (by hatchling), each with the one binary
+      - name: Pack the archive, the wheel (by hatchling) and the npm package, each with the one binary
         run: |
           wheel-env/bin/python -I packaging/package.py platform --target "$TARGET" --binary "target/$TARGET/release/kinegraph" --notices notices/THIRD-PARTY-NOTICES --out out
-          shasum -a 256 "target/$TARGET/release/kinegraph" out/*.tar.gz out/*.whl
+          shasum -a 256 "target/$TARGET/release/kinegraph" out/*.tar.gz out/*.whl out/*.tgz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: platform-${{ matrix.target }}
           path: |
             out/*.tar.gz
             out/*.whl
+            out/*.tgz
           if-no-files-found: error
           retention-days: 30
 
@@ -302,9 +324,98 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # The two clients, each built once: the Python client's source distribution by
+  # hatchling, and its wheel from that source distribution; and the TypeScript
+  # client's package, of the JavaScript and the declarations that the compiler of
+  # its own lock emits from its source. Neither holds a bill of materials: the one
+  # holds no dependency, and the other's one dependency is a range, not a file.
+  clients:
+    name: clients
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ needs.plan.outputs.node }}
+          package-manager-cache: false
+      - name: Install pnpm at its pin, by its digest
+        env:
+          URL: ${{ needs.plan.outputs.pnpm-url }}
+          SHA256: ${{ needs.plan.outputs.pnpm-sha256 }}
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/pnpm.tar.gz" "$URL"
+          echo "$SHA256  $RUNNER_TEMP/pnpm.tar.gz" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/pnpm"
+          tar --extract --gzip --file "$RUNNER_TEMP/pnpm.tar.gz" --directory "$RUNNER_TEMP/pnpm"
+          echo "$RUNNER_TEMP/pnpm" >> "$GITHUB_PATH"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ needs.plan.outputs.uv }}
+          enable-cache: false
+      - name: Install hatchling and what it needs, each by its hash in the lock
+        run: |
+          uv venv --no-config --python "$(python3 -I packaging/package.py runtime python)" wheel-env
+          uv pip install --no-config --python wheel-env --require-hashes --only-binary :all: -r packaging/wheel/build.txt
+      - name: Write the Python client's source distribution, and its wheel from it
+        run: wheel-env/bin/python -I packaging/package.py client --out out
+      - name: Emit the TypeScript client's JavaScript and declarations, and pack its package
+        run: |
+          pnpm --dir typescript/kinegraph install --frozen-lockfile
+          typescript/kinegraph/node_modules/.bin/tsc --version
+          typescript/kinegraph/node_modules/.bin/tsc typescript/kinegraph/src/describe.ts --declaration --isolatedDeclarations --strict --target es2024 --module esnext --outDir emitted
+          python3 -I packaging/package.py typescript-client --emitted emitted --out out
+          sha256sum out/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: clients
+          path: out/*
+          if-no-files-found: error
+          retention-days: 30
+
+  # The npm package that chooses among the platforms' packages, `<npm-program>`:
+  # the launcher, whose own cases run first, and the notices. It holds no program, and
+  # no bill of materials: it depends on nothing but the platforms' packages, each of
+  # which holds the program of an archive whose bill there is.
+  chooser:
+    name: npm package that chooses
+    needs: [plan, notices]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ needs.plan.outputs.node }}
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notices
+          path: notices
+      - name: Run the launcher's cases, and pack the package
+        run: |
+          node packaging/npm/check.js
+          python3 -I packaging/package.py chooser --notices notices/THIRD-PARTY-NOTICES --out out
+          sha256sum out/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chooser
+          path: out/*
+          if-no-files-found: error
+          retention-days: 30
+
   digests:
     name: digests
-    needs: [notices, build, image]
+    needs: [notices, build, image, clients, chooser]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -315,7 +426,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: "{platform-*,boms,image}"
+          pattern: "{platform-*,boms,image,clients,chooser}"
           path: artefacts
           merge-multiple: true
       - name: Check that the run made every artefact the release names, and nothing else
@@ -357,7 +468,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: "{platform-*,boms,image}"
+          pattern: "{platform-*,boms,image,clients,chooser}"
           path: artefacts
           merge-multiple: true
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -368,7 +479,7 @@ jobs:
         run: python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
 
   prove:
-    name: run ${{ matrix.target }} from its archive and by uvx
+    name: run ${{ matrix.target }} from its archive, by uvx and from npm's packages
     needs: [plan, digests]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
@@ -380,6 +491,7 @@ jobs:
     env:
       TARGET: ${{ matrix.target }}
       WHEEL: ${{ matrix.wheel }}
+      NPM: ${{ matrix.npm }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -391,6 +503,10 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: platform-${{ matrix.target }}
+          path: artefacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: chooser
           path: artefacts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -409,7 +525,33 @@ jobs:
           uvx --offline --no-index --no-config --isolated --from "artefacts/$WHEEL" kinegraph describe > uvx.txt
           cmp archive.txt uvx.txt
           cat archive.txt
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ needs.plan.outputs.node }}
+          package-manager-cache: false
+      # The platform's package as `publish-npm` will publish it: its file named from `./`,
+      # since npm reads a bare `folder/file` as a repository on GitHub, under the tag
+      # read from the version. No provenance, which needs a publishing run's identity;
+      # the registry is an address nothing listens on, so nothing leaves.
+      - name: Publish the platform's npm package as a dry run, with no registry
+        env:
+          npm_config_fetch_retries: "0"
+        run: npm publish --dry-run --registry http://127.0.0.1:9/ --tag "$(python3 -I packaging/package.py npm-tag)" "./artefacts/$NPM"
+      # Unpacked where npm installs them, as each holds no dependency to fetch; the
+      # launcher then finds the platform's package as an install leaves it.
+      - name: Run the program from npm's packages, by the package that chooses, and compare what it says
+        run: |
+          for package in chooser "$TARGET"; do
+            place="reader/node_modules/$(python3 -I packaging/package.py npm-name "$package")"
+            mkdir -p "$place"
+            tar --extract --gzip --strip-components 1 --file "artefacts/$(python3 -I packaging/package.py npm-file "$package")" --directory "$place"
+          done
+          node "reader/node_modules/$(python3 -I packaging/package.py npm-name chooser)/bin/kinegraph.js" describe > npm.txt
+          cmp archive.txt npm.txt
 
+  # npm's packages are not run here: each platform's package holds its archive's
+  # program byte for byte, which this job runs on musl, and the launcher chooses by
+  # Node's platform and processor alone, which `prove` runs on each platform.
   prove-musl:
     name: run ${{ matrix.target }} from its archive and its wheel on Alpine
     needs: [plan, digests]
@@ -452,6 +594,310 @@ jobs:
             cat /tmp/archive.txt
           '
 
+  # Each client reads what the program says of itself, and what would go to PyPI
+  # passes its checks: PyPI's own dry run is no upload, so its proof is the exact
+  # list of files the upload names, checked by twine, and the action's image held to
+  # its digest.
+  prove-clients:
+    name: run the clients on what the program says, and check what PyPI would take
+    needs: [plan, digests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{platform-*,clients,chooser}"
+          path: artefacts
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: digests
+          path: sums
+      - name: Check each file against this run's SHA256SUMS, and say what the program says of itself
+        run: |
+          python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
+          mkdir unpacked
+          tar --extract --gzip --file artefacts/kinegraph-*-x86_64-unknown-linux-musl.tar.gz --directory unpacked
+          unpacked/*/kinegraph describe > said.json
+          cat said.json
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ needs.plan.outputs.uv }}
+          enable-cache: false
+      - name: Install the Python client with its dependencies by the hashes of `python/uv.lock`, and read what the program says with it
+        run: |
+          uv export --directory python --package kinegraph --no-dev --frozen --format requirements-txt --no-emit-workspace --output-file "$RUNNER_TEMP/dependencies.txt"
+          uv venv --no-config --python "$(python3 -I packaging/package.py runtime client-python)" client-env
+          uv pip install --no-config --python client-env --require-hashes --only-binary :all: -r "$RUNNER_TEMP/dependencies.txt"
+          uv pip install --no-config --python client-env --no-deps --offline "artefacts/$(python3 -I packaging/package.py client-file wheel)"
+          client-env/bin/python -I -c 'import sys; from kinegraph.describe import Description; print(Description.model_validate_json(open(sys.argv[1]).read()))' said.json
+      - name: Check, with twine at its hashes, every file that PyPI would take, by the list its upload names
+        run: |
+          uv venv --no-config --python "$(python3 -I packaging/package.py runtime client-python)" twine-env
+          uv pip install --no-config --python twine-env --require-hashes --only-binary :all: -r packaging/pypi/twine.txt
+          mapfile -t files < <(python3 -I packaging/package.py pypi-files)
+          twine-env/bin/twine check --strict "${files[@]/#/artefacts/}"
+      - name: Check that the image of the action that uploads to PyPI is still the one held, by its digest
+        run: |
+          image=$(python3 -I packaging/package.py pypi-action image)
+          held=$(python3 -I packaging/package.py pypi-action digest)
+          found="sha256:$(skopeo inspect --retry-times 3 --raw "docker://$image" | sha256sum | cut -d' ' -f1)"
+          if [ "$found" != "$held" ]; then
+            echo "::error::The image \`$image\` is \`$found\`, and \`packaging/release.toml\` holds \`$held\`: read the action's release before taking the new digest."
+            exit 1
+          fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ needs.plan.outputs.node }}
+          package-manager-cache: false
+      - name: Install pnpm at its pin, by its digest
+        env:
+          URL: ${{ needs.plan.outputs.pnpm-url }}
+          SHA256: ${{ needs.plan.outputs.pnpm-sha256 }}
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/pnpm.tar.gz" "$URL"
+          echo "$SHA256  $RUNNER_TEMP/pnpm.tar.gz" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/pnpm"
+          tar --extract --gzip --file "$RUNNER_TEMP/pnpm.tar.gz" --directory "$RUNNER_TEMP/pnpm"
+          echo "$RUNNER_TEMP/pnpm" >> "$GITHUB_PATH"
+      - name: Install the TypeScript client with no registry, and type what the program says with it
+        run: |
+          pnpm --dir typescript/kinegraph install --frozen-lockfile
+          mkdir reader
+          # Unpacked where a reader's install puts it: the package holds no dependency.
+          mkdir -p reader/node_modules/kinegraph
+          tar --extract --gzip --strip-components 1 --file "artefacts/$(python3 -I packaging/package.py client-file typescript)" --directory reader/node_modules/kinegraph
+          printf 'import type { Description } from "kinegraph/describe";\nexport const said: Description = %s;\n' "$(cat said.json)" > reader/said.ts
+          typescript/kinegraph/node_modules/.bin/tsc --noEmit --strict --module preserve --moduleResolution bundler --types '' reader/said.ts
+      # As in `prove` for each platform's package: each file named from `./`, under the
+      # tag read from the version, to an address nothing listens on.
+      - name: Publish the package that chooses and the TypeScript client as a dry run, with no registry
+        env:
+          npm_config_fetch_retries: "0"
+        run: |
+          tag=$(python3 -I packaging/package.py npm-tag)
+          for file in "$(python3 -I packaging/package.py npm-file chooser)" "$(python3 -I packaging/package.py client-file typescript)"; do
+            npm publish --dry-run --registry http://127.0.0.1:9/ --tag "$tag" "./artefacts/$file"
+          done
+
+  # The publishing jobs, one for each registry, in munus's order: npm, PyPI, the
+  # image, and the release on GitHub last. Each runs on `main` for an untagged
+  # version, on a push when it is stable and by hand for any, behind the environment `release`, whose
+  # reviewer approves the run while it has one. Each first asks the environment
+  # whether it admits `main` alone (`packaging/gate.py`), then checks every file it
+  # takes against this run's SHA256SUMS. While `RELEASE` says `dry`, each makes its
+  # registry's dry run, and no step that publishes is reached.
+  publish-npm:
+    name: publish to npm
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.untagged == 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.plan.outputs.stable == 'true'))
+    needs: [plan, attest, prove, prove-musl, prove-clients]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      actions: read # to read the environment `release`
+      id-token: write # to take a publishing credential for the run's identity, and sign the provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Refuse unless the environment `release` admits `main` alone
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I packaging/gate.py
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{platform-*,clients,chooser}"
+          path: artefacts
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: digests
+          path: sums
+      - name: Check each file against this run's SHA256SUMS
+        run: python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ needs.plan.outputs.node }}
+          package-manager-cache: false
+      # By its defaults npm asks the registry twice more before it stops, a minute
+      # against an address nothing listens on; the dry run asks once.
+      - name: Publish each npm package as a dry run, with no registry
+        if: env.RELEASE == 'dry'
+        env:
+          npm_config_fetch_retries: "0"
+        run: |
+          tag=$(python3 -I packaging/package.py npm-tag)
+          while read -r file; do npm publish --provenance --tag "$tag" "./artefacts/$file" --dry-run --registry http://127.0.0.1:9/; done < <(python3 -I packaging/package.py npm-files)
+      - name: Publish each npm package
+        if: env.RELEASE == 'real'
+        run: |
+          tag=$(python3 -I packaging/package.py npm-tag)
+          while read -r file; do npm publish --provenance --tag "$tag" "./artefacts/$file"; done < <(python3 -I packaging/package.py npm-files)
+
+  publish-pypi:
+    name: publish to PyPI
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.untagged == 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.plan.outputs.stable == 'true'))
+    needs: [plan, publish-npm]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      actions: read # to read the environment `release`
+      id-token: write # to take a publishing credential for the run's identity, and attest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Refuse unless the environment `release` admits `main` alone
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I packaging/gate.py
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{platform-*,clients}"
+          path: artefacts
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: digests
+          path: sums
+      - name: Check each file against this run's SHA256SUMS
+        run: python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
+      - name: Lay out each file that PyPI takes
+        run: |
+          mkdir dists
+          while read -r file; do cp "artefacts/$file" dists/; done < <(python3 -I packaging/package.py pypi-files)
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ needs.plan.outputs.uv }}
+          enable-cache: false
+      # The action that uploads has no dry run: the dry run checks each file that it
+      # would upload, and that its image is the one held.
+      - name: Check, with twine at its hashes, each file the upload takes, and the action's image by its digest
+        if: env.RELEASE == 'dry'
+        run: |
+          uv venv --no-config --python "$(python3 -I packaging/package.py runtime client-python)" "$RUNNER_TEMP/twine"
+          uv pip install --no-config --python "$RUNNER_TEMP/twine" --require-hashes --only-binary :all: -r packaging/pypi/twine.txt
+          "$RUNNER_TEMP/twine/bin/twine" check --strict dists/*
+          image=$(python3 -I packaging/package.py pypi-action image)
+          held=$(python3 -I packaging/package.py pypi-action digest)
+          found="sha256:$(skopeo inspect --retry-times 3 --raw "docker://$image" | sha256sum | cut -d' ' -f1)"
+          if [ "$found" != "$held" ]; then
+            echo "::error::The image \`$image\` is \`$found\`, and \`packaging/release.toml\` holds \`$held\`."
+            exit 1
+          fi
+      - name: Publish each file to PyPI, with its attestations
+        if: env.RELEASE == 'real'
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dists/
+
+  publish-image:
+    name: publish the image
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.untagged == 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.plan.outputs.stable == 'true'))
+    needs: [plan, publish-pypi]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      actions: read # to read the environment `release`
+      packages: write # to push the image to the repository's own package
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Refuse unless the environment `release` admits `main` alone
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I packaging/gate.py
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+          path: artefacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: digests
+          path: sums
+      - name: Check each file against this run's SHA256SUMS
+        run: python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
+      # skopeo has no dry run: the dry run reads the layout that it would push, and
+      # refuses unless it holds the index that SHA256SUMS names.
+      - name: Read the image's layout as a push would, and refuse unless it holds the index
+        if: env.RELEASE == 'dry'
+        run: |
+          index="artefacts/$(python3 -I packaging/package.py image-name index)"
+          archive="artefacts/$(python3 -I packaging/package.py image-name archive)"
+          skopeo inspect --raw "oci-archive:$archive" | python3 -I packaging/package.py image-pushed --index "$index"
+      - name: Push the image byte for byte under its version, and refuse unless the registry holds its index
+        if: env.RELEASE == 'real'
+        env:
+          TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          name="ghcr.io/${REPOSITORY,,}"
+          version=$(python3 -I packaging/package.py version | jq -r .version)
+          index="artefacts/$(python3 -I packaging/package.py image-name index)"
+          archive="artefacts/$(python3 -I packaging/package.py image-name archive)"
+          printf '%s' "$TOKEN" | skopeo login --authfile "$HOME/.docker/config.json" ghcr.io --username "$ACTOR" --password-stdin
+          skopeo copy --all --preserve-digests --authfile "$HOME/.docker/config.json" "oci-archive:$archive" "docker://$name:$version"
+          skopeo inspect --raw --authfile "$HOME/.docker/config.json" "docker://$name:$version" | python3 -I packaging/package.py image-pushed --index "$index"
+
+  publish-github:
+    name: release on GitHub
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.untagged == 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.plan.outputs.stable == 'true'))
+    needs: [plan, publish-image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: write # to make the release and its tag
+      actions: read # to read the environment `release`
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Refuse unless the environment `release` admits `main` alone
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I packaging/gate.py
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{platform-*,boms,image,clients,chooser}"
+          path: artefacts
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: digests
+          path: sums
+      - name: Check each file against this run's SHA256SUMS
+        run: python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
+      # `gh release create` has no dry run: the dry run says the release it would make.
+      - name: Say the release that would be made, with every file and SHA256SUMS
+        if: env.RELEASE == 'dry'
+        run: |
+          version=$(python3 -I packaging/package.py version | jq -r .version)
+          echo "The release \`v$version\` of $GITHUB_SHA would hold:" >> "$GITHUB_STEP_SUMMARY"
+          ls artefacts sums/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - name: Make the release, with every file and SHA256SUMS
+        if: env.RELEASE == 'real'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(python3 -I packaging/package.py version | jq -r .version)
+          pre=$([[ "$version" == *-* ]] && echo true || echo false)
+          gh release create "v$version" --target "$GITHUB_SHA" --title "v$version" --prerelease="$pre" --notes "kinegraph $version." artefacts/* sums/SHA256SUMS
+
   # The development build of a push to `main`: every file of the run, each checked
   # against its SHA256SUMS and attested with this workflow's identity; the image
   # pushed to `ghcr.io/<repository>:dev-<commit>`, and the files to the pre-release
@@ -461,7 +907,7 @@ jobs:
   dev:
     name: development build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'multistable/kinegraph'
-    needs: [attest, prove, prove-musl]
+    needs: [attest, prove, prove-musl, prove-clients]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -475,7 +921,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: "{platform-*,boms,image}"
+          pattern: "{platform-*,boms,image,clients,chooser}"
           path: artefacts
           merge-multiple: true
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

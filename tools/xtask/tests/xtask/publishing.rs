@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The publishing jobs of `release.yml`: when they run, and the exact text of what runs while the release is dry.
+
+use crate::workflow::{held, steps};
+
+/// The publishing jobs of `release.yml`, in the order that they run.
+const PUBLISHING: [&str; 4] = [
+    "publish-npm",
+    "publish-pypi",
+    "publish-image",
+    "publish-github",
+];
+
+/// Each publishing job runs on `main` for an untagged version, on a push only when it is stable, and goes on past no failure.
+///
+/// Scenario: the head and the steps of each publishing job of `release.yml` are read.
+///
+/// Expected behavior:
+/// - it runs behind the environment `release`, on `main` for a version with no tag: by hand for any such version, on a push only for a stable one, never for a pull request;
+/// - nothing goes on past a failure. Its steps, the gate's first and the check of each file before any other, are the text that `while_the_release_is_dry_what_runs_is_held` holds, and the step that publishes comes after all of them.
+#[test]
+fn each_publishing_job_runs_on_main_for_an_untagged_version() {
+    let release = held("workflows/release.yml");
+    for job in PUBLISHING {
+        let (_, rest) = release.split_once(&format!("\n  {job}:\n")).unwrap();
+        let (head, _) = rest.split_once("\n    steps:\n").unwrap();
+        assert!(head.contains("\n    environment: release\n"), "{job}");
+        assert!(head.contains("\n    if: github.ref == 'refs/heads/main' && needs.plan.outputs.untagged == 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.plan.outputs.stable == 'true'))\n"), "{job}");
+        let steps = steps(&release, job);
+        assert!(
+            steps.iter().all(|step| !step.contains("continue-on-error")),
+            "{job}"
+        );
+    }
+}
+
+/// What the publishing jobs' condition reads, `plan`'s outputs `untagged` and `stable`, is wired as held.
+///
+/// Scenario: the outputs of the job `plan` of `release.yml` and its step with the id `tagged` are read.
+///
+/// Expected behavior:
+/// - the job's outputs hold the two exact lines that pass the step's `untagged` and `stable` on;
+/// - the step's whole text, but for its comment lines, is the text held here: it asks the remote for the tag `v<version>` and writes both outputs.
+#[test]
+fn plan_says_whether_the_version_is_untagged_and_stable_as_held() {
+    let release = held("workflows/release.yml");
+    let (_, plan) = release.split_once("\n  plan:\n").unwrap();
+    let (outputs, _) = plan.split_once("\n    steps:\n").unwrap();
+    for held in [
+        "      untagged: ${{ steps.tagged.outputs.untagged }}",
+        "      stable: ${{ steps.tagged.outputs.stable }}",
+    ] {
+        assert!(outputs.lines().any(|line| line == held), "{held}");
+    }
+    let tagged: Vec<_> = steps(&release, "plan")
+        .into_iter()
+        .map(held_text)
+        .filter(|text| text.starts_with("id: tagged\n"))
+        .collect();
+    assert_eq!(tagged, [TAGGED]);
+}
+
+const TAGGED: &str = r#"id: tagged
+        name: Say whether the version is untagged
+        run: |
+          version=$(python3 -I packaging/package.py version | jq -r .version)
+          found=0
+          git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null || found=$?
+          python3 -I packaging/package.py untagged "$found" >> "$GITHUB_OUTPUT"
+          python3 -I packaging/package.py stable >> "$GITHUB_OUTPUT""#;
+
+/// The address that a dry run of npm publishes to, on which nothing listens.
+const DRY_NPM: &str = " --dry-run --registry http://127.0.0.1:9/";
+
+/// The text of every step that runs while `RELEASE` says `dry`, for each publishing job.
+const DRY_STEPS: &str = include_str!("publishing-dry.txt");
+
+/// A step's one condition line, whole, or `None` where it has none, more than one, or one that is no key.
+///
+/// The indentation is read because a condition is a key of the step: in what `steps` returns, a step's keys
+/// stand on its first line or at exactly eight spaces. A line that begins `if:` deeper, a variable under
+/// `env:` or a line of a `run:` block, only looks like the condition, and the step under it has none.
+fn condition(step: &str) -> Option<&str> {
+    let ifs: Vec<(usize, &str)> = step
+        .lines()
+        .enumerate()
+        .filter(|(_, l)| l.trim_start().starts_with("if:"))
+        .collect();
+    let [(at, line)] = ifs[..] else {
+        return None;
+    };
+    let key = at == 0 || (line.starts_with("        ") && !line.starts_with("         "));
+    key.then(|| line.trim())
+}
+
+/// `line` with an action's pin, `@<40 hex> # v…`, cut to `@`, so that a bump of a pin changes nothing.
+fn unpinned(line: &str) -> &str {
+    let Some((head, pin)) = line.split_once('@') else {
+        return line;
+    };
+    match (pin.get(..40), pin.get(40..)) {
+        (Some(hex), Some(rest))
+            if hex.bytes().all(|b| b.is_ascii_hexdigit()) && rest.starts_with(" # v") =>
+        {
+            line.get(..=head.len()).unwrap_or(line)
+        }
+        _ => line,
+    }
+}
+
+/// The text of `step` as `DRY_STEPS` holds it: after its `name:` line, with no comment line, each pin cut.
+fn held_text(step: &str) -> String {
+    let lines = step.lines().enumerate();
+    let kept = lines.filter(|(at, l)| {
+        !(l.trim_start().starts_with('#') || *at == 0 && l.starts_with("name: "))
+    });
+    kept.map(|(_, l)| unpinned(l))
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim_end()
+        .to_owned()
+}
+
+/// While `RELEASE` says `dry`, what runs is exactly the text held here, and each npm dry run is its publishing step's command.
+///
+/// Scenario: `release.yml` is read: its one value `RELEASE`, and every step of each publishing job, against `publishing-dry.txt`.
+///
+/// Expected behavior:
+/// - `RELEASE` is set once, at the top, to `dry`, and nothing else in the workflow, but a comment, names it but the steps' conditions;
+/// - each publishing job holds exactly one step whose one condition is `if: env.RELEASE == 'real'`, free in what it runs;
+/// - every other step of the job, which runs while `RELEASE` says `dry`, is, in order, the text that `publishing-dry.txt` holds for it, but for its name, its comments and its actions' pins. A change to what runs while the release is dry is a change to that text;
+/// - an npm command in the dry step is the publishing step's own, with the dry flag and an address nothing listens on.
+#[test]
+fn while_the_release_is_dry_what_runs_is_held() {
+    let release = held("workflows/release.yml");
+    let named: Vec<&str> = release
+        .lines()
+        .filter(|line| line.contains("RELEASE") && !line.trim_start().starts_with('#'))
+        .collect();
+    let set: Vec<&&str> = named
+        .iter()
+        .filter(|line| !line.contains("if: env.RELEASE == "))
+        .collect();
+    assert_eq!(set, [&"  RELEASE: dry"], "{set:?}");
+
+    let held_jobs: Vec<(&str, Vec<&str>)> = DRY_STEPS
+        .split("\n== ")
+        .skip(1)
+        .map(|job| {
+            let (name, steps) = job.split_once('\n').unwrap();
+            (
+                name,
+                steps.split("-- \n").skip(1).map(str::trim_end).collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        held_jobs.iter().map(|(job, _)| *job).collect::<Vec<_>>(),
+        PUBLISHING
+    );
+    for (job, pinned) in held_jobs {
+        let steps = steps(&release, job);
+        let (real, dry): (Vec<&str>, Vec<&str>) = steps
+            .iter()
+            .partition(|step| condition(step) == Some("if: env.RELEASE == 'real'"));
+        assert_eq!(real.len(), 1, "{job}");
+        assert_eq!(
+            steps.last(),
+            Some(&real[0]),
+            "{job}: the step that publishes comes last"
+        );
+        let dry: Vec<String> = dry.iter().map(|step| held_text(step)).collect();
+        assert_eq!(
+            dry, pinned,
+            "{job}: what runs while dry is not the text held"
+        );
+        let npm = |step: &str| -> Vec<String> {
+            step.lines()
+                .filter(|l| l.contains("npm publish"))
+                .map(str::to_owned)
+                .collect()
+        };
+        let dried: Vec<String> = dry
+            .iter()
+            .flat_map(|step| npm(step))
+            .map(|l| l.replacen(DRY_NPM, "", 1))
+            .collect();
+        assert_eq!(dried, npm(real[0]), "{job}");
+    }
+}
+
+/// The text of what `release-pr.yml` does, as `release-pr.txt` holds it: no comment line, each pin cut.
+fn uncommented(text: &str) -> String {
+    let lines = text.lines().filter(|l| !l.trim_start().starts_with('#'));
+    lines
+        .map(unpinned)
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim()
+        .to_owned()
+}
+
+/// The release pull request is opened exactly as held: by the release App's token, skipped until the App exists.
+///
+/// Scenario: `release-pr.yml` is read, and compared with `release-pr.txt`.
+///
+/// Expected behavior:
+/// - its whole text, but for its comment lines and its actions' pins, is the text that `release-pr.txt` holds: its trigger, a push to `main`; its job's condition, the App's client id set; its own token's `contents: read`; the App's token narrowed to contents and pull requests; and release-please's inputs, its own release on GitHub off. It holds how the bot is run: its trigger, its condition, its tokens and its inputs; what the bot writes, from its config, is proved by the bot's own pull request, with `ci-ok` on it.
+#[test]
+fn the_release_pull_request_is_opened_as_held() {
+    let workflow = held("workflows/release-pr.yml");
+    assert_eq!(
+        uncommented(&workflow),
+        uncommented(include_str!("release-pr.txt"))
+    );
+}

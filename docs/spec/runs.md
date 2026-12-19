@@ -41,6 +41,10 @@ Owns, each word with the page that defines it:
 | **start** | [starts](starts.md) |
 | **label** | [starts](starts.md) |
 | **window** | [kinds](kinds.md) |
+| **record** | [record](record.md) |
+| **number**, of a record | [record](record.md) |
+| **part**, of a record | [record](record.md) |
+| **update** | [record](record.md) |
 
 Owns, defined here:
 
@@ -63,14 +67,14 @@ Never says, with what it says instead, from the [foundations](foundations.md):
 | liveness | what can fire does fire, or the run says that it stalled (law 9) |
 | confluence | independent occurrences give the same run (law 7) |
 
-**Translates at:** **wait**: a kind of node, a timer, on the [kinds](kinds.md) page; runs owns no other word "wait". **result**: here what an attempt gave back; an expression's result on the [types](types.md) page is the plain word. **token**: here what the machine took in on a port; access says credential for what a caller presents. **call**: a call node runs another workflow; a worker takes a job, and is never said to be called. **runner** and **host**: a runner carries out commands; a host is a program someone runs.
+**Translates at:** **wait**: a kind of node, a timer, on the [kinds](kinds.md) page; runs owns no other word "wait". **result**: here what an attempt gave back; an expression's result on the [types](types.md) page is the plain word. **token**: here what the machine took in on a port; access says credential for what a caller presents. **call**: a call node runs another workflow; a worker takes a job, and is never said to be called. **runner** and **host**: a runner carries out commands; a host is a program someone runs. **program**: a host and a worker are programs that someone runs; a *program of Temporal's* is what Temporal calls a workflow, and the [Temporal runner](temporal.md) page always says it so, as it always says *Temporal namespace* whole.
 
 ## Laws
 
-runs keeps L1 to L13 and L17 of the [foundations](foundations.md), with T3 of the [types](types.md) page and S1 of the [starts](starts.md) page. L14 is the engine's as a whole, stated in the foundations.
+runs keeps L1 to L13 and L17 of the [foundations](foundations.md), with T3 of the [types](types.md) page, S1 of the [starts](starts.md) page, R1 to R4 of the [record](record.md) page and E1 to E3 of the [Temporal runner](temporal.md) page. L14 is the engine's as a whole, stated in the foundations. For its own calls it keeps H1 to H4 of the [API](api.md) page, as each context that takes a request does.
 
 ## Why
 
-**Why the machine is one function.** One function that takes an occurrence and gives the next state and commands can be run by every runner and replayed from a record. Three loops, one for each runner, would each order things their own way. See the [foundations](foundations.md).
+**Why the machine is one function.** One function that takes an occurrence and gives the next state and commands can be run by every runner and replayed from the occurrences that were kept. Three loops, one for each runner, would each order things their own way. See the [foundations](foundations.md).
 
 **Why workers and approvals are runs', and no context of their own.** A worker is the far side of an attempt, and an approval is a wait that a person ends. Both use runs' words, and neither has a language of its own.

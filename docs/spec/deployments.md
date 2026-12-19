@@ -33,7 +33,7 @@ A deployment is judged in three stages, in this order. A stage that finds a reas
 2. **Each document alone.** The check reads each document beside the manifests that the deployment gave, and the document of each revision that is stated by its digest beside that revision's own. It is the check that a document gets anywhere (types, statement 1), and each of its findings is a reason. A document that holds a placeholder is refused here (kinds §8). The check alone leaves to the third stage what only a callee can settle: whether a call's `arguments` fit, a call's ports, what the caller reads of its callee, and a message edge's receive (document §3, types §2.7).
 3. **The workflows together** (§4), over what the deployment would leave.
 
-A deployment that passes the three is made (§5), and nothing else refuses one. A deployment asks no outside system. It does not look for a worker that carries a kind, nor for a secret that a node names: each is met where the work is done, and its lack fails the attempt that needs it ([worker](worker.md) §4).
+A deployment that passes the three is made (§5), and nothing else refuses one. A deployment asks no outside system. It does not look for a worker that carries a kind, for the runner that a mounted kind names, nor for a secret that a node names: each is met where the work is done, and its lack fails the attempt that needs it ([worker](worker.md) §4).
 
 ## 4. The workflows together
 
@@ -90,27 +90,27 @@ A plan binds nothing. It answers for the space as it stands when it is asked, an
 
 ## 8. What a deployment refuses
 
-A refusal says which stage refused, and gives each reason of that stage with every workflow that the reason is about: the caller and its callee, the two whose triggers share a slug, each workflow of a cycle. The reasons come in the order of this list, and within one item by the workflows' names.
+A refusal says which stage refused, and gives each reason of that stage with every workflow that the reason is about: the caller and its callee, the two whose triggers share a slug, each workflow of a cycle. A stage and a reason are each said by a name, which this list gives. The reasons come in the order of this list, and within one item by the workflows' names. The [API](api.md) page says how a refusal is written (§7.2).
 
-At the first stage:
+At the first stage, `given`:
 
-1. two of the workflows that it states have one name;
-2. a workflow is stated with a digest that is not written as §1 says, or that names no revision of that workflow;
-3. a manifest is given of a kind and version that none of the documents it was given names, or of a kind that is kinegraph's own, or two are given of one kind and version;
-4. a manifest that the check refuses (manifest §7).
+1. `name_twice`: two of the workflows that it states have one name;
+2. `digest_unknown`: a workflow is stated with a digest that is not written as §1 says, or that names no revision of that workflow;
+3. `manifest_unasked`: a manifest is given of a kind and version that none of the documents it was given names, or of a kind that is kinegraph's own, or two are given of one kind and version;
+4. `manifest_refused`: a manifest that the check refuses (manifest §7).
 
-At the second:
+At the second, `alone`:
 
-5. a document that the check refuses, with the check's findings as the reasons. A kind that a document names and that no manifest was given for is one of them (document §2);
-6. a document that holds a placeholder.
+5. `document_refused`: a document that the check refuses, with the check's findings as the reasons. A kind that a document names and that no manifest was given for is one of them (document §2);
+6. `placeholder`: a document that holds a placeholder.
 
-At the third:
+At the third, `together`:
 
-7. a call whose callee would not be live, or has no `on_call` trigger;
-8. a caller that does not fit its callee: in its `arguments`, in a port that is no emit of the callee, in a read that the callee's interface does not type or that does not fit where it goes, or in a message edge whose `receive` is no receive of the callee or whose payload does not fit it;
-9. a call inside a region with a port for an emit whose `cap` is above 1;
-10. calls that make a cycle;
-11. two triggers with one slug.
+7. `callee_not_live`: a call whose callee would not be live, or has no `on_call` trigger;
+8. `caller_unfit`: a caller that does not fit its callee: in its `arguments`, in a port that is no emit of the callee, in a read that the callee's interface does not type or that does not fit where it goes, or in a message edge whose `receive` is no receive of the callee or whose payload does not fit it;
+9. `call_port_cap`: a call inside a region with a port for an emit whose `cap` is above 1;
+10. `call_cycle`: calls that make a cycle;
+11. `slug_twice`: two triggers with one slug.
 
 ## 9. Laws
 
@@ -152,7 +152,7 @@ Never said, with what is said instead:
 
 **Why a deployment is judged in stages, each with every reason.** An author who is told one fault at a time deploys once for each. But a caller cannot be judged against a callee whose own document does not pass, so what is wrong together is looked for only among documents that are right alone.
 
-**Why a deployment asks no outside system.** One that waited for another system could be made and still have failed: its revisions live, and its record saying that it did not go through. What another system must be told follows from the deployments, as their reader learns of them (§7), and is the work of whoever speaks to that system, as intake speaks to a provider. So a deployment has two outcomes, made or refused, and neither is half of one.
+**Why a deployment asks no outside system.** One that waited for another system could be made and still have failed: its revisions live, and what is kept of it saying that it did not go through. What another system must be told follows from the deployments, as their reader learns of them (§7), and is the work of whoever speaks to that system, as intake speaks to a provider. So a deployment has two outcomes, made or refused, and neither is half of one.
 
 **Why a deployment stops no run.** It says what a new run starts from. A deployment that refused to retire a workflow while runs of it are in flight would wait on work that may take weeks, and one that stopped them would be two acts under one permission. A principal that wants them stopped stops them.
 

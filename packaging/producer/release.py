@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # From https://github.com/multistable/munus at
-# eb1d956e0904efbd6d0225760ed756fecdb49b23, by The munus Authors, without what
-# only a release reads: the crates, npm, the Python client, the bills of
-# materials, the notices and the attestations.
+# eb1d956e0904efbd6d0225760ed756fecdb49b23, by The munus Authors.
 """What `release.toml` and the workspace state, read once.
 
 That is the release's paths, names and versions, and the project that hatchling builds a
@@ -55,11 +53,20 @@ def python_spelling(version: str) -> str:
     return f"{major}.{minor}.{patch}" + (f"{PYTHON_PRE[pre]}{number}" if pre else "")
 
 
+def npm_tag(version: str) -> str:
+    """The dist-tag that npm takes `version` under: `latest` for `X.Y.Z`, and the
+    pre-release's word for a pre-release, since npm takes no pre-release without a tag and
+    `latest` is a release's alone."""
+    found = VERSION.fullmatch(version)
+    return (found.group(4) if found else None) or "latest"
+
+
 class Platform(TypedDict):
     """A platform of `release.toml`: its Rust target, GitHub's runner, and its wheel's tags."""
 
     target: str
     runner: str
+    npm: str
     wheel: list[str]
 
 
@@ -72,8 +79,13 @@ class Release:
         workspace = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
         crate = tomllib.loads((PROGRAM_CRATE / "Cargo.toml").read_text(encoding="utf-8"))
         self.project: str = release["pypi-project"]
+        self.client_project: str = release["pypi-client-project"]
+        self.npm_client: str = release["npm-client"]
+        self.npm_program: str = release["npm-program"]
+        self.pypi_action: dict[str, str] = release["pypi-action"]
         self.platforms: list[Platform] = release["platform"]
         self.python: str = release["python"]
+        self.client_python: str = release["client-python"]
         # The image's base and the BuildKit that builds it, each by its
         # digest.
         self.image: dict[str, str] = release["image"]
@@ -98,6 +110,29 @@ class Release:
         """The name of a platform's wheel."""
         name = self.project.replace("-", "_")
         return f"{name}-{self.python_version}-py3-none-{'.'.join(platform['wheel'])}.whl"
+
+    def npm_name(self, platform: str | None = None) -> str:
+        """The name on npm of the program's package for `platform` (a platform's `npm`),
+        `<npm-program>-<platform>`; with no platform, of the package that chooses."""
+        return f"{self.npm_program}-{platform}" if platform else self.npm_program
+
+    def npm_file(self, platform: str | None = None) -> str:
+        """The file of `npm_name(platform)`, named as `npm pack` names an unscoped package."""
+        return f"{self.npm_name(platform)}-{self.version}.tgz"
+
+    def npm_tag(self) -> str:
+        """The dist-tag that npm takes this version under (`npm_tag`)."""
+        return npm_tag(self.version)
+
+    def client_files(self) -> list[str]:
+        """The names of the Python client's wheel and source distribution, and of the
+        TypeScript client's package."""
+        name = self.client_project.replace("-", "_")
+        return [
+            f"{name}-{self.python_version}-py3-none-any.whl",
+            f"{name}-{self.python_version}.tar.gz",
+            f"{self.npm_client}-{self.version}.tgz",
+        ]
 
     def image_archive(self) -> str:
         """The image's OCI layout, as one tar."""

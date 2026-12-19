@@ -89,7 +89,7 @@ An item's work *succeeded* where that node's firing succeeded and did not close 
 
 A collect fires when the work of every item has settled, or when its `straggler_timeout_seconds` have passed. Then each item still at work is cancelled. A cancelled item counts as neither a success nor a failure. Under `{"count": n}` the collect fails once more than n items have failed, and under `{"fraction": f}` once more than f of the items taken have, the product rounded down. It fails as soon as that is so, without waiting for the rest, and the items still at work are cancelled.
 
-What a collect emits is at most 1,048,576 bytes as JSON, and a collect that gathered more fails. Where its map failed or was skipped, the collect is skipped.
+What a collect emits is a value, and a collect that gathered more than a value may hold fails ([bounds](bounds.md) §1). Where its map failed or was skipped, the collect is skipped.
 
 ## 4. A timer
 
@@ -150,7 +150,17 @@ A call states no ports. It has two that close, and one for each emit of its call
 
 A call chooses its callee when it fires: the live revision of the workflow of that name. The called run starts from the callee's `on_call` trigger, and `arguments` is its input (§7). A document alone does not know its callee, so a deployment checks the two together: that `arguments` fits the callee's input, and that each port of the call is an emit of the callee (types §2.7). A deployment checks the workflows of a space together, so a change to a callee is checked against each of its callers too. Inside a region, a deployment refuses a call with a port for an emit whose `cap` is above 1 (foundations §2.1).
 
-A call closes on `failed` where no workflow of that name is live, where the callee has no `on_call` trigger, where `arguments` does not pass the callee's input schema, where the call would nest deeper than 5 (foundations §2.6), and where the called run ended in any way other than `completed`. The error's `type` says which. An `arguments` that cannot be worked out is none of these: it fails the firing, as a configuration that cannot be resolved does on any node (types §2.5).
+A call closes on `failed` in five cases, and the error's `type` says which:
+
+| `type` | The call closes on `failed` where | `details` holds |
+|---|---|---|
+| `call.not_live` | no workflow of that name is live | |
+| `call.not_callable` | the callee has no `on_call` trigger | |
+| `call.arguments_violated` | `arguments` does not pass the callee's input schema | the violation (types §2.5) |
+| `call.too_deep` | the call would nest deeper than 5 (foundations §2.6) | |
+| `call.not_completed` | the called run ended in any way other than `completed` | `status`, how that run ended, and `error`, its own, where it has one |
+
+An `arguments` that cannot be worked out is none of these: it fails the firing, as a configuration that cannot be resolved does on any node (types §2.5).
 
 When the caller's run ends, the called run is asked to stop.
 

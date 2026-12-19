@@ -36,7 +36,7 @@ Never says, with what it says instead:
 
 ## Laws
 
-releases keeps D1 to D6 of the [deployments](deployments.md) page: a deployment is made whole or not at all, a workflow has one live revision at most, a digest names one revision, a plan is what is made, twice is once, and what is live fits together.
+releases keeps D1 to D6 of the [deployments](deployments.md) page: a deployment is made whole or not at all, a workflow has one live revision at most, a digest names one revision, a plan is what is made, twice is once, and what is live fits together. For its own calls it keeps H1 to H4 of the [API](api.md) page.
 
 ## Why
 

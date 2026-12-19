@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # From https://github.com/multistable/munus at
-# eb1d956e0904efbd6d0225760ed756fecdb49b23, by The munus Authors, without the
-# commands of a release: its plan, its crates, its npm packages, its Python client,
-# its bills of materials, and the licences of its tools.
+# eb1d956e0904efbd6d0225760ed756fecdb49b23, by The munus Authors.
 # /// script
 # requires-python = ">=3.11"
 # ///
@@ -52,7 +50,12 @@ Run with `uv run --no-project packaging/package.py <command>`:
 - `notices-cover --notices F --boms D` refuses notices that do not name exactly the
   crates the program links, and bills that do not name exactly what each platform's
   binary links.
-- `check` runs the producer's own cases.
+- `untagged STATUS` prints `untagged=true` or `untagged=false` from the status of
+  `git ls-remote --exit-code` for the version's tag, and refuses any other status.
+- `stable` prints `stable=true` when the version has no pre-release part, which a push
+  to `main` publishes, and `stable=false` otherwise.
+- `npm-files` prints every file that npm takes, in the order of its upload.
+- `check` runs the producer's own cases, and those of the gate, `gate.py`.
 
 Every artefact takes the version of the workspace, `version` of
 `[workspace.package]` in the root `Cargo.toml`, in one of the forms of
@@ -103,21 +106,73 @@ from producer.archives import archive
 from producer.bills import boms, notices_cover
 from producer.binaries import meets_tags
 from producer.cases import self_check
+from producer.clients import python_client, typescript_client
 from producer.image import context as image_context
 from producer.image import pack as image_pack
 from producer.image import pushed as image_pushed
+from producer.npm import chooser, platform_package
 from producer.release import Release
 from producer.wheels import check_wheels, wheel
 
+# The clients' files, in the order of `Release.client_files`.
+CLIENT_FILES = ("wheel", "sdist", "typescript")
+CLIENT_COMMANDS = (
+    "client",
+    "typescript-client",
+    "pypi-action",
+    "client-file",
+    "pypi-files",
+    "npm-files",
+    "chooser",
+    "npm-tag",
+    "npm-name",
+    "npm-file",
+)
+
+
+def clients(release: Release, args: argparse.Namespace) -> None:
+    """What the commands of the two clients, of PyPI's files and of npm's write or print."""
+    if args.command == "client":
+        for written in python_client(release, args.out):
+            print(written)
+    elif args.command == "typescript-client":
+        print(typescript_client(release, args.emitted, args.out))
+    elif args.command == "pypi-action":
+        print(release.pypi_action[args.name])
+    elif args.command == "client-file":
+        print(release.client_files()[CLIENT_FILES.index(args.name)])
+    elif args.command == "chooser":
+        release.notices = args.notices.read_bytes()
+        print(chooser(release, args.out))
+    elif args.command == "npm-tag":
+        print(release.npm_tag())
+    elif args.command in ("npm-name", "npm-file"):
+        chosen = args.package == "chooser"
+        platform = None if chosen else release.platform(args.package)["npm"]
+        print(
+            release.npm_name(platform) if args.command == "npm-name" else release.npm_file(platform)
+        )
+    elif args.command == "npm-files":
+        print("\n".join(sums.npm_files(release)))
+    else:
+        print("\n".join(sums.pypi_files(release)))
+
 
 def release_lists(release: Release, args: argparse.Namespace) -> None:
-    """What `matrix`, `files` and `sums` print, or the refusal of `sums`."""
+    """What `matrix`, `files` and `sums` print, or the refusal of `sums`; and the clients'."""
+    if args.command in CLIENT_COMMANDS:
+        clients(release, args)
+        return
     if args.command == "matrix":
         print(sums.matrix(release, musl=args.musl))
     elif args.command == "files":
         print("\n".join(sums.files(release)))
     elif args.command == "dev-tag":
         print(sums.dev_tag(args.commit))
+    elif args.command == "untagged":
+        print(sums.untagged(args.status))
+    elif args.command == "stable":
+        print(sums.stable(release.version))
     else:
         problems = sums.unsummed(args.check, args.files)
         for problem in problems:
@@ -135,7 +190,7 @@ def named(release: Release, command: str, name: str) -> str:
         return release.image_archive() if name == "archive" else release.image_index()
     if command == "pin":
         return release.cargo_about if name == "cargo-about" else release.cargo_cyclonedx
-    return release.python
+    return release.client_python if name == "client-python" else release.python
 
 
 def bills(release: Release, args: argparse.Namespace) -> None:
@@ -170,7 +225,7 @@ def commands_of() -> argparse.ArgumentParser:
     commands.add_parser("image-pushed").add_argument("--index", required=True, type=Path)
     commands.add_parser("image-pin").add_argument("name", choices=["base", "buildkit", "buildx"])
     commands.add_parser("image-name").add_argument("name", choices=["archive", "index"])
-    commands.add_parser("runtime").add_argument("name", choices=["python"])
+    commands.add_parser("runtime").add_argument("name", choices=["python", "client-python"])
     commands.add_parser("pin").add_argument("name", choices=["cargo-about", "cargo-cyclonedx"])
     commands.add_parser("boms").add_argument("--out", required=True, type=Path)
     cover = commands.add_parser("notices-cover")
@@ -178,11 +233,35 @@ def commands_of() -> argparse.ArgumentParser:
     cover.add_argument("--boms", required=True, type=Path)
     commands.add_parser("matrix").add_argument("--musl", action="store_true")
     commands.add_parser("files")
+    commands.add_parser("client").add_argument("--out", required=True, type=Path)
+    typed = commands.add_parser("typescript-client")
+    typed.add_argument("--emitted", required=True, type=Path)
+    typed.add_argument("--out", required=True, type=Path)
+    commands.add_parser("pypi-action").add_argument("name", choices=["image", "digest"])
+    commands.add_parser("client-file").add_argument("name", choices=list(CLIENT_FILES))
+    commands.add_parser("pypi-files")
+    commands.add_parser("npm-files")
+    packed = commands.add_parser("chooser")
+    packed.add_argument("--notices", required=True, type=Path)
+    packed.add_argument("--out", required=True, type=Path)
+    commands.add_parser("npm-tag")
+    commands.add_parser("npm-name").add_argument("package")
+    commands.add_parser("npm-file").add_argument("package")
     commands.add_parser("dev-tag").add_argument("commit")
+    commands.add_parser("untagged").add_argument("status", type=int)
+    commands.add_parser("stable")
     summed = commands.add_parser("sums")
     summed.add_argument("--check", required=True, type=Path)
     summed.add_argument("files", nargs="+", type=Path)
     return parser
+
+
+def check(release: Release) -> None:
+    """Runs the gate's cases and the producer's, and exits 1 when one fails."""
+    gated = own("gate").cases()
+    self_check(release)
+    if not gated:
+        sys.exit(1)
 
 
 def main() -> None:
@@ -193,7 +272,7 @@ def main() -> None:
     if args.command == "check-wheel":
         check_wheels(release, args.files)
     elif args.command == "check":
-        self_check(release)
+        check(release)
     elif args.command == "image-context":
         for written in image_context(release, args.archives, args.out):
             print(written)
@@ -205,7 +284,15 @@ def main() -> None:
         print(f"the registry holds {digest}, the image that was packed")
     elif args.command in ("boms", "notices-cover"):
         bills(release, args)
-    elif args.command in ("matrix", "files", "sums", "dev-tag"):
+    elif args.command in (
+        "matrix",
+        "files",
+        "sums",
+        "dev-tag",
+        "untagged",
+        "stable",
+        *CLIENT_COMMANDS,
+    ):
         release_lists(release, args)
     elif args.command in ("image-pin", "image-name", "pin", "runtime"):
         print(named(release, args.command, getattr(args, "name", "")))
@@ -227,6 +314,7 @@ def main() -> None:
         meets_tags(found, binary)
         print(archive(release, args.target, binary, args.out))
         print(wheel(release, found, binary, args.out))
+        print(platform_package(release, found, binary, args.out))
 
 
 if __name__ == "__main__":
