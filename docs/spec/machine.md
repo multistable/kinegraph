@@ -55,13 +55,13 @@ A command asks the runner for one thing, and carries a key (§4), so that carryi
 | `set_timer`, `cancel_timer` | a timer, and its end | the instant |
 | `start_run` | a run of another workflow | the workflow's name, the arguments, and the caller: this run, the call's node and tag, and the depth |
 | `stop_run` | that a called run be asked to stop | |
-| `send` | a message to a called run, or to the work of a mounted process | the receive's name, or the message's name, and the payload |
+| `send` | a message to a called run, or to the work of a mounted process | the called run or the job that it is for; the receive's name, or the message's name; and the payload |
 | `emit_to_caller` | that an emit's payload be handed to the run's caller | the emit's name and the payload |
 | `stop_emitting` | that the emitter of a port at its cap be told so | the port |
 | `ask`, `withdraw` | an approval's request, and its end | the title, the context, and the instant at which the window ends |
 | `finish` | the end of the run | the final status, and the output or the error |
 
-What an attempt at an effect's work is given is the node's configuration with its reads resolved. A read of a secret is not resolved: its position is left empty, and the command names the secret and the position ([worker](worker.md) §2). What a turn is given is that configuration too, the same at every turn, with the state that the process keeps and one event: its start, a message of its own, or one of its timers. The work of a mounted process is given what an effect's is.
+What an attempt at an effect's work is given is the node's configuration with its reads resolved. A read of a secret is not resolved: its position is left empty, and the command names the secret and the position ([worker](worker.md) §2). What a turn is given is that configuration too, the same at every turn, with the state that the process keeps and one event: its start, a message of its own, or one of its timers. The work of a mounted process is given what an effect's is, with each secret as a name and a position: no runner hands a program a secret's value ([worker](worker.md) §5).
 
 **The record is no command.** A runner writes a run's record from the state after each step. What a record holds, [its own page](record.md) says.
 

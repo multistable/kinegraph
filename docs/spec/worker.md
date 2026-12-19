@@ -4,7 +4,7 @@ How the work that the machine asks for reaches the code that does it, and how th
 
 ## 1. A worker and a job
 
-A worker takes jobs and does their work, and it carries the code of some kinds. A job is a firing's work, one turn of a process, or the upkeep of a provider's subscriptions ([providers](providers.md) §5), and it is tried in attempts (foundations §5). What a worker is handed is one attempt at a job.
+A worker takes jobs and does their work, and it carries the code of some kinds. A job is a firing's work, one turn of a process, or the upkeep of a provider's subscriptions ([providers](providers.md) §5), and it is tried in attempts (foundations §5). What a worker is handed is one attempt at a job. The work of a mounted process is a job too, and no worker is handed it (§5).
 
 A worker asks for jobs of the kinds that it carries, each by its name and version, in one space. A provider's worker may ask by namespace ([providers](providers.md) §4). There is no registration: a worker is known for as long as it asks, and one that stops asking is forgotten. Any worker that carries a kind and version may take any job of it in that space. No worker is refused for the build that it runs, and no worker sends a manifest (manifest §5). A worker may ask for a kind that no live document names: it waits, and is handed nothing.
 
@@ -88,7 +88,7 @@ The local runner serves the three calls over HTTP, as requests of a worker to th
 
 The Temporal runner hands jobs to workers through Temporal's own queues, and a worker for it is built with Temporal's library. It gives each `run` one attempt of Temporal's: Temporal's own way of trying work again never stands in for the machine's (§4). What a worker is handed and what it gives back are the same, field for field, so a kind's code is the same on both.
 
-The work of a mounted process is handed out by none of the three calls (manifest §1). The runner that its manifest names starts it, as a program of that runner's own, records each emission that it makes, and settles its one attempt when it ends. Under any other runner the attempt is settled at once as failed, with `attempt.no_runner`.
+The work of a mounted process is handed out by none of the three calls (manifest §1). The runner that its manifest names starts it, as a program of that runner's own, records each emission that it makes, and settles its one attempt when it ends. Of what §4 says of an attempt, this much is said of it. The attempt is handed out at the instant at which its runner starts the program. No beat is asked of it, so it is never lost. It waits for no worker, so `attempt.no_worker` is never made for it. Its deadline counts from that start, and a `cancel` reaches the program by its runner's own means. The program is handed its configuration as a worker is, with each secret as a name and a position and no value (§2). The library that it is written with puts each value in where the work is done, and withholds it from what the program emits, as a worker's library does of a result. Under any other runner the attempt is settled at once as failed, with `attempt.no_runner`.
 
 A rehearsal hands out no job: it answers for a kind from the kind's examples, or from what its scenario says (manifest §4).
 

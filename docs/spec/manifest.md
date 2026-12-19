@@ -52,7 +52,7 @@ A kind has one *manifest* for each of its versions. A manifest is a JSON object 
 }
 ```
 
-**A kind has one of two shapes.** An *effect* does its work in attempts and settles once. A *process* stays open: it waits for what happens to it and takes each thing in one turn (foundations §2.1). A turn is done in attempts as an effect's work is, so `retry` and `timeout_seconds` are of an effect's work and of each turn of a process. The machine knows a node by its shape and never by its kind's name, so a new kind asks nothing of the engine.
+**A kind has one of two shapes.** An *effect* does its work in attempts and settles once. A *process* stays open and waits for what happens to it (foundations §2.1). One that takes turns takes each thing in one turn, and a turn is done in attempts as an effect's work is, so `retry` and `timeout_seconds` are of an effect's work and of each turn of a process. The machine knows a node by its shape and never by its kind's name, so a new kind asks nothing of the engine.
 
 **A process's work is done in turns, or it is *mounted*.** A manifest that names a `runner` says that the kind's work is a program of that runner's own, such as one that was written for it before the kind was. The runner starts one for each firing, and it runs for as long as the firing is open. It takes no turn. It emits as it goes, each emission with an id that it gives, and it is handed each message of its own when the message is admitted ([machine](machine.md) §5.4, §5.8). It keeps what it must remember itself, so its manifest holds no `state`. Its work is one job that is tried once, so neither its manifest nor a node of it states `retry`. A job has a deadline, and work that may take days must not take the 60 seconds that a node has where nothing is said (document §2), so the manifest states `timeout_seconds`. One runner mounts work, `temporal`. Under another, an attempt at the work fails at once ([worker](worker.md) §4). A rehearsal answers for a mounted process as for any process, from its examples or from what its scenario says (§4).
 
@@ -122,7 +122,7 @@ This node has its kind's own ports and two more. `restock` emits up to 500 times
 
 On one node no two ports share a name, with the case of letters ignored. The check refuses a node whose item takes the name of another item, of a port that the manifest states, or of `error` or `failed`, and an item whose `cap` is below 1. A node that leaves the list out, or writes it empty, has its kind's own ports alone. A choice and a call, which are kinegraph's own, name their ports on the node by rules of their own ([kinds](kinds.md)). Inside a region, a node may state only ports whose `cap` is 1, as the foundations say of every node there (§2.1).
 
-**A process says two things more.** `messages` gives a name and a schema to each message of its own that it takes. `state` is the schema of what the engine keeps for it between its turns. The engine validates each as it enters (types §2.5):
+**A process says two things more.** `messages` gives a name and a schema to each message of its own that it takes. `state`, of a process that takes turns, is the schema of what the engine keeps for it between its turns. The engine validates each as it enters (types §2.5):
 
 ```json
 {
