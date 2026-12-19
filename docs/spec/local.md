@@ -16,7 +16,9 @@ A server whose runner is local ([settings](settings.md) §2) keeps everything in
 
 **How far a run has got is the store's to say.** A server that starts again goes on from the store alone (§6).
 
-**One server serves a store.** As it starts, a server whose runner is local takes *sole use* of its store, and keeps it for as long as it runs. A server does not start on a store of which another has sole use, and says so. Sole use is the store's own to keep: the store ends it when the server that took it is gone, however that server ended, so nobody clears it by hand. A server that finds, while it runs, that it has sole use no longer ends at once: another may have started.
+**One server serves a store.** As it starts, a server whose runner is local asks its store for *sole use*, and has it for as long as it runs. A server does not start on a store of which another has sole use, and says so. Sole use is the store's own to keep: the store ends it when the server that had it is gone, however that server ended, so nobody clears it by hand. A server that finds, while it runs, that it has sole use no longer ends at once: another may have started.
+
+**A store is one runner's.** The first server that serves a store writes its runner there. A server whose runner is the other does not start on that store, and says so, as it says of a store at a version that it does not serve (versions §3): the runs of the one runner are nothing that the other can go on from.
 
 While the store cannot be reached, nothing is recorded and no step is made, and a request that needs the store is `unavailable` ([API](api.md) §4). No step is half done by then (§3).
 
@@ -34,9 +36,9 @@ An occurrence is first *recorded*, and then *taken*. To record it is to write it
 | `emitted` | the step of the called run that emitted (§3) |
 | `called_run_ended` | the called run's last step; or the caller's own step, where the call's start was refused (§3) |
 | `emitting_stopped` | the caller's step |
-| `message` | the server, which took the request ([API](api.md) §7.1); or the step of the run whose message edge sent it |
-| `answered`, `hold_answered` | the server, which took the answer |
-| `stop_requested` | the server, which took the request; or the caller's step |
+| `message` | the server, for a `message` that it is sent ([API](api.md) §7.1); or the step of the run whose message edge sent it |
+| `answered`, `hold_answered` | the server, for an `answer` that it is sent |
+| `stop_requested` | the server, for a `stop` that it is sent; or the caller's step |
 
 An occurrence that arrives twice has one id, and the machine takes the first (L4). Nothing is recorded for a run that has ended: an occurrence would change nothing there (machine §5.10).
 
@@ -50,7 +52,7 @@ The runner makes each step in one transaction of the store. In it, the runner ma
 
 | Command | What the runner writes |
 |---|---|
-| `run` | the attempt, open, for a worker to take (§4). For the work of a mounted process it records the attempt's settlement instead, as failed with `attempt.no_runner`: no kind is mounted under this runner (manifest §1) |
+| `run` | the attempt, open, for a worker to be handed (§4). For the work of a mounted process it records the attempt's settlement instead, as failed with `attempt.no_runner`: no kind is mounted under this runner (manifest §1) |
 | `cancel` | that the attempt has ended. A worker that has it is told `stop` at its next `beat` (worker §4) |
 | `set_timer`, `cancel_timer` | the timer, with its instant; and its removal |
 | `start_run` | the called run's start, which it judges as every start is judged (starts §2), with the called run's key (machine §4). Where the start is refused, it records `called_run_ended` for the caller, with why |
@@ -75,17 +77,17 @@ A worker makes the three calls over HTTP (worker §3, §5), and the server answe
 
 **`beat` and `settle`.** A `beat` writes its instant. A `settle` is validated as the worker page says (§3), and the server then records `attempt_settled` for the run: with the result, with the failure, or, where a result did not pass, with the violation. It answers `accepted` or `violated` once that is written. The first settlement of an attempt counts, and a later one is answered `ended`.
 
-**What the engine ends.** The runner settles an attempt as failed at the instant at which the worker page says that it has failed (§4): as `attempt.lost`, 90 seconds after the attempt was handed out or last beat; as `attempt.timed_out`, at its deadline; and as `attempt.no_worker`, where no worker took it in its node's `timeout_seconds`. Each is an `attempt_settled` that the runner records.
+**What the engine ends.** The runner settles an attempt as failed at the instant at which the worker page says that it has failed (§4): as `attempt.lost`, 90 seconds after the attempt was handed out or last beat; as `attempt.timed_out`, at its deadline; and as `attempt.no_worker`, where no worker was handed it in its node's `timeout_seconds`. Each is an `attempt_settled` that the runner records.
 
 **The server's own work.** The server itself does the work of a kind of kinegraph's own that a worker does ([pack](pack.md) §1), and no worker is handed an attempt of it. Such an attempt is handed out at the instant at which the server begins it, it ends by its deadline as any attempt does, and the runner records its settlement.
 
-**Upkeep** (providers §5) is a job that a provider's worker takes by its namespace, as it takes any job. It is for no run, so nothing is recorded for one: the runner makes its next attempt by the rule that a firing's work has, and tells intake how the job ended, as the providers page says.
+**Upkeep** (providers §5) is a job that a provider's worker is handed by its namespace, as it is handed any job. It is for no run, so nothing is recorded for one: the runner makes its next attempt by the rule that a firing's work has, and tells intake how the job ended, as the providers page says.
 
 Which workers are seen, the API page says (§7.1).
 
 ## 5. A long run, and a run that ends
 
-**A snapshot at every 500th occurrence.** The step that takes the 500th occurrence since the run's last snapshot, or since its start, writes a snapshot (machine §7) in its own transaction. The snapshot replaces the one before it, and the occurrences up to it are removed. This is where the occurrences that a runner keeps of a run are cut (foundations §2.6). The number is the Temporal runner's (Temporal runner §7).
+**A snapshot at every 500th occurrence.** The step that takes the 500th occurrence since the run's last snapshot, or since its start, writes a snapshot (machine §7) in the step's own transaction (§3). The snapshot replaces the one before it, and the occurrences up to it are removed. This is where the occurrences that a runner keeps of a run are cut (foundations §2.6). The number is the Temporal runner's (Temporal runner §7).
 
 **A run that ends leaves its record.** The step that ends a run removes the run's occurrences and its snapshot: nothing goes on from them. The record holds what the state held (R2). The start stays for as long as the record does, so that its key names the run (starts §3).
 
@@ -98,7 +100,7 @@ A server that starts on a store that holds live runs goes on from the store alon
 - **Each run goes on** from its last snapshot and the occurrences that were taken after it (L2). Those are applied again for the state that they give, and nothing that their steps carried out is carried out again.
 - **Each occurrence that was recorded and not taken is taken,** in the order of its number.
 - **Each timer whose instant came while no server ran fires,** in the order of the instants.
-- **Each attempt of the server's own work that was open is lost.** The server that did it is gone, so the runner settles the attempt as `attempt.lost` at once.
+- **Each attempt of the server's own work that was handed out is lost.** The server that did it is gone, so the runner settles the attempt as `attempt.lost` at once. One that was open and not yet begun is begun as any is (§4).
 - **Every other attempt is where the instants put it.** The time while no server ran counts: an attempt whose last beat is 90 seconds old is lost, one whose deadline has passed has timed out, and one that has waited for a worker for its node's `timeout_seconds` has failed for want of one (worker §4). A worker whose work went on meanwhile learns of it at its next `beat`, which is answered `stop`. The machine makes another attempt where the node allows one (machine §5.3).
 - **A request that the server held is gone** with its connection: a `take`, and a `read` that waited (API §6). Its sender asks again.
 
@@ -114,14 +116,14 @@ Each law names what holds it. L2 and L13 of the [foundations](foundations.md) ho
 |---|---|---|
 | J1 | **A step is whole, or it is not there.** Of one step the store holds everything or nothing: that its occurrence was taken, what each of its commands wrote, the record's write, and its snapshot where one is due | this runner's suite, on a `sqlite` store and on a `postgres` one, with the server ended by force at every write of every step |
 | J2 | **What was recorded is taken, once, in its order.** Every occurrence that the store holds for a live run is taken, in the order of its number, and none is taken twice, however often the server is ended meanwhile | this runner's suite, which ends the server at random and reads the order in which each run's occurrences were taken |
-| J3 | **One server.** While a server has sole use of a store, no other server makes a step of a run of that store | this runner's suite, which starts a second server on a `sqlite` store and on a `postgres` one while the first runs, and again after the first was ended by force |
+| J3 | **One server, of one runner.** While a server has sole use of a store, no other server makes a step of a run of that store, and no server of the other runner starts on a store that this runner has served | this runner's suite, which starts a second server on a `sqlite` store and on a `postgres` one while the first runs, and again after the first was ended by force, and starts a server of the Temporal runner on a store that this runner served |
 
 ## 9. Words
 
 | Word | Meaning |
 |---|---|
 | **recorded**, of an occurrence | written in the store for its run, with its number and its instant |
-| **taken**, of an occurrence | applied by the machine, in a step that the store holds whole |
+| **taken**, of an occurrence | applied by the machine, in a step that the store holds whole. The word is said of an occurrence alone here: a worker is *handed* an attempt, by the call that the worker page names `take` |
 | **sole use**, of a store | that one server, and no other, makes the steps of its runs |
 
 ## Why

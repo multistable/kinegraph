@@ -11,9 +11,11 @@ A server whose runner is Temporal works in one *Temporal namespace*. Its [settin
 | Kept by | What |
 |---|---|
 | Temporal | each live run's occurrences since its last snapshot, in the order in which they arrived; and each job, timer and mounted process that is open |
-| the store | every revision; each start, with its key; each live run's last snapshot; each run's record; and what releases, intake and access keep |
+| the store | every revision; each start, with its key; each live run's last snapshot, with the pieces of one that is being written; each run's record; and what releases, intake and access keep |
 
 **How far a run has got is Temporal's to say.** A run goes on from what Temporal kept and from its last snapshot (foundations, statement 3). Its record is written from its state after each step and decides nothing (record §1). **Which run a key names is the store's to say,** for as long as that run's record is kept (starts §3), which may be longer than Temporal keeps a run that has ended.
+
+A store is one runner's, and a server of this runner does not start on a store that the local runner has served ([local runner](local.md) §1).
 
 While the store cannot be reached, no start is taken, and a live run goes on: the writes of its record wait, and are made when the store is back. While Temporal cannot be reached, a start is still taken, and its run starts when Temporal is back (§2).
 
@@ -141,7 +143,7 @@ Reading a large snapshot makes a long history by itself. So an execution that ha
 
 ## 8. The record, and an ending from outside
 
-**The program asks for each write of the record** (record §1) after each step, as an activity on the server's queue, which the server's own workers do. The writes take effect in the order of their steps. Temporal tries a write again until it is made: the write is the runner's own, and safe to make twice. A program neither continues as new nor ends while a write is unanswered, so when a run has ended by the machine, its record holds what its state held (R2). The write that says that a run has ended removes the run's snapshot, and so does the look where it writes an ending (below): nothing goes on from it.
+**The program asks for each write of the record** (record §1) after each step, as an activity on the server's queue, which the server's own workers do. The writes take effect in the order of their steps. Temporal tries a write again until it is made: the write is the runner's own, and safe to make twice. A program neither continues as new nor ends while a write is unanswered, so when a run has ended by the machine, its record holds what its state held (R2). The write that says that a run has ended removes every piece of the run's snapshots, those of one that was never written whole among them, and so does the look where it writes an ending (below): nothing goes on from them.
 
 **The runner looks at its runs** every 5 minutes, since two things happen where no program is there to say so:
 
