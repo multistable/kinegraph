@@ -125,6 +125,8 @@ On a result, the machine keeps the state that the turn gave, and then takes the 
 
 A process takes one turn at a time. A message of its own or a timer that arrives while a turn is at work waits in the state, in the order of arrival, and the next turn starts when the one before it has settled. What still waits when the process closes is taken by no turn.
 
+**An `emitted` for a process** is an emission that its work made outside a turn (§2). It is judged by law 5 like any emission, and one that is taken is a token on its port, with the tag that the foundations give it (§2.1). One on a port that closes ends the firing as a turn's closing emission does: the firing's timers are cancelled, and where a turn is at work the step asks `cancel` for its job. That turn's settlement then finds a firing that is closed, and changes nothing (§5.9).
+
 ### 5.5 A timer that fires
 
 | The timer is | The step |
@@ -171,7 +173,7 @@ Once a run has ended, an occurrence changes nothing. A message alone still gets 
 
 The foundations fix the order of what a step sends and fires (§2.4). The whole order of one step's commands is:
 
-1. what answers the occurrence for its own firing, in this order: the `cancel_timer` of a window or a hold that was answered, and of the timers of a process that closed; the `withdraw` of an approval whose window ended; the timers that a turn cancelled and then those that it set, each in the turn's order, where the turn did not close its firing; a held step's `set_timer`; the next attempt's `run`, or the process's next turn; a `stop_emitting`;
+1. what answers the occurrence for its own firing, in this order: the `cancel` of a turn that was at work when an `emitted` closed its process; the `cancel_timer` of a window or a hold that was answered, and of the timers of a process that closed; the `withdraw` of an approval whose window ended; the timers that a turn cancelled and then those that it set, each in the turn's order, where the turn did not close its firing; a held step's `set_timer`; the next attempt's `run`, or the process's next turn; a `stop_emitting`;
 2. what the step ends in other firings, where a collect fires early or the run is asked to stop: in the order of the document's nodes, and for one node in the order of its tags (foundations §2.4), each firing's `cancel`, then its `cancel_timer`, its `stop_run` and its `withdraw`;
 3. the messages that the step sends, in the order of the document's message edges;
 4. the firings that it starts under the root tag, in the order of the document's nodes, each with the commands of §5.2;

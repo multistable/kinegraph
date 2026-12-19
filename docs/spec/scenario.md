@@ -85,11 +85,11 @@ A stand-in may give, by its `type`, one of the errors that the engine and the wo
 | `payload` | what it emits there. Left out, it is an empty object | |
 | `after_seconds` | how long after the firing started, 0 or more. Left out, it is 0 | |
 
-For a process, `port` is one of the node's ports, `failed` among them, where the payload is an error (document §4). For a call it is `completed`, where the payload is the called run's output; `failed`, where the payload is the called run's error, and that run is taken to have ended as `failed`; or the name of an emit that the call has a port for. An emission on a port that closes ends the firing, as any closing emission does, and a stand-in that has none leaves its firing open.
+For a process, `port` is one of the node's ports, `failed` among them, where the payload is an error (document §4). For a call it is `completed`, where the payload is the called run's output; `failed`, where the payload is the called run's error, and that run is taken to have ended as `failed`; or the name of an emit that the call has a port for. An emission on a port that closes ends the firing (machine §5.4, §5.7), and a stand-in that has none leaves its firing open.
 
 A rehearsal starts no run for a call, so it shows none of the four ways in which a call fails before its run exists (kinds §5).
 
-**A stand-in's payload is held to its port.** A scenario is refused where an `output`, or a `payload`, does not pass the schema of the port that it is for, as the check works that schema out for the node (types §2.2).
+**A stand-in's payload is held to its port.** A scenario is refused where an `output`, or a `payload`, does not pass the schema of the port that it is for, as the check works that schema out for the node (types §2.2). A call's ports are the exception. What `completed` and an emit's port give is stated by the callee (types §2.7), and a rehearsal has the caller's document alone: a payload there is held to nothing, and one on `failed` to the form of an error (document §4).
 
 ## 3. Arrivals
 
@@ -116,14 +116,14 @@ An arrival is due at the run's start and its `after_seconds`. Everything else is
 | The command | What the rehearsal owes for it | Due |
 |---|---|---|
 | `run`, for an attempt at an effect's work | `attempt_settled`, with that attempt's answer | at the instant from which the attempt may start |
-| `run`, for a process's first turn | an `emitted` for each entry of the stand-in. The turn itself is handed to no one: its job stays open while the firing does, and the process takes no turn | at the instant of the command and the entry's `after_seconds` |
+| `run`, for a process's first turn | an `emitted` for each entry of the stand-in, which the machine takes as an emission that the process's work made outside a turn (machine §5.4). The turn itself is handed to no one: its job stays open until the firing closes, when the machine asks `cancel` for it, and the process takes no turn | at the instant of the command and the entry's `after_seconds` |
 | `start_run` | no run is started. For each entry of the stand-in: on the port of an emit, an `emitted`; on `completed` or on `failed`, a `called_run_ended` | at the instant of the command and the entry's `after_seconds` |
 | `set_timer` | `timer_fired`, unless `cancel_timer` names the timer first | at the timer's instant |
 | any other | nothing | |
 
-An `emitted` of a stand-in has an id that is made of its firing's key and the entry's number in the list, from 1. A rehearsed run has no caller, so its emits are handed to no one (kinds §5).
+An `emitted` of a stand-in carries, as the id that its emitter gave, the canonical form of the list of its firing's key and the entry's number in the stand-in's list, from 1. Like any emission's, its id is written with the word `arrival` first (machine §2). A rehearsed run has no caller, so its emits are handed to no one (kinds §5).
 
-The rehearsal takes what is due soonest, sets the clock to its instant, and gives the machine the occurrence with that instant as `now`. Of two things that are due at one instant, the one that was owed first goes first. An arrival is owed from the start, in the list's order. What a command calls for is owed from the step that asked for it, in the order of that step's commands (machine §6), and for one command in the order of the stand-in's list.
+The rehearsal takes what is due soonest, sets the clock to its instant, and gives the machine the occurrence with that instant as `now`. Of two things that are due at one instant, the one that was owed first goes first. Every arrival is owed before anything that a step calls for, the start's own step too, and arrivals among themselves in the list's order. What a command calls for is owed from the step that asked for it, in the order of that step's commands (machine §6), and for one command in the order of the stand-in's list.
 
 So a wait of thirty days, the window of an approval and the pause before another attempt each pass in one move of the clock.
 
@@ -198,7 +198,7 @@ The words of a rehearsal are rehearsals' own: scenario, stand-in, held clock, ex
 
 | Word | Meaning |
 |---|---|
-| **arrival** | here, something that a scenario has reach the run at a stated time: a message, a person's answer or a request to stop. The foundations say it of whatever arrives for a run with an id of its sender's making |
+| **arrival** | here, something that a scenario has reach the run at a stated time: a message, a person's answer or a request to stop. The foundations say it of whatever reaches a run with an id of its sender's making, a message or an emission. So a stand-in's emission is an arrival in their sense and none in this one, and a person's answer the other way round |
 | **due** | of an occurrence that a rehearsal owes its machine: the instant at which it is given |
 | **pass**, of a scenario | its rehearsal stopped as `ended` or as `waiting`, and found no difference. A value passes a schema, which is the types page's sense |
 
