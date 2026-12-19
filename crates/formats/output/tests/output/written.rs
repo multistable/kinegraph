@@ -2,15 +2,9 @@
 //! What the published language's types write, against the schemas that the crate writes from them. The values are the graphs crate's, whose own test holds the exact JSON that they write.
 
 use graphs::{LockFile, One};
-use serde_json::Value;
 
 use crate::schemas::File;
-use crate::values;
-
-/// Returns what a value writes as JSON.
-fn written<T: serde::Serialize>(value: &T) -> Value {
-    serde_json::to_value(value).unwrap_or(Value::Null)
-}
+use crate::values::{self, written};
 
 /// A document that the types write passes its schema, bare and at every depth.
 ///

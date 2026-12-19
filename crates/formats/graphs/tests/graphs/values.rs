@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Values of every type of the published language, each with what may be left out left out and each with every field given, built once for the two crates whose tests write them: the graphs crate asserts their JSON, and the output crate the schemas' verdict on it.
+//! Values of every type of the published language, each with what may be left out left out and each with every field given, and how a value is written as JSON, built once for the two crates whose tests write them: the graphs crate asserts their JSON, and the output crate the schemas' verdict on it.
 
 use std::collections::BTreeMap;
 
@@ -11,6 +11,11 @@ use kinegraph_graphs::{
     TriggerKindName, WorkflowName,
 };
 use serde_json::{Map, json};
+
+/// Returns what a value writes as JSON, or null where it cannot be written.
+pub(crate) fn written<T: serde::Serialize>(value: &T) -> serde_json::Value {
+    serde_json::to_value(value).unwrap_or(serde_json::Value::Null)
+}
 
 /// Returns a name.
 fn name(text: &str) -> Name {

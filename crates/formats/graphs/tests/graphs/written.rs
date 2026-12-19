@@ -4,7 +4,7 @@
 use kinegraph_graphs::{LockFile, One};
 use serde_json::{Value, json};
 
-use crate::values;
+use crate::values::{self, written};
 
 /// A document that the types write leaves out what is not given.
 ///
@@ -52,11 +52,6 @@ fn a_manifest_that_the_types_write_says_its_shape() {
         serde_json::to_value(&lock).unwrap(),
         json!({"lock": 1, "kinds": [written]})
     );
-}
-
-/// Returns what a value writes as JSON.
-fn written<T: serde::Serialize>(value: &T) -> Value {
-    serde_json::to_value(value).unwrap_or(Value::Null)
 }
 
 /// Returns the JSON that the predicate of every operator is written as, each operator by its page's name (document §4).
