@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: Apache-2.0
+//! Manifests of the three shapes and a lock file, planted with one fault each.
+
+use serde_json::{Value, json};
+
+use super::passed;
+use crate::schemas::File;
+
+/// A manifest of an effect that passes.
+fn effect() -> Value {
+    json!({
+        "manifest": 1, "kind": "shop.refund", "version": "1", "shape": "effect",
+        "description": "Refund an order.", "config": {"type": "object"},
+        "ports": {"main": {"schema": {"type": "object"}}}
+    })
+}
+
+/// A manifest of a process that passes.
+fn process() -> Value {
+    json!({
+        "manifest": 1, "kind": "shop.pick", "version": "1", "shape": "process",
+        "description": "Wait for a pick.", "config": {"type": "object"},
+        "ports": {"picked": {"closes": true, "schema": {"type": "object"}}},
+        "state": {"type": "object"}
+    })
+}
+
+/// A manifest of a kind of event that passes.
+fn trigger() -> Value {
+    json!({
+        "manifest": 1, "kind": "tickets.ticket_opened", "version": "3", "shape": "trigger",
+        "description": "A ticket was opened.", "config": {"type": "object"}, "event": {"type": "object"}
+    })
+}
+
+/// Asserts that `base` passes the manifest's schema, and that no case of it does.
+fn assert_manifest_refuses(base: &Value, cases: &[(&str, &str, &str, Value)]) {
+    assert_eq!(File::Manifest.complaints(base), Ok(Vec::new()));
+    assert_eq!(passed(File::Manifest, base, cases), Ok(Vec::new()));
+}
+
+/// A manifest's schema refuses what an effect does not take, and each field and form that the manifest page does not allow.
+///
+/// Scenario: a manifest of an effect that passes is planted with one fault at a time.
+///
+/// Expected behavior:
+/// - the manifest without a fault passes;
+/// - each of the planted manifests is refused, among them one that keeps a state, one whose port closes, and one whose config schema is no object.
+#[test]
+fn an_effect_with_a_fault_is_refused() {
+    let version = "1".repeat(65);
+    let cases = [
+        ("another version of the format", "", "manifest", json!(2)),
+        (
+            "a shape that is not one of the three",
+            "",
+            "shape",
+            json!("pure"),
+        ),
+        ("a version of 65 characters", "", "version", json!(version)),
+        (
+            "a connection that is neither",
+            "",
+            "connection",
+            json!("always"),
+        ),
+        (
+            "an effect that keeps a state",
+            "",
+            "state",
+            json!({"type": "object"}),
+        ),
+        (
+            "an effect that names a runner",
+            "",
+            "runner",
+            json!("temporal"),
+        ),
+        (
+            "an effect that states another port",
+            "/ports",
+            "done",
+            json!({"schema": {}}),
+        ),
+        (
+            "an effect's port that closes",
+            "/ports/main",
+            "closes",
+            json!(true),
+        ),
+        (
+            "a config schema that is no object",
+            "",
+            "config",
+            json!(true),
+        ),
+        (
+            "a kind that carries a version",
+            "",
+            "kind",
+            json!("shop.refund@1"),
+        ),
+    ];
+
+    assert_manifest_refuses(&effect(), &cases);
+}
+
+/// A manifest's schema refuses each field and form of a process that the manifest page does not allow.
+///
+/// Scenario: a manifest of a process that passes is planted with one fault at a time.
+///
+/// Expected behavior:
+/// - the manifest without a fault passes;
+/// - each of the planted manifests is refused.
+#[test]
+fn a_process_with_a_fault_is_refused() {
+    let cases = [
+        (
+            "a runner that is not Temporal",
+            "",
+            "runner",
+            json!("local"),
+        ),
+        ("a port whose cap is 0", "/ports/picked", "cap", json!(0)),
+        (
+            "a field that a port does not take",
+            "/ports/picked",
+            "kind",
+            json!("x"),
+        ),
+        (
+            "a port named as no node's id is",
+            "/ports",
+            "picked up!",
+            json!({"closes": true, "schema": {}}),
+        ),
+        (
+            "an event, which a trigger takes",
+            "",
+            "event",
+            json!({"type": "object"}),
+        ),
+    ];
+
+    assert_manifest_refuses(&process(), &cases);
+}
+
+/// A manifest's schema refuses what a trigger does not take.
+///
+/// Scenario: a manifest of a kind of event that passes is planted with one fault at a time.
+///
+/// Expected behavior:
+/// - the manifest without a fault passes;
+/// - each of the planted manifests is refused.
+#[test]
+fn a_trigger_with_a_fault_is_refused() {
+    let cases = [
+        (
+            "a kind with no namespace",
+            "",
+            "kind",
+            json!("ticket_opened"),
+        ),
+        (
+            "a trigger that is tried again",
+            "",
+            "retry",
+            json!({"attempts": 2}),
+        ),
+        (
+            "a trigger that states a port",
+            "",
+            "ports",
+            json!({"main": {"schema": {}}}),
+        ),
+    ];
+
+    assert_manifest_refuses(&trigger(), &cases);
+}
+
+/// A lock file's schema refuses another version, and a kind that is no manifest.
+///
+/// Scenario: a lock file of one manifest that passes is planted with one fault at a time.
+///
+/// Expected behavior:
+/// - the lock file without a fault passes;
+/// - each of the planted lock files is refused.
+#[test]
+fn a_lock_file_with_a_fault_is_refused() {
+    let base = json!({"lock": 1, "kinds": [effect()]});
+    let cases = [
+        ("another version of the format", "", "lock", json!(2)),
+        (
+            "a kind that is no manifest",
+            "",
+            "kinds",
+            json!([{"kind": "shop.refund"}]),
+        ),
+        (
+            "a field that the lock file does not take",
+            "",
+            "digest",
+            json!("x"),
+        ),
+    ];
+
+    assert_eq!(File::Lock.complaints(&base).unwrap(), Vec::<String>::new());
+    assert_eq!(
+        passed(File::Lock, &base, &cases).unwrap(),
+        Vec::<String>::new()
+    );
+}
