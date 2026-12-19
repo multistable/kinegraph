@@ -63,3 +63,7 @@ before the value says `real`, each `@kinegraph/*` package needs a first version
 published with a token, and then its trusted publisher set; until then npm would
 refuse the first upload for want of a credential, and every job behind it would be
 skipped.
+
+Each trusted publisher, on PyPI and on npm alike, names the environment `release`, so
+that a job outside it, such as the development build, which signs with the run's
+identity on every push to `main`, can publish nothing under the release's identity.
