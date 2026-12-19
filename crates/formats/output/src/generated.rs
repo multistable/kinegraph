@@ -100,3 +100,32 @@ fn drop_null(property: &mut Map<String, Value>) {
         property.insert("anyOf".to_owned(), Value::Array(kept));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::drop_null;
+
+    /// A field's `anyOf` that holds two forms or more beside `null` loses `null` alone, and keeps the others as an `anyOf`.
+    ///
+    /// Scenario: the schema of a field that may be a text, an integer or null, written as an `anyOf`, has its `null` taken out.
+    ///
+    /// Expected behavior:
+    /// - the schema is an `anyOf` of the text and the integer, in that order, and nothing else.
+    #[test]
+    fn an_any_of_of_two_forms_and_null_keeps_the_two() {
+        let mut property =
+            json!({"anyOf": [{"type": "string"}, {"type": "integer"}, {"type": "null"}]})
+                .as_object()
+                .cloned()
+                .unwrap();
+
+        drop_null(&mut property);
+
+        assert_eq!(
+            Value::Object(property),
+            json!({"anyOf": [{"type": "string"}, {"type": "integer"}]})
+        );
+    }
+}
