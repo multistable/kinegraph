@@ -57,6 +57,11 @@ export type Outcome =
   | { readonly kind: "written"; readonly files: readonly Written[] }
   | { readonly kind: "refused"; readonly faults: readonly Fault[] };
 
+/** What the boards are drawn with, or each reason why it cannot be read. */
+export type Drawn =
+  | { readonly kind: "drawn"; readonly system: System }
+  | { readonly kind: "refused"; readonly faults: readonly string[] };
+
 /** Returns a file's text, by its path from the root given, or nothing where it does not exist. */
 export function textOf(root: URL, path: string): string | undefined {
   const at = new URL(path, root);
@@ -117,11 +122,21 @@ export function boards(root: URL): Written[] {
     .map((path) => ({ path, text: readFileSync(new URL(path, root), "utf8") }));
 }
 
-/** Returns what the boards are drawn with, or nothing where the table or the canvas's stylesheet is not read. */
-export function drawnWith(root: URL): System | undefined {
-  const taken = read(textOf(root, `${DESIGN}/foundations/tokens.json`) ?? "");
-  const sheet = textOf(root, GENERATED.sheet);
-  return taken.kind === "taken" && sheet !== undefined ? system(sheet, taken.table) : undefined;
+/**
+ * Returns what the boards are drawn with, or each reason why it cannot be read: the table or the
+ * canvas's stylesheet that does not exist, else each reason that the table is refused.
+ */
+export function drawnWith(root: URL): Drawn {
+  const absent = [TABLE_FILE, GENERATED.sheet].filter((path) => !existsSync(new URL(path, root)));
+  if (absent.length > 0) {
+    return { kind: "refused", faults: absent.map((path) => `${path} does not exist`) };
+  }
+  const taken = read(readFileSync(new URL(TABLE_FILE, root), "utf8"));
+  if (taken.kind === "refused") {
+    return taken;
+  }
+  const sheet = readFileSync(new URL(GENERATED.sheet, root), "utf8");
+  return { kind: "drawn", system: system(sheet, taken.table) };
 }
 
 /** Returns a page under the comment that names its sources, as Prettier lays it out. */

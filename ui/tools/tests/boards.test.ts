@@ -1,19 +1,48 @@
 // SPDX-License-Identifier: Apache-2.0
-// The board lint: the signed-off boards pass it, and each fault planted in a small board is refused
-// at its line, by its design rule.
-import { expect, test } from "vitest";
+// The board lint: the signed-off boards pass it, each fault planted in a small board is refused
+// at its line, by its design rule, and a repository with no table or no stylesheet is refused.
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 
-import { ADDITION, boardFaults, type Fault } from "../src/boards.ts";
-import { boards, drawnWith } from "../src/files.ts";
+import { afterAll, expect, test } from "vitest";
+
+import { ADDITION, boardFaults, type Fault, type System } from "../src/boards.ts";
+import { boards, type Drawn, drawnWith, GENERATED } from "../src/files.ts";
+import { read } from "../src/table.ts";
 
 const ROOT = new URL("../../../", import.meta.url);
+const TABLE = "ui/design-system/foundations/tokens.json";
+const made: string[] = [];
+
+afterAll(() => {
+  for (const root of made) {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 /** The system as the repository holds it: the canvas's stylesheet, and the type scale. */
-const SYSTEM = drawnWith(ROOT) ?? {
-  declared: new Set<string>(),
-  classes: new Set<string>(),
-  sizes: new Set<string>(),
-};
+const SYSTEM = systemOf(drawnWith(ROOT));
+
+/** Returns the system drawn, or throws, saying why it cannot be read. */
+function systemOf(drawn: Drawn): System {
+  if (drawn.kind === "refused") {
+    throw new Error(`the system cannot be read: ${drawn.faults.join("; ")}`);
+  }
+  return drawn.system;
+}
+
+/** Returns the root of a small repository that holds the files given, and nothing else. */
+function holding(files: Readonly<Record<string, string>>): URL {
+  const root = mkdtempSync(join(tmpdir(), "kinegraph-boards-"));
+  made.push(root);
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  }
+  return pathToFileURL(`${root}/`);
+}
 
 /** Returns a board as a canvas writes one: its links, its own styles on line 7, then its body. */
 function board(
@@ -59,6 +88,32 @@ test("every committed board is drawn on the system", () => {
 
   expect(found.filter(({ path }) => path.includes("/canvases/system/"))).toHaveLength(18);
   expect(faults).toEqual([]);
+});
+
+/**
+ * A repository with no table or no stylesheet is refused, and says each that does not exist.
+ *
+ * Scenario: the system is read in a small repository with neither, with the stylesheet alone, with
+ * the table alone, and with both, the table one that is refused.
+ *
+ * Expected behavior:
+ * - with both missing, it is refused with a reason for each, the table's first;
+ * - with one missing, it is refused with that one's reason alone;
+ * - with both, it is refused with each reason that the table is refused.
+ */
+test("a repository with no table or no stylesheet is refused, and says each that does not exist", () => {
+  const roots = [holding({}), holding({ [GENERATED.sheet]: "" }), holding({ [TABLE]: "{}" })];
+
+  const said = roots.map((root) => drawnWith(root));
+  const refused = drawnWith(holding({ [TABLE]: "{}", [GENERATED.sheet]: "" }));
+
+  expect(said).toEqual([
+    { kind: "refused", faults: [`${TABLE} does not exist`, `${GENERATED.sheet} does not exist`] },
+    { kind: "refused", faults: [`${TABLE} does not exist`] },
+    { kind: "refused", faults: [`${GENERATED.sheet} does not exist`] },
+  ]);
+  expect(refused.kind).toBe("refused");
+  expect(refused).toEqual(read("{}"));
 });
 
 /**
