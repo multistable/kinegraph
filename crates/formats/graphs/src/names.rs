@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The names that the three files write, each with the form that its page gives it.
+//!
+//! A name is compared exactly as it is written, so its form is all that a schema can say of it. Whether the name names something that is there, such as a node that an edge leaves, is the check's.
+
+use schemars::JsonSchema;
+use serde::Serialize;
+
+/// A workflow's name in its space: groups of lower-case letters and digits, joined by single hyphens (document §1).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(transparent)]
+pub struct WorkflowName(#[schemars(pattern(r"^[a-z0-9]+(-[a-z0-9]+)*$"))] pub String);
+
+/// A name in a document: letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
+#[serde(transparent)]
+pub struct Name(#[schemars(pattern(r"^[A-Za-z0-9_-]+$"))] pub String);
+
+/// A kind and its version, written `name@version` (document §2). A name with a namespace opens with it and a dot; a name with no namespace is one of kinegraph's own and has no dot.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(transparent)]
+pub struct KindRef(
+    #[schemars(pattern(
+        r"^([a-z][a-z0-9_]*\.[A-Za-z0-9_.-]{1,128}|[A-Za-z0-9_-]{1,128})@[A-Za-z0-9_.-]{1,64}$"
+    ))]
+    pub String,
+);
+
+/// A kind's name, as a document writes it before the `@` (manifest §1).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(transparent)]
+pub struct KindName(
+    #[schemars(pattern(r"^([a-z][a-z0-9_]*\.[A-Za-z0-9_.-]{1,128}|[A-Za-z0-9_-]{1,128})$"))]
+    pub  String,
+);
+
+/// The name of a kind that is not kinegraph's own, which has a namespace: the name of a trigger's kind (providers §2).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(transparent)]
+pub struct TriggerKindName(
+    #[schemars(pattern(r"^[a-z][a-z0-9_]*\.[A-Za-z0-9_.-]{1,128}$"))] pub String,
+);
+
+/// A kind's version, as a document writes it after the `@`: 1 to 64 of letters, digits, `_`, `.` and `-` (document §2).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(transparent)]
+pub struct KindVersion(#[schemars(pattern(r"^[A-Za-z0-9_.-]{1,64}$"))] pub String);

@@ -43,6 +43,8 @@ What a value may be, where a workflow says so, and what the check proves before 
 | tagged union | one of several objects, told apart by one key that each of them fixes to a value of its own | `oneOf` |
 | named type | a type that is defined once and used by its name. A name may not lead back to itself | `$ref` into `$defs`, or into `definitions` in Draft 7 |
 
+**A schema that a field of a document or of a manifest holds is a JSON object,** and `{}` names no type. Inside one, `true` and `false` stand where JSON Schema allows a schema, as in `"additionalProperties": false`.
+
 An object that takes no other key is *exact*, and one that takes any is *loose*. A schema that says nothing of its other keys is loose, as JSON Schema has it.
 
 A position is an object or a list only where `type` says so. `properties` and `items` say nothing of a value of another type, so without `type` beside them the position is `unknown`.

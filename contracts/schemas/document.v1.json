@@ -1,0 +1,860 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "kinegraph": {
+      "type": "integer",
+      "const": 1,
+      "description": "The version of this format, which is `1`."
+    },
+    "name": {
+      "$ref": "#/$defs/WorkflowName",
+      "description": "The workflow's name in its space."
+    },
+    "description": {
+      "type": "string",
+      "description": "What the workflow is for."
+    },
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "The schema of a run's input (document §5)."
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Node"
+      },
+      "description": "The nodes, in the order in which a step's commands come (document §2).",
+      "minItems": 1
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Edge"
+      },
+      "description": "The edges (document §3)."
+    },
+    "messages": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/MessageEdge"
+      },
+      "description": "The message edges (document §3)."
+    },
+    "output": {
+      "description": "What a run that completes returns: a value, with an expression at any position (document §6). Left out, an empty object."
+    }
+  },
+  "required": [
+    "kinegraph",
+    "name",
+    "nodes"
+  ],
+  "description": "A workflow, as one file states it (document §1).",
+  "title": "Document",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "WorkflowName": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "A workflow's name in its space: groups of lower-case letters and digits, joined by single hyphens (document §1)."
+    },
+    "Node": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Name",
+          "description": "The node's name in its document."
+        },
+        "kind": {
+          "$ref": "#/$defs/KindRef",
+          "description": "The node's kind and its version."
+        },
+        "label": {
+          "type": "string",
+          "description": "A short name for people.",
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "description": "What the node is for."
+        },
+        "join": {
+          "description": "How the node decides from its in-edges whether to fire. Left out, `all_success`.",
+          "$ref": "#/$defs/Join"
+        },
+        "when": {
+          "description": "The node's own guard (document §4).",
+          "$ref": "#/$defs/Guard"
+        },
+        "on_error": {
+          "description": "What a failure of the node does to the run. Left out, `fail_run`.",
+          "$ref": "#/$defs/OnError"
+        },
+        "retry": {
+          "description": "How the node's work is tried again, where its kind's work is done in attempts.",
+          "$ref": "#/$defs/Retry"
+        },
+        "timeout_seconds": {
+          "type": "integer",
+          "description": "How long one attempt may take, in seconds, where the kind's work is done in attempts. Left out, what the manifest says, and 60 where it says nothing.",
+          "minimum": 1
+        },
+        "connection": {
+          "type": "string",
+          "description": "The name of the connection that the node acts under, or listens on, where its kind's manifest takes one (providers §3).",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "with": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "The node's configuration: what its kind takes, as the kind's manifest states it."
+        }
+      },
+      "required": [
+        "id",
+        "kind"
+      ],
+      "description": "A node of a document (document §2)."
+    },
+    "Name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "description": "A name in a document: letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too."
+    },
+    "KindRef": {
+      "type": "string",
+      "pattern": "^([a-z][a-z0-9_]*\\.[A-Za-z0-9_.-]{1,128}|[A-Za-z0-9_-]{1,128})@[A-Za-z0-9_.-]{1,64}$",
+      "description": "A kind and its version, written `name@version` (document §2). A name with a namespace opens with it and a dot; a name with no namespace is one of kinegraph's own and has no dot."
+    },
+    "Join": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "all_success",
+          "description": "Every in-edge is taken."
+        },
+        {
+          "type": "string",
+          "const": "none_failed_min_one_success",
+          "description": "No in-edge failed, and at least one is taken."
+        },
+        {
+          "type": "string",
+          "const": "all_done",
+          "description": "Always."
+        },
+        {
+          "type": "string",
+          "const": "any_success",
+          "description": "At least one in-edge is taken."
+        },
+        {
+          "type": "string",
+          "const": "any_failed",
+          "description": "At least one in-edge failed."
+        },
+        {
+          "type": "string",
+          "const": "all_failed",
+          "description": "Every in-edge failed, and there is at least one."
+        }
+      ],
+      "description": "How a node decides from the states of its in-edges whether to fire (foundations §2.2)."
+    },
+    "Guard": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/GuardExpression",
+          "description": "An expression that gives a boolean, in `jsonata` or in `cel`."
+        },
+        {
+          "$ref": "#/$defs/Predicate",
+          "description": "A predicate."
+        }
+      ],
+      "description": "A node's, an edge's or a case's guard (document §4)."
+    },
+    "GuardExpression": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "$expr": {
+          "type": "string",
+          "description": "The expression's text.",
+          "maxLength": 8192
+        },
+        "lang": {
+          "description": "The language of the text. Left out, `jsonata`.",
+          "$ref": "#/$defs/Lang"
+        }
+      },
+      "required": [
+        "$expr"
+      ],
+      "description": "An expression that stands as a guard. Only a guard may say `cel`."
+    },
+    "Lang": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "jsonata",
+          "description": "`jsonata`, the language of every expression."
+        },
+        {
+          "type": "string",
+          "const": "cel",
+          "description": "CEL, with the functions of its standard definitions alone."
+        }
+      ],
+      "description": "The language that a guard's expression is written in."
+    },
+    "Predicate": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "and"
+            },
+            "conditions": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Predicate"
+              },
+              "description": "Two predicates or more.",
+              "minItems": 2
+            }
+          },
+          "required": [
+            "op",
+            "conditions"
+          ],
+          "description": "Each of its conditions holds."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "or"
+            },
+            "conditions": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Predicate"
+              },
+              "description": "Two predicates or more.",
+              "minItems": 2
+            }
+          },
+          "required": [
+            "op",
+            "conditions"
+          ],
+          "description": "At least one of its conditions holds."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "not"
+            },
+            "condition": {
+              "$ref": "#/$defs/Predicate",
+              "description": "One predicate."
+            }
+          },
+          "required": [
+            "op",
+            "condition"
+          ],
+          "description": "Its condition does not hold."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "equals"
+            },
+            "subject": {
+              "type": "string",
+              "description": "The path that the predicate tests."
+            },
+            "value": {
+              "description": "A literal."
+            }
+          },
+          "required": [
+            "op",
+            "subject",
+            "value"
+          ],
+          "description": "The subject equals the value. A missing subject equals null alone."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "not_equals"
+            },
+            "subject": {
+              "type": "string",
+              "description": "The path that the predicate tests."
+            },
+            "value": {
+              "description": "A literal."
+            }
+          },
+          "required": [
+            "op",
+            "subject",
+            "value"
+          ],
+          "description": "The subject does not equal the value."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "greater_than"
+            },
+            "subject": {
+              "type": "string",
+              "description": "The path that the predicate tests."
+            },
+            "value": {
+              "$ref": "#/$defs/Comparand",
+              "description": "A number or a text."
+            }
+          },
+          "required": [
+            "op",
+            "subject",
+            "value"
+          ],
+          "description": "The subject is there, has the value's type, and is greater."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "greater_than_or_equal"
+            },
+            "subject": {
+              "type": "string",
+              "description": "The path that the predicate tests."
+            },
+            "value": {
+              "$ref": "#/$defs/Comparand",
+              "description": "A number or a text."
+            }
+          },
+          "required": [
+            "op",
+            "subject",
+            "value"
+          ],
+          "description": "The subject is there, has the value's type, and is greater or equal."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "less_than"
+            },
+            "subject": {
+              "type": "string",
+              "description": "The path that the predicate tests."
+            },
+            "value": {
+              "$ref": "#/$defs/Comparand",
+              "description": "A number or a text."
+            }
+          },
+          "required": [
+            "op",
+            "subject",
+            "value"
+          ],
+          "description": "The subject is there, has the value's type, and is less."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "less_than_or_equal"
+            },
+            "subject": {
+              "type": "string",
+              "description": "The path that the predicate tests."
+            },
+            "value": {
+              "$ref": "#/$defs/Comparand",
+              "description": "A number or a text."
+            }
+          },
+          "required": [
+            "op",
+            "subject",
+            "value"
+          ],
+          "description": "The subject is there, has the value's type, and is less or equal."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "in"
+            },
+            "subject": {
+              "type": "string",
+              "description": "The path that the predicate tests."
+            },
+            "value": {
+              "type": "array",
+              "items": true,
+              "description": "A list of literals."
+            }
+          },
+          "required": [
+            "op",
+            "subject",
+            "value"
+          ],
+          "description": "The subject is there and is one of the values."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "not_in"
+            },
+            "subject": {
+              "type": "string",
+              "description": "The path that the predicate tests."
+            },
+            "value": {
+              "type": "array",
+              "items": true,
+              "description": "A list of literals."
+            }
+          },
+          "required": [
+            "op",
+            "subject",
+            "value"
+          ],
+          "description": "The subject is not one of the values."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "contains"
+            },
+            "subject": {
+              "type": "string",
+              "description": "The path that the predicate tests."
+            },
+            "value": {
+              "description": "A literal."
+            }
+          },
+          "required": [
+            "op",
+            "subject",
+            "value"
+          ],
+          "description": "The subject is a text that holds the value within it, a list that holds it as an item, or an object that has it as a key."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "not_contains"
+            },
+            "subject": {
+              "type": "string",
+              "description": "The path that the predicate tests."
+            },
+            "value": {
+              "description": "A literal."
+            }
+          },
+          "required": [
+            "op",
+            "subject",
+            "value"
+          ],
+          "description": "The subject does not contain the value."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "starts_with"
+            },
+            "subject": {
+              "type": "string",
+              "description": "The path that the predicate tests."
+            },
+            "value": {
+              "type": "string",
+              "description": "A text."
+            }
+          },
+          "required": [
+            "op",
+            "subject",
+            "value"
+          ],
+          "description": "The subject is a text that starts with the value."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "ends_with"
+            },
+            "subject": {
+              "type": "string",
+              "description": "The path that the predicate tests."
+            },
+            "value": {
+              "type": "string",
+              "description": "A text."
+            }
+          },
+          "required": [
+            "op",
+            "subject",
+            "value"
+          ],
+          "description": "The subject is a text that ends with the value."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "matches"
+            },
+            "subject": {
+              "type": "string",
+              "description": "The path that the predicate tests."
+            },
+            "value": {
+              "type": "string",
+              "description": "A regular expression as Rust's `regex` crate reads one, which has no look-around and no back-reference.",
+              "maxLength": 8192
+            }
+          },
+          "required": [
+            "op",
+            "subject",
+            "value"
+          ],
+          "description": "The subject is a text in which the pattern is found."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "exists"
+            },
+            "subject": {
+              "type": "string",
+              "description": "The path that the predicate tests."
+            }
+          },
+          "required": [
+            "op",
+            "subject"
+          ],
+          "description": "The subject is there, null or not."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "not_exists"
+            },
+            "subject": {
+              "type": "string",
+              "description": "The path that the predicate tests."
+            }
+          },
+          "required": [
+            "op",
+            "subject"
+          ],
+          "description": "The subject is not there."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "is_null"
+            },
+            "subject": {
+              "type": "string",
+              "description": "The path that the predicate tests."
+            }
+          },
+          "required": [
+            "op",
+            "subject"
+          ],
+          "description": "The subject is there and is null."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "is_not_null"
+            },
+            "subject": {
+              "type": "string",
+              "description": "The path that the predicate tests."
+            }
+          },
+          "required": [
+            "op",
+            "subject"
+          ],
+          "description": "The subject is there and is not null."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "is_truthy"
+            },
+            "subject": {
+              "type": "string",
+              "description": "The path that the predicate tests."
+            }
+          },
+          "required": [
+            "op",
+            "subject"
+          ],
+          "description": "The subject is there and is none of null, false, zero, empty text, an empty list and an empty object."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "is_falsy"
+            },
+            "subject": {
+              "type": "string",
+              "description": "The path that the predicate tests."
+            }
+          },
+          "required": [
+            "op",
+            "subject"
+          ],
+          "description": "The subject is not truthy."
+        }
+      ],
+      "description": "A predicate: three operators join other predicates, and the rest test one subject, which is a path (document §4)."
+    },
+    "Comparand": {
+      "anyOf": [
+        {
+          "type": "number",
+          "description": "A number."
+        },
+        {
+          "type": "string",
+          "description": "A text."
+        }
+      ],
+      "description": "The value that a comparison orders the subject against."
+    },
+    "OnError": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "fail_run",
+          "description": "The failure fails the run."
+        },
+        {
+          "type": "string",
+          "const": "continue",
+          "description": "The failure travels on the node's `error` port, and the run goes on."
+        }
+      ],
+      "description": "What a node's failure does to its run (foundations §2.3)."
+    },
+    "Retry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "attempts": {
+          "type": "integer",
+          "description": "How many attempts the work gets. `1` means that it is never tried again.",
+          "minimum": 1
+        },
+        "first_seconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The wait before the second attempt, in seconds."
+        },
+        "factor": {
+          "type": "number",
+          "minimum": 1,
+          "description": "What each later wait is multiplied by."
+        },
+        "non_retryable_error_types": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The types of error after which no further attempt is made."
+        },
+        "exhausted": {
+          "description": "What follows the last failed attempt.",
+          "$ref": "#/$defs/Exhausted"
+        },
+        "hold_seconds": {
+          "type": "integer",
+          "maximum": 2592000,
+          "minimum": 60,
+          "description": "How long a held step waits for a person, in seconds."
+        }
+      },
+      "description": "How a node's work is tried again (document §2). A field that is left out takes what the kind's manifest says, and where it says nothing, the value that the document page gives."
+    },
+    "Exhausted": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "fail",
+          "description": "The firing fails."
+        },
+        {
+          "type": "string",
+          "const": "hold",
+          "description": "The firing becomes a held step, which waits for a person."
+        }
+      ],
+      "description": "What follows the last failed attempt of a node's work (document §2)."
+    },
+    "Edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Name",
+          "description": "The id of the node whose port the edge leaves."
+        },
+        "port": {
+          "description": "That port. Left out, `main`.",
+          "$ref": "#/$defs/Name"
+        },
+        "to": {
+          "$ref": "#/$defs/Name",
+          "description": "The id of the node that the edge enters."
+        },
+        "when": {
+          "description": "The edge's guard (document §4).",
+          "$ref": "#/$defs/Guard"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "description": "An edge: from a port of one node to another node (document §3). Its `from`, `port` and `to` name it."
+    },
+    "MessageEdge": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Name",
+          "description": "The message edge's name in its document."
+        },
+        "from": {
+          "$ref": "#/$defs/Name",
+          "description": "The id of the node whose port sends."
+        },
+        "port": {
+          "description": "That port. Left out, `main`.",
+          "$ref": "#/$defs/Name"
+        },
+        "to": {
+          "$ref": "#/$defs/Name",
+          "description": "The id of a call node."
+        },
+        "receive": {
+          "$ref": "#/$defs/Name",
+          "description": "The name of a receive that the called workflow offers."
+        },
+        "payload": {
+          "description": "The message's payload, as a value (document §4). Left out, null."
+        },
+        "when": {
+          "description": "The message edge's guard (document §4).",
+          "$ref": "#/$defs/Guard"
+        }
+      },
+      "required": [
+        "id",
+        "from",
+        "to",
+        "receive"
+      ],
+      "description": "A message edge: from a port to a call node, whose called run it sends a message (document §3)."
+    }
+  }
+}

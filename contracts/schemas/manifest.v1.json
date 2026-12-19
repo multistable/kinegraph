@@ -1,0 +1,415 @@
+{
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "shape": {
+          "type": "string",
+          "const": "effect"
+        },
+        "manifest": {
+          "type": "integer",
+          "const": 1,
+          "description": "The version of this format, which is `1`."
+        },
+        "kind": {
+          "$ref": "#/$defs/KindName",
+          "description": "The kind's name."
+        },
+        "version": {
+          "$ref": "#/$defs/KindVersion",
+          "description": "The kind's version."
+        },
+        "description": {
+          "type": "string",
+          "description": "What a node of the kind does, for whoever chooses it."
+        },
+        "config": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "The schema of a node's configuration: what `with` takes (manifest §2)."
+        },
+        "ports": {
+          "$ref": "#/$defs/EffectPorts",
+          "description": "The effect's one port, `main`."
+        },
+        "retry": {
+          "description": "What a node of the kind takes where it leaves `retry` out.",
+          "$ref": "#/$defs/Retry"
+        },
+        "timeout_seconds": {
+          "type": "integer",
+          "description": "What a node of the kind takes where it leaves `timeout_seconds` out.",
+          "minimum": 1
+        },
+        "connection": {
+          "description": "Whether a node of the kind names a connection. Left out, it names none.",
+          "$ref": "#/$defs/ConnectionField"
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Example"
+          },
+          "description": "What the kind gives for what it is given (manifest §4)."
+        }
+      },
+      "required": [
+        "shape",
+        "manifest",
+        "kind",
+        "version",
+        "description",
+        "config",
+        "ports"
+      ],
+      "description": "A kind whose work is done in attempts and settles once."
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "shape": {
+          "type": "string",
+          "const": "process"
+        },
+        "manifest": {
+          "type": "integer",
+          "const": 1,
+          "description": "The version of this format, which is `1`."
+        },
+        "kind": {
+          "$ref": "#/$defs/KindName",
+          "description": "The kind's name."
+        },
+        "version": {
+          "$ref": "#/$defs/KindVersion",
+          "description": "The kind's version."
+        },
+        "description": {
+          "type": "string",
+          "description": "What a node of the kind does, for whoever chooses it."
+        },
+        "config": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "The schema of a node's configuration: what `with` takes (manifest §2)."
+        },
+        "ports": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^[A-Za-z0-9_-]+$": {
+              "$ref": "#/$defs/ProcessPort"
+            }
+          },
+          "description": "The ports that the process emits on, by name, but for those that it leaves to its nodes (manifest §3)."
+        },
+        "node_ports": {
+          "description": "The ports that each node of the kind states for itself (manifest §3).",
+          "$ref": "#/$defs/NodePorts"
+        },
+        "messages": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "The messages that the process takes, each a schema by its name."
+        },
+        "state": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "The schema of what a process that takes turns keeps between its turns."
+        },
+        "runner": {
+          "description": "The runner whose program the work of a mounted process is.",
+          "$ref": "#/$defs/Runner"
+        },
+        "retry": {
+          "description": "What a node of the kind takes where it leaves `retry` out.",
+          "$ref": "#/$defs/Retry"
+        },
+        "timeout_seconds": {
+          "type": "integer",
+          "description": "What a node of the kind takes where it leaves `timeout_seconds` out.",
+          "minimum": 1
+        },
+        "connection": {
+          "description": "Whether a node of the kind names a connection. Left out, it names none.",
+          "$ref": "#/$defs/ConnectionField"
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Example"
+          },
+          "description": "What the kind gives for what it is given (manifest §4)."
+        }
+      },
+      "required": [
+        "shape",
+        "manifest",
+        "kind",
+        "version",
+        "description",
+        "config",
+        "ports"
+      ],
+      "description": "A kind that stays open and waits for what happens to it."
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "shape": {
+          "type": "string",
+          "const": "trigger"
+        },
+        "manifest": {
+          "type": "integer",
+          "const": 1,
+          "description": "The version of this format, which is `1`."
+        },
+        "kind": {
+          "$ref": "#/$defs/TriggerKindName",
+          "description": "The kind's name, which has a namespace."
+        },
+        "version": {
+          "$ref": "#/$defs/KindVersion",
+          "description": "The kind's version."
+        },
+        "description": {
+          "type": "string",
+          "description": "What an event of the kind is, for whoever chooses it."
+        },
+        "config": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "The schema of what a node writes under `with` to say which events it wants."
+        },
+        "event": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "The schema of the event."
+        },
+        "connection": {
+          "description": "Whether a node of the kind names a connection. Left out, it names none.",
+          "$ref": "#/$defs/ConnectionField"
+        }
+      },
+      "required": [
+        "shape",
+        "manifest",
+        "kind",
+        "version",
+        "description",
+        "config",
+        "event"
+      ],
+      "description": "A kind of event, whose node is a trigger (providers §2)."
+    }
+  ],
+  "description": "What a kind states of itself, for one of its versions (manifest §1).",
+  "title": "Manifest",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "KindName": {
+      "type": "string",
+      "pattern": "^([a-z][a-z0-9_]*\\.[A-Za-z0-9_.-]{1,128}|[A-Za-z0-9_-]{1,128})$",
+      "description": "A kind's name, as a document writes it before the `@` (manifest §1)."
+    },
+    "KindVersion": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,64}$",
+      "description": "A kind's version, as a document writes it after the `@`: 1 to 64 of letters, digits, `_`, `.` and `-` (document §2)."
+    },
+    "EffectPorts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "main": {
+          "$ref": "#/$defs/EffectPort",
+          "description": "The port on which the effect's firing succeeds."
+        }
+      },
+      "required": [
+        "main"
+      ],
+      "description": "The ports that an effect states: `main` alone. Its shape gives it `error`."
+    },
+    "EffectPort": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "The schema of what the port emits."
+        }
+      },
+      "required": [
+        "schema"
+      ],
+      "description": "A port of an effect, which emits once."
+    },
+    "Retry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "attempts": {
+          "type": "integer",
+          "description": "How many attempts the work gets. `1` means that it is never tried again.",
+          "minimum": 1
+        },
+        "first_seconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The wait before the second attempt, in seconds."
+        },
+        "factor": {
+          "type": "number",
+          "minimum": 1,
+          "description": "What each later wait is multiplied by."
+        },
+        "non_retryable_error_types": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The types of error after which no further attempt is made."
+        },
+        "exhausted": {
+          "description": "What follows the last failed attempt.",
+          "$ref": "#/$defs/Exhausted"
+        },
+        "hold_seconds": {
+          "type": "integer",
+          "maximum": 2592000,
+          "minimum": 60,
+          "description": "How long a held step waits for a person, in seconds."
+        }
+      },
+      "description": "How a node's work is tried again (document §2). A field that is left out takes what the kind's manifest says, and where it says nothing, the value that the document page gives."
+    },
+    "Exhausted": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "fail",
+          "description": "The firing fails."
+        },
+        {
+          "type": "string",
+          "const": "hold",
+          "description": "The firing becomes a held step, which waits for a person."
+        }
+      ],
+      "description": "What follows the last failed attempt of a node's work (document §2)."
+    },
+    "ConnectionField": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "required",
+          "description": "A node of the kind names a connection."
+        },
+        {
+          "type": "string",
+          "const": "optional",
+          "description": "A node of the kind may name a connection."
+        }
+      ],
+      "description": "Whether a node of a kind writes `connection` (providers §3)."
+    },
+    "Example": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "with": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "A configuration whose reads are resolved, so it holds no expression."
+        },
+        "port": {
+          "$ref": "#/$defs/Name",
+          "description": "The port, one of the kind's own or one that the example's own `with` states."
+        },
+        "output": {
+          "description": "What the port gave."
+        }
+      },
+      "required": [
+        "with",
+        "port",
+        "output"
+      ],
+      "description": "What a kind gives for what it is given: a configuration, a port and what the port gave (manifest §4)."
+    },
+    "Name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "description": "A name in a document: letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too."
+    },
+    "ProcessPort": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "The schema of what the port emits."
+        },
+        "closes": {
+          "type": "boolean",
+          "description": "`true` where an emission on the port is its firing's closing emission."
+        },
+        "cap": {
+          "type": "integer",
+          "description": "The most emissions that one firing makes on a port that does not close. Left out, the port emits once.",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "schema"
+      ],
+      "description": "A port of a process."
+    },
+    "NodePorts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "stated_by": {
+          "type": "string",
+          "description": "The field of `config` whose items each state one port."
+        },
+        "schema": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "The schema of what each such port emits."
+        }
+      },
+      "required": [
+        "stated_by",
+        "schema"
+      ],
+      "description": "The ports that a process leaves to each of its nodes (manifest §3)."
+    },
+    "Runner": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "temporal",
+          "description": "The Temporal runner."
+        }
+      ],
+      "description": "A runner whose program the work of a mounted process is."
+    },
+    "TriggerKindName": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*\\.[A-Za-z0-9_.-]{1,128}$",
+      "description": "The name of a kind that is not kinegraph's own, which has a namespace: the name of a trigger's kind (providers §2)."
+    }
+  }
+}
