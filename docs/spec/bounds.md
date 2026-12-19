@@ -12,11 +12,11 @@ Most bounds are stated on the page of what they bound, and §3 says where. This 
 
 A run's output is a value too. One that passes the bound cannot be worked out, and the run ends as `failed` ([machine](machine.md) §5.10).
 
-**A call's body may be twice as long as a value** ([API](api.md) §1), so that a value at its bound reaches what validates it, whichever call carries it. A worker that settles with a result past the bound is told `violated`, as of any result that does not pass ([worker](worker.md) §3). A request at the door has a bound of its own ([starts](starts.md) §4.3).
+**A call's body may be twice as long as a value** ([API](api.md) §1), so that a value at its bound reaches what validates it, whichever call carries it. A worker that settles with a result past the bound, in a body that is within the call's own, is told `violated`, as of any result that does not pass ([worker](worker.md) §3). A body that is longer is `too_large` (API §4), whatever it holds. A request at the door has a bound of its own ([starts](starts.md) §4.3).
 
-**Nothing that is read nests deeper than 128.** The check refuses a file that does: a document (document §7), a manifest, a lock file or a scenario. A request's body that does is `malformed` (API §4).
+**Nothing that is read nests deeper than 256,** which is twice what a value may: a value stands inside what carries it, and one at its bound must be read there to be judged as a value. The check refuses a file that nests deeper: a document (document §7), a manifest, a lock file or a scenario. A request's body that does is `malformed` (API §4).
 
-**A run's state has no bound of its own.** It holds each token's payload (machine §7), so it grows with what the run takes in.
+**A run's state has no bound of its own.** It enters nowhere, so the bound of a value is not asked of it. It holds each token's payload (machine §7), so it grows with what the run takes in.
 
 ## 2. An expression
 
@@ -30,7 +30,7 @@ A run's output is a value too. One that passes the bound cannot be worked out, a
 |---|---|
 | a node's label, the attempts at its work and the wait between them, and the time of an attempt and of a held step | document §2 |
 | a space's name | [principals](principals.md) §1 |
-| an identity provider's name, how far two clocks may differ, and how many identity providers a server trusts | principals §2.1 |
+| an identity provider's prefix, how far two clocks may differ, and how many identity providers a server trusts | principals §2.1 |
 | a door's slug, how old a signed request may be, and a request's body at the door | starts §4.1, §4.2, §4.3 |
 | a connection's name | [providers](providers.md) §3 |
 | the cap of a port and of a receive, and how deep calls nest | [foundations](foundations.md) §2.6, [manifest](manifest.md) §3 |
@@ -78,7 +78,7 @@ Each law names what holds it.
 | # | Law | Held by |
 |---|---|---|
 | B1 | **A value has one bound, wherever it enters.** At each point of entry and under each runner, a value of 1,048,576 bytes that nests 128 deep passes the bound, and a value one byte larger or one deeper does not, with the same violation | the bounds' suite, which gives both values to each point of entry, under the local runner and under the Temporal runner |
-| B2 | **What passes a bound is refused, and never tried.** The check refuses an expression, a predicate and a pattern past its bound, and a file that nests too deep, before any of them is evaluated or read into a graph | the check's cases, one planted at each bound and one past it |
+| B2 | **What passes a bound is refused, and never tried.** The check refuses an expression, a predicate and a pattern past its bound, and a file that nests deeper than 256, before any of them is evaluated or read into a graph | the check's cases, one planted at each bound and one past it |
 
 ## 7. Words
 
@@ -97,7 +97,7 @@ A *cap* is the [foundations](foundations.md)' word for the bound of a port and o
 
 **Why no setting changes a value's bound.** A workflow that runs on one server would fail on another, and could not be moved between them.
 
-**Why what is read may nest no deeper.** What reads a nested value goes as deep as the value does, and a program that goes too deep stops altogether. A stated bound refuses the file instead, and every reader agrees on what is too deep.
+**Why what is read may nest no deeper.** What reads a nested value goes as deep as the value does, and a program that goes too deep stops altogether. A stated bound refuses the file instead, and every reader agrees on what is too deep. It is twice a value's, as a body's length is, for the same reason: what carries a value is larger than the value.
 
 **Why no limit of time on an expression.** A limit of time is a clock, and the machine reads none (L1). A step that was cut short when it ran would not be cut short when its run is read again, and the two would give different states (L2).
 
