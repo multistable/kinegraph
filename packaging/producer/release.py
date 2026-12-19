@@ -1,9 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # From https://github.com/multistable/munus at
-# eb1d956e0904efbd6d0225760ed756fecdb49b23, by The munus Authors, without what
-# only a release reads: the crates, the bundles of each bill with what it
-# describes, the client's bill of materials, the notices as a file of their own,
-# and the attestations.
+# eb1d956e0904efbd6d0225760ed756fecdb49b23, by The munus Authors.
 """What `release.toml` and the workspace state, read once.
 
 That is the release's paths, names and versions, and the project that hatchling builds a
