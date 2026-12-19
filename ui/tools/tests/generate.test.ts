@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The program that writes the generated files, run in a small repository of the test's own: what
 // it says and how it exits when a file is stale and when the table is refused, and the refusal of a
-// table whose font has no file.
+// table whose font has no file and of a repository with no table.
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
@@ -180,4 +180,19 @@ test("a table whose font has no file is refused", () => {
     [],
   ]);
   expect(outcomes.map(({ kind }) => kind)).toEqual(["refused", "refused", "refused", "written"]);
+});
+
+/**
+ * A repository with no table of design tokens is refused, and the refusal says that it is missing.
+ *
+ * Scenario: the generated files are written from a small repository that holds no table.
+ *
+ * Expected behavior:
+ * - it is refused with one reason: the table does not exist.
+ */
+test("a repository with no table is refused, and says that the table does not exist", () => {
+  const root = mkdtempSync(join(tmpdir(), "kinegraph-gen-"));
+  made.push(root);
+
+  expect(faultsOf(generate(pathToFileURL(`${root}/`)))).toEqual([`${TABLE} does not exist`]);
 });

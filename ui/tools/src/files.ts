@@ -40,7 +40,11 @@ export function textOf(root: URL, path: string): string | undefined {
 
 /** Returns the generated files, written from the sources under the given root. */
 export function generate(root: URL): Outcome {
-  const source = textOf(root, `${DESIGN}/foundations/tokens.json`) ?? "";
+  const at = `${DESIGN}/foundations/tokens.json`;
+  const source = textOf(root, at);
+  if (source === undefined) {
+    return { kind: "refused", faults: [`${at} does not exist`] };
+  }
   const taken = read(source);
   if (taken.kind === "refused") {
     return taken;
@@ -55,7 +59,8 @@ export function generate(root: URL): Outcome {
     table,
     kit: textOf(root, `${DESIGN}/components/kit.css`) ?? "",
     font: (file) => readFileSync(new URL(`${DESIGN}/${file}`, root)),
-    licence: (family) => textOf(root, `${DESIGN}/fonts/${licenceFile(family)}`) ?? "",
+    licence: (family) =>
+      readFileSync(new URL(`${DESIGN}/fonts/${licenceFile(family)}`, root), "utf8"),
   });
   return {
     kind: "written",
