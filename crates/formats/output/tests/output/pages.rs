@@ -47,7 +47,7 @@ fn shown() -> std::io::Result<Vec<(String, File, Value)>> {
 
 /// Every whole document, manifest and lock file that the specification shows passes its schema.
 ///
-/// Scenario: each block of JSON on the pages of `docs/spec` that is a document, a manifest or a lock file is validated against the file's committed schema.
+/// Scenario: each block of JSON on the pages of `docs/spec` that is a document, a manifest or a lock file is validated against the schema that the crate generates for the file.
 ///
 /// Expected behavior:
 /// - the pages show at least one document, the document page's, and three manifests: the manifest page's two and the providers page's;
