@@ -59,7 +59,7 @@ A server writes its log on its standard error, one JSON object a line.
 **A log line holds names, and never content.** It may hold:
 
 - the instant, a level, and what happened, as a text that holds no content;
-- names that the engine made, that a document's author wrote, or that the settings trust: a space, a workflow, a revision's digest, a run's id, a node's id, a port, a kind, a deployment's number, a route, and a principal's name, which an identity provider that the settings trust gave, or the settings themselves;
+- names that the engine made, that a document's author wrote, or that the settings trust: a space, a workflow, a revision's digest, a run's id, a node's id, a port, a kind, a deployment's number, a route by the name that the API page gives it (§7), and a principal's name, which an identity provider that the settings trust gave, or the settings themselves. A request whose address names no route is written with none: the address is its sender's text, and so is a slug at the door that no live trigger has;
 - a key of the machine's or a tag (machine §4), written as its SHA-256 in lower-case hexadecimal, as an id that is given to Temporal is written (Temporal runner §4). Either may hold an id that came from outside the run, so neither is written as it is;
 - a status, a reason (API §4) and an error's type;
 - a count, a size and a duration.
