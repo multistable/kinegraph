@@ -234,6 +234,8 @@ The three routes of signing in are there where the settings mark an identity pro
 
 The door is a route of intake's, outside every space's address, and the starts page states it whole (§4). Its refusals are problems too, with the reasons that §4 lists for each of its checks.
 
+**The server's metrics** are answered at `GET /metrics`, to a credential that is for every space with a role that holds `read`, and are `forbidden` to any other ([security](security.md) §5). The route names no space and takes no body, so nothing else of it is judged.
+
 graphs and rehearsals take no request. A document is checked where it is: by the command line with no server, and by releases in every plan and every deployment (deployments §3). A rehearsal runs where its scenario is, and its result comes to a server as a deployment's evidence.
 
 ## 8. A request that is made again

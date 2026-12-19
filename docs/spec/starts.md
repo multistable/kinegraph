@@ -114,7 +114,7 @@ A request that passes check 5 is a delivery, and intake records it, whatever fol
 
 A delivery that passes every check is a start. Its verdict (foundations §5) is `started` where the start made a run, and `duplicate` where its key named one already (§3). The door answers both with status 200 and an object of two keys, the verdict and the run's id: `{"verdict": "started", "run": "…"}`. A delivery that fails check 6 or 7 is a rejected delivery, and its verdict is `rejected`, with why.
 
-**What intake keeps of a delivery:** an id, which intake gives it; the trigger that it was for, the instant, its verdict, its key where it had one, and the run that it started or found. It keeps the body of a rejected delivery, so that what the sender got wrong can be seen, and of no other: a run keeps its own event.
+**What intake keeps of a delivery:** an id, which intake gives it; the trigger that it was for, the instant, its verdict, its key where it had one, and the run that it started or found. It keeps a delivery for the time that its space's records are kept, counted from the delivery's own instant, as an act is kept ([record](record.md) §5), and it keeps the key no longer than the record of the run that the delivery started or found. It keeps the body of a rejected delivery, so that what the sender got wrong can be seen, and of no other: a run keeps its own event.
 
 ### 4.4 Registrations
 

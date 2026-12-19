@@ -1,0 +1,120 @@
+# Security
+
+What guards a server and where each guard is stated, how a server is reached, where a run's content lies, what a server says of itself in its logs and its metrics, and what it leaves to whoever runs it.
+
+Most of what guards a server is stated on the page of what is guarded, and §1 says where. This page states what no other page owns: how a server is reached (§2), where a run's content lies and what is never kept (§3), what a log line holds (§4), the server's metrics (§5), and copies of the store (§6).
+
+## 1. Where each guard is stated
+
+| What is guarded | By | Stated by |
+|---|---|---|
+| who may ask | a credential, judged at every request, a role in a space, and a permission | [principals](principals.md) §2, §3, §4 |
+| one space from another | a request for a space that is not its principal's is answered as it would be were the space empty | principals §4, [API](api.md) §3 |
+| a person's session | a cookie that no script reads and that is sent over TLS alone, and the origin rule | principals §2.2, API §3 |
+| the door | the sender is proven before the body is read, and a signed request has an age | [starts](starts.md) §4.2, §4.3 |
+| what a server is told as it starts | no setting holds a secret, and a start refuses settings that would open the server | [settings](settings.md) §4 and C2, principals §6 |
+| a secret's value | the machine holds its name alone. The value is put in where the work is done, and withheld from what comes back | [foundations](foundations.md) L17, [worker](worker.md) §2 |
+| what a worker is shown | what its jobs hold, and nothing else | principals §3, worker §2 |
+| where a kind of kinegraph's own sends a request | to public addresses alone | [pack](pack.md) §2 |
+| who did what | each act that changed something is kept | principals §5 |
+| what a refusal tells | a violation never carries the value, and a request with no good credential learns nothing | [types](types.md) §2.5, API §3 |
+| how long a run's content is kept | a time for each space, and a delete | [record](record.md) §5 |
+
+## 2. How a server is reached
+
+**A server speaks plain HTTP where it listens** (settings §2). TLS ends in front of it, at what whoever runs the server puts there. A credential that is sent in the clear can be read on its way, so a server in production is reached over TLS alone. Nothing in the server sees whether it is. The one thing that a start refuses is an identity provider for people where the server's own address is not `https`, a server in development on its own machine apart (principals §6).
+
+**A server believes nothing that stands in front of it.** It reads no header that was added to a request on its way: not who sent it, and not which scheme was spoken. Who asks is the credential's to say (principals §2), and where the server is reached is the settings' (`address`, API §3).
+
+**What a server reaches, it verifies.** It verifies the database by its certificate and its name, and a server in production refuses settings that turn that off (settings §2, §4). It verifies Temporal likewise, where the settings have it speak TLS to Temporal. It reads an identity provider's keys at an `https` address or on its own machine (principals §6).
+
+## 3. Where a run's content lies
+
+A run's *content* is its input, its payloads, the configurations of its firings, its messages, its output, and what its starter chose for it: its key and its labels. It lies in three places:
+
+| Where | What lies there | Until |
+|---|---|---|
+| the store | the record, in which every payload is whole (record §4); the start; what the run's runner keeps of it there, which is its snapshots and, under the local runner, its occurrences; and its key, in each delivery that started or found it (starts §4.3) | the record's time is up, or the record is deleted (record §5) |
+| Temporal, under the Temporal runner | every occurrence, and what each job was given and gave back, in the histories of the run's programs ([Temporal runner](temporal.md) §1) | the run has ended, and then the time is up for which the Temporal namespace keeps a program that has ended. Whoever runs the Temporal namespace sets that time |
+| a worker | what its jobs hold, while it does them | the worker is done with them. What it writes down of them is its author's matter |
+
+**When a record is removed, the store keeps none of the run's content** (record §5), whether its time was up or it was deleted.
+
+**The body of a rejected delivery is content of no run.** intake keeps it so that what the sender got wrong can be seen, and keeps it for the time that its space's records are kept (starts §4.3).
+
+**The engine encrypts nothing that it keeps.** Whoever runs the store encrypts it where it lies, with the store's own means, and the same holds of what Temporal keeps: the runner hands Temporal each payload as it is.
+
+**A delete removes what the store keeps, and not what Temporal keeps.** Under the Temporal runner, Temporal still keeps what it kept, until its own time for the run's programs is up. Whoever must be able to say that a run's data is gone sets that time to suit.
+
+**What is never kept, anywhere:**
+
+- a secret's value (L17). What must not lie in the clear is read as a secret ([document](document.md) §4), and is then in no state, no record and no history;
+- a password: kinegraph has none (principals §2.2);
+- a credential as it is presented. A listed credential is known by its SHA-256 (principals §2.3), a signed one is judged and dropped, and a session is the browser's cookie, of which a server keeps none (principals §2.2).
+
+## 4. What a log line holds
+
+A server writes its log on its standard error, one JSON object a line.
+
+**A log line holds names, and never content.** It may hold:
+
+- the instant, a level, and what happened, as a text that holds no content;
+- names that the engine or a document's author made: a space, a workflow, a revision's digest, a run's id, a node's id, a firing's tag, a port, a kind, a deployment's number, a worker's name, a principal's name, and a route;
+- a status, a reason (API §4) and an error's type;
+- a count, a size and a duration.
+
+It never holds:
+
+- a run's content (§3): its key and its labels among it, which its starter chose and which may name a person;
+- the body of a request or of an answer, and the value of a header;
+- the text of an expression, or what one gave;
+- the message of an error. A worker or a vendor wrote it, and it may quote what it was given;
+- a credential, or a secret's value.
+
+The same holds of a span of a trace (worker §2) and of a metric (§5): each holds what a log line may hold, and nothing else.
+
+A worker's log is its author's. The library of a worker writes to it the names that a job gives it (worker §2), and nothing else of the job.
+
+## 5. Metrics
+
+**`GET /metrics` answers the server's metrics,** in the text format that Prometheus reads. It asks a credential that is for every space, with a role that holds `read` (principals §3): the metrics speak of every space. Any other credential is `forbidden` (API §4).
+
+The metrics count what the server did and what it holds: requests by route and status, runs by status, jobs that wait and that are open, and how long each took. Each name opens with `kinegraph_`. A label holds one of the names that a log line may hold (§4), and no id of a run: the values that a label takes are few.
+
+Where several servers serve, each answers for itself. A metric's name is no part of what a version promises ([versions](versions.md) §2): a release may change one.
+
+## 6. Copies of the store
+
+**The engine makes no copy of its store.** Whoever runs a server copies the store with the store's own means. A copy holds what the store holds (§3), and is guarded as the store is.
+
+**A store that is put back to an earlier instant has lost what it learned since.** Under the local runner the runs go on from that instant: what was done since may be asked for again, each attempt under the key that it had ([machine](machine.md) §4), and a start that came since is gone, with its key. Under the Temporal runner, Temporal went on and the store did not, and kinegraph does not bring the two together: a run that started since has a program and no start, and a run that ended since stays in the store as it was. So under the Temporal runner a store is put back to its newest instant, and to no earlier one.
+
+## 7. Laws
+
+Each law names what holds it.
+
+| # | Law | Held by |
+|---|---|---|
+| K1 | **A log holds no content.** Nothing of a run's content, no body of a request, no message of an error, no credential and no secret's value is in a log line, a span or a metric | the security suite, which runs workflows in which each of those holds a planted mark, under the local runner and under the Temporal runner, and looks for every mark in every log line, span and metric |
+| K2 | **What is removed is gone from the store.** After a record's time is up, and after it is deleted, the store holds none of the run's content | the security suite, which plants a mark in each part of a run's content, under each runner and with a delivery that started the run, removes the record in each of the two ways, and looks for the mark in the store |
+
+## 8. Words
+
+| Word | Meaning |
+|---|---|
+| **content**, of a run | its input, its payloads, the configurations of its firings, its messages, its output, its key and its labels |
+| **in front of** a server | between a sender and the server's listener, on the request's way |
+
+## Why
+
+**Why TLS ends in front of the server.** A certificate is issued, renewed and replaced by whoever runs the server, with tools that they have for everything else that they run. A server that spoke TLS would hold a key, and would have to be told again each time that the key changed.
+
+**Why a server reads no added header.** A header says what whoever wrote it wants said. A server could believe one only where it knew that nothing but its own proxy could reach it, and it knows no such thing. It needs none: the credential says who asks.
+
+**Why the engine encrypts nothing.** The store encrypts everything that lies in it at once, under keys that whoever runs it already keeps. A key of the engine's own would be one more secret, kept by a program whose settings hold none (settings, C2).
+
+**Why a log holds no message of an error.** A message is free text from outside the engine. It often quotes the very value that it complains of, so a log that held messages would hold payloads. The record keeps the message, for those who may read the run.
+
+**Why the metrics ask a credential.** They say which spaces a server has and how much each does, which no principal of one space may learn of another (principals §4).
+
+**Why a delete does not reach into Temporal.** Temporal forgets a program that has ended when its own time is up, and that time is set once, for the namespace. A second way to forget would have to find every program that a run ever had, and would be one more thing that can half happen.
