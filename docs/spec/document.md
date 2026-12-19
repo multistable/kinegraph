@@ -154,7 +154,7 @@ Each row says when its first operator is true. A second operator that opens with
 
 **A guard** is written under the field `when`, wherever it stands: on a node, on an edge, on a message edge, and on each case of a choice. It is an expression that gives a boolean, a predicate, or text in CEL, which is written as an expression is, with a second key: `{"$expr": "input.cents > 10000", "lang": "cel"}`. `lang` is `jsonata` where it is left out, and only a guard may say `cel`.
 
-**A path** is written as JSONata writes one, in every form: keys joined by dots, and an index into a list between brackets, as in `steps.fetch.output.items[0].id`. A key that is not a plain name stands between backticks, and a node's id with a hyphen in it is such a key: `` steps.`write-records`.output.deal ``. At the start of a path, `$` names the whole of what the path reads from, so `$.input.cents` and `input.cents` are one path. A path starts at one of these *sources*:
+**A path** is written as JSONata writes one, in every form: keys joined by dots, and an index into a list between brackets, as in `steps.fetch.output.items[0].id`. A key that is not a plain name stands between backticks, and a node's id with a hyphen in it is such a key: `` steps.`fetch-order`.output.total ``. At the start of a path, `$` names the whole of what the path reads from, so `$.input.cents` and `input.cents` are one path. A path starts at one of these *sources*:
 
 | Source | What it reads |
 |---|---|

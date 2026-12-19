@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # From https://github.com/multistable/munus at
-# eb1d956e0904efbd6d0225760ed756fecdb49b23, by The munus Authors, without the
-# commands of a release: its plan, its crates, its npm packages, its Python client,
-# its bills of materials, and the licences of its tools.
+# eb1d956e0904efbd6d0225760ed756fecdb49b23, by The munus Authors.
 # /// script
 # requires-python = ">=3.11"
 # ///
@@ -150,8 +148,10 @@ def clients(release: Release, args: argparse.Namespace) -> None:
         print(release.npm_tag())
     elif args.command in ("npm-name", "npm-file"):
         chosen = args.package == "chooser"
-        word = release.chooser if chosen else release.platform(args.package)["npm"]
-        print(release.npm_name(word) if args.command == "npm-name" else release.npm_file(word))
+        platform = None if chosen else release.platform(args.package)["npm"]
+        print(
+            release.npm_name(platform) if args.command == "npm-name" else release.npm_file(platform)
+        )
     elif args.command == "npm-files":
         print("\n".join(sums.npm_files(release)))
     else:

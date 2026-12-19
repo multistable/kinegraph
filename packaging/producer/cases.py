@@ -335,7 +335,7 @@ def sums_cases(release: Release) -> Cases:
         (
             "npm takes every `.tgz` of a run, each platform's before the package that chooses",
             sorted(taken) == sorted(f for f in files(release) if f.endswith(".tgz"))
-            and taken.index(release.npm_file(release.chooser)) == len(release.platforms),
+            and taken.index(release.npm_file()) == len(release.platforms),
         )
     )
     results.append(

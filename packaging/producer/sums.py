@@ -42,7 +42,7 @@ def files(release: Release) -> list[str]:
     names += [release.image_archive(), release.image_index()]
     names += release.client_files()
     names += [release.npm_file(p["npm"]) for p in release.platforms]
-    names.append(release.npm_file(release.chooser))
+    names.append(release.npm_file())
     return sorted(names)
 
 
@@ -57,7 +57,7 @@ def npm_files(release: Release) -> list[str]:
     package, then the package that chooses, which depends on them, then the TypeScript
     client."""
     platforms = [release.npm_file(p["npm"]) for p in release.platforms]
-    return [*platforms, release.npm_file(release.chooser), release.client_files()[2]]
+    return [*platforms, release.npm_file(), release.client_files()[2]]
 
 
 # The statuses of `git ls-remote --exit-code`: it found the reference, or found none.

@@ -40,7 +40,8 @@ def npm_cases(release: Release) -> Cases:
     manifest = json.loads(ours["package.json"][0])
     choosing = json.loads(chosen["package.json"][0])
     system, cpu = platform["npm"].split("-")
-    optional = {f"{release.scope}/{p['npm']}": release.version for p in release.platforms}
+    program_name = release.npm_program
+    optional = {f"{program_name}-{p['npm']}": release.version for p in release.platforms}
     return [
         (
             "a platform's package holds its manifest, readme, licence files and the program alone",
@@ -51,8 +52,8 @@ def npm_cases(release: Release) -> Cases:
             ours[BINARY] == (program, 0o755),
         ),
         (
-            "a platform's package is `<scope>/<npm>` at the version, for its system and processor",
-            manifest["name"] == f"{release.scope}/{platform['npm']}"
+            "a platform's package is `<npm-program>-<npm>` at the version, for its `os` and `cpu`",
+            manifest["name"] == f"{program_name}-{platform['npm']}"
             and manifest["version"] == release.version
             and (manifest["os"], manifest["cpu"]) == ([system], [cpu]),
         ),
@@ -62,9 +63,8 @@ def npm_cases(release: Release) -> Cases:
             and chosen[SCRIPT][0] == LAUNCHER.read_bytes(),
         ),
         (
-            "the package that chooses is `<scope>/<npm-chooser>`, the command `kinegraph`",
-            choosing["name"] == f"{release.scope}/{release.chooser}"
-            and choosing["bin"] == {"kinegraph": SCRIPT},
+            "the package that chooses is `<npm-program>`, the command `kinegraph`",
+            choosing["name"] == program_name and choosing["bin"] == {"kinegraph": SCRIPT},
         ),
         (
             "the package that chooses depends on each platform's, optionally, at the version",
