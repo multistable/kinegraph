@@ -113,19 +113,19 @@ That order is part of the contract, and all three runners keep it. A step may as
 
 ### 2.5 Messages
 
-A message reaches a run from outside it, or along a *message edge* of the workflow that called it. A message edge goes from a port to a call node, and names a receive of the workflow that the node calls. Each time its port is active under a tag, and its guard holds, the edge sends one message to the run that the call node started, at most once for each tag. Each message of an edge gets a *receipt*, which says whether it was sent and, if not, why: its guard was false or could not be evaluated, its payload could not be worked out, the called run was no longer live, or the sending failed.
+A message reaches a run from outside it, or along a *message edge* of the workflow that called it. A message edge goes from a port to a call node, and names a receive of the workflow that the node calls. Each time its port is active under a tag, and its guard holds, the edge sends one message to the run that the call node started, at most once for each tag. Each message of an edge gets a *receipt*, which is `sent`, or says why the message was not sent: `guard_false`, where its guard was false; `guard_failed`, where its guard could not be evaluated; `payload_failed`, where its payload could not be worked out; `not_live`, where the called run was no longer live; or `send_failed`, where the sending failed.
 
 A call node in the root region starts one run, which takes messages from any sender. A call node inside a region starts one run for each tag, so a message edge into it must leave a node of the same region, and its message goes to the run that was started under the sender's tag.
 
-A run gives each message that arrives the first verdict that applies:
+A run gives each message that arrives the first verdict that applies, and each has a name:
 
-1. the run has ended, or was asked to stop;
-2. the run has no such receive;
-3. the payload does not pass the receive's schema;
-4. it is a duplicate: an arrival with its id was taken before;
-5. the receive takes one message, and has taken it;
-6. the receive is at its cap;
-7. it is admitted.
+1. `run_ended`: the run has ended, or was asked to stop;
+2. `no_receive`: the run has no such receive;
+3. `violated`: the payload does not pass the receive's schema;
+4. `duplicate`: an arrival with its id was taken before;
+5. `taken`: the receive takes one message, and has taken it;
+6. `full`: the receive is at its cap;
+7. `admitted`.
 
 One set of ids serves every arrival of a run, so a message that carries the id of an emission that was taken is a duplicate too.
 
@@ -135,7 +135,7 @@ A receive has no in-edge and no firing. Each message that it admits is a token w
 
 ### 2.6 Bounds
 
-The graph has no cycle. A firing emits on a port up to the port's cap. The cap is the number that the kind's manifest states for the port, and a port for which it states none emits once. Where a node's own configuration declares the port, the cap is 500 unless the node says another number, and a call's port for an emit of its callee has that emit's cap. A receive admits messages up to its cap, which is 500 unless it says another number. A map takes items up to its cap, which is 500 unless it says another number. Calls nest at most 5 deep. A run's record of occurrences is cut at a fixed size, where the run goes on from a snapshot.
+The graph has no cycle. A firing emits on a port up to the port's cap. The cap is the number that the kind's manifest states for the port, and a port for which it states none emits once. Where a node's own configuration declares the port, the cap is 500 unless the node says another number, and a call's port for an emit of its callee has that emit's cap. A receive admits messages up to its cap, which is 500 unless it says another number. A map takes items up to its cap, which is 500 unless it says another number. Calls nest at most 5 deep. The occurrences that a runner keeps of a run are cut at a fixed size, where the run goes on from a snapshot.
 
 So the firings and tokens of a run are bounded by numbers that its documents state or leave at these defaults, and no run makes firings without end. Two things have no bound: the events that one firing which stays open takes in, and the time that a run lasts. A run waits for as long as something that it names is still open.
 
@@ -274,7 +274,7 @@ The engine is modelled on none of these as a whole. Each row says what was taken
 
 **Why one state.** The engine that kinegraph replaces kept what admits an emission in one store, what makes a node ready in another, and a few facts that change both in its host. Each was right, and no text could say what "the state" was. One value can be saved, compared and replayed, and laws 2 and 11 can be stated at all.
 
-**Why the record is what arrived.** A record of what was decided would have to be kept true to the rules that decided it, across editions. A record of what arrived needs only that the rules give the same answer twice, which law 1 holds.
+**Why what is recorded is what arrived.** What was decided, once kept, would have to be kept true to the rules that decided it, across editions. What arrived needs only that the rules give the same answer twice, which law 1 holds.
 
 **Why a firing and a token are two things.** A node that stays open works once and emits many times. The engine that kinegraph replaces recorded each emission as one more firing of its node, so one name covered the work and what the work gave. Here the work is the firing, what it gave is the token, and a receive, which does no work, has tokens and no firing.
 

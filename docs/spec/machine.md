@@ -11,7 +11,7 @@ apply(graph, state, occurrence, now) → state, commands
 - `graph` is a checked graph with the manifests that it names: a revision (manifest §5).
 - `state` is the run's state, and nothing where the run has not started.
 - `occurrence` is one thing that happened to the run (§2).
-- `now` is the instant at which the runner recorded the occurrence. The runner keeps it with the occurrence, so that applying the record again gives the same answer.
+- `now` is the instant at which the runner recorded the occurrence. The runner keeps it with the occurrence, so that applying the occurrences again gives the same answer.
 
 The function reads nothing else (law 1). One call of it is a *step*. In a step the machine takes the occurrence in, and then fires every node that has become ready, and every node that those firings make ready, until no node is ready without another occurrence (foundations, statement 6). A node whose work the machine does itself settles inside the step: a trigger, a transform, a choice, a map, a collect.
 
@@ -63,7 +63,7 @@ A command asks the runner for one thing, and carries a key (§4), so that carryi
 
 What an attempt at an effect's work is given is the node's configuration with its reads resolved. A read of a secret is not resolved: its position is left empty, and the command names the secret and the position ([worker](worker.md) §2). What a turn is given is that configuration too, the same at every turn, with the state that the process keeps and one event: its start, a message of its own, or one of its timers.
 
-**The record is no command.** A runner writes a run's record from the state after each step. What a record holds is not this page's to say.
+**The record is no command.** A runner writes a run's record from the state after each step. What a record holds, [its own page](record.md) says.
 
 ## 4. Keys
 
@@ -195,7 +195,7 @@ A run's state is one value. It holds:
 - each receipt of a message edge;
 - the request to stop, where there is one, and the run's status.
 
-A *snapshot* is that value, saved. A snapshot and the occurrences recorded after it give the state that the whole record gives (law 2), which is how a long run goes on from a snapshot where its record is cut (foundations §2.6). The machine puts no secret's value in the state (law 17): a configuration that reads a secret is kept and handed over with that position empty and the secret's name beside it, and the worker's library puts the value in where the work is done ([worker](worker.md) §2).
+A *snapshot* is that value, saved. A snapshot and the occurrences recorded after it give the state that all of the run's occurrences give (law 2), which is how a long run goes on from a snapshot where its occurrences are cut (foundations §2.6). The machine puts no secret's value in the state (law 17): a configuration that reads a secret is kept and handed over with that position empty and the secret's name beside it, and the worker's library puts the value in where the work is done ([worker](worker.md) §2).
 
 ## 8. Words
 

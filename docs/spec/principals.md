@@ -112,7 +112,7 @@ access keeps each act of a principal that changed something: a start by name tha
 
 It keeps no act for a read or a plan, and none for a request that was refused. It keeps none for what a principal does as a worker: an attempt says itself which worker took it (worker §3), and a hand-in leaves its deliveries (providers §6). A request at the door has no principal, and its delivery says what it started (starts §4.3).
 
-Acts are read with `read`, newest first, and may be asked for by principal, by permission, or by what they were on. How long an act is kept is not this page's to say.
+Acts are read with `read`, newest first, and may be asked for by principal, by permission, or by what they were on. An act is kept for as long as a run's record is, counted from its own instant ([record](record.md) §5).
 
 ## 6. What a server refuses in its settings
 
@@ -177,4 +177,4 @@ Never said, with what is said instead:
 
 **Why acts are kept apart from what they changed.** A run's record goes when its time is up, and a deleted record is gone at once. Who deleted it is then the one fact that is still asked for.
 
-**Why a refused request keeps no act.** It changed nothing, and anyone may send requests that are refused: a record of them is one that strangers write.
+**Why a refused request keeps no act.** It changed nothing, and anyone may send requests that are refused: a list of them is one that strangers write.
