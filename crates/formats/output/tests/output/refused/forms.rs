@@ -10,7 +10,7 @@ use crate::schemas::File;
 
 /// The schemas refuse a value of a form that its field does not take: a schema that is no object, a list of another kind, an expression where a predicate must be.
 ///
-/// Scenario: a document and manifests of each shape that pass are planted, one at a time, with `true` where a schema is held, a list of numbers where texts are, an `and` of expressions, and an `in` whose value is no list.
+/// Scenario: a document and manifests of each shape that pass are planted, one at a time, with `true` where a schema is held, a list of numbers where texts are, and an `and` of expressions.
 ///
 /// Expected behavior:
 /// - each of the files is refused.
@@ -34,12 +34,6 @@ fn a_value_of_another_form_is_refused() {
             "/nodes/1",
             "when",
             json!({"op": "and", "conditions": [{"$expr": "a"}, {"$expr": "b"}]}),
-        ),
-        (
-            "an `in` whose value is no list",
-            "/nodes/1",
-            "when",
-            json!({"op": "in", "subject": "input.a", "value": 1}),
         ),
     ];
     let effect_cases = [
@@ -143,7 +137,7 @@ fn a_document_field_of_another_form_is_refused() {
 
 /// A document's schema refuses a field of a message edge or a predicate that holds a value of a form the document page does not give it.
 ///
-/// Scenario: a document that passes is planted, one at a time, with a number where a message edge's name or guard is, a number where an `and`'s conditions are, an expression under a `not`, and a number where a text is compared.
+/// Scenario: a document that passes is planted, one at a time, with a number where a message edge's name or guard is, a number where an `and`'s conditions are, and an expression under a `not`.
 ///
 /// Expected behavior:
 /// - each of the documents is refused.
@@ -197,12 +191,6 @@ fn a_message_edge_or_predicate_field_of_another_form_is_refused() {
             "/nodes/1",
             "when",
             json!({"op": "not", "condition": {"$expr": "a"}}),
-        ),
-        (
-            "a `starts_with` whose value is a number",
-            "/nodes/1",
-            "when",
-            json!({"op": "starts_with", "subject": "input.a", "value": 1}),
         ),
     ];
     assert_eq!(passed(File::Document, &document(), &cases), Ok(Vec::new()));

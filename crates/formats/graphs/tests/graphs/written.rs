@@ -59,35 +59,55 @@ fn written<T: serde::Serialize>(value: &T) -> Value {
     serde_json::to_value(value).unwrap_or(Value::Null)
 }
 
+/// Returns the JSON that the predicate of every operator is written as, each operator by its page's name (document §4).
+fn every_operator() -> Value {
+    let subject = "input.a";
+    json!({"op": "or", "conditions": [
+        {"op": "and", "conditions": [
+            {"op": "equals", "subject": subject, "value": true},
+            {"op": "not_equals", "subject": subject, "value": null}
+        ]},
+        {"op": "not", "condition": {"op": "exists", "subject": subject}},
+        {"op": "greater_than", "subject": subject, "value": 1},
+        {"op": "greater_than_or_equal", "subject": subject, "value": "b"},
+        {"op": "less_than", "subject": subject, "value": "b"},
+        {"op": "less_than_or_equal", "subject": subject, "value": 1},
+        {"op": "in", "subject": subject, "value": ["a"]},
+        {"op": "not_in", "subject": subject, "value": [1]},
+        {"op": "contains", "subject": subject, "value": "a"},
+        {"op": "not_contains", "subject": subject, "value": {"a": 1}},
+        {"op": "starts_with", "subject": subject, "value": "a"},
+        {"op": "ends_with", "subject": subject, "value": "a"},
+        {"op": "matches", "subject": subject, "value": "^a"},
+        {"op": "not_exists", "subject": subject},
+        {"op": "is_null", "subject": subject},
+        {"op": "is_not_null", "subject": subject},
+        {"op": "is_truthy", "subject": subject},
+        {"op": "is_falsy", "subject": subject}
+    ]})
+}
+
 /// A document of every depth that the types write leaves out, at each depth, what is not given.
 ///
-/// Scenario: a document with a node that holds a retry and an expression, a node whose guard is a predicate of each form, an edge and a message edge, each with every field that may be left out left out, is written as JSON.
+/// Scenario: a document with a node that holds a retry and an expression, a call node whose guard uses every operator, an edge and a message edge, each with every field that may be left out left out, is written as JSON.
 ///
 /// Expected behavior:
 /// - the retry is an empty object, the expression holds `$expr` alone, each predicate holds `op` and its own fields, and the edge and the message edge hold their required fields alone.
 #[test]
 fn a_document_of_every_depth_leaves_out_what_is_not_given() {
-    let subject = "input.a";
+    let document = values::document();
 
     assert_eq!(
-        written(&values::document()),
+        written(&document),
         json!({
             "kinegraph": 1, "name": "refunds",
             "nodes": [
                 {"id": "start", "kind": "on_start@1"},
                 {"id": "refund", "kind": "shop.refund@1", "when": {"$expr": "input.cents > 0"}, "retry": {}},
-                {"id": "check", "kind": "transform@1", "when": {"op": "and", "conditions": [
-                    {"op": "equals", "subject": subject, "value": true},
-                    {"op": "greater_than", "subject": subject, "value": 1},
-                    {"op": "in", "subject": subject, "value": ["a"]},
-                    {"op": "contains", "subject": subject, "value": "a"},
-                    {"op": "starts_with", "subject": subject, "value": "a"},
-                    {"op": "matches", "subject": subject, "value": "^a"},
-                    {"op": "not", "condition": {"op": "exists", "subject": subject}}
-                ]}}
+                {"id": "ask", "kind": "call@1", "when": every_operator()}
             ],
             "edges": [{"from": "start", "to": "refund"}],
-            "messages": [{"id": "note", "from": "refund", "to": "check", "receive": "note"}]
+            "messages": [{"id": "note", "from": "refund", "to": "ask", "receive": "note"}]
         })
     );
 }
@@ -149,7 +169,7 @@ fn a_manifest_of_each_shape_leaves_out_what_is_not_given() {
 
 /// A document with every field given writes each field by the name that the document page gives it.
 ///
-/// Scenario: a document with every field given, two nodes with every field given using each error policy, each end of attempts and each language, a node of each other join, an edge and a message edge with every field given, is written as JSON.
+/// Scenario: a document with every field given, two nodes with every field given using each error policy, each end of attempts and each language, a call node, a node of each other join, an edge guarded by every operator and a message edge to the call, each with every field given, is written as JSON.
 ///
 /// Expected behavior:
 /// - the JSON holds every field by its page's name, and each closed set's value as the page writes it.
@@ -174,11 +194,12 @@ fn a_document_with_every_field_given_writes_each_by_its_name() {
                 {"id": "start", "kind": "on_start@1"},
                 full("refund", "jsonata", "fail_run", "fail"),
                 full("remind", "cel", "continue", "hold"),
+                {"id": "ask", "kind": "call@1"},
                 join("j1", "none_failed_min_one_success"), join("j2", "all_done"), join("j3", "any_success"),
                 join("j4", "any_failed"), join("j5", "all_failed")
             ],
-            "edges": [{"from": "start", "port": "main", "to": "refund", "when": {"op": "greater_than", "subject": "input.a", "value": "b"}}],
-            "messages": [{"id": "note", "from": "refund", "port": "main", "to": "remind", "receive": "note",
+            "edges": [{"from": "start", "port": "main", "to": "refund", "when": every_operator()}],
+            "messages": [{"id": "note", "from": "refund", "port": "main", "to": "ask", "receive": "note",
                           "payload": {"$expr": "input.a"}, "when": {"op": "exists", "subject": "input.a"}}],
             "output": {"refund": {"$expr": "steps.refund.output"}}
         })
@@ -187,7 +208,7 @@ fn a_document_with_every_field_given_writes_each_by_its_name() {
 
 /// A manifest of each shape with every field given writes each field by the name that the manifest page gives it.
 ///
-/// Scenario: an effect, a process that keeps a state, a mounted process and a trigger, with every field given between them and each value of each closed set, are written as JSON.
+/// Scenario: an effect, a process that keeps a state, a mounted process with no retry of its own and a trigger, with every field given between them and each value of each closed set, are written as JSON.
 ///
 /// Expected behavior:
 /// - each JSON holds its shape and every field by its page's name, and each closed set's value as the page writes it.
@@ -199,11 +220,11 @@ fn a_manifest_with_every_field_given_writes_each_by_its_name() {
     let process = |kept: bool| {
         let mut process = json!({
             "shape": "process", "manifest": 1, "kind": "shop.pick", "version": "1", "description": "Pick an order.",
-            "config": {}, "ports": ports, "messages": {"pick": {}}, "retry": retry, "timeout_seconds": 3600,
+            "config": {}, "ports": ports, "messages": {"pick": {}}, "timeout_seconds": 3600,
             "connection": if kept { "required" } else { "optional" }, "examples": examples
         });
         let more = if kept {
-            json!({"state": {}})
+            json!({"state": {}, "retry": retry})
         } else {
             json!({"runner": "temporal", "node_ports": {"stated_by": "ports", "schema": {}}})
         };

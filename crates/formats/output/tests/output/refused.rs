@@ -7,6 +7,7 @@ mod documents;
 mod forms;
 mod manifests;
 mod missing;
+mod operators;
 
 use serde_json::Value;
 

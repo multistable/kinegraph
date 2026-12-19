@@ -51,9 +51,9 @@ pub enum Predicate {
     /// Its condition does not hold.
     Not(Negated),
     /// The subject equals the value. A missing subject equals null alone.
-    Equals(Equality),
+    Equals(Literal),
     /// The subject does not equal the value.
-    NotEquals(Equality),
+    NotEquals(Literal),
     /// The subject is there, has the value's type, and is greater.
     GreaterThan(Order),
     /// The subject is there, has the value's type, and is greater or equal.
@@ -67,9 +67,9 @@ pub enum Predicate {
     /// The subject is not one of the values.
     NotIn(Membership),
     /// The subject is a text that holds the value within it, a list that holds it as an item, or an object that has it as a key.
-    Contains(Containment),
+    Contains(Literal),
     /// The subject does not contain the value.
-    NotContains(Containment),
+    NotContains(Literal),
     /// The subject is a text that starts with the value.
     StartsWith(Affix),
     /// The subject is a text that ends with the value.
@@ -107,10 +107,10 @@ pub struct Negated {
     pub condition: Box<Predicate>,
 }
 
-/// A subject and a literal, which `equals` and `not_equals` compare.
+/// A subject and a literal, which `equals` and `not_equals` compare, and `contains` and `not_contains` look for.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]
-pub struct Equality {
+pub struct Literal {
     /// The path that the predicate tests.
     pub subject: String,
     /// A literal.
@@ -145,16 +145,6 @@ pub struct Membership {
     pub subject: String,
     /// A list of literals.
     pub value: Vec<Value>,
-}
-
-/// A subject and a literal, which `contains` and `not_contains` look for.
-#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
-#[schemars(deny_unknown_fields)]
-pub struct Containment {
-    /// The path that the predicate tests.
-    pub subject: String,
-    /// A literal.
-    pub value: Value,
 }
 
 /// A subject and a text, which `starts_with` and `ends_with` look for at an end.

@@ -4,11 +4,10 @@
 use std::collections::BTreeMap;
 
 use kinegraph_graphs::{
-    Affix, Comparand, ConnectionField, Containment, Document, Edge, Effect, EffectPort,
-    EffectPorts, Equality, Example, Exhausted, Guard, GuardExpression, Join, Joined, KindName,
-    KindRef, KindVersion, Lang, Manifest, Match, Membership, MessageEdge, Name, Negated, Node,
-    NodePorts, OnError, One, Order, Predicate, Process, ProcessPort, Retry, Runner, Test, Trigger,
-    TriggerKindName, WorkflowName,
+    Affix, Comparand, ConnectionField, Document, Edge, Effect, EffectPort, EffectPorts, Example,
+    Exhausted, Guard, GuardExpression, Join, Joined, KindName, KindRef, KindVersion, Lang, Literal,
+    Manifest, Match, Membership, MessageEdge, Name, Negated, Node, NodePorts, OnError, One, Order,
+    Predicate, Process, ProcessPort, Retry, Runner, Test, Trigger, TriggerKindName, WorkflowName,
 };
 use serde_json::{Map, json};
 
@@ -34,38 +33,58 @@ pub(crate) fn node(id: &str, kind: &str) -> Node {
     }
 }
 
-/// Returns a predicate of each form, joined by `and`, with a `not` around one of them.
-fn predicates() -> Predicate {
+/// Returns a predicate that uses each of the 22 operators: an `or` of an `and`, a `not`, and each operator that tests a subject, with the four comparisons against a number and a text in turn.
+pub(crate) fn every_operator() -> Predicate {
     let subject = || "input.a".to_owned();
-    Predicate::And(Joined {
+    let literal = |value| Literal {
+        subject: subject(),
+        value,
+    };
+    let order = |value| Order {
+        subject: subject(),
+        value,
+    };
+    let list = |value| Membership {
+        subject: subject(),
+        value,
+    };
+    let affix = || Affix {
+        subject: subject(),
+        value: "a".to_owned(),
+    };
+    let alone = || Test { subject: subject() };
+    let number = || Comparand::Number(1.into());
+    let text = || Comparand::Text("b".to_owned());
+    Predicate::Or(Joined {
         conditions: vec![
-            Predicate::Equals(Equality {
-                subject: subject(),
-                value: json!(true),
+            Predicate::And(Joined {
+                conditions: vec![
+                    Predicate::Equals(literal(json!(true))),
+                    Predicate::NotEquals(literal(json!(null))),
+                ],
             }),
-            Predicate::GreaterThan(Order {
-                subject: subject(),
-                value: Comparand::Number(1.into()),
+            Predicate::Not(Negated {
+                condition: Box::new(Predicate::Exists(alone())),
             }),
-            Predicate::In(Membership {
-                subject: subject(),
-                value: vec![json!("a")],
-            }),
-            Predicate::Contains(Containment {
-                subject: subject(),
-                value: json!("a"),
-            }),
-            Predicate::StartsWith(Affix {
-                subject: subject(),
-                value: "a".to_owned(),
-            }),
+            Predicate::GreaterThan(order(number())),
+            Predicate::GreaterThanOrEqual(order(text())),
+            Predicate::LessThan(order(text())),
+            Predicate::LessThanOrEqual(order(number())),
+            Predicate::In(list(vec![json!("a")])),
+            Predicate::NotIn(list(vec![json!(1)])),
+            Predicate::Contains(literal(json!("a"))),
+            Predicate::NotContains(literal(json!({"a": 1}))),
+            Predicate::StartsWith(affix()),
+            Predicate::EndsWith(affix()),
             Predicate::Matches(Match {
                 subject: subject(),
                 value: "^a".to_owned(),
             }),
-            Predicate::Not(Negated {
-                condition: Box::new(Predicate::Exists(Test { subject: subject() })),
-            }),
+            Predicate::NotExists(alone()),
+            Predicate::IsNull(alone()),
+            Predicate::IsNotNull(alone()),
+            Predicate::IsTruthy(alone()),
+            Predicate::IsFalsy(alone()),
         ],
     })
 }
@@ -84,7 +103,7 @@ pub(crate) fn bare_document() -> Document {
     }
 }
 
-/// Returns a document with a node of each depth, an edge and a message edge, each with what may be left out left out.
+/// Returns a document with a node of each depth, a call node guarded by every operator, an edge and a message edge to the call, each with what may be left out left out.
 pub(crate) fn document() -> Document {
     let refund = Node {
         retry: Some(Retry {
@@ -101,16 +120,16 @@ pub(crate) fn document() -> Document {
         })),
         ..node("refund", "shop.refund@1")
     };
-    let check = Node {
-        when: Some(Guard::Predicate(predicates())),
-        ..node("check", "transform@1")
+    let ask = Node {
+        when: Some(Guard::Predicate(every_operator())),
+        ..node("ask", "call@1")
     };
     Document {
         kinegraph: One,
         name: WorkflowName("refunds".to_owned()),
         description: None,
         input_schema: None,
-        nodes: vec![node("start", "on_start@1"), refund, check],
+        nodes: vec![node("start", "on_start@1"), refund, ask],
         edges: Some(vec![Edge {
             from: name("start"),
             port: None,
@@ -121,7 +140,7 @@ pub(crate) fn document() -> Document {
             id: name("note"),
             from: name("refund"),
             port: None,
-            to: name("check"),
+            to: name("ask"),
             receive: name("note"),
             payload: None,
             when: None,
@@ -266,7 +285,7 @@ fn full_node(id: &str, on_error: OnError, exhausted: Exhausted, when: Guard) -> 
     }
 }
 
-/// Returns a document with every field given, two nodes with every field given between them using each error policy, each end of attempts and each language, a node of each other join, and an edge and a message edge with every field given.
+/// Returns a document with every field given: two nodes with every field given between them using each error policy, each end of attempts and each language, a call node, a node of each other join, an edge guarded by every operator, and a message edge to the call.
 pub(crate) fn full_document() -> Document {
     let expression = |lang| {
         Guard::Expression(GuardExpression {
@@ -288,6 +307,7 @@ pub(crate) fn full_document() -> Document {
             Exhausted::Hold,
             expression(Lang::Cel),
         ),
+        node("ask", "call@1"),
     ];
     let joins = [
         ("j1", Join::NoneFailedMinOneSuccess),
@@ -312,16 +332,13 @@ pub(crate) fn full_document() -> Document {
             from: name("start"),
             port: Some(name("main")),
             to: name("refund"),
-            when: Some(Guard::Predicate(Predicate::GreaterThan(Order {
-                subject: "input.a".to_owned(),
-                value: Comparand::Text("b".to_owned()),
-            }))),
+            when: Some(Guard::Predicate(every_operator())),
         }]),
         messages: Some(vec![MessageEdge {
             id: name("note"),
             from: name("refund"),
             port: Some(name("main")),
-            to: name("remind"),
+            to: name("ask"),
             receive: name("note"),
             payload: Some(json!({"$expr": "input.a"})),
             when: Some(Guard::Predicate(Predicate::Exists(Test {
@@ -366,6 +383,7 @@ pub(crate) fn full_manifests() -> [Manifest; 4] {
     let mounted = Process {
         state: None,
         runner: Some(Runner::Temporal),
+        retry: None,
         node_ports: Some(NodePorts {
             stated_by: "ports".to_owned(),
             schema: Map::new(),

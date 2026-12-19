@@ -315,12 +315,6 @@ fn a_guard_with_a_fault_is_refused() {
             json!({"op": "between", "subject": "input.a"}),
         ),
         (
-            "a comparison against a boolean",
-            "/nodes/1",
-            "when",
-            json!({"op": "greater_than", "subject": "input.a", "value": true}),
-        ),
-        (
             "a pattern of 8,193 characters",
             "/nodes/1",
             "when",

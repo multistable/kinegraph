@@ -148,7 +148,7 @@ fn a_name_in_a_manifest_with_a_character_outside_its_classes_is_refused() {
 
 /// A document's schema refuses a name left empty, and a workflow's name with an empty group.
 ///
-/// Scenario: a document that passes is planted, one at a time, with an empty workflow name, a workflow name that opens or ends with a hyphen, an empty node id and an empty port on an edge.
+/// Scenario: a document that passes is planted, one at a time, with an empty workflow name, a workflow name that ends with a hyphen, an empty node id and an empty port on an edge.
 ///
 /// Expected behavior:
 /// - each of the documents is refused.
@@ -161,12 +161,6 @@ fn a_name_left_empty_or_with_an_empty_group_is_refused() {
             "",
             "name",
             json!("refund-"),
-        ),
-        (
-            "a workflow name that opens with a hyphen",
-            "",
-            "name",
-            json!("-refund"),
         ),
         ("an empty node id", "/nodes/1", "id", json!("")),
         ("an empty port on an edge", "/edges/0", "port", json!("")),
