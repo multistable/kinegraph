@@ -40,14 +40,22 @@ const DRY_NPM: &str = " --dry-run --registry http://127.0.0.1:9/";
 /// The text of every step that runs while `RELEASE` says `dry`, for each publishing job.
 const DRY_STEPS: &str = include_str!("publishing-dry.txt");
 
-/// A step's one condition line, whole, or `None` where it has none or more than one.
+/// A step's one condition line, whole, or `None` where it has none, more than one, or one that is no key.
+///
+/// The indentation is read because a condition is a key of the step: in what `steps` returns, a step's keys
+/// stand on its first line or at exactly eight spaces. A line that begins `if:` deeper, a variable under
+/// `env:` or a line of a `run:` block, only looks like the condition, and the step under it has none.
 fn condition(step: &str) -> Option<&str> {
-    let ifs: Vec<&str> = step
+    let ifs: Vec<(usize, &str)> = step
         .lines()
-        .map(str::trim)
-        .filter(|l| l.starts_with("if:"))
+        .enumerate()
+        .filter(|(_, l)| l.trim_start().starts_with("if:"))
         .collect();
-    (ifs.len() == 1).then(|| ifs[0])
+    let [(at, line)] = ifs[..] else {
+        return None;
+    };
+    let key = at == 0 || (line.starts_with("        ") && !line.starts_with("         "));
+    key.then(|| line.trim())
 }
 
 /// `line` with an action's pin, `@<40 hex> # v…`, cut to `@`, so that a bump of a pin changes nothing.
