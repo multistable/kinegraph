@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The committed files that are written from the types of this crate.
+//! The committed files that are written from the types of the published language.
 //!
 //! Other languages read these files and never the Rust source, so a committed file that differs from its type would tell them something false. Writing and checking share one answer, [`Generated::stale`]: the example `schemas` writes the files, and CI and the tests ask whether one is stale.
 
-use schemars::{JsonSchema, SchemaGenerator};
+use graphs::{Document, LockFile, Manifest};
+use schemars::transform::RecursiveTransform;
+use schemars::{JsonSchema, Schema, generate::SchemaSettings};
+use serde_json::{Map, Value, json};
 
 use crate::Description;
 
@@ -24,17 +27,105 @@ impl Generated {
     }
 }
 
-/// Returns every file that is written from the types of this crate.
+/// Returns every file that is written from the types of the published language: this crate's, and those of each context's crate in `crates/formats`.
 #[must_use]
 pub fn generated() -> Vec<Generated> {
-    vec![Generated {
-        path: "contracts/schemas/describe.v1.json",
-        text: schema::<Description>(),
-    }]
+    vec![
+        Generated {
+            path: "contracts/schemas/describe.v1.json",
+            text: schema::<Description>(),
+        },
+        Generated {
+            path: "contracts/schemas/document.v1.json",
+            text: schema::<Document>(),
+        },
+        Generated {
+            path: "contracts/schemas/manifest.v1.json",
+            text: schema::<Manifest>(),
+        },
+        Generated {
+            path: "contracts/schemas/lock.v1.json",
+            text: schema::<LockFile>(),
+        },
+    ]
 }
 
 /// Returns the JSON Schema of `T`, of the 2020-12 draft, as a file holds it.
 fn schema<T: JsonSchema>() -> String {
-    let schema = SchemaGenerator::default().into_root_schema_for::<T>();
+    let schema = SchemaSettings::draft2020_12()
+        .with_transform(RecursiveTransform(tighten))
+        .into_generator()
+        .into_root_schema_for::<T>();
     format!("{:#}\n", schema.to_value())
+}
+
+/// Removes from one schema what no published format means.
+///
+/// The `null` that schemars adds to a field that may be left out goes (schemars adds it to such a field alone, so every property is tightened): the pages give such a field no `null`, and the check refuses a value of a form that its page does not give (document §7 and manifest §7, item 1). A field that holds a value (document §4), such as a message edge's `payload` or a document's `output`, keeps `null` as one of its literals, since the definition of a value states it, and no property does. And `format` goes, since the engine never asserts it (types §2.1), and a reader in another language would take it for a promise.
+fn tighten(schema: &mut Schema) {
+    let Some(object) = schema.as_object_mut() else {
+        return;
+    };
+    object.remove("format");
+    if let Some(Value::Object(properties)) = object.get_mut("properties") {
+        for property in properties.values_mut() {
+            if let Value::Object(property) = property {
+                drop_null(property);
+            }
+        }
+    }
+}
+
+/// Takes `null` out of the schema of a field that may be left out, in the two forms in which a schema says "or null".
+fn drop_null(property: &mut Map<String, Value>) {
+    if let Some(Value::Array(types)) = property.get_mut("type") {
+        types.retain(|name| name != "null");
+        if let [only] = types.as_slice() {
+            let only = only.clone();
+            property.insert("type".to_owned(), only);
+        }
+    }
+    let null = json!({"type": "null"});
+    let Some(Value::Array(any_of)) = property.get("anyOf") else {
+        return;
+    };
+    let kept: Vec<Value> = any_of.iter().filter(|one| **one != null).cloned().collect();
+    if let [Value::Object(only)] = kept.as_slice() {
+        let only = only.clone();
+        property.remove("anyOf");
+        for (keyword, value) in only {
+            property.entry(keyword).or_insert(value);
+        }
+    } else {
+        property.insert("anyOf".to_owned(), Value::Array(kept));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::drop_null;
+
+    /// A field's `anyOf` that holds two forms or more beside `null` loses `null` alone, and keeps the others as an `anyOf`.
+    ///
+    /// Scenario: the schema of a field that may be a text, an integer or null, written as an `anyOf`, has its `null` taken out.
+    ///
+    /// Expected behavior:
+    /// - the schema is an `anyOf` of the text and the integer, in that order, and nothing else.
+    #[test]
+    fn an_any_of_of_two_forms_and_null_keeps_the_two() {
+        let mut property =
+            json!({"anyOf": [{"type": "string"}, {"type": "integer"}, {"type": "null"}]})
+                .as_object()
+                .cloned()
+                .unwrap();
+
+        drop_null(&mut property);
+
+        assert_eq!(
+            Value::Object(property),
+            json!({"anyOf": [{"type": "string"}, {"type": "integer"}]})
+        );
+    }
 }

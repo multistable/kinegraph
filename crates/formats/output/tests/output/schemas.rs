@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The schemas of the three files that the crate generates, as a reader in another language takes them.
+
+use kinegraph_output::generated;
+use serde_json::{Value, json};
+
+/// One of the three files.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum File {
+    /// A workflow's document.
+    Document,
+    /// A kind's manifest.
+    Manifest,
+    /// A project's lock file.
+    Lock,
+}
+
+impl File {
+    /// Returns which file a value is, by the field that holds its format's version, or none.
+    pub(crate) fn of(value: &Value) -> Option<Self> {
+        let object = value.as_object()?;
+        if object.contains_key("kinegraph") {
+            Some(Self::Document)
+        } else if object.contains_key("lock") {
+            Some(Self::Lock)
+        } else if object.contains_key("manifest") {
+            Some(Self::Manifest)
+        } else {
+            None
+        }
+    }
+
+    /// Returns the path at which the crate generates the file's schema.
+    fn path(self) -> &'static str {
+        match self {
+            Self::Document => "contracts/schemas/document.v1.json",
+            Self::Manifest => "contracts/schemas/manifest.v1.json",
+            Self::Lock => "contracts/schemas/lock.v1.json",
+        }
+    }
+
+    /// Returns the file's generated schema, or why it cannot be read.
+    fn schema(self) -> Result<Value, String> {
+        let path = self.path();
+        let text = generated()
+            .into_iter()
+            .find(|file| file.path == path)
+            .map(|file| file.text)
+            .ok_or_else(|| format!("the crate generates no {path}"))?;
+        serde_json::from_str(&text).map_err(|error| error.to_string())
+    }
+
+    /// Returns the complaints of the file's generated schema about a value, none where it passes, or why the schema cannot be read.
+    pub(crate) fn complaints(self, value: &Value) -> Result<Vec<String>, String> {
+        complaints(&self.schema()?, value)
+    }
+
+    /// Returns the complaints of one definition under `$defs` of the file's generated schema, read alone as a reader in another language may read it, about a value; or why it cannot be read.
+    pub(crate) fn complaints_of(
+        self,
+        definition: &str,
+        value: &Value,
+    ) -> Result<Vec<String>, String> {
+        let schema = self.schema()?;
+        let defs = schema
+            .get("$defs")
+            .filter(|defs| defs.get(definition).is_some())
+            .ok_or_else(|| format!("the schema defines no {definition}"))?;
+        let alone = json!({
+            "$schema": schema.get("$schema"),
+            "$defs": defs,
+            "$ref": format!("#/$defs/{definition}"),
+        });
+        complaints(&alone, value)
+    }
+}
+
+/// Returns the complaints of a schema about a value, none where it passes, or why the schema cannot be read.
+fn complaints(schema: &Value, value: &Value) -> Result<Vec<String>, String> {
+    let validator = jsonschema::validator_for(schema).map_err(|error| error.to_string())?;
+    Ok(validator
+        .iter_errors(value)
+        .map(|error| format!("{} at {}", error, error.instance_path()))
+        .collect())
+}

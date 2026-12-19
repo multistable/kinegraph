@@ -58,7 +58,7 @@ A kind has one *manifest* for each of its versions. A manifest is a JSON object 
 
 **A kind that is not kinegraph's own has a namespace** (document §2). kinegraph's own kinds have manifests too, which the check carries with it. Some of them have shapes of their own, such as a choice and a map.
 
-**Every field is one that something reads,** as in a document: the check refuses a field that this page does not name.
+**Every field is one that something reads,** as in a document: the check refuses a field that this page does not name. `contracts/schemas/manifest.v1.json` states this page's fields and the form of each, as JSON Schema ([document](document.md) §1).
 
 ## 2. The configuration
 
@@ -80,7 +80,7 @@ The keyword covers its position and every position inside it. A position inside 
 |---|---|---|
 | `schema` | the schema of what the port emits | required |
 | `closes` | `true`, where an emission on the port is its firing's closing emission | a process's port alone |
-| `cap` | the most emissions that one firing makes on the port. Left out, the port emits once | a process's port that does not close |
+| `cap` | the most emissions that one firing makes on the port, an integer of 1 or more. Left out, the port emits once | a process's port that does not close |
 
 **An effect states one port, `main`.** Its shape gives it a second, `error`, which has the type of an error (document §4). **A process states each port that it emits on, but for those that it leaves to its nodes (below), and at least one that closes.** An emission on a port that closes ends the firing (foundations §2.1), so such a port emits once. Its shape gives it one more port that closes, `failed`, on which it closes where its work fails (foundations §2.3), also with the type of an error. A manifest states no port named `error` or `failed`.
 
@@ -161,7 +161,7 @@ The check validates each example against the manifest that holds it: `with` agai
 
 **A manifest is worked out, never written by hand.** The library that a kind's code is written with makes it from the code: the types of what the code takes and gives become the schemas.
 
-**A project keeps its manifests in one file, the *lock file*,** `kinds.lock.json`, in its repository beside its documents. It is a JSON object with two fields: `lock`, the version of the file's format, which is `1`, and `kinds`, a list that holds one manifest, as a JSON object, for each kind and version. The list is sorted by kind and then by version, each compared as text. The check reads a document beside its project's lock file, so it needs neither the code nor a server.
+**A project keeps its manifests in one file, the *lock file*,** `kinds.lock.json`, in its repository beside its documents. It is a JSON object with two fields: `lock`, the version of the file's format, which is `1`, and `kinds`, a list that holds one manifest, as a JSON object, for each kind and version. The list is sorted by kind and then by version, each compared as text, and `contracts/schemas/lock.v1.json` states the file's form. The check reads a document beside its project's lock file, so it needs neither the code nor a server.
 
 **A manifest's *digest* is the SHA-256 of its canonical form** (document §1). Like a document's, the form is of the manifest as it was worked out: no schema in it is rewritten.
 
@@ -188,7 +188,7 @@ A change to any of these owes a new version. The description, the examples, and 
 
 The check refuses a manifest in which:
 
-1. an object holds a field that it does not take, or `manifest` is not `1`;
+1. an object holds a field that it does not take, or a field holds a value of a form that this page does not give it, or `manifest` is not `1`;
 2. `kind` or `version` is not written as a document writes one, or a kind that is not kinegraph's own has no namespace;
 3. `config` is not the schema of an exact object;
 4. `x-takes` holds another value, or says `template` at a position that text does not fit;
