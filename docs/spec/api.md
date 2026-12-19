@@ -10,7 +10,7 @@ How a client asks a server over HTTP, and how it is answered: the form of a requ
 
 **A server refuses what it does not know, and a client ignores it.** A body that holds a member that its call does not take is refused (§4), so a misspelt member is never read as one that was left out. An answer may hold a member that its client does not know, and the client reads past it (§9).
 
-**A request that is done is answered with status 200** and one JSON object, as `application/json`. Every other answer is a refusal, and its body is a problem (§4). The two routes of signing in that send a browser on are the one exception (§7.4).
+**A request that is done is answered with status 200** and one JSON object, as `application/json`. Every other answer is a refusal, and its body is a problem (§4). There are two exceptions: the two routes of signing in that send a browser on (§7.4), and the route of the metrics, which answers in a text format (§7.5).
 
 **What is not there is left out.** Where this page or another says that a member is there where something holds, the member is left out wherever it does not, and is never written as null. Null is written only where a page gives it as a value. An instant is written as the types page says (types §2.6): text in the form of RFC 3339, in UTC.
 
@@ -234,7 +234,7 @@ The three routes of signing in are there where the settings mark an identity pro
 
 The door is a route of intake's, outside every space's address, and the starts page states it whole (§4). Its refusals are problems too, with the reasons that §4 lists for each of its checks.
 
-**The server's metrics** are answered at `GET /metrics`, to a credential that is for every space with a role that holds `read`, and are `forbidden` to any other ([security](security.md) §5). The route names no space and takes no body, so nothing else of it is judged.
+**The server's metrics** are answered at `GET /metrics`, to a credential that is for every space with a role that holds `read`, in the text format that Prometheus reads. They are `forbidden` to any other, with the permission `read`, and with the role where the credential is for every space ([security](security.md) §5). The route names no space and takes no body, so nothing else of it is judged.
 
 graphs and rehearsals take no request. A document is checked where it is: by the command line with no server, and by releases in every plan and every deployment (deployments §3). A rehearsal runs where its scenario is, and its result comes to a server as a deployment's evidence.
 

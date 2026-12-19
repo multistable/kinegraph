@@ -22,7 +22,7 @@ Most of what guards a server is stated on the page of what is guarded, and §1 s
 
 ## 2. How a server is reached
 
-**A server speaks plain HTTP where it listens** (settings §2). TLS ends in front of it, at what whoever runs the server puts there. A credential that is sent in the clear can be read on its way, so a server in production is reached over TLS alone. Nothing in the server sees whether it is. The one thing that a start refuses is an identity provider for people where the server's own address is not `https`, a server in development on its own machine apart (principals §6).
+**A server speaks plain HTTP where it listens.** TLS ends in front of it, at what whoever runs the server puts there. A credential that is sent in the clear can be read on its way, so a server in production is reached over TLS alone. Nothing in the server sees whether it is. The one thing that a start refuses is an identity provider for people where the server's own address is not `https`, a server in development on its own machine apart (principals §6).
 
 **A server believes nothing that stands in front of it.** It reads no header that was added to a request on its way: not who sent it, and not which scheme was spoken. Who asks is the credential's to say (principals §2), and where the server is reached is the settings' (`address`, API §3).
 
@@ -30,7 +30,7 @@ Most of what guards a server is stated on the page of what is guarded, and §1 s
 
 ## 3. Where a run's content lies
 
-A run's *content* is its input, its payloads, the configurations of its firings, its messages, its output, and what its starter chose for it: its key and its labels. It lies in three places:
+A run's *content* is its input, its payloads, the configurations of its firings, its messages, its output, what its approvals asked and what was answered, the message and the details of each error, and what its starter chose for it: its key and its labels. It lies in three places:
 
 | Where | What lies there | Until |
 |---|---|---|
@@ -59,27 +59,28 @@ A server writes its log on its standard error, one JSON object a line.
 **A log line holds names, and never content.** It may hold:
 
 - the instant, a level, and what happened, as a text that holds no content;
-- names that the engine or a document's author made: a space, a workflow, a revision's digest, a run's id, a node's id, a firing's tag, a port, a kind, a deployment's number, a worker's name, a principal's name, and a route;
+- names that the engine made, that a document's author wrote, or that the settings trust: a space, a workflow, a revision's digest, a run's id, a node's id, a port, a kind, a deployment's number, a route, and a principal's name, which an identity provider that the settings trust gave, or the settings themselves;
+- a key of the machine's or a tag (machine §4), written as its SHA-256 in lower-case hexadecimal, as an id that is given to Temporal is written (Temporal runner §4). Either may hold an id that came from outside the run, so neither is written as it is;
 - a status, a reason (API §4) and an error's type;
 - a count, a size and a duration.
 
 It never holds:
 
-- a run's content (§3): its key and its labels among it, which its starter chose and which may name a person;
+- a run's content (§3): the key and the labels of its start among it, which its starter chose and which may name a person;
 - the body of a request or of an answer, and the value of a header;
 - the text of an expression, or what one gave;
-- the message of an error. A worker or a vendor wrote it, and it may quote what it was given;
+- the name and the build that a worker gave of itself (worker §3). The record shows both to those who may read the run;
 - a credential, or a secret's value.
 
 The same holds of a span of a trace (worker §2) and of a metric (§5): each holds what a log line may hold, and nothing else.
 
-A worker's log is its author's. The library of a worker writes to it the names that a job gives it (worker §2), and nothing else of the job.
+A worker's log is its author's. The library of a worker writes to it the run, the node and the tag that a job names (worker §2), the tag as its SHA-256, and nothing else of the job.
 
 ## 5. Metrics
 
-**`GET /metrics` answers the server's metrics,** in the text format that Prometheus reads. It asks a credential that is for every space, with a role that holds `read` (principals §3): the metrics speak of every space. Any other credential is `forbidden` (API §4).
+**`GET /metrics` answers the server's metrics,** in the text format that Prometheus reads. It asks a credential that is for every space, with a role that holds `read` (principals §3): the metrics speak of every space. Any other credential is `forbidden` (API §4), with the permission `read`, and with the role where the credential is for every space: a credential for some spaces is told no role.
 
-The metrics count what the server did and what it holds: requests by route and status, runs by status, jobs that wait and that are open, and how long each took. Each name opens with `kinegraph_`. A label holds one of the names that a log line may hold (§4), and no id of a run: the values that a label takes are few.
+The metrics count what the server did and what it holds: requests by route and status, runs by status, jobs that wait and that are open, and how long each took. Each name opens with `kinegraph_`. A label holds one of the names that a log line may hold (§4), and neither a run's id, nor a key, nor a principal's name: the values that a label takes are few.
 
 Where several servers serve, each answers for itself. A metric's name is no part of what a version promises ([versions](versions.md) §2): a release may change one.
 
@@ -95,14 +96,14 @@ Each law names what holds it.
 
 | # | Law | Held by |
 |---|---|---|
-| K1 | **A log holds no content.** Nothing of a run's content, no body of a request, no message of an error, no credential and no secret's value is in a log line, a span or a metric | the security suite, which runs workflows in which each of those holds a planted mark, under the local runner and under the Temporal runner, and looks for every mark in every log line, span and metric |
+| K1 | **A log holds no content.** Nothing of a run's content, no body of a request, no credential and no secret's value is in a log line, a span or a metric, and no key, tag or worker's name as it was given | the security suite, which runs workflows in which each of those holds a planted mark, under the local runner and under the Temporal runner, and looks for every mark in every log line, span and metric |
 | K2 | **What is removed is gone from the store.** After a record's time is up, and after it is deleted, the store holds none of the run's content | the security suite, which plants a mark in each part of a run's content, under each runner and with a delivery that started the run, removes the record in each of the two ways, and looks for the mark in the store |
 
 ## 8. Words
 
 | Word | Meaning |
 |---|---|
-| **content**, of a run | its input, its payloads, the configurations of its firings, its messages, its output, its key and its labels |
+| **content**, of a run | its input, its payloads, the configurations of its firings, its messages, its output, what its approvals asked and what was answered, the message and the details of each error, its key and its labels |
 | **in front of** a server | between a sender and the server's listener, on the request's way |
 
 ## Why
