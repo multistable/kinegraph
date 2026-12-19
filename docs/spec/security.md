@@ -59,9 +59,10 @@ A server writes its log on its standard error, one JSON object a line.
 **A log line holds names, and never content.** It may hold:
 
 - the instant, a level, and what happened, as a text that holds no content;
-- names that the engine made, that a document's author wrote, or that the settings trust: a space, a workflow, a revision's digest, a run's id, a node's id, a port, a kind, a deployment's number, a route by the name that the API page gives it (§7), and a principal's name, which an identity provider that the settings trust gave, or the settings themselves. A request whose address names no route is written with none: the address is its sender's text, and so is a slug at the door that no live trigger has;
+- names that the engine made, that a document's author wrote, or that the settings trust: a space, a workflow, a trigger's slug, a revision's digest, a run's id, a node's id, a port, a kind, a deployment's number, and a principal's name, which an identity provider that the settings trust gave, or the settings themselves. A name is written once the server has found what it names. Until then, what a request names is its sender's text, and a request that is refused before then is written without it: a space in which its principal has no role (API §3), a space and a slug at the door that no live trigger has (starts §4.3), and anything else that it names and that is not in the space;
+- the route that a request named. Of a call that is its context and the call's name (API §1). Of any other route it is the method and the address as the API page writes them (API §2, §7.4, §7.5), with each part in braces left as it is written there. A request whose address names no route is written with none;
 - a key of the machine's or a tag (machine §4), written as its SHA-256 in lower-case hexadecimal, as an id that is given to Temporal is written (Temporal runner §4). Either may hold an id that came from outside the run, so neither is written as it is;
-- a status, a reason (API §4) and an error's type;
+- a status, a reason (API §4), and an error's type where one of these pages states it. Any other type is a kind's own, and a worker gave it: the record shows it, and a log does not;
 - a count, a size and a duration.
 
 It never holds:
@@ -96,7 +97,7 @@ Each law names what holds it.
 
 | # | Law | Held by |
 |---|---|---|
-| K1 | **A log holds no content.** Nothing of a run's content, no body of a request, no credential and no secret's value is in a log line, a span or a metric, and no key, tag or worker's name as it was given | the security suite, which runs workflows in which each of those holds a planted mark, under the local runner and under the Temporal runner, and looks for every mark in every log line, span and metric |
+| K1 | **A log holds no content.** Nothing of a run's content, no body of a request, no credential and no secret's value is in a log line, a span or a metric; no key, tag, worker's name or type of a kind's own error as it was given; and no name that a request gave of what the server did not find | the security suite, which runs workflows and sends requests in which each of those holds a planted mark, under the local runner and under the Temporal runner, and looks for every mark in every log line, span and metric |
 | K2 | **What is removed is gone from the store.** After a record's time is up, and after it is deleted, the store holds none of the run's content | the security suite, which plants a mark in each part of a run's content, under each runner and with a delivery that started the run, removes the record in each of the two ways, and looks for the mark in the store |
 
 ## 8. Words
