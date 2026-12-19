@@ -51,6 +51,8 @@ A position is an object or a list only where `type` says so. `properties` and `i
 
 A schema names its draft, and one that names none is read as the 2020-12 draft of JSON Schema. The check reads Draft 7 too. Within the language the two drafts differ in one thing: Draft 7 ignores every keyword beside a `$ref`. The check follows it, and reads a Draft 7 schema as the 2020-12 schema that leaves those keywords out.
 
+A schema that a field of a document or of a manifest holds is a resource of its own. A `$ref` in it that opens with `#` points into that schema, never into the file that holds it, so the `$defs` that it names travel with it, and a schema reads the same wherever it is held.
+
 A schema may say more than a type:
 
 - A *refinement* narrows a type that the language can say and leaves it that type: a pattern or a length on text, a range on a number, a count on a list.

@@ -161,7 +161,7 @@ Each row says when its first operator is true. A second operator that opens with
 | `input` | the run's input |
 | `steps.<id>.output` | what the node with that id emitted, on the port by which the reader is reached (types §2.2) |
 | `steps.<id>.successful`, `.skipped`, `.upstream_failed` | how that node's firing settled, each as a boolean |
-| `steps.<id>.error` | the error of a firing that failed: its `type`, its `message`, and `details`, which is `unknown`. It is null of any other firing |
+| `steps.<id>.error` | the error of a firing that failed: an exact object (types §2.1) of its `type`, its `message`, and `details`, which is `unknown`. It is null of any other firing |
 | `now` | the time of the step in which the read is made, as an instant |
 | `run` | the run: its `id`, the `revision` that it runs, the instant at which it `started_at`, and its `depth`, which counts the calls above it |
 | `space` | the name of the run's space |

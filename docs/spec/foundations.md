@@ -31,12 +31,14 @@ A node's work settles once or stays open. A firing that *settles once* does its 
 A token carries its firing's tag, except where a tag is made. Three things make a tag, a new one for each token:
 
 - a map, for each item;
-- a node that stays open and fires under the root tag, for each of its emissions, on whichever port, the closing one included;
+- a node that stays open and fires under the root tag, for each of its emissions but its closing one;
 - a receive, for each message that it admits.
+
+A closing emission makes no tag, wherever its node stands: it comes once for each firing, so it carries its firing's tag, and what follows it fires under that tag. What follows a process, a call or an approval in the root region after it closes is in the root region too.
 
 A port whose tokens make tags opens a *region*: the nodes that those tokens reach, each of which fires at most once for each of them. A map's region ends at its collect, which fires once, under the root tag, when the region's work has settled or the collect stops waiting for it (§2.4). No other region ends: it runs to the end of the graph. Every node that is in no region is in the *root region*, and fires at most once, under the root tag. A map, a collect and a receive are always in the root region. Where its map did not succeed, a collect is skipped. Every in-edge of a collect leaves one map's port or a node of that map's region. The check refuses a collect that is fed from anywhere else, since it would have no one list of items to gather.
 
-A node that stays open may stand inside a region if none of its ports emits more than once. Its firing keeps the tag that it started under, its closing emission makes no tag, and what follows it stays in the region. So no region opens inside another, and the check refuses what would open one: inside a region, a map, and a node with a port that emits more than once.
+A node that stays open may stand inside a region if none of its ports emits more than once. Its firing keeps the tag that it started under, and what follows its closing emission stays in the region. So no region opens inside another, and the check refuses what would open one: inside a region, a map, and a node with a port that emits more than once.
 
 Under a tag, a node reads each in-edge by the port that the edge leaves:
 
@@ -64,7 +66,7 @@ A node names one of six joins:
 | `any_failed` | at least one in-edge failed |
 | `all_failed` | every in-edge failed, and there is at least one |
 
-Each waits until every in-edge that it reads has settled, and then answers. A join that is not satisfied settles its node as `upstream_failed` if any in-edge failed, and as `skipped` otherwise (§2.3 lists the phases). A node with no in-edge may name `all_success` or `all_done` alone. The check refuses `all_success` on a node with more than one in-edge where one of them has a guard, leaves a choice, or leaves a node that has an edge on its `error` port. Such an edge is taken or not by its guard, or by which port its source made active, and wherever it is not taken the node is skipped: its author names the join that is meant.
+Each waits until every in-edge that it reads has settled, and then answers. A join that is not satisfied settles its node as `upstream_failed` if any in-edge failed, and as `skipped` otherwise (§2.3 lists the phases). A node with no in-edge may name `all_success` or `all_done` alone. The check refuses `all_success` on a node with more than one in-edge where one of them has a guard, leaves a choice, or leaves a node that has an edge on its `error` port or on its `failed` port. Such an edge is taken or not by its guard, or by which port its source made active, and wherever it is not taken the node is skipped: its author names the join that is meant.
 
 A *guard* is a condition that is true or false. A node's own guard is read after its join is satisfied, and where it is false the node is skipped. A guard that cannot be evaluated is neither true nor false: it fails what it guards. A node's own guard fails that node, an edge's guard fails the edge's target, and a choice's guard fails the choice. A message's guard guards no node, so there the message is not sent, and its receipt says why (§2.5).
 
@@ -278,7 +280,7 @@ The engine is modelled on none of these as a whole. Each row says what was taken
 
 **Why a firing and a token are two things.** A node that stays open works once and emits many times. The engine that kinegraph replaces recorded each emission as one more firing of its node, so one name covered the work and what the work gave. Here the work is the firing, what it gave is the token, and a receive, which does no work, has tokens and no firing.
 
-**Why every emission of a node that stays open makes a tag in the root region.** What follows an emission happens once for that emission, and one rule covers every port, the closing one included. The cost is that two such nodes cannot be joined by a join that needs both: each of their emissions is a tag of its own. A collect is the one node where tags meet again.
+**Why an emission of a node that stays open makes a tag in the root region, and its closing emission none.** What follows an emission happens once for that emission. A closing emission comes once for each firing, so what follows it happens once, as what follows a node that settles once does, and stays where the graph's output and the nodes after it can read it. A tag for it would put the rest of the graph in a region of its own, which nothing outside could read. The cost is that the other emissions of two such nodes cannot be joined by a join that needs both: each of them is a tag of its own. A collect is the one node where tags meet again.
 
 **Why three states for an edge, and joins that wait.** A join that answers before its in-edges settle must guess whether more can still arrive. A graph with no cycle, in which every branch that is not taken says so, never has to guess: a join becomes a table. The cost is that no join answers early. A collect is the one node that stops waiting, and §2.4 says what decides there.
 
