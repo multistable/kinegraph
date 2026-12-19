@@ -38,3 +38,21 @@ Anyone who can write to the repository can make a `dev-*` tag by hand; the
 attestation's signer workflow is what tells the workflow's builds from such a tag.
 Nothing deletes old development builds: a published pre-release is immutable, and
 if one is deleted its tag name can never be used again.
+
+# Releases
+
+A release publishes the same files to npm, PyPI, the image's package and a
+release on GitHub, in that order, from a run of `release.yml` started by hand on
+`main` whose version has no tag `v<version>` yet. Each publishing job runs behind
+the environment `release`, whose reviewer approves the run while it has one. Each
+first runs `packaging/gate.py`, which reads the environment as GitHub holds it and
+refuses unless it admits `main` alone and lets no administrator bypass it; then it
+checks every file it takes against the run's `SHA256SUMS`.
+
+Until 0.1.0 every release is a dry run. The value `RELEASE` at the top of the
+workflow says `dry`, and while it does, each job makes its registry's dry run and
+reaches no step that publishes: npm publishes each package with its publishing
+step's own arguments to an address nothing listens on; PyPI's files are checked by
+`twine check --strict`, and the image of the action that uploads them by its
+digest; the image's layout is read as a push would read it; and the release on
+GitHub is said, not made.

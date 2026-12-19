@@ -52,7 +52,8 @@ Run with `uv run --no-project packaging/package.py <command>`:
 - `notices-cover --notices F --boms D` refuses notices that do not name exactly the
   crates the program links, and bills that do not name exactly what each platform's
   binary links.
-- `check` runs the producer's own cases.
+- `npm-files` prints every file that npm takes, in the order of its upload.
+- `check` runs the producer's own cases, and those of the gate, `gate.py`.
 
 Every artefact takes the version of the workspace, `version` of
 `[workspace.package]` in the root `Cargo.toml`, in one of the forms of
@@ -119,6 +120,7 @@ CLIENT_COMMANDS = (
     "pypi-action",
     "client-file",
     "pypi-files",
+    "npm-files",
     "chooser",
     "npm-tag",
     "npm-name",
@@ -146,6 +148,8 @@ def clients(release: Release, args: argparse.Namespace) -> None:
         chosen = args.package == "chooser"
         word = release.chooser if chosen else release.platform(args.package)["npm"]
         print(release.npm_name(word) if args.command == "npm-name" else release.npm_file(word))
+    elif args.command == "npm-files":
+        print("\n".join(sums.npm_files(release)))
     else:
         print("\n".join(sums.pypi_files(release)))
 
@@ -228,6 +232,7 @@ def commands_of() -> argparse.ArgumentParser:
     commands.add_parser("pypi-action").add_argument("name", choices=["image", "digest"])
     commands.add_parser("client-file").add_argument("name", choices=list(CLIENT_FILES))
     commands.add_parser("pypi-files")
+    commands.add_parser("npm-files")
     packed = commands.add_parser("chooser")
     packed.add_argument("--notices", required=True, type=Path)
     packed.add_argument("--out", required=True, type=Path)
@@ -241,6 +246,14 @@ def commands_of() -> argparse.ArgumentParser:
     return parser
 
 
+def check(release: Release) -> None:
+    """Runs the gate's cases and the producer's, and exits 1 when one fails."""
+    gated = own("gate").cases()
+    self_check(release)
+    if not gated:
+        sys.exit(1)
+
+
 def main() -> None:
     """Does what the command line asks for."""
     args = commands_of().parse_args()
@@ -249,7 +262,7 @@ def main() -> None:
     if args.command == "check-wheel":
         check_wheels(release, args.files)
     elif args.command == "check":
-        self_check(release)
+        check(release)
     elif args.command == "image-context":
         for written in image_context(release, args.archives, args.out):
             print(written)

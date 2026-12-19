@@ -32,7 +32,7 @@ from producer.release import (
     licence_files,
     python_spelling,
 )
-from producer.sums import dev_tag, files, unsummed
+from producer.sums import dev_tag, files, npm_files, unsummed
 from producer.wheels import Build, pypi_accepts, record_line, wheel, wheel_problems
 
 Cases = list[tuple[str, bool]]
@@ -328,6 +328,14 @@ def sums_cases(release: Release) -> Cases:
         (
             "a run makes each platform's four files, the image, the clients and the chooser",
             len(files(release)) == 4 * len(release.platforms) + 6,
+        )
+    )
+    taken = npm_files(release)
+    results.append(
+        (
+            "npm takes every `.tgz` of a run, each platform's before the package that chooses",
+            sorted(taken) == sorted(f for f in files(release) if f.endswith(".tgz"))
+            and taken.index(release.npm_file(release.chooser)) == len(release.platforms),
         )
     )
     commit = "0123456789abcdef0123456789abcdef01234567"

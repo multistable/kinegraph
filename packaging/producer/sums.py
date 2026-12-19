@@ -52,6 +52,14 @@ def pypi_files(release: Release) -> list[str]:
     return [release.wheel_name(p) for p in release.platforms] + release.client_files()[:2]
 
 
+def npm_files(release: Release) -> list[str]:
+    """The name of every file that npm takes, in the order of its upload: each platform's
+    package, then the package that chooses, which depends on them, then the TypeScript
+    client."""
+    platforms = [release.npm_file(p["npm"]) for p in release.platforms]
+    return [*platforms, release.npm_file(release.chooser), release.client_files()[2]]
+
+
 def dev_tag(commit: str) -> str:
     """The tag of the development build of `commit`, a full commit id: `dev-<commit>`, outside
     `v*`, which the release's own tags and their rule hold, and one name for the image and the
