@@ -45,8 +45,11 @@ const CURVE = String.raw`cubic-bezier\(${NUMBER}(?:, ${NUMBER}){3}\)`;
 const FAMILY_SOURCE = "[A-Za-z0-9][A-Za-z0-9 _-]{0,63}";
 /** A bare word of a font's name: in any case, none of the CSS-wide keywords, nor `default`. */
 const WORD = `(?!(?i:${CSS_WIDE}|default)(?![A-Za-z0-9-]))[A-Za-z][A-Za-z0-9-]*`;
-/** A name in a font stack: a family in quotes, or bare words. */
-const STACKED = `(?:'${FAMILY_SOURCE}'|${WORD}(?: ${WORD})*)`;
+/**
+ * A name in a font stack: a family in quotes, or a bare name of one word. A bare name of more is
+ * not taken, since a browser refuses one that opens with a generic family, such as `Serif Gothic`.
+ */
+const STACKED = `(?:'${FAMILY_SOURCE}'|${WORD})`;
 /** A font's weight, from 1 to 1000. */
 const ONE_WEIGHT = "(?:1000|[1-9][0-9]{0,2})";
 
@@ -135,7 +138,7 @@ const USAGE = z.string({ error: "a text that says what the design token is for" 
 const PLAIN_TEXT = held(
   PLAIN,
   "one plain CSS value of up to 200 characters: a number, bare or in px or ms, a keyword in " +
-    "lower case, or `cubic-bezier` of four numbers",
+    "lower case that is none of the CSS-wide ones, or `cubic-bezier` of four numbers",
 );
 const SHADOWED =
   "a shadow: two offsets in px, a blur of 0 or more and a spread where it has them, then a hex " +
@@ -230,7 +233,11 @@ export const TABLE = keyed(
               "the name of a face, which a custom property takes",
               z.record(
                 z.string(),
-                held(STACK, "a font stack: names in quotes or bare, after a comma and a space"),
+                held(
+                  STACK,
+                  "a font stack: names after a comma and a space each, in quotes, or bare of " +
+                    "one word that is no CSS-wide keyword nor `default`",
+                ),
                 { error: "a map of each face to its font stack" },
               ),
             ),

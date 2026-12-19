@@ -239,7 +239,11 @@ const REFUSED_FIELDS: Planted[] = [
   ["a font stack's word `revert-layer`", ...stack("Face, revert-layer")],
   ["a font stack's word `default`", ...stack("Face, default")],
   ["a font stack's word `INHERIT`, in upper case", ...stack("Face, INHERIT")],
-  ["a font stack's second word `default`", ...stack("Face default, sans-serif")],
+  [
+    "a bare name of two words that opens with a generic family",
+    ...stack("Serif Gothic, monospace"),
+  ],
+  ["a bare name of two words", ...stack("Face Two, sans-serif")],
   [
     "a face named with a dot",
     ...at('type.families["dis.play"]', typed({ families: { ...TYPE.families, "dis.play": "x" } })),

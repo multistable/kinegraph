@@ -44,18 +44,27 @@ test("the committed table is taken whole", () => {
 });
 
 /**
- * A table at the artifact's limits is taken whole.
+ * A table at the artifact's limits, and at the edges of the words that the schema refuses, is
+ * taken whole.
  *
- * Scenario: the small table is read with 12 families besides the artifact's own, and with a family
- * of 60 design tokens.
+ * Scenario: the small table is read with 12 families besides the artifact's own; with a family of
+ * 60 design tokens; with the plain values `initially` and `revert-layers`, which only open with a
+ * CSS-wide keyword; and with a font stack of a quoted name of two words and the bare words
+ * `Initially` and `inherit2`, which only open with one.
  *
  * Expected behavior:
- * - both are taken.
+ * - each is taken.
  */
 test("a table at the artifact's limits is taken", () => {
-  const atLimits = [small(families(11)), small({ size: family(...many(60)) })];
+  const stack = "'Face Two', Initially, inherit2";
+  const atLimits = [
+    small(families(11)),
+    small({ size: family(...many(60)) }),
+    small({ easing: family(["e1", "initially"], ["e2", "revert-layers"]) }),
+    small(typed({ families: { ...TYPE.families, display: stack } })),
+  ];
 
-  expect(atLimits.map((source) => read(source).kind)).toEqual(["taken", "taken"]);
+  expect(atLimits.map((source) => read(source).kind)).toEqual(["taken", "taken", "taken", "taken"]);
 });
 
 /**
