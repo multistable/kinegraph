@@ -6,17 +6,16 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 
 import { type DesignToken, read, resolve } from "../src/table.ts";
-import { faults, family, palette, small, styled, TYPE, typed } from "./small.ts";
+import { faults, family, palette, small, styled, tableOf, TYPE, typed } from "./small.ts";
 
 const COMMITTED = readFileSync(
   new URL("../../design-system/foundations/tokens.json", import.meta.url),
   "utf8",
 );
 
-/** Returns the colours of a table that is taken, and none of one that is refused. */
+/** Returns the colours of a table that is taken, and throws where it is refused. */
 function colours(source: string): readonly DesignToken[] {
-  const taken = read(source);
-  return taken.kind === "taken" ? taken.table.colours : [];
+  return tableOf(source).colours;
 }
 
 /** Returns families of no design token, named `f0` onwards, as many as given. */
@@ -71,6 +70,33 @@ const AT_LIMITS: [string, string][] = [
     small({ shadow: family(["raise", "-1px -2px 2px -1px #000000"]) }),
   ],
   [
+    "shadows of fractions, named with a capital and with a digit first",
+    small({
+      shadow: family(["R2", "-0.5px -1.5px 1.5px -0.5px #000000"], ["9r", "0.5px 0 #000000"]),
+    }),
+  ],
+  [
+    "a colour named with a digit first, and a meaning named with a capital that aliases it",
+    small(palette(["9c", "#000000", "Raw. A colour."], ["Ink", "{9c}", "Meaning. Text."])),
+  ],
+  [
+    "a face named with a digit first, as a key, as a group's face and as a style's own",
+    small(
+      typed({
+        families: { ...TYPE.families, "9f": "Face" },
+        groups: [{ family: "9f", styles: [{ ...STYLE, family: "9f" }] }],
+      }),
+    ),
+  ],
+  [
+    "type styles named with a capital and with a digit first, of a size in a fraction of px",
+    small(styled({ name: "S9", fontSize: "12.5px" }, { ...STYLE, name: "9s" })),
+  ],
+  [
+    "a field of `meta` keyed with each character after a small letter",
+    small({ meta: { "a_B-9": "A note." } }),
+  ],
+  [
     "a family and a design token, each named in 64 characters",
     small({ [LONGEST]: family([LONGEST, "1px"]) }),
   ],
@@ -83,6 +109,10 @@ const AT_LIMITS: [string, string][] = [
     small({
       size: family(["one", "0"], ["most", "1".repeat(200)], ["point", ".5px"], ["x", "x-y"]),
     }),
+  ],
+  [
+    "a plain value below 0, and a curve whose first two numbers are fractions below 0",
+    small({ easing: family(["below", "-1px"], ["curve", "cubic-bezier(-0.5, -1.5, 0.5, 1)"]) }),
   ],
   [
     "plain values that only open with a CSS-wide keyword",
@@ -119,17 +149,20 @@ const AT_LIMITS: [string, string][] = [
 /**
  * A table at a limit that the artifact or the schema sets is taken whole.
  *
- * Scenario: the small table is read with the values at each limit, one table at a time: 12
- * families besides the artifact's own, beside each of its own; a family of 60 design tokens; a
- * shadow whose offsets and spread are below 0, with a blur in px; a family and a design token
- * named in 64 characters; the design tokens `9a_B` and `Ab` in the family `a_b`; plain values of
- * one character and of 200, a fraction with no whole part, and a keyword of words of one letter;
- * the plain values `initially` and `revert-layers`, which only open with a CSS-wide keyword; a font
- * stack of a quoted name of two words and the bare words `Initially`, `inherit2`, `InitialA` and
- * `unset-x`; fonts whose family and file are of one character, whose family is of 64, and the
- * fonts `9 Face_x-y0` in `fonts/9_F.x-y0.ttf` and `a` in `fonts/a.ttf`, of the weights 1 to 1000;
- * and type styles of the weights 1 and 1000, of a letter spacing below 0 in px, and of a face of
- * their own.
+ * Scenario: the small table is read with the values at each limit, one table at a time: 12 families
+ * besides the artifact's own, beside each of its own; a family of 60 design tokens; a shadow whose
+ * offsets and spread are below 0, with a blur in px; the shadows `R2`, whose four lengths are
+ * fractions, and `9r`; the raw colour `9c` and the meaning `Ink`, which aliases it; the face `9f`,
+ * as a key, as a group's face and as its style's own; the type styles `S9`, of `12.5px`, and `9s`;
+ * the field of `meta` keyed `a_B-9`; a family and a design token named in 64 characters; the design
+ * tokens `9a_B` and `Ab` in the family `a_b`; plain values of one character and of 200, a fraction
+ * with no whole part, and a keyword of words of one letter; a plain value below 0, and a curve
+ * whose first two numbers are fractions below 0; the plain values `initially` and `revert-layers`,
+ * which only open with a CSS-wide keyword; a font stack of a quoted name of two words and the bare
+ * words `Initially`, `inherit2`, `InitialA` and `unset-x`; fonts whose family and file are of one
+ * character, whose family is of 64, and the fonts `9 Face_x-y0` in `fonts/9_F.x-y0.ttf` and `a` in
+ * `fonts/a.ttf`, of the weights 1 to 1000; and type styles of the weights 1 and 1000, of a letter
+ * spacing below 0 in px, and of a face of their own.
  *
  * Expected behavior:
  * - each is taken.
@@ -138,6 +171,21 @@ test("a table at the artifact's limits is taken", () => {
   const taken = AT_LIMITS.map(([limit, source]) => [limit, read(source).kind]);
 
   expect(taken).toEqual(AT_LIMITS.map(([limit]) => [limit, "taken"]));
+});
+
+/**
+ * A table with no shadows, or with a family of none, is taken with none.
+ *
+ * Scenario: the small table, which has no family `shadow`, is read, and then with a family
+ * `shadow` of no design token.
+ *
+ * Expected behavior:
+ * - both are taken, with no shadow.
+ */
+test("a table with no shadows is taken with none", () => {
+  const shadows = [small(), small({ shadow: family() })].map((source) => tableOf(source).shadows);
+
+  expect(shadows).toEqual([[], []]);
 });
 
 /**

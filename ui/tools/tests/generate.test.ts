@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // The program that writes the generated files, run in a small repository of the test's own: what
-// it says and how it exits when a file is stale and when the table is refused, and the refusal of a
-// table whose font has no file and of a repository with no table.
+// it says and how it exits when a file is stale, when the table is refused and when it is given a
+// word that it does not take, and the refusal of a table whose font has no file and of a repository
+// with no table or no kit.
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
@@ -22,6 +23,8 @@ import { generate, GENERATED, type Outcome } from "../src/files.ts";
 
 const TOOLS = fileURLToPath(new URL("../", import.meta.url));
 const TABLE = "ui/design-system/foundations/tokens.json";
+const KIT = "ui/design-system/components/kit.css";
+const USAGE = "give nothing, which writes the files, or `--check`";
 const REASON =
   "`color.tokens[0].name`: a name of up to 64 letters, digits, `-` and `_`, which a custom property takes";
 const made: string[] = [];
@@ -46,18 +49,27 @@ function table(fonts: readonly unknown[] = [], name = "black"): unknown {
   };
 }
 
-/** Returns the root of a small repository: the program and its code, the table, and the files given. */
-function repository(source: unknown, files: Readonly<Record<string, string>> = {}): string {
+/** Returns the root of a small repository that holds the files given, and nothing else. */
+function holding(files: Readonly<Record<string, string>>): string {
   const root = mkdtempSync(join(tmpdir(), "kinegraph-gen-"));
   made.push(root);
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  }
+  return root;
+}
+
+/**
+ * Returns the root of a small repository: the program and its code, the table, a kit, and the
+ * files given.
+ */
+function repository(source: unknown, files: Readonly<Record<string, string>> = {}): string {
+  const root = holding({ [TABLE]: JSON.stringify(source), [KIT]: "a kit", ...files });
   mkdirSync(join(root, "ui/tools"), { recursive: true });
   cpSync(join(TOOLS, "generate.ts"), join(root, "ui/tools/generate.ts"));
   cpSync(join(TOOLS, "src"), join(root, "ui/tools/src"), { recursive: true });
   symlinkSync(join(TOOLS, "node_modules"), join(root, "ui/tools/node_modules"));
-  for (const [path, text] of Object.entries({ [TABLE]: JSON.stringify(source), ...files })) {
-    mkdirSync(dirname(join(root, path)), { recursive: true });
-    writeFileSync(join(root, path), text);
-  }
   return root;
 }
 
@@ -109,6 +121,33 @@ test("a stale file is a finding, and the check exits 1 until the files are writt
   ]);
   expect([wrote, written]).toEqual([0, canvas.map((path) => `wrote ${path}`)]);
   expect([again, said]).toEqual([0, []]);
+});
+
+/**
+ * A word that the program does not take is refused, and nothing is written.
+ *
+ * Scenario: in a small repository with a table, the program runs with a word that it does not
+ * take, `--chekc`, then with `--check` and a word after it.
+ *
+ * Expected behavior:
+ * - each run exits 1, says what the program takes, prints nothing, and writes nothing.
+ */
+test("a word that the program does not take is refused, and nothing is written", () => {
+  const root = repository(table());
+
+  const ran = [["--chekc"], ["--check", "x"]].map((words) =>
+    spawnSync(process.execPath, [join(root, "ui/tools/generate.ts"), ...words], {
+      encoding: "utf8",
+    }),
+  );
+
+  expect(ran.map(({ status, stdout, stderr }) => [status, stdout, stderr.includes(USAGE)])).toEqual(
+    [
+      [1, "", true],
+      [1, "", true],
+    ],
+  );
+  expect(existsSync(join(root, "ui/design-system/canvas"))).toBe(false);
 });
 
 /**
@@ -183,16 +222,24 @@ test("a table whose font has no file is refused", () => {
 });
 
 /**
- * A repository with no table of design tokens is refused, and the refusal says that it is missing.
+ * A repository with no table of design tokens, or no kit, is refused, and says each that is missing
+ * from it.
  *
- * Scenario: the generated files are written from a small repository that holds no table.
+ * Scenario: the generated files are written from a small repository that holds neither the table
+ * nor the kit, then from one that holds the kit alone, then from one that holds the table alone.
  *
  * Expected behavior:
- * - it is refused with one reason: the table does not exist.
+ * - with both missing, it is refused with a reason for each, the table's first;
+ * - with one missing, it is refused with that one's reason alone.
  */
-test("a repository with no table is refused, and says that the table does not exist", () => {
-  const root = mkdtempSync(join(tmpdir(), "kinegraph-gen-"));
-  made.push(root);
+test("a repository with no table or no kit is refused, and says each that does not exist", () => {
+  const roots = [holding({}), holding({ [KIT]: "a kit" }), holding({ [TABLE]: "{}" })];
 
-  expect(faultsOf(generate(pathToFileURL(`${root}/`)))).toEqual([`${TABLE} does not exist`]);
+  const said = roots.map((root) => faultsOf(generate(pathToFileURL(`${root}/`))));
+
+  expect(said).toEqual([
+    [`${TABLE} does not exist`, `${KIT} does not exist`],
+    [`${TABLE} does not exist`],
+    [`${KIT} does not exist`],
+  ]);
 });

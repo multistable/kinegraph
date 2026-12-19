@@ -89,10 +89,13 @@ export function alias(colour: string): string | undefined {
   return ALIAS.exec(colour)?.[1];
 }
 
-/** Returns a colour's layer, the first word of its usage, or nothing where it names none. */
-export function layer(colour: DesignToken): Layer | undefined {
+/**
+ * Returns a colour's layer, the first word of its usage: the schema takes only a usage that opens
+ * with one of the three, so a colour that is no meaning or component is raw.
+ */
+export function layer(colour: DesignToken): Layer {
   const word = colour.usage.split(".", 1)[0]?.toLowerCase();
-  return word === "raw" || word === "meaning" || word === "component" ? word : undefined;
+  return word === "meaning" || word === "component" ? word : "raw";
 }
 
 /** Returns the hex value of a colour in a theme, following its aliases, or nothing. */
@@ -121,9 +124,6 @@ export function resolve(
 function colourFaults(colours: readonly DesignToken[], faults: string[]): void {
   for (const colour of colours) {
     const own = layer(colour);
-    if (own === undefined) {
-      continue;
-    }
     if (own === "raw" && typeof colour.value !== "string") {
       faults.push(
         `color: \`${colour.name}\` is raw, and takes one value: a meaning takes the themes`,

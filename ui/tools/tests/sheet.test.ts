@@ -7,16 +7,7 @@ import { format } from "prettier";
 import { expect, test } from "vitest";
 
 import { kinegraphCss, licenceFile, parts, type Sources, tokensCss } from "../src/sheet.ts";
-import { read, type Table } from "../src/table.ts";
-import { small, styled, TYPE } from "./small.ts";
-
-/** Returns the table of a source that is taken, and an empty one where it is refused. */
-function tableOf(source: string): Table {
-  const taken = read(source);
-  return taken.kind === "taken"
-    ? taken.table
-    : { colours: [], shadows: [], plain: [], fonts: [], faces: [], styles: [] };
-}
+import { small, styled, tableOf, TYPE } from "./small.ts";
 
 const DESIGN = new URL("../../design-system/", import.meta.url);
 const TABLE = tableOf(readFileSync(new URL("foundations/tokens.json", DESIGN), "utf8"));
@@ -67,6 +58,7 @@ test("under reduced motion, every duration is zero", () => {
  * `duration`.
  *
  * Expected behavior:
+ * - the table is taken, since a table needs no durations;
  * - the reduced-motion query is written, and sets nothing.
  */
 test("a table with no durations sets none under reduced motion", () => {
@@ -154,4 +146,16 @@ test("the kit is copied byte for byte, so a kit laid out otherwise writes anothe
   expect(SIGNED_OFF).not.toContain("Prettier leaves it");
   expect(laidOut).not.toBe(KIT);
   expect(kinegraphCss(sources(laidOut)) === SIGNED_OFF).toBe(false);
+});
+
+/**
+ * A kit with no blank line, and so no head comment, is copied whole.
+ *
+ * Scenario: the kit's parts are taken from a kit of one rule, with no blank line.
+ *
+ * Expected behavior:
+ * - the parts are the kit, whole.
+ */
+test("a kit with no blank line is copied whole", () => {
+  expect(parts("[data-theme] {}\n")).toBe("[data-theme] {}\n");
 });

@@ -2,7 +2,10 @@
 // The design system's generated files, written from its sources as the repository holds them.
 //
 // Every path here is named from the repository's root. The sources are `foundations/tokens.json`,
-// `components/kit.css`, and the fonts with their licences; the generated files are the canvas's design tokens and stylesheet.
+// `components/kit.css`, and the fonts with their licences; the generated files are the canvas's
+// design tokens and stylesheet. A source that does not exist is a reason that nothing is written:
+// the table and the kit are looked for before the table is read, and the fonts and their licences
+// once it is taken.
 import { existsSync, readFileSync } from "node:fs";
 
 import { kinegraphCss, licenceFile, tokensCss, tokensJson } from "./sheet.ts";
@@ -38,13 +41,17 @@ export function textOf(root: URL, path: string): string | undefined {
   return existsSync(at) ? readFileSync(at, "utf8") : undefined;
 }
 
+/** The table of design tokens, and the kit's parts. */
+const TABLE_FILE = `${DESIGN}/foundations/tokens.json`;
+const KIT_FILE = `${DESIGN}/components/kit.css`;
+
 /** Returns the generated files, written from the sources under the given root. */
 export function generate(root: URL): Outcome {
-  const at = `${DESIGN}/foundations/tokens.json`;
-  const source = textOf(root, at);
-  if (source === undefined) {
-    return { kind: "refused", faults: [`${at} does not exist`] };
+  const absent = [TABLE_FILE, KIT_FILE].filter((path) => !existsSync(new URL(path, root)));
+  if (absent.length > 0) {
+    return { kind: "refused", faults: absent.map((path) => `${path} does not exist`) };
   }
+  const source = readFileSync(new URL(TABLE_FILE, root), "utf8");
   const taken = read(source);
   if (taken.kind === "refused") {
     return taken;
@@ -57,7 +64,7 @@ export function generate(root: URL): Outcome {
   }
   const sheet = kinegraphCss({
     table,
-    kit: textOf(root, `${DESIGN}/components/kit.css`) ?? "",
+    kit: readFileSync(new URL(KIT_FILE, root), "utf8"),
     font: (file) => readFileSync(new URL(`${DESIGN}/${file}`, root)),
     licence: (family) =>
       readFileSync(new URL(`${DESIGN}/fonts/${licenceFile(family)}`, root), "utf8"),

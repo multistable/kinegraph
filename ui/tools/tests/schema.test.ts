@@ -61,6 +61,7 @@ const REFUSED_FIELDS: Planted[] = [
     ...at("meta.a", { meta: { a: 1 } }),
   ],
   ["a field of `meta` named `__proto__`", ...at("meta.__proto__", { meta: own("__proto__", "") })],
+  ["a field of `meta` named in upper case", ...at("meta.Source", { meta: { Source: "A note." } })],
   ["a field that is no family", ...at("notes", { notes: "A note." })],
   ["a family named `__proto__`", ...at("__proto__", own("__proto__", family()))],
   ["a family named in upper case", ...at("Spacing", { Spacing: family() })],
@@ -150,6 +151,10 @@ const REFUSED_FIELDS: Planted[] = [
     ...at("shadow.tokens[0].name", { shadow: family(["r.s", "0 0 #000000"]) }),
   ],
   [
+    "a shadow named with a space",
+    ...at("shadow.tokens[0].name", { shadow: family(["r s", "0 0 #000000"]) }),
+  ],
+  [
     "a shadow's usage that is no text",
     ...at("shadow.tokens[0].usage", { shadow: { tokens: [{ ...SHADOW, usage: 1 }] } }),
   ],
@@ -159,6 +164,7 @@ const REFUSED_FIELDS: Planted[] = [
   ["a hex colour of seven digits", ...coloured("#0000000")],
   ["a hex colour of three digits", ...coloured("#000")],
   ["an alias of a name with a dot", ...coloured("{a.b}")],
+  ["an alias of a name that opens with `-`", ...coloured("{-c}")],
   ["an alias of a name of 65 characters", ...coloured(`{${LONG}}`)],
   [
     "a colour with no dark value",
@@ -171,6 +177,10 @@ const REFUSED_FIELDS: Planted[] = [
     ...at("color.tokens[0].usage", palette(["c", "#000000", "Rawx. A colour."])),
   ],
   ["a colour named with a dot", ...at("color.tokens[0].name", palette(["c.d", "#000000", "Raw."]))],
+  [
+    "a colour named with a space",
+    ...at("color.tokens[0].name", palette(["c d", "#000000", "Raw."])),
+  ],
   [
     "a colour with a field it does not take",
     ...at("color.tokens[0]", { color: { themes: THEMED, tokens: [{ ...COLOUR, alpha: 1 }] } }),
@@ -257,6 +267,10 @@ const REFUSED_FIELDS: Planted[] = [
     ...at('type.families["dis.play"]', typed({ families: { ...TYPE.families, "dis.play": "x" } })),
   ],
   [
+    "a face named with a space",
+    ...at('type.families["dis play"]', typed({ families: { ...TYPE.families, "dis play": "x" } })),
+  ],
+  [
     "a face named `__proto__`",
     ...at(
       "type.families.__proto__",
@@ -270,6 +284,7 @@ const REFUSED_FIELDS: Planted[] = [
   ],
   ["a group's name that is no text", ...group("name", 1)],
   ["a group's face named with a dot", ...group("family", "te.xt")],
+  ["a group's face named with a space", ...group("family", "te xt")],
   [
     "a style with no size",
     ...at("type.groups[0].styles[0].fontSize", styled({ fontSize: undefined })),
@@ -285,8 +300,10 @@ const REFUSED_FIELDS: Planted[] = [
   ["a weight of 1001", ...style("fontWeight", 1001)],
   ["a weight that is a text", ...style("fontWeight", "400")],
   ["a style named with a dot", ...style("name", "body.x")],
+  ["a style named with a space", ...style("name", "body x")],
   ["a style's face that is no text", ...style("family", 3)],
   ["a style's face named with a dot", ...style("family", "te.xt")],
+  ["a style's face named with a space", ...style("family", "te xt")],
   ["a letter spacing that is no text", ...style("letterSpacing", 0.1)],
   ["a letter spacing that ends a declaration", ...style("letterSpacing", "14px; color: red")],
   ["a letter spacing in rem", ...style("letterSpacing", "0.1rem")],

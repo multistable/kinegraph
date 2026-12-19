@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The small table of design tokens, which the artifact takes whole, and what changes it: the
 // tests of the table and of its schema plant their faults in it.
-import { read } from "../src/table.ts";
+import { read, type Table } from "../src/table.ts";
 
 /** The themes of the small table. */
 export const THEMED = [{ id: "light" }, { id: "dark" }];
@@ -51,6 +51,15 @@ export function small(changed: Record<string, unknown> = {}): string {
     duration: family(["motion-reduced", "0ms"]),
     ...changed,
   });
+}
+
+/** Returns the table of a source that is taken, and throws where it is refused, saying why. */
+export function tableOf(source: string): Table {
+  const taken = read(source);
+  if (taken.kind === "refused") {
+    throw new Error(`the table is refused: ${taken.faults.join("; ")}`);
+  }
+  return taken.table;
 }
 
 /** Returns the faults of a table that is refused, and none of one that is taken. */

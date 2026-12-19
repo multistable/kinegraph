@@ -13,14 +13,11 @@ import {
   ratio,
   TEXT_BAR,
 } from "../src/contrast.ts";
-import { read, resolve, type Table, type Theme, THEMES } from "../src/table.ts";
+import { resolve, type Theme, THEMES } from "../src/table.ts";
+import { tableOf } from "./small.ts";
 
 const FOUNDATIONS = new URL("../../design-system/foundations/", import.meta.url);
-const taken = read(readFileSync(new URL("tokens.json", FOUNDATIONS), "utf8"));
-const TABLE: Table =
-  taken.kind === "taken"
-    ? taken.table
-    : { colours: [], shadows: [], plain: [], fonts: [], faces: [], styles: [] };
+const TABLE = tableOf(readFileSync(new URL("tokens.json", FOUNDATIONS), "utf8"));
 const LISTED = pairs(readFileSync(new URL("contrast.json", FOUNDATIONS), "utf8"));
 
 /** Returns the pairs below their bar, each with its theme. */
