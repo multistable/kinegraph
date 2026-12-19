@@ -87,3 +87,5 @@ App's client id in the workflow, which this one cannot until the App exists.
 It proposes 0.1.0, and stays open until the owner says release. It changes
 `Cargo.toml`, a code owner's file, and a bot wrote it, which `cargo xtask land` does
 not take, so the owner approves and merges it at GitHub.
+
+Between that merge and the release that makes the tag, the version is stable and untagged: every later push to `main` asks to publish and waits for the reviewer of the environment `release`, and the runs queue behind it, so development builds are dropped. It ends with the release that makes the tag, or with a revert of the release pull request's merge, which makes the version a pre-release again. The pull request is not merged while `RELEASE` says `dry`: the release would publish nothing and make no tag, and the state would stay.

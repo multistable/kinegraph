@@ -34,6 +34,37 @@ fn each_publishing_job_runs_on_main_for_an_untagged_version() {
     }
 }
 
+/// What the publishing jobs' condition reads, `plan`'s outputs `untagged` and `stable`, is wired as held.
+///
+/// Scenario: the outputs of the job `plan` of `release.yml` and its step with the id `tagged` are read.
+///
+/// Expected behavior:
+/// - the job's outputs hold the two exact lines that pass the step's `untagged` and `stable` on;
+/// - the step's whole text, but for its comment lines, is the text held here: it asks the remote for the tag `v<version>` and writes both outputs.
+#[test]
+fn plan_says_whether_the_version_is_untagged_and_stable_as_held() {
+    let release = held("workflows/release.yml");
+    let (_, plan) = release.split_once("\n  plan:\n").unwrap();
+    let (outputs, _) = plan.split_once("\n    steps:\n").unwrap();
+    assert!(outputs.contains("\n      untagged: ${{ steps.tagged.outputs.untagged }}\n"));
+    assert!(outputs.contains("\n      stable: ${{ steps.tagged.outputs.stable }}"));
+    let tagged: Vec<_> = steps(&release, "plan")
+        .into_iter()
+        .map(held_text)
+        .filter(|text| text.starts_with("id: tagged\n"))
+        .collect();
+    assert_eq!(tagged, [TAGGED]);
+}
+
+const TAGGED: &str = r#"id: tagged
+        name: Say whether the version is untagged
+        run: |
+          version=$(python3 -I packaging/package.py version | jq -r .version)
+          found=0
+          git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null || found=$?
+          python3 -I packaging/package.py untagged "$found" >> "$GITHUB_OUTPUT"
+          python3 -I packaging/package.py stable >> "$GITHUB_OUTPUT""#;
+
 /// The address that a dry run of npm publishes to, on which nothing listens.
 const DRY_NPM: &str = " --dry-run --registry http://127.0.0.1:9/";
 
@@ -170,7 +201,7 @@ fn uncommented(text: &str) -> String {
 /// Scenario: `release-pr.yml` is read, and compared with `release-pr.txt`.
 ///
 /// Expected behavior:
-/// - its whole text, but for its comment lines and its actions' pins, is the text that `release-pr.txt` holds: its trigger, a push to `main`; its job's condition, the App's client id set; its own token's `contents: read`; the App's token narrowed to contents and pull requests; and release-please's inputs, its own release on GitHub off. A change to what the bot does is a change to that text.
+/// - its whole text, but for its comment lines and its actions' pins, is the text that `release-pr.txt` holds: its trigger, a push to `main`; its job's condition, the App's client id set; its own token's `contents: read`; the App's token narrowed to contents and pull requests; and release-please's inputs, its own release on GitHub off. It holds how the bot is run: its trigger, its condition, its tokens and its inputs; what the bot writes, from its config, is proved by the bot's own pull request, with `ci-ok` on it.
 #[test]
 fn the_release_pull_request_is_opened_as_held() {
     let workflow = held("workflows/release-pr.yml");

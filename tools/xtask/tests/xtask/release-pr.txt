@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # What `.github/workflows/release-pr.yml` does: its whole text but its comment lines,
-# with each action's pin cut to `@`. A change to what the bot does is a change to this
-# text; `publishing::the_release_pull_request_is_opened_as_held` holds the workflow to it.
+# with each action's pin cut to `@`: how the bot is run (its trigger, its condition, its
+# tokens, its inputs); `publishing::the_release_pull_request_is_opened_as_held` holds it.
 name: release-pr
 
 on:

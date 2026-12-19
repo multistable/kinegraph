@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 from producer.bills import bill_name
-from producer.release import Release
+from producer.release import Release, npm_tag
 
 
 def matrix(release: Release, *, musl: bool = False) -> str:
@@ -75,8 +75,8 @@ def untagged(status: int) -> str:
 
 def stable(version: str) -> str:
     """The output that says whether `version` is stable: a version with no pre-release
-    part, which a push to `main` publishes."""
-    return f"stable={'false' if '-' in version else 'true'}"
+    part, which a push to `main` publishes, and the one that npm takes under `latest`."""
+    return f"stable={'true' if npm_tag(version) == 'latest' else 'false'}"
 
 
 def dev_tag(commit: str) -> str:
