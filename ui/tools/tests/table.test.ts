@@ -111,8 +111,15 @@ const AT_LIMITS: [string, string][] = [
     }),
   ],
   [
-    "a plain value below 0, and a curve whose first two numbers are fractions below 0",
-    small({ easing: family(["below", "-1px"], ["curve", "cubic-bezier(-0.5, -1.5, 0.5, 1)"]) }),
+    "a plain value below 0, and curves whose first and third numbers are 0, 1 and between",
+    small({
+      easing: family(
+        ["below", "-1px"],
+        ["inner", "cubic-bezier(0.5, -1.5, .5, -0.5)"],
+        ["ends", "cubic-bezier(0, 1.5, 1, 2)"],
+        ["turned", "cubic-bezier(1.0, 0, 0, 1)"],
+      ),
+    }),
   ],
   [
     "plain values that only open with a CSS-wide keyword",
@@ -156,10 +163,12 @@ const AT_LIMITS: [string, string][] = [
  * as a key, as a group's face and as its style's own; the type styles `S9`, of `12.5px`, and `9s`;
  * the field of `meta` keyed `a_B-9`; a family and a design token named in 64 characters; the design
  * tokens `9a_B` and `Ab` in the family `a_b`; plain values of one character and of 200, a fraction
- * with no whole part, and a keyword of words of one letter; a plain value below 0, and a curve
- * whose first two numbers are fractions below 0; the plain values `initially` and `revert-layers`,
- * which only open with a CSS-wide keyword; a font stack of a quoted name of two words and the bare
- * words `Initially`, `inherit2`, `InitialA` and `unset-x`; fonts whose family and file are of one
+ * with no whole part, and a keyword of words of one letter; a plain value below 0, and the curves
+ * `cubic-bezier(0.5, -1.5, .5, -0.5)`, `cubic-bezier(0, 1.5, 1, 2)` and
+ * `cubic-bezier(1.0, 0, 0, 1)`, whose first and third numbers are 0, 1 and between, and whose
+ * others are below 0 and past 1; the plain values `initially` and `revert-layers`, which only open
+ * with a CSS-wide keyword; a font stack of a quoted name of two words and the bare words
+ * `Initially`, `inherit2`, `InitialA` and `unset-x`; fonts whose family and file are of one
  * character, whose family is of 64, and the fonts `9 Face_x-y0` in `fonts/9_F.x-y0.ttf` and `a` in
  * `fonts/a.ttf`, of the weights 1 to 1000; and type styles of the weights 1 and 1000, of a letter
  * spacing below 0 in px, and of a face of their own.

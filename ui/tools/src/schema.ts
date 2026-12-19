@@ -39,8 +39,10 @@ const BLUR = `(?:${UNSIGNED}px|0)`;
 const CSS_WIDE = "initial|inherit|unset|revert|revert-layer";
 /** A keyword, such as `linear`: lower-case words, joined by `-`, and none of the CSS-wide ones. */
 const KEYWORD = `(?!(?:${CSS_WIDE})(?![a-z-]))[a-z]+(?:-[a-z]+)*`;
-/** An easing curve: `cubic-bezier` of four numbers. */
-const CURVE = String.raw`cubic-bezier\(${NUMBER}(?:, ${NUMBER}){3}\)`;
+/** A number from 0 to 1, as a curve's first and third are: a browser refuses any other. */
+const ZERO_TO_ONE = String.raw`(?:0(?:\.[0-9]+)?|\.[0-9]+|1(?:\.0+)?)`;
+/** An easing curve: `cubic-bezier` of four numbers, the first and third from 0 to 1. */
+const CURVE = String.raw`cubic-bezier\(${ZERO_TO_ONE}, ${NUMBER}, ${ZERO_TO_ONE}, ${NUMBER}\)`;
 /** A font's family, which the stylesheet writes inside quotes. */
 const FAMILY_SOURCE = "[A-Za-z0-9][A-Za-z0-9 _-]{0,63}";
 /** A bare word of a font's name: in any case, none of the CSS-wide keywords, nor `default`. */
@@ -138,7 +140,8 @@ const USAGE = z.string({ error: "a text that says what the design token is for" 
 const PLAIN_TEXT = held(
   PLAIN,
   "one plain CSS value of up to 200 characters: a number, bare or in px or ms, a keyword in " +
-    "lower case that is none of the CSS-wide ones, or `cubic-bezier` of four numbers",
+    "lower case that is none of the CSS-wide ones, or `cubic-bezier` of four numbers, the first " +
+    "and third from 0 to 1",
 );
 const SHADOWED =
   "a shadow: two offsets in px, a blur of 0 or more and a spread where it has them, then a hex " +
