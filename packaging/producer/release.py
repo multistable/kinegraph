@@ -55,11 +55,20 @@ def python_spelling(version: str) -> str:
     return f"{major}.{minor}.{patch}" + (f"{PYTHON_PRE[pre]}{number}" if pre else "")
 
 
+def npm_tag(version: str) -> str:
+    """The dist-tag that npm takes `version` under: `latest` for `X.Y.Z`, and the
+    pre-release's word for a pre-release, since npm takes no pre-release without a tag and
+    `latest` is a release's alone."""
+    found = VERSION.fullmatch(version)
+    return (found.group(4) if found else None) or "latest"
+
+
 class Platform(TypedDict):
     """A platform of `release.toml`: its Rust target, GitHub's runner, and its wheel's tags."""
 
     target: str
     runner: str
+    npm: str
     wheel: list[str]
 
 
@@ -74,6 +83,8 @@ class Release:
         self.project: str = release["pypi-project"]
         self.client_project: str = release["pypi-client-project"]
         self.npm_client: str = release["npm-client"]
+        self.scope: str = release["npm-scope"]
+        self.chooser: str = release["npm-chooser"]
         self.pypi_action: dict[str, str] = release["pypi-action"]
         self.platforms: list[Platform] = release["platform"]
         self.python: str = release["python"]
@@ -102,6 +113,18 @@ class Release:
         """The name of a platform's wheel."""
         name = self.project.replace("-", "_")
         return f"{name}-{self.python_version}-py3-none-{'.'.join(platform['wheel'])}.whl"
+
+    def npm_name(self, word: str) -> str:
+        """The name on npm of the program's package `word`: a platform's, or the chooser's."""
+        return f"{self.scope}/{word}"
+
+    def npm_file(self, word: str) -> str:
+        """The file of `<scope>/<word>`, named as `npm pack` names it."""
+        return f"{self.scope.removeprefix('@')}-{word}-{self.version}.tgz"
+
+    def npm_tag(self) -> str:
+        """The dist-tag that npm takes this version under (`npm_tag`)."""
+        return npm_tag(self.version)
 
     def client_files(self) -> list[str]:
         """The names of the Python client's wheel and source distribution, and of the

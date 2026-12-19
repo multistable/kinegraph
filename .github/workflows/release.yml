@@ -239,16 +239,17 @@ jobs:
         with:
           name: notices
           path: notices
-      - name: Pack the archive and the wheel (by hatchling), each with the one binary
+      - name: Pack the archive, the wheel (by hatchling) and the npm package, each with the one binary
         run: |
           wheel-env/bin/python -I packaging/package.py platform --target "$TARGET" --binary "target/$TARGET/release/kinegraph" --notices notices/THIRD-PARTY-NOTICES --out out
-          shasum -a 256 "target/$TARGET/release/kinegraph" out/*.tar.gz out/*.whl
+          shasum -a 256 "target/$TARGET/release/kinegraph" out/*.tar.gz out/*.whl out/*.tgz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: platform-${{ matrix.target }}
           path: |
             out/*.tar.gz
             out/*.whl
+            out/*.tgz
           if-no-files-found: error
           retention-days: 30
 
@@ -361,9 +362,44 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # The npm package that chooses among the platforms' packages, `<scope>/<npm-chooser>`:
+  # the launcher, whose own cases run first, and the notices. It holds no program, and
+  # no bill of materials: it depends on nothing but the platforms' packages, each of
+  # which holds the program of an archive whose bill there is.
+  chooser:
+    name: npm package that chooses
+    needs: [plan, notices]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ needs.plan.outputs.node }}
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notices
+          path: notices
+      - name: Run the launcher's cases, and pack the package
+        run: |
+          node packaging/npm/check.js
+          python3 -I packaging/package.py chooser --notices notices/THIRD-PARTY-NOTICES --out out
+          sha256sum out/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chooser
+          path: out/*
+          if-no-files-found: error
+          retention-days: 30
+
   digests:
     name: digests
-    needs: [notices, build, image, clients]
+    needs: [notices, build, image, clients, chooser]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -374,7 +410,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: "{platform-*,boms,image,clients}"
+          pattern: "{platform-*,boms,image,clients,chooser}"
           path: artefacts
           merge-multiple: true
       - name: Check that the run made every artefact the release names, and nothing else
@@ -416,7 +452,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: "{platform-*,boms,image,clients}"
+          pattern: "{platform-*,boms,image,clients,chooser}"
           path: artefacts
           merge-multiple: true
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -427,7 +463,7 @@ jobs:
         run: python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
 
   prove:
-    name: run ${{ matrix.target }} from its archive and by uvx
+    name: run ${{ matrix.target }} from its archive, by uvx and from npm's packages
     needs: [plan, digests]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
@@ -439,6 +475,7 @@ jobs:
     env:
       TARGET: ${{ matrix.target }}
       WHEEL: ${{ matrix.wheel }}
+      NPM: ${{ matrix.npm }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -450,6 +487,10 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: platform-${{ matrix.target }}
+          path: artefacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: chooser
           path: artefacts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -468,7 +509,31 @@ jobs:
           uvx --offline --no-index --no-config --isolated --from "artefacts/$WHEEL" kinegraph describe > uvx.txt
           cmp archive.txt uvx.txt
           cat archive.txt
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ needs.plan.outputs.node }}
+          package-manager-cache: false
+      # The platform's package as `publish-npm` will publish it: its file named from `./`,
+      # since npm reads a bare `folder/file` as a repository on GitHub, under the tag
+      # read from the version. No provenance, which needs a publishing run's identity;
+      # the registry is an address nothing listens on, so nothing leaves.
+      - name: Publish the platform's npm package as a dry run, with no registry
+        run: npm publish --dry-run --registry http://127.0.0.1:9/ --tag "$(python3 -I packaging/package.py npm-tag)" "./artefacts/$NPM"
+      # Unpacked where npm installs them, as each holds no dependency to fetch; the
+      # launcher then finds the platform's package as an install leaves it.
+      - name: Run the program from npm's packages, by the package that chooses, and compare what it says
+        run: |
+          for package in chooser "$TARGET"; do
+            place="reader/node_modules/$(python3 -I packaging/package.py npm-name "$package")"
+            mkdir -p "$place"
+            tar --extract --gzip --strip-components 1 --file "artefacts/$(python3 -I packaging/package.py npm-file "$package")" --directory "$place"
+          done
+          node "reader/node_modules/$(python3 -I packaging/package.py npm-name chooser)/bin/kinegraph.js" describe > npm.txt
+          cmp archive.txt npm.txt
 
+  # npm's packages are not run here: each platform's package holds its archive's
+  # program byte for byte, which this job runs on musl, and the launcher chooses by
+  # Node's platform and processor alone, which `prove` runs on each platform.
   prove-musl:
     name: run ${{ matrix.target }} from its archive and its wheel on Alpine
     needs: [plan, digests]
@@ -528,7 +593,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: "{platform-*,clients}"
+          pattern: "{platform-*,clients,chooser}"
           path: artefacts
           merge-multiple: true
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -591,6 +656,14 @@ jobs:
           tar --extract --gzip --strip-components 1 --file "artefacts/$(python3 -I packaging/package.py client-file typescript)" --directory reader/node_modules/kinegraph
           printf 'import type { Description } from "kinegraph/describe";\nexport const said: Description = %s;\n' "$(cat said.json)" > reader/said.ts
           typescript/kinegraph/node_modules/.bin/tsc --noEmit --strict --module preserve --moduleResolution bundler --types '' reader/said.ts
+      # As in `prove` for each platform's package: each file named from `./`, under the
+      # tag read from the version, to an address nothing listens on.
+      - name: Publish the package that chooses and the TypeScript client as a dry run, with no registry
+        run: |
+          tag=$(python3 -I packaging/package.py npm-tag)
+          for file in "$(python3 -I packaging/package.py npm-file chooser)" "$(python3 -I packaging/package.py client-file typescript)"; do
+            npm publish --dry-run --registry http://127.0.0.1:9/ --tag "$tag" "./artefacts/$file"
+          done
 
   # The development build of a push to `main`: every file of the run, each checked
   # against its SHA256SUMS and attested with this workflow's identity; the image
@@ -615,7 +688,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: "{platform-*,boms,image,clients}"
+          pattern: "{platform-*,boms,image,clients,chooser}"
           path: artefacts
           merge-multiple: true
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
