@@ -56,6 +56,10 @@ const REFUSED_FIELDS: Planted[] = [
   ["a version that is no number", ...at("version", { version: "1" })],
   ["`meta` as a list", ...at("meta", { meta: [] })],
   ["a field of `meta` that is no text", ...at("meta.source", { meta: { source: 1 } })],
+  [
+    "a field of `meta` named in one character, that is no text",
+    ...at("meta.a", { meta: { a: 1 } }),
+  ],
   ["a field of `meta` named `__proto__`", ...at("meta.__proto__", { meta: own("__proto__", "") })],
   ["a field that is no family", ...at("notes", { notes: "A note." })],
   ["a family named `__proto__`", ...at("__proto__", own("__proto__", family()))],

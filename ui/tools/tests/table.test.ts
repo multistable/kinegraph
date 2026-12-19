@@ -43,28 +43,73 @@ test("the committed table is taken whole", () => {
   expect(colours(COMMITTED)).toHaveLength(77);
 });
 
+/** The style of the small table, as its one group holds it. */
+const STYLE = TYPE.groups[0]?.styles[0];
+
+/** A name of 64 characters, the most that a name takes. */
+const LONGEST = "n".repeat(64);
+
 /**
- * A table at the artifact's limits, and at the edges of the words that the schema refuses, is
- * taken whole.
+ * Each table at a limit that the artifact or the schema sets, with the values at that limit: the
+ * most and the fewest of each count, length and repeat, and the words that only open with one the
+ * schema refuses.
+ */
+const AT_LIMITS: [string, string][] = [
+  ["12 families besides the artifact's own", small(families(11))],
+  ["a family of 60 design tokens", small({ size: family(...many(60)) })],
+  [
+    "a family and a design token, each named in 64 characters",
+    small({ [LONGEST]: family([LONGEST, "1px"]) }),
+  ],
+  [
+    "plain values of one character and of 200, a bare fraction, and words of one letter",
+    small({
+      size: family(["one", "0"], ["most", "1".repeat(200)], ["bare", ".5px"], ["x", "x-y"]),
+    }),
+  ],
+  [
+    "plain values that only open with a CSS-wide keyword",
+    small({ easing: family(["e1", "initially"], ["e2", "revert-layers"]) }),
+  ],
+  [
+    "a font stack of a quoted name of two words, and bare words that only open with one",
+    small(typed({ families: { ...TYPE.families, display: "'Face Two', Initially, inherit2" } })),
+  ],
+  [
+    "a font's family and file of one character, a family of 64, and the weights 1 to 1000",
+    small(
+      typed({
+        fonts: [
+          { family: "F", file: "fonts/F.ttf", weight: "1 1000", style: "italic" },
+          { ...TYPE.fonts[0], family: `F${"a".repeat(63)}` },
+        ],
+      }),
+    ),
+  ],
+  [
+    "type styles of the weights 1 and 1000",
+    small(styled({ fontWeight: 1 }, { ...STYLE, name: "heavy", fontWeight: 1000 })),
+  ],
+];
+
+/**
+ * A table at a limit that the artifact or the schema sets is taken whole.
  *
- * Scenario: the small table is read with 12 families besides the artifact's own; with a family of
- * 60 design tokens; with the plain values `initially` and `revert-layers`, which only open with a
- * CSS-wide keyword; and with a font stack of a quoted name of two words and the bare words
- * `Initially` and `inherit2`, which only open with one.
+ * Scenario: the small table is read with the values at each limit, one table at a time: 12
+ * families besides the artifact's own; a family of 60 design tokens; a family and a design token
+ * named in 64 characters; plain values of one character and of 200, a fraction with no whole part,
+ * and a keyword of words of one letter; the plain values `initially` and `revert-layers`, which
+ * only open with a CSS-wide keyword; a font stack of a quoted name of two words and the bare words
+ * `Initially` and `inherit2`; fonts whose family and file are of one character and whose family is
+ * of 64, of the weights 1 to 1000; and type styles of the weights 1 and 1000.
  *
  * Expected behavior:
  * - each is taken.
  */
 test("a table at the artifact's limits is taken", () => {
-  const stack = "'Face Two', Initially, inherit2";
-  const atLimits = [
-    small(families(11)),
-    small({ size: family(...many(60)) }),
-    small({ easing: family(["e1", "initially"], ["e2", "revert-layers"]) }),
-    small(typed({ families: { ...TYPE.families, display: stack } })),
-  ];
+  const taken = AT_LIMITS.map(([limit, source]) => [limit, read(source).kind]);
 
-  expect(atLimits.map((source) => read(source).kind)).toEqual(["taken", "taken", "taken", "taken"]);
+  expect(taken).toEqual(AT_LIMITS.map(([limit]) => [limit, "taken"]));
 });
 
 /**
@@ -85,9 +130,6 @@ test("an alias comes to its value in each theme", () => {
   ]);
   expect(resolve(found, "paper", "light")).toBeUndefined();
 });
-
-/** The style of the small table, as its one group holds it. */
-const STYLE = TYPE.groups[0]?.styles[0];
 
 /**
  * Each table whose fields the schema takes, and which disagree with each other: a name given
