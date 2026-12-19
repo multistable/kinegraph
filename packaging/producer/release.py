@@ -72,8 +72,12 @@ class Release:
         workspace = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
         crate = tomllib.loads((PROGRAM_CRATE / "Cargo.toml").read_text(encoding="utf-8"))
         self.project: str = release["pypi-project"]
+        self.client_project: str = release["pypi-client-project"]
+        self.npm_client: str = release["npm-client"]
+        self.pypi_action: dict[str, str] = release["pypi-action"]
         self.platforms: list[Platform] = release["platform"]
         self.python: str = release["python"]
+        self.client_python: str = release["client-python"]
         # The image's base and the BuildKit that builds it, each by its
         # digest.
         self.image: dict[str, str] = release["image"]
@@ -98,6 +102,16 @@ class Release:
         """The name of a platform's wheel."""
         name = self.project.replace("-", "_")
         return f"{name}-{self.python_version}-py3-none-{'.'.join(platform['wheel'])}.whl"
+
+    def client_files(self) -> list[str]:
+        """The names of the Python client's wheel and source distribution, and of the
+        TypeScript client's package."""
+        name = self.client_project.replace("-", "_")
+        return [
+            f"{name}-{self.python_version}-py3-none-any.whl",
+            f"{name}-{self.python_version}.tar.gz",
+            f"{self.npm_client}-{self.version}.tgz",
+        ]
 
     def image_archive(self) -> str:
         """The image's OCI layout, as one tar."""

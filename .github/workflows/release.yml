@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # The release: builds the program once for each platform of packaging/release.toml,
 # packs its archive and its wheel with the notices of what it is built from, lists
-# every artefact with its digest in SHA256SUMS, names what a release attests, and
+# every artefact, the two clients among them, with its digest in SHA256SUMS, names what a release attests, and
 # proves each archive and wheel on its own platform. It publishes nothing to a
 # registry until the release jobs that publish arrive. A push to `main` also
 # publishes its development build (the job `dev`).
@@ -33,7 +33,9 @@ on:
   push:
     branches: [main]
     # What the release is built from: the program's crates and their lock, the page
-    # it serves, the packaging, the pins, the licence files and this workflow.
+    # it serves, the two clients, the packaging, the pins, the licence files and this
+    # workflow. `python/uv.lock` names the client's dependencies, which its proof
+    # installs by their hashes.
     paths:
       - .cargo/**
       - .github/workflows/release.yml
@@ -43,9 +45,12 @@ on:
       - NOTICE
       - crates/**
       - packaging/**
+      - python/kinegraph/**
+      - python/uv.lock
       - rust-toolchain.toml
       - tools/xtask/tools.toml
       - tsconfig.base.json
+      - typescript/kinegraph/**
       - ui/**
   # How the release is made: a pull request that changes it proves the whole as a
   # dry run before it lands. A pull request that changes only what the release is
@@ -302,9 +307,63 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # The two clients, each built once: the Python client's source distribution by
+  # hatchling, and its wheel from that source distribution; and the TypeScript
+  # client's package, of the JavaScript and the declarations that the compiler of
+  # its own lock emits from its source. Neither holds a bill of materials: the one
+  # holds no dependency, and the other's one dependency is a range, not a file.
+  clients:
+    name: clients
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ needs.plan.outputs.node }}
+          package-manager-cache: false
+      - name: Install pnpm at its pin, by its digest
+        env:
+          URL: ${{ needs.plan.outputs.pnpm-url }}
+          SHA256: ${{ needs.plan.outputs.pnpm-sha256 }}
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/pnpm.tar.gz" "$URL"
+          echo "$SHA256  $RUNNER_TEMP/pnpm.tar.gz" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/pnpm"
+          tar --extract --gzip --file "$RUNNER_TEMP/pnpm.tar.gz" --directory "$RUNNER_TEMP/pnpm"
+          echo "$RUNNER_TEMP/pnpm" >> "$GITHUB_PATH"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ needs.plan.outputs.uv }}
+          enable-cache: false
+      - name: Install hatchling and what it needs, each by its hash in the lock
+        run: |
+          uv venv --no-config --python "$(python3 -I packaging/package.py runtime python)" wheel-env
+          uv pip install --no-config --python wheel-env --require-hashes --only-binary :all: -r packaging/wheel/build.txt
+      - name: Write the Python client's source distribution, and its wheel from it
+        run: wheel-env/bin/python -I packaging/package.py client --out out
+      - name: Emit the TypeScript client's JavaScript and declarations, and pack its package
+        run: |
+          pnpm --dir typescript/kinegraph install --frozen-lockfile
+          typescript/kinegraph/node_modules/.bin/tsc --version
+          typescript/kinegraph/node_modules/.bin/tsc typescript/kinegraph/src/describe.ts --declaration --isolatedDeclarations --strict --target es2024 --module esnext --outDir emitted
+          python3 -I packaging/package.py typescript-client --emitted emitted --out out
+          sha256sum out/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: clients
+          path: out/*
+          if-no-files-found: error
+          retention-days: 30
+
   digests:
     name: digests
-    needs: [notices, build, image]
+    needs: [notices, build, image, clients]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -315,7 +374,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: "{platform-*,boms,image}"
+          pattern: "{platform-*,boms,image,clients}"
           path: artefacts
           merge-multiple: true
       - name: Check that the run made every artefact the release names, and nothing else
@@ -357,7 +416,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: "{platform-*,boms,image}"
+          pattern: "{platform-*,boms,image,clients}"
           path: artefacts
           merge-multiple: true
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -452,6 +511,87 @@ jobs:
             cat /tmp/archive.txt
           '
 
+  # Each client reads what the program says of itself, and what would go to PyPI
+  # passes its checks: PyPI's own dry run is no upload, so its proof is the exact
+  # list of files the upload names, checked by twine, and the action's image held to
+  # its digest.
+  prove-clients:
+    name: run the clients on what the program says, and check what PyPI would take
+    needs: [plan, digests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{platform-*,clients}"
+          path: artefacts
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: digests
+          path: sums
+      - name: Check each file against this run's SHA256SUMS, and say what the program says of itself
+        run: |
+          python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
+          mkdir unpacked
+          tar --extract --gzip --file artefacts/kinegraph-*-x86_64-unknown-linux-musl.tar.gz --directory unpacked
+          unpacked/*/kinegraph describe > said.json
+          cat said.json
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ needs.plan.outputs.uv }}
+          enable-cache: false
+      - name: Install the Python client with its dependencies by the hashes of `python/uv.lock`, and read what the program says with it
+        run: |
+          uv export --directory python --package kinegraph --no-dev --frozen --format requirements-txt --no-emit-workspace --output-file "$RUNNER_TEMP/dependencies.txt"
+          uv venv --no-config --python "$(python3 -I packaging/package.py runtime client-python)" client-env
+          uv pip install --no-config --python client-env --require-hashes --only-binary :all: -r "$RUNNER_TEMP/dependencies.txt"
+          uv pip install --no-config --python client-env --no-deps --offline "artefacts/$(python3 -I packaging/package.py client-file wheel)"
+          client-env/bin/python -I -c 'import sys; from kinegraph.describe import Description; print(Description.model_validate_json(open(sys.argv[1]).read()))' said.json
+      - name: Check, with twine at its hashes, every file that PyPI would take, by the list its upload names
+        run: |
+          uv venv --no-config --python "$(python3 -I packaging/package.py runtime client-python)" twine-env
+          uv pip install --no-config --python twine-env --require-hashes --only-binary :all: -r packaging/pypi/twine.txt
+          mapfile -t files < <(python3 -I packaging/package.py pypi-files)
+          twine-env/bin/twine check --strict "${files[@]/#/artefacts/}"
+      - name: Check that the image of the action that uploads to PyPI is still the one held, by its digest
+        run: |
+          image=$(python3 -I packaging/package.py pypi-action image)
+          held=$(python3 -I packaging/package.py pypi-action digest)
+          found="sha256:$(skopeo inspect --retry-times 3 --raw "docker://$image" | sha256sum | cut -d' ' -f1)"
+          if [ "$found" != "$held" ]; then
+            echo "::error::The image \`$image\` is \`$found\`, and \`packaging/release.toml\` holds \`$held\`: read the action's release before taking the new digest."
+            exit 1
+          fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ needs.plan.outputs.node }}
+          package-manager-cache: false
+      - name: Install pnpm at its pin, by its digest
+        env:
+          URL: ${{ needs.plan.outputs.pnpm-url }}
+          SHA256: ${{ needs.plan.outputs.pnpm-sha256 }}
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/pnpm.tar.gz" "$URL"
+          echo "$SHA256  $RUNNER_TEMP/pnpm.tar.gz" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/pnpm"
+          tar --extract --gzip --file "$RUNNER_TEMP/pnpm.tar.gz" --directory "$RUNNER_TEMP/pnpm"
+          echo "$RUNNER_TEMP/pnpm" >> "$GITHUB_PATH"
+      - name: Install the TypeScript client with no registry, and type what the program says with it
+        run: |
+          pnpm --dir typescript/kinegraph install --frozen-lockfile
+          mkdir reader
+          # Unpacked where a reader's install puts it: the package holds no dependency.
+          mkdir -p reader/node_modules/kinegraph
+          tar --extract --gzip --strip-components 1 --file "artefacts/$(python3 -I packaging/package.py client-file typescript)" --directory reader/node_modules/kinegraph
+          printf 'import type { Description } from "kinegraph/describe";\nexport const said: Description = %s;\n' "$(cat said.json)" > reader/said.ts
+          typescript/kinegraph/node_modules/.bin/tsc --noEmit --strict --module preserve --moduleResolution bundler --types '' reader/said.ts
+
   # The development build of a push to `main`: every file of the run, each checked
   # against its SHA256SUMS and attested with this workflow's identity; the image
   # pushed to `ghcr.io/<repository>:dev-<commit>`, and the files to the pre-release
@@ -461,7 +601,7 @@ jobs:
   dev:
     name: development build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'multistable/kinegraph'
-    needs: [attest, prove, prove-musl]
+    needs: [attest, prove, prove-musl, prove-clients]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -475,7 +615,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: "{platform-*,boms,image}"
+          pattern: "{platform-*,boms,image,clients}"
           path: artefacts
           merge-multiple: true
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

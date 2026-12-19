@@ -20,6 +20,7 @@ from pathlib import Path
 from producer.archives import Entry, archive, tar_gz, write_zip
 from producer.bills_cases import bills_cases
 from producer.binaries import meets_tags, stand_in_binary
+from producer.clients_cases import clients_cases
 from producer.image_cases import image_cases
 from producer.release import (
     NOTICES,
@@ -75,6 +76,7 @@ def self_check(release: Release) -> None:
     results += sums_cases(release)
     results += bills_cases(release)
     results.extend(image_cases(release))
+    results += clients_cases(release)
     results.extend(loading())
     for what, passed in results:
         print(("pass: " if passed else "FAIL: ") + what)
@@ -322,8 +324,8 @@ def sums_cases(release: Release) -> Cases:
         )
     results.append(
         (
-            "a run makes an archive, a wheel and a bill for each platform, and the image",
-            len(files(release)) == 3 * len(release.platforms) + 2,
+            "a run makes each platform's archive, wheel and bill, the image and the clients",
+            len(files(release)) == 3 * len(release.platforms) + 5,
         )
     )
     commit = "0123456789abcdef0123456789abcdef01234567"

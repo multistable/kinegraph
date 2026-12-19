@@ -103,15 +103,38 @@ from producer.archives import archive
 from producer.bills import boms, notices_cover
 from producer.binaries import meets_tags
 from producer.cases import self_check
+from producer.clients import python_client, typescript_client
 from producer.image import context as image_context
 from producer.image import pack as image_pack
 from producer.image import pushed as image_pushed
 from producer.release import Release
 from producer.wheels import check_wheels, wheel
 
+# The clients' files, in the order of `Release.client_files`.
+CLIENT_FILES = ("wheel", "sdist", "typescript")
+CLIENT_COMMANDS = ("client", "typescript-client", "pypi-action", "client-file", "pypi-files")
+
+
+def clients(release: Release, args: argparse.Namespace) -> None:
+    """What the commands of the two clients and of PyPI's files write or print."""
+    if args.command == "client":
+        for written in python_client(release, args.out):
+            print(written)
+    elif args.command == "typescript-client":
+        print(typescript_client(release, args.emitted, args.out))
+    elif args.command == "pypi-action":
+        print(release.pypi_action[args.name])
+    elif args.command == "client-file":
+        print(release.client_files()[CLIENT_FILES.index(args.name)])
+    else:
+        print("\n".join(sums.pypi_files(release)))
+
 
 def release_lists(release: Release, args: argparse.Namespace) -> None:
-    """What `matrix`, `files` and `sums` print, or the refusal of `sums`."""
+    """What `matrix`, `files` and `sums` print, or the refusal of `sums`; and the clients'."""
+    if args.command in CLIENT_COMMANDS:
+        clients(release, args)
+        return
     if args.command == "matrix":
         print(sums.matrix(release, musl=args.musl))
     elif args.command == "files":
@@ -135,7 +158,7 @@ def named(release: Release, command: str, name: str) -> str:
         return release.image_archive() if name == "archive" else release.image_index()
     if command == "pin":
         return release.cargo_about if name == "cargo-about" else release.cargo_cyclonedx
-    return release.python
+    return release.client_python if name == "client-python" else release.python
 
 
 def bills(release: Release, args: argparse.Namespace) -> None:
@@ -170,7 +193,7 @@ def commands_of() -> argparse.ArgumentParser:
     commands.add_parser("image-pushed").add_argument("--index", required=True, type=Path)
     commands.add_parser("image-pin").add_argument("name", choices=["base", "buildkit", "buildx"])
     commands.add_parser("image-name").add_argument("name", choices=["archive", "index"])
-    commands.add_parser("runtime").add_argument("name", choices=["python"])
+    commands.add_parser("runtime").add_argument("name", choices=["python", "client-python"])
     commands.add_parser("pin").add_argument("name", choices=["cargo-about", "cargo-cyclonedx"])
     commands.add_parser("boms").add_argument("--out", required=True, type=Path)
     cover = commands.add_parser("notices-cover")
@@ -178,6 +201,13 @@ def commands_of() -> argparse.ArgumentParser:
     cover.add_argument("--boms", required=True, type=Path)
     commands.add_parser("matrix").add_argument("--musl", action="store_true")
     commands.add_parser("files")
+    commands.add_parser("client").add_argument("--out", required=True, type=Path)
+    typed = commands.add_parser("typescript-client")
+    typed.add_argument("--emitted", required=True, type=Path)
+    typed.add_argument("--out", required=True, type=Path)
+    commands.add_parser("pypi-action").add_argument("name", choices=["image", "digest"])
+    commands.add_parser("client-file").add_argument("name", choices=list(CLIENT_FILES))
+    commands.add_parser("pypi-files")
     commands.add_parser("dev-tag").add_argument("commit")
     summed = commands.add_parser("sums")
     summed.add_argument("--check", required=True, type=Path)
@@ -205,7 +235,7 @@ def main() -> None:
         print(f"the registry holds {digest}, the image that was packed")
     elif args.command in ("boms", "notices-cover"):
         bills(release, args)
-    elif args.command in ("matrix", "files", "sums", "dev-tag"):
+    elif args.command in ("matrix", "files", "sums", "dev-tag", *CLIENT_COMMANDS):
         release_lists(release, args)
     elif args.command in ("image-pin", "image-name", "pin", "runtime"):
         print(named(release, args.command, getattr(args, "name", "")))
