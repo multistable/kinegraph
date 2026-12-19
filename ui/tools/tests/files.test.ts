@@ -1,13 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
-// The design system as the repository holds it: its generated files current, and the canvas's
-// stylesheet the one signed off.
+// The design system as the repository holds it: its generated files current, the canvas's
+// stylesheet the one signed off, and its leaves, links and IDs whole.
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { expect, test } from "vitest";
 
-import { DESIGN, generate, GENERATED, textOf } from "../src/files.ts";
+import { DESIGN, generate, GENERATED, leaves, look, textOf } from "../src/files.ts";
+import { idFaults, leafFaults, linkFaults } from "../src/leaves.ts";
 
 const ROOT = new URL("../../../", import.meta.url);
-const outcome = generate(ROOT);
+const outcome = await generate(ROOT);
 const written = outcome.kind === "written" ? outcome.files : [];
+
+/** Returns the path, from the repository's root, of every file under a folder of it. */
+function under(folder: string): string[] {
+  return readdirSync(new URL(folder, ROOT), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(fileURLToPath(ROOT), join(entry.parentPath, entry.name)));
+}
 
 /**
  * The committed generated files are what their sources write now.
@@ -15,7 +27,8 @@ const written = outcome.kind === "written" ? outcome.files : [];
  * Scenario: every generated file is written again from the committed sources.
  *
  * Expected behavior:
- * - the sources are taken, and the canvas's design tokens and stylesheet are written;
+ * - the sources are taken, and the canvas's design tokens and stylesheet and the three pages are
+ *   written;
  * - each is the committed file, byte for byte.
  */
 test("the committed generated files are what their sources write", () => {
@@ -39,4 +52,66 @@ test("the generated sheet is the signed-off one, byte for byte", () => {
   const signedOff = textOf(ROOT, `${DESIGN}/canvases/system/ds/kinegraph/kinegraph.css`);
 
   expect(sheet === signedOff).toBe(true);
+});
+
+/**
+ * Every leaf is whole: within its cap, covering what exists, its IDs its own, each design rule
+ * held by a test that exists or by a reader.
+ *
+ * Scenario: the committed leaves are read and checked.
+ *
+ * Expected behavior:
+ * - there are ten leaves and 40 design rules;
+ * - there is no fault.
+ */
+test("every leaf is whole", () => {
+  const read = leaves(ROOT);
+
+  expect([read.length, read.flatMap(({ rules }) => rules).length]).toEqual([10, 40]);
+  expect(leafFaults(read, look(ROOT))).toEqual([]);
+});
+
+/**
+ * Every link of the design system's pages, and of the UI's hub, leads to a file.
+ *
+ * Scenario: every Markdown file under `ui/design-system/`, and `ui/AGENTS.md`, is read for links.
+ *
+ * Expected behavior:
+ * - the README, the index and the sign-off record are among them;
+ * - no link leads to a file that does not exist.
+ */
+test("every link leads to a file", () => {
+  const pages = [...under(`${DESIGN}/`).filter((path) => path.endsWith(".md")), "ui/AGENTS.md"];
+
+  const faults = pages.flatMap((path) =>
+    linkFaults(path, readFileSync(new URL(path, ROOT), "utf8"), look(ROOT)),
+  );
+
+  expect(pages).toEqual(
+    expect.arrayContaining([
+      `${DESIGN}/README.md`,
+      GENERATED.rulesPage,
+      `${DESIGN}/canvases/system/sign-off.md`,
+    ]),
+  );
+  expect(faults).toEqual([]);
+});
+
+/**
+ * Every design rule's ID that a file of the design system names is held by a leaf.
+ *
+ * Scenario: every text file under `ui/design-system/`, the boards among them, is read for IDs.
+ *
+ * Expected behavior:
+ * - no file names an ID that no leaf holds.
+ */
+test("every ID that the design system names is a design rule's", () => {
+  const known = new Set(leaves(ROOT).flatMap(({ rules }) => rules.map(({ id }) => id)));
+  const files = under(`${DESIGN}/`).filter((path) => /\.(?:md|html|css|json)$/u.test(path));
+
+  const faults = files.flatMap((path) =>
+    idFaults(path, readFileSync(new URL(path, ROOT), "utf8"), known),
+  );
+
+  expect(faults).toEqual([]);
 });

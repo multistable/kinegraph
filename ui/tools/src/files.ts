@@ -2,12 +2,19 @@
 // The design system's generated files, written from its sources as the repository holds them.
 //
 // Every path here is named from the repository's root. The sources are `foundations/tokens.json`,
-// `components/kit.css`, and the fonts with their licences; the generated files are the canvas's
-// design tokens and stylesheet. A source that does not exist is a reason that nothing is written:
-// the table and the kit are looked for before the table is read, and the fonts and their licences
-// once it is taken.
-import { existsSync, readFileSync } from "node:fs";
+// `foundations/contrast.json`, `components/kit.css`, the fonts with their licences, and the leaves;
+// the generated files are the canvas's design tokens and stylesheet, and three pages. A page is
+// laid out by Prettier, as the check `layout` lays out every other. A source that does not exist
+// is a reason that nothing is written: the table, the contrast pairs and the kit are looked for
+// before the table is read, and the fonts and their licences once it is taken.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
+import { format, resolveConfig } from "prettier";
+
+import { pairs } from "./contrast.ts";
+import { leaf, LEAF_FOLDERS, type Leaf, type Look } from "./leaves.ts";
+import { partsPage, rulesPage, tokensPage } from "./pages.ts";
 import { kinegraphCss, licenceFile, tokensCss, tokensJson } from "./sheet.ts";
 import { read } from "./table.ts";
 
@@ -22,6 +29,9 @@ export const GENERATED = {
   tokensJson: `${DESIGN}/canvas/kit/tokens.json`,
   tokensCss: `${DESIGN}/canvas/kit/tokens.css`,
   sheet: `${DESIGN}/canvas/kit/kinegraph.css`,
+  tokensPage: `${DESIGN}/foundations/tokens.md`,
+  partsPage: `${DESIGN}/components/parts.md`,
+  rulesPage: `${DESIGN}/design-rules.md`,
 } as const;
 
 /** A generated file: where it is, and what it holds. */
@@ -41,13 +51,45 @@ export function textOf(root: URL, path: string): string | undefined {
   return existsSync(at) ? readFileSync(at, "utf8") : undefined;
 }
 
-/** The table of design tokens, and the kit's parts. */
+/** Returns what the checks look at, in the repository whose root is given. */
+export function look(root: URL): Look {
+  return {
+    exists: (path) => existsSync(new URL(path, root)),
+    read: (path) => textOf(root, path),
+  };
+}
+
+/** Returns the leaves, folder by folder and by name, leaving out the generated pages. */
+export function leaves(root: URL): Leaf[] {
+  const generated = new Set<string>(Object.values(GENERATED));
+  return LEAF_FOLDERS.flatMap((folder) =>
+    readdirSync(new URL(`${DESIGN}/${folder}/`, root))
+      .filter((name) => name.endsWith(".md"))
+      .toSorted()
+      .map((name) => `${DESIGN}/${folder}/${name}`)
+      .filter((path) => !generated.has(path))
+      .map((path) => leaf(path, readFileSync(new URL(path, root), "utf8"))),
+  );
+}
+
+/** Returns a page under the comment that names its sources, as Prettier lays it out. */
+async function laidOut(root: URL, path: string, sources: string, page: string): Promise<string> {
+  const head = `<!-- Written from ${sources} by \`${COMMAND}\`, never by hand. -->`;
+  const filepath = fileURLToPath(new URL(path, root));
+  const options = await resolveConfig(filepath);
+  return format(`${head}\n\n${page}`, { ...options, filepath });
+}
+
+/** The table of design tokens, the pairs whose contrast is held, and the kit's parts. */
 const TABLE_FILE = `${DESIGN}/foundations/tokens.json`;
+const CONTRAST_FILE = `${DESIGN}/foundations/contrast.json`;
 const KIT_FILE = `${DESIGN}/components/kit.css`;
 
 /** Returns the generated files, written from the sources under the given root. */
-export function generate(root: URL): Outcome {
-  const absent = [TABLE_FILE, KIT_FILE].filter((path) => !existsSync(new URL(path, root)));
+export async function generate(root: URL): Promise<Outcome> {
+  const absent = [TABLE_FILE, CONTRAST_FILE, KIT_FILE].filter(
+    (path) => !existsSync(new URL(path, root)),
+  );
   if (absent.length > 0) {
     return { kind: "refused", faults: absent.map((path) => `${path} does not exist`) };
   }
@@ -62,19 +104,32 @@ export function generate(root: URL): Outcome {
   if (missing.length > 0) {
     return { kind: "refused", faults: missing.map((path) => `${DESIGN}/${path} does not exist`) };
   }
+  const kit = readFileSync(new URL(KIT_FILE, root), "utf8");
+  const listed = pairs(readFileSync(new URL(CONTRAST_FILE, root), "utf8"));
   const sheet = kinegraphCss({
     table,
-    kit: readFileSync(new URL(KIT_FILE, root), "utf8"),
+    kit,
     font: (file) => readFileSync(new URL(`${DESIGN}/${file}`, root)),
     licence: (family) =>
       readFileSync(new URL(`${DESIGN}/fonts/${licenceFile(family)}`, root), "utf8"),
   });
+  const pages = [
+    [GENERATED.tokensPage, "`tokens.json` and `contrast.json`", tokensPage(table, listed)],
+    [GENERATED.partsPage, "`kit.css` and `tokens.json`", partsPage(table, kit)],
+    [GENERATED.rulesPage, "the leaves", rulesPage(leaves(root))],
+  ] as const;
   return {
     kind: "written",
     files: [
       { path: GENERATED.tokensJson, text: tokensJson(source) },
       { path: GENERATED.tokensCss, text: tokensCss(table) },
       { path: GENERATED.sheet, text: sheet },
+      ...(await Promise.all(
+        pages.map(async ([path, sources, page]) => ({
+          path,
+          text: await laidOut(root, path, sources, page),
+        })),
+      )),
     ],
   };
 }

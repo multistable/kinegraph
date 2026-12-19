@@ -4,34 +4,36 @@ What kinegraph's web page is drawn to: one table of design tokens, the leaves th
 
 ## You are changing X: read Y
 
-| You are changing                                                       | Read                                                                                      |
-| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| a colour, or a pair that must stay legible                             | [`foundations/colour.md`](foundations/colour.md)                                          |
-| a face, a size of type, or how an id, a value or an instant is written | [`foundations/type.md`](foundations/type.md)                                              |
-| a space, a radius, a line, a shadow, a density or a target             | [`foundations/shape.md`](foundations/shape.md)                                            |
-| a duration, or what moves                                              | [`foundations/motion.md`](foundations/motion.md)                                          |
-| a part of the kit                                                      | [`components/kit.md`](components/kit.md)                                                  |
-| how a graph is drawn                                                   | [`patterns/graph.md`](patterns/graph.md)                                                  |
-| how a run's or a firing's state is drawn                               | [`patterns/state.md`](patterns/state.md)                                                  |
-| a place that is empty, being read, or out of reach                     | [`patterns/conditions.md`](patterns/conditions.md)                                        |
-| the focus ring, or an act by keyboard                                  | [`patterns/keys.md`](patterns/keys.md)                                                    |
-| a word that a screen says                                              | [`words/words.md`](words/words.md)                                                        |
-| a canvas, or a board of one                                            | its sign-off record, such as [`canvases/system/sign-off.md`](canvases/system/sign-off.md) |
+| You are changing                                                       | Read                                                                                                    |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| a colour, or a pair that must stay legible                             | [`foundations/colour.md`](foundations/colour.md), then [`foundations/tokens.md`](foundations/tokens.md) |
+| a face, a size of type, or how an id, a value or an instant is written | [`foundations/type.md`](foundations/type.md)                                                            |
+| a space, a radius, a line, a shadow, a density or a target             | [`foundations/shape.md`](foundations/shape.md)                                                          |
+| a duration, or what moves                                              | [`foundations/motion.md`](foundations/motion.md)                                                        |
+| a part of the kit                                                      | [`components/kit.md`](components/kit.md), then [`components/parts.md`](components/parts.md)             |
+| how a graph is drawn                                                   | [`patterns/graph.md`](patterns/graph.md)                                                                |
+| how a run's or a firing's state is drawn                               | [`patterns/state.md`](patterns/state.md)                                                                |
+| a place that is empty, being read, or out of reach                     | [`patterns/conditions.md`](patterns/conditions.md)                                                      |
+| the focus ring, or an act by keyboard                                  | [`patterns/keys.md`](patterns/keys.md)                                                                  |
+| a word that a screen says                                              | [`words/words.md`](words/words.md)                                                                      |
+| a canvas, or a board of one                                            | its sign-off record, such as [`canvases/system/sign-off.md`](canvases/system/sign-off.md)               |
+| a design rule, or what holds one                                       | [`design-rules.md`](design-rules.md), then its leaf                                                     |
 
 ## Folders
 
-- `foundations/`: `tokens.json`, the one source of the design tokens, in the Design System artifact's own shape; `contrast.json`, the pairs whose contrast is held; and the leaves of colour, type, shape and motion.
+- `foundations/`: `tokens.json`, the one source of the design tokens, in the Design System artifact's own shape; `contrast.json`, the pairs whose contrast is held; the leaves of colour, type, shape and motion; and `tokens.md`, written from the first two.
 - `fonts/`: the three open faces, each file as published, with its licence.
-- `components/`: `kit.css`, the kit's parts, and their leaf.
+- `components/`: `kit.css`, the kit's parts; their leaf; and `parts.md`, written from `kit.css`.
 - `patterns/`: the leaves of the graph, the states, the conditions and the keys.
 - `words/`: the leaf of what a screen says.
 - `canvas/kit/`: the canvas's design tokens and stylesheet, which `pnpm --dir ui run gen` writes. `kinegraph.css` is written from four sources, `tokens.json`, `components/kit.css`, the faces in `fonts/` and their licences; it is the one stylesheet that a board links, and stands alone: the design tokens for each theme, the fonts inline with their licences, the type styles and the kit. `tokens.css` and `tokens.json` are the design tokens alone.
 - `canvases/<name>/`: a canvas as it was signed off, whose boards link `ds/kinegraph/kinegraph.css` alone, and its sign-off record.
+- `design-rules.md`: every design rule by its ID, written from the leaves.
 
 ## How a change is made
 
 1. Change a source: `tokens.json`, `contrast.json`, `kit.css` or a leaf.
 2. Run `pnpm --dir ui run gen`, and commit what it writes.
-3. Run `cargo xtask verify --member ui`. Its check `design-system` names a generated file that is stale, and each reason that the table is refused, and the tests of `ui/tools/` hold the contrast, reduced motion, the fonts and the signed-off stylesheet.
+3. Run `cargo xtask verify --member ui`. Its check `design-system` names a generated file that is stale, and each reason that the table is refused, and the tests of `ui/tools/` hold the contrast, the leaves, the links and the IDs.
 
-A leaf opens with `covers:`, the paths of the code that it covers, or `covers: []`. Each design rule is `### DS-<AREA>-NNN <title>`, the design rule, a `**Why:**` line and a `**Held by:**` line, which names a test as `the test "<title>" in` and its file, or says "a reader".
+A leaf opens with `covers:`, the paths of the code that it covers, or `covers: []`. Each design rule is `### DS-<AREA>-NNN <title>`, the design rule, a `**Why:**` line and a `**Held by:**` line, which names a test as `the test "<title>" in` and its file, or says "a reader". A leaf holds 80 lines.

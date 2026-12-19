@@ -44,6 +44,7 @@ export interface Style {
   readonly lineHeight: number;
   readonly fontWeight: number;
   readonly letterSpacing: string | undefined;
+  readonly usage: string;
 }
 
 /** What the table holds, in its own order. */
@@ -212,7 +213,15 @@ function typeStyles(taken: Taken, faults: string[]): Style[] {
   const faces = new Set(Object.keys(taken.type.families));
   const styles: Style[] = [];
   for (const group of taken.type.groups) {
-    for (const { name, family, fontSize, lineHeight, fontWeight, letterSpacing } of group.styles) {
+    for (const {
+      name,
+      family,
+      fontSize,
+      lineHeight,
+      fontWeight,
+      letterSpacing,
+      usage,
+    } of group.styles) {
       const face = family ?? group.family;
       if (!faces.has(face)) {
         faults.push(`type: the style \`${name}\` is in the face \`${face}\`, which is none`);
@@ -220,7 +229,7 @@ function typeStyles(taken: Taken, faults: string[]): Style[] {
       if (styles.some((other) => other.name === name)) {
         faults.push(`type: the style \`${name}\` is named twice`);
       }
-      styles.push({ name, face, fontSize, lineHeight, fontWeight, letterSpacing });
+      styles.push({ name, face, fontSize, lineHeight, fontWeight, letterSpacing, usage });
     }
   }
   return styles;
