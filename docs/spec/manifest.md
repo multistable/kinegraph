@@ -17,7 +17,8 @@ A kind has one *manifest* for each of its versions. A manifest is a JSON object 
 | `ports` | the kind's ports, by name (§3) | an effect and a process, required |
 | `node_ports` | the ports that each node of the kind states for itself (§3) | a process alone |
 | `messages` | the messages that a process takes, by name (§3) | a process alone |
-| `state` | the schema of what a process keeps between its turns (§3) | a process, required |
+| `state` | the schema of what a process keeps between its turns (§3) | a process that takes turns, required |
+| `runner` | the runner whose program the work of a mounted process is: `temporal` (below) | a mounted process alone |
 | `retry`, `timeout_seconds` | what a node of the kind takes where it leaves them out (document §2) | |
 | `connection` | whether a node of the kind names a connection: `required` or `optional`. Left out, it names none ([providers](providers.md) §3) | |
 | `examples` | what the kind gives for what it is given (§4) | required of a manifest that is made from a kind's code, which its library asks for |
@@ -52,6 +53,8 @@ A kind has one *manifest* for each of its versions. A manifest is a JSON object 
 ```
 
 **A kind has one of two shapes.** An *effect* does its work in attempts and settles once. A *process* stays open: it waits for what happens to it and takes each thing in one turn (foundations §2.1). A turn is done in attempts as an effect's work is, so `retry` and `timeout_seconds` are of an effect's work and of each turn of a process. The machine knows a node by its shape and never by its kind's name, so a new kind asks nothing of the engine.
+
+**A process's work is done in turns, or it is *mounted*.** A manifest that names a `runner` says that the kind's work is a program of that runner's own, such as one that was written for it before the kind was. The runner starts one for each firing, and it runs for as long as the firing is open. It takes no turn. It emits as it goes, each emission with an id that it gives, and it is handed each message of its own when the message is admitted ([machine](machine.md) §5.4, §5.8). It keeps what it must remember itself, so its manifest holds no `state`. Its work is one job that is tried once, so neither its manifest nor a node of it states `retry`. A job has a deadline, and work that may take days must not take the 60 seconds that a node has where nothing is said (document §2), so the manifest states `timeout_seconds`. One runner mounts work, `temporal`. Under another, an attempt at the work fails at once ([worker](worker.md) §4). A rehearsal answers for a mounted process as for any process, from its examples or from what its scenario says (§4).
 
 **A kind that is not kinegraph's own has a namespace** (document §2). kinegraph's own kinds have manifests too, which the check carries with it. Some of them have shapes of their own, such as a choice and a map.
 
@@ -170,7 +173,7 @@ So a manifest has one home, the repository, and a change to it is seen where a c
 
 A version is a promise, and the types page says when its types keep it: what the kind takes may only grow, what it gives still fits what it promised, and a process still reads what it saved (types §2.7). A version also keeps these, which are not types:
 
-- its shape;
+- its shape, and whether it is mounted;
 - whether it takes a connection: a kind that takes one goes on taking it, and one that does not require one does not come to ([providers](providers.md) §3);
 - its ports: none is added and none is taken away, and each keeps whether it closes and its cap;
 - its messages: none is taken away. A new one is growth in what the kind takes;
@@ -192,7 +195,7 @@ The check refuses a manifest in which:
 5. `x-stated-by` names a field that is not declared where it is looked for, in `config`, or among an item's fields inside `node_ports`; or the field is not an object there, or takes an expression;
 6. an effect holds `node_ports`; or `stated_by` names a field that `config` does not declare, that is not there a list of objects whose schema requires `name`, a text, and declares `cap`, an integer, or that takes an expression;
 7. an effect states a port other than `main`, or gives it `closes` or `cap`; a process states no port that closes, or gives a `cap` to one that does; or a port is named `error` or `failed`;
-8. an effect holds `messages` or `state`, or a process holds no `state`;
+8. an effect holds `messages`, `state` or `runner`; a process that names no runner holds no `state`; a process names a runner other than `temporal`; or a process that names one holds `state` or `retry`, or states no `timeout_seconds`;
 9. an example names a port that neither the kind nor the example's own `with` states, or does not pass the schema that it is held to.
 
 It refuses a lock file that holds two manifests of one kind and version. A document that names a kind which the lock file does not hold is refused as the document page says (document §2).
@@ -205,6 +208,7 @@ These add to the words of the three pages that this one builds on.
 |---|---|
 | **shape** | how a kind's work is done, which is all that the machine knows of a kind |
 | **effect** | a kind whose work is done in attempts and settles once |
+| **mounted**, of a process | its work is one program of a runner's own, started for each firing, which takes no turn |
 | **example** | a configuration, a port and what the port gave, held in a manifest |
 | **lock file** | the file in which a project keeps the manifests of its kinds |
 | **revision** | a workflow's document together with the manifests that it names, as one deployment made them live |
@@ -238,3 +242,7 @@ Never said, with what is said instead:
 **Why the digest is of the manifest as worked out.** Two libraries may write one kind's schemas in two ways. Rewriting each schema into one form before the digest is taken would make the digest depend on the rewriting. The promise of a version is judged by fit, which compares types, so nothing needs two manifests of one kind to be the same bytes.
 
 **Why a version keeps its ports.** A document is written against the ports that it saw. A port that appears later is one on which a process may close with no edge to follow it, and the document's author never chose that.
+
+**Why a process may be mounted.** Work that already runs as a program of a runner's own, with its own state and its own waits, would have to be written again to take turns. Mounted, it joins a graph as it is. Its manifest states its ports and its messages as any process's does, so the check, a rehearsal and a run's record read it as they read any process. What it gives up is every other runner.
+
+**Why mounted work is tried once.** A turn that fails has given nothing, so it can be given the same state and the same event again. Mounted work emits as it goes, and what it emitted has already fired what follows it. A second attempt would begin again under a graph that has moved on. What keeps such a program going through a fault is its own runner.

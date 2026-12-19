@@ -51,7 +51,7 @@ A record holds every firing of the run, each by its node and its tag:
 | `asked` | for an approval: its title and its context as they were resolved (kinds §6) |
 | `error` | where the firing failed: the error's `type`, `message` and `details` |
 | `attempts` | the attempts at its work (§2.3) |
-| `turns` | for a process: how many turns it has taken |
+| `turns` | for a process that takes turns: how many it has taken |
 | `called_run` | for a call: the id of the run that it started |
 | `started_at`, `ended_at` | the instants at which the firing started and settled |
 | `changed` | the record's number at the write that last changed the firing |
@@ -60,7 +60,7 @@ A firing that was skipped, or that failed because of what came before it, is the
 
 ### 2.3 Of an attempt
 
-A firing's `attempts` are those at its job, and for a process those at its newest turn alone. So a process that takes turns for months keeps no more of them than an effect does.
+A firing's `attempts` are those at its job, and for a process that takes turns those at its newest turn alone. So a process that takes turns for months keeps no more of them than an effect does.
 
 | Field | What it is |
 |---|---|
@@ -120,6 +120,7 @@ A record holds each receipt too:
 | `called_run` | the called run's id |
 | `approval` | the instant at which its window ends. Its firing says what is asked (§2.2) |
 | `held_step` | the instant at which its window ends. The firing's last attempt says why it is held |
+| `process` | nothing more. It is a process that takes turns and has none at work: it waits for its next event |
 
 A run that is live and whose `open` is empty is between two steps.
 

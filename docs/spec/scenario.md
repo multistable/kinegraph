@@ -116,7 +116,7 @@ An arrival is due at the run's start and its `after_seconds`. Everything else is
 | The command | What the rehearsal owes for it | Due |
 |---|---|---|
 | `run`, for an attempt at an effect's work | `attempt_settled`, with that attempt's answer | at the instant from which the attempt may start |
-| `run`, for a process's first turn | an `emitted` for each entry of the stand-in, which the machine takes as an emission that the process's work made outside a turn (machine §5.4). The turn itself is handed to no one: its job stays open until the firing closes, when the machine asks `cancel` for it, and the process takes no turn | at the instant of the command and the entry's `after_seconds` |
+| `run`, for a process's first turn, or for the work of a mounted process | an `emitted` for each entry of the stand-in, which the machine takes as an emission that the process's work made outside a turn (machine §5.4). The job itself is handed to no one: it stays open until the firing closes, when the machine asks `cancel` for it, and a process that takes turns takes none | at the instant of the command and the entry's `after_seconds` |
 | `start_run` | no run is started. For each entry of the stand-in: on the port of an emit, an `emitted`; on `completed` or on `failed`, a `called_run_ended` | at the instant of the command and the entry's `after_seconds` |
 | `set_timer` | `timer_fired`, unless `cancel_timer` names the timer first | at the timer's instant |
 | any other | nothing | |

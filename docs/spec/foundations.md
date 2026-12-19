@@ -101,7 +101,7 @@ The machine takes one occurrence at a time, in the order in which the runner rec
 | A run's ending | A message, and the occurrence that leaves the run quiet | The message first: it is judged as any other, and the run goes on if it is admitted. The other first: the run has ended, and the message is refused |
 | A called run's ending | A message to a called run, and that run's end | The message first: it is sent. The end first: it is not, and its receipt says so |
 | A wait for a person | A person's answer, to an approval or to a held step, and the timer that ends its window | The answer first: it counts, and the timer changes nothing. The timer first: the window has ended, and the answer changes nothing |
-| A process's closing | A message of a process's own, and the turn whose emission closes the process | The message first: it is admitted, and no turn takes it. The closing first: the message gets the verdict that the run has no such receive |
+| A process's closing | A message of a process's own, and the emission that closes the process | The message first: it is admitted, and no turn takes it. The closing first: the message gets the verdict that the run has no such receive |
 
 Two occurrences that contend for nothing are *independent*.
 
@@ -219,7 +219,7 @@ The kinds of node that the rules name:
 | **map** | a node that emits one token for each item of a list |
 | **collect** | the node that ends a map's region: it fires once, gathers what each item's work gave, and counts the items that failed against what it tolerates |
 | **receive** | a mailbox for messages, which a workflow offers by name |
-| **process** | a node whose work waits for events, such as a message of its own or a timer, and takes each in one turn |
+| **process** | a node that stays open while its work waits for events, such as a message of its own or a timer. Its work takes each in one turn, or is mounted ([manifest](manifest.md) §1) |
 | **call** | a node that runs another workflow, and emits what that run emits and how it ended |
 | **approval** | a node that waits for a person's answer |
 

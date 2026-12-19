@@ -40,9 +40,9 @@ There are ten kinds:
 
 **A start is judged before the run exists.** The same pure code that the machine is made of judges it: the event against the trigger's schema, the trigger's `key` where it has one, the trigger's mapping, and the input against the workflow's input schema (types §2.5). A start that does not pass is refused, and no run exists. One that passes becomes the run's first occurrence, unless its key names a run already. The [starts](starts.md) page says in which order a start is judged, and what a key does.
 
-**A result** of an attempt at an effect's work is the payload for `main`. A result of a turn is three things: the state that the process keeps, the emissions that the turn made, in order, and the timers that it set and cancelled. **A failure** is an error, with whether another attempt may be made and how long to wait first, where the worker says so.
+**A result** of an attempt at an effect's work is the payload for `main`. A result of a turn is three things: the state that the process keeps, the emissions that the turn made, in order, and the timers that it set and cancelled. An attempt at the work of a mounted process (manifest §1) gives no result: it settles with nothing, or with a failure. **A failure** is an error, with whether another attempt may be made and how long to wait first, where the worker says so.
 
-**An `emitted`** comes from a called run, for each of its emits that the call has a port for, and from a process whose work runs outside the engine's own turns.
+**An `emitted`** comes from a called run, for each of its emits that the call has a port for, and from a process whose work runs outside the engine's own turns. The work of a mounted process emits in no other way.
 
 ## 3. Commands
 
@@ -55,13 +55,13 @@ A command asks the runner for one thing, and carries a key (§4), so that carryi
 | `set_timer`, `cancel_timer` | a timer, and its end | the instant |
 | `start_run` | a run of another workflow | the workflow's name, the arguments, and the caller: this run, the call's node and tag, and the depth |
 | `stop_run` | that a called run be asked to stop | |
-| `send` | a message to a called run | the receive's name and the payload |
+| `send` | a message to a called run, or to the work of a mounted process | the receive's name, or the message's name, and the payload |
 | `emit_to_caller` | that an emit's payload be handed to the run's caller | the emit's name and the payload |
 | `stop_emitting` | that the emitter of a port at its cap be told so | the port |
 | `ask`, `withdraw` | an approval's request, and its end | the title, the context, and the instant at which the window ends |
 | `finish` | the end of the run | the final status, and the output or the error |
 
-What an attempt at an effect's work is given is the node's configuration with its reads resolved. A read of a secret is not resolved: its position is left empty, and the command names the secret and the position ([worker](worker.md) §2). What a turn is given is that configuration too, the same at every turn, with the state that the process keeps and one event: its start, a message of its own, or one of its timers.
+What an attempt at an effect's work is given is the node's configuration with its reads resolved. A read of a secret is not resolved: its position is left empty, and the command names the secret and the position ([worker](worker.md) §2). What a turn is given is that configuration too, the same at every turn, with the state that the process keeps and one event: its start, a message of its own, or one of its timers. The work of a mounted process is given what an effect's is.
 
 **The record is no command.** A runner writes a run's record from the state after each step. What a record holds, [its own page](record.md) says.
 
@@ -73,11 +73,12 @@ No key is made at random. Each is made of parts, in this order, and is written a
 |---|---|
 | a firing | the node's id and the tag |
 | a tag | nothing, for the root tag; or the node, the port and the id of the token that made it, which the paragraph below the table gives |
-| a job | the run's id, the firing, and for a process the turn's number, from 1 |
+| a job | the run's id, the firing, and for a process that takes turns the turn's number, from 1 |
 | an attempt, which is the key of `run` | the job's key and the attempt's number, from 1, which never repeats for a job |
 | a timer | the run's id, the firing, the timer's name, and its number among the timers of that name that the firing has set, from 1 |
 | a called run | the run's id and the call's firing |
 | a message that a message edge sends | the run's id, the message edge's id and the tag |
+| a message that the work of a mounted process is sent | the job's key and the message's id |
 | an emission that an emit hands over | the run's id and the emit's firing |
 | a stop of an emitter | the called run's key, or the job's, and the port |
 
@@ -101,7 +102,8 @@ A node fires under a tag once its join is satisfied there and its own guard hold
 |---|---|
 | a trigger, a transform, a choice, a map, a collect | does the work itself, and settles the firing |
 | an effect | asks `run` for attempt 1 |
-| a process | asks `run` for turn 1, with its start as the event |
+| a process that takes turns | asks `run` for turn 1, with its start as the event |
+| a mounted process | asks `run` for its work, which is tried once (§5.3) |
 | a wait | asks `set_timer` |
 | a call | asks `start_run` |
 | an approval | asks `ask`, and `set_timer` for its window |
@@ -117,6 +119,8 @@ On a failed attempt the node's `retry` decides (document §2). Another attempt i
 
 Where no other attempt is made, the firing fails, or, where the node says `exhausted: hold`, it becomes a held step: the step asks `set_timer` for the hold's window (`hold_seconds`), and the run waits for a person. `hold_answered` asks `cancel_timer` for that window. An answer and the window's end are two occurrences with two ids: whichever is recorded first ends the hold, and the other finds a firing that is held no longer and changes nothing (§5.9). With "run it again" the step asks `run` for the next attempt, under the same job's key, and the count of attempts starts again. With "fail it", and when the window ends, the firing fails with its last error.
 
+**The work of a mounted process is tried once.** A failed attempt at it fails the firing with its error, whatever the failure says of another attempt, and the firing is never held. One that settles with nothing while the firing is open fails it too, with an error of the type `closing.missing` ([worker](worker.md) §4): the program ended, and had closed nothing. One that settles after its firing closed changes nothing (§5.9).
+
 ### 5.4 A turn that settles
 
 An attempt at a turn that fails gives nothing: no state, no emission and no timer. Another attempt at it is given the same state and the same event.
@@ -125,7 +129,7 @@ On a result, the machine keeps the state that the turn gave, and then takes the 
 
 A process takes one turn at a time. A message of its own or a timer that arrives while a turn is at work waits in the state, in the order of arrival, and the next turn starts when the one before it has settled. What still waits when the process closes is taken by no turn.
 
-**An `emitted` for a process** is an emission that its work made outside a turn (§2). It is judged by law 5 like any emission, and one that is taken is a token on its port, with the tag that the foundations give it (§2.1). One on a port that closes ends the firing as a turn's closing emission does: the firing's timers are cancelled, and where a turn is at work the step asks `cancel` for its job. That turn's settlement then finds a firing that is closed, and changes nothing (§5.9).
+**An `emitted` for a process** is an emission that its work made outside a turn (§2), as the work of a mounted process makes every one of its own. It is judged by law 5 like any emission, and one that is taken is a token on its port, with the tag that the foundations give it (§2.1). One that is refused because its port is at its cap asks `stop_emitting`, as a call's does (§5.7), so that the work is told that the port takes no more. One on a port that closes ends the firing as a turn's closing emission does: the firing's timers are cancelled, and where a job of the process is at work, a turn or the work of a mounted process, the step asks `cancel` for it. That job's settlement then finds a firing that is closed, and changes nothing (§5.9).
 
 ### 5.5 A timer that fires
 
@@ -151,7 +155,7 @@ An `emitted` for a call's port is judged by law 5 like any emission. One that is
 
 ### 5.8 Messages
 
-A message for one of the run's receives gets its verdict as the foundations say (§2.5). A message for a process gets one of four of the same verdicts: the run has ended or was asked to stop; the run has no such receive, which is the verdict where no open firing of that process takes a message of that name; its payload does not pass the schema that the process's kind declares; it is a duplicate. Any other is admitted, and is an event for the process's next turn.
+A message for one of the run's receives gets its verdict as the foundations say (§2.5). A message for a process gets one of four of the same verdicts: the run has ended or was asked to stop; the run has no such receive, which is the verdict where no open firing of that process takes a message of that name; its payload does not pass the schema that the process's kind declares; it is a duplicate. Any other is admitted. It is an event for the process's next turn, or, where the process is mounted, the step asks `send` for it, and the message is its work's to take.
 
 A message edge sends at most once for each tag, in the step in which its port becomes active under that tag (foundations §2.5). The step asks `send` where the edge's guard holds, its payload can be worked out, and the called run is live. In every case it writes the edge's receipt.
 
@@ -173,7 +177,7 @@ Once a run has ended, an occurrence changes nothing. A message alone still gets 
 
 The foundations fix the order of what a step sends and fires (§2.4). The whole order of one step's commands is:
 
-1. what answers the occurrence for its own firing, in this order: the `cancel` of a turn that was at work when an `emitted` closed its process; the `cancel_timer` of a window or a hold that was answered, and of the timers of a process that closed; the `withdraw` of an approval whose window ended; the timers that a turn cancelled and then those that it set, each in the turn's order, where the turn did not close its firing; a held step's `set_timer`; the next attempt's `run`, or the process's next turn; a `stop_emitting`;
+1. what answers the occurrence for its own firing, in this order: the `cancel` of a job that was at work when an `emitted` closed its process; the `cancel_timer` of a window or a hold that was answered, and of the timers of a process that closed; the `withdraw` of an approval whose window ended; the timers that a turn cancelled and then those that it set, each in the turn's order, where the turn did not close its firing; a held step's `set_timer`; the next attempt's `run`, or the process's next turn; the `send` of a message to the work of a mounted process; a `stop_emitting`;
 2. what the step ends in other firings, where a collect fires early or the run is asked to stop: in the order of the document's nodes, and for one node in the order of its tags (foundations §2.4), each firing's `cancel`, then its `cancel_timer`, its `stop_run` and its `withdraw`;
 3. the messages that the step sends, in the order of the document's message edges;
 4. the firings that it starts under the root tag, in the order of the document's nodes, each with the commands of §5.2;
@@ -192,7 +196,7 @@ A run's state is one value. It holds:
 - every id that was taken, so that a duplicate is known;
 - what is open: each job, timer, called run, approval and held step, by its key;
 - for each open firing whose work a worker does, its configuration as it was resolved when the firing started;
-- for each process, the state that it keeps, and the events that wait for its next turn;
+- for each process that takes turns, the state that it keeps, and the events that wait for its next turn;
 - for each receive, how many messages it has admitted, and each message's verdict;
 - each receipt of a message edge;
 - the request to stop, where there is one, and the run's status.
@@ -214,7 +218,7 @@ Never said, with what is said instead:
 
 | Not said | Said |
 |---|---|
-| signal, activity, child workflow | an occurrence, a job, a called run: the words of one runner are that runner's |
+| signal, activity, child workflow | an occurrence, a job, a called run or the work of a mounted process: the words of one runner are that runner's |
 | queue, of work | what is ready, which the machine works out from the state |
 | idempotency key | key |
 
@@ -233,3 +237,5 @@ Never said, with what is said instead:
 **Why the record is no command.** A record is what a reader is shown of a state. A runner that wrote it only when told would have a second thing to keep in step with the state, and one that writes it from the state has none.
 
 **Why a process takes one turn at a time.** A turn reads the state that the turn before it left. Two turns at once would each read the same state and one would overwrite the other, and the process's author would have to think about an order that the machine can simply give.
+
+**Why the work of a mounted process is a job.** It is work that a runner asks someone to do, under a key, and that ends once, which is what a job is. So the machine starts it with `run`, ends it with `cancel` and learns of its end by `attempt_settled`, and has no command and no occurrence that is for it alone. What differs is said in three places: it is tried once, all that it gives it emits outside a turn, and a message for it is sent on at once where a process that takes turns would keep it for its next one.

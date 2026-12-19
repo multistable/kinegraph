@@ -69,13 +69,15 @@ Each answer to a `settle` says what became of it. `accepted` means that the atte
 
 **A cancelled attempt is told at its next beat.** The machine's `cancel` ends the attempt, and reaches the worker as `stop`. A worker that is told `stop` ends the work as soon as it can and settles nothing. What it had already done stays done: the key is what keeps a later attempt from doing it twice.
 
-**Six errors are not the kind's own.** The engine makes four of them and the worker's library two. Each has a type, which a node may name among its `non_retryable_error_types` (document §2), and each says whether another attempt may be made (machine §5.3):
+**Eight errors are not the kind's own.** The engine makes six of them and the worker's library two. Each has a type, which a node may name among its `non_retryable_error_types` (document §2), and each says whether another attempt may be made (machine §5.3):
 
 | `type` | Made where | Another attempt |
 |---|---|---|
 | `attempt.lost` | the engine had no beat for 90 seconds | allowed |
 | `attempt.timed_out` | the attempt had not ended by its deadline | allowed |
 | `attempt.no_worker` | no worker took the attempt in time | allowed |
+| `attempt.no_runner` | the kind is mounted under a runner that is not the server's (manifest §1) | not allowed |
+| `closing.missing` | the work of a mounted process ended while its firing was open (machine §5.3) | not allowed |
 | `result.violated` | a result did not pass a schema (§3) | allowed |
 | `config.violated` | the library found that the configuration, with its secrets in, does not pass the kind's schema | not allowed |
 | `secret.not_found` | the library found no secret of a name that the configuration reads | not allowed |
@@ -85,6 +87,8 @@ Each answer to a `settle` says what became of it. `accepted` means that the atte
 The local runner serves the three calls over HTTP, as requests of a worker to the engine. `take` is a request that the engine holds open for as long as the worker said it would wait, at most 60 seconds, and answers as soon as it has a job. A worker presents a credential with every call, and what that credential may take is access's to say. The [API](api.md) page says how each call is written (§7.1).
 
 The Temporal runner hands jobs to workers through Temporal's own queues, and a worker for it is built with Temporal's library. It gives each `run` one attempt of Temporal's: Temporal's own way of trying work again never stands in for the machine's (§4). What a worker is handed and what it gives back are the same, field for field, so a kind's code is the same on both.
+
+The work of a mounted process is handed out by none of the three calls (manifest §1). The runner that its manifest names starts it, as a program of that runner's own, records each emission that it makes, and settles its one attempt when it ends. Under any other runner the attempt is settled at once as failed, with `attempt.no_runner`.
 
 A rehearsal hands out no job: it answers for a kind from the kind's examples, or from what its scenario says (manifest §4).
 
