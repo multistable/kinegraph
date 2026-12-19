@@ -10,7 +10,7 @@ A server reads its settings once, as it starts. Each *setting* has a name, and i
 2. its mode's own, where production's differs;
 3. the file that the option `--config` names, written in TOML;
 4. its variable;
-5. its option on the line.
+5. its option, in the invocation ([command line](cli.md) §5).
 
 **The file is read strictly.** A key that no setting names is refused, and so is a value that its setting does not take.
 
@@ -18,7 +18,7 @@ A server reads its settings once, as it starts. Each *setting* has a name, and i
 
 **No setting holds a secret.** A password, a client's secret and a key are each named by the file that holds it. The server reads that file each time it needs what the file holds, so a secret that is changed there needs no new start. A listed credential is listed by its SHA-256 (principals §2.3). So a server's settings can be shown whole.
 
-`kinegraph config check` reads and checks the settings as a start does, and starts no server. `kinegraph config show` gives each setting's value and the layer that it came from.
+`kinegraph config check` reads and checks the settings as a start does, and starts no server. `kinegraph config show` gives each setting's value and the layer that it came from. Each answers with one line, as every leaf does ([command line](cli.md) §1).
 
 ## 2. The settings
 
@@ -80,7 +80,7 @@ A server does not start where its settings do not pass. The strict reading refus
 5. a key of `runner.temporal.queues` that is no namespace, and a queue's name that holds `{` or `}` other than in `{space}`;
 6. a `client_secret_file` or `scopes` on an identity provider that is not the one for people;
 7. a key of `record.keep_days_by_space` that is no space's name (principals §1);
-8. a file that a setting names and that the server cannot read.
+8. a file that a setting names and that the server cannot read, but for the file of a `sqlite` store where it is missing, which whatever makes the store makes (`store.data`).
 
 A setting is *given* where a file, a variable or an option says it. A default refuses nothing by being there.
 
@@ -155,7 +155,7 @@ Never said, with what is said instead:
 
 | Not said | Said |
 |---|---|
-| configuration, of a server | its settings. A *configuration* is what a node gives its kind (document), and `config` is the name of an option and of two commands |
+| configuration, of a server | its settings. A *configuration* is what a node gives its kind (document), and `config` is the name of an option and of two leaves |
 | flag | option |
 | environment variable | variable |
 
@@ -163,7 +163,7 @@ Never said, with what is said instead:
 
 **Why a file that is read strictly.** A key that is misspelt and passed over leaves a server on a default that nobody chose, and nothing says so until the default does harm. A refusal at the start costs one look at one line.
 
-**Why no setting holds a secret.** A value in a variable or on the line is read by whatever lists a machine's programs, and a value in the settings file is read by everyone who may see how a server is set. A file of its own can be handed to the server alone, and changed with no new start. And settings with no secret in them can be shown, compared and kept in a repository.
+**Why no setting holds a secret.** A value in a variable or among an invocation's words is read by whatever lists a machine's programs, and a value in the settings file is read by everyone who may see how a server is set. A file of its own can be handed to the server alone, and changed with no new start. And settings with no secret in them can be shown, compared and kept in a repository.
 
 **Why a list is written in the file alone.** A list in a variable needs a second notation, with its own rules for what may be written in it, for something that is written once.
 
