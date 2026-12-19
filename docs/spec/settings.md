@@ -80,7 +80,7 @@ A server does not start where its settings do not pass. The strict reading refus
 5. a key of `runner.temporal.queues` that is no namespace, and a queue's name that holds `{` or `}` other than in `{space}`;
 6. a `client_secret_file` or `scopes` on an identity provider that is not the one for people;
 7. a key of `record.keep_days_by_space` that is no space's name (principals §1);
-8. a file that a setting names and that the server cannot read.
+8. a file that a setting names and that the server cannot read, but for the file of a `sqlite` store where it is missing, which whatever makes the store makes (`store.data`).
 
 A setting is *given* where a file, a variable or an option says it. A default refuses nothing by being there.
 
