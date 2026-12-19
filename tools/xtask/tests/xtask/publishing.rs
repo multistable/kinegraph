@@ -63,7 +63,8 @@ const UNCONDITIONED_USES: [&str; 4] = [
     "uses: astral-sh/setup-uv@",
 ];
 
-/// The commands that a publishing job may run with no condition, each as its whole `run:`.
+/// The commands that a publishing job may run with no condition, each as its whole `run:`, after
+/// nothing but the step's name and, for the gate, its token.
 const UNCONDITIONED_RUNS: [&str; 3] = [
     "run: python3 -I packaging/gate.py",
     "run: python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*",
@@ -111,8 +112,15 @@ fn while_the_release_is_dry_no_step_can_publish() {
             .iter()
             .map(|s| code(s).join("\n"))
             .collect();
-        let condition =
-            |step: &str, on: &str| step.contains(&format!("\n        if: env.RELEASE == '{on}'"));
+        // A step's condition is its one `if:` line, whole, never a line that begins so.
+        let condition = |step: &str, on: &str| {
+            let ifs: Vec<&str> = step
+                .lines()
+                .map(str::trim)
+                .filter(|l| l.starts_with("if:"))
+                .collect();
+            ifs == [format!("if: env.RELEASE == '{on}'")]
+        };
         for step in &steps {
             let first = step
                 .lines()
@@ -122,12 +130,17 @@ fn while_the_release_is_dry_no_step_can_publish() {
                 .iter()
                 .any(|u| step.starts_with(u) || first.trim_start().starts_with(u))
                 && !step.contains("run:");
-            let known_run = step
-                .split_once("run: ")
-                .is_some_and(|(head, _)| !head.contains("if:"))
-                && UNCONDITIONED_RUNS
-                    .iter()
-                    .any(|r| step.ends_with(&format!("        {r}")));
+            // Before its `run:`, a listed command's step holds its name and the gate's token
+            // alone: no condition, no shell of its own, nothing else that could run.
+            let head_allowed = ["env:", "GH_TOKEN: ${{ github.token }}"];
+            let known_run = step.split_once("        run: ").is_some_and(|(head, _)| {
+                head.lines()
+                    .skip(1)
+                    .all(|l| head_allowed.contains(&l.trim()))
+                    && head.starts_with("name: ")
+            }) && UNCONDITIONED_RUNS
+                .iter()
+                .any(|r| step.ends_with(&format!("        {r}")));
             let gated = condition(step, "dry") || condition(step, "real");
             assert!(
                 known_use || known_run || gated,
