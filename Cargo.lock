@@ -388,6 +388,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-graphs"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "jsonschema",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "kinegraph-listen"
 version = "0.1.0-alpha.0"
 dependencies = [
@@ -400,6 +410,7 @@ dependencies = [
 name = "kinegraph-output"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-graphs",
  "schemars",
  "serde",
  "serde_json",
