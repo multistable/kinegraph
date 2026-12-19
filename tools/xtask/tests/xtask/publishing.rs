@@ -46,8 +46,12 @@ fn plan_says_whether_the_version_is_untagged_and_stable_as_held() {
     let release = held("workflows/release.yml");
     let (_, plan) = release.split_once("\n  plan:\n").unwrap();
     let (outputs, _) = plan.split_once("\n    steps:\n").unwrap();
-    assert!(outputs.contains("\n      untagged: ${{ steps.tagged.outputs.untagged }}\n"));
-    assert!(outputs.contains("\n      stable: ${{ steps.tagged.outputs.stable }}"));
+    for held in [
+        "      untagged: ${{ steps.tagged.outputs.untagged }}",
+        "      stable: ${{ steps.tagged.outputs.stable }}",
+    ] {
+        assert!(outputs.lines().any(|line| line == held), "{held}");
+    }
     let tagged: Vec<_> = steps(&release, "plan")
         .into_iter()
         .map(held_text)
