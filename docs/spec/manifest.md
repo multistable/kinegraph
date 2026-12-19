@@ -152,7 +152,7 @@ On one node no two ports share a name, with the case of letters ignored. The che
 
 A manifest holds *examples*. Each is an object with a configuration under `with`, the name of a port under `port`, and what that port gave under `output`. A manifest that a library makes from a kind's code holds at least one, which the library asks of the kind's author. One that comes from a provider's catalogue may hold none ([providers](providers.md) §7). The port is one of the kind's own, or one that the example's own `with` states (§3). The configuration is one whose reads are resolved, so it holds no expression.
 
-The check validates each example against the manifest that holds it: `with` against `config`, and `output` against the schema of the port. An example is how a reader learns what the kind gives before running it, and a rehearsal, which does none of the kind's work, answers for the kind from one.
+The check validates each example against the manifest that holds it: `with` against `config`, and `output` against the schema of the port. An example is how a reader learns what the kind gives before running it, and a rehearsal, which does none of the kind's work, answers for the kind from the first, where its scenario says nothing ([scenario](scenario.md) §2).
 
 ## 5. From the code to a run
 
