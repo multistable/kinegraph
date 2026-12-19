@@ -10,7 +10,7 @@ A server reads its settings once, as it starts. Each *setting* has a name, and i
 2. its mode's own, where production's differs;
 3. the file that the option `--config` names, written in TOML;
 4. its variable;
-5. its option on the line.
+5. its option, in the invocation ([command line](cli.md) §5).
 
 **The file is read strictly.** A key that no setting names is refused, and so is a value that its setting does not take.
 
@@ -155,7 +155,7 @@ Never said, with what is said instead:
 
 | Not said | Said |
 |---|---|
-| configuration, of a server | its settings. A *configuration* is what a node gives its kind (document), and `config` is the name of an option and of two commands |
+| configuration, of a server | its settings. A *configuration* is what a node gives its kind (document), and `config` is the name of an option and of two leaves |
 | flag | option |
 | environment variable | variable |
 
@@ -163,7 +163,7 @@ Never said, with what is said instead:
 
 **Why a file that is read strictly.** A key that is misspelt and passed over leaves a server on a default that nobody chose, and nothing says so until the default does harm. A refusal at the start costs one look at one line.
 
-**Why no setting holds a secret.** A value in a variable or on the line is read by whatever lists a machine's programs, and a value in the settings file is read by everyone who may see how a server is set. A file of its own can be handed to the server alone, and changed with no new start. And settings with no secret in them can be shown, compared and kept in a repository.
+**Why no setting holds a secret.** A value in a variable or among an invocation's words is read by whatever lists a machine's programs, and a value in the settings file is read by everyone who may see how a server is set. A file of its own can be handed to the server alone, and changed with no new start. And settings with no secret in them can be shown, compared and kept in a repository.
 
 **Why a list is written in the file alone.** A list in a variable needs a second notation, with its own rules for what may be written in it, for something that is written once.
 
