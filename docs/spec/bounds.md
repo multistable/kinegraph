@@ -42,6 +42,7 @@ A run's output is a value too. One that passes the bound cannot be worked out, a
 | how long a record is kept | [record](record.md) §5 |
 | the store's connections, and how long one is waited for | [settings](settings.md) §2 |
 | the occurrences of one execution, and how long it lasts | [Temporal runner](temporal.md) §7 |
+| the occurrences that a run goes on from between two snapshots, under the local runner | [local runner](local.md) §5 |
 
 ## 4. What has no bound
 

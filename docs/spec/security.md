@@ -34,7 +34,8 @@ A run's *content* is its input, its payloads, the configurations of its firings,
 
 | Where | What lies there | Until |
 |---|---|---|
-| the store | the record, in which every payload is whole (record §4); the start; what the run's runner keeps of it there, which is its snapshots and, under the local runner, its occurrences; and its key, in each delivery that started or found it (starts §4.3) | the record's time is up, or the record is deleted (record §5) |
+| the store | the record, in which every payload is whole (record §4); the start; and its key, in each delivery that started or found it (starts §4.3) | the record's time is up, or the record is deleted (record §5) |
+| the store, while the run is live | what the run's runner keeps of it there to go on from: its last snapshot, and under the local runner its occurrences since ([local runner](local.md) §1, [Temporal runner](temporal.md) §1) | the run has ended |
 | Temporal, under the Temporal runner | every occurrence, and what each job was given and gave back, in the histories of the run's programs ([Temporal runner](temporal.md) §1) | the run has ended, and then the time is up for which the Temporal namespace keeps a program that has ended. Whoever runs the Temporal namespace sets that time |
 | a worker | what its jobs hold, while it does them | the worker is done with them. What it writes down of them is its author's matter |
 
