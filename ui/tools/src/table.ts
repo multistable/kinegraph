@@ -1,15 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Reads the table of design tokens, `ui/design-system/foundations/tokens.json`, and refuses one
-// that the Design System artifact would not take whole.
+// that the Design System artifact would not keep whole, or that the canvas's stylesheet could not
+// write.
 //
-// The table is written in that artifact's own shape: every family but `type` is a list of design
-// tokens, each with a name, a value and its usage. A design token's name and a face's are also a
-// CSS custom property's, and a style's a class's, so none holds a dot. A colour is a hex value or an alias, `{name}`, of another colour, in three layers:
-// raw (one hex value), meaning (a raw colour for each theme) and component (a meaning, or a raw
-// colour where no meaning fits). An alias names a lower layer. The law: a table that `read` takes
-// is one that the artifact keeps whole, and that the canvas's stylesheet writes whole, since the
-// artifact drops what it cannot take and says nothing.
-import { list, record, text } from "./json.ts";
+// The law: `read` refuses a table that its schema, `schema.ts`, refuses, and the schema admits only
+// what the artifact keeps and the stylesheet can write; the checks between fields, here, refuse the
+// rest, and run only on a table that the schema took, so that a field is refused once. The test "a
+// field that the schema refuses is said once, at its path" holds the first half, and the test "a
+// table whose fields disagree is refused, once for each disagreement" the second, both in
+// `ui/tools/tests/table.test.ts`. Between fields: a colour is hex
+// or an alias, `{name}`, of another, in three layers, raw (one hex value), meaning (a raw colour
+// for each theme) and component (a meaning, or a raw colour where no meaning fits), and an alias
+// names a lower layer; every name is one design token's or one style's; a style's face is one of
+// `families`; and the families and their design tokens are as many as the artifact takes.
+import { said, TABLE, type DesignToken, type Font, type Taken } from "./schema.ts";
+
+export type { DesignToken, Font } from "./schema.ts";
 
 /** The two themes, light first, as the table names them. */
 export const THEMES = ["light", "dark"] as const;
@@ -18,30 +24,15 @@ export const THEMES = ["light", "dark"] as const;
 export type Theme = (typeof THEMES)[number];
 
 /** A design token's value: one for both themes, or one for each. */
-export type Value = string | { readonly light: string; readonly dark: string };
+export type Value = DesignToken["value"];
 
-/** The three layers of the colours, each named by the first word of a colour's usage. */
+/** A colour's layer: raw, meaning or component. */
 export type Layer = "raw" | "meaning" | "component";
-
-/** A design token: its name, its value and what it is used for. */
-export interface DesignToken {
-  readonly name: string;
-  readonly value: Value;
-  readonly usage: string;
-}
 
 /** A family of design tokens whose values are plain, such as `spacing`. */
 export interface Family {
   readonly name: string;
   readonly designTokens: readonly DesignToken[];
-}
-
-/** A font file, and the face that it serves. */
-export interface Font {
-  readonly family: string;
-  readonly file: string;
-  readonly weight: string;
-  readonly style: string;
 }
 
 /** A type style, with the face of its group where it names none of its own. */
@@ -67,15 +58,13 @@ export interface Table {
   readonly styles: readonly Style[];
 }
 
-/** The table, or each reason why the artifact would not take it whole. */
+/** The table, or each reason why it is refused. */
 export type Read =
   | { readonly kind: "taken"; readonly table: Table }
   | { readonly kind: "refused"; readonly faults: readonly string[] };
 
-const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u;
 const HEX = /^#[0-9a-f]{6}$/u;
 const ALIAS = /^\{([A-Za-z0-9][A-Za-z0-9_-]{0,63})\}$/u;
-const PLAIN = /^[A-Za-z0-9 #%(),./+_-]{1,200}$/u;
 /** What is no family, and the families that the artifact names. */
 const ABOUT = new Set(["name", "version", "meta"]);
 const NAMED = new Set(["color", "type", "spacing", "radius", "shadow"]);
@@ -128,69 +117,6 @@ export function resolve(
   return undefined;
 }
 
-/** Reads a design token's value: a text, or a text for each theme where `themed`. */
-function designTokenValue(raw: unknown, themed: boolean): Value | undefined {
-  const plain = text(raw);
-  if (plain !== undefined) {
-    return plain;
-  }
-  const each = record(raw);
-  const light = text(each?.["light"]);
-  const dark = text(each?.["dark"]);
-  return themed && light !== undefined && dark !== undefined ? { light, dark } : undefined;
-}
-
-/** Reads a family's design tokens, and adds a fault for each that the artifact would drop. */
-function familyDesignTokens(
-  name: string,
-  body: unknown,
-  names: Set<string>,
-  faults: string[],
-): DesignToken[] {
-  const entries = list(record(body)?.["tokens"]);
-  if (entries === undefined) {
-    faults.push(`${name}: not \`{"tokens": [...]}\`: the artifact takes a list, never a map`);
-    return [];
-  }
-  if (!NAMED.has(name) && entries.length > MOST_DESIGN_TOKENS) {
-    const most = MOST_DESIGN_TOKENS;
-    faults.push(`${name}: ${entries.length} design tokens, where the artifact takes ${most}`);
-  }
-  const taken: DesignToken[] = [];
-  for (const entry of entries) {
-    const fields = record(entry);
-    const named = text(fields?.["name"]) ?? "";
-    const usage = text(fields?.["usage"]);
-    const themed = name === "color" || name === "shadow";
-    const written = designTokenValue(fields?.["value"], themed);
-    if (!NAME.test(named)) {
-      faults.push(`${name}: \`${named}\` is no name that the artifact and a stylesheet take`);
-    } else if (names.has(named)) {
-      faults.push(`${name}: \`${named}\` is named twice, and the artifact keeps one`);
-    }
-    names.add(named);
-    if (usage === undefined || written === undefined) {
-      faults.push(`${name}: \`${named}\` lacks its usage, or a value for each theme`);
-      continue;
-    }
-    taken.push({ name: named, value: written, usage });
-  }
-  return taken;
-}
-
-/** Adds a fault for each value that the artifact would drop from a family of plain values. */
-function plainFaults(families: readonly Family[], faults: string[]): void {
-  for (const { name, designTokens } of families) {
-    for (const designToken of designTokens) {
-      for (const plain of values(designToken)) {
-        if (!PLAIN.test(plain) || /\b(?:var|url)\(/u.test(plain)) {
-          faults.push(`${name}: \`${designToken.name}\` is \`${plain}\`, not one plain CSS value`);
-        }
-      }
-    }
-  }
-}
-
 /**
  * Adds a fault for each colour that is neither hex nor an alias of the layer below its own, and for
  * a raw colour with a value for each theme, since the meanings are where the themes are.
@@ -199,9 +125,6 @@ function colourFaults(colours: readonly DesignToken[], faults: string[]): void {
   for (const colour of colours) {
     const own = layer(colour);
     if (own === undefined) {
-      faults.push(
-        `color: \`${colour.name}\`'s usage opens with no layer: Raw, Meaning or Component`,
-      );
       continue;
     }
     if (own === "raw" && typeof colour.value !== "string") {
@@ -227,91 +150,19 @@ function colourFaults(colours: readonly DesignToken[], faults: string[]): void {
   }
 }
 
-/** Reads the `type` family: its fonts, its faces and its styles. */
-function type(body: unknown, faults: string[]): Pick<Table, "fonts" | "faces" | "styles"> {
-  const fields = record(body);
-  const fonts: Font[] = [];
-  for (const entry of list(fields?.["fonts"]) ?? []) {
-    const font = record(entry);
-    const [family, file, weight, style] = ["family", "file", "weight", "style"].map((key) =>
-      text(font?.[key]),
-    );
-    if (family === undefined || file === undefined || weight === undefined || style === undefined) {
-      faults.push("type: a font lacks its family, file, weight or style");
-      continue;
-    }
-    fonts.push({ family, file, weight, style });
+/** Returns the design tokens of a family that the schema took, by its name. */
+function designTokensOf(taken: Taken, name: string): readonly DesignToken[] {
+  if (name === "color") {
+    return taken.color.tokens;
   }
-  const faces = Object.entries(record(fields?.["families"]) ?? {}).flatMap(([face, stack]) => {
-    const written = text(stack);
-    if (!NAME.test(face)) {
-      faults.push(`type: \`${face}\` is no name of a face that a stylesheet takes`);
-    }
-    if (written === undefined) {
-      faults.push(`type: the face \`${face}\` has no font stack as a text`);
-    }
-    return written === undefined ? [] : [[face, written] as const];
-  });
-  const styles = typeStyles(list(fields?.["groups"]) ?? [], faults);
-  for (const { name, face } of styles) {
-    if (!faces.some(([named]) => named === face)) {
-      faults.push(`type: the style \`${name}\` is in the face \`${face}\`, which is none`);
-    }
+  if (name === "shadow") {
+    return taken.shadow?.tokens ?? [];
   }
-  return { fonts, faces, styles };
+  return taken[name]?.tokens ?? [];
 }
 
-/** Reads the type styles of each group, and adds a fault for each that a stylesheet could not write. */
-function typeStyles(groups: readonly unknown[], faults: string[]): Style[] {
-  const styles: Style[] = [];
-  for (const entry of groups) {
-    const group = record(entry);
-    for (const one of list(group?.["styles"]) ?? []) {
-      const style = record(one);
-      const name = text(style?.["name"]);
-      const face = text(style?.["family"]) ?? text(group?.["family"]);
-      const [fontSize, letterSpacing, usage] = ["fontSize", "letterSpacing", "usage"].map((key) =>
-        text(style?.[key]),
-      );
-      const lineHeight = style?.["lineHeight"];
-      const fontWeight = style?.["fontWeight"];
-      if (
-        name === undefined ||
-        face === undefined ||
-        fontSize === undefined ||
-        usage === undefined ||
-        typeof lineHeight !== "number" ||
-        typeof fontWeight !== "number"
-      ) {
-        faults.push("type: a style lacks its name, face, size, line height, weight or usage");
-        continue;
-      }
-      if (style?.["letterSpacing"] !== undefined && letterSpacing === undefined) {
-        faults.push(`type: the style \`${name}\` has a letter spacing that is no text`);
-        continue;
-      }
-      if (!NAME.test(name)) {
-        faults.push(`type: \`${name}\` is no name of a style that a stylesheet takes`);
-      } else if (styles.some((other) => other.name === name)) {
-        faults.push(`type: the style \`${name}\` is named twice`);
-      }
-      styles.push({ name, face, fontSize, lineHeight, fontWeight, letterSpacing, usage });
-    }
-  }
-  return styles;
-}
-
-/** Reads the table from its text: the table, or each reason why the artifact would not take it whole. */
-export function read(source: string): Read {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(source);
-  } catch {
-    return { kind: "refused", faults: ["the table is not JSON"] };
-  }
-  const doc = record(parsed) ?? {};
-  const faults: string[] = [];
-  const families = Object.keys(doc).filter((name) => !ABOUT.has(name) && name !== "type");
+/** Adds a fault for each family past the artifact's counts, and each name given twice. */
+function familyFaults(taken: Taken, families: readonly string[], faults: string[]): void {
   const others = families.filter((name) => !NAMED.has(name));
   if (others.length > MOST_FAMILIES) {
     faults.push(
@@ -323,22 +174,80 @@ export function read(source: string): Read {
       "a family named `motion`: the artifact has none; durations and easings stand alone",
     );
   }
-  const themes = list(record(doc["color"])?.["themes"])?.map((theme) => record(theme)?.["id"]);
-  if (JSON.stringify(themes) !== JSON.stringify(THEMES)) {
-    faults.push("color: the themes are not light, then dark");
-  }
   const names = new Set<string>();
-  const every = families.map((name) => ({
-    name,
-    designTokens: familyDesignTokens(name, doc[name], names, faults),
-  }));
-  const colours = every.find(({ name }) => name === "color")?.designTokens ?? [];
-  const shadows = every.find(({ name }) => name === "shadow")?.designTokens ?? [];
-  const plain = every.filter(({ name }) => name !== "color" && name !== "shadow");
-  plainFaults([...plain, { name: "shadow", designTokens: shadows }], faults);
+  for (const name of families) {
+    const designTokens = designTokensOf(taken, name);
+    if (!NAMED.has(name) && designTokens.length > MOST_DESIGN_TOKENS) {
+      const most = MOST_DESIGN_TOKENS;
+      faults.push(
+        `${name}: ${designTokens.length} design tokens, where the artifact takes ${most}`,
+      );
+    }
+    for (const { name: named } of designTokens) {
+      if (names.has(named)) {
+        faults.push(`${name}: \`${named}\` is named twice, and the artifact keeps one`);
+      }
+      names.add(named);
+    }
+  }
+}
+
+/** Returns the type styles, each in its face, and adds a fault for each in no face or named twice. */
+function typeStyles(taken: Taken, faults: string[]): Style[] {
+  const faces = new Set(Object.keys(taken.type.families));
+  const styles: Style[] = [];
+  for (const group of taken.type.groups) {
+    for (const {
+      name,
+      family,
+      fontSize,
+      lineHeight,
+      fontWeight,
+      letterSpacing,
+      usage,
+    } of group.styles) {
+      const face = family ?? group.family;
+      if (!faces.has(face)) {
+        faults.push(`type: the style \`${name}\` is in the face \`${face}\`, which is none`);
+      }
+      if (styles.some((other) => other.name === name)) {
+        faults.push(`type: the style \`${name}\` is named twice`);
+      }
+      styles.push({ name, face, fontSize, lineHeight, fontWeight, letterSpacing, usage });
+    }
+  }
+  return styles;
+}
+
+/** Reads the table from its text: the table, or each reason why it is refused. */
+export function read(source: string): Read {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(source);
+  } catch {
+    return { kind: "refused", faults: ["the table is not JSON"] };
+  }
+  const checked = TABLE.safeParse(parsed);
+  if (!checked.success) {
+    return { kind: "refused", faults: checked.error.issues.map((issue) => said(issue)) };
+  }
+  const taken = checked.data;
+  const faults: string[] = [];
+  const families = Object.keys(taken).filter((name) => !ABOUT.has(name) && name !== "type");
+  familyFaults(taken, families, faults);
+  const colours = taken.color.tokens;
   colourFaults(colours, faults);
-  const typed = type(doc["type"], faults);
-  return faults.length > 0
-    ? { kind: "refused", faults }
-    : { kind: "taken", table: { colours, shadows, plain, ...typed } };
+  const styles = typeStyles(taken, faults);
+  const plain = families
+    .filter((name) => name !== "color" && name !== "shadow")
+    .map((name) => ({ name, designTokens: designTokensOf(taken, name) }));
+  const table = {
+    colours,
+    shadows: designTokensOf(taken, "shadow"),
+    plain,
+    fonts: taken.type.fonts,
+    faces: Object.entries(taken.type.families),
+    styles,
+  };
+  return faults.length > 0 ? { kind: "refused", faults } : { kind: "taken", table };
 }

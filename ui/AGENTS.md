@@ -10,7 +10,7 @@
 
 ## Rules
 
-- **`ui/design-system/foundations/tokens.json` is the one source of the design tokens,** written in the Design System artifact's own shape, and a table that the artifact would not take whole, or that the canvas's stylesheet could not write, is refused. Held by the check `design-system`; the test "a design token that the artifact would drop is refused" in `ui/tools/tests/table.test.ts`; the test "a colour or a type style that could not be written is refused" in `ui/tools/tests/table.test.ts`.
+- **`ui/design-system/foundations/tokens.json` is the one source of the design tokens,** written in the Design System artifact's own shape. A table that its schema, `ui/tools/src/schema.ts`, refuses is refused, and the schema admits only what the artifact keeps and the canvas's stylesheet can write; the checks between fields, in `ui/tools/src/table.ts`, refuse the rest. Held by the check `design-system`; the test "a field that the schema refuses is said once, at its path" in `ui/tools/tests/table.test.ts`; the test "a table whose fields disagree is refused, once for each disagreement" in `ui/tools/tests/table.test.ts`.
 - **What `pnpm --dir ui run gen` writes is never edited:** `ui/design-system/canvas/kit/`. Held by the check `design-system`.
 - **The canvas's stylesheet, `canvas/kit/kinegraph.css`, is the one signed off, byte for byte:** it is written from four sources, `tokens.json`, `components/kit.css`, the faces in `fonts/` and their licences, and `kit.css` is copied into it as it stands, so it is laid out by hand and Prettier leaves it. Held by the test "the generated sheet is the signed-off one, byte for byte" in `ui/tools/tests/files.test.ts`.
 - **A design rule is written once, in its leaf, with what holds it.** Held by a reader.

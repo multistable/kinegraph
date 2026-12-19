@@ -22,7 +22,8 @@ import { generate, GENERATED, type Outcome } from "../src/files.ts";
 
 const TOOLS = fileURLToPath(new URL("../", import.meta.url));
 const TABLE = "ui/design-system/foundations/tokens.json";
-const REASON = "color: `black ink` is no name that the artifact and a stylesheet take";
+const REASON =
+  "`color.tokens[0].name`: a name of up to 64 letters, digits, `-` and `_`, which a custom property takes";
 const made: string[] = [];
 
 afterAll(() => {
