@@ -65,10 +65,20 @@ npm takes a trusted publisher only in the settings of a package that exists, and
 no workflow can make a package's first version. So just before the first release
 whose value says `real`, each of the program's five packages, `kinegraph-cli` and
 the four `kinegraph-cli-<platform>`, gets a first version published by hand with the
-second factor, and within two days of it its trusted publisher, which names
-`release.yml` and the environment `release`; the TypeScript client `kinegraph`, which
-exists, needs its trusted publisher alone. Until then npm would refuse the first
-upload for want of a credential, and every job behind it would be skipped.
+second factor, at a version no release publishes, such as `0.0.1`, as the client's
+is. Never the release's own version: npm takes a name and a version once, and the
+release uploads every file of its version and skips none, so it would stop at that
+file. Within two days of it each gets its trusted publisher, which names the
+repository, `release.yml` and the environment `release`, and allows `npm publish`;
+one that allows staging alone refuses the release's upload:
+
+```sh
+npm trust github <package> --repo multistable/kinegraph --file release.yml --env release --allow-publish
+```
+
+The TypeScript client `kinegraph`, which exists, needs its trusted publisher alone.
+Until each has one, npm refuses the first upload for want of a credential, and every
+job behind it is skipped.
 
 Each trusted publisher, on PyPI and on npm alike, names the environment `release`, so
 that a job outside it, such as the development build, which signs with the run's
