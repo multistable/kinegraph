@@ -6,13 +6,14 @@ How a run comes to exist: what a start carries, how it is judged, what makes a r
 
 A *start* asks for one run of a workflow. It names the space and the workflow, by its name, and it carries an event. It may carry a key (§3) and labels.
 
-A start comes one of three ways, and each has its kind of trigger:
+A start comes one of four ways, and each has its kind of trigger:
 
 | The start comes from | Its trigger | Its event | Its key |
 |---|---|---|---|
 | a caller, by the workflow's name | `on_start` | what the caller gives, and an empty object where it gives nothing | what the caller gives, or none |
 | a call node of another run | `on_call` | the call's `arguments` | the called run's key (machine §4) |
 | a request at the door | `on_webhook` (§4) | the request's body | what the trigger's `key` gives, or none |
+| an event that a provider hands in | a trigger of the provider's kind ([providers](providers.md) §6) | the event | what the trigger's `key` gives, or the event's own id |
 
 Where more than one trigger of a workflow takes a start by name, the start says which, by the trigger's id (document §5). A request at the door names its trigger by a slug (§4).
 

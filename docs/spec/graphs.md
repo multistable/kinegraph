@@ -70,7 +70,7 @@ Owns, defined here:
 | **finding** | what the check reports of a document that it refuses: where, what is wrong and the mend. The [types](types.md) page states the check's findings |
 | **provider** | an outside system whose catalogue defines kinds. Its kinds have manifests like any other kind's |
 
-**Reads from below:** a space and a principal from access, when a document is checked for one.
+**Reads from below:** a space and a principal from access, when a document is checked for one, and a connection, which a node names.
 
 Never says, with what it says instead (each row from the page on which it stands: document, manifest, types, foundations and kinds):
 
