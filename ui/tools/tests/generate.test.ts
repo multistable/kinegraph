@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { afterAll, expect, test } from "vitest";
 
-import { generate, GENERATED } from "../src/files.ts";
+import { generate, GENERATED, type Outcome } from "../src/files.ts";
 
 const TOOLS = fileURLToPath(new URL("../", import.meta.url));
 const TABLE = "ui/design-system/foundations/tokens.json";
@@ -135,33 +135,48 @@ test("a refused table is a finding at the table, and nothing is written", () => 
   expect(existsSync(join(root, "ui/design-system/canvas"))).toBe(false);
 });
 
+/** The font of a small table, and its file and licence as a small repository holds them. */
+const FONT = { family: "Face", file: "fonts/Face.ttf", weight: "400", style: "normal" };
+const FACE_FILE = { "ui/design-system/fonts/Face.ttf": "a face" };
+const FACE_LICENCE = { "ui/design-system/fonts/OFL-Face.txt": "a licence" };
+
+/** Returns what the sources write in a small repository whose table names the font, with the files given. */
+function writtenWith(files: Readonly<Record<string, string>>): Outcome {
+  return generate(pathToFileURL(`${repository(table([FONT]), files)}/`));
+}
+
+/** Returns the reasons of a refusal, and none where the files are written. */
+function faultsOf(outcome: Outcome): readonly string[] {
+  return outcome.kind === "refused" ? outcome.faults : [];
+}
+
 /**
  * A table whose font has no file, or no licence, is refused, and one whose font has both is written.
  *
- * Scenario: a small repository's table names one font, and its file and licence are missing, then
- * there.
+ * Scenario: a small repository's table names one font, whose file and licence are both missing,
+ * then the licence alone, then the file alone, then neither.
  *
  * Expected behavior:
  * - with both missing, the table is refused, with a reason for each;
+ * - with one missing, it is refused with that one's reason alone, and nothing fails on the way;
  * - with both there, the files are written.
  */
 test("a table whose font has no file is refused", () => {
-  const font = { family: "Face", file: "fonts/Face.ttf", weight: "400", style: "normal" };
-  const missing = repository(table([font]));
-  const whole = repository(table([font]), {
-    "ui/design-system/fonts/Face.ttf": "a face",
-    "ui/design-system/fonts/OFL-Face.txt": "a licence",
-  });
+  const outcomes = [
+    writtenWith({}),
+    writtenWith(FACE_FILE),
+    writtenWith(FACE_LICENCE),
+    writtenWith({ ...FACE_FILE, ...FACE_LICENCE }),
+  ];
 
-  const refused = generate(pathToFileURL(`${missing}/`));
-  const written = generate(pathToFileURL(`${whole}/`));
-
-  expect(refused).toEqual({
-    kind: "refused",
-    faults: [
+  expect(outcomes.map((outcome) => faultsOf(outcome))).toEqual([
+    [
       "ui/design-system/fonts/Face.ttf does not exist",
       "ui/design-system/fonts/OFL-Face.txt does not exist",
     ],
-  });
-  expect(written.kind).toBe("written");
+    ["ui/design-system/fonts/OFL-Face.txt does not exist"],
+    ["ui/design-system/fonts/Face.ttf does not exist"],
+    [],
+  ]);
+  expect(outcomes.map(({ kind }) => kind)).toEqual(["refused", "refused", "refused", "written"]);
 });

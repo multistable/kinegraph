@@ -179,6 +179,7 @@ const UNWRITABLE: [string, Record<string, unknown>][] = [
     "a meaning written as hex",
     palette(["c", { light: "#000000", dark: "#ffffff" }, "Meaning. A colour."]),
   ],
+  ["a component written as hex", palette(["c", "#000000", "Component. A colour."])],
   [
     "a colour with no dark value",
     palette(["w", "#ffffff", "Raw. W."], ["c", { light: "{w}" }, "Meaning. A colour."]),
@@ -232,6 +233,13 @@ const UNWRITABLE: [string, Record<string, unknown>][] = [
   ["a style with no size", styled({ fontSize: undefined })],
   ["a style whose line height is a text", styled({ lineHeight: "1.4" })],
   ["a style named twice", styled({}, { ...TYPE.groups[0]?.styles[0] })],
+  [
+    "a face named with a dot",
+    { type: { ...TYPE, families: { ...TYPE.families, "dis.play": "Face, sans-serif" } } },
+  ],
+  ["a style named with a dot", styled({ name: "body.x" })],
+  ["a style whose letter spacing is no text", styled({ letterSpacing: 0.1 })],
+  ["a group in no face", { type: { ...TYPE, groups: [{ ...TYPE.groups[0], family: "nope" }] } }],
 ];
 
 /** Returns the names of the planted tables that are refused. */

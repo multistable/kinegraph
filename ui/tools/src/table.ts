@@ -3,8 +3,8 @@
 // that the Design System artifact would not take whole.
 //
 // The table is written in that artifact's own shape: every family but `type` is a list of design
-// tokens, each with a name, a value and its usage. A name is also a CSS custom property's, so it
-// holds no dot. A colour is a hex value or an alias, `{name}`, of another colour, in three layers:
+// tokens, each with a name, a value and its usage. A design token's name and a face's are also a
+// CSS custom property's, and a style's a class's, so none holds a dot. A colour is a hex value or an alias, `{name}`, of another colour, in three layers:
 // raw (one hex value), meaning (a raw colour for each theme) and component (a meaning, or a raw
 // colour where no meaning fits). An alias names a lower layer. The law: a table that `read` takes
 // is one that the artifact keeps whole, and that the canvas's stylesheet writes whole, since the
@@ -244,13 +244,27 @@ function type(body: unknown, faults: string[]): Pick<Table, "fonts" | "faces" | 
   }
   const faces = Object.entries(record(fields?.["families"]) ?? {}).flatMap(([face, stack]) => {
     const written = text(stack);
+    if (!NAME.test(face)) {
+      faults.push(`type: \`${face}\` is no name of a face that a stylesheet takes`);
+    }
     if (written === undefined) {
       faults.push(`type: the face \`${face}\` has no font stack as a text`);
     }
     return written === undefined ? [] : [[face, written] as const];
   });
+  const styles = typeStyles(list(fields?.["groups"]) ?? [], faults);
+  for (const { name, face } of styles) {
+    if (!faces.some(([named]) => named === face)) {
+      faults.push(`type: the style \`${name}\` is in the face \`${face}\`, which is none`);
+    }
+  }
+  return { fonts, faces, styles };
+}
+
+/** Reads the type styles of each group, and adds a fault for each that a stylesheet could not write. */
+function typeStyles(groups: readonly unknown[], faults: string[]): Style[] {
   const styles: Style[] = [];
-  for (const entry of list(fields?.["groups"]) ?? []) {
+  for (const entry of groups) {
     const group = record(entry);
     for (const one of list(group?.["styles"]) ?? []) {
       const style = record(one);
@@ -272,13 +286,19 @@ function type(body: unknown, faults: string[]): Pick<Table, "fonts" | "faces" | 
         faults.push("type: a style lacks its name, face, size, line height, weight or usage");
         continue;
       }
-      if (styles.some((other) => other.name === name)) {
+      if (style?.["letterSpacing"] !== undefined && letterSpacing === undefined) {
+        faults.push(`type: the style \`${name}\` has a letter spacing that is no text`);
+        continue;
+      }
+      if (!NAME.test(name)) {
+        faults.push(`type: \`${name}\` is no name of a style that a stylesheet takes`);
+      } else if (styles.some((other) => other.name === name)) {
         faults.push(`type: the style \`${name}\` is named twice`);
       }
       styles.push({ name, face, fontSize, lineHeight, fontWeight, letterSpacing, usage });
     }
   }
-  return { fonts, faces, styles };
+  return styles;
 }
 
 /** Reads the table from its text: the table, or each reason why the artifact would not take it whole. */
