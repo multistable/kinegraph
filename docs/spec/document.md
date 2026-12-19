@@ -48,6 +48,8 @@ A workflow is stated by one file, its *document*. The file is JSON in UTF-8, and
 
 **Every field is one that something reads.** An object of a document takes the fields that this page names for it, or that its kind's manifest names under `with`, and the check refuses any other. A document holds no note that the engine carries and never reads.
 
+**The schema of the file.** `contracts/schemas/document.v1.json` states, as JSON Schema, the fields of §1 to §3 and the form of each, and the forms of §4 that a field may hold: a literal, an expression and a guard. Under `with` it takes an expression and a guard at any position, since the kind says where one may stand: an expression by its manifest's `x-takes` ([manifest](manifest.md) §2), a guard by its row of the [kinds](kinds.md) page (§2). The check refuses one where none may (§7). `manifest.v1.json` and `lock.v1.json` beside it do the same for a manifest and a lock file ([manifest](manifest.md) §1, §5). Each is written from the engine's own types (types §3), as the check `schemas` holds, so an editor or another language may read it. What a schema cannot state, such as two nodes that share an id, the check refuses (§7).
+
 **The canonical form.** RFC 8785 gives every JSON value one written form: its keys in one order, each number and each text written in one way, and no space between. A document's canonical form is the document written so, and its *digest* is the SHA-256 of that form. Two files with one canonical form are one document. The form changes how a document is written and nothing of what it says. A field that is left out is not filled in, so a document that writes a default and one that leaves it out are two documents that mean the same. A schema stays in the draft that it was written to. A list keeps its order. The order of `nodes` is part of what a document means, because the commands of one step come in it (foundations §2.4).
 
 ## 2. Nodes
@@ -75,14 +77,14 @@ Everything that a kind defines stands under `with`, and the kind's manifest says
 
 | Field | What it holds | Left out |
 |---|---|---|
-| `attempts` | how many attempts the work gets. `1` means that it is never tried again | 3 |
-| `first_seconds` | the wait before the second attempt | 1 |
-| `factor` | what each later wait is multiplied by | 2 |
-| `non_retryable_error_types` | the types of error after which no further attempt is made | none |
+| `attempts` | how many attempts the work gets, an integer of 1 or more. `1` means that it is never tried again | 3 |
+| `first_seconds` | the wait before the second attempt, a number of seconds of 0 or more | 1 |
+| `factor` | what each later wait is multiplied by, a number of 1 or more | 2 |
+| `non_retryable_error_types` | the types of error after which no further attempt is made, as a list of texts | none |
 | `exhausted` | what follows the last failed attempt: `fail`, or `hold`, which makes the firing a held step | `fail` |
-| `hold_seconds` | how long a held step waits for a person, from 60 to 2,592,000 | 259,200 |
+| `hold_seconds` | how long a held step waits for a person, an integer of seconds from 60 to 2,592,000 | 259,200 |
 
-`timeout_seconds` is 60 where the node and its manifest both leave it out. A node of a mounted process states no `retry`, since its work is tried once, and its manifest always states `timeout_seconds` (manifest §1).
+`timeout_seconds` is an integer of seconds of 1 or more, and is 60 where the node and its manifest both leave it out. A node of a mounted process states no `retry`, since its work is tried once, and its manifest always states `timeout_seconds` (manifest §1).
 
 ## 3. Edges and message edges
 
@@ -114,7 +116,7 @@ A message edge has an id because each of its messages gets a receipt, and a rece
 
 A value is written in one of four forms. The types page says where each may stand and what it gives (types §2.4). This section says how each is written.
 
-**A literal** is any JSON value, and gives itself.
+**A literal** is any JSON value but an object with the key `$expr`, and gives itself.
 
 **An expression** is an object with the one key `$expr`, whose value is the text in JSONata: `{"$expr": "input.cents / 100"}`. A field of a node's configuration takes an expression where its kind's manifest says so. Three fields take one whatever the kind: a message edge's `payload`, a trigger's `input_mapping`, and the document's `output`. A guard may be one too. The check refuses an expression anywhere else. Where a field takes an expression, so does each position inside a literal object or list that is written there:
 
@@ -124,7 +126,7 @@ A value is written in one of four forms. The types page says where each may stan
 
 Such an object or list has the type of one that an expression builds from the same keys or items (types §2.4).
 
-An object with a key `$expr` is never a literal. Data that must carry a key of that name is built by an expression, which may give an object any key.
+Data that must carry a key `$expr` is built by an expression, which may give an object any key.
 
 A text is never read as an expression. In a field that takes one, a literal text that opens with `$.` and is nothing but a path from a source, such as `"$.input.order_id"`, is refused, and the finding gives the expression that was meant.
 
@@ -197,7 +199,7 @@ What the output may read is the types page's to say (types §2.2): it reads the 
 
 Before any type is looked at, the check refuses a document in which:
 
-1. an object holds a field that it does not take, or the file names a key twice, or nests deeper than a file may ([bounds](bounds.md) §1), or `kinegraph` is not `1`;
+1. an object holds a field that it does not take, or a field holds a value of a form that this page does not give it, or the file names a key twice, or nests deeper than a file may ([bounds](bounds.md) §1), or `kinegraph` is not `1`;
 2. two nodes share an id, two message edges share an id, or two edges share their `from`, `port` and `to`;
 3. an edge or a message edge names a node that the document does not hold, an edge leaves and enters one node, or the edges make a cycle;
 4. an edge or a message edge leaves a port that its node does not have;
