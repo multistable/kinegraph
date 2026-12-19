@@ -64,7 +64,7 @@ The settings list each by a name, a role, a space or every space, and the SHA-25
 
 ### 2.4 The development identity
 
-The *development identity* is one principal, `dev`, which a server in development mode gives every request that presents no credential. It is the one principal with every permission, in every space. A request that would be given it, and that has an `Origin` header which is not the server's own address, is refused as `foreign_origin` (API §3): a page in a browser cannot act as `dev`, and a command line can. A server in production mode has none.
+The *development identity* is one principal, `dev`, which a server in development mode gives every request that presents no credential. It is the one principal with every permission, in every space. A request that would be given it, and that has an `Origin` header which is not the server's own address, is refused as `foreign_origin` (API §3): a page in a browser cannot act as `dev`, and a client outside a browser, such as the [command line](cli.md), can. A server in production mode has none.
 
 ### 2.5 A request without a good credential
 

@@ -17,6 +17,7 @@ Every promise on this page holds from the first release on. Before that release 
 | a kind | in its name, as `shop.refund@1` | manifest §6 |
 | the engine's rules, and a snapshot | the *edition*, in a run's state and in its record | [machine](machine.md) §1 |
 | the store | the *store's version*, in the store | §3 |
+| the line that the command line prints | `format_version` | [command line](cli.md) §3 |
 | the program | its own, which `kinegraph describe` says | §4 |
 
 Each is `1` today, apart from a kind's version, which is its author's, and the program's.
@@ -31,6 +32,8 @@ Two things carry none. A revision is named by the digest of what was deployed ([
 
 **A protocol's version says what a call means.** A protocol takes a new version where a call would otherwise mean something else. Under one version, what crosses changes by adding alone: a member that either side may leave out, and that the other reads past. A server speaks every version that a release before it spoke, and a worker or a provider speaks one. So a worker goes on working with each later server. One that is newer than its server may carry a version that the server does not speak, and is refused with `version_unspoken` and the versions that it does (API §4). What a worker is handed over a runner's own queues is no call and carries no `protocol` (worker §5), so it changes by adding alone.
 
+**The command line's line changes as a protocol does:** under one version by adding alone, and its reader reads past what it does not know ([command line](cli.md) §3).
+
 **An edition fixes what the machine answers, and how a state is written.** For a state and an occurrence, an edition gives one next state and one list of commands ([foundations](foundations.md), L1), and the [machine](machine.md) page states edition `1`. Where a build would answer otherwise for any state and occurrence, it does so under a new edition. That holds of a fault that is mended too: the runs that keep the old edition keep its fault. A run takes its edition at its first step, the newest that the build which takes that step carries, and keeps it to its end (machine §1). A build carries every edition from `1` on. So a run goes on under each later build, however long it waits, and what it recorded gives its state again (L2).
 
 **The store's version** is the next section's.
@@ -39,7 +42,7 @@ Two things carry none. A revision is named by the digest of what was deployed ([
 
 **The store has one version,** a whole number that is kept in the store. It says how everything in the store is written: each context's tables, and what is in them.
 
-**`kinegraph migrate` moves a store forward.** It reads the settings as a start does (settings §1), and reaches the store that they name. Where there is no store, it makes one at its build's version: the file of a `sqlite` store, or, for a `postgres` store, the schema where the database has none of that name, and the tables in it. Where the store is older, it moves it to its build's version, through each version between. Each of those moves is made whole or not at all. So a `migrate` that is stopped leaves a store at a version and the next one goes on from it, and two that run at once move the store once. Where the store is at its build's version, it does nothing. It never moves a store back, and it refuses one that is newer than its build. It refuses a `memory` store too, which no command reaches. It says the version that it found and the version that it left.
+**`kinegraph migrate` moves a store forward.** It reads the settings as a start does (settings §1), and reaches the store that they name. Where there is no store, it makes one at its build's version: the file of a `sqlite` store, or, for a `postgres` store, the schema where the database has none of that name, and the tables in it. Where the store is older, it moves it to its build's version, through each version between. Each of those moves is made whole or not at all. So a `migrate` that is stopped leaves a store at a version and the next one goes on from it, and two that run at once move the store once. Where the store is at its build's version, it does nothing. It never moves a store back, and it refuses one that is newer than its build. It refuses a `memory` store too, which no other invocation reaches. It says the version that it found and the version that it left.
 
 **A server reads the store's version as it starts,** and not again:
 
@@ -58,7 +61,7 @@ No build serves a store that is two versions past its own, and a server that is 
 
 ## 4. The program, and its build
 
-**A release has one version.** The program, its image, its chart and its packages carry it. `kinegraph describe` says the program's version, the store's version that it is at, and the editions that it carries.
+**A release has one version.** The program, its image, its chart and its packages carry it. `kinegraph describe` says the program's version, the store's version that it is at, and the editions that it carries ([command line](cli.md) §7).
 
 **A build is one building of the server's code.** A runner that tells builds apart is told the build as a text: the Temporal runner tells it to Temporal (Temporal runner §7). The settings give that text (settings §2), and where they give none it is the program's version. A build that is no release shares its version with others, so whoever runs one gives it a text of its own, such as its commit.
 
@@ -104,7 +107,7 @@ Never said, with what is said instead:
 | Not said | Said |
 |---|---|
 | version, alone | whose it is: a format's, a protocol's, a kind's, the store's or the program's. The engine's rules have an *edition*, and a workflow has *revisions* |
-| migration | a move of the store. `migrate` is the command's name |
+| migration | a move of the store. `migrate` is the leaf's name ([command line](cli.md) §8) |
 | upgrade, downgrade, rollback | a server is replaced, and there is no way back |
 | schema version | the store's version. A *schema* states a type, and it is also the part of a Postgres database that holds the store's tables |
 
@@ -120,7 +123,7 @@ Never said, with what is said instead:
 
 **Why the store has one version.** Whoever runs a server moves one store and reads one number. A version for each context would make them hold a table of numbers, and would let two contexts be at versions that no build was tried with.
 
-**Why a server in production moves no store.** Several servers start at once, and a store that is moved cannot be moved back. So the move is one command that whoever runs the servers gives once, and a start changes nothing that a stop does not undo. In development one person starts one server, and a start with nothing must work (settings §5).
+**Why a server in production moves no store.** Several servers start at once, and a store that is moved cannot be moved back. So the move is one invocation of `migrate`, which whoever runs the servers makes once, and a start changes nothing that a stop does not undo. In development one person starts one server, and a start with nothing must work (settings §5).
 
 **Why a build serves the store of the next version.** A server with live runs is replaced while it serves, so for a while two builds serve one store. If the old build could not read what the new one writes, the runs that it still carries would stop with it.
 
