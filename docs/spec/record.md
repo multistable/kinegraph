@@ -134,7 +134,7 @@ It is `runner` for the three endings that are written from outside the machine (
 
 **Every payload is whole.** A record cuts no payload short, and replaces no value because of its key's name. What a firing was given, what it emitted and what a message carried are read as they were.
 
-**No secret's value is there** (law 17). A configuration that reads a secret is kept with that position empty and the secret's name beside it (machine §7), and a worker's library withholds a secret's value from what the worker gives back (worker §2). A record needs no rule of its own for either.
+**No secret's value is there** (law 17). A configuration that reads a secret is kept with that position empty and the secret's name beside it (machine §7), and a worker's library withholds a secret's value from what the worker gives back, as the library of a mounted process does from what its work emits (worker §2, §5). A record needs no rule of its own for either.
 
 ## 5. How long a record is kept
 
@@ -200,7 +200,7 @@ Never said, with what is said instead:
 |---|---|
 | history, of a run | its record. What a runner keeps to go on from are the run's occurrences |
 | timeline | the record, read by its instants |
-| redact, mask | withhold, which a worker's library does to a secret's value (worker §2). A record changes no payload |
+| redact, mask | withhold, which a worker's library, or the library of a mounted process, does to a secret's value (worker §2, §5). A record changes no payload |
 | purge | delete, of a record |
 
 ## Why

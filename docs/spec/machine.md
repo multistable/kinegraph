@@ -201,7 +201,7 @@ A run's state is one value. It holds:
 - each receipt of a message edge;
 - the request to stop, where there is one, and the run's status.
 
-A *snapshot* is that value, saved. A snapshot and the occurrences recorded after it give the state that all of the run's occurrences give (law 2), which is how a long run goes on from a snapshot where its occurrences are cut (foundations §2.6). The machine puts no secret's value in the state (law 17): a configuration that reads a secret is kept and handed over with that position empty and the secret's name beside it, and the worker's library puts the value in where the work is done ([worker](worker.md) §2).
+A *snapshot* is that value, saved. A snapshot and the occurrences recorded after it give the state that all of the run's occurrences give (law 2), which is how a long run goes on from a snapshot where its occurrences are cut (foundations §2.6). The machine puts no secret's value in the state (law 17): a configuration that reads a secret is kept and handed over with that position empty and the secret's name beside it, and the worker's library, or the library of a mounted process, puts the value in where the work is done ([worker](worker.md) §2, §5).
 
 ## 8. Words
 

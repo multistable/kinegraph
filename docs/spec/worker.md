@@ -102,7 +102,7 @@ These add to the words of the pages that this one builds on.
 | **beat** | a worker's word that it still holds an attempt |
 | **lost**, of an attempt | with no beat for 90 seconds |
 | **ended**, of an attempt | settled, by a worker or by the engine, or cancelled |
-| **withheld**, of a secret's value | replaced by the text `[withheld]` in what leaves a worker |
+| **withheld**, of a secret's value | replaced by the text `[withheld]` in what leaves a worker, or the work of a mounted process |
 
 Never said, with what is said instead:
 
