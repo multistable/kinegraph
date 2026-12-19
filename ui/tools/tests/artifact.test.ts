@@ -20,7 +20,7 @@ import { artifactSources } from "../src/files.ts";
 
 const ROOT = new URL("../../../", import.meta.url);
 const KIT = new URL("ui/design-system/canvas/kit/", ROOT);
-const CHANGE: Change = { at: "2026-12-19T18:00:00Z", by: "Claude" };
+const CHANGE: Change = { at: "2026-12-19T18:00:00Z" };
 const COVER = cover(TITLE, TAGLINE);
 
 /** Returns the text of a file of the artifact, or an empty text where it has none. */
@@ -48,7 +48,8 @@ function changedLeaf(sources: Sources): Sources {
  * - the leaves are sections, the kit's leaf a part's guide, and no generated page is among them;
  * - the canvas's stylesheet is the generated one, byte for byte, and the fonts come with their licences;
  * - the cover comes after what it shows, then `sync.json`, which lists every file and holds the
- *   hash, and the index last, made new.
+ *   hash, and the index last, made new, with no group and no group of assets;
+ * - the index says that Claude made the change, through Claude Code, and never through CI.
  */
 test("the artifact holds its readme, the leaves, the stylesheet, the fonts and the cover", () => {
   const parts = artifact(artifactSources(ROOT), CHANGE);
@@ -89,7 +90,10 @@ test("the artifact holds its readme, the leaves, the stylesheet, the fonts and t
     title: "kinegraph",
     namespace: "kinegraph",
     libraries: [],
+    groups: [],
+    assetGroups: {},
     docs: { readme: "project/README.md", sections: [] },
+    lastChange: { by: "Claude", at: CHANGE.at, via: "Claude Code" },
   });
 });
 
@@ -97,10 +101,10 @@ test("the artifact holds its readme, the leaves, the stylesheet, the fonts and t
  * A build keeps what the live index holds of the page, and when the system was first made.
  *
  * Scenario: the artifact is built with a live index that holds its first build's time, a section
- * and a blob of the page's, and a section of its docs.
+ * and a blob of the page's, a section of its docs, a group and a group of assets.
  *
  * Expected behavior:
- * - those four are kept as the live index holds them;
+ * - those six are kept as the live index holds them;
  * - the title, the editing and the last change are this build's.
  */
 test("a build keeps the live index's own fields", () => {
@@ -111,6 +115,8 @@ test("a build keeps the live index's own fields", () => {
     sections: { colour: { order: 1 } },
     blobs: { cover: "blob-1" },
     docs: { readme: "project/README.md", sections: ["project/foundations/colour.md"] },
+    groups: [{ id: "parts", title: "Parts" }],
+    assetGroups: { marks: { title: "Marks" } },
   };
 
   const index: unknown = JSON.parse(
@@ -122,9 +128,11 @@ test("a build keeps the live index's own fields", () => {
     sections: live.sections,
     blobs: live.blobs,
     docs: { readme: "project/README.md", sections: live.docs.sections },
+    groups: live.groups,
+    assetGroups: live.assetGroups,
     title: "kinegraph",
     editing: "code",
-    lastChange: { at: CHANGE.at, by: "Claude" },
+    lastChange: { at: CHANGE.at, by: "Claude", via: "Claude Code" },
   });
 });
 
@@ -183,6 +191,7 @@ test("the hash changes with what the artifact shows, and not with when it is bui
  *
  * Expected behavior:
  * - its first line tells the page its height;
+ * - it sets no theme, which the page sets;
  * - no variable that it reads is undeclared, and no class that it names is undefined.
  */
 test("the cover names only design tokens and classes that are defined", () => {
@@ -200,6 +209,7 @@ test("the cover names only design tokens and classes that are defined", () => {
   );
 
   expect(COVER.split("\n", 1)).toEqual(["<!-- @dsCard height=288 -->"]);
+  expect(COVER).not.toMatch(/data-theme/u);
   expect(read.filter((name) => !declared.has(name))).toEqual([]);
   expect(named.filter((name) => !defined.has(name))).toEqual([]);
 });

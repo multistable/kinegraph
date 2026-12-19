@@ -34,7 +34,6 @@ if (import.meta.main) {
   }
   const parts = artifact(artifactSources(ROOT), {
     at: new Date().toISOString().replace(/\.\d+Z$/u, "Z"),
-    by: "Claude",
     live: live === undefined ? undefined : JSON.parse(readFileSync(given(live), "utf8")),
   });
   let said = [hash(parts), ...hashes(parts)];

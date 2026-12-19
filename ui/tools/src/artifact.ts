@@ -28,6 +28,12 @@ export const NAMESPACE = "kinegraph";
 /** The command that builds the artifact's files. */
 export const BUILDER = "pnpm --dir ui run artifact";
 
+/**
+ * Who the index says made the last change, and through what. A `via` that opens with "CI" is shown
+ * on the page as a copy that the next run may overwrite, which this is not.
+ */
+const CHANGED = { by: "Claude", via: "Claude Code" } as const;
+
 /** The two files that the hash leaves out: the one that holds it, and the index, which holds a time. */
 const UNHASHED = new Set(["sync.json", "design-system.json"]);
 
@@ -50,10 +56,9 @@ export interface Sources {
   readonly copied: readonly Part[];
 }
 
-/** Who built the artifact and when, and the live index that it replaces, where there is one. */
+/** When the artifact was built, and the live index that it replaces, where there is one. */
 export interface Change {
   readonly at: string;
-  readonly by: string;
   readonly live?: unknown;
 }
 
@@ -105,11 +110,12 @@ export function hashes(parts: readonly Part[]): string[] {
 }
 
 /**
- * Returns the artifact's index: a page that code alone edits, with no preview that loads a library
- * and no group of assets. When the system was first made, and the page's own sections, blobs and
- * docs' sections, are kept from the live index; a first build makes them.
+ * Returns the artifact's index: a page that code alone edits, with no preview that loads a library.
+ * When the system was first made, the page's own sections, blobs and docs' sections, and its groups
+ * and groups of assets, which a first build makes empty since the system has no asset, are kept
+ * from the live index.
  */
-function index({ at, by, live }: Change): string {
+function index({ at, live }: Change): string {
   const kept = record(live);
   const written = {
     v: 3,
@@ -120,14 +126,14 @@ function index({ at, by, live }: Change): string {
     namespace: NAMESPACE,
     libraries: [],
     sections: kept?.sections ?? {},
-    groups: [],
-    assetGroups: {},
+    groups: kept?.groups ?? [],
+    assetGroups: kept?.assetGroups ?? {},
     blobs: kept?.blobs ?? {},
     docs: { readme: "project/README.md", sections: record(kept?.docs)?.sections ?? [] },
     lastChange: {
-      by,
+      by: CHANGED.by,
       at,
-      via: BUILDER,
+      via: CHANGED.via,
       note: "Built from ui/design-system/ of kinegraph's repository.",
     },
   };
