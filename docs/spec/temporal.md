@@ -1,0 +1,217 @@
+# The Temporal runner
+
+How Temporal carries a run: what Temporal keeps and what the server's store keeps, how each occurrence arrives and each command is carried out, what a worker and a mounted process meet on Temporal's queues, and how a long run goes on. This page builds on [the machine](machine.md), whose commands a runner carries out; on [the worker protocol](worker.md), which says what a job's work is handed and gives back; and on [the manifest](manifest.md), which says what a mounted process is. It uses their words and those of the [foundations](foundations.md). Its reader is whoever runs a server on Temporal, writes a worker or a mounted process for one, or writes the runner.
+
+Temporal has words of its own, and three of them are kinegraph's words with another meaning: workflow, run and namespace. §12 says how this page writes each.
+
+## 1. What Temporal keeps, and what the store keeps
+
+A server whose runner is Temporal works in one *Temporal namespace*. Its settings name the address, the Temporal namespace, the file that holds what proves the server to Temporal, and the queues (§2, §5). It has its store as any server has, and each of the two keeps what the other does not:
+
+| Kept by | What |
+|---|---|
+| Temporal | each live run's occurrences since its last snapshot, in the order in which they arrived; and each job, timer and mounted process that is open |
+| the store | every revision; each start, with its key; each run's snapshots; each run's record; and what releases, intake and access keep |
+
+**How far a run has got is Temporal's to say.** A run goes on from what Temporal kept and from its last snapshot (foundations, statement 3). Its record is written from its state after each step and decides nothing (record §1). **Which run a key names is the store's to say,** for as long as that run's record is kept (starts §3), which may be longer than Temporal keeps a run that has ended.
+
+While the store cannot be reached, no start is taken, and a live run goes on: the writes of its record wait, and are made when the store is back. While Temporal cannot be reached, a start is still taken, and its run starts when Temporal is back (§2).
+
+## 2. A run is a program
+
+One *program* of Temporal's carries a run. Its type is `kinegraph.run`: kinegraph's own code, which drives the machine. Its id is the space's name, `/` and the run's id, so the runs of two spaces never meet, and a person who looks at Temporal finds a space's runs by the head of their ids. It runs on the *server's queue*, which the settings name, and the server's own workers carry it.
+
+**A start is written, and then carried out.** The server judges a start (starts §2). In one transaction of its store it finds that the start's key, where it has one, names no run, and writes the start: the run's id, its key, the `started` occurrence that it judged, and the run's record as it stands before the first step, with the status `pending`. Two starts with one key that arrive at one instant meet in that transaction, and one of them is written (starts §3). Then the server starts the run's program for what it wrote, and asks Temporal to refuse a second program with that id, whether the first is live or has ended. Temporal would otherwise let an id be used again once its program has ended. So a start that is carried out twice counts once. Temporal refuses for as long as it keeps a program that ended, and by then the run is `pending` no longer (§8), so nothing carries its start out again.
+
+A start that was written is carried out: at once, by the server that wrote it, and where that did not happen, by the runner's look at its runs (§8). So a start that was answered `started` runs. One whose answer was lost runs too, and its sender, who sends it again with its key, is answered with that run (starts §3).
+
+**A called run is a run like any other.** A call's `start_run` is a start with the called run's key (machine §4), judged and written as every start is. Nothing of Temporal's ties a called run to its caller: the machine's own commands stop it, send to it and hear from it (§4).
+
+## 3. How an occurrence arrives
+
+The program takes one occurrence at a time, in the order in which Temporal recorded them (foundations §2.4). `now` is the program's time as Temporal gives it when the program takes the occurrence. Temporal keeps that time with what it recorded, so a program that is carried on from its history reads the same instant again.
+
+| Occurrence | How it reaches the run's program |
+|---|---|
+| `started` | with the program's start (§2) |
+| `attempt_settled` | the end of the job's activity (§5); of the work of a mounted process, its program's word that it ended, or the runner's own settlement at the deadline (§6) |
+| `timer_fired` | a timer of Temporal's |
+| `emitted` | a signal from the program of a mounted process (§6), or from the program of a called run |
+| `called_run_ended` | a signal from the called run's program as it ends; or the answer to the call's start, where the start was refused |
+| `emitting_stopped` | a signal from the caller's program |
+| `message` | an update from the server, which took the request ([API](api.md) §7.1); or a signal from the program of the run whose message edge sent it |
+| `answered`, `hold_answered` | an update from the server, which took the answer |
+| `stop_requested` | a signal from the server or from the caller's program; or Temporal's own request that the program be cancelled, which the runner takes as a request to stop |
+
+An occurrence that arrives twice has one id, and the machine takes the first (L4). A signal or an update to a program that has ended is refused by Temporal and changes nothing, as an occurrence for a run that has ended changes nothing (machine §5.10).
+
+**What the server answers.** A `message` and an `answer` (API §7.1) are answered with what the machine made of them. The server carries each to the run's program as an *update* of Temporal's, which is a signal whose sender waits for an answer. The program takes the occurrence, and answers the update with what the step made of it: the message's verdict, or whether the answer counted. Where Temporal says that the run's program has ended, the server answers as the API page says of a run that has ended: `run_ended` for a message, and `not_open` for an answer. A `stop` waits for nothing of the machine's: the server sends the signal, and answers with the status of the run's record. Where a run's start was written and its program is not there yet (§2), each of the three is answered `unavailable`.
+
+## 4. How a command is carried out
+
+| Command | What the runner asks of Temporal |
+|---|---|
+| `run` | an activity (§5); for the work of a mounted process, the start of its program (§6) |
+| `cancel` | that the activity be cancelled; for the work of a mounted process, that its program be cancelled, by its id |
+| `set_timer`, `cancel_timer` | a timer until the instant, and its cancellation |
+| `start_run` | an activity of the server's own, which takes the start (§2) and answers with the called run, or with why the start was refused |
+| `stop_run` | a signal to the called run's program, which takes it as `stop_requested` |
+| `send` | a signal to the called run's program, which takes it as `message`; or the signal `kinegraph.message` to the program of a mounted process (§6) |
+| `emit_to_caller` | a signal to the caller's program, which takes it as `emitted` |
+| `stop_emitting` | a signal to the called run's program, which takes it as `emitting_stopped`; or the signal `kinegraph.stop_emitting` to the program of a mounted process (§6) |
+| `ask`, `withdraw` | nothing: the record's write for the step says that the approval is open, and then that it is not (record §2.6), and the window is a timer of the machine's |
+| `finish` | the end of the program, once its last write of the record is answered (§8) |
+
+The runner issues a step's commands in the machine's order (machine §6).
+
+**A command for a called run or for a mounted process waits for its start.** `stop_run`, `send` and `stop_emitting` for a called run are carried out once its `start_run` is answered. `cancel`, `send` and `stop_emitting` for a mounted process are carried out once Temporal has said that its program started.
+
+**Where Temporal takes an id, the runner gives one that is made from a key of the machine's.** An activity's id is the key of its command, which for a `run` is the attempt's key, and the id of a mounted process's program holds its job's key (§6). A key that is given as an id is written as its SHA-256 in lower-case hexadecimal, since a key may hold an id from outside the run, of any length, and Temporal's ids have a limit. No id is the number that a library of Temporal's would count for itself. A timer of Temporal's takes no id, which the next rule covers.
+
+**A step's commands are checked when a history is read again.** The id of a step's record write (§8) holds the step's number and a digest of the step's commands in their order. A build that would issue a step's commands otherwise than the history holds makes another id. Temporal's library then refuses to carry the program on, and the run waits for a build that agrees. Nothing is issued twice, and nothing in another order (E1).
+
+## 5. A job is an activity
+
+**Which queue.** A job goes to the queue that the settings name for the namespace of its kind (document §2). The name may hold the space, so that each space has workers of its own. Where it does not, one queue serves every space, and a worker reads the job's `space` (worker §2). Where the settings name no queue for a namespace, the queue has the namespace's own name. The upkeep of a provider's subscriptions (providers §5) is for no run: a program of the server's own asks for each job of it, on the queue of the provider's namespace. That program runs on the server's queue. Its type is `kinegraph.upkeep`, as its activity's is, and its id is `kinegraph.upkeep/` and the job's key, written as §4 says. No run's program has such an id, since a space's name holds no dot (principals §1). A kind of kinegraph's own that a worker does ([pack](pack.md) §1) has no namespace: its jobs go to the server's queue, and the server's own workers do them.
+
+**Which type.** An activity's type is the kind as a node writes it, such as `shop.refund@1`, at every attempt and at every turn. Upkeep's is `kinegraph.upkeep`. A provider's worker, which carries a whole catalogue (providers §4), takes every type on its queue.
+
+**What a worker is handed** is the activity's one argument: an object with the fields of the worker page (§2), without `deadline`. The worker's library reads the deadline from Temporal, which records the instant at which the attempt started.
+
+**One `run` is one attempt of Temporal's.** The runner asks Temporal to try each activity once. Whether there is another attempt is the machine's to decide (machine §5.3), and each is a new activity under the next attempt's key (E3). An attempt that must not start before an instant waits for a timer first.
+
+What the worker page says of an attempt (§4) is kept by Temporal's own limits:
+
+| The worker page says | Under Temporal |
+|---|---|
+| an attempt is handed out | Temporal records that a worker started the activity |
+| a worker beats at least every 30 seconds, and an attempt with no beat for 90 seconds is lost | the worker's library sends the activity's heartbeat. Temporal ends an activity with none for 90 seconds, and the runner settles the attempt as `attempt.lost` |
+| an attempt ends by its deadline | Temporal ends an activity that has run for the node's `timeout_seconds`, and the runner settles the attempt as `attempt.timed_out` |
+| an attempt that no worker takes waits that long | Temporal ends an activity that no worker started in the node's `timeout_seconds`, and the runner settles the attempt as `attempt.no_worker` |
+| a cancelled attempt is told `stop` at its next beat | the worker is told at its next heartbeat that the activity is cancelled |
+
+**What a worker gives back.** The activity's result is the `result` of a `settle` (worker §3). A failure is an application failure of Temporal's: its type is the error's `type`, its message the `message`, and its one detail the `details`; it is marked as not to be tried again where `retryable` is false, and its delay before a next try is `retry_after_seconds`.
+
+The runner validates a result when it arrives, and one that does not pass fails the attempt as `result.violated` (worker §3). No answer goes back to a worker here, so `ended` and `unknown` have no place, and the worker's library validates a result first, against the manifest that it carries, and writes a violation in the worker's own log.
+
+## 6. A mounted process is a program
+
+The work of a mounted process (manifest §1) is a program of Temporal's that its author wrote. The runner starts one for the firing's `run`:
+
+| Of the program | What it is |
+|---|---|
+| its type | the kind as a node writes it, such as `sales.ingest_lead@1` |
+| its queue | the queue of its kind's namespace (§5) |
+| its id | the id of the run's program, `/` and the job's key (§4) |
+| its one argument | an object with `key`, the job's key; `space`, `kind`, `version`, `run`, `node` and `tag`; `given`, which holds `config`; `connection`, `secrets` and `trace`: each as a worker is handed it (worker §2) |
+| its limit of time | how long the job may take (machine §3), as Temporal's limit on the program from its start to its last end, however often it continues as new |
+
+**It speaks to the run's program by signal, and is spoken to by signal.** The run's program has the id that §2 gives, which the argument's `space` and `run` make.
+
+| Signal | From | It carries | What it is |
+|---|---|---|---|
+| `kinegraph.emission` | the program | `job`, the job's key; `id`; `port`; `payload` | one emission, which the run takes as `emitted`. `id` is the emitter's own and no other emission of the run has it: the library makes it from the job's key and the emission's number in the program |
+| `kinegraph.ended` | the program | `job`; and `failure`, where it failed, written as a `settle`'s is (worker §3) | the program's last word: its one attempt settles, with nothing or with the failure |
+| `kinegraph.message` | the run's program | `id`, `name`, `payload` | a message of the process's own that was admitted (machine §5.8) |
+| `kinegraph.stop_emitting` | the run's program | `port` | the port is at its cap (machine §5.7) |
+
+The program is written with kinegraph's library for Temporal (worker §5), which sends the two signals and waits for Temporal's word that each arrived before it sends the next, so that they arrive in the order in which the program made them. It says `kinegraph.ended` however the author's code ends: with nothing where the code returned, and with the `failure` where it ended in an error, whether the code gave the failure or the library caught it. What the program returns to Temporal is read by no one.
+
+**It ends in one of three ways,** as the worker page says (§5). It says `kinegraph.ended`. Or the runner settles its attempt as `attempt.timed_out` at the deadline, by a timer of the run's own, which each execution sets again (§7), and cancels the program. Or the machine's `cancel` ends it: the runner asks Temporal to cancel the program by its id, and a program that has ended already is not there to cancel. A process that closes by an emission is cancelled so (machine §6), and its `kinegraph.ended`, if it comes, finds the firing closed and changes nothing (machine §5.3).
+
+**It outlives an execution of the run's program.** The runner starts it so that Temporal leaves it alone when the execution that started it ends, and that execution does not end before Temporal has said that the program started (§7). So a run that continues as new (§7) keeps its mounted processes, and reaches each by its id. A program that someone ends by force, so that it says nothing, is learnt of at its deadline. Where the run's own program is ended by force, its mounted processes go on to their limits of time, and nothing hears them.
+
+## 7. A long run
+
+Temporal carries a program on from its *history*, the list of what it recorded for the program, and a history may not grow without end. So a run's program runs in *executions*, one after another. Where an execution has taken 500 occurrences, or sooner where Temporal says that its history is long, the program *continues as new*: it saves a snapshot (machine §7), and its next execution starts from it with a history of its own. This is where the occurrences that a runner keeps of a run are cut (foundations §2.6).
+
+**It continues only when it has drained.** The program continues as new once Temporal has answered everything that the execution asked of it: every activity has ended, which is each job, each write of the record and each `start_run`, and Temporal has said of each mounted process's program that it started. Temporal would drop the answer of an activity that was open, and it promises to start a program only once it has said that it did. A mounted process that has started and a called run are programs of their own, and are not waited for.
+
+**While it drains, it keeps back what would open something new.** A `run` or a `start_run` that a step asks for is *kept back*, and so is each command that waits for a start that is kept back (§4): a `stop_run`, a `send` or a `stop_emitting` for that called run, and a `send` or a `stop_emitting` for that mounted process. The next execution issues them all, in the order in which they were asked. A `cancel` for a `run` that is kept back drops it, with what was kept back behind it: the attempt never began, and nothing is asked of Temporal for any of them. Every other command is carried out as it is asked. An occurrence that arrives while the program drains is taken by this execution or by the next, and none is lost.
+
+**A drain lasts as long as the open jobs may.** An attempt may wait for a worker for its node's `timeout_seconds` and then take that long (worker §4), and a write of the record waits for the store. Meanwhile the execution takes what arrives, and its history grows. Temporal ends a program whose history passes Temporal's own limit of length or of size, and the look writes such a run as `terminated` (§8). What stays open for long is a wait, a called run or a mounted process, and no execution waits for one of those.
+
+**The snapshot is kept in the store.** A run's state has no bound that would hold it under Temporal's limit on what one program is handed. The execution writes the snapshot to the store, and with it what the runner itself holds: each command that is kept back, in the order in which it was asked, and the deadline of each mounted process that is open (§6). The next execution is handed the name of what was written: the run, the snapshot's number and the digest of the whole. It reads it before its first step, sets each open timer and each deadline again, since each is to an instant, and issues what was kept back. Where the digest differs, the program does not go on: it fails (§8).
+
+**An execution keeps the build that began it, and a run keeps its edition.** The server's workers tell Temporal their build, and Temporal gives an execution's work to workers of the build that began it. The next execution takes the newest build. So a history is read again only by the build that made it. A new build has to agree with an old one about what crosses between them alone: a snapshot with what is written beside it, and what one program, or the server, sends another. The edition is in the snapshot and does not change (machine §1): a build carries each edition that a live run keeps.
+
+## 8. The record, and an ending from outside
+
+**The program asks for each write of the record** (record §1) after each step, as an activity on the server's queue, which the server's own workers do. The writes take effect in the order of their steps. Temporal tries a write again until it is made: the write is the runner's own, and safe to make twice. A program neither continues as new nor ends while a write is unanswered, so when a run has ended by the machine, its record holds what its state held (R2).
+
+**The runner looks at its runs** every 5 minutes, since two things happen where no program is there to say so:
+
+| What it finds | What it does |
+|---|---|
+| a start that was written, whose run is `pending`, and of which Temporal has no program, live or ended | it starts the program (§2) |
+| a program that Temporal ended otherwise than by the program's own end | it writes the run's status, with `written_by` as `runner` (record §3): `terminated`, where someone, or Temporal itself, ended the program by force; `timed_out`, where a limit of time that someone set on it ran out; and `failed`, with the error `engine.failed`, where the program itself failed. Where the run was called, it tells the caller's program that the called run ended, as the run's own end would have |
+
+The look is the server's own work, and no program of Temporal's. Where several servers serve, each looks, and what a look does is safe to do twice.
+
+The runner sets no limit of time on a run's program: a run lasts for as long as it waits for something (foundations §2.6).
+
+## 9. The workers that are seen
+
+No worker makes the three calls here, so `workers` ([API](api.md) §7.1) is answered from Temporal. For a space, it holds each worker that Temporal says is asking on a queue to which a job of one of the space's live workflows would go (§5). Of each it says `name`, the name that the worker gave Temporal; `build`, where the worker told Temporal one; `namespaces`, the namespaces of kinds whose queue that is; and `seen_at`, the instant at which Temporal last heard it ask. It says no `kinds`: Temporal does not say which types a worker carries. A worker is seen for as long as Temporal lists it.
+
+## 10. Values
+
+A value crosses Temporal as one JSON text, in the form that Temporal's libraries call plain JSON. The runner writes each in the canonical form (document §1), reads any JSON, and never has a library of Temporal's turn a value into a type of its own on the way, so a number arrives as the types page says a number is (types §2.6). What is not a value, such as a number that is not finite, is refused where it is made, as on any runner.
+
+## 11. Laws
+
+Each law names what holds it. L2 and L13 of the [foundations](foundations.md) hold this runner as they hold the local one.
+
+| # | Law | Held by |
+|---|---|---|
+| E1 | **An id is the machine's.** Every id that the runner gives Temporal is made from a run's id and from keys that are written as the machine writes one, and the id of a step's record write from the step's commands. A build that would issue a step's commands otherwise than a kept history holds does not go on from that history | this runner's suite on a Temporal server, which reads kept histories again with a build planted to issue two of a step's commands the other way round |
+| E2 | **A written start runs, once.** A start that was written has exactly one program: where the server stopped before it started the program, where it stopped after, and where the start came twice at one instant | this runner's suite, with a stop of the server planted between the write and the start, with two starts of one key sent at one instant, and with a start carried out again after its run's program has ended |
+| E3 | **Temporal repeats no work.** Each attempt that a worker starts has an attempt's key of the machine's, and no worker starts one key twice | this runner's suite, which stops workers at random and counts the starts of each key |
+
+## 12. Words
+
+These add to the words of the pages that this one builds on. Temporal's own words are said here, on the one page whose reader has Temporal in front of them (machine §8): activity, signal, update, queue, history, heartbeat.
+
+| Word | Meaning |
+|---|---|
+| **program**, of Temporal's | what Temporal calls a workflow: code that Temporal carries on from its history. It is always said so here, since a *workflow* is kinegraph's word for what a run runs, and a host and a worker are programs of another sort |
+| **execution** | one stretch of a program, from its start, or from where it continued as new, to where it ends or continues as new. Temporal calls it a run |
+| **Temporal namespace** | the part of a Temporal server that a kinegraph server works in. It is always said whole: a *namespace* is the part of a kind's name that says whose it is |
+| **the server's queue** | the queue on which the server's own workers take a run's program, the record's writes and the work of kinegraph's own kinds |
+| **continue as new** | to end one execution and start the next from a snapshot |
+| **drained**, of an execution | with nothing that it asked of Temporal left unanswered: no activity open, which is no job, no write of the record and no `start_run`, and no program of a mounted process whose start Temporal has not answered |
+| **kept back**, of a command | asked for by a step while the execution drains, and issued by the next execution: a `run`, a `start_run`, and each command that waits for the start of one of those |
+
+Never said, with what is said instead:
+
+| Not said | Said |
+|---|---|
+| workflow, of Temporal's | a program of Temporal's |
+| run, of Temporal's | an execution |
+| child workflow | the program of a mounted process; a called run |
+
+## Why
+
+**Why Temporal keeps the occurrences and the store the rest.** Temporal is made to keep what arrived for a long-lived program and to carry it on after a crash, which is statement 3 of the foundations done by someone else. It is not made to be asked which run has a key after the run has ended, nor to hold a state of any size. Each keeps what it is good at, and nothing is kept twice but the record, which decides nothing.
+
+**Why a start is written before it is carried out.** The store must say which run a key names, for longer than Temporal remembers. If the program were started first, a server that stopped between the two would leave a run that no key names, and a second start with that key would make another. Written first, the worst case is a start that is carried out late, and carrying one out twice counts once.
+
+**Why a called run is no child.** Temporal can tie one program to another, so that the second ends with the first. The machine already says when a called run is stopped and what its caller hears, on every runner. A second tie beneath that one would end called runs by a rule that no page states.
+
+**Why a message and an answer are updates.** A signal carries nothing back. What a message's verdict is, and whether an answer was the first, are the machine's to say, at the step that takes them. An update is Temporal's way to wait for that step. The record says it too, but later, and it is no answer to the request that asked.
+
+**Why every id comes from a key.** A library of Temporal's numbers what a program asks for in the order of asking, and reads a history again by those numbers. A build that asked for two jobs the other way round would then be handed each one's answer for the other, and say nothing. Ids from the machine's keys make that an error that Temporal reports. A timer has no id to give, which is why the record's write carries the digest of the whole step.
+
+**Why Temporal tries nothing again.** The machine tries a job again by a rule that the node's author wrote, and counts the attempts in the run's state. A second way of repeating work, beneath that rule, would be one that the author could not turn off, and that no record showed.
+
+**Why a job is an activity and a mounted process a program of its own.** An activity belongs to the execution that asked for it, and its answer is dropped when that execution ends. A job is short, so an execution can wait for it. A mounted process may run for days while its run takes thousands of occurrences, so it cannot belong to one execution.
+
+**Why a mounted process says that it ended.** Temporal tells an execution when a program that it started ends, and tells no later execution. A run that continued as new would never hear. So the program says so itself, by the means that it emits by, and the deadline covers the one that could not.
+
+**Why the snapshot is in the store.** What Temporal hands a program has a limit of size, and a run's state holds every token that the run took in. A name is small, and the digest ties it to one state.
+
+**Why an execution keeps its build.** Two builds that must read one history the same way must agree on every command that either ever issued, in its order. Two builds that meet only at a snapshot and at what they send each other must agree on those forms, and on nothing about how either got there.
+
+**Why the id carries the space, and nothing else does.** A mark of Temporal's on each program would have to be made known to the Temporal namespace before the first run, by whoever runs it. The head of an id needs nothing made known, and finds the same runs.
+
+**Why the runner looks at its runs.** A program that is ended by force runs no more code, so it cannot write its own ending, and a start whose server stopped has no program to write anything. Someone outside must see both. The look asks Temporal for the programs that it ended, and the store for the starts that wait, so its cost follows what went wrong and not how many runs are live.
