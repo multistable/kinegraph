@@ -161,7 +161,7 @@ Each item holds the run's own fields (record §2.1) without `input` and `output`
 
 With no `after`, the answer is the whole record. With `after`, it is the update: `number`, and of the rest what changed after that number alone (record §7), so `run` is left out where the run's own fields did not change, and a list may be empty. With `after` and `wait_seconds`, the server holds the request until the record's number is greater than `after` (§6). `wait_seconds` with no `after` is `malformed`.
 
-**`message`.** The principal is the message's sender. A run that has ended is answered `run_ended`, as the foundations say, and a run that is not in the space is `not_found`.
+**`message`.** The principal is the message's sender. A run that has ended, or that was asked to stop, is answered `run_ended`, as the foundations say, and a run that is not in the space is `not_found`.
 
 **`stop`.** A stop of a run that was asked to stop already, or that has ended, changes nothing, and is answered like the first.
 
@@ -245,7 +245,7 @@ A client that got no answer, or `unavailable`, cannot tell whether its request w
 | any call with the permission `read` or `plan` | changes nothing |
 | `start` with a `key` | makes no second run, and answers `duplicate` with the first's (starts §3) |
 | `start` with no `key` | **makes another run.** A client that may have to ask again gives a key |
-| `message` | is given the first verdict that applies, as every message is (foundations §2.5): `duplicate` where the first was taken and the run is live. Where the run has ended since, it is `run_ended`, and the record says what became of the first |
+| `message` | is given the first verdict that applies, as every message is (foundations §2.5): `duplicate` where the first was taken, and the run has not ended and was not asked to stop. Where it has ended or was asked to stop since, the second is `run_ended`, and the record says what became of the first |
 | `stop`, `label` | changes nothing more |
 | `answer` | is `not_open`, since the first counted. The record says who answered |
 | `delete` | is `not_found`, since the record is gone |
