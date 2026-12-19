@@ -5,7 +5,7 @@ covers:
 
 # Components
 
-Holds the kit's parts that carry a design rule: the guarded stop, an act that is off, a refusal, readouts, and the dial. Every part is a `k-` class of `kinegraph.css`, drawn on the canvas's components sheet.
+Holds the kit's parts that carry a design rule: the guarded stop, an act that is off, a refusal, readouts, and the dial. Every part is a `k-` class of `kinegraph.css`, drawn on the board `S10-Components`, titled "sheet 10".
 
 ### DS-KIT-001 Stop is guarded
 
