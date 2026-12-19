@@ -69,7 +69,7 @@
           "description": "The node's name in its document."
         },
         "kind": {
-          "$ref": "#/$defs/KindRef",
+          "$ref": "#/$defs/KindAndVersion",
           "description": "The node's kind and its version."
         },
         "label": {
@@ -125,7 +125,7 @@
       "pattern": "^[A-Za-z0-9_-]+$",
       "description": "A name in a document: letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too."
     },
-    "KindRef": {
+    "KindAndVersion": {
       "type": "string",
       "pattern": "^([a-z][a-z0-9_]*\\.[A-Za-z0-9_.-]{1,128}|[A-Za-z0-9_-]{1,128})@[A-Za-z0-9_.-]{1,64}$",
       "description": "A kind and its version, written `name@version` (document §2). A name with a namespace opens with it and a dot; a name with no namespace is one of kinegraph's own and has no dot."

@@ -5,9 +5,9 @@ use std::collections::BTreeMap;
 
 use kinegraph_graphs::{
     Affix, AgainstLiteral, Comparand, ConnectionField, Document, Edge, Effect, EffectPort,
-    EffectPorts, Example, Exhausted, Guard, GuardExpression, Join, Joined, KindName, KindRef,
-    KindVersion, Lang, Manifest, Match, Membership, MessageEdge, Name, Negated, Node, NodePorts,
-    OnError, One, Order, Predicate, Process, ProcessPort, Retry, Runner, Test, Trigger,
+    EffectPorts, Example, Exhausted, Guard, GuardExpression, Join, Joined, KindAndVersion,
+    KindName, KindVersion, Lang, Manifest, Match, Membership, MessageEdge, Name, Negated, Node,
+    NodePorts, OnError, One, Order, Predicate, Process, ProcessPort, Retry, Runner, Test, Trigger,
     TriggerKindName, WorkflowName,
 };
 use serde_json::{Map, json};
@@ -21,7 +21,7 @@ fn name(text: &str) -> Name {
 pub(crate) fn node(id: &str, kind: &str) -> Node {
     Node {
         id: name(id),
-        kind: KindRef(kind.to_owned()),
+        kind: KindAndVersion(kind.to_owned()),
         label: None,
         description: None,
         join: None,

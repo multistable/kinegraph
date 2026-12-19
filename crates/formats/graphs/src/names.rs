@@ -16,7 +16,7 @@ pub struct Name(#[schemars(pattern(r"^[A-Za-z0-9_-]+$"))] pub String);
 
 /// A kind and its version, written `name@version` (document §2). A name with a namespace opens with it and a dot; a name with no namespace is one of kinegraph's own and has no dot.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
-pub struct KindRef(
+pub struct KindAndVersion(
     #[schemars(pattern(
         r"^([a-z][a-z0-9_]*\.[A-Za-z0-9_.-]{1,128}|[A-Za-z0-9_-]{1,128})@[A-Za-z0-9_.-]{1,64}$"
     ))]

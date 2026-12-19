@@ -7,7 +7,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::{Guard, KindRef, Name, One, WorkflowName};
+use crate::{Guard, KindAndVersion, Name, One, WorkflowName};
 
 /// A workflow, as one file states it (document §1).
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
@@ -44,7 +44,7 @@ pub struct Node {
     /// The node's name in its document.
     pub id: Name,
     /// The node's kind and its version.
-    pub kind: KindRef,
+    pub kind: KindAndVersion,
     /// A short name for people.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(length(max = 120))]

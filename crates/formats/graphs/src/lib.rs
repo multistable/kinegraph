@@ -19,4 +19,4 @@ pub use manifest::{
     ConnectionField, Effect, EffectPort, EffectPorts, Example, LockFile, Manifest, NodePorts,
     Process, ProcessPort, Runner, Trigger,
 };
-pub use names::{KindName, KindRef, KindVersion, Name, TriggerKindName, WorkflowName};
+pub use names::{KindAndVersion, KindName, KindVersion, Name, TriggerKindName, WorkflowName};
