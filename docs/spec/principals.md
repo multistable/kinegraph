@@ -119,7 +119,7 @@ Acts are read with `read`, newest first, and may be asked for by principal, by p
 The [settings](settings.md) page says how an identity provider and a listed credential are written, and what else a start refuses (§3, §4). A server does not start where its settings:
 
 1. are in production mode, and list no credential and name no identity provider;
-2. name more than eight identity providers, mark more than one as the one for people, or mark one and say no address at which the server is reached (API §3), or one that is neither `https` nor, in development mode, at `127.0.0.1` or `localhost`: a session's cookie is sent over TLS alone (§2.2), and a browser counts its own machine as that;
+2. name more than eight identity providers, mark more than one as the one for people, or mark one and say no address at which the server is reached (API §3), or one that is neither `https` nor, in development mode, at `127.0.0.1`, `[::1]` or `localhost`: a session's cookie is sent over TLS alone (§2.2), and a browser counts its own machine as that;
 3. name an identity provider with no `audience`, with `keys` at an address that is neither `https` nor on the server's own machine, or with a `prefix` that is not written as §2.1 says;
 4. name two identity providers with one `issuer` or one `prefix`, give one the prefix `listed` or `dev`, or list two credentials under one name;
 5. give a role that is not one of the four, or a space whose name §1 does not admit;
