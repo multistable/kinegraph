@@ -30,7 +30,7 @@ A cell that says *none* means that the setting has no value until one is given. 
 | `listen` | an IP address and a port, as `127.0.0.1:5463` or `[::1]:5463` | `127.0.0.1:5463` | `0.0.0.0:5463` | `KINEGRAPH_LISTEN` | `--listen` | Where the server listens |
 | `address` | `https://` or `http://`, a host, and a port where it is not the scheme's own, with nothing after it | none | | `KINEGRAPH_ADDRESS` | | The server's own address (API §3): where a person's browser reaches it |
 | `store.kind` | `memory`, `sqlite` or `postgres` | `sqlite` | none | `KINEGRAPH_STORE_KIND` | | Where the store is kept: in memory, and lost when the server stops; in the SQLite file that `store.data` names; or in the Postgres database that `store.url` names |
-| `store.data` | a path | `.kinegraph/dev.db` | none | `KINEGRAPH_STORE_DATA` | | The file of a `sqlite` store. It is made where it is missing, with the directories above it |
+| `store.data` | a path | `.kinegraph/dev.db` | none | `KINEGRAPH_STORE_DATA` | | The file of a `sqlite` store. Whatever makes the store makes the file where it is missing, with the directories above it ([versions](versions.md) §3) |
 | `store.url` | `postgresql://<user>@<host>:<port>/<database>` | none | | `KINEGRAPH_STORE_URL` | | The database of a `postgres` store. It holds no password. The store verifies the database's certificate and its name. Its query may say `sslmode=disable`, which turns that off, and nothing else |
 | `store.ca` | a path | none | | `KINEGRAPH_STORE_CA` | | A file of certificates, in PEM, against which the database's certificate is verified, in place of the system's own |
 | `store.password_file` | a path | none | | `KINEGRAPH_STORE_PASSWORD_FILE` | | The file that holds the password of the user that `store.url` names |
@@ -44,6 +44,8 @@ A cell that says *none* means that the setting has no value until one is given. 
 | `runner.temporal.ca` | a path | none | | `KINEGRAPH_RUNNER_TEMPORAL_CA` | | A file of certificates, in PEM, against which Temporal's certificate is verified, in place of the system's own |
 | `runner.temporal.api_key_file` | a path | none | | `KINEGRAPH_RUNNER_TEMPORAL_API_KEY_FILE` | | The file that holds the API key that proves the server to Temporal: one line of text, which the server sends with each request. A server with none presents nothing. No certificate of the server's own is presented |
 | `runner.temporal.queue` | a text | `kinegraph` | | `KINEGRAPH_RUNNER_TEMPORAL_QUEUE` | | The server's queue (Temporal runner §2) |
+| `runner.temporal.worker_deployment` | a text | the server's queue's name | | `KINEGRAPH_RUNNER_TEMPORAL_WORKER_DEPLOYMENT` | | The worker deployment that the server's workers tell Temporal (Temporal runner §7) |
+| `runner.temporal.build` | a text | the program's version | | `KINEGRAPH_RUNNER_TEMPORAL_BUILD` | | The build that the server's workers tell Temporal (Temporal runner §7, versions §4) |
 | `runner.temporal.queues` | a table from a namespace of kinds (document §2) to a queue's name | empty | | | | The queue of each namespace's jobs (Temporal runner §5). `{space}` in a name stands for the job's space. A namespace that the table leaves out has the queue of its own name |
 | `access.identity_providers` | a list of at most eight tables (§3) | empty | | | | The identity providers that the server trusts (principals §2.1), and which of them is the one for people (principals §2.2) |
 | `access.credentials` | a list of tables (§3) | empty | | | | The listed credentials (principals §2.3) |

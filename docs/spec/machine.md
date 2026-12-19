@@ -15,7 +15,7 @@ apply(graph, state, occurrence, now) → state, commands
 
 The function reads nothing else (law 1). One call of it is a *step*. In a step the machine takes the occurrence in, and then fires every node that has become ready, and every node that those firings make ready, until no node is ready without another occurrence (foundations, statement 6). A node whose work the machine does itself settles inside the step: a trigger, a transform, a choice, a map, a collect.
 
-A run keeps one *edition* from its start, and its state names it. This page states edition `1`.
+A run keeps one *edition* from its start, and its state names it. This page states edition `1`. The [versions](versions.md) page says what makes an edition new (§2).
 
 ## 2. Occurrences
 
