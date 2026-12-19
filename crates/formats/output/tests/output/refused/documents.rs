@@ -3,17 +3,17 @@
 
 use serde_json::{Value, json};
 
-use super::passed;
+use super::{passed, planted};
 use crate::schemas::File;
 
-/// A document that passes, which each case plants with one fault.
+/// A document that passes, which each case plants with one fault. Its node writes a value of each closed set that no case plants, so that each name is held.
 fn document() -> Value {
     json!({
         "kinegraph": 1,
         "name": "refunds",
         "nodes": [
             {"id": "start", "kind": "on_start@1"},
-            {"id": "refund", "kind": "shop.refund@1", "retry": {"attempts": 3},
+            {"id": "refund", "kind": "shop.refund@1", "on_error": "continue", "retry": {"attempts": 3, "exhausted": "hold"},
              "when": {"$expr": "input.cents > 0"}, "with": {"order_id": {"$expr": "input.order_id"}}}
         ],
         "edges": [{"from": "start", "to": "refund"}],
@@ -136,18 +136,6 @@ fn a_node_with_a_fault_is_refused() {
         ),
         ("an id with a space", "/nodes/0", "id", json!("a b")),
         (
-            "a kind with no version",
-            "/nodes/1",
-            "kind",
-            json!("shop.refund"),
-        ),
-        (
-            "a namespace with an upper-case letter",
-            "/nodes/1",
-            "kind",
-            json!("Shop.refund@1"),
-        ),
-        (
             "a join that is not one of the six",
             "/nodes/1",
             "join",
@@ -165,6 +153,69 @@ fn a_node_with_a_fault_is_refused() {
             "/nodes/1",
             "connection",
             json!(connection),
+        ),
+        (
+            "an error policy that is not one of the two",
+            "/nodes/1",
+            "on_error",
+            json!("ignore"),
+        ),
+    ];
+
+    assert_eq!(passed(File::Document, &document(), &cases), Ok(Vec::new()));
+}
+
+/// A document's schema refuses a node's kind in each form that the document page does not give.
+///
+/// Scenario: a node of a document that passes is given a kind with one fault at a time.
+///
+/// Expected behavior:
+/// - each of the planted documents is refused, among them a name and a version one character past their bounds.
+#[test]
+fn a_node_whose_kind_has_a_fault_is_refused() {
+    let name = "a".repeat(129);
+    let cases = [
+        (
+            "a kind with no version",
+            "/nodes/1",
+            "kind",
+            json!("shop.refund"),
+        ),
+        (
+            "a namespace with an upper-case letter",
+            "/nodes/1",
+            "kind",
+            json!("Shop.refund@1"),
+        ),
+        (
+            "a kind of 129 characters after its namespace",
+            "/nodes/1",
+            "kind",
+            json!(format!("shop.{name}@1")),
+        ),
+        (
+            "a kind of kinegraph's own of 129 characters",
+            "/nodes/1",
+            "kind",
+            json!(format!("{name}@1")),
+        ),
+        (
+            "a kind with an empty version",
+            "/nodes/1",
+            "kind",
+            json!("shop.refund@"),
+        ),
+        (
+            "a namespace with no name after it",
+            "/nodes/1",
+            "kind",
+            json!("shop.@1"),
+        ),
+        (
+            "a kind with no name before its version",
+            "/nodes/1",
+            "kind",
+            json!("@1"),
         ),
     ];
 
@@ -205,6 +256,12 @@ fn a_retry_beyond_its_bounds_is_refused() {
             "/nodes/1/retry",
             "max_seconds",
             json!(60),
+        ),
+        (
+            "an end of the attempts that is not one of the two",
+            "/nodes/1/retry",
+            "exhausted",
+            json!("retry"),
         ),
     ];
 
@@ -263,6 +320,20 @@ fn a_guard_with_a_fault_is_refused() {
             "when",
             json!({"op": "matches", "subject": "input.a", "value": long}),
         ),
+    ];
+
+    assert_eq!(passed(File::Document, &document(), &cases), Ok(Vec::new()));
+}
+
+/// A document's schema refuses a field that a predicate does not take, for each form of predicate.
+///
+/// Scenario: a node's guard is replaced by a predicate of each form, each with one field that the form does not take.
+///
+/// Expected behavior:
+/// - each of the planted documents is refused.
+#[test]
+fn a_predicate_with_a_field_that_it_does_not_take_is_refused() {
+    let cases = [
         (
             "a field that an `and` does not take",
             "/nodes/1",
@@ -281,7 +352,99 @@ fn a_guard_with_a_fault_is_refused() {
             "when",
             json!({"op": "exists", "subject": "input.a", "value": 1}),
         ),
+        (
+            "a field that a `not` does not take",
+            "/nodes/1",
+            "when",
+            json!({"op": "not", "condition": {"op": "exists", "subject": "input.a"}, "strict": true}),
+        ),
+        (
+            "a field that `equals` does not take",
+            "/nodes/1",
+            "when",
+            json!({"op": "equals", "subject": "input.a", "value": 1, "strict": true}),
+        ),
+        (
+            "a field that `in` does not take",
+            "/nodes/1",
+            "when",
+            json!({"op": "in", "subject": "input.a", "value": [1], "strict": true}),
+        ),
+        (
+            "a field that `contains` does not take",
+            "/nodes/1",
+            "when",
+            json!({"op": "contains", "subject": "input.a", "value": "b", "strict": true}),
+        ),
+        (
+            "a field that `starts_with` does not take",
+            "/nodes/1",
+            "when",
+            json!({"op": "starts_with", "subject": "input.a", "value": "b", "strict": true}),
+        ),
+        (
+            "a field that `matches` does not take",
+            "/nodes/1",
+            "when",
+            json!({"op": "matches", "subject": "input.a", "value": "b", "strict": true}),
+        ),
     ];
 
     assert_eq!(passed(File::Document, &document(), &cases), Ok(Vec::new()));
+}
+
+/// A document's schema takes a guard in each form that the document page gives, each operator and both languages.
+///
+/// Scenario: a document that passes is given, as its node's guard, each operator of a predicate in turn, and an expression in each language.
+///
+/// Expected behavior:
+/// - every one of the documents passes.
+#[test]
+fn a_guard_in_each_form_passes() {
+    let a = json!({"op": "exists", "subject": "input.a"});
+    let mut guards = vec![
+        json!({"$expr": "input.cents > 0", "lang": "jsonata"}),
+        json!({"$expr": "input.cents > 0", "lang": "cel"}),
+        json!({"op": "and", "conditions": [a, a]}),
+        json!({"op": "or", "conditions": [a, a]}),
+        json!({"op": "not", "condition": a}),
+    ];
+    let valued = [
+        ("equals", json!(1)),
+        ("not_equals", json!(1)),
+        ("greater_than", json!(1)),
+        ("greater_than_or_equal", json!(1)),
+        ("less_than", json!("b")),
+        ("less_than_or_equal", json!("b")),
+        ("in", json!([1])),
+        ("not_in", json!([1])),
+        ("contains", json!("b")),
+        ("not_contains", json!("b")),
+        ("starts_with", json!("b")),
+        ("ends_with", json!("b")),
+        ("matches", json!("^b")),
+    ];
+    for (op, value) in valued {
+        guards.push(json!({"op": op, "subject": "input.a", "value": value}));
+    }
+    for op in [
+        "exists",
+        "not_exists",
+        "is_null",
+        "is_not_null",
+        "is_truthy",
+        "is_falsy",
+    ] {
+        guards.push(json!({"op": op, "subject": "input.a"}));
+    }
+
+    let refused: Vec<Value> = guards
+        .into_iter()
+        .filter(|guard| {
+            planted(document(), "/nodes/1", "when", guard.clone())
+                .is_none_or(|value| File::Document.complaints(&value) != Ok(Vec::new()))
+        })
+        .collect();
+
+    assert_eq!(refused, Vec::<Value>::new());
 }

@@ -48,7 +48,6 @@ fn assert_manifest_refuses(base: &Value, cases: &[(&str, &str, &str, Value)]) {
 /// - each of the planted manifests is refused, among them one that keeps a state, one whose port closes, and one whose config schema is no object.
 #[test]
 fn an_effect_with_a_fault_is_refused() {
-    let version = "1".repeat(65);
     let cases = [
         ("another version of the format", "", "manifest", json!(2)),
         (
@@ -57,7 +56,6 @@ fn an_effect_with_a_fault_is_refused() {
             "shape",
             json!("pure"),
         ),
-        ("a version of 65 characters", "", "version", json!(version)),
         (
             "a connection that is neither",
             "",
@@ -95,11 +93,54 @@ fn an_effect_with_a_fault_is_refused() {
             json!(true),
         ),
         (
+            "an example with a field that an example does not take",
+            "",
+            "examples",
+            json!([{"with": {}, "port": "main", "output": {}, "note": "x"}]),
+        ),
+    ];
+
+    assert_manifest_refuses(&effect(), &cases);
+}
+
+/// A manifest's schema refuses a kind and a version in each form that the manifest page does not give.
+///
+/// Scenario: a manifest of an effect that passes is given a kind or a version with one fault at a time.
+///
+/// Expected behavior:
+/// - each of the planted manifests is refused, among them a name and a version one character past either end of their bounds.
+#[test]
+fn a_manifest_whose_kind_or_version_has_a_fault_is_refused() {
+    let name = "a".repeat(129);
+    let version = "1".repeat(65);
+    let cases = [
+        ("a version of 65 characters", "", "version", json!(version)),
+        (
             "a kind that carries a version",
             "",
             "kind",
             json!("shop.refund@1"),
         ),
+        (
+            "a kind of 129 characters after its namespace",
+            "",
+            "kind",
+            json!(format!("shop.{name}")),
+        ),
+        (
+            "a kind of kinegraph's own of 129 characters",
+            "",
+            "kind",
+            json!(name),
+        ),
+        ("an empty version", "", "version", json!("")),
+        (
+            "a namespace with no name after it",
+            "",
+            "kind",
+            json!("shop."),
+        ),
+        ("an empty kind", "", "kind", json!("")),
     ];
 
     assert_manifest_refuses(&effect(), &cases);
@@ -110,10 +151,16 @@ fn an_effect_with_a_fault_is_refused() {
 /// Scenario: a manifest of a process that passes is planted with one fault at a time.
 ///
 /// Expected behavior:
-/// - the manifest without a fault passes;
+/// - the manifest without a fault passes, and so does one of a mounted process;
 /// - each of the planted manifests is refused.
 #[test]
 fn a_process_with_a_fault_is_refused() {
+    let mounted = json!({
+        "manifest": 1, "kind": "shop.pick", "version": "1", "shape": "process",
+        "description": "Wait for a pick.", "config": {"type": "object"},
+        "ports": {"picked": {"closes": true, "schema": {"type": "object"}}},
+        "runner": "temporal", "timeout_seconds": 86_400
+    });
     let cases = [
         (
             "a runner that is not Temporal",
@@ -140,8 +187,15 @@ fn a_process_with_a_fault_is_refused() {
             "event",
             json!({"type": "object"}),
         ),
+        (
+            "node ports with a field that they do not take",
+            "",
+            "node_ports",
+            json!({"stated_by": "ports", "schema": {}, "note": "x"}),
+        ),
     ];
 
+    assert_eq!(File::Manifest.complaints(&mounted), Ok(Vec::new()));
     assert_manifest_refuses(&process(), &cases);
 }
 
@@ -172,6 +226,18 @@ fn a_trigger_with_a_fault_is_refused() {
             "",
             "ports",
             json!({"main": {"schema": {}}}),
+        ),
+        (
+            "a kind of 129 characters after its namespace",
+            "",
+            "kind",
+            json!(format!("tickets.{}", "a".repeat(129))),
+        ),
+        (
+            "a namespace with no name after it",
+            "",
+            "kind",
+            json!("tickets."),
         ),
     ];
 
