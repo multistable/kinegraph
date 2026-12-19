@@ -116,7 +116,7 @@ A message edge has an id because each of its messages gets a receipt, and a rece
 
 A value is written in one of four forms. The types page says where each may stand and what it gives (types §2.4). This section says how each is written.
 
-**A literal** is any JSON value, and gives itself.
+**A literal** is any JSON value in which no object holds the key `$expr`, and gives itself.
 
 **An expression** is an object with the one key `$expr`, whose value is the text in JSONata: `{"$expr": "input.cents / 100"}`. A field of a node's configuration takes an expression where its kind's manifest says so. Three fields take one whatever the kind: a message edge's `payload`, a trigger's `input_mapping`, and the document's `output`. A guard may be one too. The check refuses an expression anywhere else. Where a field takes an expression, so does each position inside a literal object or list that is written there:
 
