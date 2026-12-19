@@ -53,8 +53,11 @@ SPDX-License-Identifier = "CC-BY-SA-4.0"
 [[annotations]]
 path = [
     ".claude/settings.json",
+    ".github/release-please-config.json",
+    ".github/release-please-manifest.json",
     ".perch/package.json",
     ".perch/pnpm-lock.yaml",
+    "CHANGELOG.md",
     "Cargo.lock",
     "contracts/**/*.json",
     "python/.python-version",

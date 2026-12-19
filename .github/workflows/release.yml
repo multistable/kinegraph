@@ -2,9 +2,10 @@
 # The release: builds the program once for each platform of packaging/release.toml,
 # packs its archive and its wheel with the notices of what it is built from, lists
 # every artefact, the two clients among them, with its digest in SHA256SUMS, names what a release attests, and
-# proves each archive and wheel on its own platform. Its publishing jobs run only
-# for a run started by hand on `main`, and only as dry runs while `RELEASE` says
-# `dry`. A push to `main` also publishes its development build (the job `dev`).
+# proves each archive and wheel on its own platform. Its publishing jobs run on
+# `main` for a version with no tag: on a push when the version is stable, which the
+# merge of the release pull request makes, and by hand for any version; and only as
+# dry runs while `RELEASE` says `dry`. A push to `main` also publishes its development build (the job `dev`).
 #
 # A push to `main` runs it when it changes what a release is made of, the first list
 # of paths below; no other path is something that the program, the page or the
@@ -96,6 +97,7 @@ jobs:
       pnpm-url: ${{ steps.pins.outputs.pnpm-url }}
       pnpm-sha256: ${{ steps.pins.outputs.pnpm-sha256 }}
       untagged: ${{ steps.tagged.outputs.untagged }}
+      stable: ${{ steps.tagged.outputs.stable }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -116,6 +118,7 @@ jobs:
           found=0
           git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null || found=$?
           python3 -I packaging/package.py untagged "$found" >> "$GITHUB_OUTPUT"
+          python3 -I packaging/package.py stable >> "$GITHUB_OUTPUT"
       # The versions that the checks run, from `tools/xtask/tools.toml`. Not by the action
       # `tools`, whose files come from a cache: what is published is built from nothing kept.
       - name: Read the pins of uv, Node and pnpm
@@ -683,15 +686,15 @@ jobs:
           done
 
   # The publishing jobs, one for each registry, in munus's order: npm, PyPI, the
-  # image, and the release on GitHub last. Each runs only for a run started by hand
-  # on `main` that finds the version untagged, behind the environment `release`, whose
+  # image, and the release on GitHub last. Each runs on `main` for an untagged
+  # version, on a push when it is stable and by hand for any, behind the environment `release`, whose
   # reviewer approves the run while it has one. Each first asks the environment
   # whether it admits `main` alone (`packaging/gate.py`), then checks every file it
   # takes against this run's SHA256SUMS. While `RELEASE` says `dry`, each makes its
   # registry's dry run, and no step that publishes is reached.
   publish-npm:
     name: publish to npm
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.plan.outputs.untagged == 'true'
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.untagged == 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.plan.outputs.stable == 'true'))
     needs: [plan, attest, prove, prove-musl, prove-clients]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -740,7 +743,7 @@ jobs:
 
   publish-pypi:
     name: publish to PyPI
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.plan.outputs.untagged == 'true'
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.untagged == 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.plan.outputs.stable == 'true'))
     needs: [plan, publish-npm]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -799,7 +802,7 @@ jobs:
 
   publish-image:
     name: publish the image
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.plan.outputs.untagged == 'true'
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.untagged == 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.plan.outputs.stable == 'true'))
     needs: [plan, publish-pypi]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -851,7 +854,7 @@ jobs:
 
   publish-github:
     name: release on GitHub
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.plan.outputs.untagged == 'true'
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.untagged == 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.plan.outputs.stable == 'true'))
     needs: [plan, publish-image]
     runs-on: ubuntu-24.04
     timeout-minutes: 15

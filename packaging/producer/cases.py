@@ -32,7 +32,7 @@ from producer.release import (
     licence_files,
     python_spelling,
 )
-from producer.sums import dev_tag, files, npm_files, unsummed, untagged
+from producer.sums import dev_tag, files, npm_files, stable, unsummed, untagged
 from producer.wheels import Build, pypi_accepts, record_line, wheel, wheel_problems
 
 Cases = list[tuple[str, bool]]
@@ -353,6 +353,10 @@ def sums_cases(release: Release) -> Cases:
     except SystemExit as stop:
         unread = "cannot be read" in str(stop.code)
     results.append(("tags that `git ls-remote` cannot read are refused", unread))
+    results.append(
+        ("a version with no pre-release part is stable", stable("1.2.0") == "stable=true")
+    )
+    results.append(("a pre-release is not stable", stable("0.1.0-alpha.0") == "stable=false"))
     commit = "0123456789abcdef0123456789abcdef01234567"
     results.append(
         (
