@@ -23,33 +23,31 @@ function given(path: string): string {
   return resolve(process.env.INIT_CWD ?? ".", path);
 }
 
-if (import.meta.main) {
-  const [first, option, live, ...rest] = process.argv.slice(2);
-  const hashOnly = first === "--hash" && option === undefined;
-  const indexed = option === undefined || (option === "--index" && live !== undefined);
-  if (first === undefined || rest.length > 0 || !(hashOnly || indexed)) {
-    throw new Error(
-      "give the folder to write the files in, with `--index <file>` or not; or `--hash`",
-    );
+const [first, option, live, ...rest] = process.argv.slice(2);
+const hashOnly = first === "--hash" && option === undefined;
+const indexed = option === undefined || (option === "--index" && live !== undefined);
+if (first === undefined || rest.length > 0 || !(hashOnly || indexed)) {
+  throw new Error(
+    "give the folder to write the files in, with `--index <file>` or not; or `--hash`",
+  );
+}
+const parts = artifact(artifactSources(ROOT), {
+  at: new Date().toISOString().replace(/\.\d+Z$/u, "Z"),
+  live: live === undefined ? undefined : JSON.parse(readFileSync(given(live), "utf8")),
+});
+let said = [hash(parts), ...hashes(parts)];
+if (!hashOnly) {
+  const project = join(given(first), "project");
+  for (const { path, body } of parts) {
+    const file = join(project, path);
+    // oxlint-disable-next-line eslint/no-await-in-loop -- the cover is written after what it shows, and the index last
+    await mkdir(dirname(file), { recursive: true });
+    // oxlint-disable-next-line eslint/no-await-in-loop -- as above
+    await writeFile(file, body);
   }
-  const parts = artifact(artifactSources(ROOT), {
-    at: new Date().toISOString().replace(/\.\d+Z$/u, "Z"),
-    live: live === undefined ? undefined : JSON.parse(readFileSync(given(live), "utf8")),
-  });
-  let said = [hash(parts), ...hashes(parts)];
-  if (!hashOnly) {
-    const project = join(given(first), "project");
-    for (const { path, body } of parts) {
-      const file = join(project, path);
-      // oxlint-disable-next-line eslint/no-await-in-loop -- the cover is written after what it shows, and the index last
-      await mkdir(dirname(file), { recursive: true });
-      // oxlint-disable-next-line eslint/no-await-in-loop -- as above
-      await writeFile(file, body);
-    }
-    said = [`${parts.length} files under ${project}`];
-  }
-  for (const line of said) {
-    // oxlint-disable-next-line eslint/no-console -- this is a program, and the line is what it says
-    console.log(line);
-  }
+  said = [`${parts.length} files under ${project}`];
+}
+for (const line of said) {
+  // oxlint-disable-next-line eslint/no-console -- this is a program, and the line is what it says
+  console.log(line);
 }
