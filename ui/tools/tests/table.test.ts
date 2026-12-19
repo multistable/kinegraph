@@ -51,20 +51,27 @@ const LONGEST = "n".repeat(64);
 
 /**
  * Each table at a limit that the artifact or the schema sets, with the values at that limit: the
- * most and the fewest of each count, length and repeat, and the words that only open with one the
- * schema refuses.
+ * most and the fewest of each count, length and repeat; a value for each alternative and each
+ * optional part that the schema takes; and the words that only open with one the schema refuses.
  */
 const AT_LIMITS: [string, string][] = [
-  ["12 families besides the artifact's own", small(families(11))],
+  [
+    "12 families besides the artifact's own, beside each of its own",
+    small({ ...families(11), radius: family(["r", "2px"]), shadow: family() }),
+  ],
   ["a family of 60 design tokens", small({ size: family(...many(60)) })],
+  [
+    "a shadow whose offsets and spread are below 0, with a blur in px",
+    small({ shadow: family(["raise", "-1px -2px 2px -1px #000000"]) }),
+  ],
   [
     "a family and a design token, each named in 64 characters",
     small({ [LONGEST]: family([LONGEST, "1px"]) }),
   ],
   [
-    "plain values of one character and of 200, a bare fraction, and words of one letter",
+    "plain values of 1 and 200 characters, a fraction with no whole part, words of one letter",
     small({
-      size: family(["one", "0"], ["most", "1".repeat(200)], ["bare", ".5px"], ["x", "x-y"]),
+      size: family(["one", "0"], ["most", "1".repeat(200)], ["point", ".5px"], ["x", "x-y"]),
     }),
   ],
   [
@@ -87,8 +94,13 @@ const AT_LIMITS: [string, string][] = [
     ),
   ],
   [
-    "type styles of the weights 1 and 1000",
-    small(styled({ fontWeight: 1 }, { ...STYLE, name: "heavy", fontWeight: 1000 })),
+    "type styles of weights 1 and 1000, a letter spacing below 0 in px, and their own face",
+    small(
+      styled(
+        { fontWeight: 1, letterSpacing: "-0.5px" },
+        { ...STYLE, name: "heavy", family: "mono", fontWeight: 1000 },
+      ),
+    ),
   ],
 ];
 
@@ -96,12 +108,14 @@ const AT_LIMITS: [string, string][] = [
  * A table at a limit that the artifact or the schema sets is taken whole.
  *
  * Scenario: the small table is read with the values at each limit, one table at a time: 12
- * families besides the artifact's own; a family of 60 design tokens; a family and a design token
+ * families besides the artifact's own, beside each of its own; a family of 60 design tokens; a
+ * shadow whose offsets and spread are below 0, with a blur in px; a family and a design token
  * named in 64 characters; plain values of one character and of 200, a fraction with no whole part,
  * and a keyword of words of one letter; the plain values `initially` and `revert-layers`, which
  * only open with a CSS-wide keyword; a font stack of a quoted name of two words and the bare words
  * `Initially` and `inherit2`; fonts whose family and file are of one character and whose family is
- * of 64, of the weights 1 to 1000; and type styles of the weights 1 and 1000.
+ * of 64, of the weights 1 to 1000; and type styles of the weights 1 and 1000, of a letter spacing
+ * below 0 in px, and of a face of their own.
  *
  * Expected behavior:
  * - each is taken.

@@ -64,8 +64,8 @@ export type Read =
   | { readonly kind: "taken"; readonly table: Table }
   | { readonly kind: "refused"; readonly faults: readonly string[] };
 
-/** The families that the artifact names. */
-const NAMED = new Set(["color", "type", "spacing", "radius", "shadow"]);
+/** The artifact's own families of design tokens; its `type`, of type styles, is read apart. */
+const NAMED = new Set(["color", "spacing", "radius", "shadow"]);
 const MOST_FAMILIES = 12;
 const MOST_DESIGN_TOKENS = 60;
 /** The layers that each layer's alias may name: only a lower one, so that no alias goes round. */
