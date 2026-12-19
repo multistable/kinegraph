@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # From https://github.com/multistable/munus at
 # eb1d956e0904efbd6d0225760ed756fecdb49b23, by The munus Authors, without the
-# commands of a release: its plan, its crates, and the licences of its tools.
+# commands that only its release runs: `bundles` and `attestations`, `crates`,
+# `manifests`, `answer` and `installed`, `notices-name`, `steady-bom` and
+# `bom-folder`, `build-licences` and `npm-can-publish`.
 # /// script
 # requires-python = ">=3.11"
 # ///
