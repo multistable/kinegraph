@@ -9,9 +9,9 @@
 //   exits 1.
 //
 // A table of design tokens that is refused is said, reason by reason: each field that its schema
-// refuses, and, once the schema takes the table, each disagreement between its fields and each
-// font or licence file that it names and that is missing; nothing is written, and it exits 1. With
-// `--check`, a stale file and a reason are each a line in the form that GitHub reads,
+// refuses; once the schema takes the table, each disagreement between its fields; and once none
+// remains, each font or licence file that it names and that is missing. Nothing is written, and it
+// exits 1. With `--check`, a stale file and a reason are each a line in the form that GitHub reads,
 // `::error file=<path>,line=1,…,title=<what>::<what is wrong>`, so that `cargo xtask verify` reads
 // them as findings.
 import { existsSync } from "node:fs";
