@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-// Writes the design system's generated files from its sources: the canvas kit.
+// Writes the design system's generated files from its sources: the canvas's design tokens and
+// stylesheet, in `ui/design-system/canvas/kit/`.
 //
 // Run from the repository's root:
 //
 // - `pnpm --dir ui run gen` writes each file that is stale, and prints `wrote <path>`;
-// - with `--check` it writes nothing, prints `stale <path>` with the command that mends it, and
+// - with `--check` it writes nothing, prints each stale file with the command that mends it, and
 //   exits 1.
 //
-// A table of design tokens that the Design System artifact would not take whole is refused: each
-// reason is printed, nothing is written, and it exits 1.
+// A table of design tokens that is refused is said, reason by reason; nothing is written, and it
+// exits 1. With `--check`, a stale file and a reason are each a line in the form that GitHub
+// reads, `::error file=<path>,line=1,…,title=<what>::<what is wrong>`, so that `cargo xtask verify`
+// reads them as findings.
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 
@@ -16,6 +19,14 @@ import { COMMAND, generate } from "./src/files.ts";
 
 /** The repository's root, from which every path here is named. */
 const ROOT = new URL("../../", import.meta.url);
+
+/** The table of design tokens, which a refusal names. */
+const TABLE = "ui/design-system/foundations/tokens.json";
+
+/** Returns a finding in the form that GitHub reads, at the first line of a file. */
+function finding(path: string, title: string, says: string, help: string): string {
+  return `::error file=${path},line=1,endLine=1,title=${title}::${says}%0A  help: ${help}`;
+}
 
 /** Writes a file where it is stale, or with `check` only finds that it is. Returns what it says. */
 async function renew(check: boolean, path: string, text: string): Promise<string[]> {
@@ -26,7 +37,8 @@ async function renew(check: boolean, path: string, text: string): Promise<string
   }
   if (check) {
     process.exitCode = 1;
-    return [`stale ${path}: run \`${COMMAND}\`, and commit what it writes`];
+    const help = `run \`${COMMAND}\`, and commit what it writes`;
+    return [finding(path, "stale", "the file is not what its sources write", help)];
   }
   await mkdir(new URL(".", place), { recursive: true });
   await writeFile(place, text);
@@ -42,7 +54,16 @@ if (import.meta.main) {
   const outcome = generate(ROOT);
   const said =
     outcome.kind === "refused"
-      ? outcome.faults.map((fault) => `refused: ${fault}`)
+      ? outcome.faults.map((fault) =>
+          check
+            ? finding(
+                TABLE,
+                "refused",
+                fault,
+                "change the sources as the design system's README says",
+              )
+            : `refused: ${fault}`,
+        )
       : (await Promise.all(outcome.files.map(({ path, text }) => renew(check, path, text)))).flat();
   if (outcome.kind === "refused") {
     process.exitCode = 1;

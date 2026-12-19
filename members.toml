@@ -282,11 +282,12 @@ publishes = ["ui/bundle"]
 reads = ["typescript"]
 prepare = "pnpm --dir ui install --frozen-lockfile"
 
-# The design system's generated files, from its sources: the canvas kit.
+# The design system's generated files, from its sources: the canvas's design tokens and
+# stylesheet. A stale file, and each reason that the table is refused, is a finding.
 [member.ui.check.design-system]
 run = "pnpm --dir ui run gen --check"
-report = "files"
-fix = "Run `pnpm --dir ui run gen`, and commit what it writes."
+report = "github"
+fix = "Run `pnpm --dir ui run gen`, and commit what it writes; for a refused table, change the sources as `ui/design-system/README.md` says."
 
 [member.ui.check.layout]
 run = "ui/node_modules/.bin/prettier --list-different ui"
@@ -317,9 +318,8 @@ run = "ast-grep scan --format github ui"
 report = "github"
 fix = "Change the code as `tools/xtask/rules/` says, which holds a file of `{code}` for each language."
 
-# A canvas is data, kept as it was signed off, and left out of the count.
 [member.ui.check.folder-size]
-run = "xtask folders 15 ui :!ui/design-system/canvases/**"
+run = "xtask folders 15 ui"
 report = "cases"
 fix = "Part the folder into folders, each for one thing."
 

@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: Apache-2.0
+// The program that writes the generated files, run in a small repository of the test's own: what
+// it says and how it exits when a file is stale and when the table is refused, and the refusal of a
+// table whose font has no file.
+import { spawnSync } from "node:child_process";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { afterAll, expect, test } from "vitest";
+
+import { generate, GENERATED } from "../src/files.ts";
+
+const TOOLS = fileURLToPath(new URL("../", import.meta.url));
+const TABLE = "ui/design-system/foundations/tokens.json";
+const REASON = "color: `black ink` is no name that the artifact and a stylesheet take";
+const made: string[] = [];
+
+afterAll(() => {
+  for (const root of made) {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+/** Returns a small table of design tokens, with the fonts given, that is otherwise taken. */
+function table(fonts: readonly unknown[] = [], name = "black"): unknown {
+  return {
+    name: "small",
+    version: 1,
+    color: {
+      themes: [{ id: "light" }, { id: "dark" }],
+      tokens: [{ name, value: "#000000", usage: "Raw. Black." }],
+    },
+    type: { fonts, families: { text: "system-ui" }, groups: [] },
+    duration: { tokens: [{ name: "motion-reduced", value: "0ms", usage: "Raw. No time." }] },
+  };
+}
+
+/** Returns the root of a small repository: the program and its code, the table, and the files given. */
+function repository(source: unknown, files: Readonly<Record<string, string>> = {}): string {
+  const root = mkdtempSync(join(tmpdir(), "kinegraph-gen-"));
+  made.push(root);
+  mkdirSync(join(root, "ui/tools"), { recursive: true });
+  cpSync(join(TOOLS, "generate.ts"), join(root, "ui/tools/generate.ts"));
+  cpSync(join(TOOLS, "src"), join(root, "ui/tools/src"), { recursive: true });
+  symlinkSync(join(TOOLS, "node_modules"), join(root, "ui/tools/node_modules"));
+  for (const [path, text] of Object.entries({ [TABLE]: JSON.stringify(source), ...files })) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  }
+  return root;
+}
+
+/** Runs the program of a small repository with the words given: how it exits, and its lines. */
+function run(root: string, ...words: string[]): [number | null, string[]] {
+  const ran = spawnSync(process.execPath, [join(root, "ui/tools/generate.ts"), ...words], {
+    encoding: "utf8",
+  });
+  return [ran.status, ran.stdout.split("\n").filter((line) => line !== "")];
+}
+
+/** Returns where a finding in the form that GitHub reads is, and what it is: the part before `::`. */
+function where(line: string): string | undefined {
+  return line.split("::")[1];
+}
+
+/** Returns what a finding in the form that GitHub reads says, without its help. */
+function says(line: string): string | undefined {
+  return line.split("::")[2]?.split("%0A")[0];
+}
+
+/** Returns where a finding of the given title at the first line of a file is. */
+function at(path: string, title: string): string {
+  return `error file=${path},line=1,endLine=1,title=${title}`;
+}
+
+/**
+ * A stale file is a finding of the check, which exits 1 until the files are written.
+ *
+ * Scenario: in a small repository with a table and no generated file, the check runs, then the
+ * program writes the files, then the check runs again.
+ *
+ * Expected behavior:
+ * - the first check exits 1, with a finding `stale` at each generated file of the canvas;
+ * - the program exits 0, and says each file that it wrote;
+ * - the second check exits 0, and says nothing.
+ */
+test("a stale file is a finding, and the check exits 1 until the files are written", () => {
+  const root = repository(table());
+  const canvas = [GENERATED.tokensJson, GENERATED.tokensCss, GENERATED.sheet];
+
+  const [first, found] = run(root, "--check");
+  const [wrote, written] = run(root);
+  const [again, said] = run(root, "--check");
+
+  expect([first, found.map((line) => where(line))]).toEqual([
+    1,
+    canvas.map((path) => at(path, "stale")),
+  ]);
+  expect([wrote, written]).toEqual([0, canvas.map((path) => `wrote ${path}`)]);
+  expect([again, said]).toEqual([0, []]);
+});
+
+/**
+ * A refused table is a finding at the table, and nothing is written.
+ *
+ * Scenario: in a small repository whose table names a colour with a space, the check runs, then the
+ * program.
+ *
+ * Expected behavior:
+ * - the check exits 1, with one finding `refused` at the table, which says the reason;
+ * - the program exits 1, says the reason, and writes nothing.
+ */
+test("a refused table is a finding at the table, and nothing is written", () => {
+  const root = repository(table([], "black ink"));
+
+  const [checked, found] = run(root, "--check");
+  const [wrote, said] = run(root);
+
+  expect([checked, found.map((line) => where(line)), found.map((line) => says(line))]).toEqual([
+    1,
+    [at(TABLE, "refused")],
+    [REASON],
+  ]);
+  expect([wrote, said]).toEqual([1, [`refused: ${REASON}`]]);
+  expect(existsSync(join(root, "ui/design-system/canvas"))).toBe(false);
+});
+
+/**
+ * A table whose font has no file, or no licence, is refused, and one whose font has both is written.
+ *
+ * Scenario: a small repository's table names one font, and its file and licence are missing, then
+ * there.
+ *
+ * Expected behavior:
+ * - with both missing, the table is refused, with a reason for each;
+ * - with both there, the files are written.
+ */
+test("a table whose font has no file is refused", () => {
+  const font = { family: "Face", file: "fonts/Face.ttf", weight: "400", style: "normal" };
+  const missing = repository(table([font]));
+  const whole = repository(table([font]), {
+    "ui/design-system/fonts/Face.ttf": "a face",
+    "ui/design-system/fonts/OFL-Face.txt": "a licence",
+  });
+
+  const refused = generate(pathToFileURL(`${missing}/`));
+  const written = generate(pathToFileURL(`${whole}/`));
+
+  expect(refused).toEqual({
+    kind: "refused",
+    faults: [
+      "ui/design-system/fonts/Face.ttf does not exist",
+      "ui/design-system/fonts/OFL-Face.txt does not exist",
+    ],
+  });
+  expect(written.kind).toBe("written");
+});
