@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// Writes the canvas kit from the table of design tokens: `kinegraph.css`, `tokens.css` and
-// `tokens.json`.
+// Writes the canvas's design tokens and stylesheet from the table of design tokens:
+// `kinegraph.css`, `tokens.css` and `tokens.json`.
 //
 // A board on a Design canvas links `kinegraph.css` and nothing else. A canvas pastes a linked
 // sheet's text into the board, so the sheet stands alone: the design tokens as custom properties
@@ -17,7 +17,7 @@ import {
   value,
 } from "./table.ts";
 
-/** What the sheets are written from, besides the table. */
+/** What the stylesheets are written from, besides the table. */
 export interface Sources {
   readonly table: Table;
   /** `components/kit.css`, whose head comment stays in its own file. */
@@ -125,7 +125,7 @@ export function parts(kit: string): string {
   return end === -1 ? kit : kit.slice(end + 2);
 }
 
-/** Returns the one sheet that a board links: the fonts inline with their licences, then the kit. */
+/** Returns the one stylesheet that a board links: the fonts inline with their licences, then the kit. */
 export function kinegraphCss(sources: Sources): string {
   const head = [
     "/* kinegraph: the one stylesheet a board on a Design canvas links.",
@@ -154,7 +154,7 @@ export function tokensCss(table: Table): string {
   return `/* kinegraph — generated from tokens.json */\n${sheet.join("\n")}\n`;
 }
 
-/** Returns the table as the kit holds it: its JSON, laid out again. */
+/** Returns the table as the canvas's folder holds it: its JSON, laid out again. */
 export function tokensJson(source: string): string {
   return `${JSON.stringify(JSON.parse(source), null, 2)}\n`;
 }

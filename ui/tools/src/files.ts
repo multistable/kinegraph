@@ -2,7 +2,7 @@
 // The design system's generated files, written from its sources as the repository holds them.
 //
 // Every path here is named from the repository's root. The sources are `foundations/tokens.json`,
-// `components/kit.css`, and the fonts with their licences; the generated files are the canvas kit.
+// `components/kit.css`, and the fonts with their licences; the generated files are the canvas's design tokens and stylesheet.
 import { existsSync, readFileSync } from "node:fs";
 
 import { kinegraphCss, licenceFile, tokensCss, tokensJson } from "./sheet.ts";

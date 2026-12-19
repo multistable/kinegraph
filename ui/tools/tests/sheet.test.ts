@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// The canvas kit's sheets: reduced motion, the open fonts, and the kit's parts copied byte for byte.
+// The canvas's stylesheets: reduced motion, the open fonts, and the kit's parts copied byte for byte.
 import { readFileSync } from "node:fs";
 
 import { format } from "prettier";

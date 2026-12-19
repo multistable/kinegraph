@@ -29,7 +29,7 @@ A problem shows its `title`, its `reason`, class and status in mono, its `fix` a
 
 A run's status, its elapsed time, its firings and what waits for a person stand in 34 px mono on a dark plate. Waits for a person lights its figures amber above 0.
 **Why:** a display reads as one in light and dark.
-**Held by:** the test "every text pair holds 4.5 : 1 in both themes" in `ui/tools/tests/contrast.test.ts`; that a readout is drawn on the plate, a reader, until the unit test `readout-plate`.
+**Held by:** the test "a readout's plate is darker than its figures, in both themes" in `ui/tools/tests/contrast.test.ts`; the test "every text pair holds 4.5 : 1 in both themes" in `ui/tools/tests/contrast.test.ts`; that a readout is drawn on the plate, a reader, until the unit test `readout-plate`.
 
 ### DS-KIT-005 The dial is decoration
 

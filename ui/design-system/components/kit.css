@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* The kit's parts, as classes named `k-`: the source that `pnpm --dir ui run gen` writes into
-   the kit's sheet, after the design tokens and the type styles. Every colour, face and size is
-   a design token, or the part's own geometry. Laid out as signed off, and by hand: the generator
-   copies it byte for byte, so Prettier leaves it. This head, to the first empty line, stays here. */
+   the canvas's stylesheet, after the design tokens and the type styles. Every colour, face and
+   size is a design token, or the part's own geometry. Laid out as signed off, and by hand: the
+   generator copies it byte for byte, so Prettier leaves it. This head, to the first empty line,
+   stays here. */
 
 [data-theme] { background: var(--ground); color: var(--ink); font-family: var(--font-text); }
 .k-board, .k-board *, .k-board *::before, .k-board *::after { box-sizing: border-box; }

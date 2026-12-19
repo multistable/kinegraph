@@ -4,8 +4,16 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
 
-import { failures, measure, type Pair, pairs, ratio, TEXT_BAR } from "../src/contrast.ts";
-import { read, type Table } from "../src/table.ts";
+import {
+  failures,
+  luminance,
+  measure,
+  type Pair,
+  pairs,
+  ratio,
+  TEXT_BAR,
+} from "../src/contrast.ts";
+import { read, resolve, type Table, type Theme, THEMES } from "../src/table.ts";
 
 const FOUNDATIONS = new URL("../../design-system/foundations/", import.meta.url);
 const taken = read(readFileSync(new URL("tokens.json", FOUNDATIONS), "utf8"));
@@ -20,6 +28,12 @@ function below(listed: readonly Pair[]): string[] {
   return measure(TABLE, listed)
     .filter(({ pair, ratio: measured }) => measured < pair.need)
     .map(({ pair, theme }) => `${theme}: ${pair.front} beside ${pair.beside}`);
+}
+
+/** Returns a colour's relative luminance in a theme; a colour that the table lacks is NaN. */
+function lightness(name: string, theme: Theme): number {
+  const hex = resolve(TABLE.colours, name, theme);
+  return hex === undefined ? Number.NaN : luminance(hex);
 }
 
 /**
@@ -53,6 +67,24 @@ test("every mark that a person needs holds 3 : 1 in both themes", () => {
   expect(marks.filter(({ need }) => need === 3)).toHaveLength(12);
   expect(marks.filter(({ need }) => need === 0)).toHaveLength(3);
   expect(below(marks)).toEqual([]);
+});
+
+/**
+ * A readout's plate is darker than its figures, lit or not, in both themes.
+ *
+ * Scenario: the readout's plate and its two colours of figures are resolved in each theme.
+ *
+ * Expected behavior:
+ * - in each theme, the plate's luminance is below that of each colour of figures.
+ */
+test("a readout's plate is darker than its figures, in both themes", () => {
+  const darker = THEMES.flatMap((theme) =>
+    ["readout-figure", "readout-lit"].map(
+      (figure) => lightness("readout-plate", theme) < lightness(figure, theme),
+    ),
+  );
+
+  expect(darker).toEqual([true, true, true, true]);
 });
 
 /**

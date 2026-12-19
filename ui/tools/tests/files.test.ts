@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// The design system as the repository holds it: its generated files current, and the kit's sheet
-// the one signed off.
+// The design system as the repository holds it: its generated files current, and the canvas's
+// stylesheet the one signed off.
 import { expect, test } from "vitest";
 
 import { DESIGN, generate, GENERATED, textOf } from "../src/files.ts";
@@ -15,7 +15,7 @@ const written = outcome.kind === "written" ? outcome.files : [];
  * Scenario: every generated file is written again from the committed sources.
  *
  * Expected behavior:
- * - the sources are taken, and the three files of the canvas kit are written;
+ * - the sources are taken, and the canvas's design tokens and stylesheet are written;
  * - each is the committed file, byte for byte.
  */
 test("the committed generated files are what their sources write", () => {
@@ -27,7 +27,7 @@ test("the committed generated files are what their sources write", () => {
 });
 
 /**
- * The kit's sheet, written from the code, is the one that the system canvas was signed off with.
+ * The canvas's stylesheet, written from the code, is the one that the system canvas was signed off with.
  *
  * Scenario: the generated `kinegraph.css` is compared with the system canvas's own copy.
  *

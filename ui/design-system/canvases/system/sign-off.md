@@ -2,7 +2,7 @@
 
 Signed off by the maintainer on 2026-12-19: "I approved, the design system looks great".
 
-The sign-off covers the canvas as drawn: `canvas.json`, its eighteen boards (`S00-Overview` to `S13-Words` draw the system, and `S14-RunLight` to `S17-ListDark` are specimens), and the kit's sheet that they link, `ds/kinegraph/kinegraph.css`. Every file is kept here byte for byte as signed off.
+The sign-off covers the canvas as drawn: `canvas.json`, its eighteen boards (`S00-Overview` to `S13-Words` draw the system, and `S14-RunLight` to `S17-ListDark` are specimens), and the stylesheet that they link, `ds/kinegraph/kinegraph.css`. Every file is kept here byte for byte as signed off.
 
 ## The 11 departures
 
@@ -20,9 +20,9 @@ Eleven design rules move something that the chosen direction drew, each from wha
 - **DS-TYPE-003:** the readout said RUNNING, and the run's id stood in the display face → mono, as written.
 - **DS-WORDS-001:** the node's caption said JOB → the node's kind.
 
-## Sheet 13's four words
+## The four words of the board `S13-Words`
 
-The screen's own words, which sheet 13 (`S13-Words`) put for a decision, are signed off with the canvas:
+The screen's own words, which the board `S13-Words`, titled "sheet 13", put for a decision, are signed off with the canvas:
 
 - "waits for a person": a readout's and a list's caption.
 - "keeping up", "paused", "out of reach": the control that keeps up with a record.

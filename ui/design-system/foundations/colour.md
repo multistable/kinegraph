@@ -44,4 +44,4 @@ An amber fill is always edged in 2 px of `on-signal`, which is dark in both them
 
 Every meaning and component design token has a dark value that passes the same bars. The page follows the system's setting until a person chooses a theme.
 **Why:** light and dark cannot drift apart when both are values of one design token.
-**Held by:** the test "every text pair holds 4.5 : 1 in both themes" in `ui/tools/tests/contrast.test.ts`; the test "every mark that a person needs holds 3 : 1 in both themes" in `ui/tools/tests/contrast.test.ts`; that the page follows the system's setting, a reader.
+**Held by:** the test "every text pair holds 4.5 : 1 in both themes" in `ui/tools/tests/contrast.test.ts`; the test "every mark that a person needs holds 3 : 1 in both themes" in `ui/tools/tests/contrast.test.ts`, which hold each pair that `contrast.json` lists, in both themes; that a colour drawn as text, or under text, has its pair listed there, and that the page follows the system's setting, a reader.

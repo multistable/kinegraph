@@ -26,7 +26,7 @@ export interface Measured {
 }
 
 /** Returns a colour's relative luminance, from its hex value. */
-function luminance(hex: string): number {
+export function luminance(hex: string): number {
   const channels = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16) / 255);
   const [r = 0, g = 0, b = 0] = channels.map((c) =>
     c <= 0.040_45 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,

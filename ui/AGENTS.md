@@ -10,9 +10,9 @@
 
 ## Rules
 
-- **The design system has one source, `ui/design-system/foundations/tokens.json`,** written in the Design System artifact's own shape, and a table that the artifact would not take whole is refused. Held by the check `design-system` and the test "a design token that the artifact would drop is refused" in `ui/tools/tests/table.test.ts`.
+- **`ui/design-system/foundations/tokens.json` is the one source of the design tokens,** written in the Design System artifact's own shape, and a table that the artifact would not take whole, or that the canvas's stylesheet could not write, is refused. Held by the check `design-system`; the test "a design token that the artifact would drop is refused" in `ui/tools/tests/table.test.ts`; the test "a colour or a type style that could not be written is refused" in `ui/tools/tests/table.test.ts`.
 - **What `pnpm --dir ui run gen` writes is never edited:** `ui/design-system/canvas/kit/`. Held by the check `design-system`.
-- **The kit's sheet is the one signed off, byte for byte:** `components/kit.css` is copied into it as it stands, so it is laid out by hand and Prettier leaves it. Held by the test "the generated sheet is the signed-off one, byte for byte" in `ui/tools/tests/files.test.ts`.
+- **The canvas's stylesheet, `canvas/kit/kinegraph.css`, is the one signed off, byte for byte:** it is written from four sources, `tokens.json`, `components/kit.css`, the faces in `fonts/` and their licences, and `kit.css` is copied into it as it stands, so it is laid out by hand and Prettier leaves it. Held by the test "the generated sheet is the signed-off one, byte for byte" in `ui/tools/tests/files.test.ts`.
 - **A design rule is written once, in its leaf, with what holds it.** Held by a reader.
 - **A canvas under `ui/design-system/canvases/` is kept as it was signed off, with its sign-off record beside it,** and no screen is built before its canvas is signed off. Held by a reader.
 - **Change this file in the change that adds a package to the workspace, or a word to its language.**
@@ -21,7 +21,7 @@
 
 - `ui/app/`: the page, built into `ui/bundle/`.
 - `ui/tools/generate.ts`: writes the design system's generated files; its modules are in `ui/tools/src/`, and their tests in `ui/tools/tests/`.
-- [`ui/design-system/`](design-system/README.md): the source, the leaves, the kit and the canvases.
+- [`ui/design-system/`](design-system/README.md): the design tokens, the leaves, the kit and the canvases.
 
 ## Language
 
@@ -32,7 +32,8 @@ Owns:
 - **leaf**: a Markdown file of the design system that holds design rules, and opens with the code that it covers.
 - **kit**: the parts that the page and the boards are drawn with: the classes `k-` of `components/kit.css`.
 - **canvas**: a Design canvas project, `canvas.json` and its boards, under `ui/design-system/canvases/<name>/`.
-- **board**: one sheet of a canvas, a `.dc.html` file.
+- **board**: one page of a canvas, a `.dc.html` file.
+- **stylesheet**, or **sheet**: a CSS file, such as `kinegraph.css`, which a board links.
 - **sign-off**: the maintainer's yes to a canvas. Its **sign-off record** stands beside the canvas, with the date and the maintainer's words.
 - **sample titles**: the titles of refusals that a board shows. The server serves the real ones.
 
@@ -53,6 +54,6 @@ Put `target/tools/bin` first on your `PATH`, so that `node` and `pnpm` are the p
 cargo xtask verify --member ui  # every check of the member
 pnpm --dir ui install --frozen-lockfile  # once, and when the lock file changes
 pnpm --dir ui run gen  # writes the design system's generated files again
-pnpm --dir ui run gen --check  # names each stale file, and writes nothing
+pnpm --dir ui run gen --check  # names each stale file and each reason a table is refused, and writes nothing
 pnpm --dir ui/tools run test tests/files.test.ts  # one file's tests
 ```

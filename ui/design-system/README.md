@@ -20,18 +20,18 @@ What kinegraph's web page is drawn to: one table of design tokens, the leaves th
 
 ## Folders
 
-- `foundations/`: `tokens.json`, the one source, in the Design System artifact's own shape; `contrast.json`, the pairs whose contrast is held; and the leaves of colour, type, shape and motion.
+- `foundations/`: `tokens.json`, the one source of the design tokens, in the Design System artifact's own shape; `contrast.json`, the pairs whose contrast is held; and the leaves of colour, type, shape and motion.
 - `fonts/`: the three open faces, each file as published, with its licence.
 - `components/`: `kit.css`, the kit's parts, and their leaf.
 - `patterns/`: the leaves of the graph, the states, the conditions and the keys.
 - `words/`: the leaf of what a screen says.
-- `canvas/kit/`: the canvas kit, written from the sources. `kinegraph.css` is the one sheet that a board links, and stands alone: the design tokens for each theme, the fonts inline with their licences, the type styles and the kit. `tokens.css` and `tokens.json` are the design tokens alone.
+- `canvas/kit/`: the canvas's design tokens and stylesheet, which `pnpm --dir ui run gen` writes. `kinegraph.css` is written from four sources, `tokens.json`, `components/kit.css`, the faces in `fonts/` and their licences; it is the one stylesheet that a board links, and stands alone: the design tokens for each theme, the fonts inline with their licences, the type styles and the kit. `tokens.css` and `tokens.json` are the design tokens alone.
 - `canvases/<name>/`: a canvas as it was signed off, whose boards link `ds/kinegraph/kinegraph.css` alone, and its sign-off record.
 
 ## How a change is made
 
 1. Change a source: `tokens.json`, `contrast.json`, `kit.css` or a leaf.
 2. Run `pnpm --dir ui run gen`, and commit what it writes.
-3. Run `cargo xtask verify --member ui`. Its check `design-system` names a generated file that is stale, and the tests of `ui/tools/` hold the contrast, reduced motion, the fonts and the signed-off sheet.
+3. Run `cargo xtask verify --member ui`. Its check `design-system` names a generated file that is stale, and each reason that the table is refused, and the tests of `ui/tools/` hold the contrast, reduced motion, the fonts and the signed-off stylesheet.
 
 A leaf opens with `covers:`, the paths of the code that it covers, or `covers: []`. Each design rule is `### DS-<AREA>-NNN <title>`, the design rule, a `**Why:**` line and a `**Held by:**` line, which names a test as `the test "<title>" in` and its file, or says "a reader".
