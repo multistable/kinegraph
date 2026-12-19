@@ -7,7 +7,7 @@ What the program `kinegraph` prints each time it is invoked, and what a program 
 ## 1. The one line
 
 1. **Every invocation that asks for the line is answered with exactly one JSON object, the *line*,** on standard output, ended by one line feed. An invocation asks for the line unless it asks for a rendering (§9). The program does not ask what its standard output is attached to: it prints the same line to a terminal as to a pipe. It asks nothing of whoever runs it, and waits for no key.
-2. **An invocation that is not answered with what was asked is answered with a line too: a *refusal*.** An unknown leaf, an unknown option, a variable that is not understood, a server that does not start and a server's problem (§5) are each a refusal, and never text of another form.
+2. **An invocation that is not answered with what was asked gets a *refusal*,** and where it asks for the line, the refusal is its line. An unknown leaf, an unknown option, a variable that is not understood, a server that does not start and a server's problem (§5) are each a refusal, never text of another form, and a rendering is made from the refusal as from any line (§9).
 3. The line is written in UTF-8, with no space between tokens. A reader reads each field by its name.
 4. Nothing else is written to standard output. Standard error holds what a person may watch: a note of progress, and the log of a leaf that stays ([security](security.md) §4). A program never reads standard error for a value.
 5. **A leaf that stays,** which is one that serves until it is told to end, prints its line when it is ready, and nothing more on standard output. One that cannot begin prints a refusal as its line. Its exit says how it ended (§4).
@@ -32,7 +32,7 @@ A refusal, of `kinegraph chek`:
 | `ok` | boolean | always | `true` where the leaf did what it was asked and, where it judges something, found it right. `false` where the line is a refusal |
 | `command` | text | always | the program's name and the path of the leaf that answered, such as `kinegraph describe`. Where no leaf answered, the program's name and the words that were read as a path |
 | `args` | object | where `ok` is `true`; in a refusal, where a leaf read its arguments | what the leaf ran with, by name, and `{}` where it was given nothing |
-| `result` | any JSON value | where `ok` is `true` | what the leaf gives, of the form that its description states (§7) |
+| `result` | any JSON value | where `ok` is `true` | what the leaf gives, of the form that its description states (§7); where `--out` is given, the file that holds it instead (§10) |
 | `result_cut` | boolean | where a result is given in part | `true`: the result is a part of the whole, and the next actions ask for the rest (§10) |
 | `error` | object | where `ok` is `false` | the refusal: `code`, `reason`, `message` and `details`, below |
 | `fix` | text | where `ok` is `false` | what to do next, as an instruction. It is the same each time for a reason |
@@ -100,18 +100,22 @@ Six of the seven codes are the API's six classes by the same names (API §4), an
 | `unconfirmed` | `usage` | a leaf whose effect is `destructive` (§7) was not given `--yes` | `would`, what it would do |
 | `no_space` | `usage` | a leaf that asks a server about a space was given none (§6) | |
 | `credential_unusable` | `usage` | the file that is to hold the credential cannot be read, or what it or the variable holds is no credential: it is empty, longer than 8 KiB, or holds white space inside or a control character | `source`, which is `variable` or `file`, and `why`. Neither holds the credential |
-| `no_file` | `not_found` | a file that the leaf was given is not there | `path`, as the system resolves it |
-| `file_unreadable` | `invalid_input` | a file that the leaf was given cannot be read as text: it is a folder, the system refuses to read it, or it is not UTF-8 | `path`, and `why` |
+| `no_file` | `not_found` | a file that the invocation names is not there | `path`, as the system resolves it |
+| `read_refused` | `refused` | the system refuses to read a file that the invocation names | `path`, as the system resolves it, and `why` |
+| `file_unreadable` | `invalid_input` | a file that the invocation names is not text: it is a folder, or it is not UTF-8 | `path`, and `why` |
 | `settings_refused` | `invalid_input` | a leaf that reads a server's settings is given settings that do not pass ([settings](settings.md) §4) | `count`, how many settings do not pass, and `settings`, as many as fit (§10), each with the setting's name, the layer that its value came from and the change that it needs, as settings §4 says that a refusal names them |
 | `store_refused` | `refused` | a server does not start on its store, or `migrate` does not move it: another server has sole use of it, or the other runner has served it ([local runner](local.md) §1); it is at a version that the build does not serve, or a server in production finds none (versions §3); or it is a `memory` store, which `migrate` refuses | `why`, which is `in_use`, `other_runner`, `version` or `memory`; with `version`, `server_version`, and `store_version` where there is a store |
 | `store_unreachable` | `transient` | the store that the settings name does not answer | `why` |
+| `listen_refused` | `refused` | a server cannot listen where its `listen` setting says ([settings](settings.md) §2): another program listens there, the system does not permit it, or the address is not one of this machine's | `listen`, as the settings give it, and `why`, which is `in_use`, `not_permitted` or `not_local` |
 | `server_unreachable` | `transient` | no answer came within the time of §6, the connection failed, or something in front of the server answered `502`, `503` or `504` with no problem | `server`, and `why` |
 | `server_unverified` | `refused` | the server's certificate is not verified (§6) | `server` |
 | `answer_unread` | `generic` | the server's answer is neither what the call answers nor a problem, and none that `server_unreachable` names | `status` |
-| `document_refused` | `invalid_input` | the check refuses a document ([document](document.md) §7), whether `check` was asked or `test`. A deployment's refusal says the same of a document by the same name ([deployments](deployments.md) §8) | `count`, how many findings there are, and `findings`, as many as fit (§10), in the check's order ([types](types.md) §3) |
-| `scenario_refused` | `invalid_input` | a scenario does not fit its document, so none is rehearsed ([scenario](scenario.md) §6) | `count`, how many scenarios do not fit, and `scenarios`, as many as fit, each with its name and each thing that does not fit, with its JSON Pointer into the scenario |
+| `document_refused` | `invalid_input` | the check refuses a document that `check` is given ([document](document.md) §7). A deployment's refusal says the same of a document by the same name ([deployments](deployments.md) §8) | `count`, how many findings there are, and `findings`, as many as fit (§10), in the check's order ([types](types.md) §3) |
+| `scenario_refused` | `invalid_input` | a scenario does not fit its document, so none is rehearsed ([scenario](scenario.md) §6), among them one whose document cannot be read or is refused by the check | `count`, how many scenarios do not fit, and `scenarios`, as many as fit, each with its name and each thing that does not fit, with its JSON Pointer into the scenario, and the check's findings where they are what does not fit |
 | `not_passed` | `generic` | a scenario that was rehearsed does not pass (scenario §6) | `passed` and `not_passed`, two counts, and `scenarios`, as many of those that did not pass as fit, each with its name, how its rehearsal stopped, and its differences |
 | `write_refused` | `refused` | the system refuses a write that the leaf was asked to make, such as that of `--out` (§10) | `path`, as the system resolves it, and `why` |
+
+**A file that the invocation names** is one among its words, such as the document that `check` is given. A file that such a file or a setting names in turn is judged by the page that states that file: a scenario's document as scenario §6 says, and a setting's file as settings §4 says, so `config check` and a start refuse it alike.
 
 A leaf may have reasons of its own beside these. Its description lists every reason that an invocation of it can meet (§7), and the page that states the leaf states them.
 
@@ -139,11 +143,11 @@ Where the address is `https://`, the program verifies the server's certificate a
 
 **A request that the program makes again is the same request.** Where a call takes a key or an id of the caller's (API §8), the leaf takes it as an argument, and the program makes none up. So an invocation that is made again asks for the same thing.
 
-**A next action asks the server that the leaf asked.** Each next action of a leaf that asked a server names its server and its space with `--server` and `--space`: the address as the program parsed it, written again, and the space where its name is of the form that principals §1 gives.
+**A next action asks the server that the leaf asked.** Each next action that asks a server names that server with `--server`, the address as the program parsed it, written again, and, where its call is about a space, that space with `--space`, where its name is of the form that principals §1 gives. A next action that asks no server, such as one of `describe`, names neither.
 
 ## 7. What `describe` returns
 
-`kinegraph describe` returns the *description* of the program: one object under `program`. `kinegraph describe <path>` returns the leaf whose path is `<path>`, under `leaf`. The words of a path may be given apart, and a path that names no leaf is refused as `unknown_leaf`.
+`kinegraph describe` returns the *description* of the program: one object under `program`. `kinegraph describe <path>` returns the leaf whose path is `<path>`, under `leaf`. Every positional word after `describe` is a word of the path, and its `args` holds the path as `path`. A path that names no leaf is refused as `unknown_leaf`.
 
 The program, under `program`:
 
@@ -164,14 +168,14 @@ A leaf, under `leaf`:
 | `description` | what the leaf does, as an order, in one sentence |
 | `template` | the form of an invocation of the leaf, with each argument written `<name>` and each part that may be left out in square brackets |
 | `parameters` | the JSON Schema of the leaf's `args`: each positional argument and each option, by its name. An option whose schema is a boolean is a switch (§5) |
-| `result` | the JSON Schema of the leaf's `result`, which is also what the file holds where `--out` is given (§10) |
+| `result` | the JSON Schema of the leaf's `result`. A part given with `result_cut` passes it too, and so does the file that `--out` writes (§10) |
 | `examples` | invocations that run as they are written |
 | `effect` | what the leaf does to what it works on: `read`, `write` or `destructive`. The set is closed |
 | `server` | whether the leaf asks a server (§6) |
 | `stays` | whether the leaf stays (§1) |
 | `errors` | the reasons that an invocation of this leaf can meet, each with its `reason`, its `code`, its exit class and its `fix`. Of a leaf that asks a server, the reasons of its calls are among them |
 
-1. `<path> --help` is answered as `kinegraph describe <path>` is, with that invocation as its `command`, and the leaf that it names does not run. `kinegraph --help` and the bare program are answered as `kinegraph describe` is.
+1. `<path> --help` is answered as `kinegraph describe <path>` is, with `kinegraph describe` as its `command` and the path in its `args`, and the leaf that it names does not run. `kinegraph --help` and the bare program are answered as `kinegraph describe` is.
 2. **A leaf whose effect is `destructive` does nothing without `--yes`.** Without it the leaf is refused as `unconfirmed`, and the refusal says what the leaf would do. Nothing asks a person to type an answer.
 3. After the program's description, the next actions describe leaves. After a leaf's, the next action describes the program.
 
@@ -183,12 +187,14 @@ The *tree* is the leaves of a build, in their order. It grows with what the prog
 |---|---|---|
 | `describe` | says what the program is, or what one leaf is | this page (§7) |
 | `check` | checks a document where it is, and asks no server | [document](document.md) §7 |
-| `test` | rehearses the scenarios of a document where they are, and asks no server | [scenario](scenario.md) |
+| `test` | rehearses scenarios where they are, each against the document that it names, and asks no server | [scenario](scenario.md) |
 | `config check`, `config show` | check a server's settings, and show them | [settings](settings.md) §1 |
 | `migrate` | moves a store forward | [versions](versions.md) §3 |
 | `serve` | starts a server, and stays (§1) | settings, versions §3, and [local runner](local.md) §1 |
 
-`test` checks its document first, as `check` does, and is refused as `document_refused` where the check refuses it. Then, where a scenario does not fit the document, it rehearses none and is refused as `scenario_refused`. Then it rehearses each, and is refused as `not_passed` where one does not pass.
+`serve` reads its settings first, and is refused as `settings_refused` where they do not pass. Then it takes its store, and is refused as `store_unreachable` or `store_refused`. Then it listens, and is refused as `listen_refused`.
+
+`test` reads each scenario that it is given, and checks the document that the scenario names, as scenario §6 says. Where a scenario does not fit, its document's refusal among the reasons, `test` rehearses none and is refused as `scenario_refused`. Then it rehearses each, and is refused as `not_passed` where one does not pass. Scenarios that name different documents are rehearsed alike, each against its own.
 
 ## 9. The rendering for a person
 
@@ -203,7 +209,7 @@ The *tree* is the leaves of a build, in their order. It grows with what the prog
 2. Inside a text, `"`, `\` and the characters U+0000 to U+001F are escaped as JSON asks. So are those that could end a line for some reader or steer a terminal, each as `\u` and four lower-case hexadecimal digits: U+007F to U+009F, U+2028, U+2029, and the bidirectional controls U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069.
 3. A text that the caller gave is carried no longer than its first 128 characters, and one that was cut is followed by `…`. This holds in `command`, in `args` and in the details of the program's own reasons.
 4. **A refusal's line is 4,096 bytes at most, and a result's line 8,192.** A list in a refusal's `details` holds as many items as fit, and a count beside it says how many there are. Where a server's problem would pass the bound, its `details` are given in part, and `details_cut` says so (§2).
-5. **A result that would be longer is given in part, or in a file.** The leaf gives a part that fits, such as counts and the first items, with `result_cut` (§2), and its next actions ask for the rest. Where the invocation gives `--out` and a path, the leaf writes its whole result to that file as one JSON value, and its line's `result` holds `out`, the path as the system resolves it, with `bytes` and `sha256`. A leaf's description says whether it takes `--out`.
+5. **A result that would be longer is given in part, or in a file.** The leaf gives a part that fits, such as counts and the first items, with `result_cut` (§2), and its next actions ask for the rest. Where the invocation gives `--out` and a path, the leaf writes its whole result to that file as one JSON value, and its line's `result` holds instead `out`, the path as the system resolves it, with `bytes` and `sha256`: the file, not the result, which the description's schema states (§7). A leaf's description says whether it takes `--out`.
 6. No next action holds a word as the caller wrote it. What it names is what the program or a server found: a run's id, a leaf's path, a file as the system resolves it, and the server and the space as §6 says. Where a next action would need a value that only the caller has, such as a payload, it is left out.
 7. A line nests no deeper than anything that is read ([bounds](bounds.md) §1).
 
@@ -224,7 +230,7 @@ Each law names what holds it.
 |---|---|---|
 | F1 | **One line, always.** Every invocation that asks for the line (§9) is answered with exactly one line on standard output, of the form of §2 and within the bounds of §10, and exits as §4 says: an invocation of a leaf, one that names no leaf, one with an option or a variable that is not understood, and one whose server does not answer. The one exception is a line that the system refuses to take (§4) | the command line's census, which runs every leaf of the tree and provokes every reason that each leaf lists, and reads standard output and the exit |
 | F2 | **A problem is carried whole.** A server's problem reaches the line with its class, its reason, its details and its fix as the server gave them, but for details that are cut to the bound (§10) | the census, with a server planted to answer each reason of the API's list |
-| F3 | **A leaf says what it is.** Every leaf's description is of the form of §7, its examples run as they are written, its result passes the schema that it states, and the reasons that it lists are those that an invocation of it meets | the census, each of whose checks finds a leaf that was planted wrong |
+| F3 | **A leaf says what it is.** Every leaf's description is of the form of §7, its examples run as they are written, its result passes the schema that it states, as do a part of it and the file that `--out` writes, and the reasons that it lists are those that an invocation of it meets | the census, each of whose checks finds a leaf that was planted wrong |
 | F4 | **No credential among an invocation's words, and none in a line.** No leaf takes a credential as an argument, and no line, no rendering and nothing on standard error holds the credential that the program reads (§6) | the census, with a planted credential in the variable and in the file, which reads every line, every rendering and standard error for it |
 
 ## 13. Words
