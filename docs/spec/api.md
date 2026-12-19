@@ -260,7 +260,7 @@ A client that got no answer, or `unavailable`, cannot tell whether its request w
 
 The address says the version, `/v1`, and a request carries no other. The worker's and the provider's calls carry `protocol`, which is their pages' own.
 
-From the first release on, `/v1` changes by adding alone: a call, a member that a body may leave out, a member of an answer, a reason. A client reads past a member that it does not know, and takes a reason that it does not know by its class. Before that release, anything of it may change.
+From the first release on, `/v1` changes by adding alone: a call, a member that a body may leave out, a member of an answer, a reason. A client reads past a member that it does not know, and takes a reason that it does not know by its class. Before that release, anything of it may change. The [versions](versions.md) page says what every other version promises.
 
 ## 10. Laws
 

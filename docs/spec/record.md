@@ -21,7 +21,7 @@ A record is not what a run goes on from. A run goes on from the occurrences that
 | `run` | the run's id |
 | `workflow` | the workflow's name |
 | `revision` | the digest of the revision that the run started from (deployments §1) |
-| `edition` | the edition that the run keeps |
+| `edition` | the edition that the run keeps, from its first step on ([versions](versions.md) §2) |
 | `status` | `pending`, `running`, or how the run ended (§3) |
 | `written_by` | who wrote the status: `machine` or `runner` (§3) |
 | `error` | where the run ended as `failed`: an error's `type`, `message` and `details` (document §4) |

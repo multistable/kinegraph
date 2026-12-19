@@ -6,7 +6,7 @@ Temporal has words of its own, and three of them are kinegraph's words with anot
 
 ## 1. What Temporal keeps, and what the store keeps
 
-A server whose runner is Temporal works in one *Temporal namespace*. Its [settings](settings.md) name the address, the Temporal namespace, the file that holds the API key that proves the server to Temporal, and the queues (§2, §5). It has its store as any server has, and each of the two keeps what the other does not:
+A server whose runner is Temporal works in one *Temporal namespace*. Its [settings](settings.md) name the address, the Temporal namespace, the file that holds the API key that proves the server to Temporal, the queues, and the worker deployment and the build (§2, §5, §7). It has its store as any server has, and each of the two keeps what the other does not:
 
 | Kept by | What |
 |---|---|
@@ -123,7 +123,7 @@ The program is written with kinegraph's library for Temporal (worker §5), which
 
 ## 7. A long run
 
-Temporal carries a program on from its *history*, the list of what it recorded for the program, and a history may not grow without end. So a run's program runs in *executions*, one after another. Where an execution has taken 500 occurrences, or sooner where Temporal says that its history is long, the program *continues as new*: it saves a snapshot (machine §7), and its next execution starts from it with a history of its own. This is where the occurrences that a runner keeps of a run are cut (foundations §2.6).
+Temporal carries a program on from its *history*, the list of what it recorded for the program, and a history may not grow without end. So a run's program runs in *executions*, one after another. Where an execution has taken 500 occurrences or has lasted a day, or sooner where Temporal says that its history is long, the program *continues as new*: it saves a snapshot (machine §7), and its next execution starts from it with a history of its own. This is where the occurrences that a runner keeps of a run are cut (foundations §2.6). The day is counted by a timer that each execution sets for itself as it begins.
 
 **It continues only when it has drained.** The program continues as new once Temporal has answered everything that the execution asked of it: every activity has ended, which is each job, each write of the record and each `start_run`, and Temporal has said of each mounted process's program that it started. Temporal would drop the answer of an activity that was open, and it promises to start a program only once it has said that it did. A mounted process that has started and a called run are programs of their own, and are not waited for.
 
@@ -133,7 +133,9 @@ Temporal carries a program on from its *history*, the list of what it recorded f
 
 **The snapshot is kept in the store.** A run's state has no bound that would hold it under Temporal's limit on what one program is handed. The execution writes the snapshot to the store, and with it what the runner itself holds: each command that is kept back, in the order in which it was asked, and the deadline of each mounted process that is open (§6). The next execution is handed the name of what was written: the run, the snapshot's number and the digest of the whole. It reads it before its first step, sets each open timer and each deadline again, since each is to an instant, and issues what was kept back. Where the digest differs, the program does not go on: it fails (§8).
 
-**An execution keeps the build that began it, and a run keeps its edition.** The server's workers tell Temporal their build, and Temporal gives an execution's work to workers of the build that began it. The next execution takes the newest build. So a history is read again only by the build that made it. A new build has to agree with an old one about what crosses between them alone: a snapshot with what is written beside it, and what one program, or the server, sends another. The edition is in the snapshot and does not change (machine §1): a build carries each edition that a live run keeps.
+**An execution keeps the build that began it, and a run keeps its edition.** As they start, the server's workers tell Temporal their *worker deployment* and their *build*, which the settings give (settings §2). Temporal gives an execution's work to workers of the build that began it: its steps, and each activity on the server's queue. It begins each execution, a run's first and each next one, on the build that is *current* in the worker deployment. So a history is read again only by the build that made it. A job is not an execution's work in this sense: it goes to whichever worker takes its queue (§5). A new build has to agree with an old one about what crosses between them alone: a snapshot with what is written beside it, and what one program, or the server, sends another ([versions](versions.md) §3). The edition is in the snapshot and does not change (machine §1), and a build carries every edition (versions §2).
+
+**Whoever runs the servers makes a build current,** with Temporal's own tools. A server in development makes its own build current as it starts. While a worker deployment has no current build, no execution begins. A build's servers stay for as long as an execution that began on that build lives, and Temporal shows which builds those are (versions §5). Nobody moves an execution to another build, though Temporal lets a person do it: that build would read a history that it did not make.
 
 ## 8. The record, and an ending from outside
 
@@ -179,6 +181,9 @@ These add to the words of the pages that this one builds on. Temporal's own word
 | **Temporal namespace** | the part of a Temporal server that a kinegraph server works in. It is always said whole: a *namespace* is the part of a kind's name that says whose it is |
 | **the server's queue** | the queue on which the server's own workers take a run's program, the record's writes and the work of kinegraph's own kinds |
 | **continue as new** | to end one execution and start the next from a snapshot |
+| **build** | one building of the server's code, and the text that names it (versions §4) |
+| **worker deployment** | Temporal's name for the builds of one server's workers, taken together. It is always said whole: a *deployment* is what puts a space's revisions live |
+| **current**, of a build | the one build of a worker deployment on which Temporal begins executions |
 | **drained**, of an execution | with nothing that it asked of Temporal left unanswered: no activity open, which is no job, no write of the record and no `start_run`, and no program of a mounted process whose start Temporal has not answered |
 | **kept back**, of a command | asked for by a step while the execution drains, and issued by the next execution: a `run`, a `start_run`, and each command that waits for the start of one of those |
 
@@ -211,6 +216,8 @@ Never said, with what is said instead:
 **Why the snapshot is in the store.** What Temporal hands a program has a limit of size, and a run's state holds every token that the run took in. A name is small, and the digest ties it to one state.
 
 **Why an execution keeps its build.** Two builds that must read one history the same way must agree on every command that either ever issued, in its order. Two builds that meet only at a snapshot and at what they send each other must agree on those forms, and on nothing about how either got there.
+
+**Why an execution lasts a day at most.** An execution that waits takes nothing, and would keep its build's servers running for as long as it waited, which may be weeks. A day costs each waiting run one snapshot, and lets a build go the day after the next one came.
 
 **Why the id carries the space, and nothing else does.** A mark of Temporal's on each program would have to be made known to the Temporal namespace before the first run, by whoever runs it. The head of an id needs nothing made known, and finds the same runs.
 
