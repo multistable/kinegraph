@@ -71,7 +71,7 @@ Never says, with what it says instead, from the [foundations](foundations.md):
 
 ## Laws
 
-runs keeps L1 to L13 and L17 of the [foundations](foundations.md), with T3 of the [types](types.md) page, S1 of the [starts](starts.md) page and R1 to R4 of the [record](record.md) page. L14 is the engine's as a whole, stated in the foundations.
+runs keeps L1 to L13 and L17 of the [foundations](foundations.md), with T3 of the [types](types.md) page, S1 of the [starts](starts.md) page and R1 to R4 of the [record](record.md) page. L14 is the engine's as a whole, stated in the foundations. For its own calls it keeps H1 to H4 of the [API](api.md) page, as each context that takes a request does.
 
 ## Why
 

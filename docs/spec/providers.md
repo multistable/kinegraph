@@ -154,7 +154,7 @@ When the job's last attempt fails, each key that the job asked for, and that is 
 
 ## 6. What a provider hands in
 
-An outside system sends its events to the provider, at an address that the provider's own code serves. That code proves the request as the system has it proven, by a signature or otherwise, reads it into events, and hands each to intake with one call, `deliver`. Like the worker's three (worker §3), the call names the space and carries the protocol's version, and its caller presents a credential, which access holds to the space.
+An outside system sends its events to the provider, at an address that the provider's own code serves. That code proves the request as the system has it proven, by a signature or otherwise, reads it into events, and hands each to intake with one call, `deliver`. Like the worker's three (worker §3), the call names the space and carries the protocol's version, and its caller presents a credential, which access holds to the space. The [API](api.md) page says how the call is written (§7.3).
 
 | Field | What it holds |
 |---|---|
