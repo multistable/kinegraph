@@ -29,12 +29,19 @@ def matrix(release: Release, *, musl: bool = False) -> str:
 
 def files(release: Release) -> list[str]:
     """The name of every artefact that a run makes, sorted: each platform's archive, wheel and
-    bill of materials, and the image's layout and index."""
+    bill of materials, the image's layout and index, and the two clients."""
     names = [release.archive_name(p["target"]) for p in release.platforms]
     names += [release.wheel_name(p) for p in release.platforms]
     names += [bill_name(release, p["target"]) for p in release.platforms]
     names += [release.image_archive(), release.image_index()]
+    names += release.client_files()
     return sorted(names)
+
+
+def pypi_files(release: Release) -> list[str]:
+    """The name of every file that PyPI takes, in the order of its upload: each platform's
+    wheel, then the Python client's wheel and source distribution."""
+    return [release.wheel_name(p) for p in release.platforms] + release.client_files()[:2]
 
 
 def dev_tag(commit: str) -> str:
