@@ -6,7 +6,7 @@ How a client asks a server over HTTP, and how it is answered: the form of a requ
 
 **A call is asked with `POST`,** at `/v1/spaces/{space}/{context}/{call}`: the space's name (principals §1), the context that the call is of, which is `runs`, `releases`, `intake` or `access`, and the call's name. So the address alone says in which space a request asks, and for what. Everything else that it says is in its body. One call, which asks who its principal is, names no space (§7.4).
 
-**A body is one JSON object,** in UTF-8, and an empty body is read as an empty object. A request names the media type `application/json` or one that ends in `+json`, and one that names none is read as JSON, as at the door (starts §4.3). A body is 1,048,576 bytes at most, and 16,777,216 for `deploy` and `plan`, which carry a space's documents and their manifests.
+**A body is one JSON object,** in UTF-8, and an empty body is read as an empty object. A request names the media type `application/json` or one that ends in `+json`, and one that names none is read as JSON, as at the door (starts §4.3). A body is 2,097,152 bytes at most, which is twice what a value may be, so that a value at its bound reaches what validates it ([bounds](bounds.md) §1). It is 16,777,216 for `deploy` and `plan`, which carry a space's documents and their manifests.
 
 **A server refuses what it does not know, and a client ignores it.** A body that holds a member that its call does not take is refused (§4), so a misspelt member is never read as one that was left out. An answer may hold a member that its client does not know, and the client reads past it (§9).
 
