@@ -43,7 +43,8 @@
       "description": "The message edges (document §3)."
     },
     "output": {
-      "description": "What a run that completes returns: a value, with an expression at any position (document §6). Left out, an empty object."
+      "description": "What a run that completes returns: a value, with an expression at any position (document §6). Left out, an empty object.",
+      "$ref": "#/$defs/Value"
     }
   },
   "required": [
@@ -110,8 +111,15 @@
         },
         "with": {
           "type": "object",
-          "additionalProperties": true,
-          "description": "The node's configuration: what its kind takes, as the kind's manifest states it."
+          "additionalProperties": {
+            "$ref": "#/$defs/ConfigurationValue"
+          },
+          "propertyNames": {
+            "not": {
+              "const": "$expr"
+            }
+          },
+          "description": "The node's configuration: what its kind takes, as the kind's manifest states it. A field holds an expression where the manifest marks it as taking one, and a guard where the kind takes one."
         }
       },
       "required": [
@@ -292,6 +300,7 @@
               "description": "The path that the predicate tests."
             },
             "value": {
+              "$ref": "#/$defs/Literal",
               "description": "A literal."
             }
           },
@@ -315,6 +324,7 @@
               "description": "The path that the predicate tests."
             },
             "value": {
+              "$ref": "#/$defs/Literal",
               "description": "A literal."
             }
           },
@@ -435,7 +445,9 @@
             },
             "value": {
               "type": "array",
-              "items": true,
+              "items": {
+                "$ref": "#/$defs/Literal"
+              },
               "description": "A list of literals."
             }
           },
@@ -460,7 +472,9 @@
             },
             "value": {
               "type": "array",
-              "items": true,
+              "items": {
+                "$ref": "#/$defs/Literal"
+              },
               "description": "A list of literals."
             }
           },
@@ -484,6 +498,7 @@
               "description": "The path that the predicate tests."
             },
             "value": {
+              "$ref": "#/$defs/Literal",
               "description": "A literal."
             }
           },
@@ -507,6 +522,7 @@
               "description": "The path that the predicate tests."
             },
             "value": {
+              "$ref": "#/$defs/Literal",
               "description": "A literal."
             }
           },
@@ -707,6 +723,46 @@
       ],
       "description": "A predicate: three operators join other predicates, and the rest test one subject, which is a path (document §4)."
     },
+    "Literal": {
+      "anyOf": [
+        {
+          "type": "null",
+          "description": "Null."
+        },
+        {
+          "type": "boolean",
+          "description": "A boolean."
+        },
+        {
+          "type": "number",
+          "description": "A number."
+        },
+        {
+          "type": "string",
+          "description": "A text."
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Literal"
+          },
+          "description": "A list of literals."
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Literal"
+          },
+          "propertyNames": {
+            "not": {
+              "const": "$expr"
+            }
+          },
+          "description": "An object of literals."
+        }
+      ],
+      "description": "A literal: any JSON value in which no object, at any depth, holds the key `$expr`. It gives itself (document §4)."
+    },
     "Comparand": {
       "anyOf": [
         {
@@ -789,6 +845,50 @@
       ],
       "description": "What follows the last failed attempt of a node's work (document §2)."
     },
+    "ConfigurationValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/GuardExpression",
+          "description": "An expression, which may say its language where the position takes a guard."
+        },
+        {
+          "type": "null",
+          "description": "Null."
+        },
+        {
+          "type": "boolean",
+          "description": "A boolean."
+        },
+        {
+          "type": "number",
+          "description": "A number."
+        },
+        {
+          "type": "string",
+          "description": "A text."
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConfigurationValue"
+          },
+          "description": "A list of configuration values."
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ConfigurationValue"
+          },
+          "propertyNames": {
+            "not": {
+              "const": "$expr"
+            }
+          },
+          "description": "An object of configuration values."
+        }
+      ],
+      "description": "What a position of a node's configuration holds: a value, or a guard where the kind takes one, as each case of a `switch` does (kinds §2). A guard that is a predicate is an object, so it is written as one."
+    },
     "Edge": {
       "type": "object",
       "additionalProperties": false,
@@ -841,7 +941,8 @@
           "description": "The name of a receive that the called workflow offers."
         },
         "payload": {
-          "description": "The message's payload, as a value (document §4). Left out, null."
+          "description": "The message's payload, as a value (document §4). Left out, null.",
+          "$ref": "#/$defs/Value"
         },
         "when": {
           "description": "The message edge's guard (document §4).",
@@ -855,6 +956,65 @@
         "receive"
       ],
       "description": "A message edge: from a port to a call node, whose called run it sends a message (document §3)."
+    },
+    "Value": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Expression",
+          "description": "An expression."
+        },
+        {
+          "type": "null",
+          "description": "Null."
+        },
+        {
+          "type": "boolean",
+          "description": "A boolean."
+        },
+        {
+          "type": "number",
+          "description": "A number."
+        },
+        {
+          "type": "string",
+          "description": "A text."
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Value"
+          },
+          "description": "A list of values."
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Value"
+          },
+          "propertyNames": {
+            "not": {
+              "const": "$expr"
+            }
+          },
+          "description": "An object of values."
+        }
+      ],
+      "description": "A value: a literal or an expression, where each position inside an object or a list that is written there is a value too (document §4). A message edge's `payload` and the document's `output` hold one."
+    },
+    "Expression": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "$expr": {
+          "type": "string",
+          "description": "The expression's text.",
+          "maxLength": 8192
+        }
+      },
+      "required": [
+        "$expr"
+      ],
+      "description": "An expression: an object with the one key `$expr`, whose value is its text (document §4)."
     }
   }
 }

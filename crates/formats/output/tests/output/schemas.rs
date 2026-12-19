@@ -2,7 +2,7 @@
 //! The schemas of the three files that the crate generates, as a reader in another language takes them.
 
 use kinegraph_output::generated;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// One of the three files.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,19 +39,47 @@ impl File {
         }
     }
 
-    /// Returns the complaints of the file's generated schema about a value, none where it passes, or why the schema cannot be read.
-    pub(crate) fn complaints(self, value: &Value) -> Result<Vec<String>, String> {
+    /// Returns the file's generated schema, or why it cannot be read.
+    fn schema(self) -> Result<Value, String> {
         let path = self.path();
         let text = generated()
             .into_iter()
             .find(|file| file.path == path)
             .map(|file| file.text)
             .ok_or_else(|| format!("the crate generates no {path}"))?;
-        let schema: Value = serde_json::from_str(&text).map_err(|error| error.to_string())?;
-        let validator = jsonschema::validator_for(&schema).map_err(|error| error.to_string())?;
-        Ok(validator
-            .iter_errors(value)
-            .map(|error| format!("{} at {}", error, error.instance_path()))
-            .collect())
+        serde_json::from_str(&text).map_err(|error| error.to_string())
     }
+
+    /// Returns the complaints of the file's generated schema about a value, none where it passes, or why the schema cannot be read.
+    pub(crate) fn complaints(self, value: &Value) -> Result<Vec<String>, String> {
+        complaints(&self.schema()?, value)
+    }
+
+    /// Returns the complaints of one definition under `$defs` of the file's generated schema, read alone as a reader in another language may read it, about a value; or why it cannot be read.
+    pub(crate) fn complaints_of(
+        self,
+        definition: &str,
+        value: &Value,
+    ) -> Result<Vec<String>, String> {
+        let schema = self.schema()?;
+        let defs = schema
+            .get("$defs")
+            .filter(|defs| defs.get(definition).is_some())
+            .ok_or_else(|| format!("the schema defines no {definition}"))?;
+        let alone = json!({
+            "$schema": schema.get("$schema"),
+            "$defs": defs,
+            "$ref": format!("#/$defs/{definition}"),
+        });
+        complaints(&alone, value)
+    }
+}
+
+/// Returns the complaints of a schema about a value, none where it passes, or why the schema cannot be read.
+fn complaints(schema: &Value, value: &Value) -> Result<Vec<String>, String> {
+    let validator = jsonschema::validator_for(schema).map_err(|error| error.to_string())?;
+    Ok(validator
+        .iter_errors(value)
+        .map(|error| format!("{} at {}", error, error.instance_path()))
+        .collect())
 }

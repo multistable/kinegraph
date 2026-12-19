@@ -319,14 +319,14 @@ fn a_manifest_with_each_value_and_each_end_of_a_bound_passes() {
     );
 }
 
-/// A document's schema takes a message edge's payload of every form, since a payload is any value.
+/// A document's schema takes a message edge's payload that is a literal of every kind, since a payload is a value.
 ///
 /// Scenario: a document that passes is given, one at a time, a message edge whose payload is an object, a list, a number, a boolean, a text and null.
 ///
 /// Expected behavior:
 /// - every one of the documents passes.
 #[test]
-fn a_payload_of_every_form_passes() {
+fn a_payload_that_is_a_literal_of_every_kind_passes() {
     let cases: Vec<(String, Value)> = [
         json!({"a": 1}),
         json!([1]),

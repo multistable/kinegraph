@@ -8,6 +8,7 @@ mod format;
 mod guard;
 mod manifest;
 mod names;
+mod value;
 
 pub use document::{Document, Edge, Exhausted, Join, MessageEdge, Node, OnError, Retry};
 pub use format::One;
@@ -20,3 +21,4 @@ pub use manifest::{
     Process, ProcessPort, Runner, Trigger,
 };
 pub use names::{KindAndVersion, KindName, KindVersion, Name, TriggerKindName, WorkflowName};
+pub use value::{ConfigurationValue, Expression, Literal, Object, Value};

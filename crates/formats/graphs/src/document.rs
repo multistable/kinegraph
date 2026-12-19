@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A workflow's document: the one file that states a workflow, its nodes, its edges and its message edges (document §1 to §3).
 //!
-//! Every object is exact: it takes the fields named here and no other, as the document page says of every field: one that nothing reads is refused. What a kind takes stands under a node's `with`, which its manifest states, so that object is loose here.
+//! Every object is exact: it takes the fields named here and no other, as the document page says of every field: one that nothing reads is refused. What a kind takes stands under a node's `with`, which its manifest states, so that object is loose here: it takes any key but `$expr`, which would make it an expression (document §4).
 
 use schemars::JsonSchema;
 use serde::Serialize;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value as Json};
 
-use crate::{Guard, KindAndVersion, Name, One, WorkflowName};
+use crate::{ConfigurationValue, Guard, KindAndVersion, Name, Object, One, Value, WorkflowName};
 
 /// A workflow, as one file states it (document §1).
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
@@ -22,7 +22,7 @@ pub struct Document {
     pub description: Option<String>,
     /// The schema of a run's input (document §5).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub input_schema: Option<Map<String, Value>>,
+    pub input_schema: Option<Map<String, Json>>,
     /// The nodes, in the order in which a step's commands come (document §2).
     #[schemars(length(min = 1))]
     pub nodes: Vec<Node>,
@@ -72,9 +72,9 @@ pub struct Node {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(length(min = 1, max = 128))]
     pub connection: Option<String>,
-    /// The node's configuration: what its kind takes, as the kind's manifest states it.
+    /// The node's configuration: what its kind takes, as the kind's manifest states it. A field holds an expression where the manifest marks it as taking one, and a guard where the kind takes one.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub with: Option<Map<String, Value>>,
+    pub with: Option<Object<ConfigurationValue>>,
 }
 
 /// How a node decides from the states of its in-edges whether to fire (foundations §2.2).

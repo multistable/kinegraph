@@ -5,7 +5,9 @@
 
 use schemars::JsonSchema;
 use serde::Serialize;
-use serde_json::{Number, Value};
+use serde_json::Number;
+
+use crate::Literal;
 
 /// A node's, an edge's or a case's guard (document §4).
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
@@ -114,7 +116,7 @@ pub struct AgainstLiteral {
     /// The path that the predicate tests.
     pub subject: String,
     /// A literal.
-    pub value: Value,
+    pub value: Literal,
 }
 
 /// A subject and a number or a text, which the four comparisons order.
@@ -144,7 +146,7 @@ pub struct Membership {
     /// The path that the predicate tests.
     pub subject: String,
     /// A list of literals.
-    pub value: Vec<Value>,
+    pub value: Vec<Literal>,
 }
 
 /// A subject and a text, which `starts_with` and `ends_with` look for at an end.

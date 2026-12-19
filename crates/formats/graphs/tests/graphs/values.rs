@@ -4,11 +4,11 @@
 use std::collections::BTreeMap;
 
 use kinegraph_graphs::{
-    Affix, AgainstLiteral, Comparand, ConnectionField, Document, Edge, Effect, EffectPort,
-    EffectPorts, Example, Exhausted, Guard, GuardExpression, Join, Joined, KindAndVersion,
-    KindName, KindVersion, Lang, Manifest, Match, Membership, MessageEdge, Name, Negated, Node,
-    NodePorts, OnError, One, Order, Predicate, Process, ProcessPort, Retry, Runner, Test, Trigger,
-    TriggerKindName, WorkflowName,
+    Affix, AgainstLiteral, Comparand, ConfigurationValue, ConnectionField, Document, Edge, Effect,
+    EffectPort, EffectPorts, Example, Exhausted, Expression, Guard, GuardExpression, Join, Joined,
+    KindAndVersion, KindName, KindVersion, Lang, Literal, Manifest, Match, Membership, MessageEdge,
+    Name, Negated, Node, NodePorts, Object, OnError, One, Order, Predicate, Process, ProcessPort,
+    Retry, Runner, Test, Trigger, TriggerKindName, Value, WorkflowName,
 };
 use serde_json::{Map, json};
 
@@ -20,6 +20,22 @@ pub(crate) fn written<T: serde::Serialize>(value: &T) -> serde_json::Value {
 /// Returns a name.
 fn name(text: &str) -> Name {
     Name(text.to_owned())
+}
+
+/// Returns an object of the given keys, each with its value.
+fn object<T, const N: usize>(keys: [(&str, T); N]) -> Object<T> {
+    Object(
+        keys.into_iter()
+            .map(|(key, value)| (key.to_owned(), value))
+            .collect(),
+    )
+}
+
+/// Returns an expression of the given text.
+fn expression(text: &str) -> Expression {
+    Expression {
+        expr: text.to_owned(),
+    }
 }
 
 /// Returns a node with its id and kind alone.
@@ -39,7 +55,7 @@ pub(crate) fn node(id: &str, kind: &str) -> Node {
     }
 }
 
-/// Returns a predicate that uses each of the 22 operators: an `or` of an `and`, a `not`, and each operator that tests a subject, with the four comparisons against a number and a text in turn.
+/// Returns a predicate that uses each of the 22 operators: an `or` of an `and`, a `not`, and each operator that tests a subject, with the four comparisons against a number and a text in turn, and a literal of each form, a nested object and list among them.
 pub(crate) fn every_operator() -> Predicate {
     let subject = || "input.a".to_owned();
     let literal = |value| AgainstLiteral {
@@ -65,8 +81,8 @@ pub(crate) fn every_operator() -> Predicate {
         conditions: vec![
             Predicate::And(Joined {
                 conditions: vec![
-                    Predicate::Equals(literal(json!(true))),
-                    Predicate::NotEquals(literal(json!(null))),
+                    Predicate::Equals(literal(Literal::Boolean(true))),
+                    Predicate::NotEquals(literal(Literal::Null)),
                 ],
             }),
             Predicate::Not(Negated {
@@ -76,10 +92,16 @@ pub(crate) fn every_operator() -> Predicate {
             Predicate::GreaterThanOrEqual(order(text())),
             Predicate::LessThan(order(text())),
             Predicate::LessThanOrEqual(order(number())),
-            Predicate::In(list(vec![json!("a")])),
-            Predicate::NotIn(list(vec![json!(1)])),
-            Predicate::Contains(literal(json!("a"))),
-            Predicate::NotContains(literal(json!({"a": 1}))),
+            Predicate::In(list(vec![Literal::Text("a".to_owned())])),
+            Predicate::NotIn(list(vec![Literal::Number(1.into())])),
+            Predicate::Contains(literal(Literal::Text("a".to_owned()))),
+            Predicate::NotContains(literal(Literal::Object(object([(
+                "a",
+                Literal::List(vec![
+                    Literal::Number(1.into()),
+                    Literal::Object(object([("b", Literal::Null)])),
+                ]),
+            )])))),
             Predicate::StartsWith(affix()),
             Predicate::EndsWith(affix()),
             Predicate::Matches(Match {
@@ -193,7 +215,7 @@ pub(crate) fn effect() -> Manifest {
         timeout_seconds: None,
         connection: None,
         examples: Some(vec![Example {
-            with: Map::new(),
+            with: object([]),
             port: name("main"),
             output: json!({}),
         }]),
@@ -272,6 +294,50 @@ fn full_retry(exhausted: Option<Exhausted>, hold_seconds: Option<u32>) -> Retry 
     }
 }
 
+/// Returns a configuration that holds a configuration value of each form: an expression, a guard in CEL inside an object inside a list, a text, null, a boolean and a number.
+fn every_configuration_value() -> Object<ConfigurationValue> {
+    let expression = |text: &str, lang| {
+        ConfigurationValue::Expression(GuardExpression {
+            expr: text.to_owned(),
+            lang,
+        })
+    };
+    object([
+        ("order_id", expression("input.order_id", None)),
+        (
+            "cases",
+            ConfigurationValue::List(vec![ConfigurationValue::Object(object([
+                ("port", ConfigurationValue::Text("large".to_owned())),
+                ("when", expression("input.cents > 10000", Some(Lang::Cel))),
+            ]))]),
+        ),
+        ("note", ConfigurationValue::Null),
+        ("urgent", ConfigurationValue::Boolean(true)),
+        ("cents", ConfigurationValue::Number(500.into())),
+    ])
+}
+
+/// Returns a value of each form: an object that holds an expression, and a list that holds an expression, an object that holds one, a number, a text, a boolean and null.
+fn every_value() -> Value {
+    Value::Object(object([
+        (
+            "refund",
+            Value::Expression(expression("steps.refund.output")),
+        ),
+        (
+            "lines",
+            Value::List(vec![
+                Value::Expression(expression("input.a")),
+                Value::Object(object([("id", Value::Expression(expression("input.b")))])),
+                Value::Number(1.into()),
+                Value::Text("a".to_owned()),
+                Value::Boolean(true),
+                Value::Null,
+            ]),
+        ),
+    ]))
+}
+
 /// Returns a node with every field given, under its error policy, its end of attempts and its guard.
 fn full_node(id: &str, on_error: OnError, exhausted: Exhausted, when: Guard) -> Node {
     Node {
@@ -283,17 +349,14 @@ fn full_node(id: &str, on_error: OnError, exhausted: Exhausted, when: Guard) -> 
         retry: Some(full_retry(Some(exhausted), Some(3600))),
         timeout_seconds: Some(30),
         connection: Some("shop".to_owned()),
-        with: Some(Map::from_iter([(
-            "order_id".to_owned(),
-            json!({"$expr": "input.order_id"}),
-        )])),
+        with: Some(every_configuration_value()),
         ..node(id, "shop.refund@1")
     }
 }
 
-/// Returns a document with every field given: two nodes with every field given between them using each error policy, each end of attempts and each language, a call node, a node of each other join, an edge guarded by every operator, and a message edge to the call.
+/// Returns a document with every field given: two nodes with every field given between them using each error policy, each end of attempts and each language, and a configuration value of each form, a call node, a node of each other join, an edge guarded by every operator, a message edge to the call, and an output with a value of each form.
 pub(crate) fn full_document() -> Document {
-    let expression = |lang| {
+    let guard = |lang| {
         Guard::Expression(GuardExpression {
             expr: "input.cents > 0".to_owned(),
             lang: Some(lang),
@@ -305,13 +368,13 @@ pub(crate) fn full_document() -> Document {
             "refund",
             OnError::FailRun,
             Exhausted::Fail,
-            expression(Lang::Jsonata),
+            guard(Lang::Jsonata),
         ),
         full_node(
             "remind",
             OnError::Continue,
             Exhausted::Hold,
-            expression(Lang::Cel),
+            guard(Lang::Cel),
         ),
         node("ask", "call@1"),
     ];
@@ -346,19 +409,19 @@ pub(crate) fn full_document() -> Document {
             port: Some(name("main")),
             to: name("ask"),
             receive: name("note"),
-            payload: Some(json!({"$expr": "input.a"})),
+            payload: Some(Value::Expression(expression("input.a"))),
             when: Some(Guard::Predicate(Predicate::Exists(Test {
                 subject: "input.a".to_owned(),
             }))),
         }]),
-        output: Some(json!({"refund": {"$expr": "steps.refund.output"}})),
+        output: Some(every_value()),
     }
 }
 
 /// Returns an effect, a process that keeps a state, a mounted process and a trigger, with every field given between them, each value of each closed set used.
 pub(crate) fn full_manifests() -> [Manifest; 4] {
     let example = || Example {
-        with: Map::new(),
+        with: object([("order_id", Literal::Text("o1".to_owned()))]),
         port: name("main"),
         output: json!({}),
     };

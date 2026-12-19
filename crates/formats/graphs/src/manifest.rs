@@ -9,7 +9,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::{KindName, KindVersion, Name, One, Retry, TriggerKindName};
+use crate::{KindName, KindVersion, Literal, Name, Object, One, Retry, TriggerKindName};
 
 /// What a kind states of itself, for one of its versions (manifest §1).
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
@@ -181,8 +181,8 @@ pub struct Trigger {
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]
 pub struct Example {
-    /// A configuration whose reads are resolved, so it holds no expression.
-    pub with: Map<String, Value>,
+    /// A configuration whose reads are resolved, so it holds no expression: an object of literals.
+    pub with: Object<Literal>,
     /// The port, one of the kind's own or one that the example's own `with` states.
     pub port: Name,
     /// What the port gave.

@@ -329,8 +329,15 @@
       "properties": {
         "with": {
           "type": "object",
-          "additionalProperties": true,
-          "description": "A configuration whose reads are resolved, so it holds no expression."
+          "additionalProperties": {
+            "$ref": "#/$defs/Literal"
+          },
+          "propertyNames": {
+            "not": {
+              "const": "$expr"
+            }
+          },
+          "description": "A configuration whose reads are resolved, so it holds no expression: an object of literals."
         },
         "port": {
           "$ref": "#/$defs/Name",
@@ -346,6 +353,46 @@
         "output"
       ],
       "description": "What a kind gives for what it is given: a configuration, a port and what the port gave (manifest §4)."
+    },
+    "Literal": {
+      "anyOf": [
+        {
+          "type": "null",
+          "description": "Null."
+        },
+        {
+          "type": "boolean",
+          "description": "A boolean."
+        },
+        {
+          "type": "number",
+          "description": "A number."
+        },
+        {
+          "type": "string",
+          "description": "A text."
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Literal"
+          },
+          "description": "A list of literals."
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Literal"
+          },
+          "propertyNames": {
+            "not": {
+              "const": "$expr"
+            }
+          },
+          "description": "An object of literals."
+        }
+      ],
+      "description": "A literal: any JSON value in which no object, at any depth, holds the key `$expr`. It gives itself (document §4)."
     },
     "Name": {
       "type": "string",
