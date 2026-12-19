@@ -150,8 +150,10 @@ def clients(release: Release, args: argparse.Namespace) -> None:
         print(release.npm_tag())
     elif args.command in ("npm-name", "npm-file"):
         chosen = args.package == "chooser"
-        word = release.chooser if chosen else release.platform(args.package)["npm"]
-        print(release.npm_name(word) if args.command == "npm-name" else release.npm_file(word))
+        platform = None if chosen else release.platform(args.package)["npm"]
+        print(
+            release.npm_name(platform) if args.command == "npm-name" else release.npm_file(platform)
+        )
     elif args.command == "npm-files":
         print("\n".join(sums.npm_files(release)))
     else:

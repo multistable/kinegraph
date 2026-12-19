@@ -2,10 +2,11 @@
 # From https://github.com/multistable/munus at
 # 671a23c3ec720c92c389a290ec361e584e57cd76, by The munus Authors: its
 # `npm_package` and its manifests of a platform's package and of the package
-# that chooses, without the bills of materials.
-"""The program on npm: one package for each platform, holding that platform's program, and
-the package that chooses among them, `<scope>/<npm-chooser>`, which depends on each,
-optionally, and runs the one that npm installed for the platform it runs on, as esbuild ships.
+# that chooses, without the bills of materials, and under no scope.
+"""The program on npm, under no scope: one package for each platform, `<npm-program>-<npm>`,
+holding that platform's program, and the package that chooses among them, `<npm-program>`,
+which depends on each, optionally, and runs the one that npm installed for the platform it
+runs on, as esbuild ships.
 """
 
 import json
@@ -22,11 +23,11 @@ SCRIPT = f"bin/{PROGRAM}.js"
 Manifest = dict[str, object]
 
 
-def manifest(release: Release, word: str, extra: Manifest) -> Manifest:
-    """The manifest of the program's package `<scope>/<word>`, at the program's version, with
-    `extra`."""
+def manifest(release: Release, platform: str | None, extra: Manifest) -> Manifest:
+    """The manifest of the program's package for `platform`, or of the package that chooses
+    where there is none, at the program's version, with `extra`."""
     return {
-        "name": release.npm_name(word),
+        "name": release.npm_name(platform),
         "version": release.version,
         "description": release.description,
         "license": release.licence,
@@ -53,7 +54,7 @@ def chooser_manifest(release: Release) -> Manifest:
         "files": [SCRIPT, *LICENCE_FILES],
         "optionalDependencies": optional,
     }
-    return manifest(release, release.chooser, extra)
+    return manifest(release, None, extra)
 
 
 def package(
@@ -68,14 +69,14 @@ def package(
 
 
 def platform_package(release: Release, platform: Platform, binary: bytes, out: Path) -> Path:
-    """The platform's package, `<scope>/<npm>`, holding the program byte for byte."""
+    """The platform's package, `<npm-program>-<npm>`, holding the program byte for byte."""
     held = platform_manifest(release, platform)
     files = package(release, held, (BINARY, binary, 0o755))
     return tar_gz(out / release.npm_file(platform["npm"]), "package", files)
 
 
 def chooser(release: Release, out: Path) -> Path:
-    """The package that chooses, `<scope>/<npm-chooser>`, holding the launcher."""
+    """The package that chooses, `<npm-program>`, holding the launcher."""
     held = chooser_manifest(release)
     files = package(release, held, (SCRIPT, LAUNCHER.read_bytes(), 0o755))
-    return tar_gz(out / release.npm_file(release.chooser), "package", files)
+    return tar_gz(out / release.npm_file(), "package", files)

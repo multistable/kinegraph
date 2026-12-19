@@ -83,8 +83,7 @@ class Release:
         self.project: str = release["pypi-project"]
         self.client_project: str = release["pypi-client-project"]
         self.npm_client: str = release["npm-client"]
-        self.scope: str = release["npm-scope"]
-        self.chooser: str = release["npm-chooser"]
+        self.npm_program: str = release["npm-program"]
         self.pypi_action: dict[str, str] = release["pypi-action"]
         self.platforms: list[Platform] = release["platform"]
         self.python: str = release["python"]
@@ -114,13 +113,14 @@ class Release:
         name = self.project.replace("-", "_")
         return f"{name}-{self.python_version}-py3-none-{'.'.join(platform['wheel'])}.whl"
 
-    def npm_name(self, word: str) -> str:
-        """The name on npm of the program's package `word`: a platform's, or the chooser's."""
-        return f"{self.scope}/{word}"
+    def npm_name(self, platform: str | None = None) -> str:
+        """The name on npm of the program's package for `platform` (a platform's `npm`),
+        `<npm-program>-<platform>`; with no platform, of the package that chooses."""
+        return f"{self.npm_program}-{platform}" if platform else self.npm_program
 
-    def npm_file(self, word: str) -> str:
-        """The file of `<scope>/<word>`, named as `npm pack` names it."""
-        return f"{self.scope.removeprefix('@')}-{word}-{self.version}.tgz"
+    def npm_file(self, platform: str | None = None) -> str:
+        """The file of `npm_name(platform)`, named as `npm pack` names an unscoped package."""
+        return f"{self.npm_name(platform)}-{self.version}.tgz"
 
     def npm_tag(self) -> str:
         """The dist-tag that npm takes this version under (`npm_tag`)."""

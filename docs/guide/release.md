@@ -13,11 +13,12 @@ that changed what is built. Every development build carries the version of
 reaches crates.io, PyPI or npm.
 
 Beside the program's archives, wheels and image, a build holds the program on npm,
-a package for each platform (`@kinegraph/<platform>`) and `@kinegraph/cli`, which
-chooses among them, and the two clients: the Python package `kinegraph` (a wheel and
-its source) and the TypeScript package `kinegraph`. Each platform's program has a bill
+under no scope: a package for each platform (`kinegraph-cli-<platform>`) and
+`kinegraph-cli`, which chooses among them; and the two clients: the Python package
+`kinegraph` (a wheel and its source) and the TypeScript package `kinegraph`. Each
+platform's program has a bill
 of materials, `<archive>.cdx.json`. Nothing else has one: a platform's npm package
-holds the program of the archive whose bill that is, `@kinegraph/cli` and the
+holds the program of the archive whose bill that is, `kinegraph-cli` and the
 TypeScript client hold no dependency, and the Python client's one dependency is a
 range that its installer chooses, not a file that the build holds.
 
@@ -60,11 +61,14 @@ step's own arguments to an address nothing listens on; PyPI's files are checked 
 digest; the image's layout is read as a push would read it; and the release on
 GitHub is said, not made.
 
-npm takes a trusted publisher only in the settings of a package that exists. So
-before the value says `real`, each `@kinegraph/*` package needs a first version
-published with a token, and then its trusted publisher set; until then npm would
-refuse the first upload for want of a credential, and every job behind it would be
-skipped.
+npm takes a trusted publisher only in the settings of a package that exists, and
+no workflow can make a package's first version. So just before the first release
+whose value says `real`, each of the program's five packages, `kinegraph-cli` and
+the four `kinegraph-cli-<platform>`, gets a first version published by hand with the
+second factor, and within two days of it its trusted publisher, which names
+`release.yml` and the environment `release`; the TypeScript client `kinegraph`, which
+exists, needs its trusted publisher alone. Until then npm would refuse the first
+upload for want of a credential, and every job behind it would be skipped.
 
 Each trusted publisher, on PyPI and on npm alike, names the environment `release`, so
 that a job outside it, such as the development build, which signs with the run's
