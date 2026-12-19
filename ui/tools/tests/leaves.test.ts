@@ -24,6 +24,7 @@ function small(): Look {
     ["ui/design-system/foundations/tokens.json", "{}"],
     ["ui/design-system/foundations/contrast.json", "{}"],
     [PATH, ""],
+    ["tools/xtask/rules/ink-floor.css.yml", "id: ink-floor.css"],
   ]);
   return { exists: (path) => files.has(path), read: (path) => files.get(path) };
 }
@@ -201,6 +202,28 @@ test("a leaf at its limits is read", () => {
 });
 
 /**
+ * A lint that is a rule of ast-grep holds a design rule, and a lint to come needs none yet.
+ *
+ * Scenario: one design rule is held by the lint `ink-floor`, whose rule exists; another by a
+ * reader, until the lint `ink-ceiling`, which has none.
+ *
+ * Expected behavior:
+ * - the leaf has no fault.
+ */
+test("a lint that is a rule holds a design rule", () => {
+  const held = [...RULE.slice(0, 4), "**Held by:** the lint `ink-floor`."];
+  const coming = [
+    "### DS-COLOUR-002 Ink is one",
+    "**Why:** one ink.",
+    "**Held by:** a reader, until the lint `ink-ceiling`.",
+  ];
+
+  const read = leaf(PATH, written(COVERS, [...held, ...coming]));
+
+  expect(leafFaults([read], small())).toEqual([]);
+});
+
+/**
  * Each fault of a leaf is found: its size, its covers, its headings, its IDs, what holds its design
  * rules, and a `](` where the index copies the text as it is written.
  *
@@ -209,6 +232,7 @@ test("a leaf at its limits is read", () => {
  *
  * Expected behavior:
  * - each planted leaf has exactly the faults that name what is wrong;
+ * - a lint named as a holder must be a rule; one named after "until" is one to come;
  * - the second leaf's ID is another design rule's, across the two leaves.
  */
 test("a planted leaf fault is found", () => {
@@ -258,6 +282,10 @@ test("a planted leaf fault is found", () => {
       ['DS-COLOUR-001 names "ink holds", no test of gone.test.ts'],
     ],
     [leafWith(heldBy("care.")), [NO_TEST]],
+    [
+      leafWith(heldBy("the lint `ink-dark`.")),
+      ["DS-COLOUR-001 names the lint `ink-dark`, which no rule is"],
+    ],
     [leafWith(heldBy(`the test "" in \`${TESTS}\`.`)), [NO_TEST]],
     [leafWith(heldBy('the test "ink holds" in ``.')), [NO_TEST]],
     stray("### DS--001 Ink"),

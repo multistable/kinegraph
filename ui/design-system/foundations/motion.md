@@ -11,7 +11,7 @@ Holds what moves, for how long, what never moves, keeping up with a run's record
 
 No blink, pulse, shimmer or spinner. Running is a steady lit lamp. A change of state lights in 80 ms (`motion-state`) and stops; a press travels in 60 ms, a guard or a panel opens in 120 ms.
 **Why:** WCAG 2.2.2: a blink that lasts more than 5 s beside other content needs a way to pause it.
-**Held by:** a reader, until the lint `no-looping-animation`: no repeating animation and no duration outside the duration design tokens in the kit.
+**Held by:** the lint `no-looping-animation`, over every sheet: no animation, and no transition for a time of its own.
 
 ### DS-MOTION-002 Keeping up can be paused
 

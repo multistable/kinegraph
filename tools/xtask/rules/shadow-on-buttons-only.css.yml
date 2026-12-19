@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+# A shadow cast by what is not a button, against the design rule DS-SHAPE-002. A line drawn
+# inside a part, as `inset`, casts none.
+id: shadow-on-buttons-only.css
+language: css
+severity: error
+message: |-
+  this casts a shadow, and only a button stands proud
+    help: draw it flat, or as a line with `inset`, as `ui/design-system/foundations/shape.md` says
+rule:
+  kind: declaration
+  any:
+    - { has: { kind: property_name, regex: '^(?:box|text)-shadow$' } }
+    - { regex: 'drop-shadow\(' }
+  not: { regex: ':\s*(?:none|inset\b)' }
+  inside:
+    kind: rule_set
+    stopBy: end
+    not: { has: { kind: selectors, regex: 'button' } }

@@ -1,0 +1,6 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* A planted fault. */
+.k-note {
+  /* The fault: a size under the floor. */
+  font: 400 10px/1.3 var(--font-text);
+}

@@ -294,6 +294,12 @@ run = "pnpm --dir ui run gen --check"
 report = "github"
 fix = "Run `pnpm --dir ui run gen`, and commit what it writes; for a refusal, change the sources as `ui/design-system/README.md` says."
 
+# The board lint, over every board of every canvas under `ui/design-system/canvases/`.
+[member.ui.check.boards]
+run = "pnpm --dir ui run boards"
+report = "github"
+fix = "Draw the board as `ui/design-system/canvases/drawing.md` says."
+
 [member.ui.check.layout]
 run = "ui/node_modules/.bin/prettier --list-different ui"
 report = "files"

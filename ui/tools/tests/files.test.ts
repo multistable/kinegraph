@@ -99,13 +99,13 @@ test("the checks look at the repository as it is", () => {
  * Scenario: the committed leaves are read and checked.
  *
  * Expected behavior:
- * - there are ten leaves and 40 design rules;
+ * - there are eleven leaves and 45 design rules;
  * - there is no fault.
  */
 test("every leaf is whole", () => {
   const read = leaves(ROOT);
 
-  expect([read.length, read.flatMap(({ rules }) => rules).length]).toEqual([10, 40]);
+  expect([read.length, read.flatMap(({ rules }) => rules).length]).toEqual([11, 45]);
   expect(leafFaults(read, look(ROOT))).toEqual([]);
 });
 

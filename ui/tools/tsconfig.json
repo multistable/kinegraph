@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["generate.ts", "src", "tests"]
+  "include": ["generate.ts", "lint-boards.ts", "src", "tests"]
 }

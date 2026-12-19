@@ -11,13 +11,13 @@ Holds the space scale, the radii, the lines, the one raise, the two densities an
 
 Space comes from an 8 px unit, in steps of 4, 8, 12, 16, 24, 32, 48 and 64. Radius is 3 px on controls and modules, 6 px on panels, 2 px on a plate or a tab. Lines are 1, 1.5 and 2 px; a port that closes its node has a 4 px edge.
 **Why:** few values, so a page lines up.
-**Held by:** a reader, until the lint `space-scale`, over the kit's and the screens' lengths.
+**Held by:** a reader, until the lint `space-scale`, over the screens' own lengths; the kit's lengths that depart from the scale are listed in its sign-off record, `ui/design-system/canvases/system/sign-off.md`.
 
 ### DS-SHAPE-002 Only buttons stand proud
 
 A button stands 3 px proud and sinks on press. Nothing else casts a shadow.
 **Why:** depth says "this can be pressed", and nothing else.
-**Held by:** a reader, until the lint `shadow-on-buttons-only`: the shadow design tokens appear in the button parts alone.
+**Held by:** the lint `shadow-on-buttons-only`, over every sheet: nothing but a button casts a shadow; how far a button stands, a reader.
 
 ### DS-SHAPE-003 Two densities, and the least target
 

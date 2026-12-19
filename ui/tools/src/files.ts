@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 
 import { format, resolveConfig } from "prettier";
 
+import { system, type System } from "./boards.ts";
 import { pairs } from "./contrast.ts";
 import { leaf, LEAF_FOLDERS, type Leaf, type Look } from "./leaves.ts";
 import { classesPage, kitHeadings, rulesPage, tokensPage } from "./pages.ts";
@@ -100,6 +101,27 @@ export function leaves(root: URL): Leaf[] {
       .filter((path) => !generated.has(path))
       .map((path) => leaf(path, readFileSync(new URL(path, root), "utf8"))),
   );
+}
+
+/** Returns every board of every canvas, by its path, as the repository holds it. */
+export function boards(root: URL): Written[] {
+  const canvases = new URL(`${DESIGN}/canvases/`, root);
+  return readdirSync(canvases, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .flatMap(({ name }) =>
+      readdirSync(new URL(`${name}/`, canvases))
+        .filter((file) => file.endsWith(".dc.html"))
+        .toSorted()
+        .map((file) => `${DESIGN}/canvases/${name}/${file}`),
+    )
+    .map((path) => ({ path, text: readFileSync(new URL(path, root), "utf8") }));
+}
+
+/** Returns what the boards are drawn with, or nothing where the table or the canvas's stylesheet is not read. */
+export function drawnWith(root: URL): System | undefined {
+  const taken = read(textOf(root, `${DESIGN}/foundations/tokens.json`) ?? "");
+  const sheet = textOf(root, GENERATED.sheet);
+  return taken.kind === "taken" && sheet !== undefined ? system(sheet, taken.table) : undefined;
 }
 
 /** Returns a page under the comment that names its sources, as Prettier lays it out. */

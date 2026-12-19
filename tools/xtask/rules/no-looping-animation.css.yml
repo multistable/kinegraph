@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# What moves against the design rule DS-MOTION-001: an animation, which may loop, or a transition
+# whose time is written out rather than taken from a duration design token.
+id: no-looping-animation.css
+language: css
+severity: error
+message: |-
+  this moves by an animation, or for a time of its own
+    help: change the state by a transition of a duration design token, `var(--motion-…)`, as `ui/design-system/foundations/motion.md` says
+rule:
+  any:
+    - { kind: keyframes_statement }
+    - { kind: declaration, has: { kind: property_name, regex: '^animation' } }
+    - kind: declaration
+      has: { kind: property_name, regex: '^transition' }
+      regex: '[\s:,](?:[0-9]*\.)?[0-9]+m?s\b'
