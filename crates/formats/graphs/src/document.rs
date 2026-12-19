@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A workflow's document: the one file that states a workflow, its nodes, its edges and its message edges (document §1 to §3).
 //!
-//! Every object takes the fields named here and no other, as the document page says of every field: one that nothing reads is refused. What a kind takes stands under a node's `with`, which its manifest states, so that object is left open here.
+//! Every object is exact: it takes the fields named here and no other, as the document page says of every field: one that nothing reads is refused. What a kind takes stands under a node's `with`, which its manifest states, so that object is loose here.
 
 use schemars::JsonSchema;
 use serde::Serialize;
