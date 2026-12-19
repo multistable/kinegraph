@@ -41,13 +41,16 @@ const SHADOW = { name: "r", value: "0 3px 0 #000000", usage: "A raise." };
 const COLOUR = { name: "c", value: "#000000", usage: "Raw. A colour." };
 const LONG = "n".repeat(65);
 
+/** A planted field: what is planted, the path at which it is said, and the planted table. */
+type Planted = [string, string, string];
+
 /**
  * Each field that the schema refuses, with the path at which it is said: for each judgment of the
  * schema, a field past it. Each pattern is planted past each of its ends, a character outside its
  * class and a text one longer than it takes, each bound one past, each choice with one outside it,
  * and each closed object with a field that it does not take.
  */
-const REFUSED_FIELDS: [string, string, string][] = [
+const REFUSED_FIELDS: Planted[] = [
   ["a list in place of the table", "tokens.json", "[]"],
   ["a name that is no text", ...at("name", { name: 1 })],
   ["a version that is no number", ...at("version", { version: "1" })],
@@ -104,6 +107,13 @@ const REFUSED_FIELDS: [string, string, string][] = [
   ["a curve in upper case", ...plain("CUBIC-BEZIER(0, 0, 0.38, 1)")],
   ["a curve of a keyword", ...plain("cubic-bezier(0, 0, a, 1)")],
   ["a curve with no space after its commas", ...plain("cubic-bezier(0,0,0.38,1)")],
+  ["a curve left open", ...plain("cubic-bezier(0, 0, 0.38, 1")],
+  ["a keyword that opens a bracket", ...plain("ease(")],
+  ["the CSS-wide keyword `initial`", ...plain("initial")],
+  ["the CSS-wide keyword `inherit`", ...plain("inherit")],
+  ["the CSS-wide keyword `unset`", ...plain("unset")],
+  ["the CSS-wide keyword `revert`", ...plain("revert")],
+  ["the CSS-wide keyword `revert-layer`", ...plain("revert-layer")],
   [
     "a shadow by var()",
     "shadow.tokens[0].value.light",
@@ -118,6 +128,7 @@ const REFUSED_FIELDS: [string, string, string][] = [
   ["a shadow's colour by its name", ...shadowed("0 3px 0 black")],
   ["a shadow with no colour", ...shadowed("0 3px 0")],
   ["a shadow inset", ...shadowed("inset 0 3px 0 #000000")],
+  ["a shadow's blur below 0", ...shadowed("0 3px -2px #000000")],
   [
     "a value for each theme and a third",
     ...shadowed({ light: SHADOW.value, dark: SHADOW.value, dim: SHADOW.value }),
@@ -221,6 +232,14 @@ const REFUSED_FIELDS: [string, string, string][] = [
   ["an empty font stack", ...stack("")],
   ["a font stack's family of 65 characters", ...stack(`'${LONG}', sans-serif`)],
   ["a font stack's word that opens with a digit", ...stack("612B, sans-serif")],
+  ["a font stack's word `initial`", ...stack("Face, initial")],
+  ["a font stack's word `inherit`", ...stack("Face, inherit")],
+  ["a font stack's word `unset`", ...stack("Face, unset")],
+  ["a font stack's word `revert`", ...stack("Face, revert")],
+  ["a font stack's word `revert-layer`", ...stack("Face, revert-layer")],
+  ["a font stack's word `default`", ...stack("Face, default")],
+  ["a font stack's word `INHERIT`, in upper case", ...stack("Face, INHERIT")],
+  ["a font stack's second word `default`", ...stack("Face default, sans-serif")],
   [
     "a face named with a dot",
     ...at('type.families["dis.play"]', typed({ families: { ...TYPE.families, "dis.play": "x" } })),
@@ -290,4 +309,20 @@ test("a field that the schema refuses is said once, at its path", () => {
   const said = REFUSED_FIELDS.map(([fault, , source]) => [fault, paths(source)]);
 
   expect(said).toEqual(REFUSED_FIELDS.map(([fault, path]) => [fault, [path]]));
+});
+
+/**
+ * A table with a key and fields that the schema refuses is said whole, each of them once.
+ *
+ * Scenario: the small table is planted at once with a family named in upper case, a colour by its
+ * name and a duration that ends a declaration.
+ *
+ * Expected behavior:
+ * - the table is refused with three faults, one at each planted path, the key's first.
+ */
+test("a key and fields that the schema refuses are each said", () => {
+  const colour = palette(["c", "red", "Raw. A colour."]);
+  const source = small({ Spacing: family(), ...colour, duration: family(["d", "4px;"]) });
+
+  expect(paths(source)).toEqual(["Spacing", "color.tokens[0].value", "duration.tokens[0].value"]);
 });

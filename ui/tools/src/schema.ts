@@ -33,14 +33,20 @@ const UNSIGNED = String.raw`(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)`;
 const NUMBER = `-?${UNSIGNED}`;
 /** A length of a shadow: in px, or 0 as CSS writes it bare. */
 const LENGTH = `(?:${NUMBER}px|0)`;
-/** A keyword, such as `linear`: lower-case words, joined by `-`. */
-const KEYWORD = "[a-z]+(?:-[a-z]+)*";
+/** A shadow's blur, which is never below 0. */
+const BLUR = `(?:${UNSIGNED}px|0)`;
+/** The keywords that every property takes, which a custom property would take for itself. */
+const CSS_WIDE = "initial|inherit|unset|revert|revert-layer";
+/** A keyword, such as `linear`: lower-case words, joined by `-`, and none of the CSS-wide ones. */
+const KEYWORD = `(?!(?:${CSS_WIDE})(?![a-z-]))[a-z]+(?:-[a-z]+)*`;
 /** An easing curve: `cubic-bezier` of four numbers. */
 const CURVE = String.raw`cubic-bezier\(${NUMBER}(?:, ${NUMBER}){3}\)`;
 /** A font's family, which the stylesheet writes inside quotes. */
 const FAMILY_SOURCE = "[A-Za-z0-9][A-Za-z0-9 _-]{0,63}";
+/** A bare word of a font's name: in any case, none of the CSS-wide keywords, nor `default`. */
+const WORD = `(?!(?i:${CSS_WIDE}|default)(?![A-Za-z0-9-]))[A-Za-z][A-Za-z0-9-]*`;
 /** A name in a font stack: a family in quotes, or bare words. */
-const STACKED = `(?:'${FAMILY_SOURCE}'|[A-Za-z][A-Za-z0-9-]*(?: [A-Za-z][A-Za-z0-9-]*)*)`;
+const STACKED = `(?:'${FAMILY_SOURCE}'|${WORD}(?: ${WORD})*)`;
 /** A font's weight, from 1 to 1000. */
 const ONE_WEIGHT = "(?:1000|[1-9][0-9]{0,2})";
 
@@ -62,8 +68,8 @@ const PLAIN = new RegExp(
   String.raw`^(?=.{1,200}$)(?:${NUMBER}(?:px|ms)?|${KEYWORD}|${CURVE})$`,
   "u",
 );
-/** A shadow: two to four lengths, then a hex colour. */
-const SHADOW = whole(`${LENGTH}(?: ${LENGTH}){1,3} ${HEX_SOURCE}`);
+/** A shadow: its two offsets, then its blur and its spread where it has them, then a hex colour. */
+const SHADOW = whole(`${LENGTH} ${LENGTH}(?: ${BLUR}(?: ${LENGTH})?)? ${HEX_SOURCE}`);
 /** A font's family. */
 const FAMILY = whole(FAMILY_SOURCE);
 /** A font stack: its names one after another, each after a comma and a space. */
@@ -92,20 +98,22 @@ function held(pattern: RegExp, expected: string): z.ZodString {
 }
 
 /**
- * Returns a map whose every key is held to a pattern, looked at before the map is read: zod's maps
- * pass over a key `__proto__` without a word, and the table would lose what it holds.
+ * Returns a map whose every key is held to a pattern, read beside the map itself, so that a key
+ * and the map's fields are each said: zod's maps pass over a key `__proto__` without a word, and
+ * the table would lose what it holds. The keys add nothing to what the map reads.
  */
 function keyed<Held extends z.ZodType>(key: RegExp, expected: string, map: Held) {
-  return z
-    .unknown()
-    .check((payload) => {
-      for (const name of Object.keys(record(payload.value) ?? {})) {
-        if (!key.test(name)) {
-          payload.issues.push({ code: "custom", message: expected, input: name, path: [name] });
-        }
+  const keys = z.unknown().check((payload) => {
+    for (const name of Object.keys(record(payload.value) ?? {})) {
+      if (!key.test(name)) {
+        payload.issues.push({ code: "custom", message: expected, input: name, path: [name] });
       }
-    })
-    .pipe(map);
+    }
+  });
+  return z.intersection(
+    keys.transform(() => ({})),
+    map,
+  );
 }
 
 /** Returns a value that is one text for both themes, or one for each. */
@@ -129,7 +137,9 @@ const PLAIN_TEXT = held(
   "one plain CSS value of up to 200 characters: a number, bare or in px or ms, a keyword in " +
     "lower case, or `cubic-bezier` of four numbers",
 );
-const SHADOWED = "a shadow: two to four lengths in px, then a hex colour in lower case";
+const SHADOWED =
+  "a shadow: two offsets in px, a blur of 0 or more and a spread where it has them, then a hex " +
+  "colour in lower case";
 
 /** A colour: its value in each theme, and its usage, which opens with its layer. */
 const COLOUR_TOKEN = z.strictObject({
