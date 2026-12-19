@@ -2,9 +2,9 @@
 # The release: builds the program once for each platform of packaging/release.toml,
 # packs its archive and its wheel with the notices of what it is built from, lists
 # every artefact, the two clients among them, with its digest in SHA256SUMS, names what a release attests, and
-# proves each archive and wheel on its own platform. It publishes nothing to a
-# registry until the release jobs that publish arrive. A push to `main` also
-# publishes its development build (the job `dev`).
+# proves each archive and wheel on its own platform. Its publishing jobs run only
+# for a run started by hand on `main`, and only as dry runs while `RELEASE` says
+# `dry`. A push to `main` also publishes its development build (the job `dev`).
 #
 # A push to `main` runs it when it changes what a release is made of, the first list
 # of paths below; no other path is something that the program, the page or the
@@ -76,6 +76,10 @@ defaults:
 env:
   CARGO_TERM_COLOR: never
   NO_COLOR: 1
+  # Whether the publishing jobs publish: `dry` makes each registry's dry run, with the
+  # arguments of its publishing step, and reaches no step that publishes. It is this
+  # one value, set nowhere else; the change that makes a release real changes it.
+  RELEASE: dry
 
 jobs:
   plan:
@@ -91,6 +95,7 @@ jobs:
       node: ${{ steps.pins.outputs.node }}
       pnpm-url: ${{ steps.pins.outputs.pnpm-url }}
       pnpm-sha256: ${{ steps.pins.outputs.pnpm-sha256 }}
+      untagged: ${{ steps.tagged.outputs.untagged }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -103,6 +108,14 @@ jobs:
             echo "musl=$(python3 -I packaging/package.py matrix --musl)"
           } >> "$GITHUB_OUTPUT"
           python3 -I packaging/package.py files
+      # A release makes the tag `v<version>`, so a version untagged is one to publish.
+      - id: tagged
+        name: Say whether the version is untagged
+        run: |
+          version=$(python3 -I packaging/package.py version | jq -r .version)
+          found=0
+          git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null || found=$?
+          python3 -I packaging/package.py untagged "$found" >> "$GITHUB_OUTPUT"
       # The versions that the checks run, from `tools/xtask/tools.toml`. Not by the action
       # `tools`, whose files come from a cache: what is published is built from nothing kept.
       - name: Read the pins of uv, Node and pnpm
@@ -518,6 +531,8 @@ jobs:
       # read from the version. No provenance, which needs a publishing run's identity;
       # the registry is an address nothing listens on, so nothing leaves.
       - name: Publish the platform's npm package as a dry run, with no registry
+        env:
+          npm_config_fetch_retries: "0"
         run: npm publish --dry-run --registry http://127.0.0.1:9/ --tag "$(python3 -I packaging/package.py npm-tag)" "./artefacts/$NPM"
       # Unpacked where npm installs them, as each holds no dependency to fetch; the
       # launcher then finds the platform's package as an install leaves it.
@@ -659,11 +674,226 @@ jobs:
       # As in `prove` for each platform's package: each file named from `./`, under the
       # tag read from the version, to an address nothing listens on.
       - name: Publish the package that chooses and the TypeScript client as a dry run, with no registry
+        env:
+          npm_config_fetch_retries: "0"
         run: |
           tag=$(python3 -I packaging/package.py npm-tag)
           for file in "$(python3 -I packaging/package.py npm-file chooser)" "$(python3 -I packaging/package.py client-file typescript)"; do
             npm publish --dry-run --registry http://127.0.0.1:9/ --tag "$tag" "./artefacts/$file"
           done
+
+  # The publishing jobs, one for each registry, in munus's order: npm, PyPI, the
+  # image, and the release on GitHub last. Each runs only for a run started by hand
+  # on `main` that finds the version untagged, behind the environment `release`, whose
+  # reviewer approves the run while it has one. Each first asks the environment
+  # whether it admits `main` alone (`packaging/gate.py`), then checks every file it
+  # takes against this run's SHA256SUMS. While `RELEASE` says `dry`, each makes its
+  # registry's dry run, and no step that publishes is reached.
+  publish-npm:
+    name: publish to npm
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.plan.outputs.untagged == 'true'
+    needs: [plan, attest, prove, prove-musl, prove-clients]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      actions: read # to read the environment `release`
+      id-token: write # to take a publishing credential for the run's identity, and sign the provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Refuse unless the environment `release` admits `main` alone
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I packaging/gate.py
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{platform-*,clients,chooser}"
+          path: artefacts
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: digests
+          path: sums
+      - name: Check each file against this run's SHA256SUMS
+        run: python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ needs.plan.outputs.node }}
+          package-manager-cache: false
+      # By its defaults npm asks the registry twice more before it stops, a minute
+      # against an address nothing listens on; the dry run asks once.
+      - name: Publish each npm package as a dry run, with no registry
+        if: env.RELEASE == 'dry'
+        env:
+          npm_config_fetch_retries: "0"
+        run: |
+          tag=$(python3 -I packaging/package.py npm-tag)
+          while read -r file; do npm publish --provenance --tag "$tag" "./artefacts/$file" --dry-run --registry http://127.0.0.1:9/; done < <(python3 -I packaging/package.py npm-files)
+      - name: Publish each npm package
+        if: env.RELEASE == 'real'
+        run: |
+          tag=$(python3 -I packaging/package.py npm-tag)
+          while read -r file; do npm publish --provenance --tag "$tag" "./artefacts/$file"; done < <(python3 -I packaging/package.py npm-files)
+
+  publish-pypi:
+    name: publish to PyPI
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.plan.outputs.untagged == 'true'
+    needs: [plan, publish-npm]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      actions: read # to read the environment `release`
+      id-token: write # to take a publishing credential for the run's identity, and attest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Refuse unless the environment `release` admits `main` alone
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I packaging/gate.py
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{platform-*,clients}"
+          path: artefacts
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: digests
+          path: sums
+      - name: Check each file against this run's SHA256SUMS
+        run: python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
+      - name: Lay out each file that PyPI takes
+        run: |
+          mkdir dists
+          while read -r file; do cp "artefacts/$file" dists/; done < <(python3 -I packaging/package.py pypi-files)
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ needs.plan.outputs.uv }}
+          enable-cache: false
+      # The action that uploads has no dry run: the dry run checks each file that it
+      # would upload, and that its image is the one held.
+      - name: Check, with twine at its hashes, each file the upload takes, and the action's image by its digest
+        if: env.RELEASE == 'dry'
+        run: |
+          uv venv --no-config --python "$(python3 -I packaging/package.py runtime client-python)" "$RUNNER_TEMP/twine"
+          uv pip install --no-config --python "$RUNNER_TEMP/twine" --require-hashes --only-binary :all: -r packaging/pypi/twine.txt
+          "$RUNNER_TEMP/twine/bin/twine" check --strict dists/*
+          image=$(python3 -I packaging/package.py pypi-action image)
+          held=$(python3 -I packaging/package.py pypi-action digest)
+          found="sha256:$(skopeo inspect --retry-times 3 --raw "docker://$image" | sha256sum | cut -d' ' -f1)"
+          if [ "$found" != "$held" ]; then
+            echo "::error::The image \`$image\` is \`$found\`, and \`packaging/release.toml\` holds \`$held\`."
+            exit 1
+          fi
+      - name: Publish each file to PyPI, with its attestations
+        if: env.RELEASE == 'real'
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dists/
+
+  publish-image:
+    name: publish the image
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.plan.outputs.untagged == 'true'
+    needs: [plan, publish-pypi]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      actions: read # to read the environment `release`
+      packages: write # to push the image to the repository's own package
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Refuse unless the environment `release` admits `main` alone
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I packaging/gate.py
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+          path: artefacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: digests
+          path: sums
+      - name: Check each file against this run's SHA256SUMS
+        run: python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
+      # skopeo has no dry run: the dry run reads the layout that it would push, and
+      # refuses unless it holds the index that SHA256SUMS names.
+      - name: Read the image's layout as a push would, and refuse unless it holds the index
+        if: env.RELEASE == 'dry'
+        run: |
+          index="artefacts/$(python3 -I packaging/package.py image-name index)"
+          archive="artefacts/$(python3 -I packaging/package.py image-name archive)"
+          skopeo inspect --raw "oci-archive:$archive" | python3 -I packaging/package.py image-pushed --index "$index"
+      - name: Push the image byte for byte under its version, and refuse unless the registry holds its index
+        if: env.RELEASE == 'real'
+        env:
+          TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          name="ghcr.io/${REPOSITORY,,}"
+          version=$(python3 -I packaging/package.py version | jq -r .version)
+          index="artefacts/$(python3 -I packaging/package.py image-name index)"
+          archive="artefacts/$(python3 -I packaging/package.py image-name archive)"
+          printf '%s' "$TOKEN" | skopeo login --authfile "$HOME/.docker/config.json" ghcr.io --username "$ACTOR" --password-stdin
+          skopeo copy --all --preserve-digests --authfile "$HOME/.docker/config.json" "oci-archive:$archive" "docker://$name:$version"
+          skopeo inspect --raw --authfile "$HOME/.docker/config.json" "docker://$name:$version" | python3 -I packaging/package.py image-pushed --index "$index"
+
+  publish-github:
+    name: release on GitHub
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.plan.outputs.untagged == 'true'
+    needs: [plan, publish-image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: write # to make the release and its tag
+      actions: read # to read the environment `release`
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Refuse unless the environment `release` admits `main` alone
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I packaging/gate.py
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{platform-*,boms,image,clients,chooser}"
+          path: artefacts
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: digests
+          path: sums
+      - name: Check each file against this run's SHA256SUMS
+        run: python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
+      # `gh release create` has no dry run: the dry run says the release it would make.
+      - name: Say the release that would be made, with every file and SHA256SUMS
+        if: env.RELEASE == 'dry'
+        run: |
+          version=$(python3 -I packaging/package.py version | jq -r .version)
+          echo "The release \`v$version\` of $GITHUB_SHA would hold:" >> "$GITHUB_STEP_SUMMARY"
+          ls artefacts sums/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - name: Make the release, with every file and SHA256SUMS
+        if: env.RELEASE == 'real'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(python3 -I packaging/package.py version | jq -r .version)
+          pre=$([[ "$version" == *-* ]] && echo true || echo false)
+          gh release create "v$version" --target "$GITHUB_SHA" --title "v$version" --prerelease="$pre" --notes "kinegraph $version." artefacts/* sums/SHA256SUMS
 
   # The development build of a push to `main`: every file of the run, each checked
   # against its SHA256SUMS and attested with this workflow's identity; the image

@@ -52,6 +52,27 @@ def pypi_files(release: Release) -> list[str]:
     return [release.wheel_name(p) for p in release.platforms] + release.client_files()[:2]
 
 
+def npm_files(release: Release) -> list[str]:
+    """The name of every file that npm takes, in the order of its upload: each platform's
+    package, then the package that chooses, which depends on them, then the TypeScript
+    client."""
+    platforms = [release.npm_file(p["npm"]) for p in release.platforms]
+    return [*platforms, release.npm_file(release.chooser), release.client_files()[2]]
+
+
+# The statuses of `git ls-remote --exit-code`: it found the reference, or found none.
+FOUND, NONE = 0, 2
+
+
+def untagged(status: int) -> str:
+    """The output that says whether the version is untagged, from the status of
+    `git ls-remote --exit-code` for its tag: 0 found it, 2 found none, and any other
+    status read nothing, which is refused."""
+    if status not in (FOUND, NONE):
+        sys.exit(f"`git ls-remote` ended with {status}: the tags cannot be read, run again.")
+    return f"untagged={'true' if status == NONE else 'false'}"
+
+
 def dev_tag(commit: str) -> str:
     """The tag of the development build of `commit`, a full commit id: `dev-<commit>`, outside
     `v*`, which the release's own tags and their rule hold, and one name for the image and the
