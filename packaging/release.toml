@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # From https://github.com/multistable/munus at
 # eb1d956e0904efbd6d0225760ed756fecdb49b23, by The munus Authors, without the
-# crates, npm and the Python client.
+# crates, and with the program on npm under no scope.
 #
 # The one home of what the program is packed as, and where it builds. The version
 # is not here: every artefact takes `version` of `[workspace.package]` in the root
@@ -18,10 +18,10 @@ pypi-client-project = "kinegraph"
 # The TypeScript client, `typescript/kinegraph`, on npm, at the program's version.
 npm-client = "kinegraph"
 
-# The scope on npm of the program's packages: one for each platform,
-# `<scope>/<npm>`, and the package that chooses among them, `<scope>/<npm-chooser>`.
-npm-scope = "@kinegraph"
-npm-chooser = "cli"
+# The program on npm, under no scope: the package that chooses among the
+# platforms' packages, `<npm-program>`, and one for each platform,
+# `<npm-program>-<npm>`.
+npm-program = "kinegraph-cli"
 
 # The image of the action that uploads to PyPI, by the tag that the action names
 # and the digest that tag must give, checked in every dry run.

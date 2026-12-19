@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// From https://github.com/multistable/munus at 671a23c3ec720c92c389a290ec361e584e57cd76, by The munus Authors, renamed.
+// From https://github.com/multistable/munus at 671a23c3ec720c92c389a290ec361e584e57cd76, by The munus Authors, renamed,
+// and under no scope.
 // The cases of `kinegraph.js`, the package that chooses, which run with
 // `node packaging/npm/check.js` in the check `launcher` of `cargo xtask verify`
 // and in the `chooser` job of `.github/workflows/release.yml`. Each lays
-// out a `node_modules` in a folder of its own, under a scope that is no
-// registry's, runs the launcher there, and holds what it does: with no
-// platform's package it names the flags that leave one out, the repair for
+// out a `node_modules` in a folder of its own, with the package that chooses
+// named `case-cli` and the platform's `case-cli-<platform>-<arch>`, as an install
+// leaves them, runs the launcher there, and holds what it does: with no
+// platform's package it names the package it looked for, the flags that leave one out, the repair for
 // npm, pnpm and Yarn, and `KINEGRAPH_BINARY`, and exits 1; `KINEGRAPH_BINARY` runs
 // the program it names, or says that nothing is there; the platform's
 // package runs with the arguments and gives back its exit status; and the
@@ -19,7 +21,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const launcher = fs.readFileSync(path.join(__dirname, "kinegraph.js"), "utf8");
-const scope = "@case";
+const name = "case-cli";
 const platform = `${process.platform}-${process.arch}`;
 const results = [];
 
@@ -27,12 +29,12 @@ const results = [];
 // package when `program` is given: a shell script that answers.
 function install(program) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "kinegraph-chooser-"));
-  const chooser = path.join(root, "node_modules", scope, "cli");
+  const chooser = path.join(root, "node_modules", name);
   fs.mkdirSync(path.join(chooser, "bin"), { recursive: true });
-  fs.writeFileSync(path.join(chooser, "package.json"), JSON.stringify({ name: `${scope}/cli` }));
+  fs.writeFileSync(path.join(chooser, "package.json"), JSON.stringify({ name }));
   fs.writeFileSync(path.join(chooser, "bin", "kinegraph.js"), launcher);
   if (program !== undefined) {
-    const bin = path.join(root, "node_modules", scope, platform, "bin");
+    const bin = path.join(root, "node_modules", `${name}-${platform}`, "bin");
     fs.mkdirSync(bin, { recursive: true });
     fs.writeFileSync(path.join(bin, "kinegraph"), program, { mode: 0o755 });
   }
@@ -51,7 +53,10 @@ function holds(what, passed) {
 const missing = run(install(), ["describe"], {});
 const said = missing.stderr;
 holds("with no platform's package it exits 1", missing.status === 1);
-holds("it says that no package of the program for this platform is installed", said.includes(`no package of the program for ${platform} is installed`));
+holds(
+  "it says that no package of the program for this platform is installed, by the name it looked for",
+  said.includes(`no package of the program for ${platform} is installed: \`${name}-${platform}\``),
+);
 holds("it names the flags that leave optional dependencies out", said.includes("--no-optional") && said.includes("--omit=optional"));
 holds("it gives the repair for npm, pnpm and Yarn", ["npm install --include=optional", "pnpm install --force", "yarn install --check-files"].every((line) => said.includes(line)));
 holds("it names KINEGRAPH_BINARY", said.includes("KINEGRAPH_BINARY"));

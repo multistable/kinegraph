@@ -378,7 +378,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # The npm package that chooses among the platforms' packages, `<scope>/<npm-chooser>`:
+  # The npm package that chooses among the platforms' packages, `<npm-program>`:
   # the launcher, whose own cases run first, and the notices. It holds no program, and
   # no bill of materials: it depends on nothing but the platforms' packages, each of
   # which holds the program of an archive whose bill there is.
