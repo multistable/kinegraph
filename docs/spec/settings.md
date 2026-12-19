@@ -37,7 +37,7 @@ A cell that says *none* means that the setting has no value until one is given. 
 | `store.schema` | a text of 1 to 63 characters | `kinegraph` | | `KINEGRAPH_STORE_SCHEMA` | | The schema of the database in which the store's tables are. Two servers with two schemas keep two stores in one database |
 | `store.pool` | an integer from 1 to 64 | `8` | | `KINEGRAPH_STORE_POOL` | | How many connections to the database the server holds |
 | `store.timeout` | an integer from 1 to 300 | `10` | | `KINEGRAPH_STORE_TIMEOUT` | | How many seconds a request waits for a connection to the database before it is `unavailable` (API §4) |
-| `runner.kind` | `local` or `temporal` | `local` | | `KINEGRAPH_RUNNER_KIND` | | Which runner carries the server's runs: the local runner, on this one server, or the Temporal runner |
+| `runner.kind` | `local` or `temporal` | `local` | | `KINEGRAPH_RUNNER_KIND` | | Which runner carries the server's runs: the [local runner](local.md), on this one server, or the [Temporal runner](temporal.md) |
 | `runner.temporal.address` | a host and a port, as `127.0.0.1:7233` | none | | `KINEGRAPH_RUNNER_TEMPORAL_ADDRESS` | | Where Temporal is reached |
 | `runner.temporal.namespace` | a text | `default` | | `KINEGRAPH_RUNNER_TEMPORAL_NAMESPACE` | | The Temporal namespace that the server works in (Temporal runner §1) |
 | `runner.temporal.tls` | `true` or `false` | `false` | `true` | `KINEGRAPH_RUNNER_TEMPORAL_TLS` | | Whether the server speaks TLS to Temporal, and verifies its certificate and its name |

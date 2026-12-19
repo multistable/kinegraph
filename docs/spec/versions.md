@@ -66,7 +66,7 @@ No build serves a store that is two versions past its own, and a server that is 
 
 A server is replaced in this order: the store, then the servers, then the workers and the clients. A worker and a client may be older than their server and not newer (§2, API §9).
 
-**Under the local runner one server serves.** It is stopped, the store is moved with the new build's `migrate`, and the new build is started. It goes on as a server does after any stop: from each live run's last snapshot and the occurrences after it, under the run's own edition (L2). While no server runs, nothing is answered, and a start that is sent again with its key counts once ([starts](starts.md) §3).
+**Under the local runner one server serves.** It is stopped, the store is moved with the new build's `migrate`, and the new build is started. It goes on as a server does after any stop: from each live run's last snapshot and the occurrences after it, under the run's own edition (L2, [local runner](local.md) §6). While no server runs, nothing is answered, and a start that is sent again with its key counts once ([starts](starts.md) §3).
 
 **Under the Temporal runner the old build and the new serve side by side:**
 
