@@ -43,7 +43,8 @@ if one is deleted its tag name can never be used again.
 
 A release publishes the same files to npm, PyPI, the image's package and a
 release on GitHub, in that order, from a run of `release.yml` started by hand on
-`main` whose version has no tag `v<version>` yet. Each publishing job runs behind
+`main` whose version has no tag `v<version>` yet, as `package.py untagged` says
+from what `git ls-remote` finds. Each publishing job runs behind
 the environment `release`, whose reviewer approves the run while it has one. Each
 first runs `packaging/gate.py`, which reads the environment as GitHub holds it and
 refuses unless it admits `main` alone and lets no administrator bypass it; then it
@@ -56,3 +57,9 @@ step's own arguments to an address nothing listens on; PyPI's files are checked 
 `twine check --strict`, and the image of the action that uploads them by its
 digest; the image's layout is read as a push would read it; and the release on
 GitHub is said, not made.
+
+npm takes a trusted publisher only in the settings of a package that exists. So
+before the value says `real`, each `@kinegraph/*` package needs a first version
+published with a token, and then its trusted publisher set; until then npm would
+refuse the first upload for want of a credential, and every job behind it would be
+skipped.

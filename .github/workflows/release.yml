@@ -2,9 +2,9 @@
 # The release: builds the program once for each platform of packaging/release.toml,
 # packs its archive and its wheel with the notices of what it is built from, lists
 # every artefact, the two clients among them, with its digest in SHA256SUMS, names what a release attests, and
-# proves each archive and wheel on its own platform. It publishes nothing to a
-# registry until the release jobs that publish arrive. A push to `main` also
-# publishes its development build (the job `dev`).
+# proves each archive and wheel on its own platform. Its publishing jobs run only
+# for a run started by hand on `main`, and only as dry runs while `RELEASE` says
+# `dry`. A push to `main` also publishes its development build (the job `dev`).
 #
 # A push to `main` runs it when it changes what a release is made of, the first list
 # of paths below; no other path is something that the program, the page or the
@@ -115,11 +115,7 @@ jobs:
           version=$(python3 -I packaging/package.py version | jq -r .version)
           found=0
           git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null || found=$?
-          case "$found" in
-            0) echo "untagged=false" >> "$GITHUB_OUTPUT" ;;
-            2) echo "untagged=true" >> "$GITHUB_OUTPUT" ;;
-            *) echo "::error::The tags of origin cannot be read: run again."; exit 1 ;;
-          esac
+          python3 -I packaging/package.py untagged "$found" >> "$GITHUB_OUTPUT"
       # The versions that the checks run, from `tools/xtask/tools.toml`. Not by the action
       # `tools`, whose files come from a cache: what is published is built from nothing kept.
       - name: Read the pins of uv, Node and pnpm
@@ -770,9 +766,10 @@ jobs:
         with:
           name: digests
           path: sums
-      - name: Check each file against this run's SHA256SUMS, and lay out what PyPI takes
+      - name: Check each file against this run's SHA256SUMS
+        run: python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
+      - name: Lay out each file that PyPI takes
         run: |
-          python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
           mkdir dists
           while read -r file; do cp "artefacts/$file" dists/; done < <(python3 -I packaging/package.py pypi-files)
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2

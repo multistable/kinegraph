@@ -52,6 +52,8 @@ Run with `uv run --no-project packaging/package.py <command>`:
 - `notices-cover --notices F --boms D` refuses notices that do not name exactly the
   crates the program links, and bills that do not name exactly what each platform's
   binary links.
+- `untagged STATUS` prints `untagged=true` or `untagged=false` from the status of
+  `git ls-remote --exit-code` for the version's tag, and refuses any other status.
 - `npm-files` prints every file that npm takes, in the order of its upload.
 - `check` runs the producer's own cases, and those of the gate, `gate.py`.
 
@@ -165,6 +167,8 @@ def release_lists(release: Release, args: argparse.Namespace) -> None:
         print("\n".join(sums.files(release)))
     elif args.command == "dev-tag":
         print(sums.dev_tag(args.commit))
+    elif args.command == "untagged":
+        print(sums.untagged(args.status))
     else:
         problems = sums.unsummed(args.check, args.files)
         for problem in problems:
@@ -240,6 +244,7 @@ def commands_of() -> argparse.ArgumentParser:
     commands.add_parser("npm-name").add_argument("package")
     commands.add_parser("npm-file").add_argument("package")
     commands.add_parser("dev-tag").add_argument("commit")
+    commands.add_parser("untagged").add_argument("status", type=int)
     summed = commands.add_parser("sums")
     summed.add_argument("--check", required=True, type=Path)
     summed.add_argument("files", nargs="+", type=Path)
@@ -274,7 +279,7 @@ def main() -> None:
         print(f"the registry holds {digest}, the image that was packed")
     elif args.command in ("boms", "notices-cover"):
         bills(release, args)
-    elif args.command in ("matrix", "files", "sums", "dev-tag", *CLIENT_COMMANDS):
+    elif args.command in ("matrix", "files", "sums", "dev-tag", "untagged", *CLIENT_COMMANDS):
         release_lists(release, args)
     elif args.command in ("image-pin", "image-name", "pin", "runtime"):
         print(named(release, args.command, getattr(args, "name", "")))

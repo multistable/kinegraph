@@ -32,7 +32,7 @@ from producer.release import (
     licence_files,
     python_spelling,
 )
-from producer.sums import dev_tag, files, npm_files, unsummed
+from producer.sums import dev_tag, files, npm_files, unsummed, untagged
 from producer.wheels import Build, pypi_accepts, record_line, wheel, wheel_problems
 
 Cases = list[tuple[str, bool]]
@@ -338,6 +338,21 @@ def sums_cases(release: Release) -> Cases:
             and taken.index(release.npm_file(release.chooser)) == len(release.platforms),
         )
     )
+    results.append(
+        ("a tag that `git ls-remote` finds is no untagged version", untagged(0) == "untagged=false")
+    )
+    results.append(
+        (
+            "a tag that `git ls-remote` does not find is an untagged version",
+            untagged(2) == "untagged=true",
+        )
+    )
+    try:
+        untagged(128)
+        unread = False
+    except SystemExit as stop:
+        unread = "cannot be read" in str(stop.code)
+    results.append(("tags that `git ls-remote` cannot read are refused", unread))
     commit = "0123456789abcdef0123456789abcdef01234567"
     results.append(
         (

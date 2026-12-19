@@ -55,14 +55,38 @@ fn each_publishing_job_asks_the_gate_first_and_checks_each_file() {
 /// The address that a dry run of npm publishes to, on which nothing listens.
 const DRY_NPM: &str = " --dry-run --registry http://127.0.0.1:9/";
 
+/// The actions that a publishing job may take with no condition, by the start of their step.
+const UNCONDITIONED_USES: [&str; 4] = [
+    "uses: actions/checkout@",
+    "uses: actions/download-artifact@",
+    "uses: actions/setup-node@",
+    "uses: astral-sh/setup-uv@",
+];
+
+/// The commands that a publishing job may run with no condition, each as its whole `run:`.
+const UNCONDITIONED_RUNS: [&str; 3] = [
+    "run: python3 -I packaging/gate.py",
+    "run: python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*",
+    "run: |\n          mkdir dists\n          while read -r file; do cp \"artefacts/$file\" dists/; done < <(python3 -I packaging/package.py pypi-files)",
+];
+
+/// The lines of `step` that are no comment, each without a comment that follows it on its line.
+fn code(step: &str) -> Vec<&str> {
+    let lines = step.lines().filter(|l| !l.trim_start().starts_with('#'));
+    lines
+        .map(|l| l.split(" #").next().unwrap().trim_end())
+        .collect()
+}
+
 /// While `RELEASE` says `dry`, no step can publish, and each dry run is its publishing step's command.
 ///
-/// Scenario: `release.yml` is read: its one value `RELEASE`, and each step of each publishing job that publishes or makes a dry run.
+/// Scenario: `release.yml` is read: its one value `RELEASE`, and every step of each publishing job.
 ///
 /// Expected behavior:
 /// - `RELEASE` is set once, at the top, to `dry`, and nothing else in the workflow, but a comment, names it but the steps' conditions;
+/// - every step of a publishing job is one of a short list of actions and commands that publish nothing, or runs only when `RELEASE` is `dry` or only when it is `real`, so a command never heard of is held too;
 /// - every step that publishes (npm, the action of `PyPI`, skopeo's push, `gh release create`) runs only when `RELEASE` is `real`;
-/// - every other step under a condition runs only when it is `dry`, and an npm command there is the publishing step's own, with the dry flag and an address nothing listens on.
+/// - an npm command in the dry step, cut of any comment, is the publishing step's own with the dry flag and an address nothing listens on.
 #[test]
 fn while_the_release_is_dry_no_step_can_publish() {
     let release = held("workflows/release.yml");
@@ -83,36 +107,50 @@ fn while_the_release_is_dry_no_step_can_publish() {
         "gh release create",
     ];
     for job in PUBLISHING {
-        let steps = steps(&release, job);
-        let real: Vec<&&str> = steps
+        let steps: Vec<String> = steps(&release, job)
             .iter()
-            .filter(|s| s.contains("if: env.RELEASE == 'real'\n"))
+            .map(|s| code(s).join("\n"))
             .collect();
-        let dry: Vec<&&str> = steps
-            .iter()
-            .filter(|s| s.contains("if: env.RELEASE == 'dry'\n"))
-            .collect();
-        assert_eq!((real.len(), dry.len()), (1, 1), "{job}");
+        let condition =
+            |step: &str, on: &str| step.contains(&format!("\n        if: env.RELEASE == '{on}'"));
         for step in &steps {
-            let code: Vec<&str> = step
+            let first = step
                 .lines()
-                .filter(|l| !l.trim_start().starts_with('#'))
-                .collect();
-            let code = code.join("\n");
-            let publishing = publishes.iter().any(|p| code.contains(p)) && !code.contains(DRY_NPM);
-            assert!(!publishing || real.contains(&step), "{job}: {step}");
+                .find(|l| !l.starts_with("name: "))
+                .unwrap_or(step);
+            let known_use = UNCONDITIONED_USES
+                .iter()
+                .any(|u| step.starts_with(u) || first.trim_start().starts_with(u))
+                && !step.contains("run:");
+            let known_run = step
+                .split_once("run: ")
+                .is_some_and(|(head, _)| !head.contains("if:"))
+                && UNCONDITIONED_RUNS
+                    .iter()
+                    .any(|r| step.ends_with(&format!("        {r}")));
+            let gated = condition(step, "dry") || condition(step, "real");
+            assert!(
+                known_use || known_run || gated,
+                "{job}: a step with no condition is no step of the list: {step}"
+            );
+            assert!(!step.contains("if:") || gated, "{job}: {step}");
+            let publishing = publishes.iter().any(|p| step.contains(p)) && !step.contains(DRY_NPM);
+            assert!(!publishing || condition(step, "real"), "{job}: {step}");
         }
+        let real: Vec<&String> = steps.iter().filter(|s| condition(s, "real")).collect();
+        let dry: Vec<&String> = steps.iter().filter(|s| condition(s, "dry")).collect();
+        assert_eq!((real.len(), dry.len()), (1, 1), "{job}");
         let npm = |step: &str| -> Vec<String> {
             step.lines()
                 .filter(|l| l.contains("npm publish"))
                 .map(str::to_owned)
                 .collect()
         };
+        assert!(npm(dry[0]).iter().all(|l| l.contains(DRY_NPM)), "{job}");
         let dried: Vec<String> = npm(dry[0])
             .iter()
             .map(|l| l.replacen(DRY_NPM, "", 1))
             .collect();
-        assert!(npm(dry[0]).iter().all(|l| l.contains(DRY_NPM)), "{job}");
         assert_eq!(dried, npm(real[0]), "{job}");
     }
 }
