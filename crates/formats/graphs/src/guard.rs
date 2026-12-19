@@ -51,9 +51,9 @@ pub enum Predicate {
     /// Its condition does not hold.
     Not(Negated),
     /// The subject equals the value. A missing subject equals null alone.
-    Equals(Literal),
+    Equals(AgainstLiteral),
     /// The subject does not equal the value.
-    NotEquals(Literal),
+    NotEquals(AgainstLiteral),
     /// The subject is there, has the value's type, and is greater.
     GreaterThan(Order),
     /// The subject is there, has the value's type, and is greater or equal.
@@ -67,9 +67,9 @@ pub enum Predicate {
     /// The subject is not one of the values.
     NotIn(Membership),
     /// The subject is a text that holds the value within it, a list that holds it as an item, or an object that has it as a key.
-    Contains(Literal),
+    Contains(AgainstLiteral),
     /// The subject does not contain the value.
-    NotContains(Literal),
+    NotContains(AgainstLiteral),
     /// The subject is a text that starts with the value.
     StartsWith(Affix),
     /// The subject is a text that ends with the value.
@@ -107,10 +107,10 @@ pub struct Negated {
     pub condition: Box<Predicate>,
 }
 
-/// A subject and a literal, which `equals` and `not_equals` compare, and `contains` and `not_contains` look for.
+/// A subject and the literal it is tested against, which `equals` and `not_equals` compare, and `contains` and `not_contains` look for.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]
-pub struct Literal {
+pub struct AgainstLiteral {
     /// The path that the predicate tests.
     pub subject: String,
     /// A literal.
