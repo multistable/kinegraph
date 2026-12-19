@@ -3,11 +3,11 @@
 
 use serde_json::{Value, json};
 
-use super::{passed, planted};
+use super::passed;
 use crate::schemas::File;
 
 /// A document that passes, which each case plants with one fault. Its node writes a value of each closed set that no case plants, so that each name is held.
-fn document() -> Value {
+pub(super) fn document() -> Value {
     json!({
         "kinegraph": 1,
         "name": "refunds",
@@ -217,6 +217,12 @@ fn a_node_whose_kind_has_a_fault_is_refused() {
             "kind",
             json!("@1"),
         ),
+        (
+            "a version of 65 characters",
+            "/nodes/1",
+            "kind",
+            json!(format!("shop.refund@{}", "1".repeat(65))),
+        ),
     ];
 
     assert_eq!(passed(File::Document, &document(), &cases), Ok(Vec::new()));
@@ -391,60 +397,4 @@ fn a_predicate_with_a_field_that_it_does_not_take_is_refused() {
     ];
 
     assert_eq!(passed(File::Document, &document(), &cases), Ok(Vec::new()));
-}
-
-/// A document's schema takes a guard in each form that the document page gives, each operator and both languages.
-///
-/// Scenario: a document that passes is given, as its node's guard, each operator of a predicate in turn, and an expression in each language.
-///
-/// Expected behavior:
-/// - every one of the documents passes.
-#[test]
-fn a_guard_in_each_form_passes() {
-    let a = json!({"op": "exists", "subject": "input.a"});
-    let mut guards = vec![
-        json!({"$expr": "input.cents > 0", "lang": "jsonata"}),
-        json!({"$expr": "input.cents > 0", "lang": "cel"}),
-        json!({"op": "and", "conditions": [a, a]}),
-        json!({"op": "or", "conditions": [a, a]}),
-        json!({"op": "not", "condition": a}),
-    ];
-    let valued = [
-        ("equals", json!(1)),
-        ("not_equals", json!(1)),
-        ("greater_than", json!(1)),
-        ("greater_than_or_equal", json!(1)),
-        ("less_than", json!("b")),
-        ("less_than_or_equal", json!("b")),
-        ("in", json!([1])),
-        ("not_in", json!([1])),
-        ("contains", json!("b")),
-        ("not_contains", json!("b")),
-        ("starts_with", json!("b")),
-        ("ends_with", json!("b")),
-        ("matches", json!("^b")),
-    ];
-    for (op, value) in valued {
-        guards.push(json!({"op": op, "subject": "input.a", "value": value}));
-    }
-    for op in [
-        "exists",
-        "not_exists",
-        "is_null",
-        "is_not_null",
-        "is_truthy",
-        "is_falsy",
-    ] {
-        guards.push(json!({"op": op, "subject": "input.a"}));
-    }
-
-    let refused: Vec<Value> = guards
-        .into_iter()
-        .filter(|guard| {
-            planted(document(), "/nodes/1", "when", guard.clone())
-                .is_none_or(|value| File::Document.complaints(&value) != Ok(Vec::new()))
-        })
-        .collect();
-
-    assert_eq!(refused, Vec::<Value>::new());
 }

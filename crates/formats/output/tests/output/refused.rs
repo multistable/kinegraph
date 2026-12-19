@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Files planted with one fault each, against the schemas that must refuse them: documents, and manifests with the lock file.
+//! Files planted with one fault each, against the schemas that must refuse them: documents, and manifests with the lock file; and files planted with one right value each, which they must take.
 
+mod admitted;
 mod documents;
 mod manifests;
 
@@ -34,4 +35,23 @@ fn passed(
         }
     }
     Ok(passed)
+}
+
+/// Returns each case's value that its schema refused: `base` with that one right value planted, which should pass.
+///
+/// A case whose value cannot be planted is returned too, since nothing passed.
+fn refused(
+    file: File,
+    base: &Value,
+    cases: &[(&str, &str, &str, Value)],
+) -> Result<Vec<String>, String> {
+    let mut refused = Vec::new();
+    for (value_named, pointer, key, new) in cases {
+        match planted(base.clone(), pointer, key, new.clone()) {
+            Some(value) if file.complaints(&value)?.is_empty() => {}
+            Some(_) => refused.push((*value_named).to_owned()),
+            None => refused.push(format!("{value_named}, which could not be planted")),
+        }
+    }
+    Ok(refused)
 }

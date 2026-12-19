@@ -7,7 +7,7 @@ use super::passed;
 use crate::schemas::File;
 
 /// A manifest of an effect that passes.
-fn effect() -> Value {
+pub(super) fn effect() -> Value {
     json!({
         "manifest": 1, "kind": "shop.refund", "version": "1", "shape": "effect",
         "description": "Refund an order.", "config": {"type": "object"},
@@ -16,7 +16,7 @@ fn effect() -> Value {
 }
 
 /// A manifest of a process that passes.
-fn process() -> Value {
+pub(super) fn process() -> Value {
     json!({
         "manifest": 1, "kind": "shop.pick", "version": "1", "shape": "process",
         "description": "Wait for a pick.", "config": {"type": "object"},
@@ -26,7 +26,7 @@ fn process() -> Value {
 }
 
 /// A manifest of a kind of event that passes.
-fn trigger() -> Value {
+pub(super) fn trigger() -> Value {
     json!({
         "manifest": 1, "kind": "tickets.ticket_opened", "version": "3", "shape": "trigger",
         "description": "A ticket was opened.", "config": {"type": "object"}, "event": {"type": "object"}
@@ -98,6 +98,7 @@ fn an_effect_with_a_fault_is_refused() {
             "examples",
             json!([{"with": {}, "port": "main", "output": {}, "note": "x"}]),
         ),
+        ("an attempt's time of 0", "", "timeout_seconds", json!(0)),
     ];
 
     assert_manifest_refuses(&effect(), &cases);
@@ -193,6 +194,7 @@ fn a_process_with_a_fault_is_refused() {
             "node_ports",
             json!({"stated_by": "ports", "schema": {}, "note": "x"}),
         ),
+        ("an attempt's time of 0", "", "timeout_seconds", json!(0)),
     ];
 
     assert_eq!(File::Manifest.complaints(&mounted), Ok(Vec::new()));
