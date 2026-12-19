@@ -64,7 +64,7 @@ A refusal is answered with a *problem*: a JSON object in the form of RFC 9457, a
 
 A problem holds no sentence that is written for the one refusal. What differs from one refusal to the next is in `details`, under keys that are stated, so a client never reads a message to find out what happened.
 
-**A reason has one of six classes,** which says what its client may do:
+**A reason has one of six classes,** which says what its client may do, and which the [command line](cli.md) gives an exit class (§4):
 
 | Class | The client |
 |---|---|

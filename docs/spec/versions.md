@@ -58,7 +58,7 @@ No build serves a store that is two versions past its own, and a server that is 
 
 ## 4. The program, and its build
 
-**A release has one version.** The program, its image, its chart and its packages carry it. `kinegraph describe` says the program's version, the store's version that it is at, and the editions that it carries.
+**A release has one version.** The program, its image, its chart and its packages carry it. `kinegraph describe` says the program's version, the store's version that it is at, and the editions that it carries ([command line](cli.md) §7).
 
 **A build is one building of the server's code.** A runner that tells builds apart is told the build as a text: the Temporal runner tells it to Temporal (Temporal runner §7). The settings give that text (settings §2), and where they give none it is the program's version. A build that is no release shares its version with others, so whoever runs one gives it a text of its own, such as its commit.
 
