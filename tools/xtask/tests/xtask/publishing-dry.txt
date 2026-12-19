@@ -1,0 +1,138 @@
+# SPDX-License-Identifier: Apache-2.0
+# What runs while `RELEASE` says `dry`: every step of each publishing job of
+# `.github/workflows/release.yml` but the one under `if: env.RELEASE == 'real'`, in order,
+# each after its `name:` line, with no comment line and each action's pin cut to `@`.
+# `publishing::while_the_release_is_dry_what_runs_is_held` holds the workflow to it.
+== publish-npm
+-- 
+uses: actions/checkout@
+        with:
+          persist-credentials: false
+-- 
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I packaging/gate.py
+-- 
+uses: actions/download-artifact@
+        with:
+          pattern: "{platform-*,clients,chooser}"
+          path: artefacts
+          merge-multiple: true
+-- 
+uses: actions/download-artifact@
+        with:
+          name: digests
+          path: sums
+-- 
+        run: python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
+-- 
+uses: actions/setup-node@
+        with:
+          node-version: ${{ needs.plan.outputs.node }}
+          package-manager-cache: false
+-- 
+        if: env.RELEASE == 'dry'
+        env:
+          npm_config_fetch_retries: "0"
+        run: |
+          tag=$(python3 -I packaging/package.py npm-tag)
+          while read -r file; do npm publish --provenance --tag "$tag" "./artefacts/$file" --dry-run --registry http://127.0.0.1:9/; done < <(python3 -I packaging/package.py npm-files)
+== publish-pypi
+-- 
+uses: actions/checkout@
+        with:
+          persist-credentials: false
+-- 
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I packaging/gate.py
+-- 
+uses: actions/download-artifact@
+        with:
+          pattern: "{platform-*,clients}"
+          path: artefacts
+          merge-multiple: true
+-- 
+uses: actions/download-artifact@
+        with:
+          name: digests
+          path: sums
+-- 
+        run: python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
+-- 
+        run: |
+          mkdir dists
+          while read -r file; do cp "artefacts/$file" dists/; done < <(python3 -I packaging/package.py pypi-files)
+-- 
+uses: astral-sh/setup-uv@
+        with:
+          version: ${{ needs.plan.outputs.uv }}
+          enable-cache: false
+-- 
+        if: env.RELEASE == 'dry'
+        run: |
+          uv venv --no-config --python "$(python3 -I packaging/package.py runtime client-python)" "$RUNNER_TEMP/twine"
+          uv pip install --no-config --python "$RUNNER_TEMP/twine" --require-hashes --only-binary :all: -r packaging/pypi/twine.txt
+          "$RUNNER_TEMP/twine/bin/twine" check --strict dists/*
+          image=$(python3 -I packaging/package.py pypi-action image)
+          held=$(python3 -I packaging/package.py pypi-action digest)
+          found="sha256:$(skopeo inspect --retry-times 3 --raw "docker://$image" | sha256sum | cut -d' ' -f1)"
+          if [ "$found" != "$held" ]; then
+            echo "::error::The image \`$image\` is \`$found\`, and \`packaging/release.toml\` holds \`$held\`."
+            exit 1
+          fi
+== publish-image
+-- 
+uses: actions/checkout@
+        with:
+          persist-credentials: false
+-- 
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I packaging/gate.py
+-- 
+uses: actions/download-artifact@
+        with:
+          name: image
+          path: artefacts
+-- 
+uses: actions/download-artifact@
+        with:
+          name: digests
+          path: sums
+-- 
+        run: python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
+-- 
+        if: env.RELEASE == 'dry'
+        run: |
+          index="artefacts/$(python3 -I packaging/package.py image-name index)"
+          archive="artefacts/$(python3 -I packaging/package.py image-name archive)"
+          skopeo inspect --raw "oci-archive:$archive" | python3 -I packaging/package.py image-pushed --index "$index"
+== publish-github
+-- 
+uses: actions/checkout@
+        with:
+          persist-credentials: false
+-- 
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I packaging/gate.py
+-- 
+uses: actions/download-artifact@
+        with:
+          pattern: "{platform-*,boms,image,clients,chooser}"
+          path: artefacts
+          merge-multiple: true
+-- 
+uses: actions/download-artifact@
+        with:
+          name: digests
+          path: sums
+-- 
+        run: python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
+-- 
+        if: env.RELEASE == 'dry'
+        run: |
+          version=$(python3 -I packaging/package.py version | jq -r .version)
+          echo "The release \`v$version\` of $GITHUB_SHA would hold:" >> "$GITHUB_STEP_SUMMARY"
+          ls artefacts sums/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"

@@ -353,27 +353,32 @@ fn permissions(workflow: &str) -> Vec<(String, Vec<String>)> {
     held
 }
 
-/// Only the development build may write, and it holds exactly what it needs.
+/// Only the development build and the publishing jobs may write, and each holds exactly what it needs.
 ///
 /// Scenario: `release.yml` is read, and the permissions of each of its jobs listed.
 ///
 /// Expected behavior:
-/// - every job but `dev`, each of which a pull request runs, reads the repository and nothing else;
-/// - `dev` writes the repository's releases, its package and its attestations, and signs with the run's identity, and holds nothing more.
+/// - every other job, each of which a pull request runs, reads the repository and nothing else;
+/// - `dev` writes the repository's releases, its package and its attestations, and signs with the run's identity;
+/// - each publishing job reads the environment `release`, and writes only where its registry takes it: npm and `PyPI` by the run's identity, the image to the package, the release to the repository.
 #[test]
-fn only_the_development_build_writes() {
+fn only_the_development_build_and_the_publishing_jobs_write() {
     let jobs = permissions(&held("workflows/release.yml"));
     assert!(jobs.len() > 5, "{jobs:?}");
     for (job, held) in jobs {
-        let wanted: &[&str] = if job == "dev" {
-            &[
+        let wanted: &[&str] = match job.as_str() {
+            "dev" => &[
                 "contents: write",
                 "packages: write",
                 "id-token: write",
                 "attestations: write",
-            ]
-        } else {
-            &["contents: read"]
+            ],
+            "publish-npm" | "publish-pypi" => {
+                &["contents: read", "actions: read", "id-token: write"]
+            }
+            "publish-image" => &["contents: read", "actions: read", "packages: write"],
+            "publish-github" => &["contents: write", "actions: read"],
+            _ => &["contents: read"],
         };
         assert_eq!(held, wanted, "{job}");
     }
