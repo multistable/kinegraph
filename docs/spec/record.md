@@ -47,11 +47,11 @@ A record holds every firing of the run, each by its node and its tag:
 | `node`, `tag` | the firing's key (machine §4) |
 | `phase` | the firing's phase (foundations §2.3) |
 | `ports` | the ports that it made active |
-| `config`, `secrets` | for a firing whose work a worker does: its configuration as it was resolved when the firing started, and the secrets that it reads, as a job carries both (worker §2) |
+| `config`, `secrets` | for a firing whose work is done outside the machine: its configuration as it was resolved when the firing started, and the secrets that it reads, as a job carries both (worker §2) |
 | `asked` | for an approval: its title and its context as they were resolved (kinds §6) |
 | `error` | where the firing failed: the error's `type`, `message` and `details` |
 | `attempts` | the attempts at its work (§2.3) |
-| `turns` | for a process: how many turns it has taken |
+| `turns` | for a process that takes turns: how many it has taken |
 | `called_run` | for a call: the id of the run that it started |
 | `started_at`, `ended_at` | the instants at which the firing started and settled |
 | `changed` | the record's number at the write that last changed the firing |
@@ -60,14 +60,14 @@ A firing that was skipped, or that failed because of what came before it, is the
 
 ### 2.3 Of an attempt
 
-A firing's `attempts` are those at its job, and for a process those at its newest turn alone. So a process that takes turns for months keeps no more of them than an effect does.
+A firing's `attempts` are those at its job, and for a process that takes turns those at its newest turn alone. So a process that takes turns for months keeps no more of them than an effect does.
 
 | Field | What it is |
 |---|---|
 | `attempt` | the attempt's number, from 1 |
 | `worker` | the name and the build of the worker that took it (worker §3), where one did |
 | `handed_out_at`, `ended_at` | the instants at which it was handed out and at which it ended |
-| `failure` | where it failed: the failure as the worker or the engine settled it, with its `type`, `message`, `details` and `retryable` (worker §3, §4) |
+| `failure` | where it failed: the failure as the worker, the runner of a mounted process or the engine settled it, with its `type`, `message`, `details` and `retryable` (worker §3, §4) |
 
 ### 2.4 Of a token
 
@@ -120,6 +120,7 @@ A record holds each receipt too:
 | `called_run` | the called run's id |
 | `approval` | the instant at which its window ends. Its firing says what is asked (§2.2) |
 | `held_step` | the instant at which its window ends. The firing's last attempt says why it is held |
+| `process` | nothing more. It is a process that takes turns and has none at work: it waits for its next event |
 
 A run that is live and whose `open` is empty is between two steps.
 
@@ -133,7 +134,7 @@ It is `runner` for the three endings that are written from outside the machine (
 
 **Every payload is whole.** A record cuts no payload short, and replaces no value because of its key's name. What a firing was given, what it emitted and what a message carried are read as they were.
 
-**No secret's value is there** (law 17). A configuration that reads a secret is kept with that position empty and the secret's name beside it (machine §7), and a worker's library withholds a secret's value from what the worker gives back (worker §2). A record needs no rule of its own for either.
+**No secret's value is there** (law 17). A configuration that reads a secret is kept with that position empty and the secret's name beside it (machine §7), and a worker's library withholds a secret's value from what the worker gives back, as the library of a mounted process does from what its work emits (worker §2, §5). A record needs no rule of its own for either.
 
 ## 5. How long a record is kept
 
@@ -199,7 +200,7 @@ Never said, with what is said instead:
 |---|---|
 | history, of a run | its record. What a runner keeps to go on from are the run's occurrences |
 | timeline | the record, read by its instants |
-| redact, mask | withhold, which a worker's library does to a secret's value (worker §2). A record changes no payload |
+| redact, mask | withhold, which a worker's library, or the library of a mounted process, does to a secret's value (worker §2, §5). A record changes no payload |
 | purge | delete, of a record |
 
 ## Why
@@ -210,7 +211,7 @@ Never said, with what is said instead:
 
 **Why an update says what is true now.** A reader that was away for an hour wants the run as it is, and not ten thousand changes to replay. The parts carry their own instants, so nothing about the order is lost.
 
-**Why every payload is whole.** A reader who asks what a firing was given, or what it emitted, is debugging, and a payload that was cut short answers a different question. A rule that reads the names of keys replaces a model's count of its tokens as readily as a credential, and it keeps nothing out that is not kept out already: a secret is a name from the document to the worker (law 17).
+**Why every payload is whole.** A reader who asks what a firing was given, or what it emitted, is debugging, and a payload that was cut short answers a different question. A rule that reads the names of keys replaces a model's count of its tokens as readily as a credential, and it keeps nothing out that is not kept out already: a secret is a name from the document to where the work is done (law 17).
 
 **Why the attempts of the newest turn alone.** A process may take turns for months. Its tokens are bounded by its ports' caps, and its attempts would be bounded by nothing.
 

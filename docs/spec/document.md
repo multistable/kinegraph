@@ -82,7 +82,7 @@ Everything that a kind defines stands under `with`, and the kind's manifest says
 | `exhausted` | what follows the last failed attempt: `fail`, or `hold`, which makes the firing a held step | `fail` |
 | `hold_seconds` | how long a held step waits for a person, from 60 to 2,592,000 | 259,200 |
 
-`timeout_seconds` is 60 where the node and its manifest both leave it out.
+`timeout_seconds` is 60 where the node and its manifest both leave it out. A node of a mounted process states no `retry`, since its work is tried once, and its manifest always states `timeout_seconds` (manifest §1).
 
 ## 3. Edges and message edges
 
@@ -161,10 +161,10 @@ Each row says when its first operator is true. A second operator that opens with
 | `now` | the time of the step in which the read is made, as an instant |
 | `run` | the run: its `id`, the `revision` that it runs, the instant at which it `started_at`, and its `depth`, which counts the calls above it |
 | `space` | the name of the run's space |
-| `secrets.<name>` | a secret, by name. The machine carries the name alone, so a secret is read only where a worker does the work (below) |
+| `secrets.<name>` | a secret, by name. The machine carries the name alone, so a secret is read only where the work is done outside the machine (below) |
 | `event` | a trigger's event. A trigger's `input_mapping` reads it (§5), and so does the `key` of a trigger at the door ([starts](starts.md) §4), and nothing else |
 
-A read of a secret is the whole of an expression, as in `{"$expr": "secrets.shop_key"}`, and it stands in the configuration of a node whose work a worker does: an effect or a process. The machine has no value to work anything out with, so it reads a secret nowhere else: not inside a longer expression, not in a template or a guard, and not in the configuration of a node whose work the machine does itself. The position has the type text, and the worker's library fills it ([worker](worker.md) §2).
+A read of a secret is the whole of an expression, as in `{"$expr": "secrets.shop_key"}`, and it stands in the configuration of a node whose work is done outside the machine: an effect or a process. The machine has no value to work anything out with, so it reads a secret nowhere else: not inside a longer expression, not in a template or a guard, and not in the configuration of a node whose work the machine does itself. The position has the type text, and the library that the work is written with fills it: a worker's, or that of a mounted process ([worker](worker.md) §2, §5).
 
 A firing that failed is the one with an error. A firing that was cancelled has none, and `successful`, `skipped` and `upstream_failed` are each false of it.
 
@@ -203,7 +203,7 @@ Before any type is looked at, the check refuses a document in which:
 6. there is no trigger;
 7. an edge leaves the `error` port of a node that does not say `on_error: continue` (foundations §2.3);
 8. a message edge's `to` is not a call node;
-9. `retry` or `timeout_seconds` stands on a node whose kind's work is not done in attempts, or `join`, `when` or `on_error` stands on a receive, which has no firing (foundations §2.5);
+9. `retry` or `timeout_seconds` stands on a node whose kind's work is not done in attempts, `retry` stands on a node of a mounted process, or `join`, `when` or `on_error` stands on a receive, which has no firing (foundations §2.5);
 10. an expression stands where none may, a slot holds what is not a path, a literal text is a path that opens with `$.` where an expression may stand, or the text of an expression, of a guard in CEL or of a pattern does not parse;
 11. a secret is read anywhere but as the whole of an expression in the configuration of an effect or a process (§4).
 

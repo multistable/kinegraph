@@ -33,7 +33,7 @@ A deployment is judged in three stages, in this order. A stage that finds a reas
 2. **Each document alone.** The check reads each document beside the manifests that the deployment gave, and the document of each revision that is stated by its digest beside that revision's own. It is the check that a document gets anywhere (types, statement 1), and each of its findings is a reason. A document that holds a placeholder is refused here (kinds §8). The check alone leaves to the third stage what only a callee can settle: whether a call's `arguments` fit, a call's ports, what the caller reads of its callee, and a message edge's receive (document §3, types §2.7).
 3. **The workflows together** (§4), over what the deployment would leave.
 
-A deployment that passes the three is made (§5), and nothing else refuses one. A deployment asks no outside system. It does not look for a worker that carries a kind, nor for a secret that a node names: each is met where the work is done, and its lack fails the attempt that needs it ([worker](worker.md) §4).
+A deployment that passes the three is made (§5), and nothing else refuses one. A deployment asks no outside system. It does not look for a worker that carries a kind, for the runner that a mounted kind names, nor for a secret that a node names: each is met where the work is done, and its lack fails the attempt that needs it ([worker](worker.md) §4).
 
 ## 4. The workflows together
 
