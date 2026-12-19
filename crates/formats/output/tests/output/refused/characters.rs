@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Files planted with a name that holds a character outside the classes that its page gives: a capital or a space, at the start or past it.
+//! Files planted with a name that holds a character outside the classes that its page gives, a capital or a space at the start or past it, or a name or a group of it left empty.
 
 use serde_json::json;
 
@@ -144,4 +144,33 @@ fn a_name_in_a_manifest_with_a_character_outside_its_classes_is_refused() {
         passed(File::Manifest, &trigger(), &trigger_cases),
         Ok(Vec::new())
     );
+}
+
+/// A document's schema refuses a name left empty, and a workflow's name with an empty group.
+///
+/// Scenario: a document that passes is planted, one at a time, with an empty workflow name, a workflow name that opens or ends with a hyphen, an empty node id and an empty port on an edge.
+///
+/// Expected behavior:
+/// - each of the documents is refused.
+#[test]
+fn a_name_left_empty_or_with_an_empty_group_is_refused() {
+    let cases = [
+        ("an empty workflow name", "", "name", json!("")),
+        (
+            "a workflow name that ends with a hyphen",
+            "",
+            "name",
+            json!("refund-"),
+        ),
+        (
+            "a workflow name that opens with a hyphen",
+            "",
+            "name",
+            json!("-refund"),
+        ),
+        ("an empty node id", "/nodes/1", "id", json!("")),
+        ("an empty port on an edge", "/edges/0", "port", json!("")),
+    ];
+
+    assert_eq!(passed(File::Document, &document(), &cases), Ok(Vec::new()));
 }

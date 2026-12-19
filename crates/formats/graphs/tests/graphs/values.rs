@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Values of every type of the published language, each with what may be left out left out, built once for the two crates whose tests write them: the graphs crate asserts their JSON, and the output crate the schemas' verdict on it.
+//! Values of every type of the published language, each with what may be left out left out and each with every field given, built once for the two crates whose tests write them: the graphs crate asserts their JSON, and the output crate the schemas' verdict on it.
 
 use std::collections::BTreeMap;
 
 use kinegraph_graphs::{
     Affix, Comparand, ConnectionField, Containment, Document, Edge, Effect, EffectPort,
-    EffectPorts, Equality, Example, Guard, GuardExpression, Joined, KindName, KindRef, KindVersion,
-    Manifest, Match, Membership, MessageEdge, Name, Negated, Node, NodePorts, One, Order,
-    Predicate, Process, ProcessPort, Retry, Runner, Test, Trigger, TriggerKindName, WorkflowName,
+    EffectPorts, Equality, Example, Exhausted, Guard, GuardExpression, Join, Joined, KindName,
+    KindRef, KindVersion, Lang, Manifest, Match, Membership, MessageEdge, Name, Negated, Node,
+    NodePorts, OnError, One, Order, Predicate, Process, ProcessPort, Retry, Runner, Test, Trigger,
+    TriggerKindName, WorkflowName,
 };
 use serde_json::{Map, json};
 
@@ -131,7 +132,12 @@ pub(crate) fn document() -> Document {
 
 /// Returns an effect, with every field that may be left out left out.
 pub(crate) fn bare_effect() -> Manifest {
-    Manifest::Effect(Effect {
+    Manifest::Effect(effect_fields())
+}
+
+/// Returns the fields of an effect, with every field that may be left out left out.
+fn effect_fields() -> Effect {
+    Effect {
         manifest: One,
         kind: KindName("shop.refund".to_owned()),
         version: KindVersion("1".to_owned()),
@@ -144,7 +150,7 @@ pub(crate) fn bare_effect() -> Manifest {
         timeout_seconds: None,
         connection: None,
         examples: None,
-    })
+    }
 }
 
 /// Returns an effect, with an example and what may be left out left out.
@@ -169,14 +175,14 @@ pub(crate) fn effect() -> Manifest {
     })
 }
 
-/// Returns a process that keeps a state, and one mounted under a runner, which between them leave out each field that may be left out.
-pub(crate) fn processes() -> [Manifest; 2] {
+/// Returns a process that keeps a state, with every other field that may be left out left out.
+fn kept_process() -> Process {
     let port = || ProcessPort {
         schema: Map::new(),
         closes: None,
         cap: None,
     };
-    let kept = Process {
+    Process {
         manifest: One,
         kind: KindName("shop.pick".to_owned()),
         version: KindVersion("1".to_owned()),
@@ -191,7 +197,12 @@ pub(crate) fn processes() -> [Manifest; 2] {
         timeout_seconds: None,
         connection: None,
         examples: None,
-    };
+    }
+}
+
+/// Returns a process that keeps a state, and one mounted under a runner, which between them leave out each field that may be left out.
+pub(crate) fn processes() -> [Manifest; 2] {
+    let kept = kept_process();
     let mounted = Process {
         node_ports: Some(NodePorts {
             stated_by: "ports".to_owned(),
@@ -208,7 +219,12 @@ pub(crate) fn processes() -> [Manifest; 2] {
 
 /// Returns a trigger, with what may be left out left out.
 pub(crate) fn trigger() -> Manifest {
-    Manifest::Trigger(Trigger {
+    Manifest::Trigger(trigger_fields())
+}
+
+/// Returns the fields of a trigger, with what may be left out left out.
+fn trigger_fields() -> Trigger {
+    Trigger {
         manifest: One,
         kind: TriggerKindName("tickets.opened".to_owned()),
         version: KindVersion("1".to_owned()),
@@ -216,5 +232,155 @@ pub(crate) fn trigger() -> Manifest {
         config: Map::new(),
         event: Map::new(),
         connection: None,
-    })
+    }
+}
+
+/// Returns a retry with every field given.
+fn full_retry(exhausted: Option<Exhausted>, hold_seconds: Option<u32>) -> Retry {
+    Retry {
+        attempts: Some(3),
+        first_seconds: Some(2.0),
+        factor: Some(2.0),
+        non_retryable_error_types: Some(vec!["Timeout".to_owned()]),
+        exhausted,
+        hold_seconds,
+    }
+}
+
+/// Returns a node with every field given, under its error policy, its end of attempts and its guard.
+fn full_node(id: &str, on_error: OnError, exhausted: Exhausted, when: Guard) -> Node {
+    Node {
+        label: Some("A step".to_owned()),
+        description: Some("What the step does.".to_owned()),
+        join: Some(Join::AllSuccess),
+        when: Some(when),
+        on_error: Some(on_error),
+        retry: Some(full_retry(Some(exhausted), Some(3600))),
+        timeout_seconds: Some(30),
+        connection: Some("shop".to_owned()),
+        with: Some(Map::from_iter([(
+            "order_id".to_owned(),
+            json!({"$expr": "input.order_id"}),
+        )])),
+        ..node(id, "shop.refund@1")
+    }
+}
+
+/// Returns a document with every field given, two nodes with every field given between them using each error policy, each end of attempts and each language, a node of each other join, and an edge and a message edge with every field given.
+pub(crate) fn full_document() -> Document {
+    let expression = |lang| {
+        Guard::Expression(GuardExpression {
+            expr: "input.cents > 0".to_owned(),
+            lang: Some(lang),
+        })
+    };
+    let mut nodes = vec![
+        node("start", "on_start@1"),
+        full_node(
+            "refund",
+            OnError::FailRun,
+            Exhausted::Fail,
+            expression(Lang::Jsonata),
+        ),
+        full_node(
+            "remind",
+            OnError::Continue,
+            Exhausted::Hold,
+            expression(Lang::Cel),
+        ),
+    ];
+    let joins = [
+        ("j1", Join::NoneFailedMinOneSuccess),
+        ("j2", Join::AllDone),
+        ("j3", Join::AnySuccess),
+        ("j4", Join::AnyFailed),
+        ("j5", Join::AllFailed),
+    ];
+    for (id, join) in joins {
+        nodes.push(Node {
+            join: Some(join),
+            ..node(id, "transform@1")
+        });
+    }
+    Document {
+        kinegraph: One,
+        name: WorkflowName("refunds".to_owned()),
+        description: Some("Refund an order.".to_owned()),
+        input_schema: Some(Map::from_iter([("type".to_owned(), json!("object"))])),
+        nodes,
+        edges: Some(vec![Edge {
+            from: name("start"),
+            port: Some(name("main")),
+            to: name("refund"),
+            when: Some(Guard::Predicate(Predicate::GreaterThan(Order {
+                subject: "input.a".to_owned(),
+                value: Comparand::Text("b".to_owned()),
+            }))),
+        }]),
+        messages: Some(vec![MessageEdge {
+            id: name("note"),
+            from: name("refund"),
+            port: Some(name("main")),
+            to: name("remind"),
+            receive: name("note"),
+            payload: Some(json!({"$expr": "input.a"})),
+            when: Some(Guard::Predicate(Predicate::Exists(Test {
+                subject: "input.a".to_owned(),
+            }))),
+        }]),
+        output: Some(json!({"refund": {"$expr": "steps.refund.output"}})),
+    }
+}
+
+/// Returns an effect, a process that keeps a state, a mounted process and a trigger, with every field given between them, each value of each closed set used.
+pub(crate) fn full_manifests() -> [Manifest; 4] {
+    let example = || Example {
+        with: Map::new(),
+        port: name("main"),
+        output: json!({}),
+    };
+    let effect = Effect {
+        retry: Some(full_retry(None, None)),
+        timeout_seconds: Some(60),
+        connection: Some(ConnectionField::Required),
+        examples: Some(vec![example()]),
+        ..effect_fields()
+    };
+    let port = |closes, cap| ProcessPort {
+        schema: Map::new(),
+        closes: Some(closes),
+        cap,
+    };
+    let kept = Process {
+        ports: BTreeMap::from([
+            (name("picked"), port(true, None)),
+            (name("noted"), port(false, Some(5))),
+        ]),
+        messages: Some(BTreeMap::from([("pick".to_owned(), Map::new())])),
+        retry: Some(full_retry(None, None)),
+        timeout_seconds: Some(3600),
+        connection: Some(ConnectionField::Required),
+        examples: Some(vec![example()]),
+        ..kept_process()
+    };
+    let mounted = Process {
+        state: None,
+        runner: Some(Runner::Temporal),
+        node_ports: Some(NodePorts {
+            stated_by: "ports".to_owned(),
+            schema: Map::new(),
+        }),
+        connection: Some(ConnectionField::Optional),
+        ..kept.clone()
+    };
+    let trigger = Trigger {
+        connection: Some(ConnectionField::Required),
+        ..trigger_fields()
+    };
+    [
+        Manifest::Effect(effect),
+        Manifest::Process(kept),
+        Manifest::Process(mounted),
+        Manifest::Trigger(trigger),
+    ]
 }

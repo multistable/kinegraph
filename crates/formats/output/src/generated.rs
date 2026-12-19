@@ -61,27 +61,15 @@ fn schema<T: JsonSchema>() -> String {
 
 /// Removes from one schema what no published format means.
 ///
-/// The `null` that schemars adds to a field that may be left out goes: the pages give such a field no `null`, and the check refuses a value of a form that its page does not give (document §7 and manifest §7, item 1). A field that takes any JSON value, such as a message edge's `payload` or a document's `output`, keeps `null` as one of its values. And `format` goes, since the engine never asserts it (types §2.1), and a reader in another language would take it for a promise.
+/// The `null` that schemars adds to a field that may be left out goes (schemars adds it to such a field alone, so every property is tightened): the pages give such a field no `null`, and the check refuses a value of a form that its page does not give (document §7 and manifest §7, item 1). A field that takes any JSON value, such as a message edge's `payload` or a document's `output`, keeps `null` as one of its values. And `format` goes, since the engine never asserts it (types §2.1), and a reader in another language would take it for a promise.
 fn tighten(schema: &mut Schema) {
     let Some(object) = schema.as_object_mut() else {
         return;
     };
     object.remove("format");
-    let required: Vec<String> = object
-        .get("required")
-        .and_then(Value::as_array)
-        .map_or_default(|names| {
-            names
-                .iter()
-                .filter_map(Value::as_str)
-                .map(str::to_owned)
-                .collect()
-        });
     if let Some(Value::Object(properties)) = object.get_mut("properties") {
-        for (name, property) in properties.iter_mut() {
-            if !required.contains(name)
-                && let Value::Object(property) = property
-            {
+        for property in properties.values_mut() {
+            if let Value::Object(property) = property {
                 drop_null(property);
             }
         }

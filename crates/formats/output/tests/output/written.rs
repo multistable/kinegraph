@@ -14,7 +14,7 @@ fn written<T: serde::Serialize>(value: &T) -> Value {
 
 /// A document that the types write passes its schema, bare and at every depth.
 ///
-/// Scenario: a document of one trigger, and a document with a retry, an expression, a predicate of each form, an edge and a message edge, each with every field that may be left out left out, are written as JSON.
+/// Scenario: a document of one trigger, a document with a retry, an expression, a predicate of each form, an edge and a message edge, each with every field that may be left out left out, and a document with every field given and each value of each closed set, are written as JSON.
 ///
 /// Expected behavior:
 /// - each passes the document's schema.
@@ -28,11 +28,15 @@ fn a_document_that_the_types_write_passes_its_schema() {
         File::Document.complaints(&written(&values::document())),
         Ok(Vec::new())
     );
+    assert_eq!(
+        File::Document.complaints(&written(&values::full_document())),
+        Ok(Vec::new())
+    );
 }
 
 /// A manifest of each shape that the types write passes its schema, alone and in a lock file.
 ///
-/// Scenario: a bare effect, an effect with an example, a process that keeps a state, a mounted process, and a trigger are written as JSON, each alone and all as the kinds of a lock file.
+/// Scenario: a bare effect, an effect with an example, a process that keeps a state, a mounted process, and a trigger, and one of each shape with every field given, are written as JSON, each alone and all as the kinds of a lock file.
 ///
 /// Expected behavior:
 /// - each passes the manifest's schema;
@@ -40,13 +44,14 @@ fn a_document_that_the_types_write_passes_its_schema() {
 #[test]
 fn a_manifest_that_the_types_write_passes_its_schema() {
     let [kept, mounted] = values::processes();
-    let kinds = vec![
+    let mut kinds = vec![
         values::bare_effect(),
         values::effect(),
         kept,
         mounted,
         values::trigger(),
     ];
+    kinds.extend(values::full_manifests());
     let lock = LockFile {
         lock: One,
         kinds: kinds.clone(),

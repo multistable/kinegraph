@@ -382,3 +382,110 @@ fn a_payload_of_every_form_passes() {
 
     assert_eq!(refused(File::Document, &document(), &cases), Ok(Vec::new()));
 }
+
+/// A document's schema takes a name that holds every character its page gives each class, and the shortest name each repeat takes.
+///
+/// Scenario: a document that passes is given, one at a time, a node's id, a workflow's name and a kind, each holding every character that its page gives its classes, and each at the fewest characters that its pattern repeats.
+///
+/// Expected behavior:
+/// - every one of the documents passes.
+#[test]
+fn a_name_of_every_character_and_of_the_fewest_its_pattern_takes_passes() {
+    let cases = [
+        (
+            "a node's id of every character its class takes",
+            "/nodes/1",
+            "id",
+            json!("Send_2-x"),
+        ),
+        ("a node's id of one character", "/nodes/1", "id", json!("a")),
+        (
+            "a workflow's name of every character its classes take",
+            "",
+            "name",
+            json!("r2-late-9"),
+        ),
+        (
+            "a workflow's name of groups of one character",
+            "",
+            "name",
+            json!("a-b"),
+        ),
+        (
+            "a namespaced kind of every character its classes take",
+            "/nodes/1",
+            "kind",
+            json!("my_shop2.Re-f.u_nd2@1.0-b_C"),
+        ),
+        (
+            "a kind of kinegraph's own of every character its class takes",
+            "/nodes/1",
+            "kind",
+            json!("Tr_an-s2@1"),
+        ),
+        (
+            "a kind with a namespace of one letter",
+            "/nodes/1",
+            "kind",
+            json!("a.refund@1"),
+        ),
+    ];
+
+    assert_eq!(refused(File::Document, &document(), &cases), Ok(Vec::new()));
+}
+
+/// A manifest's schema takes a kind and a version that hold every character their page gives each class, and a namespace of one letter.
+///
+/// Scenario: an effect and a trigger that pass are given, one at a time, a kind and a version holding every character that the manifest page gives their classes, a kind of kinegraph's own, and a kind whose namespace is one letter.
+///
+/// Expected behavior:
+/// - every one of the manifests passes.
+#[test]
+fn a_kind_and_a_version_of_every_character_their_page_takes_pass() {
+    let effects = [
+        (
+            "a namespaced kind of every character",
+            "",
+            "kind",
+            json!("my_shop2.Re-f.u_nd2"),
+        ),
+        (
+            "a kind of kinegraph's own of every character",
+            "",
+            "kind",
+            json!("Tr_an-s2"),
+        ),
+        (
+            "a kind with a namespace of one letter",
+            "",
+            "kind",
+            json!("a.refund"),
+        ),
+        (
+            "a version of every character",
+            "",
+            "version",
+            json!("1.0-b_C"),
+        ),
+    ];
+    let triggers = [
+        (
+            "a trigger's kind of every character",
+            "",
+            "kind",
+            json!("my_shop2.Op-e.n_ed2"),
+        ),
+        (
+            "a trigger's kind with a namespace of one letter",
+            "",
+            "kind",
+            json!("a.opened"),
+        ),
+    ];
+
+    assert_eq!(refused(File::Manifest, &effect(), &effects), Ok(Vec::new()));
+    assert_eq!(
+        refused(File::Manifest, &trigger(), &triggers),
+        Ok(Vec::new())
+    );
+}
