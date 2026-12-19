@@ -1,0 +1,106 @@
+# Bounds
+
+What bounds a value, a file, a run and a request, and what has no bound.
+
+Most bounds are stated on the page of what they bound, and §3 says where. This page states the ones that no other page owns: the size of a value, how deep what is read may nest, and the bounds of an expression. It also says what the Temporal runner adds (§5). No setting changes a bound of this page.
+
+## 1. A value
+
+**A value is at most 1,048,576 bytes,** counted in its canonical form ([document](document.md) §1), **and nests at most 128 deep** (§7).
+
+**The bound holds wherever a value enters.** At each point of entry of the types page's table ([types](types.md) §2.5), a value that is larger or deeper does not pass, whatever its schema says, and what follows is what follows there of any value that does not pass. Its violation points at the whole value, and gives the bound as what was expected.
+
+A run's output is a value too. One that passes the bound cannot be worked out, and the run ends as `failed` ([machine](machine.md) §5.10).
+
+**A call's body may be twice as long as a value** ([API](api.md) §1), so that a value at its bound reaches what validates it, whichever call carries it. A worker that settles with a result past the bound is told `violated`, as of any result that does not pass ([worker](worker.md) §3). A request at the door has a bound of its own ([starts](starts.md) §4.3).
+
+**Nothing that is read nests deeper than 128.** The check refuses a file that does: a document (document §7), a manifest, a lock file or a scenario. A request's body that does is `malformed` (API §4).
+
+**A run's state has no bound of its own.** It holds each token's payload (machine §7), so it grows with what the run takes in.
+
+## 2. An expression
+
+**An expression is at most 8,192 characters, and its tree is at most 64 deep,** counted from the whole expression, which is 1, down to its deepest operand (types §2.4). The same holds of a guard that is written in CEL. A predicate is at most 64 deep, counted in the same way through the predicates that it joins, and a pattern is at most 8,192 characters. The check refuses what passes one of these (document §7).
+
+**No limit of time is set on an expression,** and §4 says what that leaves open.
+
+## 3. Where each bound is stated
+
+| What is bounded | Stated by |
+|---|---|
+| a node's label, the attempts at its work and the wait between them, and the time of an attempt and of a held step | document §2 |
+| a space's name | [principals](principals.md) §1 |
+| an identity provider's name, how far two clocks may differ, and how many identity providers a server trusts | principals §2.1 |
+| a door's slug, how old a signed request may be, and a request's body at the door | starts §4.1, §4.2, §4.3 |
+| a connection's name | [providers](providers.md) §3 |
+| the cap of a port and of a receive, and how deep calls nest | [foundations](foundations.md) §2.6, [manifest](manifest.md) §3 |
+| the items that a map takes, and how many are at work at one time | [kinds](kinds.md) §3 |
+| how long a wait and an approval may last | kinds §4, §6 |
+| how often a worker beats, when an attempt is lost, and how long a worker's request for jobs waits | worker §4, §5 |
+| a request's body, a list's page, and how long a request waits | API §1, §5, §6 |
+| what `http_request` reads of an answer, and what `llm` asks for | [pack](pack.md) §3, §6 |
+| how long a record is kept | [record](record.md) §5 |
+| the store's connections, and how long one is waited for | [settings](settings.md) §2 |
+| the occurrences of one execution, and how long it lasts | [Temporal runner](temporal.md) §7 |
+
+## 4. What has no bound
+
+- **The nodes and the edges of a document.** The body of a deployment bounds a space's documents and manifests together (API §1).
+- **A run's state, the time that a run lasts, and the events that one open firing takes in** (§1, foundations §2.6).
+- **The runs of a space, and the jobs that are open at one time.** A map's `max_concurrent` bounds the jobs of that one map (kinds §3).
+- **Requests in a span of time.** The engine counts none, and refuses none for their number.
+- **The work of one expression.** The length of its text bounds what it says and not what it builds: a few characters write a long list. An expression that builds more than a value may hold fails where its result enters (§1), and nothing stops it sooner.
+
+Whoever runs a server bounds its requests in front of it, where they need to. Whoever deploys a workflow answers for what its expressions and its maps cost the server.
+
+## 5. Under the Temporal runner
+
+Temporal has bounds of its own, which its own settings state, and kinegraph changes none of them. They bound what is handed over in one piece, what a program asks for at one time, what is open at one time, and a history.
+
+**The runner cuts what only it could cut.** A snapshot grows with its run, and no author bounds it, so the runner hands it to the store in pieces (Temporal runner §7). What an author writes, the author bounds. This is what follows from each of Temporal's bounds:
+
+| Temporal bounds | What follows |
+|---|---|
+| what is handed over in one piece: what an activity is given and what it gives back, a signal, an update | A value at its bound fits, as Temporal is shipped. What a job is given as a whole may not, since a turn is given its configuration, its state and an event together. Nor may what one step writes to the record (record §1), where the step made several large values |
+| what a program asks for at one time | A step that starts several jobs, each with a large configuration, may pass it |
+| the activities of one program that are open at one time | A map of thousands of items that states no `max_concurrent` may pass it |
+| the updates of one program that are open at one time, and those of one execution | A message or an answer that Temporal refuses for their number is answered `unavailable`, and nothing was taken (Temporal runner §3) |
+| a history's length and its size | An execution continues as new before it meets them (Temporal runner §7). A snapshot is read into the history of the next execution, so a run's state has to fit in one. A run whose state alone is what Temporal calls a long history continues as new after each occurrence that it takes, and Temporal ends the program of one whose state is past its limit |
+
+**Where a step asks more than Temporal takes,** Temporal ends the program, or stops carrying it on. Where Temporal ends it, the runner's look writes the run as `terminated` (Temporal runner §8). Where it does not, the run stays `running`, Temporal shows what it refused, and someone ends the program with Temporal's own tools.
+
+These are Temporal's bounds and not the engine's, and the local runner has none of them. One behaviour on every runner (L13) is said of runs that stay within them. A workflow whose values are small beside the bound of §1, and whose maps state `max_concurrent`, stays within them.
+
+## 6. Laws
+
+Each law names what holds it.
+
+| # | Law | Held by |
+|---|---|---|
+| B1 | **A value has one bound, wherever it enters.** At each point of entry and under each runner, a value of 1,048,576 bytes that nests 128 deep passes the bound, and a value one byte larger or one deeper does not, with the same violation | the bounds' suite, which gives both values to each point of entry, under the local runner and under the Temporal runner |
+| B2 | **What passes a bound is refused, and never tried.** The check refuses an expression, a predicate and a pattern past its bound, and a file that nests too deep, before any of them is evaluated or read into a graph | the check's cases, one planted at each bound and one past it |
+
+## 7. Words
+
+| Word | Meaning |
+|---|---|
+| **bound** | the most, or the least, that something may be |
+| **nests**, of a value | a value that is no object and no list nests 0 deep. An object or a list nests one deeper than the deepest value that it holds, and 1 deep where it holds none |
+
+A *cap* is the [foundations](foundations.md)' word for the bound of a port and of a receive.
+
+## Why
+
+**Why every value has one bound.** A bound for each way in would have to be learned once for each, and a value that passed one would be refused at the next. One bound is one number to know, and it is the bound that a collect already had.
+
+**Why 1,048,576 bytes.** A value is what a step reads and writes whole, and what a record keeps whole (record §4). Something larger is a file, and a run carries a file by its address. The number is also one that every way in can carry: a call's body, and what Temporal hands over in one piece as it is shipped.
+
+**Why no setting changes a value's bound.** A workflow that runs on one server would fail on another, and could not be moved between them.
+
+**Why what is read may nest no deeper.** What reads a nested value goes as deep as the value does, and a program that goes too deep stops altogether. A stated bound refuses the file instead, and every reader agrees on what is too deep.
+
+**Why no limit of time on an expression.** A limit of time is a clock, and the machine reads none (L1). A step that was cut short when it ran would not be cut short when its run is read again, and the two would give different states (L2).
+
+**Why the engine counts no requests.** A bound on requests in a span of time is a judgement about one server's load and its callers. Whoever runs the server can make it, and has the means in front of the server.
+
+**Why the runner cuts the snapshot and nothing else.** A snapshot holds every token that its run took in, so a run that lasts would pass Temporal's bound on one piece by lasting, whatever its author wrote. Every other piece is as large as a value, a step or a map that an author wrote, and the author can make it smaller.
