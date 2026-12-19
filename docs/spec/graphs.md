@@ -41,6 +41,7 @@ Owns, each word with the page that defines it:
 | **shape** | [manifest](manifest.md) |
 | **version**, of a kind | [document](document.md) |
 | **effect** | [manifest](manifest.md) |
+| **mounted**, of a process | [manifest](manifest.md) |
 | **example** | [manifest](manifest.md) |
 | **lock file** | [manifest](manifest.md) |
 | **cap** | [foundations](foundations.md) |
