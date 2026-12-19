@@ -6,7 +6,7 @@ Temporal has words of its own, and three of them are kinegraph's words with anot
 
 ## 1. What Temporal keeps, and what the store keeps
 
-A server whose runner is Temporal works in one *Temporal namespace*. Its settings name the address, the Temporal namespace, the file that holds what proves the server to Temporal, and the queues (§2, §5). It has its store as any server has, and each of the two keeps what the other does not:
+A server whose runner is Temporal works in one *Temporal namespace*. Its [settings](settings.md) name the address, the Temporal namespace, the file that holds the API key that proves the server to Temporal, and the queues (§2, §5). It has its store as any server has, and each of the two keeps what the other does not:
 
 | Kept by | What |
 |---|---|
@@ -72,7 +72,7 @@ The runner issues a step's commands in the machine's order (machine §6).
 
 ## 5. A job is an activity
 
-**Which queue.** A job goes to the queue that the settings name for the namespace of its kind (document §2). The name may hold the space, so that each space has workers of its own. Where it does not, one queue serves every space, and a worker reads the job's `space` (worker §2). Where the settings name no queue for a namespace, the queue has the namespace's own name. The upkeep of a provider's subscriptions (providers §5) is for no run: a program of the server's own asks for each job of it, on the queue of the provider's namespace. That program runs on the server's queue. Its type is `kinegraph.upkeep`, as its activity's is, and its id is `kinegraph.upkeep/` and the job's key, written as §4 says. No run's program has such an id, since a space's name holds no dot (principals §1). A kind of kinegraph's own that a worker does ([pack](pack.md) §1) has no namespace: its jobs go to the server's queue, and the server's own workers do them.
+**Which queue.** A job goes to the queue that the settings name for the namespace of its kind (document §2). The name may hold the space, written as the settings page says (§2), so that each space has workers of its own. Where it does not, one queue serves every space, and a worker reads the job's `space` (worker §2). Where the settings name no queue for a namespace, the queue has the namespace's own name. The upkeep of a provider's subscriptions (providers §5) is for no run: a program of the server's own asks for each job of it, on the queue of the provider's namespace. That program runs on the server's queue. Its type is `kinegraph.upkeep`, as its activity's is, and its id is `kinegraph.upkeep/` and the job's key, written as §4 says. No run's program has such an id, since a space's name holds no dot (principals §1). A kind of kinegraph's own that a worker does ([pack](pack.md) §1) has no namespace: its jobs go to the server's queue, and the server's own workers do them.
 
 **Which type.** An activity's type is the kind as a node writes it, such as `shop.refund@1`, at every attempt and at every turn. Upkeep's is `kinegraph.upkeep`. A provider's worker, which carries a whole catalogue (providers §4), takes every type on its queue.
 

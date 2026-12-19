@@ -46,7 +46,7 @@ So a request with no good credential learns nothing, not even whether its addres
 - one that presents a session is refused as `foreign_origin` where it has no `Origin` header, or one that is not the server's own address;
 - one that would be given the development identity is refused so where it has an `Origin` header that is not the server's own address. A command line sends none, and passes.
 
-*The server's own address* is the scheme, the host and the port at which the settings say that the server is reached. Where they say none, a server in development mode takes `http://127.0.0.1` and `http://localhost`, each with the port that it listens on.
+*The server's own address* is the scheme, the host and the port at which the settings say that the server is reached (`address`, [settings](settings.md) §2). Where they say none, a server in development mode takes `http://127.0.0.1` and `http://localhost`, each with the port that it listens on.
 
 ## 4. A problem
 

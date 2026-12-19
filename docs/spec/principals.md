@@ -64,7 +64,7 @@ The settings list each by a name, a role, a space or every space, and the SHA-25
 
 ### 2.4 The development identity
 
-The *development identity* is one principal, `dev`, which a server in development mode gives every request that presents no credential. It is the one principal with every permission, in every space. A request that would be given it, and that has an `Origin` header which is not the server's own address, is refused as `foreign_origin` (API §3): a page in a browser cannot act as `dev`, and a command line can. A server in production mode has none (§6).
+The *development identity* is one principal, `dev`, which a server in development mode gives every request that presents no credential. It is the one principal with every permission, in every space. A request that would be given it, and that has an `Origin` header which is not the server's own address, is refused as `foreign_origin` (API §3): a page in a browser cannot act as `dev`, and a command line can. A server in production mode has none.
 
 ### 2.5 A request without a good credential
 
@@ -116,10 +116,10 @@ Acts are read with `read`, newest first, and may be asked for by principal, by p
 
 ## 6. What a server refuses in its settings
 
-A server does not start where its settings:
+The [settings](settings.md) page says how an identity provider and a listed credential are written, and what else a start refuses (§3, §4). A server does not start where its settings:
 
-1. ask for the development identity in production mode, or list no credential and name no identity provider there;
-2. name more than eight identity providers, mark more than one as the one for people, or mark one and say no address at which the server is reached (API §3);
+1. are in production mode, and list no credential and name no identity provider;
+2. name more than eight identity providers, mark more than one as the one for people, or mark one and say no address at which the server is reached (API §3), or one that is neither `https` nor, in development mode, at `127.0.0.1`, `[::1]` or `localhost`: a session's cookie is sent over TLS alone (§2.2), and a browser counts its own machine as that;
 3. name an identity provider with no `audience`, with `keys` at an address that is neither `https` nor on the server's own machine, or with a `prefix` that is not written as §2.1 says;
 4. name two identity providers with one `issuer` or one `prefix`, give one the prefix `listed` or `dev`, or list two credentials under one name;
 5. give a role that is not one of the four, or a space whose name §1 does not admit;

@@ -138,7 +138,7 @@ It is `runner` for the three endings that are written from outside the machine (
 
 ## 5. How long a record is kept
 
-The record of a live run is kept. The record of a run that has ended is kept for 90 days from the instant at which it ended. A server's settings may give another time, of one day or more, for the server, and for a space. The time that counts for a run is the one in force when it ends, and `expires_at` says when it is up.
+The record of a live run is kept. The record of a run that has ended is kept for 90 days from the instant at which it ended. A server's settings may give another time, of one day or more, for the server, and for a space ([settings](settings.md) §2). The time that counts for a run is the one in force when it ends, and `expires_at` says when it is up.
 
 When its time is up, a record is removed whole. The run is then not found, by its id, its key or its labels, and its key names no run (starts §3): a start with that key makes a new one. Each run's record is kept and removed on its own: the record of a called run does not go with its caller's, nor stay for it.
 
