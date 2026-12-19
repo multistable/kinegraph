@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: Apache-2.0
+# What `.github/workflows/release-pr.yml` does: its whole text but its comment lines,
+# with each action's pin cut to `@`. A change to what the bot does is a change to this
+# text; `publishing::the_release_pull_request_is_opened_as_held` holds the workflow to it.
+name: release-pr
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: release-pr
+  cancel-in-progress: false
+
+jobs:
+  release-pr:
+    name: open or update the release pull request
+    if: vars.RELEASE_APP_CLIENT_ID != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - id: app
+        name: Take a token of the release App, for the branch and the pull request alone
+        uses: actions/create-github-app-token@
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PEM }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Open or update the release pull request
+        uses: googleapis/release-please-action@
+        with:
+          token: ${{ steps.app.outputs.token }}
+          config-file: .github/release-please-config.json
+          manifest-file: .github/release-please-manifest.json
+          skip-github-release: true

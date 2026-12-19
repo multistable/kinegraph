@@ -11,21 +11,21 @@ const PUBLISHING: [&str; 4] = [
     "publish-github",
 ];
 
-/// Each publishing job runs for a run started by hand on `main` whose version is untagged, and goes on past no failure.
+/// Each publishing job runs on `main` for an untagged version, on a push only when it is stable, and goes on past no failure.
 ///
 /// Scenario: the head and the steps of each publishing job of `release.yml` are read.
 ///
 /// Expected behavior:
-/// - it runs behind the environment `release`, for a run started by hand on `main` that finds the version untagged, never for a push or a pull request;
+/// - it runs behind the environment `release`, on `main` for a version with no tag: by hand for any such version, on a push only for a stable one, never for a pull request;
 /// - nothing goes on past a failure. Its steps, the gate's first and the check of each file before any other, are the text that `while_the_release_is_dry_what_runs_is_held` holds, and the step that publishes comes after all of them.
 #[test]
-fn each_publishing_job_runs_by_hand_on_main_for_an_untagged_version() {
+fn each_publishing_job_runs_on_main_for_an_untagged_version() {
     let release = held("workflows/release.yml");
     for job in PUBLISHING {
         let (_, rest) = release.split_once(&format!("\n  {job}:\n")).unwrap();
         let (head, _) = rest.split_once("\n    steps:\n").unwrap();
         assert!(head.contains("\n    environment: release\n"), "{job}");
-        assert!(head.contains("\n    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.plan.outputs.untagged == 'true'\n"), "{job}");
+        assert!(head.contains("\n    if: github.ref == 'refs/heads/main' && needs.plan.outputs.untagged == 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.plan.outputs.stable == 'true'))\n"), "{job}");
         let steps = steps(&release, job);
         assert!(
             steps.iter().all(|step| !step.contains("continue-on-error")),
@@ -152,4 +152,30 @@ fn while_the_release_is_dry_what_runs_is_held() {
             .collect();
         assert_eq!(dried, npm(real[0]), "{job}");
     }
+}
+
+/// The text of what `release-pr.yml` does, as `release-pr.txt` holds it: no comment line, each pin cut.
+fn uncommented(text: &str) -> String {
+    let lines = text.lines().filter(|l| !l.trim_start().starts_with('#'));
+    lines
+        .map(unpinned)
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim()
+        .to_owned()
+}
+
+/// The release pull request is opened exactly as held: by the release App's token, skipped until the App exists.
+///
+/// Scenario: `release-pr.yml` is read, and compared with `release-pr.txt`.
+///
+/// Expected behavior:
+/// - its whole text, but for its comment lines and its actions' pins, is the text that `release-pr.txt` holds: its trigger, a push to `main`; its job's condition, the App's client id set; its own token's `contents: read`; the App's token narrowed to contents and pull requests; and release-please's inputs, its own release on GitHub off. A change to what the bot does is a change to that text.
+#[test]
+fn the_release_pull_request_is_opened_as_held() {
+    let workflow = held("workflows/release-pr.yml");
+    assert_eq!(
+        uncommented(&workflow),
+        uncommented(include_str!("release-pr.txt"))
+    );
 }

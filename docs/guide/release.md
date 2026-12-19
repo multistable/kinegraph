@@ -42,9 +42,11 @@ if one is deleted its tag name can never be used again.
 # Releases
 
 A release publishes the same files to npm, PyPI, the image's package and a
-release on GitHub, in that order, from a run of `release.yml` started by hand on
-`main` whose version has no tag `v<version>` yet, as `package.py untagged` says
-from what `git ls-remote` finds. Each publishing job runs behind
+release on GitHub, in that order, from a run of `release.yml` on `main` whose version
+has no tag `v<version>` yet, as `package.py untagged` says from what `git ls-remote`
+finds. A push to `main` runs the publishing jobs only when the version is also
+stable, a version with no pre-release part (`package.py stable`); a run started by
+hand runs them for any untagged version. Each publishing job runs behind
 the environment `release`, whose reviewer approves the run while it has one. Each
 first runs `packaging/gate.py`, which reads the environment as GitHub holds it and
 refuses unless it admits `main` alone and lets no administrator bypass it; then it
@@ -67,3 +69,20 @@ skipped.
 Each trusted publisher, on PyPI and on npm alike, names the environment `release`, so
 that a job outside it, such as the development build, which signs with the run's
 identity on every push to `main`, can publish nothing under the release's identity.
+
+## The release pull request
+
+`.github/workflows/release-pr.yml` keeps one pull request open with the next version
+and the changelog, written by release-please from the titles of the commits on
+`main` (`.github/release-please-config.json` and its manifest). It rewrites the
+workspace's version in `Cargo.toml` and every entry of `Cargo.lock` with no
+`source`: every crate of the workspace takes the workspace's version, and that entry
+rests on it. Merging it makes the version stable and untagged, and the push starts
+the release. The pull request is opened with the token of the release App, since one
+opened with a run's own token starts no workflow, and the job is skipped until the
+App's client id is set as the variable `RELEASE_APP_CLIENT_ID`; munus writes its
+App's client id in the workflow, which this one cannot until the App exists.
+
+It proposes 0.1.0, and stays open until the owner says release. It changes
+`Cargo.toml`, a code owner's file, and a bot wrote it, which `cargo xtask land` does
+not take, so the owner approves and merges it at GitHub.

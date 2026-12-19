@@ -73,6 +73,12 @@ def untagged(status: int) -> str:
     return f"untagged={'true' if status == NONE else 'false'}"
 
 
+def stable(version: str) -> str:
+    """The output that says whether `version` is stable: a version with no pre-release
+    part, which a push to `main` publishes."""
+    return f"stable={'false' if '-' in version else 'true'}"
+
+
 def dev_tag(commit: str) -> str:
     """The tag of the development build of `commit`, a full commit id: `dev-<commit>`, outside
     `v*`, which the release's own tags and their rule hold, and one name for the image and the
