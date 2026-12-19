@@ -41,7 +41,7 @@ A boundary stands where a word changes its meaning. Each row is a word that more
 | Word | Where its meaning changes | What is said |
 |---|---|---|
 | run | the real execution; what a test pretends | a **run** is real; a test performs a **rehearsal** |
-| event | what an outside system sends; what the machine takes; a change shown live | an outside system's **event** comes in a **delivery**; the machine takes an **occurrence**; the live feed sends **updates** |
+| event | what an outside system sends; what the machine takes; what changed in a run, as a reader is told it | an outside system's **event** comes in a **delivery**; the machine takes an **occurrence**; a reader that keeps up with a run is answered with an **update** |
 | delivery | a message handed to a waiting node; something that arrives from outside | a node receives a **message**; intake records a **delivery** |
 | provider | an outside system whose catalogue defines kinds; an identity provider; a model's vendor | a **provider** defines kinds; access says **identity provider** in full; a node that asks a model says **model** |
 | connection | an account at an outside system; a link to a database | a node names a **connection**; a database is a **store** |

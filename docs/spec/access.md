@@ -34,7 +34,7 @@ Never says, with what it says instead:
 
 ## Laws
 
-access keeps three, A1 to A3, which its contract states with their holders ([principals](principals.md) §7): a space is closed, no permission means no change, and an act names its principal. L17 of the [foundations](foundations.md), no secret value, is runs', and access gives runs names alone.
+access keeps three, A1 to A3, which its contract states with their holders ([principals](principals.md) §7): a space is closed, no permission means no change, and an act names its principal. L17 of the [foundations](foundations.md), no secret value, is runs', and access gives runs names alone. For its own calls it keeps H1 to H4 of the [API](api.md) page.
 
 ## Why
 

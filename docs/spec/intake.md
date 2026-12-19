@@ -28,7 +28,7 @@ Owns, defined here:
 
 ## Laws
 
-intake keeps S2 and S3 of the [starts](starts.md) page: no request becomes a delivery before its sender is proven, and every delivery has one verdict. S1, a key and one run, is runs'. It keeps V2 and V3 of the [providers](providers.md) page: a removal stays owed, and an event that is handed in twice starts once.
+intake keeps S2 and S3 of the [starts](starts.md) page: no request becomes a delivery before its sender is proven, and every delivery has one verdict. S1, a key and one run, is runs'. It keeps V2 and V3 of the [providers](providers.md) page: a removal stays owed, and an event that is handed in twice starts once. For its own calls, and at the door, it keeps H1 to H4 of the [API](api.md) page.
 
 ## Why
 

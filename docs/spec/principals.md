@@ -54,7 +54,7 @@ A *session* is what a person has after signing in. The settings may mark one of 
 
 The session is the ID token that the provider gives for the person. The server puts it in a cookie that no script can read, and that a browser sends over TLS alone and to the server's own pages alone. It is checked at each request, as §2.1 says. So a session ends when that credential does or when the person signs out, and a server keeps none.
 
-A request that presents a session and asks for more than a read is refused as `foreign_origin` where its `Origin` header is not the server's own address.
+A request that presents a session is refused as `foreign_origin` where it has no `Origin` header, or one that is not the server's own address. The [API](api.md) page states the rule, and what that address is (§3).
 
 ### 2.3 A listed credential
 
@@ -64,7 +64,7 @@ The settings list each by a name, a role, a space or every space, and the SHA-25
 
 ### 2.4 The development identity
 
-The *development identity* is one principal, `dev`, which a server in development mode gives every request that presents no credential. It is the one principal with every permission, in every space. A server in production mode has none (§6).
+The *development identity* is one principal, `dev`, which a server in development mode gives every request that presents no credential. It is the one principal with every permission, in every space. A request that would be given it, and that has an `Origin` header which is not the server's own address, is refused as `foreign_origin` (API §3): a page in a browser cannot act as `dev`, and a command line can. A server in production mode has none (§6).
 
 ### 2.5 A request without a good credential
 
@@ -104,7 +104,7 @@ Before anything else of a request is read, it is judged in this order:
 2. **Its space.** Where the principal has no role in the space that the request names, the request is answered as `not_found`, exactly as it would be were there nothing of that name in a space that the principal can read. So a principal learns nothing of a space that is not its own, not even that something is there.
 3. **Its permission.** Where the principal's role in the space does not hold the permission that the request needs, the request is refused as `forbidden`, with the permission's name and the role. Only a principal that has a role in the space is told so.
 
-Only then is what the request names looked for, and its body read. What is not in the space is `not_found`.
+Only then is what the request names looked for, and its body read. What is not in the space is `not_found`. The [API](api.md) page says where a request's route and its body are judged among these, and how each refusal is written (§3, §4).
 
 ## 5. What is kept of who did what
 
@@ -119,7 +119,7 @@ Acts are read with `read`, newest first, and may be asked for by principal, by p
 A server does not start where its settings:
 
 1. ask for the development identity in production mode, or list no credential and name no identity provider there;
-2. name more than eight identity providers, or mark more than one as the one for people;
+2. name more than eight identity providers, mark more than one as the one for people, or mark one and say no address at which the server is reached (API §3);
 3. name an identity provider with no `audience`, with `keys` at an address that is neither `https` nor on the server's own machine, or with a `prefix` that is not written as §2.1 says;
 4. name two identity providers with one `issuer` or one `prefix`, give one the prefix `listed` or `dev`, or list two credentials under one name;
 5. give a role that is not one of the four, or a space whose name §1 does not admit;

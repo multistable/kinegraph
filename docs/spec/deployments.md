@@ -90,27 +90,27 @@ A plan binds nothing. It answers for the space as it stands when it is asked, an
 
 ## 8. What a deployment refuses
 
-A refusal says which stage refused, and gives each reason of that stage with every workflow that the reason is about: the caller and its callee, the two whose triggers share a slug, each workflow of a cycle. The reasons come in the order of this list, and within one item by the workflows' names.
+A refusal says which stage refused, and gives each reason of that stage with every workflow that the reason is about: the caller and its callee, the two whose triggers share a slug, each workflow of a cycle. A stage and a reason are each said by a name, which this list gives. The reasons come in the order of this list, and within one item by the workflows' names. The [API](api.md) page says how a refusal is written (§7.2).
 
-At the first stage:
+At the first stage, `given`:
 
-1. two of the workflows that it states have one name;
-2. a workflow is stated with a digest that is not written as §1 says, or that names no revision of that workflow;
-3. a manifest is given of a kind and version that none of the documents it was given names, or of a kind that is kinegraph's own, or two are given of one kind and version;
-4. a manifest that the check refuses (manifest §7).
+1. `name_twice`: two of the workflows that it states have one name;
+2. `digest_unknown`: a workflow is stated with a digest that is not written as §1 says, or that names no revision of that workflow;
+3. `manifest_unasked`: a manifest is given of a kind and version that none of the documents it was given names, or of a kind that is kinegraph's own, or two are given of one kind and version;
+4. `manifest_refused`: a manifest that the check refuses (manifest §7).
 
-At the second:
+At the second, `alone`:
 
-5. a document that the check refuses, with the check's findings as the reasons. A kind that a document names and that no manifest was given for is one of them (document §2);
-6. a document that holds a placeholder.
+5. `document_refused`: a document that the check refuses, with the check's findings as the reasons. A kind that a document names and that no manifest was given for is one of them (document §2);
+6. `placeholder`: a document that holds a placeholder.
 
-At the third:
+At the third, `together`:
 
-7. a call whose callee would not be live, or has no `on_call` trigger;
-8. a caller that does not fit its callee: in its `arguments`, in a port that is no emit of the callee, in a read that the callee's interface does not type or that does not fit where it goes, or in a message edge whose `receive` is no receive of the callee or whose payload does not fit it;
-9. a call inside a region with a port for an emit whose `cap` is above 1;
-10. calls that make a cycle;
-11. two triggers with one slug.
+7. `callee_not_live`: a call whose callee would not be live, or has no `on_call` trigger;
+8. `caller_unfit`: a caller that does not fit its callee: in its `arguments`, in a port that is no emit of the callee, in a read that the callee's interface does not type or that does not fit where it goes, or in a message edge whose `receive` is no receive of the callee or whose payload does not fit it;
+9. `call_port_cap`: a call inside a region with a port for an emit whose `cap` is above 1;
+10. `call_cycle`: calls that make a cycle;
+11. `slug_twice`: two triggers with one slug.
 
 ## 9. Laws
 

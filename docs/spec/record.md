@@ -100,7 +100,14 @@ A record holds each message that arrived for the run while it was live (foundati
 
 A message that arrives after the run has ended adds nothing (foundations §2.5).
 
-A record holds each receipt too: the message edge's id, the tag, whether the message was sent or why it was not, by the name that the foundations give, the instant, and `changed`.
+A record holds each receipt too:
+
+| Field | What it is |
+|---|---|
+| `edge`, `tag` | the message edge's id, and the tag that it sent under |
+| `receipt` | whether the message was sent or why it was not, by the name that the foundations give |
+| `at` | the instant |
+| `changed` | the record's number at the write that added it |
 
 ### 2.6 Of what a run waits for
 
@@ -150,7 +157,7 @@ Within a space, runs are found by any of these, and by several together:
 - the instants between which they started;
 - what they wait for, by its kind (§2.6).
 
-They come newest first, by the instant at which they started. How many come at once is not this page's to say.
+They come newest first, by the instant at which they started. How many come at once, the [API](api.md) page says (§5).
 
 So the approvals that wait for an answer in a space are the open `approval`s of its runs, each with what its firing asks, and its held steps are their open `held_step`s. Neither is kept anywhere else.
 
@@ -162,7 +169,7 @@ A reader that holds a record as of a number asks for what changed after it. It i
 
 An update says what is true now, and not each change on the way: a firing that started and settled between two asks comes once, settled. Every part carries its own instants, so the order in which things happened is read from the record itself. A token, a message and a receipt come in one update and in no later one, since none of them changes.
 
-How a reader waits for a change without asking again and again is not this page's to say.
+How a reader waits for a change without asking again and again, the [API](api.md) page says (§6).
 
 ## 8. Laws
 
