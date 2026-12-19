@@ -17,7 +17,7 @@ kinegraph = { workspace = true }
 
 [dependency-groups]
 dev = [
-    "datamodel-code-generator>=0.107.0",
+    "datamodel-code-generator>=0.108.0",
     # For the types of the hook that `packaging/wheel/` gives it.
     "hatchling>=1.33.0",
     "import-linter>=2.17",
