@@ -71,6 +71,11 @@ def npm_cases(release: Release) -> Cases:
             choosing["optionalDependencies"] == optional and "dependencies" not in choosing,
         ),
         (
+            "every npm package lists the licence and the notices among its files",
+            manifest["files"] == [BINARY, *LICENCE_FILES]
+            and choosing["files"] == [SCRIPT, *LICENCE_FILES],
+        ),
+        (
             "npm takes a pre-release under its word, and never under `latest`",
             [npm_tag(v) for v in ("1.2.3", "0.1.0-alpha.0", "1.0.0-beta.2", "2.0.0-rc.1")]
             == ["latest", "alpha", "beta", "rc"],

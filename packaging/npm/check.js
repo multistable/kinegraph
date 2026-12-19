@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // From https://github.com/multistable/munus at 671a23c3ec720c92c389a290ec361e584e57cd76, by The munus Authors, renamed.
-// The cases of `kinegraph.js`, the package that chooses, which the stage `release`
-// of `cargo xtask verify` runs with `node packaging/npm/check.js`. Each lays
+// The cases of `kinegraph.js`, the package that chooses, which the `chooser` job
+// of `.github/workflows/release.yml` runs with `node packaging/npm/check.js`, on
+// a pull request that changes `packaging/` and on a push to main. Each lays
 // out a `node_modules` in a folder of its own, under a scope that is no
 // registry's, runs the launcher there, and holds what it does: with no
 // platform's package it names the flags that leave one out, the repair for
