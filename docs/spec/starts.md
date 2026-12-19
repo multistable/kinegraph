@@ -26,12 +26,12 @@ A start runs the revision of the workflow that is live at the instant at which t
 A start is settled in this order, at the first step that settles it. What steps 3 to 5 work out, the machine's own code works out, with no run yet (machine §2).
 
 1. **Its key, where the start carries one already:** a caller's, or a call's. A start whose key names a run is answered with that run (§3).
-2. **Its workflow and trigger.** The start is refused where no workflow of that name is live in the space, where the workflow has no trigger that takes a start this way, or where the start names a trigger that is not one of them.
-3. **Its event.** The start is refused where the event does not pass the trigger's `event_schema`.
-4. **Its key, where the trigger works one out** (§4.1). The start is refused where `key` cannot be worked out, or gives anything but a text of at least one character. A start whose key names a run is answered with that run.
-5. **Its input.** The start is refused where `input_mapping` cannot be worked out, or where the input does not pass the workflow's `input_schema`.
+2. **Its workflow and trigger,** `workflow`. The start is refused where no workflow of that name is live in the space, where the workflow has no trigger that takes a start this way, or where the start names a trigger that is not one of them.
+3. **Its event,** `event`. The start is refused where the event does not pass the trigger's `event_schema`.
+4. **Its key, where the trigger works one out** (§4.1), `key`. The start is refused where `key` cannot be worked out, or gives anything but a text of at least one character. A start whose key names a run is answered with that run.
+5. **Its input,** `input`. The start is refused where `input_mapping` cannot be worked out, or where the input does not pass the workflow's `input_schema`.
 
-A refusal says which step it is, with the violation where there is one (types §2.5). A start that is refused makes no run, and runs keeps nothing of it. One that passes every step becomes the first occurrence of a new run, `started`.
+A refusal says which step it is, by the name that the list gives the step, with the violation where there is one (types §2.5). A start that is refused makes no run, and runs keeps nothing of it. One that passes every step becomes the first occurrence of a new run, `started`.
 
 ## 3. A key
 
@@ -98,21 +98,23 @@ A request that does not pass is told which step did not hold, and nothing of wha
 
 ### 4.3 The checks, in order
 
-| # | The request is refused where | Status |
-|---|---|---|
-| 1 | no live trigger in that space has that slug | 404 |
-| 2 | its method is not among the trigger's `methods` | 405 |
-| 3 | it names a media type that is neither `application/json` nor one that ends in `+json`. A request that names none is read as JSON | 415 |
-| 4 | its body is longer than 1,048,576 bytes | 413 |
-| 5 | it does not prove its sender (§4.2) | 401 |
-| 6 | its body is not JSON | 400 |
-| 7 | the start is refused (§2) | 422 |
+| # | The request is refused where | Status | Refused as |
+|---|---|---|---|
+| 1 | no live trigger in that space has that slug | 404 | `not_found` |
+| 2 | its method is not among the trigger's `methods` | 405 | `method_not_allowed` |
+| 3 | it names a media type that is neither `application/json` nor one that ends in `+json`. A request that names none is read as JSON | 415 | `unsupported_media_type` |
+| 4 | its body is longer than 1,048,576 bytes | 413 | `too_large` |
+| 5 | it does not prove its sender (§4.2) | 401 | `sender_unproven` |
+| 6 | its body is not JSON | 400 | `malformed` |
+| 7 | the start is refused (§2) | 422 | `start_refused` |
+
+Each refusal is written as a problem, with the reason that the table names ([API](api.md) §4).
 
 A request that passes check 5 is a delivery, and intake records it, whatever follows. One that fails an earlier check is no delivery, and intake keeps nothing of it but a count.
 
 A delivery that passes every check is a start. Its verdict (foundations §5) is `started` where the start made a run, and `duplicate` where its key named one already (§3). The door answers both with status 200 and an object of two keys, the verdict and the run's id: `{"verdict": "started", "run": "…"}`. A delivery that fails check 6 or 7 is a rejected delivery, and its verdict is `rejected`, with why.
 
-**What intake keeps of a delivery:** the trigger that it was for, the instant, its verdict, its key where it had one, and the run that it started or found. It keeps the body of a rejected delivery, so that what the sender got wrong can be seen, and of no other: a run keeps its own event.
+**What intake keeps of a delivery:** an id, which intake gives it; the trigger that it was for, the instant, its verdict, its key where it had one, and the run that it started or found. It keeps the body of a rejected delivery, so that what the sender got wrong can be seen, and of no other: a run keeps its own event.
 
 ### 4.4 Registrations
 
