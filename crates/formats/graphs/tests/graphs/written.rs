@@ -1,28 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the types write: the JSON of a file, with what is not given left out.
 
-use kinegraph_graphs::{
-    Document, Effect, EffectPort, EffectPorts, KindName, KindRef, KindVersion, LockFile, Manifest,
-    Name, Node, One, WorkflowName,
-};
-use serde_json::{Map, json};
+use kinegraph_graphs::{LockFile, One};
+use serde_json::{Value, json};
 
-/// A node with its id and kind alone.
-fn node(id: &str, kind: &str) -> Node {
-    Node {
-        id: Name(id.to_owned()),
-        kind: KindRef(kind.to_owned()),
-        label: None,
-        description: None,
-        join: None,
-        when: None,
-        on_error: None,
-        retry: None,
-        timeout_seconds: None,
-        connection: None,
-        with: None,
-    }
-}
+use crate::values;
 
 /// A document that the types write leaves out what is not given.
 ///
@@ -32,16 +14,7 @@ fn node(id: &str, kind: &str) -> Node {
 /// - the JSON holds the version as `1`, the name and the node, and nothing else.
 #[test]
 fn a_document_that_the_types_write_leaves_out_what_is_not_given() {
-    let document = Document {
-        kinegraph: One,
-        name: WorkflowName("refunds".to_owned()),
-        description: None,
-        input_schema: None,
-        nodes: vec![node("start", "on_start@1")],
-        edges: None,
-        messages: None,
-        output: None,
-    };
+    let document = values::bare_document();
 
     let written = serde_json::to_value(&document).unwrap();
 
@@ -60,20 +33,7 @@ fn a_document_that_the_types_write_leaves_out_what_is_not_given() {
 /// - the lock file holds `lock` as `1` and the manifest as its one kind.
 #[test]
 fn a_manifest_that_the_types_write_says_its_shape() {
-    let manifest = Manifest::Effect(Effect {
-        manifest: One,
-        kind: KindName("shop.refund".to_owned()),
-        version: KindVersion("1".to_owned()),
-        description: "Refund an order.".to_owned(),
-        config: Map::new(),
-        ports: EffectPorts {
-            main: EffectPort { schema: Map::new() },
-        },
-        retry: None,
-        timeout_seconds: None,
-        connection: None,
-        examples: None,
-    });
+    let manifest = values::bare_effect();
     let lock = LockFile {
         lock: One,
         kinds: vec![manifest.clone()],
@@ -91,5 +51,98 @@ fn a_manifest_that_the_types_write_says_its_shape() {
     assert_eq!(
         serde_json::to_value(&lock).unwrap(),
         json!({"lock": 1, "kinds": [written]})
+    );
+}
+
+/// Returns what a value writes as JSON.
+fn written<T: serde::Serialize>(value: &T) -> Value {
+    serde_json::to_value(value).unwrap_or(Value::Null)
+}
+
+/// A document of every depth that the types write leaves out, at each depth, what is not given.
+///
+/// Scenario: a document with a node that holds a retry and an expression, a node whose guard is a predicate of each form, an edge and a message edge, each with every field that may be left out left out, is written as JSON.
+///
+/// Expected behavior:
+/// - the retry is an empty object, the expression holds `$expr` alone, each predicate holds `op` and its own fields, and the edge and the message edge hold their required fields alone.
+#[test]
+fn a_document_of_every_depth_leaves_out_what_is_not_given() {
+    let subject = "input.a";
+
+    assert_eq!(
+        written(&values::document()),
+        json!({
+            "kinegraph": 1, "name": "refunds",
+            "nodes": [
+                {"id": "start", "kind": "on_start@1"},
+                {"id": "refund", "kind": "shop.refund@1", "when": {"$expr": "input.cents > 0"}, "retry": {}},
+                {"id": "check", "kind": "transform@1", "when": {"op": "and", "conditions": [
+                    {"op": "equals", "subject": subject, "value": true},
+                    {"op": "greater_than", "subject": subject, "value": 1},
+                    {"op": "in", "subject": subject, "value": ["a"]},
+                    {"op": "contains", "subject": subject, "value": "a"},
+                    {"op": "starts_with", "subject": subject, "value": "a"},
+                    {"op": "matches", "subject": subject, "value": "^a"},
+                    {"op": "not", "condition": {"op": "exists", "subject": subject}}
+                ]}}
+            ],
+            "edges": [{"from": "start", "to": "refund"}],
+            "messages": [{"id": "note", "from": "refund", "to": "check", "receive": "note"}]
+        })
+    );
+}
+
+/// A manifest of each shape that the types write leaves out what is not given.
+///
+/// Scenario: an effect with an example, a process that keeps a state, a process mounted under a runner, and a trigger, each with every other field that may be left out left out, are written as JSON.
+///
+/// Expected behavior:
+/// - each holds its shape, the version of its format, and what was given, and nothing else.
+#[test]
+fn a_manifest_of_each_shape_leaves_out_what_is_not_given() {
+    let head = |shape: &str, kind: &str, description: &str| json!({"shape": shape, "manifest": 1, "kind": kind, "version": "1", "description": description, "config": {}});
+    let with = |mut value: Value, more: Value| {
+        value
+            .as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        value
+    };
+    let [kept, mounted] = values::processes();
+    let ports = json!({"ports": {"picked": {"schema": {}}}});
+
+    assert_eq!(
+        written(&values::effect()),
+        with(
+            head("effect", "shop.refund", "Refund an order."),
+            json!({"ports": {"main": {"schema": {}}}, "examples": [{"with": {}, "port": "main", "output": {}}]})
+        )
+    );
+    assert_eq!(
+        written(&kept),
+        with(
+            with(
+                head("process", "shop.pick", "Pick an order."),
+                ports.clone()
+            ),
+            json!({"state": {}})
+        )
+    );
+    assert_eq!(
+        written(&mounted),
+        with(
+            with(head("process", "shop.pick", "Pick an order."), ports),
+            json!({
+                "node_ports": {"stated_by": "ports", "schema": {}}, "runner": "temporal",
+                "timeout_seconds": 86_400, "connection": "optional"
+            })
+        )
+    );
+    assert_eq!(
+        written(&values::trigger()),
+        with(
+            head("trigger", "tickets.opened", "A ticket was opened."),
+            json!({"event": {}})
+        )
     );
 }

@@ -318,3 +318,67 @@ fn a_manifest_with_each_value_and_each_end_of_a_bound_passes() {
         Ok(Vec::new())
     );
 }
+
+/// A document's schema takes a literal of every form where its operator takes any: `equals`, `not_equals`, `contains`, `not_contains`, and each item of `in`.
+///
+/// Scenario: a document that passes is given, one at a time, as its node's guard, each of those operators with a value that is a boolean, null, a number, a text, an object and a list.
+///
+/// Expected behavior:
+/// - every one of the documents passes.
+#[test]
+fn a_literal_of_every_form_passes_where_its_operator_takes_any() {
+    let literals = [
+        json!(true),
+        json!(null),
+        json!(1.5),
+        json!("a"),
+        json!({"a": 1}),
+        json!([1]),
+    ];
+    let mut cases = Vec::new();
+    for op in ["equals", "not_equals", "contains", "not_contains"] {
+        for literal in &literals {
+            cases.push((
+                format!("{op} {literal}"),
+                json!({"op": op, "subject": "input.a", "value": literal}),
+            ));
+        }
+    }
+    cases.push((
+        "in a list of every form".to_owned(),
+        json!({"op": "in", "subject": "input.a", "value": literals}),
+    ));
+    let cases: Vec<(&str, &str, &str, Value)> = cases
+        .iter()
+        .map(|(label, guard)| (label.as_str(), "/nodes/1", "when", guard.clone()))
+        .collect();
+
+    assert_eq!(refused(File::Document, &document(), &cases), Ok(Vec::new()));
+}
+
+/// A document's schema takes a message edge's payload of every form, since a payload is any value.
+///
+/// Scenario: a document that passes is given, one at a time, a message edge whose payload is an object, a list, a number, a boolean, a text and null.
+///
+/// Expected behavior:
+/// - every one of the documents passes.
+#[test]
+fn a_payload_of_every_form_passes() {
+    let cases: Vec<(String, Value)> = [
+        json!({"a": 1}),
+        json!([1]),
+        json!(1),
+        json!(true),
+        json!("a"),
+        json!(null),
+    ]
+    .into_iter()
+    .map(|payload| (format!("a payload {payload}"), payload))
+    .collect();
+    let cases: Vec<(&str, &str, &str, Value)> = cases
+        .iter()
+        .map(|(label, payload)| (label.as_str(), "/messages/0", "payload", payload.clone()))
+        .collect();
+
+    assert_eq!(refused(File::Document, &document(), &cases), Ok(Vec::new()));
+}
