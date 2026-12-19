@@ -14,7 +14,7 @@ const TABLE: Table =
   taken.kind === "taken"
     ? taken.table
     : { colours: [], shadows: [], plain: [], fonts: [], faces: [], styles: [] };
-const DURATIONS = TABLE.plain.find(({ name }) => name === "duration")?.tokens ?? [];
+const DURATIONS = TABLE.plain.find(({ name }) => name === "duration")?.designTokens ?? [];
 const KIT = readFileSync(new URL("components/kit.css", DESIGN), "utf8");
 const SIGNED_OFF = readFileSync(
   new URL("canvases/system/ds/kinegraph/kinegraph.css", DESIGN),

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// The table of design tokens: what the Design System artifact takes whole, and what it would drop.
+// The table of design tokens: what the Design System artifact takes whole, and what it would drop
+// or the canvas's stylesheet could not write.
 import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
 
-import { read, resolve, type Token } from "../src/table.ts";
+import { type DesignToken, read, resolve } from "../src/table.ts";
 
 const COMMITTED = readFileSync(
   new URL("../../design-system/foundations/tokens.json", import.meta.url),
@@ -12,52 +13,87 @@ const COMMITTED = readFileSync(
 );
 
 /** Returns a family of plain design tokens, from each name and value. */
-function tokens(...entries: [string, unknown][]): unknown {
+function family(...entries: [string, unknown][]): unknown {
   return { tokens: entries.map(([name, value]) => ({ name, value, usage: "Raw. A value." })) };
 }
+
+/** Returns the family `color`, with each colour given by its name, value and usage. */
+function palette(...entries: [string, unknown, string][]): Record<string, unknown> {
+  const tokens = entries.map(([name, value, usage]) => ({ name, value, usage }));
+  return { color: { themes: [{ id: "light" }, { id: "dark" }], tokens } };
+}
+
+/** The colours of the small table: two raw, a meaning and two components, one of a raw colour. */
+const COLOURS = palette(
+  ["white", "#ffffff", "Raw. White."],
+  ["black", "#000000", "Raw. Black."],
+  ["ink", { light: "{black}", dark: "{white}" }, "Meaning. Text."],
+  ["lamp", "{ink}", "Component. A lamp."],
+  ["hatch", "{black}", "Component. A hatch, where no meaning fits."],
+);
+
+/** The `type` family of the small table: one font, three faces and one style. */
+const TYPE = {
+  fonts: [{ family: "Face", file: "fonts/Face.ttf", weight: "400", style: "normal" }],
+  families: { display: "Face, sans-serif", text: "system-ui", mono: "monospace" },
+  groups: [
+    {
+      family: "text",
+      styles: [
+        { name: "body", fontSize: "14px", lineHeight: 1.4, fontWeight: 400, usage: "Text." },
+      ],
+    },
+  ],
+};
 
 /** Returns a small table that the artifact takes whole, with the families given added or changed. */
 function small(changed: Record<string, unknown> = {}): string {
   return JSON.stringify({
     name: "small",
     version: 1,
-    color: {
-      themes: [{ id: "light" }, { id: "dark" }],
-      tokens: [
-        { name: "white", value: "#ffffff", usage: "Raw. White." },
-        { name: "black", value: "#000000", usage: "Raw. Black." },
-        { name: "ink", value: { light: "{black}", dark: "{white}" }, usage: "Meaning. Text." },
-        { name: "lamp", value: "{ink}", usage: "Component. A lamp." },
-      ],
-    },
-    type: { fonts: [], families: { text: "system-ui" }, groups: [] },
-    spacing: tokens(["space-4", "4px"]),
-    duration: tokens(["motion-reduced", "0ms"]),
+    ...COLOURS,
+    type: TYPE,
+    spacing: family(["space-4", "4px"]),
+    duration: family(["motion-reduced", "0ms"]),
     ...changed,
   });
 }
 
 /** Returns the colours of a table that is taken, and none of one that is refused. */
-function colours(source: string): readonly Token[] {
+function colours(source: string): readonly DesignToken[] {
   const taken = read(source);
   return taken.kind === "taken" ? taken.table.colours : [];
 }
 
-/** Returns the family `spacing` with one design token. */
-function spacing(name: string, value: unknown): Record<string, unknown> {
-  return { spacing: tokens([name, value]) };
+/** Returns the faults of a table that is refused, and none of one that is taken. */
+function faults(source: string): readonly string[] {
+  const taken = read(source);
+  return taken.kind === "refused" ? taken.faults : [];
 }
 
-/** Returns the family `color` with one colour, of the usage given. */
-function colour(value: unknown, usage = "Raw. A colour."): Record<string, unknown> {
-  return {
-    color: { themes: [{ id: "light" }, { id: "dark" }], tokens: [{ name: "c", value, usage }] },
-  };
-}
-
-/** Returns the families given, each holding nothing. */
+/** Returns families of no design token, named `f0` onwards, as many as given. */
 function families(count: number): Record<string, unknown> {
-  return Object.fromEntries(Array.from({ length: count }, (_, at) => [`f${at}`, tokens()]));
+  return Object.fromEntries(Array.from({ length: count }, (_, at) => [`f${at}`, family()]));
+}
+
+/** Returns as many design tokens of `1px` as given, named `n0` onwards. */
+function many(count: number): [string, unknown][] {
+  return Array.from({ length: count }, (_, at): [string, unknown] => [`n${at}`, "1px"]);
+}
+
+/** Returns the `type` family with its one style changed, or with a second style given. */
+function styled(
+  style: Record<string, unknown>,
+  second?: Record<string, unknown>,
+): Record<string, unknown> {
+  const [group] = TYPE.groups;
+  const first = { ...group?.styles[0], ...style };
+  return {
+    type: {
+      ...TYPE,
+      groups: [{ ...group, styles: second === undefined ? [first] : [first, second] }],
+    },
+  };
 }
 
 /**
@@ -72,6 +108,21 @@ function families(count: number): Record<string, unknown> {
 test("the committed table is taken whole", () => {
   expect([read(small()).kind, read(COMMITTED).kind]).toEqual(["taken", "taken"]);
   expect(colours(COMMITTED)).toHaveLength(77);
+});
+
+/**
+ * A table at the artifact's limits is taken whole.
+ *
+ * Scenario: the small table is read with 12 families besides the artifact's own, and with a family
+ * of 60 design tokens.
+ *
+ * Expected behavior:
+ * - both are taken.
+ */
+test("a table at the artifact's limits is taken", () => {
+  const atLimits = [small(families(11)), small({ size: family(...many(60)) })];
+
+  expect(atLimits.map((source) => read(source).kind)).toEqual(["taken", "taken"]);
 });
 
 /**
@@ -93,40 +144,147 @@ test("an alias comes to its value in each theme", () => {
   expect(resolve(found, "paper", "light")).toBeUndefined();
 });
 
+/** Each design token that the artifact would drop, and each shape of a family that it does not read. */
+const DROPPED: [string, Record<string, unknown>][] = [
+  ["a name with a space", { spacing: family(["space 4", "4px"]) }],
+  ["a name with a dot", { spacing: family(["space.4", "4px"]) }],
+  ["a name used twice", { spacing: family(["motion-reduced", "4px"]) }],
+  ["a var()", { spacing: family(["space-4", "var(--space-8)"]) }],
+  ["a url()", { spacing: family(["space-4", "url(a.png)"]) }],
+  ["a value of 201 characters", { spacing: family(["space-4", "1".repeat(201)]) }],
+  ["a value of a character the artifact drops", { spacing: family(["space-4", "4px;"]) }],
+  [
+    "a value for each theme, in a plain family",
+    { spacing: family(["space-4", { light: "4px", dark: "8px" }]) },
+  ],
+  ["a design token with no usage", { spacing: { tokens: [{ name: "space-4", value: "4px" }] } }],
+  ["a map in place of a list", { spacing: { "space-4": "4px" } }],
+  ["a family named motion", { motion: family() }],
+  ["61 design tokens in a family", { size: family(...many(61)) }],
+  ["13 families besides the artifact's own", families(12)],
+];
+
+/** Each colour and each part of `type` that the artifact or the stylesheet could not take. */
+const UNWRITABLE: [string, Record<string, unknown>][] = [
+  ["a named colour", palette(["c", "red", "Raw. A colour."])],
+  [
+    "a colour by color-mix()",
+    palette(["c", "color-mix(in srgb, #000000, #ffffff)", "Raw. A colour."]),
+  ],
+  [
+    "a raw colour with a value for each theme",
+    palette(["c", { light: "#000000", dark: "#ffffff" }, "Raw. A colour."]),
+  ],
+  [
+    "a meaning written as hex",
+    palette(["c", { light: "#000000", dark: "#ffffff" }, "Meaning. A colour."]),
+  ],
+  [
+    "a colour with no dark value",
+    palette(["w", "#ffffff", "Raw. W."], ["c", { light: "{w}" }, "Meaning. A colour."]),
+  ],
+  ["an alias of no colour", palette(["c", "{paper}", "Meaning. A colour."])],
+  [
+    "a raw colour that names a raw colour",
+    palette(["w", "#ffffff", "Raw. W."], ["c", "{w}", "Raw. A colour."]),
+  ],
+  ["a meaning that names a meaning", palette(["c", "{c}", "Meaning. Itself."])],
+  [
+    "a meaning that names a component",
+    palette(
+      ["w", "#ffffff", "Raw. W."],
+      ["k", "{w}", "Component. K."],
+      ["c", "{k}", "Meaning. C."],
+    ),
+  ],
+  [
+    "a component that names a component",
+    palette(
+      ["w", "#ffffff", "Raw. W."],
+      ["k", "{w}", "Component. K."],
+      ["c", "{k}", "Component. C."],
+    ),
+  ],
+  ["a colour of no layer", palette(["c", "#000000", "A colour."])],
+  ["the themes, dark first", { color: { themes: [{ id: "dark" }, { id: "light" }], tokens: [] } }],
+  [
+    "a shadow by var()",
+    {
+      shadow: {
+        tokens: [
+          {
+            name: "raise",
+            value: { light: "var(--x)", dark: "0 1px 0 #000000" },
+            usage: "Raw. A shadow.",
+          },
+        ],
+      },
+    },
+  ],
+  [
+    "a font with no file",
+    { type: { ...TYPE, fonts: [{ family: "Face", weight: "400", style: "normal" }] } },
+  ],
+  [
+    "a face whose font stack is no text",
+    { type: { ...TYPE, families: { ...TYPE.families, mono: ["monospace"] } } },
+  ],
+  ["a style with no size", styled({ fontSize: undefined })],
+  ["a style whose line height is a text", styled({ lineHeight: "1.4" })],
+  ["a style named twice", styled({}, { ...TYPE.groups[0]?.styles[0] })],
+];
+
+/** Returns the names of the planted tables that are refused. */
+function refusedOf(planted: readonly [string, Record<string, unknown>][]): string[] {
+  return planted
+    .filter(([, changed]) => read(small(changed)).kind === "refused")
+    .map(([fault]) => fault);
+}
+
 /**
- * A table that the artifact would not take whole is refused, one fault at a time.
+ * A design token that the artifact would drop is refused, one fault at a time.
  *
- * Scenario: the small table is planted with each design token that the artifact would drop, and
- * each shape that it does not read.
+ * Scenario: the small table is planted with each name and value that the artifact would drop, and
+ * each shape of a family that it does not read.
  *
  * Expected behavior:
  * - each planted table is refused.
  */
 test("a design token that the artifact would drop is refused", () => {
-  const many = Array.from({ length: 61 }, (_, at): [string, unknown] => [`n${at}`, "1px"]);
-  const planted: [string, Record<string, unknown>][] = [
-    ["a name with a space", spacing("space 4", "4px")],
-    ["a name used twice", spacing("motion-reduced", "4px")],
-    ["a var()", spacing("space-4", "var(--space-8)")],
-    ["a url()", spacing("space-4", "url(a.png)")],
-    ["a value of 201 characters", spacing("space-4", "1".repeat(201))],
-    ["a value of a character the artifact drops", spacing("space-4", "4px;")],
-    ["a map in place of a list", { spacing: { "space-4": "4px" } }],
-    ["a family named motion", { motion: tokens() }],
-    ["61 design tokens in a family", { size: tokens(...many) }],
-    ["13 families besides the artifact's own", families(13)],
-    ["a named colour", colour("red")],
-    ["a colour by color-mix()", colour("color-mix(in srgb, #000000, #ffffff)")],
-    ["an alias of no colour", colour("{paper}", "Meaning. A colour.")],
-    ["a meaning that names a meaning", colour("{c}", "Meaning. Itself.")],
-    ["a colour of no layer", colour("#000000", "A colour.")],
-    [
-      "the themes, dark first",
-      { color: { themes: [{ id: "dark" }, { id: "light" }], tokens: [] } },
-    ],
+  const refused = refusedOf(DROPPED);
+
+  expect(refused).toEqual(DROPPED.map(([fault]) => fault));
+});
+
+/**
+ * A colour or a part of `type` that the artifact or the stylesheet could not take is refused.
+ *
+ * Scenario: the small table is planted with each colour out of its layer, each alias that goes
+ * nowhere or up, and each font, face and style that is not whole.
+ *
+ * Expected behavior:
+ * - each planted table is refused.
+ */
+test("a colour or a type style that could not be written is refused", () => {
+  const refused = refusedOf(UNWRITABLE);
+
+  expect(refused).toEqual(UNWRITABLE.map(([fault]) => fault));
+});
+
+/**
+ * A design token of one value for both themes is refused once, not once for each theme.
+ *
+ * Scenario: the small table is read with one plain value that the artifact drops, and with one raw
+ * colour that is no hex.
+ *
+ * Expected behavior:
+ * - each is refused with exactly one fault.
+ */
+test("a design token of one value is refused once", () => {
+  const once = [
+    faults(small({ spacing: family(["space-4", "var(--space-8)"]) })),
+    faults(small(palette(["c", "red", "Raw. A colour."]))),
   ];
 
-  const refused = planted.filter(([, changed]) => read(small(changed)).kind === "refused");
-
-  expect(refused.map(([fault]) => fault)).toEqual(planted.map(([fault]) => fault));
+  expect(once.map((found) => found.length)).toEqual([1, 1]);
 });

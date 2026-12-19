@@ -7,7 +7,15 @@
 // for each theme, the open fonts as `data:` addresses with their licences, the type styles, and
 // the kit's parts from `components/kit.css`, copied byte for byte. The law: the sheet written from
 // the signed-off sources is, byte for byte, the sheet that was signed off.
-import { alias, layer, type Font, type Table, type Theme, type Token, value } from "./table.ts";
+import {
+  alias,
+  type DesignToken,
+  type Font,
+  layer,
+  type Table,
+  type Theme,
+  value,
+} from "./table.ts";
 
 /** What the sheets are written from, besides the table. */
 export interface Sources {
@@ -37,13 +45,13 @@ function property(colour: string): string {
 }
 
 /** Returns a custom property for each colour, in a theme. */
-function colourLines(colours: readonly Token[], theme: Theme): string[] {
+function colourLines(colours: readonly DesignToken[], theme: Theme): string[] {
   return colours.map((colour) => `  --${colour.name}: ${property(value(colour, theme))};`);
 }
 
 /** Returns a custom property for each design token whose value is written as it stands, in a theme. */
-function valueLines(tokens: readonly Token[], theme: Theme): string[] {
-  return tokens.map((token) => `  --${token.name}: ${value(token, theme)};`);
+function valueLines(designTokens: readonly DesignToken[], theme: Theme): string[] {
+  return designTokens.map((one) => `  --${one.name}: ${value(one, theme)};`);
 }
 
 /** Returns a font face's `src`, by the font's file beside the sheet. */
@@ -52,10 +60,10 @@ function linked(font: Font): string {
 }
 
 /** Returns the lines of the font faces and of the design tokens, for each theme. */
-function tokenLines(table: Table, source: (font: Font) => string): string[] {
+function designTokenLines(table: Table, source: (font: Font) => string): string[] {
   const raw = table.colours.filter((colour) => layer(colour) === "raw");
   const themed = table.colours.filter((colour) => layer(colour) !== "raw");
-  const durations = table.plain.find(({ name }) => name === "duration")?.tokens ?? [];
+  const durations = table.plain.find(({ name }) => name === "duration")?.designTokens ?? [];
   return [
     ...table.fonts.flatMap((font) => [
       "@font-face {",
@@ -81,7 +89,7 @@ function tokenLines(table: Table, source: (font: Font) => string): string[] {
     "}",
     "",
     ":root {",
-    ...table.plain.flatMap(({ tokens }) => valueLines(tokens, "light")),
+    ...table.plain.flatMap(({ designTokens }) => valueLines(designTokens, "light")),
     ...table.faces.map(([face, stack]) => `  --font-${face}: ${stack};`),
     "}",
     "",
@@ -136,13 +144,13 @@ export function kinegraphCss(sources: Sources): string {
     const data = Buffer.from(sources.font(font.file)).toString("base64");
     return `url('data:font/ttf;base64,${data}') format('truetype')`;
   };
-  const sheet = [...tokenLines(sources.table, inline), "", ...typeLines(sources.table)];
+  const sheet = [...designTokenLines(sources.table, inline), "", ...typeLines(sources.table)];
   return `${head.join("\n")}${sheet.join("\n")}\n\n${parts(sources.kit)}`;
 }
 
 /** Returns the design tokens and type styles alone, with the fonts by their files. */
 export function tokensCss(table: Table): string {
-  const sheet = [...tokenLines(table, linked), "", ...typeLines(table)];
+  const sheet = [...designTokenLines(table, linked), "", ...typeLines(table)];
   return `/* kinegraph — generated from tokens.json */\n${sheet.join("\n")}\n`;
 }
 
