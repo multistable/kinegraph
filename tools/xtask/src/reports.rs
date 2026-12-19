@@ -195,7 +195,8 @@ fn command(line: &str) -> Option<Told> {
         }
         (None, "oxlint") => (title, ": "),
         (None, title)
-            if let Some((rule, "python" | "rust" | "typescript")) = title.rsplit_once('.') =>
+            if let Some((rule, "python" | "rust" | "typescript" | "css")) =
+                title.rsplit_once('.') =>
         {
             (format!("ast-grep/{rule}"), "")
         }
