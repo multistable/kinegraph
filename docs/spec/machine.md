@@ -109,17 +109,17 @@ A node fires under a tag once its join is satisfied there and its own guard hold
 | an approval | asks `ask`, and `set_timer` for its window |
 | an emit | asks `emit_to_caller` where the run has a caller with a port of that name whose emitting has not been stopped, and settles the firing either way |
 
-A node's configuration is resolved as its firing starts. One that cannot be resolved, or that does not pass its kind's schema, fails the firing, and nothing is asked for (types §2.5).
+A node's configuration is resolved as its firing starts. One that cannot be resolved fails the firing with `expression.failed`, and one that does not pass its kind's schema with `config.violated` ([errors](errors.md) §3.1). Nothing is then asked for (types §2.5).
 
 ### 5.3 An attempt that settles
 
-A result is validated against the schema of its port (types §2.5), and a result that does not pass is a failed attempt like any other, with the violation as its error. On a result that passes, an effect's firing succeeds and emits on `main`.
+A result is validated against the schema of its port (types §2.5), and a result that does not pass is a failed attempt like any other, with `result.violated` as its error ([errors](errors.md) §3.1). A failure is validated too, against what its kind states (errors §4). On a result that passes, an effect's firing succeeds and emits on `main`.
 
 On a failed attempt the node's `retry` decides (document §2). Another attempt is made where the failure allows one, its error's type is not among `non_retryable_error_types`, and fewer than `attempts` have been made since the firing started or was last run again. The step then asks `run` again, with the next number and with the instant before which it must not start: `now` and the wait, which is `first_seconds` before the second attempt and `factor` times longer before each one after. A longer wait that the failure itself names is taken instead.
 
 Where no other attempt is made, the firing fails, or, where the node says `exhausted: hold`, it becomes a held firing: the step asks `set_timer` for the hold's window (`hold_seconds`), and the run waits for a person. `hold_answered` asks `cancel_timer` for that window. An answer and the window's end are two occurrences with two ids: whichever is recorded first ends the hold, and the other finds a firing that is held no longer and changes nothing (§5.9). With "run it again" the step asks `run` for the next attempt, under the same job's key, and the count of attempts starts again. With "fail it", and when the window ends, the firing fails with its last error.
 
-**The work of a mounted process is tried once.** A failed attempt at it fails the firing with its error, whatever the failure says of another attempt, and the firing is never held. One that settles with nothing while the firing is open fails it too, with an error of the type `closing.missing` ([worker](worker.md) §4): the program ended, and had closed nothing. One that settles after its firing closed changes nothing (§5.9).
+**The work of a mounted process is tried once.** A failed attempt at it fails the firing with its error, whatever the failure says of another attempt, and the firing is never held. One that settles with nothing while the firing is open fails it too, with the error `closing.missing` ([errors](errors.md) §3.1): the program ended, and had closed nothing. One that settles after its firing closed changes nothing (§5.9).
 
 ### 5.4 A turn that settles
 

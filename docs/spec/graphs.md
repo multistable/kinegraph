@@ -22,7 +22,7 @@ Owns, each word with the page that defines it:
 | **trigger** | [foundations](foundations.md) |
 | **check** | [foundations](foundations.md) |
 | **canonical form** | [foundations](foundations.md) |
-| **error code** | [foundations](foundations.md) |
+| **error type** | [errors](errors.md) |
 | **kind** | [types](types.md) |
 | **manifest** | [types](types.md) |
 | **type** | [types](types.md) |

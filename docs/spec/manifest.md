@@ -19,6 +19,7 @@ A kind has one *manifest* for each of its versions. A manifest is a JSON object 
 | `messages` | the messages that a process takes, by name (§3) | a process alone |
 | `state` | the schema of what a process keeps between its turns (§3) | a process that takes turns, required |
 | `runner` | the runner whose program the work of a mounted process is: `temporal` (below) | a mounted process alone |
+| `failures` | the failures of the kind's own code, by error type ([errors](errors.md) §4) | an effect and a process |
 | `retry`, `timeout_seconds` | what a node of the kind takes where it leaves them out (document §2) | |
 | `connection` | whether a node of the kind names a connection: `required` or `optional`. Left out, it names none ([providers](providers.md) §3) | |
 | `examples` | what the kind gives for what it is given (§4) | required of a manifest that is made from a kind's code, which its library asks for |
@@ -83,6 +84,8 @@ The keyword covers its position and every position inside it. A position inside 
 | `cap` | the most emissions that one firing makes on the port, an integer of 1 or more. Left out, the port emits once | a process's port that does not close |
 
 **An effect states one port, `main`.** Its shape gives it a second, `error`, which has the type of an error (document §4). **A process states each port that it emits on, but for those that it leaves to its nodes (below), and at least one that closes.** An emission on a port that closes ends the firing (foundations §2.1), so such a port emits once. Its shape gives it one more port that closes, `failed`, on which it closes where its work fails (foundations §2.3), also with the type of an error. A manifest states no port named `error` or `failed`.
+
+**A kind states its own failures.** `failures` gives each error type that the kind's code fails with a `description` and, where such an error holds any, the schema of its `details` ([errors](errors.md) §4). A process states there the errors that it closes on `failed` with, too.
 
 **A position that the node states.** A manifest may leave a position of a port's schema to each node, with the keyword `x-stated-by` and the name of a field of `config`:
 
@@ -196,7 +199,8 @@ The check refuses a manifest in which:
 6. an effect holds `node_ports`; or `stated_by` names a field that `config` does not declare, that is not there a list of objects whose schema requires `name`, a text, and declares `cap`, an integer, or that takes an expression;
 7. an effect states a port other than `main`, or gives it `closes` or `cap`; a process states no port that closes, or gives a `cap` to one that does; or a port is named `error` or `failed`;
 8. an effect holds `messages`, `state` or `runner`; a process that names no runner holds no `state`; a process names a runner other than `temporal`; or a process that names one holds `state` or `retry`, or states no `timeout_seconds`;
-9. an example names a port that neither the kind nor the example's own `with` states, or does not pass the schema that it is held to.
+9. an example names a port that neither the kind nor the example's own `with` states, or does not pass the schema that it is held to;
+10. `failures` names an error type that is not written as one is, that does not open with the namespace of a kind that has one, or that the engine makes ([errors](errors.md) §2, §3); or gives one a `details` that is not the schema of an object.
 
 It refuses a lock file that holds two manifests of one kind and version. A document that names a kind which the lock file does not hold is refused as the document page says (document §2).
 

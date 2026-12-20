@@ -119,7 +119,7 @@ A node of this kind asks one question of a model through Anthropic's Messages AP
 | `model` | the name of the model that answered |
 | `usage` | an object of two whole numbers, `input_tokens` and `output_tokens` |
 
-Where `output_schema` is stated, the model is made to answer with one value of that schema, and the worker validates the value against it (types §2.5). A reply that holds no such value, or one that does not pass, is a failure of type `llm.schema_mismatch`, retryable; where the value does not pass, the failure's message holds the violation (types §2.5). Where none is stated, a reply that holds no text is a failure of type `llm.empty_response`, retryable.
+Where `output_schema` is stated, the model is made to answer with one value of that schema, and the worker validates the value against it (types §2.5). A reply that holds no such value, or one that does not pass, is a failure of type `llm.schema_mismatch`, retryable; the failure's `details` are the violation ([errors](errors.md) §1), which says `missing` of the whole value where the reply holds none. Where none is stated, a reply that holds no text is a failure of type `llm.empty_response`, retryable.
 
 **How the service's reply is judged:**
 
@@ -132,7 +132,7 @@ Where `output_schema` is stated, the model is made to answer with one value of t
 | any other status in the 400s | a failure of type `llm.api_error`, not retryable |
 | any other status, or no reply | a failure of type `llm.unavailable`, retryable |
 
-Each failure that is not retryable holds the status in its `details`.
+Each failure that is not retryable holds the status in its `details`, as `status_code`.
 
 An attempt that is made again asks again, and the service counts the question again. Nothing here makes a question safe to repeat.
 

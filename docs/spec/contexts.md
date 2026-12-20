@@ -55,7 +55,6 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | change | the repository, in [`AGENTS.md`](../../AGENTS.md) | what a pull request makes to the tree, which `cargo xtask verify` judges and a reader reads |
 | check | graphs | what turns a document into a checked graph, or refuses it |
 | check | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | a command that a change to a member owes: a section of `members.toml` |
-| code | graphs | said whole, **error code**: the fixed name of a kind of failure |
 | code | the program, on the [command line](cli.md) page | a refusal's kind: one of seven, which sets the exit class |
 | code | the program, on the [API](api.md) page | how a problem writes a reason's class: which of six kinds the reason is |
 | command | runs | something the machine asks a runner to do |
@@ -134,6 +133,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | run | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | one running of one command of the tool, such as `cargo xtask verify` |
 | token | runs | what the machine took in on a port |
 | token | access | not said of what a caller presents: a **credential** |
+| type | graphs | said whole, **error type**: the fixed name of a way of failing |
 | verdict | runs | what was decided about something that arrived: a message, a start, or a worker's `beat` or `settle` |
 | verdict | intake | a delivery's verdict: a start's, `started` or `duplicate`, or `rejected` |
 | verdict | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | what `ci-ok` says of a whole run of CI |

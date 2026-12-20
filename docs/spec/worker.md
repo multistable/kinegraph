@@ -44,15 +44,15 @@ A worker makes three calls. Each names the space, and carries the protocol's ver
 |---|---|---|
 | `take` | the kinds and versions that it carries, how many jobs it will take, and how long it will wait for one; and its name and its build, which the engine shows beside what the worker took and reads for nothing else | the jobs, which may be none |
 | `beat` | an attempt, by its `key` and `attempt` | `go_on`; `stop`, where the attempt has ended; or `unknown` |
-| `settle` | an attempt, and either a `result` or a `failure` | `accepted`; `ended`; `unknown`; or, of a result alone, `violated`, with the violation |
+| `settle` | an attempt, and either a `result` or a `failure` | `accepted`; `ended`; `unknown`; or `violated`, with the violation |
 
 `unknown` answers a `beat` or a `settle` that names an attempt that the engine never handed out. It changes nothing, and a worker that is told it ends the work and settles nothing.
 
 **A result** of an effect is its `payload`, which is what the node emits on `main`. A result of a turn holds `state`, the state to keep; `emissions`, a list of objects with a `port` and a `payload`, in the order in which the turn made them; and `timers`, with `set`, a list of objects with a `name` and either `until`, an instant, or `duration_seconds`, counted from `now` of the step that takes the result (machine §1), and `cancel`, a list of names.
 
-**A failure** holds an error's `type`, `message` and `details` (document §4); `retryable`, which is false where another attempt could not help; and `retry_after_seconds`, where what failed said how long to wait.
+**A failure** is an error with `retryable`, which is false where another attempt could not help, and `retry_after_seconds`, where what failed said how long to wait ([errors](errors.md) §1). Its error type is one that the kind's manifest states (errors §4).
 
-Each reply to a `settle` says what became of it. `accepted` means that the attempt is settled as the worker said. `ended` means that the attempt had ended before the settlement arrived (§4), and the settlement changes nothing. `violated` means that the result did not pass a schema: an effect's payload against its port's, a turn's state against the manifest's `state`, an emission against its port's, or an upkeep's result against the form of its two lists ([providers](providers.md) §5). The attempt is then a failed one, with the violation as its error (machine §5.3), and the reply tells the worker why.
+Each reply to a `settle` says what became of it. `accepted` means that the attempt is settled as the worker said. `ended` means that the attempt had ended before the settlement arrived (§4), and the settlement changes nothing. `violated` means that what was settled did not pass. A result is held to a schema: an effect's payload to its port's, a turn's state to the manifest's `state`, an emission to its port's, and an upkeep's result to the form of its two lists ([providers](providers.md) §5). A failure is held to what the kind states for its error type (errors §4). The attempt is then a failed one, with the error `result.violated` or `failure.violated` (errors §3.1, machine §5.3), and the reply tells the worker why.
 
 ## 4. What each side may rely on
 
@@ -70,18 +70,7 @@ Each reply to a `settle` says what became of it. `accepted` means that the attem
 
 **A cancelled attempt is told at its next beat.** The machine's `cancel` ends the attempt, and reaches the worker as `stop`. A worker that is told `stop` ends the work as soon as it can and settles nothing. What it had already done stays done: the key is what keeps a later attempt from doing it twice.
 
-**Eight errors are not the kind's own.** The engine makes six of them and the worker's library two. Each has a type, which a node may name among its `non_retryable_error_types` (document §2), and each says whether another attempt may be made (machine §5.3):
-
-| `type` | Made where | Another attempt |
-|---|---|---|
-| `attempt.lost` | the engine had no beat for 90 seconds | allowed |
-| `attempt.timed_out` | the attempt had not ended by its deadline | allowed |
-| `attempt.no_worker` | no worker took the attempt in time | allowed |
-| `attempt.no_runner` | the kind is mounted under a runner that is not the server's (manifest §1) | not allowed |
-| `closing.missing` | the work of a mounted process ended while its firing was open (machine §5.3) | not allowed |
-| `result.violated` | a result did not pass a schema (§3) | allowed |
-| `config.violated` | the library found that the configuration, with its secrets in, does not pass the kind's schema | not allowed |
-| `secret.not_found` | the library found no secret of a name that the configuration reads | not allowed |
+**Not every error of an attempt is the kind's own.** The engine makes some, by the three rules above among others, and the worker's library makes some: where the kind's code ends in an error that it did not give as a failure, where the configuration with its secrets in does not pass the kind's schema, and where it finds no secret of a name that the configuration reads. [Errors](errors.md) §3.1 names each, with its details and whether another attempt may be made (machine §5.3). A node may name any of them among its `non_retryable_error_types` (document §2).
 
 ## 5. Over HTTP, and over a runner's own queues
 
