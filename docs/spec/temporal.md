@@ -94,7 +94,7 @@ What the worker page says of an attempt (§4) is kept by Temporal's own limits:
 
 **What a worker gives back.** The activity's result is the `result` of a `settle` (worker §3). A failure is an application failure of Temporal's: its type is the error's `type`, its message the `message`, and its one detail the `details`; it is marked as not to be tried again where `retryable` is false, and its delay before a next try is `retry_after_seconds`.
 
-The runner validates a result or a failure when it arrives, and one that does not pass fails the attempt as `result.violated` or `failure.violated` (worker §3). No reply goes back to a worker here, so `ended` and `unknown` have no place, and the worker's library validates each first, against the manifest that it carries, and writes a violation in the worker's own log.
+The runner validates a result or a failure when it arrives, and one that does not pass fails the attempt as `result.violated` or `failure.violated` (worker §3). No reply goes back to a worker here, so `ended` and `unknown` have no place, and the worker's library validates each first as the runner will, against the manifest that it carries, and writes a violation in the worker's own log.
 
 ## 6. A mounted process is a program
 

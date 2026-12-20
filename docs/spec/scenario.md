@@ -75,7 +75,7 @@ An approval's answer is an arrival (§3). The machine does every other node's wo
 
 Attempt 1 takes the list's first answer, attempt 2 its second, and an attempt past the list's end takes its last. An attempt's number never repeats for a job (machine §4), so a held firing that is run again goes on down the list. Each attempt is answered at the instant from which it may start, so a wait before another attempt passes on the held clock, and the work itself takes no time.
 
-A stand-in may give, by its `type`, one of the errors that the engine and the worker's library make ([errors](errors.md) §3.1). A scenario is refused where a stand-in's `error` names an error type that an attempt of its node cannot fail with, or holds details that do not pass (errors §5). A rehearsal has no worker to lose and no deadline to pass, so it shows such a failure only where the scenario says it.
+A stand-in may give, by its `type`, one of the errors that the engine, the worker's library and a provider make ([errors](errors.md) §3.1). A scenario is refused where a stand-in's `error` names an error type that an attempt of its node cannot fail with, or holds details that do not pass (errors §5). A rehearsal has no worker to lose and no deadline to pass, so it shows such a failure only where the scenario says it.
 
 **A process's stand-in and a call's** is the field `emits`, a list. Each of its entries is an object:
 

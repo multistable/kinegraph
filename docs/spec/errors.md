@@ -12,7 +12,7 @@ Every way in which the work of a run fails has a name, its *error type*. The eng
 |---|---|
 | `type` | its error type (§2) |
 | `message` | text for a person. Nothing decides by it |
-| `details` | an object with the keys that the error type states (§3, §4). An error whose error type states none has no `details` |
+| `details` | an object with the keys that the error type states (§3, §4). An error whose error type states none has no `details`. An upkeep's error, whose error type nothing states, is the one that differs (§3.4) |
 
 **A failure** is the value that an attempt settles with where its work did not succeed ([worker](worker.md) §3). It is an error with two more keys:
 
@@ -45,7 +45,7 @@ The four tables below name every error that the engine or a runner makes, and ev
 
 ### 3.1 Of a firing
 
-Each of these is the error of a firing that failed, or of one that closed on `failed`. Where it settled an attempt, the last column says whether the node's rule for retries may ask for another ([machine](machine.md) §5.3): whatever makes the error gives its failure that `retryable`. Where the column is empty, the error settles no attempt.
+Each of these is the error of a firing that failed, or of one that closed on `failed`, and an attempt at an upkeep's job fails with some of them too (§3.4). Where it settled an attempt, the last column says whether the node's rule for retries may ask for another ([machine](machine.md) §5.3): whatever makes the error gives its failure that `retryable`. Where the column is empty, the error settles no attempt.
 
 | `type` | Made where | `details` | Another attempt |
 |---|---|---|---|
@@ -56,12 +56,12 @@ Each of these is the error of a firing that failed, or of one that closed on `fa
 | `attempt.crashed` | the kind's code ended in an error that it did not give as a failure, and its library caught it | | allowed |
 | `closing.missing` | the work of a mounted process ended while its firing was open (machine §5.3) | | not allowed |
 | `result.violated` | a result did not pass a schema (worker §3) | the violation, with `at` counted from the result | allowed |
-| `failure.violated` | a failure did not pass (§4): it named an error type that the kind does not state and that no library or provider makes, or held details that do not pass what is stated for its error type | the violation, with `at` counted from the failure | as the failure said |
+| `failure.violated` | a failure did not pass (§4, §3.4): it was not in the form of a failure (§1), or it named an error type that the kind does not state and that no library or provider makes, or it held details that do not pass what is stated for its error type | the violation, with `at` counted from the failure | as the failure said |
 | `secret.not_found` | the library found no secret of a name that the configuration reads | `name`, the secret's | not allowed |
 | `connection.not_found` | the provider knows no connection of the name that the node gives ([providers](providers.md) §3) | `name`, the connection's | not allowed |
 | `config.violated` | the node's configuration does not pass its kind's schema: as the engine found with its reads resolved, when the firing started, or as the library found with its secrets in | the violation | not allowed |
 | `expression.failed` | an expression of the node failed as it ran (types §2.4), or a guard gave no boolean | `position`, a JSON Pointer into the document to the expression | |
-| `emission.violated` | a value that the engine worked out for a port, or an emission that arrives as an occurrence of its own and closes a firing, does not pass the port's schema or a value's bound (types §2.5) | the violation | |
+| `emission.violated` | a value that the engine worked out for a port, or an emission that arrives as an occurrence of its own and closes a firing, does not pass what types §2.5 holds it to: the port's schema, a value's bound, and on `failed` the errors that the kind states (§4) | the violation | |
 | `collect.tolerance_exceeded` | more items failed than the collect tolerates ([kinds](kinds.md) §3) | `failure_count` and `count`, as the collect emits them | |
 | `call.not_live`, `call.not_callable`, `call.arguments_violated`, `call.too_deep`, `call.not_completed` | a call closed on `failed` (kinds §5, which says where each is made) | as kinds §5 says | |
 | `run.ended` | the firing was still running when its run ended, by the machine or from outside it (foundations §2.3, [record](record.md) §3) | `status`, the run's | |
@@ -92,7 +92,7 @@ A run that ends as `failed` has one of these as its error ([record](record.md) �
 |---|---|
 | `subscription.no_result` | an upkeep's result held nothing for a subscription that its job asked for (providers §5) |
 
-An upkeep's job is of no kind (providers §5), so no manifest states what its work fails with. The failure that an attempt at it settles with, and the `error` that its result gives for a subscription, are held to the form of an error (§1, §2) and to no statement. An attempt at the job is tried as a firing's work is, and fails with an error of §3.1 where the same happened to it.
+An upkeep's job is of no kind (providers §5), so no manifest states what its work fails with. The failure that an attempt at it settles with, and the `error` that its result gives for a subscription, are held to the form alone: an error type written as §2 says, a `message`, and for the failure the two keys of §1. Nothing states such an error type, so nothing states its `details`: where the error holds any, they are an object of any keys. An attempt at the job is tried as a firing's work is, and fails with an error of §3.1 where the same happened to it.
 
 ## 4. What a kind states
 
@@ -103,7 +103,7 @@ An upkeep's job is of no kind (providers §5), so no manifest states what its wo
 | `description` | what went wrong where the kind fails so, for whoever reads the error | required |
 | `details` | the schema of the error's `details`, which is an object's. Left out, the error has no `details` | |
 
-**The engine validates the failure of a firing's attempt when it is settled,** as it validates a result (types §2.5). A failure passes where its error type is one that the kind's manifest states, with the details that the manifest states for it. It passes also where its error type is one of the four of §3.1 that a worker's library, the library of a mounted process or a provider makes, `attempt.crashed`, `secret.not_found`, `connection.not_found` and `config.violated`, with the details that its row states. A failure that passes settles the attempt as the worker said. Any other is answered `violated` (worker §3), and the attempt fails with `failure.violated`, keeping what the failure said of another attempt.
+**The engine validates the failure that arrives for a firing's attempt, from a worker or from a mounted program,** as it validates a result (types §2.5). A failure passes where its error type is one that the kind's manifest states, with the details that the manifest states for it. It passes also where its error type is one of the four of §3.1 that a worker's library, the library of a mounted process or a provider makes, `attempt.crashed`, `secret.not_found`, `connection.not_found` and `config.violated`, with the details that its row states. A failure that passes settles the attempt as the worker said. Any other is answered `violated` (worker §3), and the attempt fails with `failure.violated`, keeping what the failure said of another attempt.
 
 **The error that a process closes on `failed` with is one of its kind's too.** Where the kind's code gives the payload of `failed`, the payload is held to the errors that the kind states, and not to all that the port may emit (§5). In a turn's result it is validated with the result, and one that does not pass fails the attempt with `result.violated`. As an emission of a mounted program it arrives as an occurrence of its own, and one that does not pass becomes a closing on `failed` with `emission.violated` (types §2.5).
 
@@ -111,7 +111,7 @@ An upkeep's job is of no kind (providers §5), so no manifest states what its wo
 
 **The error of a node is a tagged union, told apart by its `type`** (types §2.1). Its members are the errors of §3.1 and those that the node's kind states, each an exact object. A read below `steps.<id>.error`, or below what an `error` or a `failed` port emitted, is checked as any read into a tagged union is (types §2.2, rule 4): a key that no member declares is a mistake, and a key that only some declare may be missing.
 
-**`non_retryable_error_types` names error types that an attempt of the node can fail with** (document §2): one that the node's kind states, or one of §3.1 whose last column is not empty and that can be made for the node. Two of those are made for a mounted process alone, which takes no `retry`: `attempt.no_runner` and `closing.missing`. And `connection.not_found` is made only where the kind takes a connection (providers §3). The check refuses any other entry, in a node's `retry` and in the `retry` of a manifest alike (manifest §7).
+**`non_retryable_error_types` names error types that an attempt of the node can fail with** (document §2): one that the node's kind states, or one of §3.1 whose last column is not empty. Of those, `attempt.no_runner` and `closing.missing` are never among them, since they are made for a mounted process alone, which takes no `retry`; and `connection.not_found` is among them only where the kind takes a connection (providers §3). The check refuses any other entry, in a node's `retry` and in the `retry` of a manifest alike (manifest §7).
 
 **A stand-in's `error` is held to the same** ([scenario](scenario.md) §2): a scenario is refused where the `error` of a stand-in names an error type that an attempt of its node cannot fail with, or holds details that do not pass.
 
@@ -122,7 +122,7 @@ Neither law has its holder yet, and the change that builds a holder names it in 
 | | Law | Its holder, to come |
 |---|---|---|
 | X1 | **Every error of a run has a stated error type.** An error of a run, of a firing or of an item that the engine, a library, a provider or a runner makes has one of §3, made where its row says. One that a kind's code makes has one that the kind's manifest states | the types: §3 is one closed set of cases, written out for every client; a test for each row; and, for a kind's own, the validation of §4, under a suite over generated manifests |
-| X2 | **Details are what the error type states.** An error holds the `details` that its error type states and no others, and none where it states none | a suite of properties over each error type of §3 and over generated manifests |
+| X2 | **Details are what the error type states.** An error of a run holds the `details` that its error type states and no others, and none where it states none | a suite of properties over each error type of §3 and over generated manifests |
 
 ## 7. Words
 
@@ -134,7 +134,7 @@ Neither law has its holder yet, and the change that builds a holder names it in 
 
 *Error type* is [graphs](graphs.md)' word, said whole, since a type alone is what a value may be (types §2.1). A *failure* is [runs](runs.md)' word for the value that an attempt settles with where its work did not succeed, and a *violation* is the [types](types.md) page's for what describes a value that does not pass. This page states the form of both (§1).
 
-| Never said | Said instead |
+| Not said | Said |
 |---|---|
 | error code | error type |
 
@@ -146,7 +146,7 @@ Neither law has its holder yet, and the change that builds a holder names it in 
 
 **Why a violation is the details, and never the message.** A message is for a person, and nothing may decide by it. What reads a violation, a test, a screen or a guard, reads its keys.
 
-**Why a failure of an unstated type keeps what it said of another attempt.** The work did fail, and its code knew whether trying again could help. What the engine cannot keep is the error type, since everything that reads one reads a stated one.
+**Why a failure of an unstated type keeps what it said of another attempt.** The work did fail, and its code knew whether trying again could help. What the engine cannot keep is the error type, since everything that reads a firing's error type reads a stated one.
 
 **Why a run's error names nodes and holds no firing's error.** Several firings may have failed with nothing answering, and which failed first is the order of independent occurrences, which a run does not depend on (law 7). The nodes, in the document's order, are the same in every such order, and the record holds each firing's own error (record §2.2).
 

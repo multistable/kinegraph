@@ -238,7 +238,7 @@ Never said, with what is said instead:
 
 **Why the configuration is exact.** A field that a kind does not take is a mistake in the document, most often a misspelt name. An exact object lets the check say so, where a loose one would carry the field to the code and lose it there.
 
-**Why an effect states `main` alone.** Every effect fails in one way, with an error of one type. A port that each manifest wrote out again could differ from one kind to the next, and every reader of an error would have to ask which kind it came from.
+**Why an effect states `main` alone.** Every effect fails in one way: on its other port, `error`, whose errors are told apart by their error type (errors §5). A port that each manifest wrote out again could differ from one kind to the next, and every reader of an error would have to ask which kind it came from.
 
 **Why a port says whether it closes.** Whether an emission ends a firing is a fact about the port, and the same for every node of the kind. Stated once in the manifest, it is there for an author to read before any run, and the kind's code has no second way to say it.
 
