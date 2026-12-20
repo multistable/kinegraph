@@ -71,7 +71,7 @@ A workflow is stated by one file, its *document*. The file is JSON in UTF-8, and
 
 Everything that a kind defines stands under `with`, and the kind's manifest says what `with` takes (types §2.7). So a field of a kind is never taken for one of the fields above, and a new field here breaks no kind.
 
-**A kind is named `name@version`.** The name may open with a *namespace*, which is a lower-case letter and then lower-case letters, digits and `_`, with a dot after it. A name with no namespace is one of kinegraph's own, and has no dot. After the namespace the name is 1 to 128 of letters, digits, `_`, `.` and `-`. The version is 1 to 64 of the same characters. Both are compared exactly as written. The check takes a document together with the manifests of the kinds that it names, and refuses a `kind` that it has no manifest for.
+**A kind is named `name@version`.** The name may open with a *namespace*, which is a lower-case letter and then lower-case letters, digits and `_`, with a dot after it. A name with no namespace is one of kinegraph's own, and has no dot. After the namespace the name is 1 to 128 of letters, digits, `_`, `.` and `-`. The version is 1 to 64 of the same characters. Both are compared exactly as written. A document *names* the kind of each of its nodes, and each kind that a node's configuration lists in the field that the node's kind's manifest marks with `node_kinds` (manifest §3). The check takes a document together with the manifests of the kinds that it names, and refuses one that names a kind which it has no manifest for.
 
 **`retry`** holds any of six fields. Each that is left out takes what the kind's manifest says, and where the manifest says nothing, the value here:
 
@@ -80,7 +80,7 @@ Everything that a kind defines stands under `with`, and the kind's manifest says
 | `attempts` | how many attempts the work gets, an integer of 1 or more. `1` means that it is never tried again | 3 |
 | `first_seconds` | the wait before the second attempt, a number of seconds of 0 or more | 1 |
 | `factor` | what each later wait is multiplied by, a number of 1 or more | 2 |
-| `non_retryable_error_types` | the types of error after which no further attempt is made, as a list of texts | none |
+| `non_retryable_error_types` | the error types after which no further attempt is made, as a list of texts. Each is one that an attempt of the node can fail with ([errors](errors.md) §5) | none |
 | `exhausted` | what follows the last failed attempt: `fail`, or `hold`, which makes the firing a held firing | `fail` |
 | `hold_seconds` | how long a held firing waits for a person, an integer of seconds from 60 to 2,592,000 | 259,200 |
 
@@ -161,7 +161,7 @@ Each row says when its first operator is true. A second operator that opens with
 | `input` | the run's input |
 | `steps.<id>.output` | what the node with that id emitted, on a port that reaches the reader. Types §2.2 says on which, where several do |
 | `steps.<id>.successful`, `.skipped`, `.upstream_failed` | how that node's firing settled, each as a boolean |
-| `steps.<id>.error` | the error of a firing that failed: an exact object (types §2.1) of its `type`, its `message`, and `details`, which is `unknown`. It is null of any other firing |
+| `steps.<id>.error` | the error of a firing that failed ([errors](errors.md) §1): a tagged union, told apart by its `type`, of the errors that the node can fail with (errors §5). It is null of any other firing |
 | `now` | the time of the step in which the read is made, as an instant |
 | `run` | the run: its `id`, the `revision` that it runs, the instant at which it `started_at`, and its `depth`, which counts the calls above it |
 | `space` | the name of the run's space |
@@ -210,7 +210,8 @@ Before any type is looked at, the check refuses a document in which:
 9. `retry` or `timeout_seconds` stands on a node whose kind's work is not done in attempts, `retry` stands on a node of a mounted process, `join`, `when` or `on_error` stands on a receive, which has no firing (foundations §2.5), or `join` or `when` stands on a collect, whose firing neither decides (foundations §2.2);
 10. an expression stands where none may, a slot holds what is not a path, a literal text is a path that opens with `$.` where an expression may stand, or the text of an expression, of a guard in CEL or of a pattern does not parse, or one of them, or a predicate, passes its bound (bounds §2);
 11. a secret is read anywhere but as the whole of an expression in the configuration of an effect or a process (§4);
-12. an expression makes a function, or names one that it may not, or a guard in CEL calls a function that is not of CEL's standard definitions (§4).
+12. an expression makes a function, or names one that it may not, or a guard in CEL calls a function that is not of CEL's standard definitions (§4);
+13. `non_retryable_error_types` names an error type that no attempt of the node can fail with ([errors](errors.md) §5).
 
 The foundations add what the check refuses of regions and of joins (§2.1, §2.2), and the types page what it refuses of reads and of fit. The check reports every finding, each with its file, line and column (types §3).
 
@@ -227,10 +228,11 @@ These add to the words of the foundations and of the types page.
 | **namespace** | the part of a kind's name before its first dot, which says whose kind it is |
 | **event**, of a trigger | what is delivered to the trigger, and starts a run |
 | **input** | what a run is given at its start |
-| **output** | what a run that completed returns, as the document's `output` states it. In a path, `steps.<id>.output` is what that node emitted |
+| **output** | what a run that completed returns, as the document's `output` states it. In a path, `output` is the key of `steps.<id>.output`, which reads what that node emitted |
 | **source** | where a path starts: the input, a node, the time, the run, its space, a secret, an event |
 | **slot** | a path between `{{` and `}}` in a template. The value at the path is printed there |
 | **subject** | the path that a predicate tests |
+| **names**, of a document and a kind | a document names the kind of each of its nodes, and each kind that a node's configuration lists in the field that the node's kind's manifest marks with `node_kinds` (§2) |
 
 Never said, with what is said instead:
 

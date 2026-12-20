@@ -50,7 +50,7 @@ fn shown() -> std::io::Result<Vec<(String, File, Value)>> {
 /// Scenario: each block of JSON on the pages of `docs/spec` that is a document, a manifest or a lock file is validated against the schema that the crate generates for the file.
 ///
 /// Expected behavior:
-/// - the pages show at least one document, the document page's, and three manifests: the manifest page's two and the providers page's;
+/// - the pages show at least one document, the document page's, and four manifests: the manifest page's three and the providers page's;
 /// - each passes its schema.
 #[test]
 fn every_file_that_the_pages_show_passes_its_schema() {
@@ -62,8 +62,8 @@ fn every_file_that_the_pages_show_passes_its_schema() {
         "no document was found on the pages"
     );
     assert!(
-        count(File::Manifest) >= 3,
-        "fewer than three manifests were found on the pages"
+        count(File::Manifest) >= 4,
+        "fewer than four manifests were found on the pages"
     );
     for (page, file, value) in &shown {
         let complaints = file.complaints(value).unwrap();

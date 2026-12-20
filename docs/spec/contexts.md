@@ -48,6 +48,8 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | answer | the program, on the [API](api.md) and [command line](cli.md) pages | not said of what a server gives back: its **reply** |
 | arrival | runs | whatever reaches a run with an id of its sender's making: a message or an emission |
 | arrival | rehearsals | what a scenario has reach the run at a stated time: a message, a person's answer or a request to stop |
+| asked | runs | **asked**, of a job or an approval: one that a turn of a process asked for |
+| asked | runs | the record's field `asked`: what an approval asks a person, its title and its context, of an approval node's approval and of an asked approval alike. Both senses stay inside runs, since the record and `find` name the field so. A page of runs says which it means where both stand |
 | call | graphs | a node that runs another workflow, and emits what that run emits and how it ended |
 | call | runs | not said of a worker: a worker takes a **job**, and is never said to be called |
 | call | the program, on the [API](api.md) page | a named request to one context. A worker makes three |
@@ -55,7 +57,6 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | change | the repository, in [`AGENTS.md`](../../AGENTS.md) | what a pull request makes to the tree, which `cargo xtask verify` judges and a reader reads |
 | check | graphs | what turns a document into a checked graph, or refuses it |
 | check | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | a command that a change to a member owes: a section of `members.toml` |
-| code | graphs | said whole, **error code**: the fixed name of a kind of failure |
 | code | the program, on the [command line](cli.md) page | a refusal's kind: one of seven, which sets the exit class |
 | code | the program, on the [API](api.md) page | how a problem writes a reason's class: which of six kinds the reason is |
 | command | runs | something the machine asks a runner to do |
@@ -67,8 +68,11 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | delivery | intake | one arrival from outside that a registration is found for and whose sender is proven. It holds an event, unless what was sent cannot be read as one |
 | delivery | runs | not said of what a node receives: a **message** |
 | delivery | rehearsals | not said of what a scenario sends: an **arrival** |
+| duplicate | runs | an arrival whose id was taken before |
+| duplicate | runs | the verdict of a start whose key names a run |
+| duplicate | intake | a delivery whose key names a run that an earlier start made |
 | event | graphs | **event, of a trigger**: what is delivered to a trigger, and starts a run. graphs says what type it has, and intake delivers it |
-| event | runs | **event, of a process**: what one turn takes: the process's start, a message of its own, or one of its timers |
+| event | runs | **event, of a process**: what one turn takes: the process's start, a message of its own, one of its timers, or the end of a job or of an approval that it asked for |
 | event | runs | not said of what the machine takes: an **occurrence** |
 | event | the program, on the [API](api.md) page | not said of what a reader that keeps up with a run is told, as in "event stream": an **update**, which a reader asks for |
 | failure | runs | the value that an attempt settles with where its work did not succeed: an error, and whether another attempt could help. The attempt is a **failed attempt** |
@@ -80,7 +84,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | finding | the repository, in [`AGENTS.md`](../../AGENTS.md) | the report of one fault in the tree, which `verify` makes, and so does a reader |
 | host | runs | a program that someone runs |
 | host | runs | not said of what carries out the machine's commands: a **runner** |
-| job | runs | a firing's work, one turn of a process, or a provider's upkeep, as a worker is asked to do it; or the work of a mounted process |
+| job | runs | a firing's work, one turn of a process, work of a kind that a process asked for, or a provider's upkeep, as a worker is asked to do it; or the work of a mounted process |
 | job | GitHub Actions, as [`tools/AGENTS.md`](../../tools/AGENTS.md) names it | a job of a workflow of `.github/workflows/`. CI runs one for each member |
 | key | runs | the name that a command or a start carries, so that carrying it out twice counts once |
 | key | intake | **key, of a subscription**: the name of one subscription, made from its space, kind, connection and configuration, so that upkeep that asks for it twice keeps one |
@@ -88,6 +92,8 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | key | access | an identity provider's key, which signs a credential |
 | layer | the workspace, in [`crates/AGENTS.md`](../../crates/AGENTS.md) | one of a context's six folders, from `api` down to `domain` |
 | layer | the program, on the [settings](settings.md) page | one of the five places that a setting's value comes from |
+| live | releases | of a revision: the one that a new run of its workflow starts from |
+| live | runs | of a run: one that has not ended |
 | lock file | graphs | the file in which a project keeps the manifests of its kinds, which a deployment reads |
 | lock file | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | the file that locks a member's dependencies: it is committed, and the checks run with `--locked` |
 | map | graphs | a node that emits one token for each item of a list |
@@ -106,13 +112,13 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | process | the code's layers, in the [architecture](../../.agents/skills/architecture/SKILL.md) skill | the layer `processes`: long coordination that keeps state across events. Both senses stay inside a context, since a layer of each context's code is named `processes` |
 | program | runs | a program that someone runs: a host or a worker |
 | program | runs, on the [Temporal runner](temporal.md) page | **a program of Temporal's**, always said so: what Temporal calls a workflow |
-| provider | graphs | an outside system whose catalogue defines kinds |
+| provider | graphs | code whose kinds an outside system's catalogue defines, which serves that system and runs outside the server |
 | provider | access | not said alone: an **identity provider**, said in full, is an outside system that says who a principal is |
 | provider | the program, on the [pack](pack.md) page | not said of a model's vendor: **the model's service** |
 | record | runs | what a reader is shown of a run |
 | record | a read of a change, in [`REVIEW.md`](../../REVIEW.md) | the one line that a read leaves as a comment on the pull request, the newest of which `land` reads |
 | refusal | releases | a deployment that is not made, with why |
-| refusal | runs | the plain sense: the machine refuses an emission by the first refusal of law 5 that applies, and a message by its verdict. A refusal is recorded, never raised |
+| refusal | runs | the plain sense: the machine refuses an emission by the first refusal of law 5 that applies, and a message by its verdict, which is never raised, and which the record keeps unless the run has ended (foundations §2.5) |
 | refusal | graphs | the plain sense: the check refuses a document, with findings |
 | refusal | intake | not said of a delivery that intake takes no further: a **rejected delivery** |
 | refusal | the program, on the [API](api.md) page | a request that is not done, whose body is a **problem** |
@@ -129,6 +135,8 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | run | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | one running of one command of the tool, such as `cargo xtask verify` |
 | token | runs | what the machine took in on a port |
 | token | access | not said of what a caller presents: a **credential** |
+| type | graphs | what a value may be |
+| type | graphs | said whole, **error type**: the fixed name of a way of failing. Both senses stay inside graphs, since a type alone is never an error's |
 | verdict | runs | what was decided about something that arrived: a message, a start, or a worker's `beat` or `settle` |
 | verdict | intake | a delivery's verdict: a start's, `started` or `duplicate`, or `rejected` |
 | verdict | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | what `ci-ok` says of a whole run of CI |
@@ -147,7 +155,9 @@ Temporal's own words are listed in §12 of the [Temporal runner](temporal.md) pa
 
 Each context keeps its own sense of a word it shares. That one concept has one word is held by a reader, and by perch once a context has its language rule.
 
-"Law" is the specification's own word, and no context's: each context page lists the laws that it keeps.
+"Law" is the specification's own word, and no context's: each context page lists the laws that it keeps. The program's own words, and its own senses of call and refusal (the rows above), are stated in the Words sections of its pages: the [API](api.md), [command line](cli.md), [settings](settings.md), [versions](versions.md), [bounds](bounds.md), [security](security.md) and [pack](pack.md) pages.
+
+Each page that keeps a table headed `| Not said | Said |` is a context's own page, one of the program's pages named above, or a page that a context's page names under "Never says". That is held by the check `words`.
 
 ## 4. What is no context
 

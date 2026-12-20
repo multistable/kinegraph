@@ -16,7 +16,7 @@ A row is a folder of `crates/`, and imports only the rows below it. From the top
 | Row | Holds |
 |---|---|
 | `hosts` | the programs; each composes the rest, and decides nothing |
-| `cli` | the program's commands, and the typed client of its HTTP API |
+| `cli` | the program's leaves, and the typed client of its HTTP API |
 | `packs` | sets of kinds, built only on `sdk` and `formats`, as anyone's pack is |
 | `contexts` | the six bounded contexts |
 | `mechanisms` | closed formal machinery, such as a language and its evaluator, that knows no word of kinegraph |
@@ -29,7 +29,7 @@ Ask, in this order:
 1. **Does it decide something that a word of a context names?** It goes in `contexts`, in that context. Most code does.
 2. **Does it know no word of kinegraph, and would be the same in another program?** A language, an evaluator, a parser of a standard: `mechanisms`. Plumbing with no policy: `utils`.
 3. **Is it what another program reads of ours?** `formats`, in the crate of the context that owns the words.
-4. **Does it only wire the others together?** `hosts`, or `cli` for a command.
+4. **Does it only wire the others together?** `hosts`, or `cli` for a leaf.
 
 Two rows import less than the order allows: a pack imports `sdk` and `formats` alone, and a mechanism imports `utils` alone. Held by the check `map`.
 

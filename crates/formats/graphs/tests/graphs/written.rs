@@ -171,7 +171,7 @@ fn a_manifest_of_each_shape_leaves_out_what_is_not_given() {
 /// - each value and configuration value is the JSON that it gives: an expression holds `$expr` alone, a guard's in CEL `$expr` and `lang`, and an object or a list holds what is written there.
 #[test]
 fn a_document_with_every_field_given_writes_each_by_its_name() {
-    let retry = |exhausted: &str| json!({"attempts": 3, "first_seconds": 2.0, "factor": 2.0, "non_retryable_error_types": ["Timeout"], "exhausted": exhausted, "hold_seconds": 3600});
+    let retry = |exhausted: &str| json!({"attempts": 3, "first_seconds": 2.0, "factor": 2.0, "non_retryable_error_types": ["attempt.timed_out"], "exhausted": exhausted, "hold_seconds": 3600});
     let full = |id: &str, lang: &str, on_error: &str, exhausted: &str| {
         json!({
             "id": id, "kind": "shop.refund@1", "label": "A step", "description": "What the step does.",
@@ -217,17 +217,18 @@ fn a_document_with_every_field_given_writes_each_by_its_name() {
 /// - each JSON holds its shape and every field by its page's name, and each closed set's value as the page writes it.
 #[test]
 fn a_manifest_with_every_field_given_writes_each_by_its_name() {
-    let retry = json!({"attempts": 3, "first_seconds": 2.0, "factor": 2.0, "non_retryable_error_types": ["Timeout"]});
+    let retry = json!({"attempts": 3, "first_seconds": 2.0, "factor": 2.0, "non_retryable_error_types": ["attempt.timed_out"]});
     let examples = json!([{"with": {"order_id": "o1"}, "port": "main", "output": {}}]);
+    let failures = json!({"shop.busy": {"description": "The desk is closed.", "details": {}}});
     let ports = json!({"noted": {"schema": {}, "closes": false, "cap": 5}, "picked": {"schema": {}, "closes": true}});
     let process = |kept: bool| {
         let mut process = json!({
             "shape": "process", "manifest": 1, "kind": "shop.pick", "version": "1", "description": "Pick an order.",
-            "config": {}, "ports": ports, "messages": {"pick": {}}, "timeout_seconds": 3600,
+            "config": {}, "ports": ports, "messages": {"pick": {}}, "failures": failures, "timeout_seconds": 3600,
             "connection": if kept { "required" } else { "optional" }, "examples": examples
         });
         let more = if kept {
-            json!({"state": {}, "retry": retry})
+            json!({"state": {}, "retry": retry, "node_kinds": {"stated_by": "remedies"}})
         } else {
             json!({"runner": "temporal", "node_ports": {"stated_by": "ports", "schema": {}}})
         };
@@ -243,7 +244,7 @@ fn a_manifest_with_every_field_given_writes_each_by_its_name() {
         effect,
         json!({
             "shape": "effect", "manifest": 1, "kind": "shop.refund", "version": "1", "description": "Refund an order.",
-            "config": {}, "ports": {"main": {"schema": {}}}, "retry": retry, "timeout_seconds": 60,
+            "config": {}, "ports": {"main": {"schema": {}}}, "failures": failures, "retry": retry, "timeout_seconds": 60,
             "connection": "required", "examples": examples
         })
     );

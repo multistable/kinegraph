@@ -23,11 +23,11 @@ A *signed credential* is a JSON Web Signature (RFC 7515), in its compact form, t
 | The settings say | What it is |
 |---|---|
 | `issuer` | the text that the credential's `iss` must equal |
-| `keys` | the address of the provider's set of keys. It is read from the settings alone, and never from a credential |
+| `keys` | the address of the identity provider's set of keys. It is read from the settings alone, and never from a credential |
 | `audience` | the text that the credential's `aud` must hold |
 | `prefix` | what the name of each of its principals begins with: a lower-case letter, and then lower-case letters, digits and `-`, 32 characters at most |
 | `name` | the claim that names the principal, which is `sub` where the settings name none |
-| `required` | claims that must be there with exactly the values given, for a provider whose credentials say more than who: a repository, a branch, an environment |
+| `required` | claims that must be there with exactly the values given, for an identity provider whose credentials say more than who: a repository, a branch, an environment |
 | `space` | the space that its credentials are for: one name, or the name of the claim that holds it, or every space |
 | `role` | the role that its credentials give (§3): one role, or the name of a claim and the role that each of its values gives |
 
@@ -38,21 +38,21 @@ A signed credential is checked in this order, and refused at the first check tha
 | 1 | `form` | the credential is not a compact JSON Web Signature, or is longer than 8 KiB |
 | 2 | `algorithm` | its header names another algorithm than the two |
 | 3 | `issuer` | no identity provider of the settings has its `iss` |
-| 4 | `key` | that provider's keys hold none with its `kid` |
+| 4 | `key` | that identity provider's keys hold none with its `kid` |
 | 5 | `signature` | the key does not prove it |
-| 6 | `audience` | its `aud` does not hold the provider's audience |
+| 6 | `audience` | its `aud` does not hold the identity provider's audience |
 | 7 | `expired`, `early`, `issued` | the server's clock is past its `exp`, short of its `nbf`, or short of its `iat`, each by more than 30 seconds. One with no `exp` fails `expired`, and one with no `iat` fails `issued`. `nbf` is checked where the credential has it |
 | 8 | `claims` | a required claim is missing or has another value, or the claim that names the principal is missing or empty |
 | 9 | `space` | the claim that holds its space is missing, or is not a space's name (§1) |
 | 10 | `role` | the claim that gives its role is missing, or none of its values gives one |
 
-The principal's name is the provider's prefix, a colon, and the text of the claim that names it. Where the role comes from a claim with more than one value, the first value that the settings give a role for, in the settings' own order, counts.
+The principal's name is the identity provider's prefix, a colon, and the text of the claim that names it. Where the role comes from a claim with more than one value, the first value that the settings give a role for, in the settings' own order, counts.
 
 ### 2.2 A session
 
-A *session* is what a person has after signing in. The settings may mark one of the identity providers of §2.1 as the one for people. Of that one they say also the client that kinegraph is to it, which is its `audience`; the client's secret, where the provider asks for one, by the file that holds it; and the OpenID Connect scopes to ask for beside `openid`. A person signs in there by OpenID Connect's authorization code flow with a proof key (RFC 7636), and kinegraph keeps no password.
+A *session* is what a person has after signing in. The settings may mark one of the identity providers of §2.1 as the one for people. Of that one they say also the client that kinegraph is to it, which is its `audience`; the client's secret, where the identity provider asks for one, by the file that holds it; and the OpenID Connect scopes to ask for beside `openid`. A person signs in there by OpenID Connect's authorization code flow with a proof key (RFC 7636), and kinegraph keeps no password.
 
-The session is the ID token that the provider gives for the person. The server puts it in a cookie that no script can read, and that a browser sends over TLS alone and to the server's own pages alone. It is checked at each request, as §2.1 says. So a session ends when that credential does or when the person signs out, and a server keeps none.
+The session is the ID token that the identity provider gives for the person. The server puts it in a cookie that no script can read, and that a browser sends over TLS alone and to the server's own pages alone. It is checked at each request, as §2.1 says. So a session ends when that credential does or when the person signs out, and a server keeps none.
 
 A request that presents a session is refused as `foreign_origin` where it has no `Origin` header, or one that is not the server's own address. The [API](api.md) page states the rule, and what that address is (§3).
 
@@ -72,7 +72,7 @@ The *development identity* is one principal, `dev`, which a server in developmen
 |---|---|
 | `unauthenticated` | the request is to present a credential and presents none |
 | `credential_refused` | its credential fails a check. The refusal names the check, and says nothing of what was expected nor of what the credential holds |
-| `keys_unavailable` | the server cannot read the provider's keys. The credential may be good, and the same request may be made again |
+| `keys_unavailable` | the server cannot read the identity provider's keys. The credential may be good, and the same request may be made again |
 
 ## 3. Roles and permissions
 
@@ -169,11 +169,11 @@ Never said, with what is said instead:
 
 **Why another space's things are `not_found`, and not `forbidden`.** `forbidden` says that the thing is there. A name is often enough to learn from: a customer's, a project's.
 
-**Why a provider's keys are never found from a credential.** A credential that could say where its own keys are could be signed by anyone.
+**Why an identity provider's keys are never found from a credential.** A credential that could say where its own keys are could be signed by anyone.
 
 **Why a failed check is named, and what was expected is not.** Which check failed is what the credential's owner needs to mend it. What was expected is what a stranger needs to pass it.
 
-**Why a session is the provider's own credential.** A session that the server made would be one more thing to keep, to share between a server's copies and to end. The provider's credential is checked as every other is, by one piece of code, and ends by itself.
+**Why a session is the identity provider's own credential.** A session that the server made would be one more thing to keep, to share between a server's copies and to end. The identity provider's credential is checked as every other is, by one piece of code, and ends by itself.
 
 **Why acts are kept apart from what they changed.** A run's record goes when its time is up, and a deleted record is gone at once. Who deleted it is then the one fact that is still asked for.
 

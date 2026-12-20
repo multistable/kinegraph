@@ -109,7 +109,7 @@ fn a_name_holds_only_as_what_it_is_said_to_be() {
 
 /// A link is read as GitHub reads it, and a text at its budget meets it.
 ///
-/// Scenario: a root hub of 85 characters, which is 22 tokens rounded up and its budget, with links to a heading with `_`, to the second of two headings alike, to a third that is only in a fenced block, to a file written with `%20`, and one in inline code and one in a `~~~` block that lead nowhere.
+/// Scenario: a root hub of 85 characters, which is 22 tokens rounded up and its budget, with links to a heading with `_`, to the second of two headings alike, to a third that is only in a fenced block, to a file written with `%20`, and one in inline code and one in a `~~~` block that lead nowhere; and a file that it links, which links itself with a title.
 ///
 /// Expected behavior:
 /// - it exits 1, and names only the heading in the fenced block.
@@ -121,7 +121,10 @@ fn a_link_is_read_as_github_reads_it() {
         "AGENTS.md",
         "[a](b.md#a_b) [b](b.md#c-1) [c](b.md#d) [e](a%20b.md) `[f](g.md)`\n~~~\n[hh](i.md)\n~~~\n",
     );
-    tree.write("b.md", "# A_b\n# C\n# C\n```\n# D\n```\n");
+    tree.write(
+        "b.md",
+        "# A_b\n# C\n# C\n```\n# D\n```\n[g](b.md \"its own page\")\n",
+    );
     tree.write("a b.md", "");
     tree.run("git init --quiet");
 

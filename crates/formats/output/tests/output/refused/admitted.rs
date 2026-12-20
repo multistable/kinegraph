@@ -235,9 +235,9 @@ fn a_number_at_each_end_of_its_bound_passes() {
     assert_eq!(refused(File::Document, &document(), &cases), Ok(Vec::new()));
 }
 
-/// A manifest's schema takes every value of a closed set, and a value at each end of each bound, that the manifest page gives.
+/// A manifest's schema takes every value of a closed set, and a value at each end of each bound, that the manifest page gives, and a process's `node_kinds`.
 ///
-/// Scenario: manifests that pass, of each shape, are given one at a time each value of a closed set or a value at the very end of a bound.
+/// Scenario: manifests that pass, of each shape, are given one at a time each value of a closed set or a value at the very end of a bound, and a process is given `node_kinds`.
 ///
 /// Expected behavior:
 /// - every one of the manifests passes.
@@ -296,6 +296,12 @@ fn a_manifest_with_each_value_and_each_end_of_a_bound_passes() {
             "/ports",
             "restock",
             json!({"cap": 1, "schema": {}}),
+        ),
+        (
+            "kinds that the nodes name",
+            "",
+            "node_kinds",
+            json!({"stated_by": "remedies"}),
         ),
     ];
     let triggers = [
@@ -451,4 +457,39 @@ fn a_kind_and_a_version_of_every_character_their_page_takes_pass() {
         refused(File::Manifest, &trigger(), &triggers),
         Ok(Vec::new())
     );
+}
+
+/// A manifest's schema takes an error type that holds every character the errors page gives a part, one of more than two parts, and one whose parts are a letter each.
+///
+/// Scenario: an effect and a process that pass are given, one at a time, failures under an error type of every character of a part's class, under one of three parts, and under one of two parts of one letter.
+///
+/// Expected behavior:
+/// - every one of the manifests passes.
+#[test]
+fn an_error_type_of_every_character_and_of_the_fewest_its_pattern_takes_passes() {
+    let failure = |error_type: &str| json!({error_type: {"description": "The desk is closed."}});
+    let cases = [
+        (
+            "an error type of every character its class takes",
+            "",
+            "failures",
+            failure("my_shop2.not_found2"),
+        ),
+        (
+            "an error type of three parts",
+            "",
+            "failures",
+            failure("shop.desk.busy"),
+        ),
+        (
+            "an error type whose parts are one letter each",
+            "",
+            "failures",
+            failure("a.b"),
+        ),
+    ];
+
+    for base in [effect(), process()] {
+        assert_eq!(refused(File::Manifest, &base, &cases), Ok(Vec::new()));
+    }
 }

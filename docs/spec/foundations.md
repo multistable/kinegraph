@@ -16,7 +16,7 @@ What kinegraph's engine is, said once: the model in nine statements, the rules t
 
 **6. What may fire is worked out from the state.** There is no queue of work. A run halts when it is quiet: nothing can fire, nothing is in flight, and nothing can still emit.
 
-**7. A failure is a fact about a firing.** A firing's *phase* says where it is in its life. A run's status is worked out from its state, and is never a latch kept beside it.
+**7. That a firing failed is a fact about the firing.** A firing's *phase* says where it is in its life. A run's status is worked out from its state, and is never a latch kept beside it.
 
 **8. A workflow's interface is worked out from its graph:** what it takes in, what it emits, the messages it receives and what it returns. Whether two workflows fit each other is a rule about who writes and who reads.
 
@@ -26,7 +26,7 @@ What kinegraph's engine is, said once: the model in nine statements, the rules t
 
 ### 2.1 Tags and regions
 
-A node's work settles once or stays open. A firing that *settles once* does its work and is over, with what it emitted. A firing that *stays open* emits when something happens to it, and is over after its *closing* emission. A process, a call to another workflow and an approval stay open. Every other node settles once.
+A node's work settles once or stays open. A firing that *settles once* does its work and is over, with what it emitted. A firing that *stays open* emits when something happens to it, and is over after its *closing* emission. A process, a call to another workflow and an approval node stay open. Every other node settles once.
 
 A token carries its firing's tag, except where a tag is made. Three things make a tag, a new one for each token:
 
@@ -34,7 +34,7 @@ A token carries its firing's tag, except where a tag is made. Three things make 
 - a node that stays open and fires under the root tag, for each of its emissions but its closing one;
 - a receive, for each message that it admits.
 
-A closing emission makes no tag, wherever its node stands: it comes once for each firing, so it carries its firing's tag and opens no region. So a node that follows a process, a call or an approval of the root region on a port that closes is in the root region too, unless a port that makes tags also reaches it. Such a node is in that port's region. Under each of its tags it reads the in-edge from the port that closes by that node's one firing, as the rules below say of the root region, so it waits until that firing has closed (§2.3) and never fires for the closing emission alone.
+A closing emission makes no tag, wherever its node stands: it comes once for each firing, so it carries its firing's tag and opens no region. So a node that follows a process, a call or an approval node of the root region on a port that closes is in the root region too, unless a port that makes tags also reaches it. Such a node is in that port's region. Under each of its tags it reads the in-edge from the port that closes by that node's one firing, as the rules below say of the root region, so it waits until that firing has closed (§2.3) and never fires for the closing emission alone.
 
 A port whose tokens make tags opens a *region*: the nodes that those tokens reach, each of which fires at most once for each of them. A map's region ends at its collect, which fires once, under the root tag, when the region's work has settled or the collect stops waiting for it (§2.4). No other region ends: it runs to the end of the graph. Every node that is in no region is in the *root region*, and fires at most once, under the root tag. A map, a collect and a receive are always in the root region. Where its map did not succeed, a collect is skipped. Every in-edge of a collect leaves one map's port or a node of that map's region. The check refuses a collect that is fed from anywhere else, since it would have no one list of items to gather.
 
@@ -76,19 +76,19 @@ A *guard* is a condition that is true or false. A node's own guard is read after
 
 A firing's phase is one of seven: `pending`, `running`, and the five settled ones, `succeeded`, `failed`, `skipped`, `upstream_failed` and `cancelled`. A settled firing never changes. A firing is *closed* once it has settled or has made its closing emission, and what arrives for a closed firing is refused (law 5).
 
-A node that settles once fails as a firing. A node that stays open reports the failure of its work through a port: it closes on its `failed` port, and its firing has succeeded.
+A node that settles once fails as a firing. A node that stays open says through a port that its work failed: it closes on its `failed` port, and its firing has succeeded.
 
 A run's status is `pending`, `running`, or one of three final ones that the machine works out: `completed`, `failed` and `cancelled`. A run ends when it is asked to stop, or when it is quiet, and its final status is the first of these that applies:
 
 1. `cancelled`, where the run was asked to stop;
 2. `failed`, where a firing is not settled: the run has stalled (law 9);
-3. `failed`, where a failure was left unanswered. A node answers its own failures by saying `on_error: continue`, and only such a node may have an edge on its `error` port. Of a node that does not say so, these fail the run: a firing that failed; and, where the node stays open, a closing on its `failed` port that no edge leaves and that no collect counts;
+3. `failed`, where a firing failed, or a node that stays open closed on its `failed` port, and nothing answered for it. A node that says `on_error: continue` answers for its own, and only such a node may have an edge on its `error` port. Of a node that does not say so, these fail the run: a firing that failed; and, where the node stays open, a closing on its `failed` port that no edge leaves and that no collect counts;
 4. `failed`, where the run would complete and its output cannot be worked out;
 5. `completed` otherwise.
 
-The machine writes those. Three endings are written from outside it, by whoever observes them, and a run's record says who wrote its status: `terminated` and `timed_out`, where a run was ended from outside it; and `failed`, where the engine itself could not go on: its runner writes that, with an error code that says so.
+The machine writes those. A run that it ends as `failed` has the error `run.stalled`, `run.unanswered_failure` or `run.no_output`, by which of the three applied ([errors](errors.md) §3.3). Three endings are written from outside it, by whoever observes them, and a run's record says who wrote its status: `terminated` and `timed_out`, where a run was ended from outside it; and `failed`, where the engine itself could not go on: its runner writes that, with the error `engine.failed`.
 
-When a run ends as `failed` or `cancelled`, each firing that is still pending is settled as skipped, and each that is still running as failed, with the run's end as its reason. A run that ends as `completed` has none left (law 10).
+When a run ends as `failed` or `cancelled`, each firing that is still pending is settled as skipped, and each that is still running as failed, with the error `run.ended` (errors §3.1). A run that ends as `completed` has none left (law 10).
 
 ### 2.4 Order
 
@@ -99,7 +99,7 @@ The machine takes one occurrence at a time, in the order in which the runner rec
 | A port's count in one firing | Two emissions at a port that emits once, or at a port that is one short of its cap | The first is taken. The second is refused, and at the cap it also stops its emitter |
 | A firing's closing | A firing's closing emission and another emission of that firing | The closing one first: the other is refused. The other first: both are taken |
 | A receive's count | Two messages at a receive that takes one, or that is one short of its cap | The first is admitted, and the second is refused |
-| A collect's closing | The end of an item's work, and either the deadline after which the collect waits no longer or the failure that breaks its tolerance | The item first: it counts as it ended. The other first: the item's firings that have not settled are cancelled, whether they had started or not, and what arrives for the item later is refused |
+| A collect's closing | The end of an item's work, and either the deadline after which the collect waits no longer or an item that fails and breaks its tolerance | The item first: it counts as it ended. The other first: the item's firings that have not settled are cancelled, whether they had started or not, and what arrives for the item later is refused |
 | A run's stopping | A request to stop the run, and an emission or a message | The request first: the other is refused. The other first: it is taken |
 | A run's stopping | Two requests to stop the run | The first is kept, and the second changes nothing |
 | A run's ending | A message, and the occurrence that leaves the run quiet | The message first: it is judged as any other, and the run goes on if it is admitted. The other first: the run has ended, and the message is refused |
@@ -147,7 +147,7 @@ So the firings and tokens of a run are bounded by numbers that its documents sta
 
 Two engines, or two runners, give *the same* run when these observations are equal:
 
-- the run's final status, its error code and its output;
+- the run's final status, its error type and its output;
 - each firing's node, tag, phase, active ports and payload, after secrets are withheld;
 - each token's node, port, tag and payload, after secrets are withheld;
 - the commands with their keys, in order;
@@ -169,12 +169,12 @@ A law is a sentence that must be true of every run. The machine is not built yet
 | L6 | **A payload passes its schema.** Every token's payload passes the schema that the checked graph gives its port | one check when running, and a suite of properties |
 | L7 | **Independence.** Two independent occurrences (§2.4) give the same run in either order: the same firings and tokens, with the same phases and payloads, the same verdicts and receipts, and the same commands, whose order may differ | a suite of properties |
 | L8 | **A join is local and total.** Its answer depends only on one state for each in-edge, and every combination of states has an answer | the types, and a test of every combination up to four in-edges |
-| L9 | **No silent stall.** A run that is not final has something open that its state names: a job, a timer, a process, a called run, an approval or a held firing. These six kinds are all there are. A run that is quiet while a firing is not settled has stalled, in whichever region, and ends as a failure that says so | a suite of properties over generated graphs |
+| L9 | **No silent stall.** A run that is not final has something open that its state names: a job, a timer, a process, a called run, an approval or a held firing. These six kinds are all there are. A run that is quiet while a firing is not settled has stalled, in whichever region, and fails, saying so | a suite of properties over generated graphs |
 | L10 | **Nothing left open.** In a final run every firing is settled, and in a run that completed none was settled by the run's end | a suite of properties |
 | L11 | **Status is worked out.** Working a run's status out again from its state gives the status that is stored, wherever the machine wrote it | one function, and a suite of properties |
 | L12 | **Regions agree.** A node that the check puts in a region fires only under tags that the region's port made, and one that it puts in the root region only under the root tag. A token carries a tag that its port made, or else its firing's tag | a suite of properties over generated graphs |
 | L13 | **One behaviour on every runner.** The rehearsal, the local runner and the Temporal runner give the same observations for the same graph, input and occurrences | the runners' shared suite |
-| L14 | **Replacement.** On the recorded answers of the engine that kinegraph replaces, this engine gives the same observations, apart from the differences that are listed with their reasons | the recorded answers |
+| L14 | **Replacement.** On the recorded answers of the engine that kinegraph replaces, this engine gives the same observations, apart from the differences that are listed with their reasons | the recorded answers that this repository holds |
 | L15 | **Round trip.** A document that is written and read back is itself. The canonical form of a canonical form is itself. Converting a converted document changes nothing | a suite of properties |
 | L16 | **References.** A reference is legal exactly when it names an ancestor of the node that holds it, and a graph has no cycle | a suite of properties |
 | L17 | **No secret value.** The machine never has a secret's value: it holds names alone and resolves none, so no state or command of its making holds one. What a worker gives back, and what the work of a mounted process emits, is withheld before it leaves the worker or the program, as the worker page says ([worker](worker.md) §2, §5): withholding finds a value as it was given, of four characters or more | the types, and a suite of properties over the machine, over the worker's library, and over the library that the work of a mounted process is written with |
@@ -225,16 +225,17 @@ The kinds of node that the rules name:
 | **receive** | a mailbox for messages, which a workflow offers by name |
 | **process** | a node that stays open while its work waits for events, such as a message of its own or a timer. Its work takes each in one turn, or is mounted ([manifest](manifest.md) §1) |
 | **call** | a node that runs another workflow, and emits what that run emits and how it ended |
-| **approval** | a node that waits for a person's answer |
+| **approval node** | a node that opens an approval, and closes on the answer or on the end of its window |
 
 Other words used here:
 
 | Word | Meaning |
 |---|---|
 | **attempt** | one try at a job |
-| **job** | a firing's work, one turn of a process, or a provider's upkeep ([providers](providers.md) §5), as a worker is asked to do it; or the work of a mounted process, as its runner starts it. A job is tried in attempts |
+| **job** | a firing's work, one turn of a process, work of a kind that a process asked for ([machine](machine.md) §5.11), or a provider's upkeep ([providers](providers.md) §5), as a worker is asked to do it; or the work of a mounted process, as its runner starts it. A job is tried in attempts |
 | **timer** | a time that the run waits for |
-| **held firing** | a firing whose attempts ran out and which waits for a person to run it again or fail it |
+| **held firing** | a firing whose job ran out of attempts, and which waits for a person to run it again or fail it |
+| **approval** | a wait for a person's answer. It ends with the first answer, at the end of its window, or when it is withdrawn. An approval node opens one, and a process may ask for one (machine §5.11) |
 | **message** | a payload sent to one of a run's receives |
 | **message edge** | what sends a message from a port to the run that a call node started |
 | **verdict** | what was decided about something that arrived: a message, a start, or a worker's `beat` or `settle` |
@@ -242,7 +243,6 @@ Other words used here:
 | **schema** | what a payload must be like |
 | **type**, **fit** | what a value may be, and that one type may stand where another is expected. The [types](types.md) page states both |
 | **canonical form** | the one written form of a JSON value, and so of a document: two files that hold the same value have the same one |
-| **error code** | the fixed name of a kind of failure |
 
 Never said, with what is said instead:
 
@@ -288,9 +288,9 @@ The engine is modelled on none of these as a whole. Each row says what was taken
 
 **Why three states for an edge, and joins that wait.** A join that answers before its in-edges settle must guess whether more can still arrive. A graph with no cycle, in which every branch that is not taken says so, never has to guess: a join becomes a table. The cost is that no join answers early. A collect is the one node that stops waiting, and §2.4 says what decides there.
 
-**Why a stall is a failure in every region.** With these rules a quiet run with a firing that is not settled cannot happen. If it does, a rule is broken, and a run that says so is worth more than one that ends as completed with the firing quietly skipped.
+**Why a stall fails the run in every region.** With these rules a quiet run with a firing that is not settled cannot happen. If it does, a rule is broken, and a run that says so is worth more than one that ends as completed with the firing quietly skipped.
 
-**Why a guard that cannot be evaluated fails.** Read as false, a mistake in a guard routes a run down the wrong branch and leaves no trace. A failure names the guard.
+**Why a guard that cannot be evaluated fails.** Read as false, a mistake in a guard routes a run down the wrong branch and leaves no trace. A firing that fails names the guard.
 
 **Why no claim to be a Petri net.** A firing here removes no token, and readiness is read from the states of in-edges. The words token and firing are kept because they are the plain ones. The theory that fits is tagged-token dataflow over a log that only grows.
 

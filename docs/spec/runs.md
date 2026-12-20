@@ -45,33 +45,45 @@ Owns, each word with the page that defines it:
 | **number**, of a record | [record](record.md) |
 | **part**, of a record | [record](record.md) |
 | **update** | [record](record.md) |
+| **step**, of the machine | [machine](machine.md) |
+| **turn** | [machine](machine.md) |
+| **event**, of a process | [machine](machine.md) |
+| **asked**, of a job or an approval | [machine](machine.md) |
+| **handed out**, of an attempt | [worker](worker.md) |
+| **beat** | [worker](worker.md) |
+| **lost**, of an attempt | [worker](worker.md) |
+| **ended**, of an attempt | [worker](worker.md) |
+| **withheld**, of a secret's value | [worker](worker.md) |
+| **recorded**, of an occurrence under the local runner | [local runner](local.md) |
+| **taken**, of an occurrence under the local runner | [local runner](local.md) |
+| **sole use**, of a store | [local runner](local.md) |
+| **program**, of Temporal's | [Temporal runner](temporal.md) |
+| **execution**, of a program of Temporal's | [Temporal runner](temporal.md) |
+| **the server's queue** | [Temporal runner](temporal.md) |
+| **piece**, of a snapshot | [Temporal runner](temporal.md) |
+| **drained**, of an execution | [Temporal runner](temporal.md) |
+| **kept back**, of a command | [Temporal runner](temporal.md) |
 
 Owns, defined here:
 
 | Word | Meaning |
 |---|---|
 | **result** | what an attempt's work gave back |
+| **failure** | the value that an attempt settles with where its work did not succeed: an error, and whether another attempt could help |
 | **answer** | what a person gives an approval or a held firing |
 | **host** | a program that someone runs |
 | **worker** | a program that takes jobs and does their work |
+| **arrival** | whatever reaches a run with an id of its sender's making: a message or an emission |
 
 **Reads from below:** checked graphs from graphs; live revisions from releases; spaces, principals and secret names from access.
 
-Never says, with what it says instead, from the [foundations](foundations.md):
+Never says what these pages list as never said, and says what they say instead: the [foundations](foundations.md), [machine](machine.md), [worker](worker.md), [record](record.md), [starts](starts.md) and [Temporal runner](temporal.md) pages.
 
-| Not said | Said |
-|---|---|
-| marking | the state |
-| wave | region, or a step of the machine |
-| token game, coloured Petri net | tagged-token dataflow |
-| liveness | what can fire does fire, or the run says that it stalled (law 9) |
-| confluence | independent occurrences give the same run (law 7) |
-
-**Translates at:** **wait**: a kind of node, a timer, on the [kinds](kinds.md) page; runs owns no other word "wait". **result**: here what an attempt gave back; an expression's result on the [types](types.md) page is the plain word. **token**: here what the machine took in on a port; access says credential for what a caller presents. **call**: a call node runs another workflow; a worker takes a job, and is never said to be called. **runner** and **host**: a runner carries out commands; a host is a program someone runs. **program**: a host and a worker are programs that someone runs; a *program of Temporal's* is what Temporal calls a workflow, and the [Temporal runner](temporal.md) page always says it so, as it always says *Temporal namespace* whole.
+**Translates at:** **wait**: a kind of node, a timer, on the [kinds](kinds.md) page; runs owns no other word "wait". **result**: here what an attempt gave back; an expression's result on the [types](types.md) page is the plain word. **token**: here what the machine took in on a port; access says credential for what a caller presents. **call**: a call node runs another workflow; a worker takes a job, and is never said to be called. **runner** and **host**: a runner carries out commands; a host is a program someone runs. **program**: a host and a worker are programs that someone runs; a *program of Temporal's* is what Temporal calls a workflow, and the [Temporal runner](temporal.md) page always says it so, as it always says *Temporal namespace* whole. **live**: here of a run, one that has not ended; releases says it of a revision, the one that a new run of its workflow starts from.
 
 ## Laws
 
-runs keeps L1 to L13 and L17 of the [foundations](foundations.md), with T3 of the [types](types.md) page, S1 of the [starts](starts.md) page, R1 to R4 of the [record](record.md) page and E1 to E3 of the [Temporal runner](temporal.md) page. L14 is the engine's as a whole, stated in the foundations. For its own calls it keeps H1 to H4 of the [API](api.md) page, as each context that takes a request does.
+runs keeps L1 to L13 and L17 of the [foundations](foundations.md), with T3 of the [types](types.md) page, S1 of the [starts](starts.md) page, R1 to R4 of the [record](record.md) page, E1 to E3 of the [Temporal runner](temporal.md) page, and X1 and X2 of the [errors](errors.md) page. L14 is the engine's as a whole, stated in the foundations. For its own calls it keeps H1 to H4 of the [API](api.md) page, as each context that takes a request does.
 
 ## Why
 

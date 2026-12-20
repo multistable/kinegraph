@@ -161,11 +161,11 @@ Where a row says that the result may be missing, the tree gives no value there, 
 
 Arithmetic takes numbers, an ordering takes two numbers or two texts, and a built-in function takes what each of its parameters says. The check refuses an operand or an argument of another type, `unknown` included: the author states the type where the value is made. Every other operand is a destination that takes any value, and so are a parameter that takes any value, a slot, and a key or an item of what an expression builds.
 
-An expression can still fail when it runs, as where a function is given text that it cannot read as a number. It then fails the firing that it feeds, as a configuration that does not pass does (§2.5).
+An expression can still fail when it runs, as where a function is given text that it cannot read as a number. It then fails the firing that it feeds, with `expression.failed` ([errors](errors.md) §3.1).
 
 Where the answer is `unknown` and something reads into the result, rule 3 of §2.2 applies: the author states the result's type on the node that carries the expression, and the engine validates the result against it. A stated type promises a value: the position that it states is required, so a result that is not there does not pass.
 
-A guard is a destination that takes a boolean. The check refuses a guard whose tree gives another type, "a boolean or null" included, and a guard whose tree may be missing. Where the tree gives `unknown`, the guard is its own stated type, since a guard has nowhere else to state one: its result is validated as a boolean when it runs, and a guard that gives anything else, or no value, fails what it guards, as a guard that cannot be evaluated does.
+A guard is a destination that takes a boolean. The check refuses a guard whose tree gives another type, "a boolean or null" included, and a guard whose tree may be missing. Where the tree gives `unknown`, the guard is its own stated type, since a guard has nowhere else to state one: its result is validated as a boolean when it runs, and a guard that gives anything else, or no value, fails what it guards, as a guard that cannot be evaluated does: with `expression.failed`.
 
 A guard may also be written as text in CEL. The check parses it and takes its reads from the tree, and rules 1, 3 and 4 of §2.2 judge them like any others: a read in CEL names an ancestor and a key that a schema declares. The check does not work out what the text gives, so the guard's result is validated as a boolean when it runs. Nor does it tell a text that tests whether a key is there from one that does not. Where rule 2 or rule 5 says that a read may be missing, CEL calls the read an error in the run where it does (§2.6): the guard cannot be evaluated, and it fails what it guards. What §2.6 says of values holds in CEL as in the other forms, and T5 covers it.
 
@@ -179,15 +179,17 @@ A value *passes* a schema when every keyword of the schema is true of it, the re
 |---|---|---|
 | A run's input | the workflow's input schema | The start is refused, and no run exists. A call that started it closes on its `failed` port |
 | A trigger's event | the schema that the trigger declares | The delivery is refused, and starts nothing |
-| A node's configuration, after its reads are resolved | the schema of its kind's configuration | The firing fails before any work is asked for |
-| The result of an attempt | the schema of the port that it names | The attempt fails, and the node's rule for retries decides what follows, as for any failed attempt |
-| What the engine itself works out for a port, as a transform's result | the schema of the port | The firing fails |
-| An emission of a firing that stays open | the schema of its port | The emission is refused, in its turn among the refusals of law 5. A closing emission that does not pass becomes a closing on the `failed` port, with the violation as its error |
+| A node's configuration, after its reads are resolved | the schema of its kind's configuration | The firing fails before any work is asked for, with `config.violated` |
+| The configuration of a job that a process asked for | the schema of its kind's configuration | The job ends before any work is asked for, with `config.violated`, and its end is an event for the process's next turn ([machine](machine.md) §5.11) |
+| The result of an attempt | the schema of the port that it names, for a turn the schema of each port that it emits on, and for a job that a process asked for the schema of its kind's `main`. What a turn gives on `failed` is held to the errors that its kind states ([errors](errors.md) §4) | The attempt fails with `result.violated`, and the node's rule for retries, or that of an asked job's kind, decides what follows, as for any failed attempt |
+| The failure of a firing's attempt, or of an asked job's | what is stated for its error type: by the kind's manifest, or, for an error that a library or a provider makes, by its row ([errors](errors.md) §3.1, §4) | The attempt fails with `failure.violated` instead |
+| What the engine itself works out for a port, as a transform's result | the schema of the port | The firing fails, with `emission.violated` |
+| An emission that arrives as an occurrence of its own, from a mounted process or a called run | the schema of its port, and for what a mounted process closes on `failed` with, the errors that its kind states (errors §4) | The emission is refused, in its turn among the refusals of law 5. A closing emission that does not pass becomes a closing on the `failed` port, with `emission.violated` as its error |
 | A message | the schema of the receive that it names | It gets the verdict that says so, and nothing else changes |
 | A message of a process's own | the schema that the process's kind declares for it | It is refused, and the process takes no turn for it |
-| The state that a process keeps between its turns | the schema that its kind declares for it | The turn fails as an attempt |
+| The state that a process keeps between its turns | the schema that its kind declares for it | The turn fails as an attempt, with `result.violated` |
 
-A value that does not pass is described by one *violation*, the same at every point of entry: the point, a pointer to the position in the value, what the schema expected there, and the kind of value that was found. A violation never carries the value itself.
+A value that does not pass a schema, a bound ([bounds](bounds.md) §1) or a rule of what a process may ask for ([machine](machine.md) §5.11) is described by one *violation*, the same at every point of entry: a pointer to the position in the value, what the schema, the bound or the rule expected there, and the kind of value that was found ([errors](errors.md) §1). A violation never carries the value itself, and what carries the violation says the point of entry.
 
 Every schema that a document or a manifest can state belongs to one row of this table. There is no field for a schema that nothing enforces.
 
@@ -229,7 +231,7 @@ The rules for the engine's code are those of the repository's [coding style](../
 
 - **One model, in three languages.** The types that cross a boundary are defined once, in the engine. The schemas, and the TypeScript and Python types, are generated from them, and no client writes the model a second time.
 - **Every published format carries a version:** a document, a manifest, a snapshot, and each message between the engine and a worker.
-- **Error codes are one fixed list**, generated for every client.
+- **The errors that the engine makes are one fixed list** ([errors](errors.md) §3), generated for every client.
 - **The check reports every finding**, in a fixed order, each with its file, line, column and a pointer into the document. Only the machine's refusals stop at the first.
 
 ## 4. Laws
@@ -268,7 +270,7 @@ These add to the words of the foundations. The page that owns a word says more a
 | **validate** | to try a value against a schema, in a run. Before a run, the check is of a document |
 | **pass** | a value passes a schema when every keyword of the schema is true of it |
 | **point of entry** | one of the points of §2.5, where a value is validated |
-| **violation** | the one description of a value that does not pass |
+| **violation** | the one description of a value that does not pass a schema, a bound or a rule of what a process may ask for |
 | **interface** | what a workflow takes and gives, worked out from its checked graph |
 | **kind** | a named sort of node, with a version |
 | **manifest** | what a kind states of itself: its configuration and its ports, as schemas |
@@ -301,7 +303,7 @@ Never said, with what is said instead:
 
 **Why the type of an expression is worked out, and stated where it cannot be.** The rules of §2.4 are few on purpose. A checker that understood the whole expression language would be a second implementation of it, and the two would drift. Where the rules stop, the author's statement is short, and the run validates the value against it.
 
-**Why `unknown` fits nothing but a destination that takes any value.** Any softer answer needs a third verdict, "cannot say", and a document full of those is a document that the check has not checked.
+**Why `unknown` fits nothing but a destination that takes any value.** Any softer answer needs a third outcome, "cannot say", and a document full of those is a document that the check has not checked.
 
 **Why a refinement is no part of fit.** Whether text matches a pattern depends on the value, which exists only in a run. The check answers what it can prove, and the point of entry answers for the rest.
 

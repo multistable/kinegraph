@@ -17,8 +17,10 @@ pub use guard::{
     Negated, Order, Predicate, Test,
 };
 pub use manifest::{
-    ConnectionField, Effect, EffectPort, EffectPorts, Example, LockFile, Manifest, NodePorts,
-    Process, ProcessPort, Runner, Trigger,
+    ConnectionField, Effect, EffectPort, EffectPorts, Example, LockFile, Manifest, NodeKinds,
+    NodePorts, Process, ProcessPort, Runner, StatedFailure, Trigger,
 };
-pub use names::{KindAndVersion, KindName, KindVersion, Name, TriggerKindName, WorkflowName};
+pub use names::{
+    ErrorType, KindAndVersion, KindName, KindVersion, Name, TriggerKindName, WorkflowName,
+};
 pub use value::{ConfigurationValue, Expression, Literal, Object, Value};

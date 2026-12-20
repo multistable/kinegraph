@@ -5,10 +5,11 @@ use std::collections::BTreeMap;
 
 use kinegraph_graphs::{
     Affix, AgainstLiteral, Comparand, ConfigurationValue, ConnectionField, Document, Edge, Effect,
-    EffectPort, EffectPorts, Example, Exhausted, Expression, Guard, GuardExpression, Join, Joined,
-    KindAndVersion, KindName, KindVersion, Lang, Literal, Manifest, Match, Membership, MessageEdge,
-    Name, Negated, Node, NodePorts, Object, OnError, One, Order, Predicate, Process, ProcessPort,
-    Retry, Runner, Test, Trigger, TriggerKindName, Value, WorkflowName,
+    EffectPort, EffectPorts, ErrorType, Example, Exhausted, Expression, Guard, GuardExpression,
+    Join, Joined, KindAndVersion, KindName, KindVersion, Lang, Literal, Manifest, Match,
+    Membership, MessageEdge, Name, Negated, Node, NodeKinds, NodePorts, Object, OnError, One,
+    Order, Predicate, Process, ProcessPort, Retry, Runner, StatedFailure, Test, Trigger,
+    TriggerKindName, Value, WorkflowName,
 };
 use serde_json::{Map, json};
 
@@ -193,6 +194,7 @@ fn effect_fields() -> Effect {
         ports: EffectPorts {
             main: EffectPort { schema: Map::new() },
         },
+        failures: None,
         retry: None,
         timeout_seconds: None,
         connection: None,
@@ -211,6 +213,7 @@ pub(crate) fn effect() -> Manifest {
         ports: EffectPorts {
             main: EffectPort { schema: Map::new() },
         },
+        failures: None,
         retry: None,
         timeout_seconds: None,
         connection: None,
@@ -237,9 +240,11 @@ fn kept_process() -> Process {
         config: Map::new(),
         ports: BTreeMap::from([(name("picked"), port())]),
         node_ports: None,
+        node_kinds: None,
         messages: None,
         state: Some(Map::new()),
         runner: None,
+        failures: None,
         retry: None,
         timeout_seconds: None,
         connection: None,
@@ -288,7 +293,7 @@ fn full_retry(exhausted: Option<Exhausted>, hold_seconds: Option<u32>) -> Retry 
         attempts: Some(3),
         first_seconds: Some(2.0),
         factor: Some(2.0),
-        non_retryable_error_types: Some(vec!["Timeout".to_owned()]),
+        non_retryable_error_types: Some(vec!["attempt.timed_out".to_owned()]),
         exhausted,
         hold_seconds,
     }
@@ -425,7 +430,15 @@ pub(crate) fn full_manifests() -> [Manifest; 4] {
         port: name("main"),
         output: json!({}),
     };
+    let failures = || {
+        let stated = StatedFailure {
+            description: "The desk is closed.".to_owned(),
+            details: Some(Map::new()),
+        };
+        BTreeMap::from([(ErrorType("shop.busy".to_owned()), stated)])
+    };
     let effect = Effect {
+        failures: Some(failures()),
         retry: Some(full_retry(None, None)),
         timeout_seconds: Some(60),
         connection: Some(ConnectionField::Required),
@@ -442,7 +455,11 @@ pub(crate) fn full_manifests() -> [Manifest; 4] {
             (name("picked"), port(true, None)),
             (name("noted"), port(false, Some(5))),
         ]),
+        node_kinds: Some(NodeKinds {
+            stated_by: "remedies".to_owned(),
+        }),
         messages: Some(BTreeMap::from([("pick".to_owned(), Map::new())])),
+        failures: Some(failures()),
         retry: Some(full_retry(None, None)),
         timeout_seconds: Some(3600),
         connection: Some(ConnectionField::Required),
@@ -453,6 +470,7 @@ pub(crate) fn full_manifests() -> [Manifest; 4] {
         state: None,
         runner: Some(Runner::Temporal),
         retry: None,
+        node_kinds: None,
         node_ports: Some(NodePorts {
             stated_by: "ports".to_owned(),
             schema: Map::new(),

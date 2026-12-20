@@ -6,7 +6,7 @@ How a revision comes to be live: what a deployment is given, how it is judged, w
 
 In a space, a workflow is known by its name, which is the `name` of its documents (document §1). A document under another name is another workflow: nothing carries revisions, runs or keys from one name to another.
 
-A revision is a document together with the manifests that it names (manifest §5). **A revision is named by its digest.** That is the SHA-256 of the canonical form (document §1) of an object with two fields. `document` holds the document's digest. `kinds` is an object that holds one field for each kind that the document names and that is not kinegraph's own: the field's name is the kind and its version as a node writes them, as in `shop.refund@1`, and its value is the digest of that kind's manifest. It is always there, and is an empty object where the document names no such kind. A digest is written as text: `sha256:` and then its 64 hexadecimal digits, in lower case. kinegraph's own kinds are no part of a revision, since the check carries their manifests with it (manifest §1).
+A revision is a document together with the manifests of the kinds that it names (manifest §5). **A revision is named by its digest.** That is the SHA-256 of the canonical form (document §1) of an object with two fields. `document` holds the document's digest. `kinds` is an object that holds one field for each kind that the document names and that is not kinegraph's own: the field's name is the kind and its version as a node writes them, as in `shop.refund@1`, and its value is the digest of that kind's manifest. It is always there, and is an empty object where the document names no such kind. A digest is written as text: `sha256:` and then its 64 hexadecimal digits, in lower case. kinegraph's own kinds are no part of a revision, since the check carries their manifests with it (manifest §1).
 
 So one document beside the same manifests is one revision, whoever deploys it and however often, and a change to a manifest alone gives another (manifest §5).
 
@@ -17,7 +17,7 @@ A revision is never changed, and no deployment removes one. At most one revision
 A deployment is one act on one space. It is given:
 
 - **The workflows that it states.** Each is stated in one of two ways: by a document, or by a workflow's name with the digest of a revision that the workflow already has. No two are of one name.
-- **The manifests that its documents name:** one for each kind and version that is not kinegraph's own, and no other. A revision that is stated by its digest has its own, and none is given for it.
+- **The manifests of the kinds that its documents name:** one for each kind and version that is not kinegraph's own, and no other. A revision that is stated by its digest has its own, and none is given for it.
 - **Whether it prunes.** A deployment that *prunes* retires every workflow that is live in the space and that it does not state. One that does not prune leaves those as they are. A deployment prunes only where it says so.
 - **Labels and evidence.** Labels are as a start's (starts §1). *Evidence* is one JSON object that whoever deploys attaches for a reader, such as the results of the scenarios that it ran. releases keeps both with the deployment as they were given, and reads neither.
 

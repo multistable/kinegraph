@@ -30,7 +30,7 @@ Most of what guards a server is stated on the page of what is guarded, and §1 s
 
 ## 3. Where a run's content lies
 
-A run's *content* is its input, its payloads, the configurations of its firings, its messages, its output, what its approvals asked and what was answered, the message and the details of each error, and what its starter chose for it: its key and its labels. It lies in three places:
+A run's *content* is its input, its payloads, the configurations of its firings and of the jobs that its processes asked for, its messages, its output, what its approvals asked and what was answered, the message and the details of each error, and what its starter chose for it: its key and its labels. It lies in three places:
 
 | Where | What lies there | Until |
 |---|---|---|
@@ -49,7 +49,7 @@ A run's *content* is its input, its payloads, the configurations of its firings,
 
 **What is never kept, anywhere:**
 
-- a secret's value (L17). What must not lie in the clear is read as a secret ([document](document.md) §4), and is then in no state, no record and no history;
+- a secret's value (L17). What must not lie in the clear is read as a secret ([document](document.md) §4), and is then in no state, no record and no history. A secret that a node's item for a kind reads is handed to the job of that kind that its process asks for, and to no turn of the process ([worker](worker.md) §2);
 - a password: kinegraph has none (principals §2.2);
 - a credential as it is presented. A listed credential is known by its SHA-256 (principals §2.3), a signed one is judged and dropped, and a session is the browser's cookie, of which a server keeps none (principals §2.2).
 
@@ -63,7 +63,7 @@ A server writes its log on its standard error, one JSON object a line.
 - names that the engine made, that a document's author wrote, or that the settings trust: a space, a workflow, a trigger's slug, a revision's digest, a run's id, a node's id, a port, a kind, a deployment's number, and a principal's name, which an identity provider that the settings trust gave, or the settings themselves. A name is written once the server has found what it names. Until then, what a request names is its sender's text, and a request that is refused before then is written without it: a space in which its principal has no role (API §3), a space and a slug at the door that no live trigger has (starts §4.3), and anything else that it names and that is not in the space;
 - the route that a request named. Of a call that is its context and the call's name (API §1). Of any other route it is the method and the address as the API page writes them (API §2, §7.4, §7.5), with each part in braces left as it is written there. The door is written by its address alone, whatever method its trigger takes. A request whose address names no route is written with none;
 - a key of the machine's or a tag (machine §4), written as its SHA-256 in lower-case hexadecimal, as an id that is given to Temporal is written (Temporal runner §4). Either may hold an id that came from outside the run, so neither is written as it is;
-- a status, a reason (API §4), and an error's type where one of these pages states it. Any other type is a kind's own, and a worker gave it: the record shows it, and a log does not;
+- a status, a reason (API §4), and an error type where [errors](errors.md) §3 names it or the [pack](pack.md) page states it. Any other error type came from outside the engine, for a kind that is not kinegraph's own or for an upkeep: a log does not hold it, and the record shows a firing's;
 - a count, a size and a duration.
 
 It never holds:
@@ -103,9 +103,11 @@ Each law names what holds it.
 
 ## 8. Words
 
+These are the security page's own words, and no context's. Every other word of this page is the one that its context's page defines, or, for the program's own words, the page of the program that states it ([contexts](contexts.md) §3).
+
 | Word | Meaning |
 |---|---|
-| **content**, of a run | its input, its payloads, the configurations of its firings, its messages, its output, what its approvals asked and what was answered, the message and the details of each error, its key and its labels |
+| **content**, of a run | its input, its payloads, the configurations of its firings and of the jobs that its processes asked for, its messages, its output, what its approvals asked and what was answered, the message and the details of each error, and what its starter chose for it: its key and its labels |
 | **in front of** a server | between a sender and the server's listener, on the request's way |
 
 ## Why
@@ -120,4 +122,4 @@ Each law names what holds it.
 
 **Why the metrics ask a credential.** They say which spaces a server has and how much each does, which no principal of one space may learn of another (principals §4).
 
-**Why a delete does not reach into Temporal.** Temporal forgets a program that has ended when its own time is up, and that time is set once, for the namespace. A second way to forget would have to find every program that a run ever had, and would be one more thing that can half happen.
+**Why a delete does not reach into Temporal.** Temporal forgets a program that has ended when its own time is up, and that time is set once, for the Temporal namespace. A second way to forget would have to find every program that a run ever had, and would be one more thing that can half happen.

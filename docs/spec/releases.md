@@ -32,6 +32,8 @@ Never says, with what it says instead:
 |---|---|
 | version, of a workflow | revision |
 
+Nor does it say what the [deployments](deployments.md) page lists as never said, and it says what that page says instead.
+
 **Translates at:** **lock file**: graphs' word, which a deployment reads. **refusal**: here a deployment that is not made; the machine refuses an emission and a message, and the check refuses a document, each in the plain sense; intake's word for a delivery that it does not take is rejected delivery. **version**: a kind has a version, a workflow a revision, and the engine an edition. **change**: here a difference that a deployment makes in what is live, which names a workflow and what differs in it; never a change to a running run.
 
 ## Laws
