@@ -62,13 +62,17 @@ export interface Fault {
   readonly says: string;
 }
 
-/**
- * What a board is drawn with: the custom properties that the stylesheet declares, `--` and all;
- * every class that it names, which is what the kit defines; and the type scale.
- */
-export interface System {
+/** What CSS names: the custom properties that it declares, `--` and all, and every class. */
+export interface Names {
   readonly declared: ReadonlySet<string>;
   readonly classes: ReadonlySet<string>;
+}
+
+/**
+ * What a board is drawn with: what the canvas's stylesheet names, whose classes are what the kit
+ * defines, and the type scale.
+ */
+export interface System extends Names {
   readonly sizes: ReadonlySet<string>;
 }
 
@@ -136,9 +140,9 @@ function classesOf(rule: Rule): Named[] {
   return named;
 }
 
-/** Returns the system the boards are drawn with, from the canvas's stylesheet and the table. */
-export function system(sheet: string, table: Table): System {
-  const root = parseCss(sheet);
+/** Returns what CSS names: the custom properties that it declares, and the classes of its selectors. */
+export function namesOf(css: string): Names {
+  const root = parseCss(css);
   const declared = new Set<string>();
   root.walkDecls(({ prop }) => {
     if (prop.startsWith("--")) {
@@ -151,22 +155,27 @@ export function system(sheet: string, table: Table): System {
       classes.add(name);
     }
   });
-  return { declared, classes, sizes: new Set(table.styles.map(({ fontSize }) => fontSize)) };
+  return { declared, classes };
+}
+
+/** Returns the system the boards are drawn with, from the canvas's stylesheet and the table. */
+export function system(sheet: string, table: Table): System {
+  return { ...namesOf(sheet), sizes: new Set(table.styles.map(({ fontSize }) => fontSize)) };
 }
 
 /** Returns every element under a node, in the order of the source, a template's content too. */
-function elements(node: ParentNode): Element[] {
+export function elements(node: ParentNode): Element[] {
   return node.childNodes.flatMap((child) =>
     "tagName" in child ? [child, ...elements("content" in child ? child.content : child)] : [],
   );
 }
 
 /** Returns the text that a node holds. */
-function textOf(node: ChildNode): string {
+export function nodeText(node: ChildNode): string {
   if (node.nodeName === "#text" && "value" in node) {
     return node.value;
   }
-  return "childNodes" in node ? node.childNodes.map(textOf).join("") : "";
+  return "childNodes" in node ? node.childNodes.map(nodeText).join("") : "";
 }
 
 /**
@@ -174,7 +183,7 @@ function textOf(node: ChildNode): string {
  * parse5 gives a prefix to the attributes of XLink, XML and XMLNS alone, and never to `class` or
  * `style`, so both are found by their name.
  */
-function classList(element: Element): string[] {
+export function classList(element: Element): string[] {
   const value = element.attrs.find(({ name }) => name === "class")?.value;
   return (value ?? "").split(/[\t\n\f\r ]+/u).filter((name) => name !== "");
 }
@@ -237,7 +246,7 @@ function readAttributes(read: Read, element: Element): void {
 /** Reads a `<style>`: its declarations, its imports and addresses, and its selectors' classes. */
 function readStyle(read: Read, element: Element): void {
   const start = element.sourceCodeLocation?.startTag?.endLine ?? 1;
-  readCss(read, element.childNodes.map((node) => textOf(node)).join(""), start, (root) => {
+  readCss(read, element.childNodes.map((node) => nodeText(node)).join(""), start, (root) => {
     root.walk((node) => {
       const line = start + (node.source?.start?.line ?? 1) - 1;
       if (node.type === "decl") {
@@ -279,8 +288,8 @@ function additionsOf(element: Element): string | undefined {
     return undefined;
   }
   const after = element.childNodes.slice(element.childNodes.indexOf(heading) + 1);
-  return textOf(heading).trim() === ADDITION
-    ? after.map((node) => textOf(node)).join("")
+  return nodeText(heading).trim() === ADDITION
+    ? after.map((node) => nodeText(node)).join("")
     : undefined;
 }
 

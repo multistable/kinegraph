@@ -5,7 +5,7 @@
 | Before you                                                               | Open                                                         |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------ |
 | change a colour, a face, a length, a part of the kit, a leaf or a canvas | `ui/design-system/README.md`                                 |
-| draw a board, or check one                                               | `ui/design-system/canvases/drawing.md`                       |
+| draw a board, check one, or build a screen from one                      | `.agents/skills/drawing-screens/SKILL.md`                    |
 | change the page                                                          | `typescript/AGENTS.md`, then `[member.ui]` of `members.toml` |
 | change what writes or checks the design system                           | `ui/tools/src/files.ts`                                      |
 
@@ -21,7 +21,7 @@
 ## Map
 
 - `ui/app/`: the page, built into `ui/bundle/`.
-- `ui/tools/generate.ts`: writes the design system's generated files, and `ui/tools/boards.ts` checks the boards; their modules are in `ui/tools/src/`, and their tests in `ui/tools/tests/`.
+- `ui/tools/generate.ts`: writes the design system's generated files, `ui/tools/boards.ts` checks the boards, and `ui/tools/artifact.ts` builds the files of the Design System artifact; their modules are in `ui/tools/src/`, their tests in `ui/tools/tests/`, and what the tests share in `ui/tools/tests/helpers/`.
 - [`ui/design-system/`](design-system/README.md): the design tokens, the leaves, the kit and the canvases.
 
 ## Language
@@ -41,6 +41,10 @@ Owns:
 - **stylesheet**, or **sheet**: a CSS file, such as `kinegraph.css`, which a board links.
 - **sign-off**: the maintainer's yes to a canvas. Its **sign-off record** stands beside the canvas, with the date and the maintainer's words.
 - **sample titles**: the titles of refusals that a board shows. The server serves the real ones.
+- **cover**, of the Design System artifact: `components/Cover/preview.html`, the card that the artifact's page shows above the system.
+- **hash**, of the artifact: the first 16 hex digits of a SHA-256 over the path and the body of each file that it shows, all but `sync.json` and its index; `sync.json` holds the hash of its build.
+- **index**: of the design rules, `design-rules.md`; of the artifact, its `project/design-system.json`, which its page reads.
+- **live**, of the artifact's index: the one that its page holds now, whose own fields a build keeps.
 
 Never says:
 
@@ -61,5 +65,6 @@ pnpm --dir ui install --frozen-lockfile  # once, and when the lock file changes
 pnpm --dir ui run gen  # writes the design system's generated files again
 pnpm --dir ui run gen --check  # names each stale file, a table, its contrast pairs, a kit or a folder of leaves that does not exist, each field the schema refuses, once it takes the table each disagreement between fields, once none remains each file it names that is missing, then each contrast pair it refuses, then a kit it cannot read, at its line; writes nothing
 pnpm --dir ui run boards  # what the check `boards` runs, over every board of every canvas
+pnpm --dir ui run artifact --hash  # the hash of what the Design System artifact shows, and of each file
 pnpm --dir ui/tools run test tests/files.test.ts  # one file's tests
 ```

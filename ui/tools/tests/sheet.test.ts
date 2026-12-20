@@ -7,7 +7,7 @@ import { format } from "prettier";
 import { expect, test } from "vitest";
 
 import { kinegraphCss, licenceFile, parts, type Sources, tokensCss } from "../src/sheet.ts";
-import { small, styled, tableOf, TYPE } from "./small.ts";
+import { small, styled, tableOf, TYPE } from "./helpers/small.ts";
 
 const DESIGN = new URL("../../design-system/", import.meta.url);
 const TABLE = tableOf(readFileSync(new URL("foundations/tokens.json", DESIGN), "utf8"));

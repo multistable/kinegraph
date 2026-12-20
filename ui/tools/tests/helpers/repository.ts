@@ -10,13 +10,13 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll } from "vitest";
 
 /** The repository's root, from which every path here is named. */
-export const ROOT = new URL("../../../", import.meta.url);
+export const ROOT = new URL("../../../../", import.meta.url);
 
 /** The table of design tokens, by its path from the root. */
 export const TABLE = "ui/design-system/foundations/tokens.json";
 
 /** The tools of the repository, whose programs and code a small repository takes. */
-const TOOLS = fileURLToPath(new URL("../", import.meta.url));
+const TOOLS = fileURLToPath(new URL("../../", import.meta.url));
 
 const made: string[] = [];
 
@@ -50,10 +50,18 @@ export function taking(root: string, program: string): void {
   symlinkSync(join(TOOLS, "node_modules"), join(root, "ui/tools/node_modules"));
 }
 
-/** Runs a program of a small repository with the words given: how it exits, and its lines. */
-export function run(root: string, program: string, ...words: string[]): [number | null, string[]] {
+/**
+ * Runs a program of a small repository with the words given, in `ui/tools/`, where pnpm runs the
+ * tools' programs: how it exits, its lines, and what it says on its error stream.
+ */
+export function run(
+  root: string,
+  program: string,
+  ...words: string[]
+): [number | null, string[], string] {
   const ran = spawnSync(process.execPath, [join(root, "ui/tools", program), ...words], {
+    cwd: join(root, "ui/tools"),
     encoding: "utf8",
   });
-  return [ran.status, ran.stdout.split("\n").filter((line) => line !== "")];
+  return [ran.status, ran.stdout.split("\n").filter((line) => line !== ""), ran.stderr];
 }

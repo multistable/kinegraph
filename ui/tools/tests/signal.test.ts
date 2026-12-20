@@ -10,7 +10,7 @@ import { expect, test } from "vitest";
 
 import { resolve, type Table, THEMES } from "../src/table.ts";
 import { nameOf, reads, valuesOf } from "../src/values.ts";
-import { tableOf } from "./small.ts";
+import { tableOf } from "./helpers/small.ts";
 
 const DESIGN = new URL("../../design-system/", import.meta.url);
 const TABLE = tableOf(readFileSync(new URL("foundations/tokens.json", DESIGN), "utf8"));

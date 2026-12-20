@@ -20,7 +20,7 @@ import {
 } from "../src/files.ts";
 import { idFaults, leafFaults } from "../src/leaves.ts";
 import { read as readTable } from "../src/table.ts";
-import { holding, ROOT, rooted, TABLE } from "./repository.ts";
+import { holding, ROOT, rooted, TABLE } from "./helpers/repository.ts";
 
 const outcome = await generate(ROOT);
 const written = outcome.kind === "written" ? outcome.files : [];

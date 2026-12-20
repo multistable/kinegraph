@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 
 import { type DesignToken, read, resolve } from "../src/table.ts";
-import { faults, family, palette, small, styled, tableOf, TYPE, typed } from "./small.ts";
+import { faults, family, palette, small, styled, tableOf, TYPE, typed } from "./helpers/small.ts";
 
 const COMMITTED = readFileSync(
   new URL("../../design-system/foundations/tokens.json", import.meta.url),
