@@ -11,7 +11,8 @@
 - **Values are equal in one way, and none changes its type to be compared:** `true` equals no number, `"1"` equals no number, and `1` equals `1.0`. Held by `values_made_equal_are_equal_by_every_test_that_compares`, `a_value_changed_at_one_position_is_equal_by_no_test` and `no_value_changes_its_type_to_be_compared`.
 - **A predicate compares a missing subject as null,** and its tests of presence tell the two apart. Held by `a_missing_subject_is_compared_as_null_and_is_not_there`.
 - **A predicate's subject is the caller's:** the caller chooses its type and reads its value, and a predicate imports no language that writes one. Held by a reader.
-- **Depth is counted on the expression as `JSONata`'s grammar reads it,** as the head of `crates/mechanisms/jsonata/src/bounds.rs` says, and on no program's tree. Held by `each_form_stands_above_its_operand_as_the_grammar_reads_it`, `a_path_counts_one_where_its_steps_are_names_alone`, `a_binding_and_the_name_of_a_called_function_are_each_an_operand`, `a_chain_whose_right_side_is_all_that_follows_is_grouped_from_the_right` and `a_chain_of_one_operator_is_grouped_as_the_grammar_groups_it`.
+- **Depth is counted on the expression as `JSONata`'s grammar reads it,** as the head of `crates/mechanisms/jsonata/src/bounds.rs` says, and on no program's tree. Held by `each_form_stands_above_its_operand_as_the_grammar_reads_it`, `a_path_counts_one_where_its_steps_are_names_alone`, `the_name_of_a_called_function_is_an_operand`, `a_binding_adds_nothing` and `a_chain_of_one_operator_is_grouped_as_the_grammar_groups_it`.
+- **An expression writes neither `??` nor `?:`:** `jsonata-core` groups each otherwise than `JSONata`'s grammar, so one text would give two values; a condition in parentheses says what either would. Held by `an_expression_that_writes_either_operator_is_refused`, and the crate's values of today by `the_crate_reads_either_operator_otherwise_than_the_grammar`.
 - **A path is read as `JSONata` reads it, from an object:** a negative index counts from the end, an index into a value that is no list reads it as a list of one, and equal paths read the same value. Held by `an_index_counts_from_the_start_or_from_the_end`, `an_index_into_a_value_that_is_no_list_reads_it_as_a_list_of_one` and `equal_paths_hash_alike_and_other_paths_are_unequal`.
 - **What is missing is `None`, and never null,** in every value that a mechanism gives, and inside one it is left out. Held by `a_missing_value_is_none_and_a_null_is_null` and `what_is_missing_inside_a_value_is_left_out`.
 - **Change this file in the change that adds a mechanism, or a word to its language.**
@@ -34,7 +35,7 @@ Owns, each in its language's own sense, `JSONata`'s or the predicates':
 - **subject**: what a test tests (document §8). Here it is of a type that the caller chooses, whose value the caller reads.
 - **test**, of a subject: one of the nineteen operators that test a subject, with what stands beside it, such as `equals 1`. Not a test of the code.
 - **pattern**: a regular expression as the `regex` crate reads one, found anywhere in a text.
-- **refusal**: why a text, a predicate or a pattern is refused, before anything of it is evaluated: it is long, deep, unread, or no path, or it is a pattern that builds past its bound.
+- **refusal**: why a text, a predicate or a pattern is refused, before anything of it is evaluated: it is long, deep, unread, writes an operator that it may not, or is no path, or it is a pattern that builds past its bound.
 - **failure**: why an evaluation gives no value: `JSONata` stopped, or the value holds what JSON cannot hold, a function or a number that is not finite.
 
 Never says:

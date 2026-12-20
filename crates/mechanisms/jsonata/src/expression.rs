@@ -7,6 +7,7 @@ use jsonata_core::parser::{self, ParserError};
 
 use crate::bounds::{MOST_CHARACTERS, MOST_DEPTH, depth};
 use crate::failure::{Refusal, Unread};
+use crate::refused::refused;
 
 /// An expression in `JSONata`, within its bounds.
 #[derive(Debug, Clone)]
@@ -17,8 +18,8 @@ pub struct Expression {
 
 impl Expression {
     /// Parses `text`, and refuses it where it holds more than [`MOST_CHARACTERS`] code
-    /// points, where `JSONata` reads no expression in it, or where its tree is deeper than
-    /// [`MOST_DEPTH`].
+    /// points, where `JSONata` reads no expression in it, where its tree is deeper than
+    /// [`MOST_DEPTH`], or where it writes what it may not.
     ///
     /// # Errors
     ///
@@ -31,6 +32,9 @@ impl Expression {
         let tree = parser::parse(text).map_err(|error| unread(text, &error))?;
         if depth(&tree, MOST_DEPTH) > MOST_DEPTH {
             return Err(Refusal::Deep);
+        }
+        if let Some(refusal) = refused(&tree) {
+            return Err(refusal);
         }
         Ok(Self { tree })
     }

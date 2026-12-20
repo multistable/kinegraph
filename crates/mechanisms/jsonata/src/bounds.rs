@@ -3,28 +3,28 @@
 //!
 //! Depth is counted on the expression as `JSONata`'s grammar reads it. A literal, a name
 //! and a variable are each 1 deep, `$` and `$$` among the variables, and so is a path whose
-//! steps are each a name, a variable, `*`, `**` or `%`, however many it has. Whatever else is one deeper than its deepest operand, and 1 deep where it has
-//! none. Its operands are every expression that the grammar reads inside it: an
-//! operator's sides, or its one side where it takes one, as `-` does, so that `-1` is 2,
-//! and as a binding with `@` or `#` does, whose side is the step that it stands on; a
-//! function's arguments and what names the function, so that `$f()` is 2; a built
-//! object's keys and values; a built list's items; a condition's parts; a block's
-//! expressions, where it holds more than one; a path's steps that are no names, such as
-//! `(a + b)` in `(a + b).c`; and what stands between the brackets of a path's step, so
-//! that `items[0].id` is 2. Parentheses around one expression add nothing, so `(a).b` is
-//! a path of names. A chain of one operator is grouped as the grammar groups it:
-//! `a & b & c` from the left, so it is 3, and `$a := $b := c`, `a ?? b ?? c` and
-//! `a ?: b ?: c` from the right.
+//! steps are each a name, a variable, `*`, `**` or `%`, however many it has. Whatever else
+//! is one deeper than its deepest operand, and 1 deep where it has none. Its operands are
+//! every expression that the grammar reads inside it: an operator's one side or two, so
+//! that `-1` is 2; a function's arguments and what names the function, so that `$f()` is
+//! 2; a built object's keys and values; a built list's items; a condition's parts; the
+//! expressions of a block of more than one; a path's other steps, such as `(a + b)` in
+//! `(a + b).c`; and what stands between the brackets of a path's step, so that
+//! `items[0].id` is 2. Parentheses around one expression add nothing, so `(a).b` is a
+//! path of names. A chain of one operator is grouped as the grammar groups it: `a & b & c`
+//! from the left, so it is 3, and `$a := $b := c` from the right. A binding with `@` or
+//! `#` adds nothing: a step that carries one is counted as the step alone, and one with
+//! `@` that stands on no step of a path binds nothing. So a text with a binding is as deep
+//! as the same text with the binding taken out.
 //!
 //! The count is taken on the tree that `jsonata-core` gives, which its parser has passed
-//! over once: where that pass has put a step in parentheses, or moved a binding onto a
-//! step, the count reads them back as the text wrote them. Its parser groups a chain of
-//! `??` and `?:` from the left, and the count groups it again from the right, as the
-//! grammar reads the right side of each as all that follows it.
+//! over once: where that pass has put a step in parentheses, made a path of a step that
+//! carries `#`, or moved a binding onto a step, the count reads them back as the text
+//! wrote them.
 
 use std::iter;
 
-use jsonata_core::ast::{AstNode, BinaryOp, PathStep, Stage};
+use jsonata_core::ast::{AstNode, PathStep, Stage};
 
 /// The most code points that a text may hold.
 pub const MOST_CHARACTERS: usize = 8_192;
@@ -59,7 +59,6 @@ pub(crate) fn depth(node: &AstNode, room: usize) -> usize {
         },
         AstNode::FunctionApplication(node) => depth(node, room),
         AstNode::Path { steps } => path(room, steps),
-        AstNode::Binary { op, lhs, rhs } if coalescing(*op) => rightward(room, lhs, rhs),
         AstNode::Binary { op: _, lhs, rhs } => above(room, [&**lhs, &**rhs]),
         AstNode::Unary { op: _, operand } => above(room, [&**operand]),
         AstNode::Function {
@@ -122,52 +121,20 @@ fn above<'a>(room: usize, operands: impl IntoIterator<Item = &'a AstNode>) -> us
         .unwrap_or(0)
 }
 
-/// Returns whether `op` is `??` or `?:`, whose right side the grammar reads as all that
-/// follows it.
-fn coalescing(op: BinaryOp) -> bool {
-    matches!(op, BinaryOp::Coalesce | BinaryOp::Default)
-}
-
-/// Returns how deep is the chain of `??` and `?:` whose last operator joins `lhs` and
-/// `rhs`, grouped from the right, whatever way the tree groups it: so `a ?? b ?? c` is
-/// `a ?? (b ?? c)`, and the last two operands stand under every operator of the chain. As
-/// [`depth`], it never counts more than one past `room`.
-fn rightward(room: usize, lhs: &AstNode, rhs: &AstNode) -> usize {
-    let mut others = Vec::new();
-    let mut first = lhs;
-    while let AstNode::Binary { op, lhs, rhs } = first
-        && coalescing(*op)
-    {
-        others.push(&**rhs);
-        first = lhs;
-    }
-    others.push(first);
-    let Some(under_all) = room.checked_sub(others.len()) else {
-        return room + 1;
-    };
-    let mut deep = depth(rhs, under_all);
-    for (left, operand) in iter::zip(under_all.., others) {
-        deep = 1 + depth(operand, left).max(deep);
-    }
-    deep
-}
-
 /// How deep a call is, at the least: what names its function is an operand of it.
 const NAMED: usize = 2;
 
 /// One step of a path as the text writes it: what it is, with parentheses around one
-/// expression taken away, how many bindings stand on it, and its stages.
+/// expression taken away, and its stages. A binding on it adds nothing.
 struct Written<'a> {
     /// What the step is.
     node: &'a AstNode,
-    /// How many bindings, with `@` or `#`, stand on it.
-    bindings: usize,
     /// What it holds between brackets, and how it keeps or counts its items.
     stages: &'a [Stage],
 }
 
 /// Returns how deep the path of `steps` is. A step alone, with nothing between brackets,
-/// is no path, and is as deep as the step is.
+/// is no path, and is as deep as the step is, whatever binding it carries.
 fn path(room: usize, steps: &[PathStep]) -> usize {
     let mut written = Vec::new();
     unfold(steps, &mut written);
@@ -191,26 +158,18 @@ fn path(room: usize, steps: &[PathStep]) -> usize {
 }
 
 /// Puts the steps of `steps` in `written` as the text writes them. A step that is a path
-/// in parentheses, with nothing on it, is the steps of that path.
+/// in parentheses, with nothing between brackets after it, is the steps of that path,
+/// whatever binding it carries.
 fn unfold<'a>(steps: &'a [PathStep], written: &mut Vec<Written<'a>>) {
     for step in steps {
         let node = bare(&step.node);
-        let bindings = usize::from(step.focus.is_some())
-            + usize::from(step.index_var.is_some())
-            + step
-                .stages
-                .iter()
-                .filter(|stage| matches!(stage, Stage::Index(_)))
-                .count();
         if let AstNode::Path { steps: inner } = node
-            && bindings == 0
             && step.stages.is_empty()
         {
             unfold(inner, written);
         } else {
             written.push(Written {
                 node,
-                bindings,
                 stages: &step.stages,
             });
         }
@@ -241,9 +200,9 @@ impl Written<'_> {
     }
 }
 
-/// Returns how deep `written` is as an operand of its path: `None` where it is a name with
-/// no binding on it, which is no operand; and else as deep as what it is, with one more
-/// for each binding on it. As [`depth`], it never counts more than one past `room`.
+/// Returns how deep `written` is as an operand of its path: `None` where it is a name,
+/// which is no operand, and else as deep as what it is, since a binding on it adds
+/// nothing. As [`depth`], it never counts more than one past `room`.
 fn step(room: usize, written: &Written<'_>) -> Option<usize> {
     let named = matches!(
         written.node,
@@ -255,12 +214,5 @@ fn step(room: usize, written: &Written<'_>) -> Option<usize> {
             | AstNode::Descendant
             | AstNode::Parent(_)
     );
-    if named && written.bindings == 0 {
-        return None;
-    }
-    Some(match room.checked_sub(written.bindings) {
-        None => room + 1,
-        Some(_) if named => written.bindings + 1,
-        Some(left) => written.bindings + depth(written.node, left),
-    })
+    (!named).then(|| depth(written.node, room))
 }

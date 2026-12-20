@@ -73,8 +73,8 @@ Owns, defined here:
 
 | Word | Meaning |
 |---|---|
-| **finding** | what the check reports of a document that it refuses: where, what is wrong and the mend. The [types](types.md) page states the check's findings |
-| **provider** | code whose kinds an outside system's catalogue defines, which serves that system and runs outside the server. Its kinds have manifests like any other kind's |
+| **finding** | what the check reports of a document that it refuses: where, and what is wrong. The [types](types.md) page states its form (§3) |
+| **provider** | code whose kinds an outside system's catalogue defines, which serves that system and runs outside the server. Its kinds have manifests, as every kind that is not kinegraph's own has |
 
 **Reads from below:** a space and a principal from access, when a document is checked for one, and a connection, which a node names.
 
