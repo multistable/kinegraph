@@ -14,28 +14,28 @@
       "x": 0,
       "y": 220,
       "w": 1440,
-      "h": 1340,
+      "h": 1390,
       "title": "01 · Runs, light"
     },
     "R02-States.dc.html": {
       "x": 1560,
       "y": 220,
       "w": 1440,
-      "h": 7590,
+      "h": 10590,
       "title": "02 · Every state"
     },
     "R03-RunsDark.dc.html": {
       "x": 3120,
       "y": 220,
       "w": 1440,
-      "h": 1340,
+      "h": 1390,
       "title": "03 · Runs, dark"
     },
     "R04-RunsNarrow.dc.html": {
       "x": 4680,
       "y": 220,
       "w": 390,
-      "h": 2380,
+      "h": 2710,
       "title": "04 · Runs, 390 px"
     }
   },
