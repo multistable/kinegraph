@@ -28,17 +28,17 @@ function whole(page: string): boolean[] {
  * Scenario: a kit with a head comment, a class before any heading, and headings, one of whose rules
  * names a class of another again, is read. Among its lines are notes: one after a rule, one on its
  * own line with no empty line before it, one of two lines after an empty line, which names a class,
- * and one after an empty line inside a rule. There are a heading with a space after it, a heading of
- * one character, and classes of a digit, of one character, of a capital, of `_` and of an escaped
- * `/`, beside one `k-` alone.
+ * and one after an empty line inside a rule. A rule stands inside `@media`, and another inside a
+ * rule. There are a heading with a space after it, a heading of one character, and classes of a
+ * digit, of one character, of a capital, of `_` and of an escaped `/`, beside one `k-` alone.
  *
  * Expected behavior:
  * - the head comment names no heading and no class;
  * - what comes before the first heading stands under `base`;
  * - a comment at the sheet's top level, of one line, after an empty line, is a heading, read
  *   without the spaces around it; no note is;
- * - a class is listed exactly when a rule names it, whole and unescaped, under the first heading
- *   whose rules name it.
+ * - a class is listed exactly when a rule names it, wherever the rule stands, whole and unescaped,
+ *   under the first heading whose rules name it.
  */
 test("the kit's classes are read under its headings", () => {
   const kit = [
@@ -62,6 +62,8 @@ test("the kit's classes are read under its headings", () => {
     "}",
     ".k-a, .k- { gap: 0; }",
     String.raw`.k-node--upstream_failed, .k-Tab, .k-w-1\/2 { gap: 0; }`,
+    "@media (min-width: 1px) { .k-wide { gap: 0; } }",
+    ".k-outer { gap: 0; .k-inner { gap: 0; } }",
     "",
     "/* x */",
     ".k-x { gap: 0; }",
@@ -83,6 +85,9 @@ test("the kit's classes are read under its headings", () => {
         "k-node--upstream_failed",
         "k-Tab",
         "k-w-1/2",
+        "k-wide",
+        "k-outer",
+        "k-inner",
       ],
     ],
     ["x", ["k-x"]],
