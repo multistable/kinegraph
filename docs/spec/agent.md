@@ -137,6 +137,10 @@ A turn that has asked the model, and that leaves no use open while the work goes
 
 **The service's answer is judged as `llm`'s table judges it** (pack §6), but where its status is 200, which is a reply. So a turn's attempt fails with `llm.rate_limited`, `llm.auth_error`, `llm.bad_request`, `llm.api_error` or `llm.unavailable` as there, with the same `details`, and the machine decides what follows, as for any turn (machine §5.3, §5.4).
 
+**A script may stand where the service is.** A *script* is a JSON file that a server in `development` is given as it starts ([settings](settings.md) §2). It holds one object. Each key is the id of an agent's node, and its value is the list of that node's replies, in order. A reply is an object that may hold `text`, a text, and `uses`, a list of objects that each hold an `id`, which stands for the one that the service gives a use, and is a text as a job's is (worker §3); a `name`, a text; and `with`, which is what the model writes for a use by that name (§2, §4). A file that holds anything else is no script, and a start refuses it (settings §4).
+
+Where the script holds a node's id, a turn of that node that asks the model sends nothing to the service. Its reply is the one whose place in the list is the count of turns that asked before it, so the first asking has the first reply, and an attempt that is made again has the same one. Such a reply is judged as any is (above): it was not cut, it is no decline, it ends the model's work where it holds no use, and it used no tokens. The turn counts first, as any does (above). Where the list then holds no reply at that place, the turn asks nothing, and the firing closes on `failed`, with `agent.script_spent`. A node whose id the script does not hold asks its service.
+
 **What a turn settles with is a value, and has a value's bound** ([bounds](bounds.md) §1), as the result of an attempt does ([types](types.md) §2.5). It holds the state, what the turn emits, and what it asks for: each use's `with`, each approval's `context` and each question's `answer_schema`. A turn that closes the firing settles with what its reports emit (§2), then its closing emission, and with a state that holds how many turns have asked the model and what those turns used, and no transcript and no use, since nothing reads the state of a closed firing again. Where what a turn would settle with would not pass that bound, whether or not the turn would close the firing, it closes the firing on `failed` instead, with `agent.transcript_full`, and settles with that closing emission and such a state alone, so no report of its reply is emitted. Nothing here shortens a transcript.
 
 ## 4. A use that waits for a person
@@ -180,7 +184,7 @@ What a person answers is the use's result. Where the answer is `provided`, the m
 
 Where the node states no `output_schema`, a reply that holds no use and ends the model's work closes the firing on `done`. Where it states one, `submit` with a value that passes it does. A `submit` or a `give_up` whose value does not pass, `output_schema` or the form that §2 gives `give_up`, ends nothing: the violation is the use's result, and the work goes on.
 
-**`failed`** emits an error (errors §1). The kind makes eight error types of its own:
+**`failed`** emits an error (errors §1). The kind makes nine error types of its own:
 
 | Error type | When | `details` |
 |---|---|---|
@@ -191,8 +195,9 @@ Where the node states no `output_schema`, a reply that holds no use and ends the
 | `agent.turns_spent` | `turns` turns had asked the model, and the work was not over | `usage`, as `done` gives it |
 | `agent.window_ended` | the agent's window ended | `usage`, as `done` gives it |
 | `agent.transcript_full` | what a turn would settle with would pass a value's bound | `usage`, as `done` gives it |
+| `agent.script_spent` | the node's script held no reply for a turn that was to ask the model (§3) | `usage`, as `done` gives it |
 
-The error's `message` is the model's own where the model gave up. The six `llm` error types of §3 are the kind's too, and the firing closes on `failed` with one of them where a turn's attempts are spent, as with any error of a failed attempt (manifest §3). The kind's manifest states the fourteen in `failures` (errors §4).
+The error's `message` is the model's own where the model gave up. The six `llm` error types of §3 are the kind's too, and the firing closes on `failed` with one of them where a turn's attempts are spent, as with any error of a failed attempt (manifest §3). The kind's manifest states the fifteen in `failures` (errors §4).
 
 ## 6. What bounds an agent
 
@@ -203,7 +208,7 @@ The error's `message` is the model's own where the model gave up. The six `llm` 
 
 ## 7. In a rehearsal
 
-A rehearsal does none of a kind's work, and an agent's is no exception: no model is asked and no tool is used. The node is answered from its stand-in as any process is ([scenario](scenario.md) §2).
+A rehearsal does none of a kind's work, and an agent's is no exception: no model is asked and no tool is used. The node is answered from its stand-in as any process is ([scenario](scenario.md) §2). A script (§3) answers in a run, and a rehearsal reads none.
 
 ## 8. What the check refuses
 
@@ -238,6 +243,7 @@ These are the agent page's own words, and no context's ([contexts](contexts.md) 
 | **use**, by a model | one time that the model asks for work by a name. The names that it is offered are each tool's name for the model, `give_up`, `submit` where the node states `output_schema`, `report` where it states an outcome, and `ask` where its `questions` holds an item; a use may also be by a name that the model was not offered |
 | **outcome** | a port that an agent's node states, for something that its model may report while the work goes on |
 | **transcript** | what the model has given back, what it was given in return, and what was said to it meanwhile, in order |
+| **script** | a file of replies that stand where the model's service is, for the agent nodes whose ids it holds, on a server in `development` |
 | **window**, of an agent | the time that `window_seconds` states, counted from when the agent's first turn settles. The turn that takes its end closes the firing |
 
 Never said, with what is said instead:
@@ -278,3 +284,5 @@ Never said, with what is said instead:
 **Why nothing shortens a transcript.** What a model may forget depends on the work, and no engine can decide it for every agent. An agent whose transcript outgrows its model fails as its service says, and one whose turn would settle with more than a value may hold fails by its own error type.
 
 **Why `usage` is a sum.** A record keeps the attempts of a process's newest turn alone (record §2.3), so the turns before it leave no trace of their own there. The sum is kept in the state, and the firing gives it where it closes on `done`, or on `failed` with one of the kind's own eight error types (§5).
+
+**Why a script stands under the engine, and in no rehearsal.** A rehearsal does none of a kind's work (scenario §2): a turn gives the state that its process keeps, and only the kind's code can make that. A script changes one thing, where a reply comes from. The turns, the uses, the approvals and the questions are a run's own, so a run under a script tests the workflow around the model. It shows nothing of what a model would choose.
