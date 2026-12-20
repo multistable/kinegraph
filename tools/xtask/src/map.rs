@@ -13,7 +13,7 @@ use serde_json::Value;
 use crate::UNJUDGED;
 
 /// The contexts' page, whose map block this holds to the map.
-const PAGE: &str = "docs/spec/contexts.md";
+pub(crate) const PAGE: &str = "docs/spec/contexts.md";
 
 /// The heading above the contexts' page's map block.
 const MAP_HEADING: &str = "## 2. The map";
@@ -72,22 +72,34 @@ pub(crate) fn check(
     }
 }
 
-/// Returns each fault of the tree against the map, or what cannot be read and what to do.
-fn faults(pathspecs: &[String]) -> Result<Vec<String>, (String, String)> {
-    let file = |path: &str| {
-        std::fs::read_to_string(path).map_err(|error| {
-            (
-                format!("`{path}` cannot be read: {error}."),
-                "Run it from the repository's root.".to_owned(),
-            )
-        })
-    };
-    let map: Map = toml::from_str(&file(FILE)?).map_err(|error| {
+/// Returns the contexts that the map lists, from the top, or what cannot be read and what to do.
+pub(crate) fn contexts() -> Result<Vec<String>, (String, String)> {
+    read().map(|map| map.contexts)
+}
+
+/// Returns the map, or what cannot be read and what to do.
+fn read() -> Result<Map, (String, String)> {
+    toml::from_str(&file(FILE)?).map_err(|error| {
         (
             format!("`{FILE}` is not the map's form: {error}"),
             format!("Write `{FILE}` as its header says."),
         )
-    })?;
+    })
+}
+
+/// Returns what the file `path` holds, or that it cannot be read and what to do.
+fn file(path: &str) -> Result<String, (String, String)> {
+    std::fs::read_to_string(path).map_err(|error| {
+        (
+            format!("`{path}` cannot be read: {error}."),
+            "Run it from the repository's root.".to_owned(),
+        )
+    })
+}
+
+/// Returns each fault of the tree against the map, or what cannot be read and what to do.
+fn faults(pathspecs: &[String]) -> Result<Vec<String>, (String, String)> {
+    let map = read()?;
     let read = |program: &str, words: &[&str]| {
         let ran = Command::new(program)
             .args(words)

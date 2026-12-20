@@ -63,10 +63,10 @@ fn this_repository_passes_the_check_words() {
 
 /// A page of the specification that keeps a table of what is not said is refused, unless it is a context's own page, one of the program's pages that the contexts' page names on its line on the program's own words, or a page that a context's page names under "Never says"; a line said otherwise names no page.
 ///
-/// Scenario: a map of two contexts, one of whose pages keeps a table, names a page of one under "Never says", and links a fourth before and after that part; a contexts' page that names a page of one on its line on the program's own words, and links the fourth on another line; the fourth, which keeps one too; and a file outside the specification that keeps one. Then the context's page names the fourth under "Never says"; then that part opens otherwise; then the contexts' line on the program's words is said otherwise; then the map is taken away.
+/// Scenario: a map of two contexts. The page of one keeps a table, names a page of one under "Never says", and links a fourth before and after that part. The page of the other links the fourth on a line that holds "Never says" after its start, and after a heading that ends the part under "Never says". A contexts' page names a page of one on its line on the program's own words, and links the fourth on another line. The fourth keeps one too, its header with a space after it; a file outside the specification keeps one. Then the first context's page names the fourth under "Never says"; then that part opens otherwise; then the contexts' line on the program's words is said otherwise; then the map is taken away.
 ///
 /// Expected behavior:
-/// - it exits 1, and names the fourth page at its table's line, and nothing else: a link outside those lines names no page, and a file outside the specification is passed over;
+/// - it exits 1, and names the fourth page at its table's line, and nothing else: a link outside those lines names no page, a line that opens otherwise starts no part, a heading ends one, and a file outside the specification is passed over;
 /// - once the context's page names it under "Never says", it exits 0 and prints nothing;
 /// - with that part opening otherwise, it exits 1, and names both pages that the part links;
 /// - with the contexts' line said otherwise, it exits 1, and names the program's page;
@@ -84,7 +84,10 @@ fn an_unnamed_page_of_what_is_not_said_is_refused() {
         "tools/xtask/words.toml",
         "[[phrase]]\nsaid = \"warp drive\"\ninstead = \"engine\"\n",
     );
-    tree.write("crates/map.toml", "contexts = [\"alpha\", \"beta\"]\n");
+    tree.write(
+        "crates/map.toml",
+        "rows = []\ncontexts = [\"alpha\", \"beta\"]\nlayers = []\nui = []\nstrangers = []\n[imports-alone]\n[imported-only-by]\n",
+    );
     let alpha = |opening: &str, named: &str| {
         format!(
             "# Alpha\n\n**Owns:** a word of [the fourth](fourth.md).\n\n{opening} what these pages list as never said: {named}.\n\n{table}\n**Translates at:** [the fourth](fourth.md).\n"
@@ -97,14 +100,18 @@ fn an_unnamed_page_of_what_is_not_said_is_refused() {
     };
     let both = "[one](one.md) and [the fourth](fourth.md)";
     tree.write("docs/spec/alpha.md", &alpha("Never says", "[one](one.md)"));
-    tree.write("docs/spec/beta.md", "# Beta\n");
+    tree.write(
+        "docs/spec/beta.md",
+        "# Beta\n\nIts part \"Never says\" is below [the fourth](fourth.md).\n\nNever says what no page lists.\n\n## Laws\n\nThe [fourth](fourth.md) page.\n",
+    );
     tree.write("docs/spec/one.md", table);
     tree.write(
         "docs/spec/contexts.md",
         &contexts("The program's own words"),
     );
     tree.write("docs/spec/program.md", table);
-    tree.write("docs/spec/fourth.md", &format!("# Fourth\n\n{table}"));
+    let spaced = table.replace("Said |\n|---", "Said | \n|---");
+    tree.write("docs/spec/fourth.md", &format!("# Fourth\n\n{spaced}"));
     tree.write("notes.md", table);
     tree.run("git init --quiet");
 
