@@ -277,10 +277,17 @@ report = "github"
 fix = "Make the code do what the test expects, or change the test where what it expects is wrong. `pnpm --dir typescript/kinegraph run test` shows the whole report."
 
 [member.ui]
-holds = "The pnpm workspace of the web page: `app`, the page that the program serves."
+holds = "The pnpm workspace of the web page: `app`, the page that the program serves, and `tools`, which writes and checks its design system."
 publishes = ["ui/bundle"]
 reads = ["typescript"]
 prepare = "pnpm --dir ui install --frozen-lockfile"
+
+# The design system's generated files, from its sources: the canvas's design tokens and
+# stylesheet. A stale file, and each reason that the table is refused, is a finding.
+[member.ui.check.design-system]
+run = "pnpm --dir ui run gen --check"
+report = "github"
+fix = "Run `pnpm --dir ui run gen`, and commit what it writes; for a refused table, change the sources as `ui/design-system/README.md` says."
 
 [member.ui.check.layout]
 run = "ui/node_modules/.bin/prettier --list-different ui"
@@ -293,11 +300,18 @@ at = "ui"
 report = "github"
 fix = "Change the code as https://oxc.rs/docs/guide/usage/linter/rules/{code}.html says, which shows an example. What the rules are, and why, is in `.oxlintrc.jsonc`."
 
+# A check for each package, so that tsc's paths are read from the package's own folder.
 [member.ui.check.tsc]
-run = "pnpm --dir ui --recursive run typecheck"
+run = "pnpm --dir ui/app run typecheck"
 at = "ui/app"
 report = "tsc"
-fix = "Change the code so that its types agree. `pnpm --dir ui --recursive run typecheck` shows the whole report."
+fix = "Change the code so that its types agree. `pnpm --dir ui/app run typecheck` shows the whole report."
+
+[member.ui.check.tsc-tools]
+run = "pnpm --dir ui/tools run typecheck"
+at = "ui/tools"
+report = "tsc"
+fix = "Change the code so that its types agree. `pnpm --dir ui/tools run typecheck` shows the whole report."
 
 [member.ui.check.rules]
 run = "ast-grep scan --format github ui"

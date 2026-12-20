@@ -1,0 +1,59 @@
+`ui/` is the pnpm workspace of kinegraph's web page: `app`, the page that the program serves, and `tools`, the programs that write and check the design system in `design-system/`, which the page and its boards are drawn to. Both are held to the settings of `typescript/AGENTS.md`.
+
+## Before you
+
+| Before you                                                               | Open                                                         |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| change a colour, a face, a length, a part of the kit, a leaf or a canvas | `ui/design-system/README.md`                                 |
+| change the page                                                          | `typescript/AGENTS.md`, then `[member.ui]` of `members.toml` |
+| change what writes or checks the design system                           | `ui/tools/src/files.ts`                                      |
+
+## Rules
+
+- **`ui/design-system/foundations/tokens.json` is the one source of the design tokens,** written in the Design System artifact's own shape. A table that its schema, `ui/tools/src/schema.ts`, refuses is refused, and the schema admits only what the artifact keeps and the canvas's stylesheet can write, and no curve whose own numbers a browser refuses: a curve's first and third numbers are from 0 to 1; the checks between fields, in `ui/tools/src/table.ts`, refuse the rest. Held by the check `design-system`; the test "a field that the schema refuses is said once, at its path" in `ui/tools/tests/schema.test.ts`; the test "a table whose fields disagree is refused, once for each disagreement" in `ui/tools/tests/table.test.ts`.
+- **What `pnpm --dir ui run gen` writes is never edited:** `ui/design-system/canvas/kit/`. Held by the check `design-system`.
+- **The canvas's stylesheet, `canvas/kit/kinegraph.css`, is the one signed off, byte for byte:** it is written from four sources, `tokens.json`, `components/kit.css`, the faces in `fonts/` and their licences, and `kit.css` is copied into it as it stands, so it is laid out by hand and Prettier leaves it. Held by the test "the generated sheet is the signed-off one, byte for byte" in `ui/tools/tests/files.test.ts`.
+- **A design rule is written once, in its leaf, with what holds it.** Held by a reader.
+- **A canvas under `ui/design-system/canvases/` is kept as it was signed off, with its sign-off record beside it,** and no screen is built before its canvas is signed off. Held by a reader.
+- **Change this file in the change that adds a package to the workspace, or a word to its language.**
+
+## Map
+
+- `ui/app/`: the page, built into `ui/bundle/`.
+- `ui/tools/generate.ts`: writes the design system's generated files; its modules are in `ui/tools/src/`, and their tests in `ui/tools/tests/`.
+- [`ui/design-system/`](design-system/README.md): the design tokens, the leaves, the kit and the canvases.
+
+## Language
+
+Owns:
+
+- **design token**: a named value of `tokens.json`, such as a colour, a length or a duration.
+- **design rule**: a norm of the design system, `DS-<AREA>-NNN`, written in its leaf.
+- **leaf**: a Markdown file of the design system that holds design rules, and opens with the code that it covers.
+- **kit**: the parts that the page and the boards are drawn with: the classes `k-` of `components/kit.css`.
+- **canvas**: a Design canvas project, `canvas.json` and its boards, under `ui/design-system/canvases/<name>/`.
+- **board**: one page of a canvas, a `.dc.html` file.
+- **stylesheet**, or **sheet**: a CSS file, such as `kinegraph.css`, which a board links.
+- **sign-off**: the maintainer's yes to a canvas. Its **sign-off record** stands beside the canvas, with the date and the maintainer's words.
+- **sample titles**: the titles of refusals that a board shows. The server serves the real ones.
+
+Never says:
+
+- **token** alone, for a design token: the runs' token is what moves on an edge.
+- **rule** alone, for a design rule, where `tools/AGENTS.md`'s rule could be read.
+- **approval**, of a canvas: it is a sign-off. An approval is the runs' word, which the screens show.
+- **stand-in** or **placeholder**, for the sample titles.
+
+Uses **check** and **rule** as `tools/AGENTS.md` gives them.
+
+## Commands
+
+Put `target/tools/bin` first on your `PATH`, so that `node` and `pnpm` are the pinned ones.
+
+```sh
+cargo xtask verify --member ui  # every check of the member
+pnpm --dir ui install --frozen-lockfile  # once, and when the lock file changes
+pnpm --dir ui run gen  # writes the design system's generated files again
+pnpm --dir ui run gen --check  # names each stale file, a table or a kit that does not exist, each field the schema refuses, once it takes the table each disagreement between fields, and once none remains each file it names that is missing; writes nothing
+pnpm --dir ui/tools run test tests/files.test.ts  # one file's tests
+```
