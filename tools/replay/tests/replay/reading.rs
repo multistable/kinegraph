@@ -50,7 +50,10 @@ fn a_line_that_is_no_json_is_refused_at_its_line() {
             ADDS.replacen("2.5", "2.5,\"left\":2", 1),
             "holds the key `left` twice",
         ),
-        no_json(ADDS.replacen("\"call\"", "call", 1)),
+        (
+            ADDS.replacen("\"call\"", "call", 1),
+            "it is not JSON: Expected string for object property at column 26",
+        ),
         no_json(ADDS.replacen("2.5", "'x'", 1)),
         no_json(ADDS.replacen("2.5", "+2.5", 1)),
         no_json(ADDS.replacen("2.5", "0x2", 1)),
@@ -139,7 +142,7 @@ fn json_that_is_no_case_is_refused_at_its_line() {
 /// - the program exits 1 with one finding of the rule `case`, at line 2 of the file, which says what is wrong with the id.
 #[test]
 fn an_id_out_of_its_form_is_refused_at_its_line() {
-    let id = "is not `<set>/add/<digest>`, the digest 10 hexadecimal digits";
+    let id = "is not `<set>/add/<digest>`, the digest 10 lowercase hexadecimal digits";
     let planted = [
         (
             ADDS.replacen("\"3/add/1519e2f276\"", "31519", 1),

@@ -8,6 +8,7 @@ use crate::folder::{Folder, run};
 /// Scenario: beside a folder that the program can judge, it runs with no word, with an unknown command, with a word too many, and over a folder that is not there.
 ///
 /// Expected behavior:
+/// - the folder itself is judged, and the run exits 0;
 /// - each run exits 2 and prints no finding;
 /// - each says on standard error why it judged nothing: the words ask for nothing that it does; the command is no command of it; the folder is not there.
 #[test]

@@ -219,7 +219,7 @@ pub(crate) fn read(line: &str) -> Result<Case, NotACase> {
 fn set_of_id(id: &str, call: &str) -> Result<usize, NotACase> {
     let wrong = || {
         NotACase(format!(
-            "its id `{id}` is not `<set>/{call}/<digest>`, the digest {DIGEST} hexadecimal digits"
+            "its id `{id}` is not `<set>/{call}/<digest>`, the digest {DIGEST} lowercase hexadecimal digits"
         ))
     };
     let (number, rest) = id.split_once('/').ok_or_else(wrong)?;
