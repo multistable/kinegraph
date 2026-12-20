@@ -2,36 +2,16 @@
 // The check `boards`: the signed-off boards pass it, each fault planted in a small board is refused
 // at its line, by its design rule, CSS that a parser cannot read is refused at its line, and the
 // program says each fault and how it exits.
-import { spawnSync } from "node:child_process";
-import {
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { readFileSync } from "node:fs";
 
-import { afterAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 
 import { ADDITION, boardFaults, MENDS, type System } from "../src/boards.ts";
 import { boards, type Drawn, drawnWith, GENERATED } from "../src/files.ts";
+import { holding, ROOT, run, TABLE, taking } from "./repository.ts";
 
-const ROOT = new URL("../../../", import.meta.url);
-const TABLE = "ui/design-system/foundations/tokens.json";
 /** A board of a canvas of its own, which no departure of the signed-off canvas names. */
 const SMALL = "ui/design-system/canvases/small/a.dc.html";
-const made: string[] = [];
-
-afterAll(() => {
-  for (const root of made) {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
 
 /** The system as the repository holds it: the canvas's stylesheet, and the type scale. */
 const SYSTEM = systemOf(drawnWith(ROOT));
@@ -42,17 +22,6 @@ function systemOf(drawn: Drawn): System {
     throw new Error(`the system cannot be read: ${drawn.faults.join("; ")}`);
   }
   return drawn.system;
-}
-
-/** Returns the root of a small repository that holds the files given, and nothing else. */
-function holding(files: Readonly<Record<string, string>>): URL {
-  const root = mkdtempSync(join(tmpdir(), "kinegraph-boards-"));
-  made.push(root);
-  for (const [path, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(root, path)), { recursive: true });
-    writeFileSync(join(root, path), text);
-  }
-  return pathToFileURL(`${root}/`);
 }
 
 /** Returns a board as a canvas writes one: its links, its own styles on line 7, then its body. */
@@ -453,25 +422,15 @@ test("CSS of a board that a parser cannot read is refused at its line", () => {
   ]);
 });
 
-/** The tools of the repository, whose program and code a small repository takes. */
-const TOOLS = fileURLToPath(new URL("../", import.meta.url));
-
 /** Runs the check `boards` in a small repository of one board: how it exits, and its lines. */
 function lint(text: string): [number | null, string[]] {
-  const root = fileURLToPath(
-    holding({
-      [TABLE]: readFileSync(new URL(TABLE, ROOT), "utf8"),
-      [GENERATED.sheet]: readFileSync(new URL(GENERATED.sheet, ROOT), "utf8"),
-      [SMALL]: text,
-    }),
-  );
-  cpSync(join(TOOLS, "boards.ts"), join(root, "ui/tools/boards.ts"));
-  cpSync(join(TOOLS, "src"), join(root, "ui/tools/src"), { recursive: true });
-  symlinkSync(join(TOOLS, "node_modules"), join(root, "ui/tools/node_modules"));
-  const ran = spawnSync(process.execPath, [join(root, "ui/tools/boards.ts")], {
-    encoding: "utf8",
+  const root = holding({
+    [TABLE]: readFileSync(new URL(TABLE, ROOT), "utf8"),
+    [GENERATED.sheet]: readFileSync(new URL(GENERATED.sheet, ROOT), "utf8"),
+    [SMALL]: text,
   });
-  return [ran.status, ran.stdout.split("\n").filter((line) => line !== "")];
+  taking(root, "boards.ts");
+  return run(root, "boards.ts");
 }
 
 /**

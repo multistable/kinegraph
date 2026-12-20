@@ -2,12 +2,11 @@
 // The design system as the repository holds it: its generated files current, the canvas's
 // stylesheet the one signed off, and its leaves and IDs whole; and what the boards are drawn with,
 // refused in a repository with no table or no stylesheet.
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { basename, dirname, join, relative } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { readdirSync, readFileSync } from "node:fs";
+import { basename, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 
-import { afterAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 
 import {
   boards,
@@ -21,29 +20,10 @@ import {
 } from "../src/files.ts";
 import { idFaults, leafFaults } from "../src/leaves.ts";
 import { read as readTable } from "../src/table.ts";
+import { holding, ROOT, rooted, TABLE } from "./repository.ts";
 
-const ROOT = new URL("../../../", import.meta.url);
-const TABLE = "ui/design-system/foundations/tokens.json";
 const outcome = await generate(ROOT);
 const written = outcome.kind === "written" ? outcome.files : [];
-const made: string[] = [];
-
-afterAll(() => {
-  for (const root of made) {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-/** Returns the root of a small repository that holds the files given, and nothing else. */
-function holding(files: Readonly<Record<string, string>>): URL {
-  const root = mkdtempSync(join(tmpdir(), "kinegraph-files-"));
-  made.push(root);
-  for (const [path, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(root, path)), { recursive: true });
-    writeFileSync(join(root, path), text);
-  }
-  return pathToFileURL(`${root}/`);
-}
 
 /** Returns the path, from the repository's root, of every file under a folder of it. */
 function under(folder: string): string[] {
@@ -184,8 +164,8 @@ test("every ID that the design system names is a design rule's", () => {
 test("a repository with no table or no stylesheet is refused, and says each that does not exist", () => {
   const roots = [holding({}), holding({ [GENERATED.sheet]: "" }), holding({ [TABLE]: "{}" })];
 
-  const said = roots.map((root) => drawnWith(root));
-  const refused = drawnWith(holding({ [TABLE]: "{}", [GENERATED.sheet]: "" }));
+  const said = roots.map((root) => drawnWith(rooted(root)));
+  const refused = drawnWith(rooted(holding({ [TABLE]: "{}", [GENERATED.sheet]: "" })));
 
   expect(said).toEqual([
     {
@@ -220,7 +200,7 @@ test("every board of every canvas is read, whatever its name holds", () => {
     [`${canvases}/loose.dc.html`]: "in no canvas",
   });
 
-  const read = boards(root)
+  const read = boards(rooted(root))
     .toSorted((one, other) => one.path.localeCompare(other.path))
     .map(({ path, text }) => [path, text]);
 
