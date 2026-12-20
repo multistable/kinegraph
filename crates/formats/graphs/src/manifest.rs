@@ -9,7 +9,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::{KindName, KindVersion, Literal, Name, Object, One, Retry, TriggerKindName};
+use crate::{ErrorType, KindName, KindVersion, Literal, Name, Object, One, Retry, TriggerKindName};
 
 /// What a kind states of itself, for one of its versions (manifest §1).
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
@@ -39,6 +39,9 @@ pub struct Effect {
     pub config: Map<String, Value>,
     /// The effect's one port, `main`.
     pub ports: EffectPorts,
+    /// The failures of the kind's own code, each by its error type (errors §4). Left out, its code fails in no way of its own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub failures: Option<BTreeMap<ErrorType, StatedFailure>>,
     /// What a node of the kind takes where it leaves `retry` out.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub retry: Option<Retry>,
@@ -98,6 +101,9 @@ pub struct Process {
     /// The runner whose program the work of a mounted process is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub runner: Option<Runner>,
+    /// The failures of the kind's own code, each by its error type (errors §4). Left out, its code fails in no way of its own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub failures: Option<BTreeMap<ErrorType, StatedFailure>>,
     /// What a node of the kind takes where it leaves `retry` out.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub retry: Option<Retry>,
@@ -175,6 +181,17 @@ pub struct Trigger {
     /// Whether a node of the kind names a connection. Left out, it names none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub connection: Option<ConnectionField>,
+}
+
+/// What a kind states of one failure of its own code (errors §4).
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct StatedFailure {
+    /// What went wrong where the kind fails so, for whoever reads the error.
+    pub description: String,
+    /// The schema of the error's `details`, which is an object's. Left out, the error has no `details`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub details: Option<Map<String, Value>>,
 }
 
 /// What a kind gives for what it is given: a configuration, a port and what the port gave (manifest §4).

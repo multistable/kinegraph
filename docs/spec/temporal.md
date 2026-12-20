@@ -94,7 +94,7 @@ What the worker page says of an attempt (§4) is kept by Temporal's own limits:
 
 **What a worker gives back.** The activity's result is the `result` of a `settle` (worker §3). A failure is an application failure of Temporal's: its type is the error's `type`, its message the `message`, and its one detail the `details`; it is marked as not to be tried again where `retryable` is false, and its delay before a next try is `retry_after_seconds`.
 
-The runner validates a result when it arrives, and one that does not pass fails the attempt as `result.violated` (worker §3). No reply goes back to a worker here, so `ended` and `unknown` have no place, and the worker's library validates a result first, against the manifest that it carries, and writes a violation in the worker's own log.
+The runner validates a result or a failure when it arrives, and one that does not pass fails the attempt as `result.violated` or `failure.violated` (worker §3). No reply goes back to a worker here, so `ended` and `unknown` have no place, and the worker's library validates each first as the runner will, against the manifest that it carries, and writes a violation in the worker's own log.
 
 ## 6. A mounted process is a program
 
@@ -117,7 +117,7 @@ The work of a mounted process (manifest §1) is a program of Temporal's that its
 | `kinegraph.message` | the run's program | `id`, `name`, `payload` | a message of the process's own that was admitted (machine §5.8) |
 | `kinegraph.stop_emitting` | the run's program | `port` | the port is at its cap (machine §5.7) |
 
-The program is written with kinegraph's library for Temporal (worker §5), which sends the two signals and waits for Temporal's word that each arrived before it sends the next, so that they arrive in the order in which the program made them. It says `kinegraph.ended` however the author's code ends: with nothing where the code returned, and with the `failure` where it ended in an error, whether the code gave the failure or the library caught it. What the program returns to Temporal is read by no one.
+The program is written with kinegraph's library for Temporal (worker §5), which sends the two signals and waits for Temporal's word that each arrived before it sends the next, so that they arrive in the order in which the program made them. It says `kinegraph.ended` however the author's code ends: with nothing where the code returned, and with the `failure` where it ended in an error, whether the code gave the failure or the library caught the error, which it gives as `attempt.crashed` ([errors](errors.md) §3.1). What the program returns to Temporal is read by no one.
 
 **It ends in one of three ways,** as the worker page says (§5). It says `kinegraph.ended`. Or the runner settles its attempt as `attempt.timed_out` at the deadline, by a timer of the run's own, which each execution sets again (§7), and cancels the program. Or the machine's `cancel` ends it: the runner asks Temporal to cancel the program by its id, and a program that has ended already is not there to cancel. A process that closes by an emission is cancelled so (machine §6), and its `kinegraph.ended`, if it comes, finds the firing closed and changes nothing (machine §5.3).
 

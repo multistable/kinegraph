@@ -19,6 +19,7 @@ A kind has one *manifest* for each of its versions. A manifest is a JSON object 
 | `messages` | the messages that a process takes, by name (§3) | a process alone |
 | `state` | the schema of what a process keeps between its turns (§3) | a process that takes turns, required |
 | `runner` | the runner whose program the work of a mounted process is: `temporal` (below) | a mounted process alone |
+| `failures` | the failures of the kind's own code, by error type ([errors](errors.md) §4) | an effect and a process |
 | `retry`, `timeout_seconds` | what a node of the kind takes where it leaves them out (document §2) | |
 | `connection` | whether a node of the kind names a connection: `required` or `optional`. Left out, it names none ([providers](providers.md) §3) | |
 | `examples` | what the kind gives for what it is given (§4) | required of a manifest that is made from a kind's code, which its library asks for |
@@ -44,6 +45,9 @@ A kind has one *manifest* for each of its versions. A manifest is a JSON object 
     "main": {
       "schema": {"type": "object", "properties": {"refund_id": {"type": "string"}}, "required": ["refund_id"]}
     }
+  },
+  "failures": {
+    "shop.busy": {"description": "The payment desk is closed, and opens again."}
   },
   "retry": {"attempts": 3},
   "examples": [
@@ -83,6 +87,8 @@ The keyword covers its position and every position inside it. A position inside 
 | `cap` | the most emissions that one firing makes on the port, an integer of 1 or more. Left out, the port emits once | a process's port that does not close |
 
 **An effect states one port, `main`.** Its shape gives it a second, `error`, which has the type of an error (document §4). **A process states each port that it emits on, but for those that it leaves to its nodes (below), and at least one that closes.** An emission on a port that closes ends the firing (foundations §2.1), so such a port emits once. Its shape gives it one more port that closes, `failed`, on which it closes where its work fails (foundations §2.3), also with the type of an error. A manifest states no port named `error` or `failed`.
+
+**A kind states its own failures.** `failures` gives each error type that the kind's code fails with a `description` and, where such an error holds any, the schema of its `details` ([errors](errors.md) §4). A process states there the errors that it closes on `failed` with, too.
 
 **A position that the node states.** A manifest may leave a position of a port's schema to each node, with the keyword `x-stated-by` and the name of a field of `config`:
 
@@ -177,12 +183,13 @@ A version is a promise, and the types page says when its types keep it: what the
 - whether it takes a connection: a kind that takes one goes on taking it, and one that does not require one does not come to ([providers](providers.md) §3);
 - its ports: none is added and none is taken away, and each keeps whether it closes and its cap;
 - its messages: none is taken away. A new one is growth in what the kind takes;
+- its `failures`: no error type is added and none is taken away, and the schema of each one's `details` is kept as the type of a port is (types §2.7). One taken away would make wrong a node that names it among its `non_retryable_error_types`, and one added is an error that no document was checked against;
 - what each position of `config` takes: each `x-takes` stays as it is. A wider one would read text that a document already holds in another way, as where `{{` becomes a slot;
 - each `x-stated-by`;
 - its `node_ports`: it is neither added nor taken away, and `stated_by` stays as it is. Its `schema` is the type of a port, and is kept as one (types §2.7);
 - what the schemas of what it takes say beyond a type, in `config`, in each message and in `state`: a refinement, and any other keyword that can refuse a value (types §2.1). None is added and none is changed, though one may be taken away. Fit does not see these (types §2.3), and a narrower one would refuse a value that a document already writes or that a process already saved.
 
-A change to any of these owes a new version. The description, the examples, and what `retry` and `timeout_seconds` are where a node leaves them out may change under one version. No document that was right becomes wrong by them, though a node that left one out follows the new number.
+A change to any of these owes a new version. The description, each failure's `description`, the examples, and what `retry` and `timeout_seconds` are where a node leaves them out may change under one version. No document that was right becomes wrong by them, though a node that left one out follows the new number.
 
 ## 7. What the check refuses
 
@@ -196,7 +203,9 @@ The check refuses a manifest in which:
 6. an effect holds `node_ports`; or `stated_by` names a field that `config` does not declare, that is not there a list of objects whose schema requires `name`, a text, and declares `cap`, an integer, or that takes an expression;
 7. an effect states a port other than `main`, or gives it `closes` or `cap`; a process states no port that closes, or gives a `cap` to one that does; or a port is named `error` or `failed`;
 8. an effect holds `messages`, `state` or `runner`; a process that names no runner holds no `state`; a process names a runner other than `temporal`; or a process that names one holds `state` or `retry`, or states no `timeout_seconds`;
-9. an example names a port that neither the kind nor the example's own `with` states, or does not pass the schema that it is held to.
+9. an example names a port that neither the kind nor the example's own `with` states, or does not pass the schema that it is held to;
+10. `failures` names an error type that is not written as one is, that does not open with the namespace of a kind that has one, or that the engine makes ([errors](errors.md) §2, §3); or gives one a `details` that is not the schema of an object;
+11. `retry` names, among its `non_retryable_error_types`, an error type that no attempt of the kind can fail with (errors §5).
 
 It refuses a lock file that holds two manifests of one kind and version. A document that names a kind which the lock file does not hold is refused as the document page says (document §2).
 
@@ -229,7 +238,7 @@ Never said, with what is said instead:
 
 **Why the configuration is exact.** A field that a kind does not take is a mistake in the document, most often a misspelt name. An exact object lets the check say so, where a loose one would carry the field to the code and lose it there.
 
-**Why an effect states `main` alone.** Every effect fails in one way, with an error of one type. A port that each manifest wrote out again could differ from one kind to the next, and every reader of an error would have to ask which kind it came from.
+**Why an effect states `main` alone.** Every effect fails in one way: on its other port, `error`, whose errors are told apart by their error type (errors §5). A port that each manifest wrote out again could differ from one kind to the next, and every reader of an error would have to ask which kind it came from.
 
 **Why a port says whether it closes.** Whether an emission ends a firing is a fact about the port, and the same for every node of the kind. Stated once in the manifest, it is there for an author to read before any run, and the kind's code has no second way to say it.
 

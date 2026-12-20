@@ -34,6 +34,16 @@
           "$ref": "#/$defs/EffectPorts",
           "description": "The effect's one port, `main`."
         },
+        "failures": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$": {
+              "$ref": "#/$defs/StatedFailure"
+            }
+          },
+          "description": "The failures of the kind's own code, each by its error type (errors §4). Left out, its code fails in no way of its own."
+        },
         "retry": {
           "description": "What a node of the kind takes where it leaves `retry` out.",
           "$ref": "#/$defs/Retry"
@@ -126,6 +136,16 @@
         "runner": {
           "description": "The runner whose program the work of a mounted process is.",
           "$ref": "#/$defs/Runner"
+        },
+        "failures": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$": {
+              "$ref": "#/$defs/StatedFailure"
+            }
+          },
+          "description": "The failures of the kind's own code, each by its error type (errors §4). Left out, its code fails in no way of its own."
         },
         "retry": {
           "description": "What a node of the kind takes where it leaves `retry` out.",
@@ -253,6 +273,25 @@
         "schema"
       ],
       "description": "A port of an effect, which emits once."
+    },
+    "StatedFailure": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string",
+          "description": "What went wrong where the kind fails so, for whoever reads the error."
+        },
+        "details": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "The schema of the error's `details`, which is an object's. Left out, the error has no `details`."
+        }
+      },
+      "required": [
+        "description"
+      ],
+      "description": "What a kind states of one failure of its own code (errors §4)."
     },
     "Retry": {
       "type": "object",

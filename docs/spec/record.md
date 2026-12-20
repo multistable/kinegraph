@@ -24,7 +24,7 @@ A record is not what a run goes on from. A run goes on from the occurrences that
 | `edition` | the edition that the run keeps, from its first step on ([versions](versions.md) §2) |
 | `status` | `pending`, `running`, or how the run ended (§3) |
 | `written_by` | who wrote the status: `machine` or `runner` (§3) |
-| `error` | where the run ended as `failed`: an error's `type`, `message` and `details` (document §4) |
+| `error` | where the run ended as `failed`: its error ([errors](errors.md) §3.3) |
 | `trigger` | the id of the trigger that the run started from. Its firing's emission is the run's event of a trigger |
 | `started_by` | the name of the principal that started the run, for a start by name. A run that a request at the door, a provider's event or a call started has none |
 | `caller` | where the run was called: the caller's run, node, tag and depth |
@@ -49,7 +49,7 @@ A record holds every firing of the run, each by its node and its tag:
 | `ports` | the ports that it made active |
 | `config`, `secrets` | for a firing whose work is done outside the machine: its configuration as it was resolved when the firing started, and the secrets that it reads, as a job carries both (worker §2) |
 | `asked` | for an approval: its title and its context as they were resolved (kinds §6) |
-| `error` | where the firing failed: the error's `type`, `message` and `details` |
+| `error` | where the firing failed: its error ([errors](errors.md) §1) |
 | `attempts` | the attempts at its work (§2.3) |
 | `turns` | for a process that takes turns: how many it has taken |
 | `called_run` | for a call: the id of the run that it started |
@@ -67,7 +67,7 @@ A firing's `attempts` are those at its job, and for a process that takes turns t
 | `attempt` | the attempt's number, from 1 |
 | `worker` | the name and the build of the worker that took it (worker §3), where one did |
 | `handed_out_at`, `ended_at` | the instants at which it was handed out and at which it ended |
-| `failure` | where it failed: the failure as the worker, the runner of a mounted process or the engine settled it, with its `type`, `message`, `details` and `retryable` (worker §3, §4) |
+| `failure` | where it failed: the failure as the worker, the runner of a mounted process or the engine settled it ([errors](errors.md) §1) |
 
 ### 2.4 Of a token
 
@@ -128,7 +128,7 @@ A run that is live and whose `open` is empty is between two steps.
 
 `written_by` is `machine` where the machine worked the status out: `pending`, `running`, `completed`, `failed` and `cancelled` (foundations §2.3).
 
-It is `runner` for the three endings that are written from outside the machine (foundations §2.3): `terminated` and `timed_out`, where the run was ended from outside it, and `failed`, with an error of the type `engine.failed`, where the engine itself could not go on. The runner observes such an ending and writes it. No step is made for it, so the state says nothing of it, and the runner settles the record as the machine settles a run that ends as `failed`: each firing that was pending is shown as skipped, each that was running as failed, with the run's end as its reason, and `open` is empty.
+It is `runner` for the three endings that are written from outside the machine (foundations §2.3): `terminated` and `timed_out`, where the run was ended from outside it, and `failed`, with the error `engine.failed`, where the engine itself could not go on. The runner observes such an ending and writes it. No step is made for it, so the state says nothing of it, and the runner settles the record as the machine settles a run that ends as `failed`: each firing that was pending is shown as skipped, each that was running as failed, with the error `run.ended` ([errors](errors.md) §3.1), and `open` is empty.
 
 ## 4. What is whole, and what is never there
 

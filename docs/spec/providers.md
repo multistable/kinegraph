@@ -92,7 +92,7 @@ A manifest of any shape may hold `connection`, which is `required` or `optional`
 
 **kinegraph keeps the name and nothing more.** It holds no credential of an outside system, runs no sign-in and has no list of accounts. The provider resolves the name where its work runs, for the space that the work is of, as a worker's library resolves a secret's (worker §2).
 
-A job carries its node's connection in a field of its own, `connection`, beside `given`, and leaves the field out where the node names none. Where a connection is optional and a node names none, the provider chooses one for the space. Where the provider knows no connection of the name, the attempt fails with an error of type `connection.not_found`, and no further attempt is made.
+A job carries its node's connection in a field of its own, `connection`, beside `given`, and leaves the field out where the node names none. Where a connection is optional and a node names none, the provider chooses one for the space. Where the provider knows no connection of the name, the attempt fails with the error `connection.not_found` ([errors](errors.md) §3.1), and no further attempt is made.
 
 ## 4. Work by namespace
 
@@ -132,14 +132,14 @@ This object is the job's `given`. `deployment` is the deployment's number (deplo
 
 | Field | Holds, for each |
 |---|---|
-| `subscribed` | wanted key of a subscription: the `key`, and either the subscription's `id`, a text, or an `error` (document §4) |
+| `subscribed` | wanted key of a subscription: the `key`, and either the subscription's `id`, a text, or an `error` ([errors](errors.md) §3.4) |
 | `removed` | unwanted subscription: its `id`, and an `error` where it could not be removed |
 
-A result that does not hold the two lists in this form does not pass, and its attempt is a failed one, as any attempt is whose result does not pass (worker §3).
+A result that does not hold the two lists in this form does not pass, and its attempt is a failed one, as any attempt is whose result does not pass (worker §3). The failure that the provider's worker settles an attempt at the job with, and each `error` of its result, are held as [errors](errors.md) §3.4 says.
 
 **A result is applied to a subscription as it then is,** which a deployment may have changed since the job was asked. When the job settles with a result:
 
-- A key of a subscription that the job asked for, and that is still wanted, is `listening` under the `id` that was answered for it, or `failed` with its `error`. One that the result does not name is `failed`, and its error says that the result held nothing for it.
+- A key of a subscription that the job asked for, and that is still wanted, is `listening` under the `id` that was answered for it, or `failed` with its `error`. One that the result does not name is `failed`, and its error is `subscription.no_result` ([errors](errors.md) §3.4).
 - An `id` that is answered for a key of a subscription that is no longer wanted is kept, and its subscription is `removing`, so that the next upkeep asks for its removal.
 - A subscription whose removal is answered without an error is forgotten. Where it is wanted again, it loses its id and stays `pending`, and the next upkeep asks for it anew.
 - Any other removal that the job asked for changes nothing: its subscription stays as it is. What a result names that the job did not ask is ignored.

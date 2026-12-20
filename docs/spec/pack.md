@@ -61,10 +61,10 @@ At most 524,288 bytes of a body are read. `body` is null where the reply has non
 | The reply | What follows |
 |---|---|
 | a status in the 200s | `main` |
-| status 429 | a failure of type `http.rate_limited`, retryable. It says to wait what the reply's `Retry-After` says, where that is a number of seconds written in digits alone, and 30 seconds otherwise |
-| status 408, or one in the 500s | a failure of type `http.unavailable`, retryable |
-| any other status | a failure of type `http.status`, not retryable. Its `details` hold `status_code` and `body_excerpt`, the first 500 bytes of the body, read as text as `body` is |
-| none: no connection was made, or it broke | a failure of type `http.unreachable`, retryable |
+| status 429 | a failure with the error type `http.rate_limited`, retryable. It says to wait what the reply's `Retry-After` says, where that is a number of seconds written in digits alone, and 30 seconds otherwise |
+| status 408, or one in the 500s | a failure with the error type `http.unavailable`, retryable |
+| any other status | a failure with the error type `http.status`, not retryable. Its `details` hold `status_code` and `body_excerpt`, the first 500 bytes of the body, read as text as `body` is |
+| none: no connection was made, or it broke | a failure with the error type `http.unreachable`, retryable |
 
 Where `fail_on_status` is `false`, every reply goes to `main`, whatever its status, and only the last row fails.
 
@@ -80,7 +80,7 @@ Where `fail_on_status` is `false`, every reply goes to `main`, whatever its stat
 
 What is sent is as §3 says, and both of the worker's headers are added, since there is always a body and the method is never `GET`.
 
-`main` gives `status_code` and `duration_ms`, as §3 does, and nothing of the reply's body. The reply is judged as §3's table judges it, so its failures are `http.rate_limited`, `http.unavailable` and `http.unreachable` as there, with one row changed: any status that is not in the 200s, 408, 429 or in the 500s is a failure of type `webhook.rejected`, not retryable, with the same `details`.
+`main` gives `status_code` and `duration_ms`, as §3 does, and nothing of the reply's body. The reply is judged as §3's table judges it, so its failures are `http.rate_limited`, `http.unavailable` and `http.unreachable` as there, with one row changed: any status that is not in the 200s, 408, 429 or in the 500s is a failure with the error type `webhook.rejected`, not retryable, with the same `details`.
 
 ## 5. The proof that a request carries
 
@@ -119,20 +119,20 @@ A node of this kind asks one question of a model through Anthropic's Messages AP
 | `model` | the name of the model that answered |
 | `usage` | an object of two whole numbers, `input_tokens` and `output_tokens` |
 
-Where `output_schema` is stated, the model is made to answer with one value of that schema, and the worker validates the value against it (types §2.5). A reply that holds no such value, or one that does not pass, is a failure of type `llm.schema_mismatch`, retryable; where the value does not pass, the failure's message holds the violation (types §2.5). Where none is stated, a reply that holds no text is a failure of type `llm.empty_response`, retryable.
+Where `output_schema` is stated, the model is made to answer with one value of that schema, and the worker validates the value against it (types §2.5). A reply that holds no such value, or one that does not pass, is a failure with the error type `llm.schema_mismatch`, retryable; the failure's `details` are the violation ([errors](errors.md) §1), which says `missing` of the whole value where the reply holds none. Where none is stated, a reply that holds no text is a failure with the error type `llm.empty_response`, retryable.
 
 **How the service's reply is judged:**
 
 | The service answers | What follows |
 |---|---|
 | status 200 | `main` where the reply holds what was asked. Where it does not, `llm.schema_mismatch` or `llm.empty_response`, as the paragraph on `output_schema` says |
-| status 429 | a failure of type `llm.rate_limited`, retryable. It says to wait what the service says, and 30 seconds where it says nothing |
-| status 401 or 403 | a failure of type `llm.auth_error`, not retryable |
-| status 400, 404 or 422 | a failure of type `llm.bad_request`, not retryable |
-| any other status in the 400s | a failure of type `llm.api_error`, not retryable |
-| any other status, or no reply | a failure of type `llm.unavailable`, retryable |
+| status 429 | a failure with the error type `llm.rate_limited`, retryable. It says to wait what the service says, and 30 seconds where it says nothing |
+| status 401 or 403 | a failure with the error type `llm.auth_error`, not retryable |
+| status 400, 404 or 422 | a failure with the error type `llm.bad_request`, not retryable |
+| any other status in the 400s | a failure with the error type `llm.api_error`, not retryable |
+| any other status, or no reply | a failure with the error type `llm.unavailable`, retryable |
 
-Each failure that is not retryable holds the status in its `details`.
+Each failure that is not retryable holds the status in its `details`, as `status_code`.
 
 An attempt that is made again asks again, and the service counts the question again. Nothing here makes a question safe to repeat.
 

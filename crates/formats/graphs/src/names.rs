@@ -36,6 +36,10 @@ pub struct TriggerKindName(
     #[schemars(pattern(r"^[a-z][a-z0-9_]*\.[A-Za-z0-9_.-]{1,128}$"))] pub String,
 );
 
+/// An error type: two or more parts joined by dots, each a lower-case letter and then lower-case letters, digits and `_` (errors §2).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
+pub struct ErrorType(#[schemars(pattern(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$"))] pub String);
+
 /// A kind's version, as a document writes it after the `@`: 1 to 64 of letters, digits, `_`, `.` and `-` (document §2).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct KindVersion(#[schemars(pattern(r"^[A-Za-z0-9_.-]{1,64}$"))] pub String);

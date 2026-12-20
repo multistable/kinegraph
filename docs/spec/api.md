@@ -294,7 +294,7 @@ Never said, with what is said instead:
 | Not said | Said |
 |---|---|
 | endpoint | route, or call |
-| error code, of a refusal | reason. An error code is the foundations' word, for a kind of failure of work |
+| error type, of a refusal | reason. An error type is the [errors](errors.md) page's word, for a way in which work fails |
 | response, of what a server gives its client | reply |
 | cursor, page token | `next`, and `after` |
 | event stream, live feed | an update, which a reader asks for (record §7) |

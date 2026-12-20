@@ -86,9 +86,9 @@ A run's status is `pending`, `running`, or one of three final ones that the mach
 4. `failed`, where the run would complete and its output cannot be worked out;
 5. `completed` otherwise.
 
-The machine writes those. Three endings are written from outside it, by whoever observes them, and a run's record says who wrote its status: `terminated` and `timed_out`, where a run was ended from outside it; and `failed`, where the engine itself could not go on: its runner writes that, with an error code that says so.
+The machine writes those. A run that it ends as `failed` has the error `run.stalled`, `run.unanswered_failure` or `run.no_output`, by which of the three applied ([errors](errors.md) §3.3). Three endings are written from outside it, by whoever observes them, and a run's record says who wrote its status: `terminated` and `timed_out`, where a run was ended from outside it; and `failed`, where the engine itself could not go on: its runner writes that, with the error `engine.failed`.
 
-When a run ends as `failed` or `cancelled`, each firing that is still pending is settled as skipped, and each that is still running as failed, with the run's end as its reason. A run that ends as `completed` has none left (law 10).
+When a run ends as `failed` or `cancelled`, each firing that is still pending is settled as skipped, and each that is still running as failed, with the error `run.ended` (errors §3.1). A run that ends as `completed` has none left (law 10).
 
 ### 2.4 Order
 
@@ -147,7 +147,7 @@ So the firings and tokens of a run are bounded by numbers that its documents sta
 
 Two engines, or two runners, give *the same* run when these observations are equal:
 
-- the run's final status, its error code and its output;
+- the run's final status, its error type and its output;
 - each firing's node, tag, phase, active ports and payload, after secrets are withheld;
 - each token's node, port, tag and payload, after secrets are withheld;
 - the commands with their keys, in order;
@@ -242,7 +242,6 @@ Other words used here:
 | **schema** | what a payload must be like |
 | **type**, **fit** | what a value may be, and that one type may stand where another is expected. The [types](types.md) page states both |
 | **canonical form** | the one written form of a JSON value, and so of a document: two files that hold the same value have the same one |
-| **error code** | the fixed name of a kind of failure |
 
 Never said, with what is said instead:
 
