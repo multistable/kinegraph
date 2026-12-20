@@ -84,3 +84,6 @@ pub(crate) const DRAWN_PAIRS: &str = r#"{"id":"9/lettered/d9e70c8a73","call":"le
 
 /// A set of one set, whose two members each hold an id that the run drew.
 pub(crate) const SET_OF_A_SET: &str = r#"{"id":"9/grouped/7d37eb87ef","call":"grouped","in":{"parent":"00000000-0000-4000-8000-000000000001"},"out":{"returned":[["x:00000000-0000-4000-8000-000000000002","y:00000000-0000-4000-8000-000000000003"]]},"types":{"/out/returned":"set","/out/returned/0":"set"},"moves":{"/out/returned/0/0":"id","/out/returned/0/1":"id"},"test":{"name":"test_invented","summary":"An invented question.","scenario":"It is asked once.","expected":"Its answer."}}"#;
+
+/// A set of two members of one key, one holding an id that the run drew and the other `zz`.
+pub(crate) const ONE_KEY_TWICE: &str = r#"{"id":"9/keyed_twice/9fa30f0e54","call":"keyed_twice","in":{"parent":"00000000-0000-4000-8000-000000000001"},"out":{"returned":[["a","00000000-0000-4000-8000-000000000002"],["a","zz"]]},"types":{"/out/returned":"set"},"moves":{"/out/returned/0/1":"id"},"test":{"name":"test_invented","summary":"An invented question.","scenario":"It is asked once.","expected":"Its answer."}}"#;

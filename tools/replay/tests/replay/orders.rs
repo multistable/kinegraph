@@ -4,8 +4,8 @@
 use replay::{Answer, Json, Returned, Slot, Type};
 
 use crate::cases::{
-    BIG, CLOCKED_BESIDE, DATED, DRAWN_PAIRS, LEFT, NAMED_BEFORE, NESTED, PAIRED, PAIRS, SET,
-    SET_OF_A_SET, SPANNED, STAMPED, TIMED_BESIDE, TIMED_SET,
+    BIG, CLOCKED_BESIDE, DATED, DRAWN_PAIRS, LEFT, NAMED_BEFORE, NESTED, ONE_KEY_TWICE, PAIRED,
+    PAIRS, SET, SET_OF_A_SET, SPANNED, STAMPED, TIMED_BESIDE, TIMED_SET,
 };
 use crate::comparing::{assert_equal, judged, unequal_at};
 use crate::stand_in::{answer, number, object, returned, text, typed};
@@ -174,12 +174,12 @@ fn named(both: [&str; 2]) -> Answer {
     typed(answer, "/out/returned/both", Type::Set)
 }
 
-/// The ids that a run drew are numbered once the sets are in order: the members of each set are met in the order in which they stand, a set within a set too, and a place where the slot says its engine drew an id moves with its member.
+/// The ids that a run drew are numbered once the sets are in order: the members of each set are met in the order in which they stand, a set within a set too, and a place where the slot says its engine drew an id moves with its member, and ranks it as a drawn id written as a version-4 UUID does.
 ///
-/// Scenario: the pairs that map `a` to `x` and `b` to a drawn id are answered with `b` first, mapped to the number 17 at a place where the slot says it drew an id; the set of one set, whose members hold drawn ids after `x:` and `y:`, is answered with the inner members in the other order, with fresh ids.
+/// Scenario: the pairs that map `a` to `x` and `b` to a drawn id are answered with `b` first, mapped to the number 17 at a place where the slot says it drew an id; the set of one set, whose members hold drawn ids after `x:` and `y:`, is answered with the inner members in the other order, with fresh ids; the set of `a` with a drawn id and `a` with `zz` is answered with 17 at a place where the slot says it drew an id, in each order.
 ///
 /// Expected behavior:
-/// - both answers make their cases equal.
+/// - each answer makes its case equal.
 #[test]
 fn ids_are_numbered_once_the_sets_are_in_order() {
     let test = "ids_are_numbered_once_the_sets_are_in_order";
@@ -207,6 +207,38 @@ fn ids_are_numbered_once_the_sets_are_in_order() {
             ..returned(Json::Array(vec![inner]))
         })
     });
+    let twice: [Slot; 2] = [
+        |_| {
+            keyed_twice(
+                [
+                    Json::Array(vec![text("a"), number("17")]),
+                    texts(&["a", "zz"]),
+                ],
+                0,
+            )
+        },
+        |_| {
+            keyed_twice(
+                [
+                    texts(&["a", "zz"]),
+                    Json::Array(vec![text("a"), number("17")]),
+                ],
+                1,
+            )
+        },
+    ];
+    for slot in twice {
+        assert_equal(test, "9-records.jsonl", ONE_KEY_TWICE, slot);
+    }
+}
+
+/// Returns an answer of the set `members`, where the slot says that its engine drew the second of the member at `drawn`.
+fn keyed_twice(members: [Json; 2], drawn: usize) -> Answer {
+    Answer::Returned(Returned {
+        types: vec![("/out/returned".to_owned(), Type::Set)],
+        drawn: vec![format!("/out/returned/{drawn}/1")],
+        ..returned(Json::Array(Vec::from(members)))
+    })
 }
 
 /// An object's keys are compared in their order: the same members in another order are unequal at the object.

@@ -221,3 +221,24 @@ fn write_adds_each_case_that_passes() {
         "replay: `passed.txt` holds 2 ids, 1 of them new\n"
     );
 }
+
+/// A `passed.txt` that cannot be put in its place is left as it was: the list is written beside it and renamed.
+///
+/// Scenario: `passed.txt` holds the id of the case that refused; a folder stands where the list would be written beside it; a slot answers the case that adds 1 and 2.5 as recorded, and `write` runs.
+///
+/// Expected behavior:
+/// - the run exits 2;
+/// - `passed.txt` holds the id of the case that refused alone, as it did.
+#[test]
+fn a_list_that_cannot_be_written_is_left_as_it_was() {
+    let folder = folder(
+        "a_list_that_cannot_be_written_is_left_as_it_was",
+        &format!("{REFUSES_ID}\n"),
+    );
+    folder.write("passed.txt.new/inside", "");
+
+    let said = folder.judge("write", &|_, _| Some(adds_one as Slot));
+
+    assert_eq!(said.exit, Some(2), "{}", said.err);
+    assert_eq!(folder.read("passed.txt"), format!("{REFUSES_ID}\n"));
+}

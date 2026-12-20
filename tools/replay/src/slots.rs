@@ -28,7 +28,7 @@ pub struct Returned {
     pub value: Json,
     /// Each argument that the call changed, by name, as the call left it: empty where it changed none.
     pub left: Vec<(String, Json)>,
-    /// What JSON cannot say of a value of the answer, by its pointer from the case's root: `/out/returned…` or `/out/left/…`.
+    /// What JSON cannot say of a value of the answer, by its pointer from the case's root: `/out/returned…` or `/out/left/…`. Its order counts: of two sets, or of two mappings written as pairs, that stand in no set, the members of the one listed first are numbered first.
     pub types: Vec<(String, Type)>,
     /// Each place that holds an id that the engine drew, and that is not written as a version-4 UUID, by pointer. One that is, is found by its text.
     pub drawn: Vec<String>,

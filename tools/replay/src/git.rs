@@ -42,7 +42,7 @@ pub(crate) fn at_base(root: &Path, name: &str) -> Result<AtBase, Unjudged> {
     })
 }
 
-/// Returns git, to be run in the repository that holds `root`: none of the variables by which whoever runs the referee, such as a hook of git's own, names another repository, its index or its work tree is handed to it.
+/// Returns git, to be run in the repository that holds `root`. It is handed none of `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_PREFIX` and `GIT_COMMON_DIR`, by which whoever runs the referee, such as a hook of git's own, names another repository, its index or its work tree; every other variable is handed on as it is.
 fn command(root: &Path) -> Command {
     let mut git = Command::new("git");
     git.arg("-C").arg(root);
