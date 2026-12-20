@@ -37,7 +37,7 @@ pub enum Unread {
     },
 }
 
-/// A place in a file: its line and its column, each counted from 1, the column in characters.
+/// A place in a file: its line and its column, each counted from 1, the column in code points (types §3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Place {
     /// The line.
@@ -190,7 +190,7 @@ fn walk(table: toml::Table, within: &str, written: &mut Written, refusals: &mut 
 }
 
 /// Returns the name of the key `key` within the tables `within`, as TOML writes it: `key` bare where it can be, and quoted where it cannot.
-fn as_written(within: &str, key: &str) -> String {
+pub(crate) fn as_written(within: &str, key: &str) -> String {
     let bare = !key.is_empty()
         && (key.chars()).all(|char| char.is_ascii_alphanumeric() || char == '-' || char == '_');
     let key = if bare {

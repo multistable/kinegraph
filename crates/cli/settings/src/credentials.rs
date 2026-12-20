@@ -6,6 +6,7 @@ use std::str::FromStr as _;
 use access::{Role, Space};
 use principals::{Listed, ListedCredential, Repeated, Spaces};
 
+use crate::file::as_written;
 use crate::table::CREDENTIALS;
 use crate::{Layer, Refusal};
 
@@ -70,6 +71,7 @@ fn credential(
         return None;
     };
     for key in table.keys().filter(|key| !KEYS.contains(&key.as_str())) {
+        let key = as_written("", key);
         let change = format!(
             "Remove `{key}` from credential {at}: a credential has the keys `name`, `role`, `space` and `sha256` alone."
         );

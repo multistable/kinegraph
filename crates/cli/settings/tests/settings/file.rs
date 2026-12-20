@@ -10,12 +10,12 @@ use kinegraph_settings::{Given, Layer, NotRead, Place, Unread, read};
 
 use crate::given::{folder, read_named, refused, settings, written};
 
-/// A key that names nothing that this server reads is refused, with its tables' keys before it, and so is each key of a table that holds no setting, whole; a setting written as one quoted key with a dot is refused as such, named as TOML writes it.
+/// A key that names nothing that this server reads is refused, with its tables' keys before it, and so is each key of a table that holds no setting, whole; a setting written as one quoted key with a dot is refused as such; each is named as TOML writes it. A setting that this server does not read yet is refused as one that it does not read.
 ///
-/// Scenario: a file writes `moed`, a quoted key `"access.credentials"`, a quoted key `"a b"`, a table `stor` with `kind`, and a table `access` with `identity_provider`, beside a `mode` that is taken.
+/// Scenario: a file writes `moed`, a quoted key `"access.credentials"`, quoted keys `"a b"`, `"a\"b"`, `"a\\b"` and `"a\u0007b"`, tables `stor` and `store`, each with `kind`, and a table `access` with `identity_provider` and `identity_providers`, beside a `mode` that is taken.
 ///
 /// Expected behavior:
-/// - five refusals of the file, in its order: `moed`, to be removed; `"access.credentials"`, to be written with no quotes; `"a b"`, quoted, `stor` and `access.identity_provider`, to be removed.
+/// - ten refusals of the file, in its order: `moed`, to be removed; `"access.credentials"`, to be written with no quotes; `"a b"`, `"a\"b"`, `"a\\b"` and `"a\u0007b"`, quoted and escaped as TOML writes them, `stor`, `store`, `access.identity_provider` and `access.identity_providers`, to be removed.
 #[test]
 fn a_key_that_no_setting_names_is_refused() {
     let file = r#"
@@ -23,12 +23,19 @@ mode = "development"
 moed = "production"
 "access.credentials" = []
 "a b" = 1
+"a\"b" = 1
+"a\\b" = 1
+"a\u0007b" = 1
 
 [stor]
 kind = "memory"
 
+[store]
+kind = "memory"
+
 [access]
 identity_provider = []
+identity_providers = []
 "#;
 
     let refusals = refused(settings(Some(file), &[], &[]));
@@ -48,8 +55,13 @@ identity_provider = []
             removed("moed"),
             quoted,
             removed("\"a b\""),
+            removed(r#""a\"b""#),
+            removed(r#""a\\b""#),
+            removed(r#""a\u0007b""#),
             removed("stor"),
+            removed("store"),
             removed("access.identity_provider"),
+            removed("access.identity_providers"),
         ]
     );
 }
@@ -76,22 +88,26 @@ fn a_table_of_settings_written_as_a_value_is_refused() {
 
 /// A file that is not there, that is not text, that is no TOML, or that the system refuses to read is not read, and the start says which, with the file's path, and for TOML, the place.
 ///
-/// Scenario: `--config` names a file that is not there; a path under a file, as though it were a folder; the tests' folder; a file that is not UTF-8; a file whose second line gives a key no value; and a file that no one may read.
+/// Scenario: `--config` names a file that is not there; a path under a file, as though it were a folder; the tests' folder; a file that is not UTF-8; a file whose second line gives a key no value; a file `mode = "😀" 😀`, whose fault comes after a character of four bytes and two UTF-16 units; and a file that no one may read, which is let be read again once it has been tried.
 ///
 /// Expected behavior:
-/// - `NoFile`, twice; `Unreadable`, as a folder; `Unreadable`, as not UTF-8; `Unreadable`, as no TOML at line 2, column 10, with that place; `ReadRefused`; each with the path that was read.
+/// - `NoFile`, twice; `Unreadable`, as a folder; `Unreadable`, as not UTF-8; `Unreadable`, as no TOML at line 2, column 10, with that place; `Unreadable`, as no TOML at line 1, column 12, counted in code points (13 in UTF-16 units, 15 in bytes); `ReadRefused`; each with the path that was read.
 #[test]
 fn a_file_that_is_not_read_is_said_with_its_path() {
     let not_toml = written(b"mode = \"development\"\nlisten = \n");
     let under = format!("{}/settings.toml", written(b""));
     let not_utf8 = written(b"mode = \"\xff\"");
+    let wide = written("mode = \"😀\" 😀".as_bytes());
     let closed = written(b"mode = \"development\"");
-    std::fs::set_permissions(folder().join(&closed), Permissions::from_mode(0o000)).unwrap();
+    let shut = folder().join(&closed);
+    std::fs::set_permissions(&shut, Permissions::from_mode(0o000)).unwrap();
 
     let unread = |name: &str| match read_named(Some(Path::new(name)), &[], &[]) {
         Err(NotRead::File(unread)) => unread,
         read => panic!("{name} is read: {read:?}"),
     };
+    let refused = unread(&closed);
+    std::fs::set_permissions(&shut, Permissions::from_mode(0o600)).unwrap();
 
     for name in ["missing.toml", under.as_str()] {
         assert_eq!(
@@ -132,9 +148,23 @@ fn a_file_that_is_not_read_is_said_with_its_path() {
             column: 10
         })
     );
+    let Unread::Unreadable { path: _, why, at } = unread(&wide) else {
+        panic!("no TOML is read");
+    };
+    assert!(
+        why.starts_with("it is no TOML at line 1, column 12: "),
+        "{why}"
+    );
+    assert_eq!(
+        at,
+        Some(Place {
+            line: 1,
+            column: 12
+        })
+    );
     assert!(matches!(
-        unread(&closed),
-        Unread::ReadRefused { path, why: _ } if path == folder().join(&closed)
+        refused,
+        Unread::ReadRefused { path, why: _ } if path == shut
     ));
 }
 

@@ -5,7 +5,7 @@ use std::ffi::OsString;
 use std::fmt;
 
 /// The option that names the file of the server's settings. The others that `serve` takes are those of its settings that a start takes as options ([`settings::options`]).
-const CONFIG: &str = "--config";
+pub(crate) const CONFIG: &str = "--config";
 
 /// Returns each option that `serve` takes, each with a value: [`CONFIG`], then the settings' own.
 fn options() -> impl Iterator<Item = &'static str> {

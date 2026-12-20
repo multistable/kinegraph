@@ -76,16 +76,16 @@ sha256 = "{WATCH}"
 
 /// Each fault of each credential is refused, with where the credential is among them: a missing key, a key that no credential has, a role that is none of the four, a space or a name that §1 does not admit, a SHA-256 that is not 64 lower-case hexadecimal digits, and an item that is no table.
 ///
-/// Scenario: a file lists three items: a credential with no `role`; one with `note`, the role `boss`, the space `North`, the name `CI` and a SHA-256 in capitals; and the number 3.
+/// Scenario: a file lists three items: a credential with no `role`; one with `note`, `"a b"`, the role `boss`, the space `North`, the name `CI` and a SHA-256 in capitals; and the number 3.
 ///
 /// Expected behavior:
-/// - seven refusals of `access.credentials`, from the file, in the order of the items, and within one, a key that no credential has first, then `name`, `role`, `space` and `sha256`.
+/// - eight refusals of `access.credentials`, from the file, in the order of the items, and within one, each key that no credential has first, named as TOML writes it, then `name`, `role`, `space` and `sha256`.
 #[test]
 fn each_fault_of_a_credential_is_refused() {
     let file = format!(
         r#"access.credentials = [
   {{ name = "ci", space = "north", sha256 = "{CI}" }},
-  {{ name = "CI", role = "boss", space = "North", sha256 = "{}", note = "" }},
+  {{ name = "CI", role = "boss", space = "North", sha256 = "{}", note = "", "a b" = 1 }},
   3,
 ]"#,
         CI.to_uppercase()
@@ -98,6 +98,7 @@ fn each_fault_of_a_credential_is_refused() {
         [
             "Give credential 1 its `role`: one of `viewer`, `operator`, `admin` and `worker`.",
             "Remove `note` from credential 2: a credential has the keys `name`, `role`, `space` and `sha256` alone.",
+            "Remove `\"a b\"` from credential 2: a credential has the keys `name`, `role`, `space` and `sha256` alone.",
             "Write the `name` of credential 2 as a space's name is written: lower-case letters and digits, in groups joined by one `-` or `_`, of 63 characters at most.",
             "Write the `role` of credential 2 as one of `viewer`, `operator`, `admin` and `worker`.",
             "Write the `space` of credential 2 as a space's name, or `\"*\"` for every space.",

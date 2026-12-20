@@ -23,7 +23,11 @@ pub(crate) fn written(bytes: &[u8]) -> String {
         WRITTEN.fetch_add(1, Ordering::Relaxed)
     );
     std::fs::create_dir_all(folder()).unwrap();
-    std::fs::write(folder().join(&name), bytes).unwrap();
+    let path = folder().join(&name);
+    if path.exists() {
+        std::fs::remove_file(&path).unwrap();
+    }
+    std::fs::write(path, bytes).unwrap();
     name
 }
 

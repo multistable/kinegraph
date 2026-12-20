@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The program `kinegraph`.
 //!
-//! It takes two commands today. `kinegraph describe` prints what the program says of itself, as one line of JSON. `kinegraph serve` reads the server's settings, and serves the same over HTTP, with the web page that shows it, the reasons for which a request is refused, and `whoami`, until a signal stops it. Settings that do not pass are refused, each refusal on a line of its own, and exit 2. Any other words are refused with the commands to give, and exit 2.
+//! It takes two commands today. `kinegraph describe` prints what the program says of itself, as one line of JSON. `kinegraph serve` reads the server's settings, and serves the same over HTTP, with the web page that shows it, the reasons for which a request is refused, and `whoami`, until a signal stops it. Settings that do not pass are refused, each refusal on a line of its own, and exit 6. A settings file that is not read is said on one line, and exits 3 where it is not there, 4 where the system refuses to read it, and 6 where it is not text or not TOML (command line §4). Any other words are refused with the commands to give, and exit 2.
 
 mod asked;
 mod deployed;
@@ -85,9 +85,9 @@ const fn class(unread: &Unread) -> u8 {
 
 /// Returns the server's settings that `options` give, with the process's variables, a relative path read from the folder that the program was started in, which is asked for only then.
 fn read(options: &[(&'static str, String)]) -> Result<Settings, NotRead> {
-    let config = (options.iter()).find_map(|(name, path)| (*name == "--config").then_some(path));
+    let config = (options.iter()).find_map(|(name, path)| (*name == asked::CONFIG).then_some(path));
     let others: Vec<(&str, &str)> = (options.iter())
-        .filter(|(name, _)| *name != "--config")
+        .filter(|(name, _)| *name != asked::CONFIG)
         .map(|(name, value)| (*name, value.as_str()))
         .collect();
     let given = Given {

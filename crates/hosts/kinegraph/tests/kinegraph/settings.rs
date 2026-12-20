@@ -129,7 +129,7 @@ fn a_production_server_believes_its_listed_credentials_alone() {
 
 /// A settings file that is not read is said with its path, and the start exits with the class of why: a file that is not there, `not_found`, one that the system refuses to read, `refused`, and one that is not what a start takes, `invalid_input`. A relative path is read from the folder that the program was started in, and where that folder is gone, the file is not there, said with its path as it was written.
 ///
-/// Scenario: `serve` is given a file whose second line gives a key no value, then a file that no one may read; then a shell makes a folder, goes into it, removes it, and starts `serve --config settings.toml` there.
+/// Scenario: `serve` is given a file whose second line gives a key no value, then a file that no one may read, which is let be read again once it has been tried; then a shell makes a folder, goes into it, removes it, and starts `serve --config settings.toml` there.
 ///
 /// Expected behavior:
 /// - nothing on standard output each time, and one line on standard error that names the file's path;
@@ -142,12 +142,16 @@ fn a_file_that_is_not_read_exits_with_its_class() {
     let not_toml = folder.join("not-toml.toml");
     std::fs::write(&not_toml, "mode = \"development\"\nlisten = \n").unwrap();
     let closed = folder.join("closed.toml");
+    if closed.exists() {
+        std::fs::remove_file(&closed).unwrap();
+    }
     std::fs::write(&closed, "mode = \"development\"\n").unwrap();
     std::fs::set_permissions(&closed, Permissions::from_mode(0o000)).unwrap();
     let gone = folder.join("gone");
 
     let unreadable = served(&["--config", not_toml.to_str().unwrap()], &[]);
     let refused = served(&["--config", closed.to_str().unwrap()], &[]);
+    std::fs::set_permissions(&closed, Permissions::from_mode(0o600)).unwrap();
     let nothing = Command::new("sh")
         .args([
             "-c",
