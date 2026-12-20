@@ -9,7 +9,16 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { afterAll, expect, test } from "vitest";
 
-import { DESIGN, drawnWith, generate, GENERATED, leaves, look, textOf } from "../src/files.ts";
+import {
+  boards,
+  DESIGN,
+  drawnWith,
+  generate,
+  GENERATED,
+  leaves,
+  look,
+  textOf,
+} from "../src/files.ts";
 import { idFaults, leafFaults } from "../src/leaves.ts";
 import { read as readTable } from "../src/table.ts";
 
@@ -179,4 +188,36 @@ test("a repository with no table or no stylesheet is refused, and says each that
   ]);
   expect(refused.kind).toBe("refused");
   expect(refused).toEqual(readTable("{}"));
+});
+
+/**
+ * Every board of every canvas is read, by its path, whatever its name and its canvas's name hold.
+ *
+ * Scenario: a small repository holds a canvas whose name holds `,`, `:`, `%` and a space, with a
+ * board whose name holds `%`, `#`, `?` and a space; a canvas `small` with two boards and a file
+ * that is no board; and a board beside the canvases, in no canvas.
+ *
+ * Expected behavior:
+ * - each board of a canvas is read whole, by the path that the repository spells;
+ * - the file that is no board, and the board in no canvas, are not read.
+ */
+test("every board of every canvas is read, whatever its name holds", () => {
+  const canvases = `${DESIGN}/canvases`;
+  const root = holding({
+    [`${canvases}/a, b: c%/100% #1?.dc.html`]: "odd",
+    [`${canvases}/small/b.dc.html`]: "b",
+    [`${canvases}/small/a.dc.html`]: "a",
+    [`${canvases}/small/notes.md`]: "no board",
+    [`${canvases}/loose.dc.html`]: "in no canvas",
+  });
+
+  const read = boards(root)
+    .toSorted((one, other) => one.path.localeCompare(other.path))
+    .map(({ path, text }) => [path, text]);
+
+  expect(read).toEqual([
+    [`${canvases}/a, b: c%/100% #1?.dc.html`, "odd"],
+    [`${canvases}/small/a.dc.html`, "a"],
+    [`${canvases}/small/b.dc.html`, "b"],
+  ]);
 });

@@ -108,18 +108,24 @@ export function leaves(root: URL): Leaf[] {
   );
 }
 
-/** Returns every board of every canvas, by its path, as the repository holds it. */
+/**
+ * Returns every board of every canvas, by its path, as the repository holds it. Each name is
+ * escaped in the file's address, so that a `%`, `#` or `?` in it is read as a letter.
+ */
 export function boards(root: URL): Written[] {
   const canvases = new URL(`${DESIGN}/canvases/`, root);
   return readdirSync(canvases, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
-    .flatMap(({ name }) =>
-      readdirSync(new URL(`${name}/`, canvases))
+    .flatMap(({ name }) => {
+      const canvas = new URL(`${encodeURIComponent(name)}/`, canvases);
+      return readdirSync(canvas)
         .filter((file) => file.endsWith(".dc.html"))
         .toSorted()
-        .map((file) => `${DESIGN}/canvases/${name}/${file}`),
-    )
-    .map((path) => ({ path, text: readFileSync(new URL(path, root), "utf8") }));
+        .map((file) => ({
+          path: `${DESIGN}/canvases/${name}/${file}`,
+          text: readFileSync(new URL(encodeURIComponent(file), canvas), "utf8"),
+        }));
+    });
 }
 
 /**
