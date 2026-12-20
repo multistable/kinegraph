@@ -2,12 +2,14 @@
 // Reads the leaves of the design system, and finds what is wrong with them.
 //
 // A leaf is a Markdown file under `foundations/`, `components/`, `patterns/` or `words/` of
-// `ui/design-system/`. It opens with the paths of the code that it covers (`covers:`), then its
-// title, then its design rules: each `### DS-<AREA>-NNN <title>`, the rule, a `**Why:**` line and a
-// `**Held by:**` line. What holds a design rule is a test, named as `the test "<title>" in
-// \`<file>\`` and standing at the top level of its file, or "a reader". The laws: an ID is a design rule's alone, every `###` heading is a
-// design rule's, every test that a leaf names exists, and a design rule's heading and its
-// `**Held by:**` line hold no link, since the index copies both as they are written.
+// `ui/design-system/`. It opens with the paths of the code that it covers (`covers:`), between two
+// lines `---`, then its title, then its design rules: each `### DS-<AREA>-NNN <title>`, the rule, a
+// `**Why:**` line and a `**Held by:**` line. What holds a design rule is a test, named as `the test
+// "<title>" in \`<file>\`` and standing at the top level of its file, or "a reader". The laws: an
+// ID is a design rule's alone, every `###` heading is a design rule's, every test that a leaf names
+// exists, and a design rule's heading and its `**Held by:**` line hold no link, since the index
+// copies both as they are written.
+
 /** The most lines a leaf holds, so that it is read whole before a change. */
 export const LINE_CAP = 80;
 
@@ -143,7 +145,7 @@ export function leafFaults(leaves: readonly Leaf[], look: Look): string[] {
     }
     if (paths === undefined) {
       faults.push(
-        `${path}: opens with no \`covers:\`, as \`covers: []\` or as a line \`  - <path>\` for each path that it covers`,
+        `${path}: opens with no front matter: a line \`---\`, then \`covers: []\` or \`covers:\` and a line \`  - <path>\` for each path that it covers, then a line \`---\``,
       );
     }
     for (const covered of paths ?? []) {

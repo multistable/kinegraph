@@ -59,7 +59,7 @@ const SECOND = [
   "**Held by:** a reader.",
 ];
 const OPENS =
-  "opens with no `covers:`, as `covers: []` or as a line `  - <path>` for each path that it covers";
+  "opens with no front matter: a line `---`, then `covers: []` or `covers:` and a line `  - <path>` for each path that it covers, then a line `---`";
 const LACKS = "DS-COLOUR-001 lacks its **Why:** or its **Held by:** line";
 const NO_TEST = 'DS-COLOUR-001 names no test, and does not say "a reader"';
 const LINKED = (id: string): string =>
