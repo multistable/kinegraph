@@ -47,8 +47,9 @@ type Planted = [string, string, string];
 /**
  * Each field that the schema refuses, with the path at which it is said: for each judgment of the
  * schema, a field past it. Each pattern is planted past each of its ends, a character outside its
- * class and a text one longer than it takes, each bound one past, each choice with one outside it,
- * and each closed object with a field that it does not take.
+ * class and a text one longer than it takes, each repeat past each end that a planted value can
+ * pass, each bound one past, each choice with one outside it, and each closed object with a field
+ * that it does not take.
  */
 const REFUSED_FIELDS: Planted[] = [
   ["a list in place of the table", "tokens.json", "[]"],
@@ -62,6 +63,7 @@ const REFUSED_FIELDS: Planted[] = [
   ],
   ["a field of `meta` named `__proto__`", ...at("meta.__proto__", { meta: own("__proto__", "") })],
   ["a field of `meta` named in upper case", ...at("meta.Source", { meta: { Source: "A note." } })],
+  ["a field of `meta` keyed with nothing", ...at('meta[""]', { meta: { "": "A note." } })],
   ["a field that is no family", ...at("notes", { notes: "A note." })],
   ["a family named `__proto__`", ...at("__proto__", own("__proto__", family()))],
   ["a family named in upper case", ...at("Spacing", { Spacing: family() })],
@@ -106,11 +108,17 @@ const REFUSED_FIELDS: Planted[] = [
   ["a unit in upper case", ...plain("4PX")],
   ["a number with a plus sign", ...plain("+4px")],
   ["a number with a dot and no fraction", ...plain("4.px")],
+  ["a number of no digits", ...plain("-")],
+  ["a dot alone", ...plain(".")],
+  ["a number with two fractions", ...plain("1.5.5")],
+  ["a number with two signs", ...plain("--1")],
+  ["a number with two units", ...plain("1pxpx")],
   ["two values", ...plain("4px 8px")],
   ["a hex colour in a plain family", ...plain("#000000")],
   ["a keyword in upper case", ...plain("LINEAR")],
   ["a keyword with `_`", ...plain("ease_in")],
   ["a keyword that opens with `-`", ...plain("-ease")],
+  ["a keyword that ends with `-`", ...plain("ease-")],
   ["a curve of three numbers", ...plain("cubic-bezier(0, 0, 1)")],
   ["a curve of five numbers", ...plain("cubic-bezier(0, 0, 0.38, 1, 1)")],
   ["a curve in upper case", ...plain("CUBIC-BEZIER(0, 0, 0.38, 1)")],
@@ -120,6 +128,14 @@ const REFUSED_FIELDS: Planted[] = [
   ["a curve whose first number is below 0", ...plain("cubic-bezier(-0.5, 0, 0.38, 1)")],
   ["a curve whose first number is past 1", ...plain("cubic-bezier(1.5, 0, 0.38, 1)")],
   ["a curve whose first number is 1.01", ...plain("cubic-bezier(1.01, 0, 0.38, 1)")],
+  ["a curve whose first number is 0 and a dot", ...plain("cubic-bezier(0., 0, 0.38, 1)")],
+  ["a curve whose first number is a dot alone", ...plain("cubic-bezier(., 0, 0.38, 1)")],
+  ["a curve whose first number is 1 and a dot", ...plain("cubic-bezier(1., 0, 0.38, 1)")],
+  ["a curve whose first number has two fractions", ...plain("cubic-bezier(0.5.5, 0, 0.38, 1)")],
+  [
+    "a curve whose first number is 1 with two fractions",
+    ...plain("cubic-bezier(1.0.0, 0, 0.38, 1)"),
+  ],
   ["a curve whose third number is below 0", ...plain("cubic-bezier(0, 0, -0.5, 1)")],
   ["a curve whose third number is past 1", ...plain("cubic-bezier(0, 0, 1.5, 1)")],
   ["a curve whose third number is 1.01", ...plain("cubic-bezier(0, 0, 1.01, 1)")],
@@ -169,6 +185,7 @@ const REFUSED_FIELDS: Planted[] = [
   ["a hex colour in upper case", ...coloured("#FFFFFF")],
   ["a hex colour of seven digits", ...coloured("#0000000")],
   ["a hex colour of three digits", ...coloured("#000")],
+  ["a hex colour of five digits", ...coloured("#00000")],
   ["an alias of a name with a dot", ...coloured("{a.b}")],
   ["an alias of a name that opens with `-`", ...coloured("{-c}")],
   ["an alias of a name of 65 characters", ...coloured(`{${LONG}}`)],
