@@ -93,8 +93,10 @@ jobs:
       matrix:
         member: ${{ fromJSON(needs.members.outputs.names) }}
     steps:
+      # The referee reads `conformance/passed.txt` as it stood at the merge-base with `main`.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: ${{ matrix.member == 'conformance' && '0' || '1' }}
           persist-credentials: false
       - name: Install the toolchain that rust-toolchain.toml names
         if: matrix.member == 'crates' || matrix.member == 'conformance'

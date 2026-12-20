@@ -53,6 +53,7 @@ whoami = { package = "kinegraph-whoami", path = "crates/contexts/access/applicat
 serde_json = { version = "1.0.157", default-features = false, features = ["preserve_order", "std"] }
 # The one reader of JSON whose tree keeps each number's text and each key in its place.
 jsonc-parser = { version = "0.34.2", default-features = false }
+sha2 = { version = "0.11.3", default-features = false }
 
 # The lints, set once. A crate takes them with `[lints] workspace = true`. Each
 # is denied, so that `cargo clippy` alone refuses what CI refuses, but for the
