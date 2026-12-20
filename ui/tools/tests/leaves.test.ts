@@ -286,6 +286,8 @@ test("a planted leaf fault is found", () => {
       leafWith(heldBy("the lint `ink-dark`.")),
       ["DS-COLOUR-001 names the lint `ink-dark`, which no rule is"],
     ],
+    [leafWith(heldBy("the lint `i`.")), ["DS-COLOUR-001 names the lint `i`, which no rule is"]],
+    [leafWith(heldBy("the lint ``.")), [NO_TEST]],
     [leafWith(heldBy(`the test "" in \`${TESTS}\`.`)), [NO_TEST]],
     [leafWith(heldBy('the test "ink holds" in ``.')), [NO_TEST]],
     stray("### DS--001 Ink"),
