@@ -6,7 +6,8 @@
 // title, then its design rules: each `### DS-<AREA>-NNN <title>`, the rule, a `**Why:**` line and a
 // `**Held by:**` line. What holds a design rule is a test, named as `the test "<title>" in
 // \`<file>\``, or "a reader". The laws: an ID is a design rule's alone, every `###` heading is a
-// design rule's, and every test that a leaf names exists.
+// design rule's, every test that a leaf names exists, and a design rule's heading and its
+// `**Held by:**` line hold no link, since the index copies both as they are written.
 import { dirname, join } from "node:path/posix";
 
 /** The most lines a leaf holds, so that it is read whole before a change. */
@@ -148,7 +149,7 @@ function heldByFaults(where: string, rule: Rule, look: Look): string[] {
     .map(({ title, file }) => `${where}: ${rule.id} names "${title}", no test of ${file}`);
 }
 
-/** Returns a line for each fault of the leaves: their size, covers, headings, IDs and holders. */
+/** Returns a line for each fault of the leaves: their size, covers, headings, IDs, holders and links. */
 export function leafFaults(leaves: readonly Leaf[], look: Look): string[] {
   const faults: string[] = [];
   const seen = new Set<string>();
@@ -178,6 +179,11 @@ export function leafFaults(leaves: readonly Leaf[], look: Look): string[] {
       }
       seen.add(rule.id);
       faults.push(...heldByFaults(path, rule, look));
+      if (rule.title.includes("](") || rule.heldBy?.includes("](") === true) {
+        faults.push(
+          `${path}: ${rule.id} links from its heading or its **Held by:** line, which the index copies as written`,
+        );
+      }
     }
   }
   return faults;
