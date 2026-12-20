@@ -23,8 +23,6 @@ import {
   parseListOfComponentValues,
 } from "@csstools/css-parser-algorithms";
 import {
-  isTokenComma,
-  isTokenDelim,
   isTokenIdent,
   isTokenNumeric,
   isTokenString,
@@ -478,21 +476,14 @@ function fontOf(top: readonly ComponentValue[]): {
   size: ComponentValue[] | undefined;
   face: ComponentValue[];
 } {
-  const slash = top.findIndex(
-    (value) => isTokenNode(value) && isTokenDelim(value.value) && value.value[4].value === "/",
-  );
-  const listed = (at: number): boolean => {
-    const next = top[at + 1];
-    return next !== undefined && isTokenNode(next) && isTokenComma(next.value);
-  };
+  const slash = top.findIndex((value) => value.toString() === "/");
   const sized = (value: ComponentValue, at: number): boolean =>
     at < top.length - 1 &&
     ((isTokenNode(value) && isTokenNumeric(value.value)) ||
-      (isFunctionNode(value) && !(calls(value, "var") && listed(at))));
-  const sizeAt = slash >= 0 ? slash - 1 : top.findLastIndex(sized);
+      (isFunctionNode(value) && !(calls(value, "var") && top[at + 1]?.toString() === ",")));
+  const sizeAt = slash >= 0 ? slash - 1 : top.findLastIndex((value, at) => sized(value, at));
   const size = top[sizeAt];
-  const face = top.slice(slash >= 0 ? slash + 2 : sizeAt + 1);
-  return { size: size === undefined ? undefined : [size], face };
+  return { size: size && [size], face: top.slice(slash >= 0 ? slash + 2 : sizeAt + 1) };
 }
 
 /** Whether values are one `var()` of a design token that the stylesheet declares, so started. */
