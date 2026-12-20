@@ -1,5 +1,8 @@
 ::error file=tools/xtask/planted/typescript/suppression-in-place/planted.ts,line=3,endLine=3,title=suppression-in-place.typescript::the comment loosens all that follows it%0A  help: silence the one line, by its rule and with the reason: `// oxlint-disable-next-line <plugin>/<rule> -- <reason>`
 ::error file=tools/xtask/planted/rust/opening-text/part.rs,line=1,endLine=4,title=opening-text.rust::the file does not open with what it is%0A  help: say it in a `//!` comment on the second line
 ::error file=tools/xtask/planted/python/skipped-test/test_planted.py,line=8,endLine=8,title=skipped-test.python::the test is skipped, or expected to fail, so it holds nothing while it still reads as held%0A  help: make it pass and take the mark or the call away, or delete the test
-Error: 3 error(s) found in code.
+::error file=tools/xtask/planted/css/type-floor/planted.css,line=5,endLine=5,title=type-floor.css::this text is under 11 px, the floor that `ui/design-system/foundations/type.md` sets%0A    help: take a size of the type scale, in `ui/design-system/foundations/tokens.json`
+::error file=tools/xtask/planted/rust/closed-set/main.rs,line=23,endLine=23,title=closed-set.rust::the `..` takes each field of the case that is not named, and a new one with them%0A          help: name each field, or write `_` in its place
+::error file=tools/xtask/planted/python/closed-set/planted.py,line=15,endLine=16,title=closed-set.python::the `case _:`, or a name in its place, takes each case that has no line, and a new one with them%0A          help: give each case its line, and end with `case _: assert_never(<value>)`; where the value is of no closed set, write `if` and `elif`
+Error: 6 error(s) found in code.
 Help: Scan succeeded and found error level diagnostics in the codebase.

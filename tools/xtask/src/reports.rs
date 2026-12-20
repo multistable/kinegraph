@@ -206,7 +206,12 @@ fn command(line: &str) -> Option<Told> {
         _ => return Some(Told::test(&title, at, text.lines().take(1))),
     };
     let (_, said) = text.split_once(before)?;
-    let (message, help) = said.split_once("\n  help: ").unzip();
+    // The help is a line of its own, which ast-grep indents as deep as the line that it matched.
+    let help = said.match_indices('\n').find_map(|(at, _)| {
+        let (message, rest) = said.split_at_checked(at)?;
+        Some((message, rest.trim_start().strip_prefix("help: ")?))
+    });
+    let (message, help) = help.unzip();
     let message = message.unwrap_or(said).trim_start_matches([':', ' ']);
     let own = "correct the line, or take out the suppression that it is";
     let help = help.or((rule == "oxlint").then_some(own));
