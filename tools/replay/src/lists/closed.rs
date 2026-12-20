@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `closed.toml`: each row of the recorded lists that a change closes, by its kind and its id, and what holds it. An entry is a table `[[closed]]` that names the kind of its rows in `kind`, their ids in `ids`, and one holder:
 //!
-//! - `file`: a file of the repository, from its root, and no link; with `section`, where the file is a page (`.md`) and a section of it holds the rows, a heading of it: a line that opens with one to six `#` and a space, outside a fence; a fence opens at a line whose first marks, after its indentation, are three or more backticks or tildes, and closes at a line of at least as many of the same and nothing else;
-//! - `test`: a test, by its name, in Rust or in Python, as `tests` finds one: a test is found by its lines: a line `#[test]`, or one of an attribute that ends in `::test]`, with a trailing `//` comment cut, and the next line that opens with `fn`, after `pub`, `pub(…)`, `async`, `unsafe` or `const`; or a line `def test_…` in a file `test_*.py`. A comment or a string that spans lines is read as code. No row is held by a TypeScript test yet: that form is added in the change whose row needs one;
+//! - `file`: a file of the repository, from its root, and no link; with `section`, where the file is a page (`.md`) and a section of it holds the rows, a heading of it: a line that opens with one to six `#` and a space, outside a fence; a fence opens at a line whose first marks, after its indentation, are three or more backticks or tildes, and closes at a line that, after its indentation, holds at least as many of the same and nothing else but white space;
+//! - `test`: a test, by its name, in Rust or in Python, as `tests` finds one: a test is found by its lines: a line `#[test]`, or one of an attribute that ends in `::test]`, with a trailing `//` comment cut, and the next line that opens with `fn`, after `pub`, `pub(…)`, `async`, `unsafe` or `const`, which ends the mark whether or not a name can be read from it; or a line `def test_…` or `async def test_…` in a file `test_*.py`. A comment or a string that spans lines is read as code. No row is held by a TypeScript test yet: that form is added in the change whose row needs one;
 //! - `dropped`: why the rows were dropped, for rows of explanations alone.
 //!
 //! A row is closed once, by an entry that names a row of its list.
@@ -270,14 +270,14 @@ fn lacking(holder: &Holder, repository: &Repository, tests: &BTreeSet<String>) -
         }
         Holder::Test(name) => (!tests.contains(name)).then(|| {
             format!(
-                "no test of the repository is named `{name}`: a Rust `fn` under `#[test]`, or a Python `def test_…` in a file `test_*.py`"
+                "no test of the repository is named `{name}`: a Rust `fn` under `#[test]`, or a Python `def test_…` or `async def test_…` in a file `test_*.py`"
             )
         }),
         Holder::Dropped(_) => None,
     }
 }
 
-/// Returns the headings of a page, each without its `#`: a line that opens with one to six `#` and a space, outside a fence; a fence opens at a line whose first marks, after its indentation, are three or more backticks or tildes, and closes at a line of at least as many of the same and nothing else.
+/// Returns the headings of a page, each without its `#`: a line that opens with one to six `#` and a space, outside a fence; a fence opens at a line whose first marks, after its indentation, are three or more backticks or tildes, and closes at a line that, after its indentation, holds at least as many of the same and nothing else but white space.
 fn headings(text: &str) -> impl Iterator<Item = &str> {
     let mut fence: Option<(char, usize)> = None;
     text.lines().filter_map(move |line| {
@@ -301,7 +301,7 @@ fn headings(text: &str) -> impl Iterator<Item = &str> {
     })
 }
 
-/// Returns the name of each test of the repository, found by the lines of its Rust files and of its Python files named `test_*.py`: a test is found by its lines: a line `#[test]`, or one of an attribute that ends in `::test]`, with a trailing `//` comment cut, and the next line that opens with `fn`, after `pub`, `pub(…)`, `async`, `unsafe` or `const`; or a line `def test_…` in a file `test_*.py`. A comment or a string that spans lines is read as code.
+/// Returns the name of each test of the repository, found by the lines of its Rust files and of its Python files named `test_*.py`: a test is found by its lines: a line `#[test]`, or one of an attribute that ends in `::test]`, with a trailing `//` comment cut, and the next line that opens with `fn`, after `pub`, `pub(…)`, `async`, `unsafe` or `const`, which ends the mark whether or not a name can be read from it; or a line `def test_…` or `async def test_…` in a file `test_*.py`. A comment or a string that spans lines is read as code.
 fn tests(repository: &Repository) -> BTreeSet<String> {
     let mut tests = BTreeSet::new();
     for file in &repository.files {
@@ -322,7 +322,7 @@ fn tests(repository: &Repository) -> BTreeSet<String> {
     tests
 }
 
-/// Adds to `tests` the name of each `fn` of a Rust file's `text` that a test's attribute marks: after a line `#[test]`, or one of an attribute that ends in `::test]`, a trailing `//` comment cut, the next line that opens with `fn`. In Rust that compiles nothing else can stand there, so no line between them is read.
+/// Adds to `tests` the name of each `fn` of a Rust file's `text` that a test's attribute marks: after a line `#[test]`, or one of an attribute that ends in `::test]`, a trailing `//` comment cut, the next line that opens with `fn`. That line ends the mark whether or not a name can be read from it, and no line between them is read.
 fn rust_tests(text: &str, tests: &mut BTreeSet<String>) {
     let qualifiers = ["pub", "async", "unsafe", "const"];
     let mut marked = false;
@@ -333,17 +333,19 @@ fn rust_tests(text: &str, tests: &mut BTreeSet<String>) {
             .trim_end();
         if code == "#[test]" || (code.starts_with("#[") && code.ends_with("::test]")) {
             marked = true;
-        } else if marked && let Some(name) = defined(line, &qualifiers, "fn", '<') {
-            tests.insert(name.to_owned());
+        } else if marked && let Some(rest) = opening(line, &qualifiers, "fn") {
+            if let Some(name) = named(rest, '<') {
+                tests.insert(name.to_owned());
+            }
             marked = false;
         }
     }
 }
 
-/// Adds to `tests` the name of each `def` of a Python file's `text` whose name starts with `test_`.
+/// Adds to `tests` the name of each `def` or `async def` of a Python file's `text` whose name starts with `test_`.
 fn python_tests(text: &str, tests: &mut BTreeSet<String>) {
     for line in text.lines().map(str::trim) {
-        if let Some(name) = defined(line, &["async"], "def", '(')
+        if let Some(name) = opening(line, &["async"], "def").and_then(|rest| named(rest, '('))
             && name.starts_with("test_")
         {
             tests.insert(name.to_owned());
@@ -351,8 +353,8 @@ fn python_tests(text: &str, tests: &mut BTreeSet<String>) {
     }
 }
 
-/// Returns the name that `line` defines after the word `keyword`, where all that stands before the word is of `qualifiers`, or a `pub(…)`, and the name is followed by `(` or `opens`.
-fn defined<'a>(line: &'a str, qualifiers: &[&str], keyword: &str, opens: char) -> Option<&'a str> {
+/// Returns what follows the word `keyword` and a space in `line`, where all that stands before the word is of `qualifiers`, or a `pub(…)`; none where the line does not open so.
+fn opening<'a>(line: &'a str, qualifiers: &[&str], keyword: &str) -> Option<&'a str> {
     let mut rest = line;
     while let Some(after) = qualifiers
         .iter()
@@ -361,7 +363,11 @@ fn defined<'a>(line: &'a str, qualifiers: &[&str], keyword: &str, opens: char) -
     {
         rest = after;
     }
-    let rest = rest.strip_prefix(keyword)?.strip_prefix(' ')?;
+    rest.strip_prefix(keyword)?.strip_prefix(' ')
+}
+
+/// Returns the name that `rest` opens with, where it is followed by `(` or `opens`.
+fn named(rest: &str, opens: char) -> Option<&str> {
     let end = rest.find(|each: char| !(each.is_ascii_alphanumeric() || each == '_'))?;
     let (name, after) = rest.split_at(end);
     (!name.is_empty() && (after.starts_with('(') || after.starts_with(opens))).then_some(name)

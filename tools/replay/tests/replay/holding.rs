@@ -3,10 +3,10 @@
 
 use crate::closing::folder;
 
-/// A page whose heading `Too hot` stands after a block fenced by three backticks, and `Just right` after one fenced by four, which a line of three does not close; and whose headings `Too cold`, `Too weak`, `Too strong`, `Too sweet` and `Too sour` stand only in fenced blocks: of three backticks, of four before and after a line of three, of tildes, and of three backticks indented two spaces.
-pub(crate) const PAGE: &str = "# Brewing\n\nHow a pot is brewed.\n\n```text\n## Too cold\n```\n\n## Too hot\n\nThe water boils.\n\n````text\n## Too weak\n```\n## Too strong\n````\n\n## Just right\n\n~~~\n## Too sweet\n~~~\n\n  ```\n## Too sour\n  ```\n";
+/// A page whose heading `Too hot` stands after a block fenced by three backticks, `Just right` after one fenced by four, which a line of three does not close, and `Brewed` after one closed by a line indented two spaces; whose headings `Too cold`, `Too weak`, `Too strong`, `Too sweet`, `Too sour` and `Still brewing` stand only in fenced blocks: of three backticks, of four before and after a line of three, of tildes, of three backticks indented two spaces, and of three backticks after a line of three that text follows; and whose heading `Too far in` is indented one space.
+pub(crate) const PAGE: &str = "# Brewing\n\nHow a pot is brewed.\n\n```text\n## Too cold\n```\n\n## Too hot\n\nThe water boils.\n\n````text\n## Too weak\n```\n## Too strong\n````\n\n## Just right\n\n~~~\n## Too sweet\n~~~\n\n  ```\n## Too sour\n  ```\n\n```\nsteep\n  ```\n\n## Brewed\n\n```\n``` and more\n## Still brewing\n```\n\n ## Too far in\n";
 
-/// A file of Rust code: a test; a test under an attribute of more than one line; a test under a comment; a test whose attribute's line ends in a comment; a test under an attribute whose text holds an open bracket, and whose body's text a closing one, and a plain function on the next line; and names that no test holds, in a plain function, in a comment and in a text.
+/// A file of Rust code: a test; a test under an attribute of more than one line; a test under a comment; a test whose attribute's line ends in a comment; a test under an attribute whose text holds an open bracket, and whose body's text a closing one, and a plain function on the next line; a test in a macro, whose name is the macro's, and a plain function after it; a test whose name is a raw one, and a plain function after it; and names that no test holds, in a plain function, in a comment and in a text.
 pub(crate) const CODE: &str = r##"#[test]
 fn a_roast_is_dark_or_light() {}
 
@@ -37,6 +37,20 @@ fn a_roast_is_slow() {}
 #[should_panic(expected = "index [")]
 fn a_roast_can_spill() { let _ = "]"; }
 fn a_roast_is_cold() {}
+
+macro_rules! roast {
+    ($name:ident) => {
+        #[test]
+        fn $name() {}
+    };
+}
+
+fn a_helper() {}
+
+#[test]
+fn r#try() {}
+
+fn a_second_helper() {}
 "##;
 
 /// Asserts that an entry that closes the code `1a2b3c4d5e` by `holder`, in the folder of the test `test`, is refused at its first line with a finding of the rule `closed` that holds `says`.
@@ -62,11 +76,11 @@ fn refused_at_the_entry(test: &str, holder: &str, says: &str) {
 
 /// An entry whose holder the repository lacks is refused at the entry.
 ///
-/// Scenario: in turn, an entry names a file that the repository lacks; a file that it ignores; a file that is a link; each heading that its page holds only in a fenced block: of three backticks, of four before and after a line of three, of tildes, and of three backticks indented two spaces; and a test that no file of code defines. Then an entry names the heading after the block of four backticks.
+/// Scenario: in turn, an entry names a file that the repository lacks; a file that it ignores; a file that is a link; each heading that its page holds only in a fenced block: of three backticks, of four before and after a line of three, of tildes, of three backticks indented two spaces, and of three backticks after a line of three that text follows; a heading indented one space; and a test that no file of code defines. Then an entry names the heading after the block of four backticks, and one names the heading after the block closed by an indented line.
 ///
 /// Expected behavior:
 /// - each of the first runs exits 1 with one finding of the rule `closed`, at the entry's first line in `closed.toml`, which says what the repository lacks, or that the file is a link;
-/// - the last exits 0 and prints no finding: a line of three backticks does not close a block of four.
+/// - each of the last two exits 0 and prints no finding: a line of three backticks does not close a block of four, and a line indented two spaces closes a block of three.
 #[test]
 fn an_entry_whose_holder_is_not_there_is_refused() {
     let planted = [
@@ -97,26 +111,32 @@ fn an_entry_whose_holder_is_not_there_is_refused() {
         "Too strong",
         "Too sweet",
         "Too sour",
+        "Still brewing",
+        "Too far in",
     ] {
         let holder = format!("file = \"docs/brewing.md\"\nsection = \"{heading}\"");
         let says = format!("`docs/brewing.md` has no heading `{heading}`");
         refused_at_the_entry(test, &holder, &says);
     }
-    let closed = "[[closed]]\nkind = \"code\"\nids = [\"1a2b3c4d5e\"]\nfile = \"docs/brewing.md\"\nsection = \"Just right\"\n";
-    let folder = folder(test, closed);
-    folder.judge("write", &|_, _| None);
+    for heading in ["Just right", "Brewed"] {
+        let closed = format!(
+            "[[closed]]\nkind = \"code\"\nids = [\"1a2b3c4d5e\"]\nfile = \"docs/brewing.md\"\nsection = \"{heading}\"\n"
+        );
+        let folder = folder(test, &closed);
+        folder.judge("write", &|_, _| None);
 
-    let said = folder.check();
+        let said = folder.check();
 
-    assert_eq!((said.exit, said.out.as_str()), (Some(0), ""));
+        assert_eq!((said.exit, said.out.as_str()), (Some(0), ""), "{heading}");
+    }
 }
 
 /// A test holds a row only where it is a test: a Rust `fn` under a test's attribute, or a Python `def test_…` in a file `test_*.py`.
 ///
-/// Scenario: in turn, an entry names a plain `pub fn`; a name that stands only in a comment; one that stands only in a text; a prefix of a test's name; a `def test_…` in a file not named `test_*.py`; and a plain `fn` after a test whose attribute's text holds an open bracket. Then an entry names a Python test of a class; a Rust test under `#[roaster::test]` and an attribute of three lines; one under `#[test]` and a comment; one whose `#[test]` line ends in a comment; and the test whose attribute's text holds an open bracket.
+/// Scenario: in turn, an entry names a plain `pub fn`; a name that stands only in a comment; one that stands only in a text; a prefix of a test's name; a `def test_…` in a file not named `test_*.py`; a plain `fn` after a test whose attribute's text holds an open bracket; and a plain `fn` after a test in a macro, and after a test whose name is a raw one. Then an entry names a Python test of a class; a Rust test under `#[roaster::test]` and an attribute of three lines; one under `#[test]` and a comment; one whose `#[test]` line ends in a comment; and the test whose attribute's text holds an open bracket.
 ///
 /// Expected behavior:
-/// - each of the first six runs exits 1 with one finding of the rule `closed` at the entry, which says that no test of the repository is named so;
+/// - each of the first eight runs exits 1 with one finding of the rule `closed` at the entry, which says that no test of the repository is named so;
 /// - each of the last five exits 0 and prints no finding.
 #[test]
 fn a_test_holds_a_row_only_where_it_is_a_test() {
@@ -128,6 +148,8 @@ fn a_test_holds_a_row_only_where_it_is_a_test() {
         "a_roast_is_dark",
         "test_a_roast_is_sweet",
         "a_roast_is_cold",
+        "a_helper",
+        "a_second_helper",
     ] {
         let says = format!("no test of the repository is named `{name}`");
         refused_at_the_entry(test, &format!("test = \"{name}\""), &says);
