@@ -115,7 +115,7 @@ A node's configuration is resolved as its firing starts. One that cannot be reso
 
 A result is validated against the schema of its port (types §2.5), and a result that does not pass is a failed attempt like any other, with `result.violated` as its error ([errors](errors.md) §3.1). A failure is validated too, against what its kind states (errors §4). On a result that passes, an effect's firing succeeds and emits on `main`.
 
-On a failed attempt the node's `retry` decides (document §2). Another attempt is made where the failure allows one, its error's type is not among `non_retryable_error_types`, and fewer than `attempts` have been made since the firing started or was last run again. The step then asks `run` again, with the next number and with the instant before which it must not start: `now` and the wait, which is `first_seconds` before the second attempt and `factor` times longer before each one after. A longer wait that the failure itself names is taken instead.
+On a failed attempt the node's `retry` decides (document §2). Another attempt is made where the failure allows one, its error type is not among `non_retryable_error_types`, and fewer than `attempts` have been made since the firing started or was last run again. The step then asks `run` again, with the next number and with the instant before which it must not start: `now` and the wait, which is `first_seconds` before the second attempt and `factor` times longer before each one after. A longer wait that the failure itself names is taken instead.
 
 Where no other attempt is made, the firing fails, or, where the node says `exhausted: hold`, it becomes a held firing: the step asks `set_timer` for the hold's window (`hold_seconds`), and the run waits for a person. `hold_answered` asks `cancel_timer` for that window. An answer and the window's end are two occurrences with two ids: whichever is recorded first ends the hold, and the other finds a firing that is held no longer and changes nothing (§5.9). With "run it again" the step asks `run` for the next attempt, under the same job's key, and the count of attempts starts again. With "fail it", and when the window ends, the firing fails with its last error.
 
@@ -151,7 +151,7 @@ A timer that fires for a firing that is closed changes nothing.
 
 An `emitted` for a call's port is judged by law 5 like any emission. One that is taken is a token on that port, with the tag that the foundations give it (§2.1). One that is refused because the port is at its cap asks `stop_emitting`, and the called run then takes `emitting_stopped`: its later emits of that name are handed to no one.
 
-`called_run_ended` closes the call: on `completed`, with the called run's output, where that run ended as `completed`; and on `failed` in every other case, with an error whose type says which (kinds §5). When a call's firing is cancelled, or the run ends while the called run is live, the step asks `stop_run`.
+`called_run_ended` closes the call: on `completed`, with the called run's output, where that run ended as `completed`; and on `failed` in every other case, with an error whose error type says which (kinds §5). When a call's firing is cancelled, or the run ends while the called run is live, the step asks `stop_run`.
 
 ### 5.8 Messages
 

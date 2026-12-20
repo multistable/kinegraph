@@ -181,7 +181,7 @@ A value *passes* a schema when every keyword of the schema is true of it, the re
 | A trigger's event | the schema that the trigger declares | The delivery is refused, and starts nothing |
 | A node's configuration, after its reads are resolved | the schema of its kind's configuration | The firing fails before any work is asked for, with `config.violated` |
 | The result of an attempt | the schema of the port that it names, and for a turn the schema of each port that it emits on | The attempt fails with `result.violated`, and the node's rule for retries decides what follows, as for any failed attempt |
-| The failure of an attempt | what the kind's manifest states for its error type ([errors](errors.md) §4) | The attempt fails with `failure.violated` instead |
+| The failure of an attempt | what is stated for its error type: by the kind's manifest, or, for an error that a library or a provider makes, by its row ([errors](errors.md) §3.1, §4) | The attempt fails with `failure.violated` instead |
 | What the engine itself works out for a port, as a transform's result | the schema of the port | The firing fails, with `emission.violated` |
 | An emission that arrives as an occurrence of its own, from a mounted process or a called run | the schema of its port | The emission is refused, in its turn among the refusals of law 5. A closing emission that does not pass becomes a closing on the `failed` port, with `emission.violated` as its error |
 | A message | the schema of the receive that it names | It gets the verdict that says so, and nothing else changes |

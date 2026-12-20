@@ -183,12 +183,13 @@ A version is a promise, and the types page says when its types keep it: what the
 - whether it takes a connection: a kind that takes one goes on taking it, and one that does not require one does not come to ([providers](providers.md) §3);
 - its ports: none is added and none is taken away, and each keeps whether it closes and its cap;
 - its messages: none is taken away. A new one is growth in what the kind takes;
+- its `failures`: no error type is added and none is taken away, and the schema of each one's `details` is kept as the type of a port is (types §2.7). One taken away would make wrong a node that names it among its `non_retryable_error_types`, and one added is an error that no document was checked against;
 - what each position of `config` takes: each `x-takes` stays as it is. A wider one would read text that a document already holds in another way, as where `{{` becomes a slot;
 - each `x-stated-by`;
 - its `node_ports`: it is neither added nor taken away, and `stated_by` stays as it is. Its `schema` is the type of a port, and is kept as one (types §2.7);
 - what the schemas of what it takes say beyond a type, in `config`, in each message and in `state`: a refinement, and any other keyword that can refuse a value (types §2.1). None is added and none is changed, though one may be taken away. Fit does not see these (types §2.3), and a narrower one would refuse a value that a document already writes or that a process already saved.
 
-A change to any of these owes a new version. The description, the examples, and what `retry` and `timeout_seconds` are where a node leaves them out may change under one version. No document that was right becomes wrong by them, though a node that left one out follows the new number.
+A change to any of these owes a new version. The description, each failure's `description`, the examples, and what `retry` and `timeout_seconds` are where a node leaves them out may change under one version. No document that was right becomes wrong by them, though a node that left one out follows the new number.
 
 ## 7. What the check refuses
 
@@ -203,7 +204,8 @@ The check refuses a manifest in which:
 7. an effect states a port other than `main`, or gives it `closes` or `cap`; a process states no port that closes, or gives a `cap` to one that does; or a port is named `error` or `failed`;
 8. an effect holds `messages`, `state` or `runner`; a process that names no runner holds no `state`; a process names a runner other than `temporal`; or a process that names one holds `state` or `retry`, or states no `timeout_seconds`;
 9. an example names a port that neither the kind nor the example's own `with` states, or does not pass the schema that it is held to;
-10. `failures` names an error type that is not written as one is, that does not open with the namespace of a kind that has one, or that the engine makes ([errors](errors.md) §2, §3); or gives one a `details` that is not the schema of an object.
+10. `failures` names an error type that is not written as one is, that does not open with the namespace of a kind that has one, or that the engine makes ([errors](errors.md) §2, §3); or gives one a `details` that is not the schema of an object;
+11. `retry` names, among its `non_retryable_error_types`, an error type that no attempt of the kind can fail with (errors §5).
 
 It refuses a lock file that holds two manifests of one kind and version. A document that names a kind which the lock file does not hold is refused as the document page says (document §2).
 
