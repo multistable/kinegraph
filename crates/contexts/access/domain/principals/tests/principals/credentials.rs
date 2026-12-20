@@ -5,29 +5,42 @@ use access::{Check, Role};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use kinegraph_principals::{
-    Authorization, Gate, LONGEST, Listed, ListedCredential, Mode, NoPrincipal, Principal, Scope,
+    Authorization, Gate, LONGEST, Listed, ListedCredential, Mode, NoPrincipal, Principal, Repeated,
+    Spaces,
 };
 use sha2::{Digest as _, Sha256};
 
 /// A listed credential of 43 characters.
 const WORKER: &str = "w0rker-credential_of-forty-three-characters";
 
-/// Returns a gate in production mode that lists [`WORKER`] as a worker's for every space.
-fn gate() -> Gate {
-    Gate {
-        listed: Listed::from_iter([ListedCredential {
-            name: "runner".to_owned(),
-            role: Role::Worker,
-            scope: Scope::Every,
-            sha256: Sha256::digest(WORKER.as_bytes()).into(),
-        }]),
-        mode: Mode::Production,
+/// A listed credential of 64 characters, whose first 43 are no credential.
+const LONGER: &str = "l0nger-credential_of-sixty-four-characters_which-its-prefix-isnt";
+
+/// Returns the listed credential named `name`, which gives `role` in every space and is presented as `credential`.
+fn listed(name: &str, role: Role, credential: &str) -> ListedCredential {
+    ListedCredential {
+        name: name.to_owned(),
+        role,
+        spaces: Spaces::Every,
+        sha256: Sha256::digest(credential.as_bytes()).into(),
     }
 }
 
-/// Returns what the gate makes of a request whose one `Authorization` header is `header`.
-fn presented(header: &str) -> Result<Principal, NoPrincipal> {
-    gate().principal(Authorization::One(header.as_bytes()), None)
+/// Returns a gate in production mode that lists [`WORKER`] as a worker's for every space, and [`LONGER`] as an operator's; or none where they cannot be listed.
+fn gate() -> Option<Gate> {
+    Some(Gate {
+        listed: Listed::new([
+            listed("runner", Role::Worker, WORKER),
+            listed("longer", Role::Operator, LONGER),
+        ])
+        .ok()?,
+        mode: Mode::Production,
+    })
+}
+
+/// Returns what the gate makes of a request whose one `Authorization` header is `header`, or none where the gate cannot be built.
+fn presented(header: &str) -> Option<Result<Principal, NoPrincipal>> {
+    Some(gate()?.principal(Authorization::One(header.as_bytes()), None))
 }
 
 /// Returns a compact JSON Web Signature whose header and claims are `header` and `claims`, with a signature of no meaning.
@@ -40,28 +53,76 @@ fn signed(header: &str, claims: &str) -> String {
     )
 }
 
-/// A listed credential is found by its SHA-256, whatever case the word `Bearer` is written in, and one that the settings do not list is refused by the check `listed`.
+/// A listed credential is found by the SHA-256 of all of it, whatever case the word `Bearer` is written in, and one that the settings do not list is refused by the check `listed`.
 ///
-/// Scenario: the listed worker's credential is presented after `Bearer`, `bearer` and `BEARER`, and another of the listed form, one character changed, is presented.
+/// Scenario: the listed worker's credential is presented after `Bearer`, `bearer` and `BEARER`; then another of the listed form, one character changed; then a listed credential of 64 characters, and its first 43 alone.
 ///
 /// Expected behavior:
 /// - the three are the principal `listed:runner`, a worker in every space;
-/// - the other fails the check `listed`.
+/// - the other fails the check `listed`;
+/// - the credential of 64 characters is `listed:longer`, and its first 43 fail the check `listed`.
 #[test]
 fn a_listed_credential_is_found_by_its_sha256() {
     for scheme in ["Bearer", "bearer", "BEARER"] {
-        let principal = presented(&format!("{scheme} {WORKER}")).unwrap();
+        let principal = presented(&format!("{scheme} {WORKER}")).unwrap().unwrap();
         assert_eq!(
             principal,
-            Principal::listed("runner", Role::Worker, Scope::Every)
+            Principal::listed("runner", Role::Worker, Spaces::Every)
         );
         assert_eq!(principal.name(), "listed:runner");
     }
 
     let other = WORKER.replace('w', "v");
     assert_eq!(
-        presented(&format!("Bearer {other}")),
+        presented(&format!("Bearer {other}")).unwrap(),
         Err(NoPrincipal::CredentialRefused(Check::Listed))
+    );
+
+    assert_eq!(
+        presented(&format!("Bearer {LONGER}")).unwrap(),
+        Ok(Principal::listed("longer", Role::Operator, Spaces::Every))
+    );
+    assert_eq!(
+        presented(&format!("Bearer {}", LONGER.get(..43).unwrap())).unwrap(),
+        Err(NoPrincipal::CredentialRefused(Check::Listed))
+    );
+}
+
+/// Credentials are listed only where no two have one SHA-256, and each repeat is said with the place of the first: one presented credential would otherwise be either.
+///
+/// Scenario: a list of four credentials, the third and the fourth with the SHA-256 of the first, though with other names and roles, is listed; then a list with no repeat is.
+///
+/// Expected behavior:
+/// - the first list is refused with two repeats: 0 and 2, then 0 and 3;
+/// - the second is listed, and finds each of its credentials.
+#[test]
+fn credentials_of_one_sha256_are_not_listed() {
+    let repeated = Listed::new([
+        listed("runner", Role::Worker, WORKER),
+        listed("longer", Role::Operator, LONGER),
+        listed("again", Role::Admin, WORKER),
+        listed("once-more", Role::Viewer, WORKER),
+    ]);
+
+    assert_eq!(
+        repeated,
+        Err(vec![
+            Repeated { first: 0, again: 2 },
+            Repeated { first: 0, again: 3 },
+        ])
+    );
+    let once = Listed::new([
+        listed("runner", Role::Worker, WORKER),
+        listed("longer", Role::Operator, LONGER),
+    ])
+    .unwrap();
+    assert_eq!(
+        once.find(WORKER),
+        Some(Principal::listed("runner", Role::Worker, Spaces::Every))
+    );
+    assert_eq!(
+        once.find(LONGER),
+        Some(Principal::listed("longer", Role::Operator, Spaces::Every))
     );
 }
 
@@ -83,17 +144,19 @@ fn a_header_of_another_form_fails_the_check_form() {
         longest,
     ] {
         assert_eq!(
-            presented(&header),
+            presented(&header).unwrap(),
             Err(NoPrincipal::CredentialRefused(Check::Form)),
             "{header:.20}"
         );
     }
     assert_eq!(
-        gate().principal(Authorization::One(b"Bearer \xff\xfe"), None),
+        gate()
+            .unwrap()
+            .principal(Authorization::One(b"Bearer \xff\xfe"), None),
         Err(NoPrincipal::CredentialRefused(Check::Form))
     );
     assert_eq!(
-        gate().principal(Authorization::Several, None),
+        gate().unwrap().principal(Authorization::Several, None),
         Err(NoPrincipal::CredentialRefused(Check::Form))
     );
 }
@@ -107,7 +170,7 @@ fn a_header_of_another_form_fails_the_check_form() {
 #[test]
 fn a_credential_at_its_bound_is_read() {
     assert_eq!(
-        presented(&format!("Bearer {}", "a".repeat(LONGEST))),
+        presented(&format!("Bearer {}", "a".repeat(LONGEST))).unwrap(),
         Err(NoPrincipal::CredentialRefused(Check::Listed))
     );
 }
@@ -121,7 +184,7 @@ fn a_credential_at_its_bound_is_read() {
 #[test]
 fn a_signed_credential_is_checked_to_its_first_failure() {
     let rs256 = signed(r#"{"alg":"RS256","kid":"a"}"#, r#"{"iss":"https://id"}"#);
-    let refused = |credential: &str| match presented(&format!("Bearer {credential}")) {
+    let refused = |credential: &str| match presented(&format!("Bearer {credential}")).unwrap() {
         Err(NoPrincipal::CredentialRefused(check)) => Some(check),
         Ok(_) | Err(NoPrincipal::Unauthenticated | NoPrincipal::ForeignOrigin) => None,
     };
@@ -150,7 +213,7 @@ fn a_signed_credential_is_checked_to_its_first_failure() {
 #[test]
 fn production_refuses_a_request_with_no_credential() {
     assert_eq!(
-        gate().principal(Authorization::Absent, None),
+        gate().unwrap().principal(Authorization::Absent, None),
         Err(NoPrincipal::Unauthenticated)
     );
 }

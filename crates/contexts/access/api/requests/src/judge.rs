@@ -14,13 +14,13 @@ use serde_json::{Map, Value};
 
 use crate::Table;
 use crate::body::{DEEPEST, names_json, object};
-use crate::row::{Asked, Row};
+use crate::row::Named;
 
-/// What judges every request that a server takes, but those of the routes that ask no credential (API §2).
+/// What judges every request that a server takes, but those of the routes that ask no credential (API §2), over a table whose calls in a space are answered by `S` and those outside every space by `O`.
 #[derive(Clone, Debug)]
-pub struct Judge<T> {
+pub struct Judge<S, O> {
     /// The calls that the server serves.
-    table: Table<T>,
+    table: Table<S, O>,
     /// What the server knows of credentials.
     gate: Gate,
     /// The listener's bounds, within which a refused request's body is read off.
@@ -29,42 +29,69 @@ pub struct Judge<T> {
 
 /// What a request comes to.
 #[derive(Debug)]
-pub enum Judged<T> {
+pub enum Judged<S, O> {
     /// It passed the five steps, and its call's own code judges the rest.
-    Admitted(Admitted<T>),
+    Admitted(Admitted<S, O>),
     /// It was refused, and its body is read.
     Refused(Refusal),
 }
 
-/// A request that passed the five steps.
+/// A request that passed the five steps: a call in a space, which is handed its space, or one outside every space, which is handed none.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Admitted<T> {
-    /// What the program answers its call by.
-    pub call: T,
-    /// Who asks.
-    pub principal: Principal,
-    /// The space that its address names, where it names one.
-    pub space: Option<Space>,
-    /// Its body: one JSON object.
-    pub body: Map<String, Value>,
+pub enum Admitted<S, O> {
+    /// A call in a space.
+    InSpace {
+        /// What the program answers its call by.
+        call: S,
+        /// Who asks.
+        principal: Principal,
+        /// The space that its address names.
+        space: Space,
+        /// Its body: one JSON object.
+        body: Map<String, Value>,
+    },
+    /// A call outside every space.
+    Outside {
+        /// What the program answers its call by.
+        call: O,
+        /// Who asks.
+        principal: Principal,
+        /// Its body: one JSON object.
+        body: Map<String, Value>,
+    },
 }
 
-/// A call that the first four steps admit.
-struct Passed<'a, T> {
-    /// The call's row.
-    row: &'a Row,
-    /// What the program answers it by.
-    call: &'a T,
-    /// Who asks.
-    principal: Principal,
-    /// The space that its address names, where it names one.
-    space: Option<Space>,
+impl<S, O> Admitted<S, O> {
+    /// Returns its body, which the fifth step fills once it is read.
+    const fn body_mut(&mut self) -> &mut Map<String, Value> {
+        match self {
+            Self::InSpace {
+                call: _,
+                principal: _,
+                space: _,
+                body,
+            }
+            | Self::Outside {
+                call: _,
+                principal: _,
+                body,
+            } => body,
+        }
+    }
 }
 
-impl<T: Clone> Judge<T> {
+/// A call that the first four steps admit: the most bytes that its body takes, and what it is handed, its body still empty.
+struct Passed<S, O> {
+    /// The most bytes that its body takes.
+    body: usize,
+    /// What it is handed, its body aside.
+    admitted: Admitted<S, O>,
+}
+
+impl<S: Clone, O: Clone> Judge<S, O> {
     /// Returns the judge of the calls of `table`, which knows credentials by `gate` and reads a refused request's body off within `bounds`.
     #[must_use]
-    pub const fn new(table: Table<T>, gate: Gate, bounds: Bounds) -> Self {
+    pub const fn new(table: Table<S, O>, gate: Gate, bounds: Bounds) -> Self {
         Self {
             table,
             gate,
@@ -77,9 +104,9 @@ impl<T: Clone> Judge<T> {
     /// # Errors
     ///
     /// [`Cut`] where the body does not come whole in its time, or its caller leaves: the connection is then closed with no reply.
-    pub async fn judge<B: Body>(&self, head: &Parts, body: B) -> Result<Judged<T>, Cut> {
-        let named = match self.named(head) {
-            Ok(named) => named,
+    pub async fn judge<B: Body>(&self, head: &Parts, body: B) -> Result<Judged<S, O>, Cut> {
+        let passed = match self.named(head) {
+            Ok(passed) => passed,
             Err(refusal) => return self.refused(head, body, refusal).await,
         };
         if !names_json(head.headers.get(CONTENT_TYPE)) {
@@ -88,22 +115,21 @@ impl<T: Clone> Judge<T> {
                 .await;
         }
         let bounds = Bounds {
-            body: named.row.body,
+            body: passed.body,
             ..self.bounds
         };
         let read = match whole(head, body, &bounds).await? {
             Came::Over => Err(Refusal::TooLarge(TooLargeDetails {
-                limit_bytes: u64::try_from(named.row.body).unwrap_or(u64::MAX),
+                limit_bytes: u64::try_from(passed.body).unwrap_or(u64::MAX),
             })),
             Came::Whole(bytes) => object(&bytes, DEEPEST).map_err(Refusal::Malformed),
         };
         Ok(match read {
-            Ok(body) => Judged::Admitted(Admitted {
-                call: named.call.clone(),
-                principal: named.principal,
-                space: named.space,
-                body,
-            }),
+            Ok(read) => {
+                let mut admitted = passed.admitted;
+                *admitted.body_mut() = read;
+                Judged::Admitted(admitted)
+            }
             Err(refusal) => Judged::Refused(refusal),
         })
     }
@@ -114,13 +140,13 @@ impl<T: Clone> Judge<T> {
         head: &Parts,
         body: B,
         refusal: Refusal,
-    ) -> Result<Judged<T>, Cut> {
+    ) -> Result<Judged<S, O>, Cut> {
         read_off(head, body, &self.bounds).await?;
         Ok(Judged::Refused(refusal))
     }
 
     /// Judges the first four steps, from the head alone: the credential, the route, the space and the permission.
-    fn named(&self, head: &Parts) -> Result<Passed<'_, T>, Refusal> {
+    fn named(&self, head: &Parts) -> Result<Passed<S, O>, Refusal> {
         let origin = head.headers.get(ORIGIN).map(HeaderValue::as_bytes);
         let principal = self
             .gate
@@ -136,23 +162,33 @@ impl<T: Clone> Judge<T> {
             .table
             .named(&head.method, head.uri.path())
             .ok_or(Refusal::UnknownRoute)?;
-        let space = match named.asked {
-            Asked::InSpace(segment, permission) => {
+        Ok(match named {
+            Named::InSpace(row, call, segment) => {
                 let space: Space = segment.parse().map_err(|_| Refusal::NotFound)?;
-                principal.in_space(&space, permission).map_err(denied)?;
-                Some(space)
+                (principal.in_space(&space, row.route.permission)).map_err(denied)?;
+                Passed {
+                    body: row.body,
+                    admitted: Admitted::InSpace {
+                        call: call.clone(),
+                        principal,
+                        space,
+                        body: Map::new(),
+                    },
+                }
             }
-            Asked::Outside(Some(permission)) => {
-                principal.outside(permission).map_err(denied)?;
-                None
+            Named::Outside(row, call) => {
+                if let Some(permission) = row.route.permission {
+                    principal.outside(permission).map_err(denied)?;
+                }
+                Passed {
+                    body: row.body,
+                    admitted: Admitted::Outside {
+                        call: call.clone(),
+                        principal,
+                        body: Map::new(),
+                    },
+                }
             }
-            Asked::Outside(None) => None,
-        };
-        Ok(Passed {
-            row: named.row,
-            call: named.call,
-            principal,
-            space,
         })
     }
 }

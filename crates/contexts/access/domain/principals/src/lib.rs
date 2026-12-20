@@ -9,8 +9,8 @@ mod origin;
 mod principal;
 mod roles;
 
-pub use credential::{LONGEST, Listed, ListedCredential};
+pub use credential::{LONGEST, Listed, ListedCredential, Repeated};
 pub use gate::{Authorization, Gate, Mode, NoPrincipal};
 pub use origin::OwnAddresses;
-pub use principal::{Denied, Principal, Scope, Standing};
+pub use principal::{Denied, Principal, Spaces, Standing};
 pub use roles::holds;

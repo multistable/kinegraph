@@ -11,7 +11,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde_json::{Map, Value};
 use sha2::{Digest as _, Sha256};
 
-use crate::{Principal, Scope};
+use crate::{Principal, Spaces};
 
 /// The most bytes of a credential: a longer one fails the check `form` before anything else of it is read (principals §2).
 pub const LONGEST: usize = 8_192;
@@ -27,28 +27,72 @@ pub struct ListedCredential {
     /// The role that it gives.
     pub role: Role,
     /// The spaces that it is for.
-    pub scope: Scope,
+    pub spaces: Spaces,
     /// The SHA-256 of the credential, as it is presented.
     pub sha256: [u8; 32],
 }
 
-/// The listed credentials of a server, each found by its SHA-256.
+/// The listed credentials of a server, each found by its SHA-256. The default lists none.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Listed(BTreeMap<[u8; 32], ListedCredential>);
 
-impl FromIterator<ListedCredential> for Listed {
-    /// Lists `credentials`. A server's settings list no two of one SHA-256, which its start refuses; where two are given here, the last is kept.
-    fn from_iter<I: IntoIterator<Item = ListedCredential>>(credentials: I) -> Self {
-        Self(
-            credentials
-                .into_iter()
-                .map(|credential| (credential.sha256, credential))
-                .collect(),
-        )
-    }
+/// Two credentials of a list with one SHA-256, by their places in it, counted from 0: one presented credential would be both.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Repeated {
+    /// The place of the first with that SHA-256.
+    pub first: usize,
+    /// The place of a later one with it.
+    pub again: usize,
 }
 
 impl Listed {
+    /// Lists `credentials`, each to be found by its SHA-256.
+    ///
+    /// # Errors
+    ///
+    /// Each [`Repeated`], in the list's order, where a credential has the SHA-256 of an earlier one: none is then listed, since neither may win.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use access::Role;
+    /// use kinegraph_principals::{Listed, ListedCredential, Repeated, Spaces};
+    ///
+    /// let credential = |name: &str| ListedCredential {
+    ///     name: name.to_owned(),
+    ///     role: Role::Viewer,
+    ///     spaces: Spaces::Every,
+    ///     sha256: [7; 32],
+    /// };
+    /// assert_eq!(
+    ///     Listed::new([credential("ci"), credential("watch")]),
+    ///     Err(vec![Repeated { first: 0, again: 1 }])
+    /// );
+    /// ```
+    pub fn new(
+        credentials: impl IntoIterator<Item = ListedCredential>,
+    ) -> Result<Self, Vec<Repeated>> {
+        let mut listed: BTreeMap<[u8; 32], (usize, ListedCredential)> = BTreeMap::new();
+        let mut repeated = Vec::new();
+        for (again, credential) in credentials.into_iter().enumerate() {
+            match listed.get(&credential.sha256) {
+                Some(&(first, _)) => repeated.push(Repeated { first, again }),
+                None => {
+                    listed.insert(credential.sha256, (again, credential));
+                }
+            }
+        }
+        if repeated.is_empty() {
+            Ok(Self(
+                (listed.into_iter())
+                    .map(|(sha256, (_, credential))| (sha256, credential))
+                    .collect(),
+            ))
+        } else {
+            Err(repeated)
+        }
+    }
+
     /// Returns the principal of the listed credential that `credential` is, or none where the settings list none with its SHA-256.
     #[must_use]
     pub fn find(&self, credential: &str) -> Option<Principal> {
@@ -57,7 +101,7 @@ impl Listed {
         Some(Principal::listed(
             &listed.name,
             listed.role,
-            listed.scope.clone(),
+            listed.spaces.clone(),
         ))
     }
 }

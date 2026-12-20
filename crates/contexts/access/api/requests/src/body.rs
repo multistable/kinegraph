@@ -32,16 +32,19 @@ pub(crate) fn names_json(header: Option<&HeaderValue>) -> bool {
 ///
 /// # Errors
 ///
-/// [`MalformedDetails`] of the whole body where it nests deeper, is not JSON, or is no object.
+/// [`MalformedDetails`] of the whole body where it nests deeper, is not JSON, or is no object. A body that nests deeper is found as its first byte that is no space says: an object, an array, or `not JSON`.
 pub(crate) fn object(bytes: &[u8], deepest: usize) -> Result<Map<String, Value>, MalformedDetails> {
     if bytes.is_empty() {
         return Ok(Map::new());
     }
     if nests(bytes) > deepest {
-        let found = if bytes.trim_ascii_start().starts_with(b"[") {
-            "array"
-        } else {
-            "object"
+        let first = bytes
+            .iter()
+            .find(|byte| !matches!(byte, b' ' | b'\t' | b'\n' | b'\r'));
+        let found = match first {
+            Some(b'{') => "object",
+            Some(b'[') => "array",
+            Some(_) | None => "not JSON",
         };
         return Err(whole(
             &format!("a JSON object that nests no deeper than {deepest}"),

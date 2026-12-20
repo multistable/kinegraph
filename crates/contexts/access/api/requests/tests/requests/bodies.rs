@@ -1,14 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The fifth step: a body's media type, then its length, then that it is one JSON object that nests no deeper than 256 (API §1, §3; bounds §1).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
+use std::convert::Infallible;
+use std::pin::Pin;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::task::{Context, Poll};
 
-use access::Permission;
+use access::{Permission, Role};
+use hyper::Request;
+use hyper::body::{Body, Bytes, Frame};
 use output::Reason;
 use serde_json::json;
 
 use crate::served::{
-    Asked, Deployed, OWN, PLANTED, Replied, address, development, problem_of, served,
+    Asked, Deployed, For, OTHER, OWN, PLANTED, Replied, address, bearer, development, problem_of,
+    production, served, served_with,
 };
 
 /// Returns the reply to `asked` by a server in development mode, asked with no credential and no `Origin`, with no space deployed.
@@ -100,13 +108,13 @@ fn a_body_is_read_to_its_calls_bound() {
     assert_eq!(limit(&planted), json!(PLANTED));
 }
 
-/// A body that nests 256 deep is read, and one that nests 257 deep is `malformed` as a whole; brackets inside a text are no nesting.
+/// A body that nests 256 deep is read, and one that nests 257 deep is `malformed` as a whole, found as its first byte that is no space says; brackets inside a text are no nesting.
 ///
-/// Scenario: a planted call is sent an object that nests 256 deep, one that nests 257 deep, an array that nests 300 deep, and an object whose one member is a text of 400 opening brackets and braces among escaped quotes.
+/// Scenario: a planted call is sent an object that nests 256 deep, one that nests 257 deep, an array that nests 300 deep after the four spaces of JSON, `1` before 300 opening brackets, the same array after a form feed, which JSON does not take as a space, and an object whose one member is a text of 400 opening brackets and braces among escaped quotes.
 ///
 /// Expected behavior:
 /// - the first and the last pass, with one member;
-/// - the second is `malformed` at the whole body, which was expected to nest no deeper than 256 and was found an object; the third likewise, found an array.
+/// - the others are `malformed` at the whole body, which was expected to nest no deeper than 256, and were found an object, an array, `not JSON` and `not JSON`.
 #[test]
 fn a_body_nests_no_deeper_than_256() {
     let expected = "a JSON object that nests no deeper than 256";
@@ -117,10 +125,19 @@ fn a_body_nests_no_deeper_than_256() {
         malformed(&read(nested(257)).unwrap()),
         Some((String::new(), expected.to_owned(), "object".to_owned()))
     );
-    assert_eq!(
-        malformed(&read("[".repeat(300) + &"]".repeat(300)).unwrap()),
-        Some((String::new(), expected.to_owned(), "array".to_owned()))
-    );
+    let array = "[".repeat(300) + &"]".repeat(300);
+    for (body, found) in [
+        (format!(" \n\t\r{array}"), "array"),
+        (format!("1{}", "[".repeat(300)), "not JSON"),
+        (format!("\u{c}{array}"), "not JSON"),
+    ] {
+        assert_eq!(
+            malformed(&read(body.clone()).unwrap()),
+            Some((String::new(), expected.to_owned(), found.to_owned())),
+            "{}",
+            body.get(..8).unwrap_or_default()
+        );
+    }
 
     let text = read(format!("{{\"a\":\"{}\"}}", "[{\\\"".repeat(200))).unwrap();
     assert_eq!(text.json().unwrap()["members"], json!(1));
@@ -153,5 +170,102 @@ fn a_body_is_one_json_object() {
             "{}",
             String::from_utf8_lossy(&body)
         );
+    }
+}
+
+/// A body that comes in frames, and records whether it was read to its end.
+struct Recording {
+    /// The frames still to come.
+    frames: VecDeque<Bytes>,
+    /// Whether it was read to its end.
+    ended: Arc<AtomicBool>,
+}
+
+impl Body for Recording {
+    type Data = Bytes;
+    type Error = Infallible;
+
+    fn poll_frame(
+        mut self: Pin<&mut Self>,
+        _: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, Infallible>>> {
+        let frame = self.frames.pop_front();
+        if frame.is_none() {
+            self.ended.store(true, Ordering::Relaxed);
+        }
+        Poll::Ready(frame.map(|frame| Ok(Frame::data(frame))))
+    }
+}
+
+/// A request refused before its body is read has its body read off to its end, and never parsed: the body would be `malformed`, and the reply says the earlier step's reason.
+///
+/// Scenario: a server in production mode is sent, with a body that is not JSON and comes in three frames, a request with no credential, one to a route that is not there, one to another space, one that needs `deploy` with a viewer's credential, and one whose `Content-Type` is `text/plain`.
+///
+/// Expected behavior:
+/// - each is refused with its own step's reason: `unauthenticated`, `unknown_route`, `not_found`, `forbidden` and `unsupported_media_type`;
+/// - each body was read to its end.
+#[test]
+fn a_refused_requests_body_is_read_off_and_never_parsed() {
+    let judge = production().unwrap();
+    let viewer = bearer(Role::Viewer, For::Own);
+    let asked = [
+        (
+            address(OWN, Permission::Read),
+            None,
+            None,
+            Reason::Unauthenticated,
+        ),
+        (
+            format!("/v1/spaces/{OWN}/runs/nothing"),
+            Some(&viewer),
+            None,
+            Reason::UnknownRoute,
+        ),
+        (
+            address(OTHER, Permission::Read),
+            Some(&viewer),
+            None,
+            Reason::NotFound,
+        ),
+        (
+            address(OWN, Permission::Deploy),
+            Some(&viewer),
+            None,
+            Reason::Forbidden,
+        ),
+        (
+            address(OWN, Permission::Read),
+            Some(&viewer),
+            Some("text/plain"),
+            Reason::UnsupportedMediaType,
+        ),
+    ];
+
+    for (path, authorization, media, reason) in asked {
+        let ended = Arc::new(AtomicBool::new(false));
+        let body = Recording {
+            frames: VecDeque::from([
+                Bytes::from_static(b"{\"a\":"),
+                Bytes::from_static(b" [1, "),
+                Bytes::from_static(b"no"),
+            ]),
+            ended: Arc::clone(&ended),
+        };
+        let mut request = Request::builder().method("POST").uri(&path);
+        if let Some(authorization) = authorization {
+            request = request.header("authorization", authorization);
+        }
+        if let Some(media) = media {
+            request = request.header("content-type", media);
+        }
+        let replied = served_with(
+            &judge,
+            &Deployed(Ok(BTreeSet::new())),
+            request.body(body).unwrap(),
+        )
+        .unwrap();
+
+        assert_eq!(problem_of(&replied), Some(reason), "{path}");
+        assert!(ended.load(Ordering::Relaxed), "{path}");
     }
 }

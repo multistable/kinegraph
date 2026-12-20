@@ -19,9 +19,9 @@ use crate::served::{Asked, For, OWN, PLANTED, address, bearer, in_production, pr
 fn every_role_is_judged_by_the_table_over_every_call() {
     for permission in Permission::ALL {
         for role in Role::ALL {
-            for scope in [For::Own, For::Every] {
+            for spaces in [For::Own, For::Every] {
                 let asked = Asked::post(&address(OWN, permission))
-                    .with("authorization", &bearer(role, scope));
+                    .with("authorization", &bearer(role, spaces));
                 let empty = in_production(&asked).unwrap();
                 let past = in_production(
                     &asked

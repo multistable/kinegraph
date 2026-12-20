@@ -2,7 +2,7 @@
 //! A principal judged in a space, and outside every space (principals §4, steps 2 and 3).
 
 use access::{Permission, Role, Space};
-use kinegraph_principals::{Denied, Principal, Scope};
+use kinegraph_principals::{Denied, Principal, Spaces};
 
 /// Returns a space by its name, or none where the name is no space's.
 fn space(name: &str) -> Option<Space> {
@@ -18,7 +18,7 @@ fn space(name: &str) -> Option<Space> {
 /// - in `south` it is `not_found` for both: a stranger learns nothing of what it may not do there.
 #[test]
 fn a_credential_for_one_space_is_in_that_space_alone() {
-    let admin = Principal::listed("ci", Role::Admin, Scope::One(space("north").unwrap()));
+    let admin = Principal::listed("ci", Role::Admin, Spaces::One(space("north").unwrap()));
 
     assert_eq!(
         admin.in_space(&space("north").unwrap(), Permission::Deploy),
@@ -50,7 +50,7 @@ fn a_credential_for_one_space_is_in_that_space_alone() {
 /// - the development identity may do all eleven in both.
 #[test]
 fn a_credential_for_every_space_has_its_role_in_each() {
-    let viewer = Principal::listed("watch", Role::Viewer, Scope::Every);
+    let viewer = Principal::listed("watch", Role::Viewer, Spaces::Every);
     let dev = Principal::development();
 
     for name in ["north", "south"] {
@@ -87,16 +87,16 @@ fn a_call_outside_every_space_is_for_a_credential_for_every_space() {
     };
 
     assert_eq!(
-        Principal::listed("all", Role::Admin, Scope::Every).outside(Permission::Read),
+        Principal::listed("all", Role::Admin, Spaces::Every).outside(Permission::Read),
         Ok(())
     );
     assert_eq!(Principal::development().outside(Permission::Read), Ok(()));
     assert_eq!(
-        Principal::listed("w", Role::Worker, Scope::Every).outside(Permission::Read),
+        Principal::listed("w", Role::Worker, Spaces::Every).outside(Permission::Read),
         forbidden(Some(Role::Worker))
     );
     assert_eq!(
-        Principal::listed("one", Role::Admin, Scope::One(space("north").unwrap()))
+        Principal::listed("one", Role::Admin, Spaces::One(space("north").unwrap()))
             .outside(Permission::Read),
         forbidden(None)
     );
@@ -112,7 +112,7 @@ fn a_call_outside_every_space_is_for_a_credential_for_every_space() {
 fn a_principals_name_says_where_it_comes_from() {
     assert_eq!(Principal::development().name(), "dev");
     assert_eq!(
-        Principal::listed("ci", Role::Worker, Scope::Every).name(),
+        Principal::listed("ci", Role::Worker, Spaces::Every).name(),
         "listed:ci"
     );
 }
