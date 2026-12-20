@@ -27,6 +27,17 @@ pub(crate) struct Answer {
 }
 
 impl Answer {
+    /// Returns the reason of an answer that is a problem, or an empty text where it is not one.
+    pub(crate) fn reason(&self) -> String {
+        let problem = (self.header("content-type") == "application/problem+json")
+            .then(|| serde_json::from_slice::<serde_json::Value>(&self.body).ok())
+            .flatten();
+        let reason = problem
+            .as_ref()
+            .and_then(|problem| problem["reason"].as_str());
+        reason.unwrap_or_default().to_owned()
+    }
+
     /// Returns the value of the header `name`, or an empty text where the answer has none.
     pub(crate) fn header(&self, name: &str) -> &str {
         (self.head.lines())
@@ -149,9 +160,18 @@ pub(crate) fn opened(address: SocketAddr, bytes: &[u8]) -> TcpStream {
 ///
 /// Where the connection is reset, or closes with no whole answer.
 pub(crate) fn call(address: SocketAddr, method: &str, path: &str, body: &[u8]) -> Answer {
+    sent(address, &format!("{method} {path}"), "", body)
+}
+
+/// Returns the answer of the server at `address` to a call whose line opens with `asked`, its method and its path, with the header lines `headers`, each ending in a line break, and that carries `body`.
+///
+/// # Panics
+///
+/// Where the connection is reset, or closes with no whole answer.
+pub(crate) fn sent(address: SocketAddr, asked: &str, headers: &str, body: &[u8]) -> Answer {
     let length = body.len();
     let head =
-        format!("{method} {path} HTTP/1.1\r\nhost: {address}\r\ncontent-length: {length}\r\n\r\n");
+        format!("{asked} HTTP/1.1\r\nhost: {address}\r\n{headers}content-length: {length}\r\n\r\n");
     let mut raw = Vec::new();
     let mut stream = opened(address, &[head.as_bytes(), body].concat());
     stream.read_to_end(&mut raw).unwrap();
