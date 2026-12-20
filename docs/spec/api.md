@@ -127,7 +127,7 @@ In the tables, a member with `?` may be left out, and the permission is the one 
 | `read` | `read` | `run`; `after?`, a record's number; `wait_seconds?` | the record, or an update (below) |
 | `message` | `message` | `run`; `id`, the message's id, a text of at least one character; `receive`, a receive's name, or `node`, `tag` and `name`, a process's firing and the message's name; `payload` | `verdict`, by the name that the foundations give it (§2.5), and `violation` beside `violated` |
 | `stop` | `stop` | `run` | `status`, the run's status as it then stands |
-| `answer` | `answer` | `run`; `node` and `tag`, the firing; `id?`, the id that the firing's turn gave an approval that it asked for, left out for an approval node's own; `answer`, which is `approve` or `reject` of an approval, `provide` or `decline` of a question, and `again` or `fail` of a held firing; `value`, with `provide` alone; `comment?`, with an approval's answer alone, a question's too | an empty object |
+| `answer` | `answer` | `run`; `node` and `tag`, the firing; `id?`, the id that the firing's turn gave an approval that it asked for, left out for an approval node's own; `answer`, which is `approve` or `reject` of an approval that is no question, `provide` or `decline` of a question, and `again` or `fail` of a held firing; `value`, with `provide` alone; `comment?`, with an approval's answer alone, a question's too | an empty object |
 | `label` | `label` | `run`; `labels`, an object of names with their texts | `labels`, all that the run then has |
 | `delete` | `delete` | `run` | an empty object |
 | `take` | `work` | `protocol`; `name` and `build`, the worker's; `kinds?` and `namespaces?`, lists of which at least one holds something; `max_jobs`, from 1 to 100; `wait_seconds?` | `jobs`, a list of what a worker is handed (worker §2), which may be empty |
@@ -166,7 +166,7 @@ With no `after`, the reply is the whole record. With `after`, it is the update: 
 
 **`stop`.** A stop of a run that was asked to stop already, or that has ended, changes nothing, and is answered like the first.
 
-**`answer`.** The principal is who answered. The first answer counts (kinds §6, machine §5.3). An answer that names no open approval and no held firing, or one that gives what it names an answer that is not one of its own, is `not_open`: `approve` and `reject` are an approval's, `provide` and `decline` a question's and no other approval's, and `again` and `fail` a held firing's. A `provide` whose `value` does not pass the question's `answer_schema` is `answer_refused`, with the violation, and the question stays open (machine §5.6). Where an answer counted, the record says how the approval ended, or how the held firing went on, and who answered.
+**`answer`.** The principal is who answered. An answer that names no open approval and no held firing, or one that gives what it names an answer that is not one of its own, is `not_open`: `approve` and `reject` are the answers of an approval that is no question, `provide` and `decline` those of a question, and `again` and `fail` those of a held firing. A `provide` whose `value` does not pass the question's `answer_schema` is `answer_refused`, with the violation, and the question stays open (machine §5.6). Any other answer counts, and it is the first that does: a later one finds nothing open (kinds §6, machine §5.3). The record then says how the approval ended, or how the held firing went on, and who answered.
 
 **`label`.** Each label of the body is put on the run, and takes the text of one of its name that the run had. No call takes a label off.
 
@@ -250,7 +250,7 @@ A client that got no reply, or `unavailable`, cannot tell whether its request wa
 | `start` with no `key` | **makes another run.** A client that may have to ask again gives a key |
 | `message` | is given the first verdict that applies, as every message is (foundations §2.5): `duplicate` where the first was taken, and the run has not ended and was not asked to stop. Where it has ended or was asked to stop since, the second is `run_ended`, and the record says what became of the first |
 | `stop`, `label` | changes nothing more |
-| `answer` | is `not_open`, since the first counted. The record says who answered |
+| `answer` | is `not_open` where the first counted, and the record says who answered. Where the first did not count, the second is judged as any answer is (§7.1) |
 | `delete` | is `not_found`, since the record is gone |
 | `take` | **hands out other attempts.** Those of a reply that was lost end as lost (worker §4) |
 | `beat` | is answered as the attempt then stands |
@@ -305,7 +305,7 @@ Never said, with what is said instead:
 
 **Why every call is a `POST` with a body.** There is one way to say what is asked, and it is JSON. An address that held a run's id, or a filter in a second notation, would be a second way with its own rules for what may be written in it. And an address that is the same for every request of a call says the space and the permission by itself, so both are judged before a body is read.
 
-**Why 200 alone.** A client asks one question of a status: was it done. What was done is in the reply, under names, and a second status for "done, and something was made" says nothing that `verdict` does not.
+**Why 200 alone.** A client asks one thing of a status: was it done. What was done is in the reply, under names, and a second status for "done, and something was made" says nothing that `verdict` does not.
 
 **Why a problem, and why it holds no sentence of its own.** RFC 9457 is a form that tools already read. A sentence written for one refusal is what a client ends up parsing, and then no wording can change. So a reason's two sentences are fixed, and what varies has a key.
 

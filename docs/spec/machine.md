@@ -15,11 +15,13 @@ apply(graph, state, occurrence, now) → state, commands
 
 The function reads nothing else (law 1). One call of it is a *step*. In a step the machine takes the occurrence in, and then fires every node that has become ready, and every node that those firings make ready, until no node is ready without another occurrence (foundations, statement 6). A node whose work the machine does itself settles inside the step: a trigger, a transform, a choice, a map, a collect.
 
+A step that takes a `message`, an `answered` or a `hold_answered` says one thing more, for whoever sent it: what it made of the occurrence. Of a message that is its verdict (§5.8), and of an answer whether it counted (§5.3, §5.6). Where a message's payload, or the value that an answer gives a question, did not pass, it holds the violation (types §2.5). The runner answers the sender with it ([local](local.md) §2, [temporal](temporal.md) §3). It follows from what the function reads, and from nothing else.
+
 A run keeps one *edition* from its start, and its state names it. This page states edition `1`. The [versions](versions.md) page says what makes an edition new (§2).
 
 ## 2. Occurrences
 
-Every occurrence carries an id. The id is made of parts, as a key is (§4), by whoever records the occurrence, and the table gives the parts. The first occurrence with an id is the one that counts: a later one with that id changes nothing, whatever it carries (law 4).
+Every occurrence carries an id. The id is made of parts, as a key is (§4), by whoever records the occurrence, and the table gives the parts. The first occurrence with an id is the one that counts: a later one with that id changes nothing, whatever it carries (law 4). An `answered` that changes nothing is the exception (§5.6, §5.9): it takes no id, so the next answer to that approval is no duplicate of it.
 
 An id's first part says where it is from. For an occurrence that the table names by one of the machine's own keys, it is the occurrence's kind. An emission's id and a message's id come from outside the run, and both are written with the one word `arrival` first. So a message that carries the id of an emission that was taken is its duplicate (foundations §2.5), and no id from outside the run meets one that the machine's parts make.
 
@@ -149,7 +151,7 @@ A timer that fires for a firing that is closed changes nothing.
 
 `answered` closes an approval node on `approved` or on `rejected`, with who answered, their comment and `now`. Of an approval that a process asked for, it is an event for the process's next turn, with the same. Either way it asks `cancel_timer` for the approval's window. A held firing's answer is §5.3's.
 
-A question (§5.11) has answers of its own: `provided`, with a value, and `declined`. Its event holds which, and the value. An `answered` that gives a question a value which does not pass its `answer_schema` changes nothing: the question stays open, its window runs on, and the step says the violation (types §2.5), which whoever answered is told ([API](api.md) §7.1). An `answered` that gives a question `approved` or `rejected`, or any other approval `provided` or `declined`, changes nothing either, as an answer to an approval that is not open does (§5.9).
+A question (§5.11) has answers of its own: `provided`, with a value, and `declined`. Its event holds which, and the value. An `answered` that gives a question a value which does not pass its `answer_schema` changes nothing: the question stays open and its window runs on. The step says that the answer did not count, with the violation (§1), and whoever answered is told it ([API](api.md) §7.1). An `answered` that gives a question `approved` or `rejected`, or any other approval `provided` or `declined`, changes nothing either, as an answer to an approval that is not open does (§5.9).
 
 ### 5.7 A call and its run
 
@@ -185,7 +187,7 @@ A turn of a process may ask for jobs and for approvals in its result ([worker](w
 
 **An asked approval** is given its `title`, its `context` and its `window_seconds` by the turn, with what kinds §6 gives those fields of an approval node: their meaning, their bounds, and the value where one is left out. Each is a value, and nothing in it is resolved. The step asks `ask`, and `set_timer` for its window, the machine's timer `window` (§4).
 
-**A question** is an asked approval that its turn gives an `answer_schema` too, which is a schema (types §2.1). What this page says of an asked approval it says of a question, which differs in its answers alone (§5.6): a person gives it a value that passes the schema, or declines it. The `ask` carries the schema, and the state keeps it while the question is open (§7), so that the step which takes an answer validates its value.
+**A question** is an asked approval that its turn gives an `answer_schema` too. The schema is held to what a schema in a document is held to (types §2.1): it is a JSON object, and each `$ref` and `$dynamicRef` in it resolves inside it. A result with one that is not so does not pass, as one with an id that is taken does not: the attempt fails with `result.violated`, and the violation points at the schema. What this page says of an asked approval it says of a question, which differs in its answers alone (§5.6): a person gives it a value that passes the schema, or declines it. The `ask` carries the schema, and the state keeps it while the question is open (§7), so that the step which takes an answer validates its value.
 
 **Each end is an event.** An asked job's result or its error, an answer to an asked approval (§5.6) and the end of its window (§5.5) are each an event for the process's next turn (§5.4).
 
@@ -260,6 +262,6 @@ Never said, with what is said instead:
 
 **Why a question is an asked approval, and no wait of its own.** It is asked, kept, timed, listed and withdrawn as an asked approval is. A second kind of wait would state each of those rules twice, and give a run a seventh kind of thing that may be open (law 9). What differs is what a person may answer, so the difference is stated of the answer alone.
 
-**Why an answer's value is validated in the step that takes it.** Whoever gave it is still there to give another, so a value that does not pass costs one more answer and no turn. And a turn then never takes a value that its own question's schema refuses.
+**Why an answer's value is validated in the step that takes it.** Whoever gave it is still there to give another, so a value that does not pass costs one more answer and no turn. And a turn then never takes a value that its own question's schema refuses. The answer that did not pass takes no id (§2): an answer's id holds the approval's key and nothing else, so the next answer would otherwise be its duplicate.
 
 **Why the work of a mounted process is a job.** It is work that a runner asks someone to do, under a key, and that ends once, which is what a job is. So the machine starts it with `run`, ends it with `cancel` and learns of its end by `attempt_settled`, and has no command and no occurrence that is for it alone. What differs is said in three places: it is tried once, all that it gives it emits outside a turn, and a message for it is sent on at once where a process that takes turns would keep it for its next one.
