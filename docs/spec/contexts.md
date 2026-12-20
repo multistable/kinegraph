@@ -36,7 +36,9 @@ access
 
 ## 3. Where a word changes its meaning
 
-A boundary stands where a word changes its meaning. Each word whose change of meaning a context's page states under "Translates at" has its rows here, one for each sense that the page names. The other rows are shared words met so far, and a word joins when a page names it. Each row is one meaning of a word in one part, or the word that the part says where another might use the shared one.
+A boundary stands where a word changes its meaning. Inside a context, a word that the context owns has one meaning; a word that it reads from another context, and a plain word, are not bound by this. An owned word keeps a second sense inside its context only where its rows here say so, as the rows for port and for process do.
+
+Each word whose change of meaning a context's page states under "Translates at" has its rows here, one for each sense that the page names. The other rows are shared words met so far, and a word joins when a context's page names it under "Translates at". The table is no list of every word that two parts use. Each row is one meaning of a word in one part, or the word that the part says where another might use the shared one.
 
 | Word | Part | What it means there |
 |---|---|---|
@@ -97,9 +99,9 @@ A boundary stands where a word changes its meaning. Each word whose change of me
 | pass | rehearsals | **pass, of a scenario**: its rehearsal stopped as `ended` or as `waiting`, and found no difference |
 | pass | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | what a check comes to when it judged and found no fault. A failed tool is neither a pass nor a finding |
 | port | graphs | a named output of a node: the engine's word |
-| port | the code's layers, in the [architecture](../../.agents/skills/architecture/SKILL.md) skill | a trait that the layers above call and `infrastructure` implements: the code's word. Both senses stay. Port and process are the two words with two senses inside one context, since a layer of each context's code bears their names, `ports` and `processes`. A context's page says which it means where both stand |
+| port | the code's layers, in the [architecture](../../.agents/skills/architecture/SKILL.md) skill | a trait that the layers above call and `infrastructure` implements: the code's word. Both senses stay inside a context, since a layer of each context's code is named `ports`. A context's page says which it means where both stand |
 | process | graphs | a node that stays open while its work waits for events, such as a message of its own or a timer |
-| process | the code's layers, in the [architecture](../../.agents/skills/architecture/SKILL.md) skill | the layer `processes`: long coordination that keeps state across events |
+| process | the code's layers, in the [architecture](../../.agents/skills/architecture/SKILL.md) skill | the layer `processes`: long coordination that keeps state across events. Both senses stay inside a context, since a layer of each context's code is named `processes` |
 | program | runs | a program that someone runs: a host or a worker |
 | program | runs, on the [Temporal runner](temporal.md) page | **a program of Temporal's**, always said so: what Temporal calls a workflow |
 | provider | graphs | an outside system whose catalogue defines kinds |
@@ -108,7 +110,7 @@ A boundary stands where a word changes its meaning. Each word whose change of me
 | record | runs | what a reader is shown of a run |
 | record | a read of a change, in [`REVIEW.md`](../../REVIEW.md) | the one line that a read leaves as a comment on the pull request, the newest of which `land` reads |
 | refusal | releases | a deployment that is not made, with why |
-| refusal | runs | what the machine gives an emission or a message that it does not take: the first that applies of a named, ordered list, recorded and never raised |
+| refusal | runs | the plain sense: the machine refuses an emission or a message that it does not take, each refusal with its named verdict, recorded and never raised |
 | refusal | graphs | the plain sense: the check refuses a document, with findings |
 | refusal | intake | not said of a delivery that intake takes no further: a **rejected delivery** |
 | refusal | the program, on the [API](api.md) page | a request that is not done, whose body is a **problem** |
@@ -119,7 +121,7 @@ A boundary stands where a word changes its meaning. Each word whose change of me
 | result | graphs, on the [types](types.md) page | the plain word: what an expression gives |
 | result | the program, on the [command line](cli.md) page | `result`, the name of a field of the line and of a description, never what an attempt's work gave back |
 | run | runs | one real execution of a workflow |
-| run | rehearsals | not said of what a rehearsal does: a rehearsal pretends, on the same machine |
+| run | rehearsals | **rehearsed run**, said whole: the run that a rehearsal pretends, on the same machine. Not said alone of what a rehearsal does: a run alone is real |
 | run | runs, on the [Temporal runner](temporal.md) page | not said of Temporal's run: an **execution**, one stretch of a program of Temporal's |
 | run | GitHub Actions, as [`tools/AGENTS.md`](../../tools/AGENTS.md) names it | a run of CI, green only when every job succeeded |
 | run | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | one running of one command of the tool, such as `cargo xtask verify` |
@@ -141,7 +143,7 @@ A boundary stands where a word changes its meaning. Each word whose change of me
 
 Temporal's own words are listed in §12 of the [Temporal runner](temporal.md) page, with how each is said; among them are Temporal namespace and worker deployment, each said whole, and update, history, queue and worker.
 
-Each context keeps its own sense of a word it shares, and its page says where the sense changes. That one concept has one word is held by a reader, and by perch once a context has its language rule.
+Each context keeps its own sense of a word it shares. That one concept has one word is held by a reader, and by perch once a context has its language rule.
 
 "Law" is the specification's own word, and no context's: each context page lists the laws that it keeps.
 
@@ -159,7 +161,7 @@ Each context keeps its own sense of a word it shares, and its page says where th
 
 **Why a boundary where a word changes meaning.** Two parts that use one word in one sense are one model, however they are split; a split there makes each part say less and the two talk more. Where a word's sense changes, one model would have to hold two meanings under one name, and a reader cannot tell which. The alternative, a part for each folder of code or each team, was rejected: it makes boundaries that the language crosses.
 
-**Why a word has one meaning inside a context, and not one across the specification.** Inside a context, a word for two concepts would make its one model hold two meanings under one name. Across contexts, a word that two of them need in their own senses, such as event or refusal, is the plain word in each, and one meaning for all would leave one context with the plain word and give each other context a stranger one for its own concept. Each context's page says where a word it shares changes meaning, under "Translates at", and §3 gathers those words in one table, so a reader who crosses a boundary knows which words to read again. The alternative, one meaning for each word of the whole specification, was rejected for that cost.
+**Why a word that a context owns has one meaning inside it, and not one across the specification.** Inside a context, a word for two concepts would make its one model hold two meanings under one name. Across contexts, a word that two of them need in their own senses, such as event or refusal, is the plain word in each, and one meaning for all would leave one context with the plain word and give each other context a stranger one for its own concept. A context's page names under "Translates at" the changes of meaning that it meets, and §3 gathers them in one table, so a reader who crosses a boundary knows which words to read again. The alternative, one meaning for each word of the whole specification, was rejected for that cost.
 
 **Why six, and not more.** Each of the five in §4 was weighed as a context and uses the words of one that exists. A context is earned by a language of its own, never made by splitting one.
 
