@@ -70,6 +70,8 @@ fn an_expression_that_is_more_than_keys_and_indexes_is_no_path() {
         "a.**.b",
         "$",
         "$[0]",
+        "$[0].a",
+        "$.$",
         "$$.a",
         "$x.a",
         "a.%.b",

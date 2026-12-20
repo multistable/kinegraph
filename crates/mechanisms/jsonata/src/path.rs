@@ -79,7 +79,9 @@ impl Hash for Path {
     }
 }
 
-/// Returns the steps of `tree`, or `None` where it is no path.
+/// Returns the steps of `tree`, or `None` where it is no path. A tree of `JSONata`'s is a
+/// path of one step or more, and `$` alone is no path but a variable, so a path that is
+/// kept here has a key at least.
 fn steps(tree: &AstNode) -> Option<Vec<Step>> {
     let AstNode::Path { steps: written } = tree else {
         return None;
@@ -105,7 +107,7 @@ fn steps(tree: &AstNode) -> Option<Vec<Step>> {
             steps.push(Step::Index(index(inside)?));
         }
     }
-    (!steps.is_empty()).then_some(steps)
+    Some(steps)
 }
 
 /// Returns whether `step` binds no name and names no ancestor, as `@`, `#` and `%` do.
