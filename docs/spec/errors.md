@@ -92,7 +92,7 @@ A run that ends as `failed` has one of these as its error ([record](record.md) �
 |---|---|
 | `subscription.no_result` | an upkeep's result held nothing for a subscription that its job asked for (providers §5) |
 
-An upkeep's job is of no kind (providers §5), so no manifest states what its work fails with. Some errors of an upkeep come from the provider's worker: the failure that the worker settles an attempt at the job with, and each `error` that the job's result gives for a subscription. Each is held to this form alone, whatever error type it names: an exact object of `type` and `message` and, for the failure, of the two keys of a failure, each as §1 gives it, and of `details` or none, an object of any keys. No statement of an error type binds it, a row of §3 no more than a manifest. An attempt at the job is tried as a firing's work is, and fails with an error of §3.1 where the same happened to it.
+An upkeep's job is of no kind (providers §5), so no manifest states what its work fails with. Some errors of an upkeep come from the provider's worker: the failure that the worker settles an attempt at the job with, and each `error` that the job's result gives for a subscription. Each is held to this form alone: an exact object of `type`, of `message` and of `details` or none, and the failure also of the two keys that §1 gives a failure. Its `type` is an error type written as §2 says, its `message` a text, and its `details` an object of any keys. No statement of an error type binds those `details`, a row of §3 no more than a manifest. The worker names an error type of §3 only where its row says (§2). An attempt at the job is tried as a firing's work is, and fails with an error of §3.1 where the same happened to it.
 
 ## 4. What a kind states
 
