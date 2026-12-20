@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a request that asks who its principal is answers: `whoami` (principals §3, API §7.4).
 //!
-//! A credential for some spaces is answered with its role in each. A credential for every space is answered with its role, and with each space in which something was deployed; the development identity is answered so, and the reply writes `dev` where a role goes, since it has every permission and no role does. So a role in this reply is a [`WhoamiRole`]: one of the four, or `dev`, and nowhere else is `dev` written where a role goes.
+//! A credential for some spaces is answered with its role in each. A credential for every space is answered with its role, and with each space in which something was deployed. The development identity is answered as a credential for every space is, and writes `dev` where a role goes, since it has every permission and no role does. It alone writes `dev`.
 //!
-//! Both cases write the same three members, `principal`, `spaces` and, for a credential for every space alone, `every_space`. The schema states those members, and not which case writes which.
+//! The three cases write the same members: `principal`, `spaces` and, for every space, `every_space`. The schema states each case's own.
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
-use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
+use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::{Serialize, Serializer};
 
 use crate::{Role, Space};
@@ -23,114 +23,111 @@ pub enum Whoami {
         /// Each space that the credential is for, once, with the role that it gives there.
         roles: BTreeMap<Space, Role>,
     },
-    /// A credential for every space, or the development identity.
+    /// A credential for every space.
     EverySpace {
         /// The principal's name.
         principal: String,
-        /// The role that the credential gives in every space, or `dev`.
-        role: WhoamiRole,
+        /// The role that the credential gives in every space.
+        role: Role,
+        /// Each space in which something was deployed.
+        deployed: BTreeSet<Space>,
+    },
+    /// The development identity.
+    Development {
         /// Each space in which something was deployed.
         deployed: BTreeSet<Space>,
     },
 }
 
-/// A role, or the development identity, as `whoami` writes it where a role goes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum WhoamiRole {
-    /// A role, written by its own name.
-    Role(Role),
-    /// The development identity, written `dev`.
-    Dev,
-}
-
-impl WhoamiRole {
-    /// How the development identity is written where a role goes.
-    pub const DEV: &'static str = "dev";
-}
-
-impl From<Role> for WhoamiRole {
-    fn from(role: Role) -> Self {
-        Self::Role(role)
-    }
-}
-
-impl Serialize for WhoamiRole {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        match self {
-            Self::Role(role) => role.serialize(serializer),
-            Self::Dev => serializer.serialize_str(Self::DEV),
-        }
-    }
-}
-
-impl JsonSchema for WhoamiRole {
-    fn schema_name() -> Cow<'static, str> {
-        Cow::Borrowed("WhoamiRole")
-    }
-
-    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
-        let role = generator.subschema_for::<Role>();
-        json_schema!({
-            "description": "A role, or the development identity, as `whoami` writes it where a role goes.",
-            "anyOf": [
-                role,
-                {
-                    "type": "string",
-                    "const": Self::DEV,
-                    "description": "The development identity, which has every permission in every space.",
-                },
-            ],
-        })
-    }
-}
-
 /// What `whoami` answers: the principal, and its role in each space that its credential is for.
-///
-/// It is how both cases of [`Whoami`] are written.
 #[derive(Serialize, JsonSchema)]
-#[schemars(rename = "Whoami")]
-struct Written<'a> {
-    /// The principal's name.
-    principal: &'a str,
-    /// Each space that the credential is for, with the role that it gives there. For a credential for every space, each space in which something was deployed, with that role.
-    spaces: Vec<RoleInSpace<'a>>,
-    /// The role that the credential gives in every space, where it is for every space.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    every_space: Option<WhoamiRole>,
+#[serde(untagged)]
+#[schemars(rename = "Whoami", deny_unknown_fields)]
+enum Written<'a> {
+    /// A credential for some spaces: its role in each, and no `every_space`.
+    Spaces {
+        /// The principal's name.
+        principal: &'a str,
+        /// Each space that the credential is for, with the role that it gives there.
+        spaces: Vec<RoleInSpace<'a>>,
+    },
+    /// A credential for every space: each space in which something was deployed, with the role that the credential gives in every space.
+    EverySpace {
+        /// The principal's name.
+        principal: &'a str,
+        /// Each space in which something was deployed, with that role.
+        spaces: Vec<RoleInSpace<'a>>,
+        /// The role that the credential gives in every space.
+        every_space: Role,
+    },
+    /// The development identity: each space in which something was deployed, with `dev` where a role goes.
+    Development {
+        /// The development identity's name.
+        principal: Dev,
+        /// Each space in which something was deployed, with `dev`.
+        spaces: Vec<DevInSpace<'a>>,
+        /// `dev`, in every space.
+        every_space: Dev,
+    },
 }
 
 /// A space, and the role that a credential gives in it.
 #[derive(Serialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
 struct RoleInSpace<'a> {
     /// The space.
     space: &'a Space,
     /// The role that the credential gives there.
-    role: WhoamiRole,
+    role: Role,
+}
+
+/// A space, and `dev` where a role goes.
+#[derive(Serialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+struct DevInSpace<'a> {
+    /// The space.
+    space: &'a Space,
+    /// `dev`.
+    role: Dev,
+}
+
+/// The development identity, which has every permission in every space, written `dev`.
+#[derive(Serialize, JsonSchema)]
+enum Dev {
+    /// `dev`.
+    #[serde(rename = "dev")]
+    Dev,
 }
 
 impl Serialize for Whoami {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let written = match self {
-            Self::Spaces { principal, roles } => Written {
+            Self::Spaces { principal, roles } => Written::Spaces {
                 principal,
                 spaces: (roles.iter())
-                    .map(|(space, &role)| RoleInSpace {
-                        space,
-                        role: WhoamiRole::Role(role),
-                    })
+                    .map(|(space, &role)| RoleInSpace { space, role })
                     .collect(),
-                every_space: None,
             },
             Self::EverySpace {
                 principal,
                 role,
                 deployed,
-            } => Written {
+            } => Written::EverySpace {
                 principal,
                 spaces: (deployed.iter())
                     .map(|space| RoleInSpace { space, role: *role })
                     .collect(),
-                every_space: Some(*role),
+                every_space: *role,
+            },
+            Self::Development { deployed } => Written::Development {
+                principal: Dev::Dev,
+                spaces: (deployed.iter())
+                    .map(|space| DevInSpace {
+                        space,
+                        role: Dev::Dev,
+                    })
+                    .collect(),
+                every_space: Dev::Dev,
             },
         };
         written.serialize(serializer)

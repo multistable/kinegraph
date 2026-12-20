@@ -20,10 +20,10 @@ pub trait DeployedSpaces {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unavailable;
 
-/// A clause of the port that an adapter breaks.
+/// How an adapter breaks the port's first clause, in the state that its caller arranged: what [`suite`] returns.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Broken {
-    /// It answered [`Unavailable`], though what it reads answers.
+    /// It answered [`Unavailable`], though what it reads was arranged to answer.
     Unavailable,
     /// It named other spaces than those in which something was deployed.
     Named {

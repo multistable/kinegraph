@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kinegraph_access::{Role, Space, Whoami, WhoamiRole};
+use kinegraph_access::{Role, Space, Whoami};
 use serde_json::json;
 
 /// Returns a space by its name, or none where the name is no space's.
@@ -19,9 +19,7 @@ fn space(name: &str) -> Option<Space> {
 /// - it is the principal `dev`, each space with the role `dev` in the spaces' order, and `every_space` `dev`.
 #[test]
 fn the_development_identity_is_written_where_a_role_goes() {
-    let answer = Whoami::EverySpace {
-        principal: "dev".to_owned(),
-        role: WhoamiRole::Dev,
+    let answer = Whoami::Development {
         deployed: BTreeSet::from([space("team-b").unwrap(), space("team-a").unwrap()]),
     };
 
@@ -45,7 +43,7 @@ fn the_development_identity_is_written_where_a_role_goes() {
 fn a_credential_for_every_space_writes_its_one_role() {
     let answer = Whoami::EverySpace {
         principal: "listed:watch".to_owned(),
-        role: Role::Viewer.into(),
+        role: Role::Viewer,
         deployed: BTreeSet::from([space("team-a").unwrap()]),
     };
 

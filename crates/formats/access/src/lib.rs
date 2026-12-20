@@ -11,4 +11,4 @@ mod whoami;
 pub use check::Check;
 pub use role::{NotARole, Permission, Role};
 pub use space::{NotASpace, Space};
-pub use whoami::{Whoami, WhoamiRole};
+pub use whoami::Whoami;

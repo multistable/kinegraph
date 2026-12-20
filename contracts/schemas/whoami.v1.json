@@ -1,39 +1,96 @@
 {
-  "type": "object",
-  "properties": {
-    "principal": {
-      "type": "string",
-      "description": "The principal's name."
-    },
-    "spaces": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/RoleInSpace"
+  "anyOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "principal": {
+          "type": "string",
+          "description": "The principal's name."
+        },
+        "spaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RoleInSpace"
+          },
+          "description": "Each space that the credential is for, with the role that it gives there."
+        }
       },
-      "description": "Each space that the credential is for, with the role that it gives there. For a credential for every space, each space in which something was deployed, with that role."
+      "required": [
+        "principal",
+        "spaces"
+      ],
+      "description": "A credential for some spaces: its role in each, and no `every_space`."
     },
-    "every_space": {
-      "description": "The role that the credential gives in every space, where it is for every space.",
-      "$ref": "#/$defs/WhoamiRole"
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "principal": {
+          "type": "string",
+          "description": "The principal's name."
+        },
+        "spaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RoleInSpace"
+          },
+          "description": "Each space in which something was deployed, with that role."
+        },
+        "every_space": {
+          "$ref": "#/$defs/Role",
+          "description": "The role that the credential gives in every space."
+        }
+      },
+      "required": [
+        "principal",
+        "spaces",
+        "every_space"
+      ],
+      "description": "A credential for every space: each space in which something was deployed, with the role that the credential gives in every space."
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "principal": {
+          "$ref": "#/$defs/Dev",
+          "description": "The development identity's name."
+        },
+        "spaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DevInSpace"
+          },
+          "description": "Each space in which something was deployed, with `dev`."
+        },
+        "every_space": {
+          "$ref": "#/$defs/Dev",
+          "description": "`dev`, in every space."
+        }
+      },
+      "required": [
+        "principal",
+        "spaces",
+        "every_space"
+      ],
+      "description": "The development identity: each space in which something was deployed, with `dev` where a role goes."
     }
-  },
-  "required": [
-    "principal",
-    "spaces"
   ],
-  "description": "What `whoami` answers: the principal, and its role in each space that its credential is for.\n\nIt is how both cases of [`Whoami`] are written.",
+  "description": "What `whoami` answers: the principal, and its role in each space that its credential is for.",
   "title": "Whoami",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
     "RoleInSpace": {
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "space": {
           "$ref": "#/$defs/Space",
           "description": "The space."
         },
         "role": {
-          "$ref": "#/$defs/WhoamiRole",
+          "$ref": "#/$defs/Role",
           "description": "The role that the credential gives there."
         }
       },
@@ -48,19 +105,6 @@
       "maxLength": 63,
       "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$",
       "description": "The name of a space: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most (principals §1)."
-    },
-    "WhoamiRole": {
-      "description": "A role, or the development identity, as `whoami` writes it where a role goes.",
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Role"
-        },
-        {
-          "type": "string",
-          "const": "dev",
-          "description": "The development identity, which has every permission in every space."
-        }
-      ]
     },
     "Role": {
       "oneOf": [
@@ -86,6 +130,35 @@
         }
       ],
       "description": "A named set of permissions. A credential gives at most one in a space (principals §3)."
+    },
+    "Dev": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "dev",
+          "description": "`dev`."
+        }
+      ],
+      "description": "The development identity, which has every permission in every space, written `dev`."
+    },
+    "DevInSpace": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "space": {
+          "$ref": "#/$defs/Space",
+          "description": "The space."
+        },
+        "role": {
+          "$ref": "#/$defs/Dev",
+          "description": "`dev`."
+        }
+      },
+      "required": [
+        "space",
+        "role"
+      ],
+      "description": "A space, and `dev` where a role goes."
     }
   }
 }

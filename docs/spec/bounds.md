@@ -10,7 +10,7 @@ Most bounds are stated on the page of what they bound, and §3 says where. This 
 
 **The bound holds wherever a value enters.** At each point of entry of the types page's table ([types](types.md) §2.5), a value that is larger or deeper does not pass, whatever its schema says, and what follows is what follows there of any value that does not pass. Its violation points at the whole value, and gives the bound as what was expected.
 
-A run's output is a value too. One that passes the bound cannot be worked out, and the run ends as `failed` ([machine](machine.md) §5.10).
+A run's output is a value too. One that does not pass the bound cannot be worked out, and the run ends as `failed` ([machine](machine.md) §5.10).
 
 **A call's body may be twice as long as a value** ([API](api.md) §1), so that a value at its bound reaches what validates it, whichever call carries it. A worker that settles with a result past the bound, in a body that is within the call's own, is told `violated`, as of any result that does not pass ([worker](worker.md) §3). A body that is longer is `too_large` (API §4), whatever it holds. A request at the door has a bound of its own ([starts](starts.md) §4.3).
 
@@ -20,7 +20,7 @@ A run's output is a value too. One that passes the bound cannot be worked out, a
 
 ## 2. An expression
 
-**An expression is at most 8,192 characters, and its tree is at most 64 deep,** counted from the whole expression, which is 1, down to its deepest operand (types §2.4). The same holds of a guard that is written in CEL. A predicate is at most 64 deep, counted in the same way through the predicates that it joins, and a pattern is at most 8,192 characters. The check refuses what passes one of these (document §7).
+**An expression is at most 8,192 characters, and its tree is at most 64 deep,** counted from the whole expression, which is 1, down to its deepest operand (types §2.4). The same holds of a guard that is written in CEL. The depth is counted on the text as its language's grammar reads it, and on no program's tree of it: a literal, a name and a variable are each 1 deep, `$` and `$$` among the variables, and so is a path whose steps are each a name, a variable, `*`, `**` or `%`, however many it has. Whatever else is one deeper than its deepest operand, and 1 deep where it has none. Its operands are every expression that the grammar reads inside it: an operator's one side or two, a function's arguments and what names the function, a built object's keys and values, a built list's items, a condition's parts, the expressions of a block of more than one, a path's other steps, and what stands between the brackets of a path's step. Parentheses around one expression add nothing, and a chain of one operator is grouped as the grammar groups it: `a & b & c` from the left, so it is 3 deep, and `$a := $b := c` from the right. A binding with `@` or `#` adds nothing: a step that carries one is counted as the step alone, and one with `@` that stands on no step of a path binds nothing. A character is a Unicode code point. A predicate is at most 64 deep, counted in the same way through the predicates that it joins, and a pattern is at most 8,192 characters, and builds to at most 10,485,760 bytes, as the `regex` crate counts what it builds of a pattern. The check refuses what is past one of these (document §7).
 
 **No limit of time is set on an expression,** and §4 says what that leaves open.
 
@@ -38,7 +38,7 @@ A run's output is a value too. One that passes the bound cannot be worked out, a
 | how long a wait and an approval may last | kinds §4, §6 |
 | how often a worker beats, when an attempt is lost, and how long a worker's request for jobs waits | worker §4, §5 |
 | the id that a turn gives a job or an approval that it asks for | worker §3 |
-| a request's body, a list's page, and how long a request waits | API §1, §5, §6 |
+| a request's body, a list's page, how long a request waits, how many requests a server holds open at one time, and the connections that it keeps beside them | API §1, §5, §6, settings §2 |
 | what `http_request` reads of a reply, and what `llm` asks for | [pack](pack.md) §3, §6 |
 | how many turns an agent asks its model in, the most that the model may give back in one reply, the length of its window, and a tool's name for the model | [agent](agent.md) §1, §8 |
 | how long a record is kept | [record](record.md) §5 |
@@ -54,7 +54,7 @@ A run's output is a value too. One that passes the bound cannot be worked out, a
 - **The runs of a space, and the jobs that are open at one time.** A map's `max_concurrent` bounds the jobs of that one map (kinds §3).
 - **The jobs and the approvals that one process asks for**, in all and at one time (machine §5.11).
 - **What an agent uses of its model in all** (agent §6).
-- **Requests in a span of time.** The engine counts none, and refuses none for their number.
+- **Requests in a span of time.** The engine counts none, and refuses none for how many came before it. What a server holds open at one time is bounded (API §6).
 - **The time for which a stream is open.** A stream closes with its run or with its credential, and a credential that has no time closes none (API §6).
 - **The work of one expression.** The length of its text bounds what it says and not what it builds: a few characters write a long list. An expression that builds more than a value may hold fails where its result enters (§1), and nothing stops it sooner.
 
@@ -69,8 +69,8 @@ Temporal has bounds of its own, which its own settings state, and kinegraph chan
 | Temporal bounds | What follows |
 |---|---|
 | what is handed over in one piece: what an activity is given and what it gives back, a signal, an update | A value at its bound fits, as Temporal is shipped. What a job is given as a whole may not, since a turn is given its configuration, its state and an event together. Nor may what one step writes to the record (record §1), where the step made several large values |
-| what a program asks for at one time | A step that starts several jobs, each with a large configuration, may pass it |
-| the activities of one program that are open at one time | A map of thousands of items that states no `max_concurrent` may pass it |
+| what a program asks for at one time | A step that starts several jobs, each with a large configuration, may go past it |
+| the activities of one program that are open at one time | A map of thousands of items that states no `max_concurrent` may go past it |
 | the updates of one program that are open at one time, and those of one execution | A message or an answer that Temporal refuses for their number is answered `unavailable`, and nothing was taken (Temporal runner §3) |
 | a history's length and its size | An execution continues as new before it meets them (Temporal runner §7). A snapshot is read into the history of the next execution, so a run's state has to fit in one. A run whose state alone is what Temporal calls a long history continues as new after each occurrence that it takes, and Temporal ends the program of one whose state is past its limit |
 
@@ -85,7 +85,7 @@ Each law names what holds it.
 | # | Law | Held by |
 |---|---|---|
 | B1 | **A value has one bound, wherever it enters.** At each point of entry and under each runner, a value of 1,048,576 bytes that nests 128 deep passes the bound, and a value one byte larger or one deeper does not, with the same violation | the bounds' suite, which gives both values to each point of entry, under the local runner and under the Temporal runner |
-| B2 | **What passes a bound is refused, and never tried.** The check refuses an expression, a predicate and a pattern past its bound, and a file that nests deeper than 256, before any of them is evaluated or read into a graph | the check's cases, one planted at each bound and one past it |
+| B2 | **What is past a bound is refused, and never tried.** The check refuses an expression, a predicate and a pattern past its bound, and a file that nests deeper than 256, before any of them is evaluated or read into a graph | the check's cases, one planted at each bound and one past it |
 
 ## 7. Words
 
@@ -110,6 +110,6 @@ A *cap* is the [foundations](foundations.md)' word for the bound of a port and o
 
 **Why no limit of time on an expression.** A limit of time is a clock, and the machine reads none (L1). A step that was cut short when it ran would not be cut short when its run is read again, and the two would give different states (L2).
 
-**Why the engine counts no requests.** A bound on requests in a span of time is a judgement about one server's load and its callers. Whoever runs the server can make it, and has the means in front of the server.
+**Why the engine counts no requests.** A bound on requests in a span of time is a judgement about one server's load and its callers. Whoever runs the server can make it, and has the means in front of the server. A bound for each caller is a judgement about callers that do not trust each other, and a server of one team behind one sign-in needs none. The first server whose spaces belong to parties that do not trust each other is where one is first needed.
 
-**Why the runner cuts the snapshot and nothing else.** A snapshot holds every token that its run took in, so a run that lasts would pass Temporal's bound on one piece by lasting, whatever its author wrote. Every other piece is as large as a value, a step or a map that an author wrote, and the author can make it smaller.
+**Why the runner cuts the snapshot and nothing else.** A snapshot holds every token that its run took in, so a run that lasts would go past Temporal's bound on one piece by lasting, whatever its author wrote. Every other piece is as large as a value, a step or a map that an author wrote, and the author can make it smaller.

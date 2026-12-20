@@ -37,27 +37,27 @@ pub enum Refusal {
     ForeignOrigin,
     /// Its method and its address name no route.
     UnknownRoute,
-    /// What it names is not there for its principal.
+    /// What it names is not there, or not there for its principal.
     NotFound,
-    /// Its principal's role does not hold the permission that the call needs.
+    /// Its principal's role does not hold the permission that the request needs, or the request needs a credential for every space and its credential is for some.
     Forbidden(ForbiddenDetails),
     /// It names a media type that is not JSON.
     UnsupportedMediaType,
-    /// Its body is longer than the call takes.
+    /// Its body is longer than its route takes.
     TooLarge(TooLargeDetails),
-    /// Its body is not a JSON object that holds what the call takes and nothing else.
+    /// Its body is not a JSON object that holds what its route takes and nothing else.
     Malformed(MalformedDetails),
     /// Its `protocol` is a version that the server does not speak.
     VersionUnspoken(VersionUnspokenDetails),
     /// It asks to delete the record of a run that is live.
     RunLive,
-    /// It names nothing open, or gives what it names an answer that is not one of its own.
+    /// It names no open approval or held firing, or gives what it names an answer that is not one of its own.
     NotOpen,
     /// At the door: its method is not among the trigger's.
     MethodNotAllowed,
     /// At the door: it does not prove its sender.
     SenderUnproven(SenderUnprovenDetails),
-    /// The server could not finish what was asked.
+    /// The server could not finish what was asked, which may or may not have been done, or it holds as many requests open as it may.
     Unavailable,
     /// The server met a fault of its own.
     InternalError,
@@ -99,7 +99,7 @@ pub struct CredentialRefusedDetails {
 /// The details of `forbidden`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ForbiddenDetails {
-    /// The permission that the call needs.
+    /// The permission that the request needs.
     pub permission: Permission,
     /// The principal's role in the space. Where a route names no space, it is there only where the credential is for every space.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -109,7 +109,7 @@ pub struct ForbiddenDetails {
 /// The details of `too_large`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct TooLargeDetails {
-    /// The most bytes that the call takes in a body.
+    /// The most bytes that the route takes in a body.
     pub limit_bytes: u64,
 }
 
@@ -118,9 +118,9 @@ pub struct TooLargeDetails {
 pub struct MalformedDetails {
     /// A JSON Pointer (RFC 6901) to the position in the body, empty where the whole body is meant.
     pub at: String,
-    /// What the call takes there.
+    /// What the route takes there.
     pub expected: String,
-    /// The kind of value that is there, or `missing` where a member that the call needs, or the whole body, is not there.
+    /// The kind of value that is there; `missing` where a member that the route needs, or the whole body, is not there; or `not JSON` where the body is not JSON.
     pub found: String,
 }
 

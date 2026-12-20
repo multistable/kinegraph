@@ -105,7 +105,7 @@ A request that does not pass is told which step did not hold, and nothing of wha
 | 3 | it names a media type that is neither `application/json` nor one that ends in `+json`. A request that names none is read as JSON | 415 | `unsupported_media_type` |
 | 4 | its body is longer than 1,048,576 bytes | 413 | `too_large` |
 | 5 | it does not prove its sender (§4.2) | 401 | `sender_unproven` |
-| 6 | its body is not JSON | 400 | `malformed` |
+| 6 | its body is not JSON, or nests deeper than 256 ([bounds](bounds.md) §1) | 400 | `malformed` |
 | 7 | the start is refused (§2) | 422 | `start_refused` |
 
 Each refusal is written as a problem, with the reason that the table names ([API](api.md) §4).

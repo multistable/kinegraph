@@ -69,9 +69,9 @@ A workflow is stated by one file, its *document*. The file is JSON in UTF-8, and
 | `connection` | the name of the connection that the node acts under, or listens on ([providers](providers.md) §3) | where the kind's manifest takes one |
 | `with` | the node's configuration: what its kind takes | |
 
-Everything that a kind defines stands under `with`, and the kind's manifest says what `with` takes (types §2.7). So a field of a kind is never taken for one of the fields above, and a new field here breaks no kind.
+Everything that a kind defines stands under `with`, and the kind's manifest says what `with` takes (types §2.7), or, for a kind that has none, its page ([manifest](manifest.md) §1). So a field of a kind is never taken for one of the fields above, and a new field here breaks no kind.
 
-**A kind is named `name@version`.** The name may open with a *namespace*, which is a lower-case letter and then lower-case letters, digits and `_`, with a dot after it. A name with no namespace is one of kinegraph's own, and has no dot. After the namespace the name is 1 to 128 of letters, digits, `_`, `.` and `-`. The version is 1 to 64 of the same characters. Both are compared exactly as written. A document *names* the kind of each of its nodes, and each kind that a node's configuration lists in the field that the node's kind's manifest marks with `node_kinds` (manifest §3). The check takes a document together with the manifests of the kinds that it names, and refuses one that names a kind which it has no manifest for.
+**A kind is named `name@version`.** The name may open with a *namespace*, which is a lower-case letter and then lower-case letters, digits and `_`, with a dot after it. A name with no namespace is one of kinegraph's own, and has no dot. After the namespace the name is 1 to 128 of letters, digits, `_`, `.` and `-`. The version is 1 to 64 of the same characters. Both are compared exactly as written. A document *names* the kind of each of its nodes, and each kind that a node's configuration lists in the field that the node's kind's manifest marks with `node_kinds` (manifest §3). The check takes a document together with the manifests of the kinds that it names, and refuses one that names a kind which it neither carries nor has a manifest for (manifest §1).
 
 **`retry`** holds any of six fields. Each that is left out takes what the kind's manifest says, and where the manifest says nothing, the value here:
 
@@ -82,7 +82,7 @@ Everything that a kind defines stands under `with`, and the kind's manifest says
 | `factor` | what each later wait is multiplied by, a number of 1 or more | 2 |
 | `non_retryable_error_types` | the error types after which no further attempt is made, as a list of texts. Each is one that an attempt of the node can fail with ([errors](errors.md) §5) | none |
 | `exhausted` | what follows the last failed attempt: `fail`, or `hold`, which makes the firing a held firing | `fail` |
-| `hold_seconds` | how long a held firing waits for a person, an integer of seconds from 60 to 2,592,000 | 259,200 |
+| `hold_seconds` | how long a held firing waits for a person, its window: an integer of seconds from 60 to 2,592,000 | 259,200 |
 
 `timeout_seconds` is an integer of seconds of 1 or more, and is 60 where the node and its manifest both leave it out. A node of a mounted process states no `retry`, since its work is tried once. Its manifest always states `timeout_seconds`, and the node may state its own, which holds for it in place of its manifest's (manifest §1).
 
@@ -130,7 +130,9 @@ Data that must carry a key `$expr` is built by an expression, which may give an 
 
 A text is never read as an expression. In a field that takes one, a literal text that opens with `$.` and is nothing but a path from a source, such as `"$.input.order_id"`, is refused, and the finding gives the expression that was meant.
 
-**An expression works from what it reads, and from nothing else.** It makes no function: it writes no `function`, and no partial application, which makes a function out of another. It names none of JSONata's functions that evaluate a text, read a clock or draw at random, which are `$eval`, `$now`, `$millis`, `$random` and `$shuffle`: not to call one, and not to pass one on or give it another name. Every other function of JSONata's may be called, passed to another as it is, or given another name. The time is the source `now`, which the step gives (below). So the same reads give the same value, wherever and whenever an expression is evaluated, which the machine needs of everything that it works out (foundations, L1). A guard in CEL calls the functions of CEL's standard definitions and no others: none of an extension library, and none of the engine's own. None of those reads a clock or draws at random.
+**An expression works from what it reads, and from nothing else.** It makes no function: it writes no `function`, and no partial application, which makes a function out of another. It names none of JSONata's functions that evaluate a text, read a clock or draw at random, which are `$eval`, `$now`, `$millis`, `$random` and `$shuffle`: not to call one, and not to pass one on or give it another name. `$toMillis` is called with one argument alone, written between its parentheses, and is never the function that `~>` calls, which gives it one more; it is never passed on or given another name. With a second argument, a picture, it takes from the clock each part of a date above the largest that the picture gives. With one argument, a date and a time that state no offset are read in UTC, whatever the zone of the machine that evaluates the expression. Every other function of JSONata's may be called, passed to another as it is, or given another name. The time is the source `now`, which the step gives (below). So the same reads give the same value, wherever and whenever an expression is evaluated, which the machine needs of everything that it works out (foundations, L1). A guard in CEL calls the functions of CEL's standard definitions and no others: none of an extension library, and none of the engine's own. None of those reads a clock or draws at random.
+
+**An expression writes neither `??` nor `?:`.** A condition in parentheses says what either would: `($exists(a) ? a : b)` for `a ?? b`, and `(a ? a : b)` for `a ?: b`. The check refuses both (§7).
 
 **A template** is text with *slots*. A slot is a path between `{{` and `}}`, with any spaces around it: `"Order {{ input.order_id }}"`. A template stands in a text field that its kind marks as taking one, and there every `{{` opens a slot. In any other field the same characters are plain text. A template has no way to write `{{` as text. A field that takes a template takes an expression too, and a text that must hold those characters is built by one.
 
@@ -154,7 +156,7 @@ Each row says when its first operator is true. A second operator that opens with
 
 **A guard** is written under the field `when`, wherever it stands: on a node, on an edge, on a message edge, and on each case of a choice. It is an expression that gives a boolean, a predicate, or text in CEL, which is written as an expression is, with a second key: `{"$expr": "input.cents > 10000", "lang": "cel"}`. `lang` is `jsonata` where it is left out, and only a guard may say `cel`.
 
-**A path** is written as JSONata writes one, in every form: keys joined by dots, and an index into a list between brackets, as in `steps.fetch.output.items[0].id`. A key that is not a plain name stands between backticks, and a node's id with a hyphen in it is such a key: `` steps.`fetch-order`.output.total ``. At the start of a path, `$` names the whole of what the path reads from, so `$.input.cents` and `input.cents` are one path. A path starts at one of these *sources*:
+**A path** is written as JSONata writes one, in every form: keys joined by dots, and an index into a list between brackets, as in `steps.fetch.output.items[0].id`. A key that is not a plain name stands between backticks, and a node's id with a hyphen in it is such a key: `` steps.`fetch-order`.output.total ``. At the start of a path, `$` names the whole of what the path reads from, so `$.input.cents` and `input.cents` are one path. Where this page says no more, a path is read as JSONata reads one: a negative index counts from the end of its list, and an index into a value that is no list takes the value as a list of one. A path starts at one of these *sources*:
 
 | Source | What it reads |
 |---|---|
@@ -168,7 +170,7 @@ Each row says when its first operator is true. A second operator that opens with
 | `secrets.<name>` | a secret, by name. The machine carries the name alone, so a secret is read only where the work is done outside the machine (below) |
 | `event` | a trigger's event. A trigger's `input_mapping` reads it (§5), and so does the `key` of a trigger at the door ([starts](starts.md) §4), and nothing else |
 
-A read of a secret is the whole of an expression, as in `{"$expr": "secrets.shop_key"}`, and it stands in the configuration of a node whose work is done outside the machine: an effect or a process. The machine has no value to work anything out with, so it reads a secret nowhere else: not inside a longer expression, not in a template or a guard, and not in the configuration of a node whose work the machine does itself. The position has the type text, and the library that the work is written with fills it: a worker's, or that of a mounted process ([worker](worker.md) §2, §5).
+A read of a secret is the whole of an expression, as in `{"$expr": "secrets.shop_key"}`, and it stands in the configuration of a node whose work is done outside the machine: an effect or a process. The machine has no value to work anything out with, so it reads a secret nowhere else: not inside a longer expression, not in a template or a guard, and not in the configuration of a node whose work the machine does itself. The position has the type text, and the library that the work is written with fills it: a worker's, or that of a mounted process ([worker](worker.md) §2, §5). A position that its kind's manifest says takes a secret alone holds such a read and nothing else ([manifest](manifest.md) §2).
 
 A firing that failed is the one with an error. A firing that was cancelled has none, and `successful`, `skipped` and `upstream_failed` are each false of it.
 
@@ -208,12 +210,12 @@ Before any type is looked at, the check refuses a document in which:
 7. an edge leaves the `error` port of a node that does not say `on_error: continue` (foundations §2.3);
 8. a message edge's `to` is not a call node;
 9. `retry` or `timeout_seconds` stands on a node whose kind's work is not done in attempts, `retry` stands on a node of a mounted process, `join`, `when` or `on_error` stands on a receive, which has no firing (foundations §2.5), or `join` or `when` stands on a collect, whose firing neither decides (foundations §2.2);
-10. an expression stands where none may, a slot holds what is not a path, a literal text is a path that opens with `$.` where an expression may stand, or the text of an expression, of a guard in CEL or of a pattern does not parse, or one of them, or a predicate, passes its bound (bounds §2);
-11. a secret is read anywhere but as the whole of an expression in the configuration of an effect or a process (§4);
-12. an expression makes a function, or names one that it may not, or a guard in CEL calls a function that is not of CEL's standard definitions (§4);
+10. an expression stands where none may, a slot holds what is not a path, a literal text is a path that opens with `$.` where an expression may stand, or the text of an expression, of a guard in CEL or of a pattern does not parse, or one of them, or a predicate, is past its bound (bounds §2);
+11. a secret is read anywhere but as the whole of an expression in the configuration of an effect or a process, or a position that takes a secret alone holds anything but such a read (§4);
+12. an expression makes a function, names one that it may not, writes `??` or `?:`, or uses `$toMillis` otherwise than as a call that writes one argument between its parentheses and is not the function that `~>` calls, or a guard in CEL calls a function that is not of CEL's standard definitions (§4);
 13. `non_retryable_error_types` names an error type that no attempt of the node can fail with ([errors](errors.md) §5).
 
-The foundations add what the check refuses of regions and of joins (§2.1, §2.2), and the types page what it refuses of reads and of fit. The check reports every finding, each with its file, line and column (types §3).
+The foundations add what the check refuses of regions and of joins (§2.1, §2.2), and the types page what it refuses of reads and of fit. The check reports every finding, in the form that types §3 states.
 
 Two laws of the foundations are this page's to explain: a document that is written and read back is itself (L15), and a reference is legal exactly when it names an ancestor (L16).
 
@@ -257,6 +259,8 @@ Never said, with what is said instead:
 **Why a path is JSONata's.** An expression is JSONata, and a path alone is the simplest expression. A second way of writing paths, for slots and for subjects, would be a second rule for which keys need quoting and how an index is written. The price is the backticks around a node's id with a hyphen in it.
 
 **Why an expression makes no function and reads no clock.** A function that an expression makes can call itself, and then nothing says that the expression ends. None is made in any form, so that the rule has no edge to argue over. A clock or a draw at random gives one value when a step runs and another when the run is read again, and the two would not be one run (foundations, L1 and L2). A text that is evaluated is an expression that the check never read.
+
+**Why `??` and `?:` are refused.** JSONata's grammar takes everything to the right of either as its right side, and binds each more tightly than `and` and `or`. The library that reads an expression here groups them otherwise, so `a ?? b ?: c` and `a or b ?? c` would each give another value than JSONata gives. A text that means one thing here and another in every other JSONata is worse than one that is refused, and admitting the two later takes nothing back. They are admitted once the two readings are one.
 
 **Why a guard is always `when`.** A guard means the same wherever it stands, so it is written the same.
 
