@@ -53,6 +53,8 @@ const COVERED = "\n  - ";
 /** A leaf's front matter: `covers: []`, or `covers:` and a line for each path that it covers. */
 const FRONT = new RegExp(String.raw`^---\ncovers:(?: \[\]|((?:${COVERED}.+)+))\n---\n`, "u");
 const TEST = /the test "([^"]+)" in `([^`]+)`/gu;
+/** A line that opens or closes a fence of code: up to three spaces, then three backticks or tildes or more. */
+const FENCE = /^ {0,3}(`{3,}|~{3,})/u;
 /** A link's target that is a file of the repository: neither an anchor alone nor an address. */
 const LINK = /(?<=\]\()(?![a-z]+:)[^)\s#]+/gu;
 
@@ -62,10 +64,33 @@ function covers(source: string): string[] | undefined {
   return front === null ? undefined : (front[1]?.split(COVERED).slice(1) ?? []);
 }
 
-/** Reads a leaf from its path and its text. */
+/**
+ * Returns, for each line, whether it stands in a fence of code, its opening and closing lines with
+ * it. A fence closes at a line of its own character alone, at least as long as the one that opened
+ * it; one that never closes runs to the end.
+ */
+export function fenced(lines: readonly string[]): boolean[] {
+  let open: string | undefined;
+  return lines.map((line) => {
+    const mark = FENCE.exec(line)?.[1];
+    if (open === undefined) {
+      open = mark;
+      return mark !== undefined;
+    }
+    if (mark?.[0] === open[0] && mark.length >= open.length && line.trim() === mark) {
+      open = undefined;
+    }
+    return true;
+  });
+}
+
+/** Reads a leaf from its path and its text; a line in a fence of code is no heading and no field. */
 export function leaf(path: string, source: string): Leaf {
   const lines = source.trimEnd().split("\n");
-  const headings = [...lines.entries()].filter(([, line]) => line.startsWith("### "));
+  const inFence = fenced(lines);
+  const headings = [...lines.entries()].filter(
+    ([at, line]) => inFence[at] !== true && line.startsWith("### "),
+  );
   const rules: Rule[] = [];
   const strays: string[] = [];
   for (const [n, [at, line]] of headings.entries()) {
@@ -74,7 +99,7 @@ export function leaf(path: string, source: string): Leaf {
       strays.push(line);
       continue;
     }
-    const body = lines.slice(at, headings[n + 1]?.[0]);
+    const body = lines.slice(at, headings[n + 1]?.[0]).filter((_, i) => inFence[at + i] !== true);
     const field = (label: string): string | undefined =>
       body.find((one) => one.startsWith(label))?.slice(label.length);
     const [, id = "", area = "", title = ""] = head;

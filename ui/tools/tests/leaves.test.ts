@@ -105,6 +105,51 @@ test("a leaf is read whole", () => {
 });
 
 /**
+ * A fence of code holds no design rule: a heading or a field in it is an example, and is not read.
+ *
+ * Scenario: a leaf's design rule holds, before its reason, a fence of four backticks with an example
+ * rule's heading and reason and a line of three backticks; after it, a fence of three tildes holds
+ * a line of four backticks and a heading of no rule; a fence of three spaces' indent holds a line of
+ * three backticks and a word, and another example; and a last fence never closes.
+ *
+ * Expected behavior:
+ * - the one design rule is read, with its own reason;
+ * - no heading in a fence is a design rule or a stray, and the leaf has no fault.
+ */
+test("a fence of code holds no design rule", () => {
+  const example = [
+    "### DS-COLOUR-009 An example",
+    "**Why:** an example.",
+    "**Held by:** a reader.",
+  ];
+  const read = leaf(
+    PATH,
+    written(COVERS, [
+      ...RULE.slice(0, 3),
+      "````md",
+      "### DS-COLOUR-008 An example",
+      "```",
+      ...example,
+      "````",
+      ...RULE.slice(3),
+      "~~~",
+      "````",
+      "### Notes",
+      "~~~",
+      "   ```",
+      "```text",
+      ...example,
+      "   ```",
+      "```",
+      "### DS-COLOUR-010 Never closed",
+    ]),
+  );
+
+  expect(read.rules.map(({ id, why }) => [id, why])).toEqual([["DS-COLOUR-001", "text is read."]]);
+  expect([read.strays, leafFaults([read], small())]).toEqual([[], []]);
+});
+
+/**
  * A leaf at each limit is read, and has no fault.
  *
  * Scenario: a leaf of 80 lines covers a path of one character, and holds one design rule whose
