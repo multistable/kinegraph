@@ -408,7 +408,7 @@ function token(
 ): boolean {
   const [one] = values;
   const held = calls(one, "var") ? significant(one.value) : [];
-  const name = held[0]?.toString() ?? "";
+  const name = calls(one, "var") ? nameOf(one) : "";
   const sheet = drawn.declared.has(name) && !own.has(name);
   return values.length === 1 && held.length === 1 && name.startsWith(start) && sheet;
 }
