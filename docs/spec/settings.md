@@ -12,7 +12,7 @@ A server reads its settings once, as it starts. Each *setting* has a name, and i
 4. its variable;
 5. its option, in the invocation ([command line](cli.md) §5).
 
-**The file is read strictly.** A key that no setting names is refused, and so is a value that its setting does not take. The file is read whole, whatever a later layer says over it. A variable whose option is given is not read, as the command line page says of every variable (§6 there), so what it holds refuses nothing.
+**The file is read strictly.** A key that no setting names is refused, and so is a value that its setting does not take. Each of its keys is read so, whatever a later layer says over it. A variable whose option is given is not read, as the command line page says of every variable (§6 and §9 there), so what it holds refuses nothing.
 
 **A list and a table are written in the file alone.** They have no variable and no option.
 
