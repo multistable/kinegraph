@@ -2,7 +2,7 @@
 // The Design System artifact's files: what they hold, how a leaf is shown there, the index that
 // keeps the page's own fields, the hash by which a published copy is told stale, and the program
 // that prints the hashes or writes the files.
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, test } from "vitest";
@@ -367,17 +367,20 @@ test("the program refuses words of none of its three forms, and writes nothing",
 });
 
 /**
- * The program refuses a file given as the live index that holds no index, and writes nothing.
+ * The program refuses a file given as the live index that holds no index, and a folder that holds
+ * an earlier build, and writes nothing.
  *
- * Scenario: in a small repository, the program runs with a folder and, as the live index, the
- * `sync.json` of an earlier build; then a file that holds a list; then one that holds a text.
+ * Scenario: in a small repository that holds an earlier build's `sync.json` in `out/project/`, the
+ * program runs with a folder and, as the live index, that `sync.json`; then a file that holds a
+ * list; then one that holds a text; then with `out` as the folder.
  *
  * Expected behavior:
- * - each exits 1, prints nothing, names the file, says what it holds, and asks for the live
- *   `project/design-system.json`;
- * - none writes its folder.
+ * - each of the first three exits 1, prints nothing, names the file, says what it holds, and asks
+ *   for the live `project/design-system.json`, and none writes its folder;
+ * - the last exits 1, prints nothing, names `out/project/`, says why and what to give, and
+ *   `out/project/` holds its `sync.json` alone, as before.
  */
-test("the program refuses a file that is no index, and writes nothing", () => {
+test("the program refuses a file that is no index, or a used folder, and writes nothing", () => {
   const sync = { hash: "0123456789abcdef", generator: "pnpm --dir ui run artifact", files: [] };
   const root = holding({
     ...DESIGNED,
@@ -392,6 +395,7 @@ test("the program refuses a file that is no index, and writes nothing", () => {
     run(root, "artifact.ts", "d", "--index", "out/project/sync.json"),
     run(root, "artifact.ts", "e", "--index", "list.json"),
     run(root, "artifact.ts", "f", "--index", "text.json"),
+    run(root, "artifact.ts", "out"),
   ];
 
   expect(ran.map(([status, lines, said]) => [status, lines, refusal(said)])).toEqual([
@@ -410,6 +414,12 @@ test("the program refuses a file that is no index, and writes nothing", () => {
       [],
       `${at("text.json")} holds no index of the artifact, but the value "x": give the live \`project/design-system.json\``,
     ],
+    [
+      1,
+      [],
+      `${at("out/project")} exists, and a file of an earlier build would stand beside the new ones: give a folder that holds no \`project/\`, or remove it`,
+    ],
   ]);
   expect(["d", "e", "f"].filter((folder) => existsSync(join(root, folder)))).toEqual([]);
+  expect(readdirSync(join(root, "out/project"))).toEqual(["sync.json"]);
 });

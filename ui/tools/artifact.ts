@@ -7,11 +7,13 @@
 // - `pnpm --dir ui run artifact --hash` prints the hash of what the artifact shows, then the hash of
 //   each file by its path. A published copy whose `project/sync.json` holds another hash is stale;
 // - `pnpm --dir ui run artifact <folder>` writes each file under `<folder>/project/`, as a publish of
-//   the artifact takes them, and prints how many. A first word that opens with `--` is no folder;
+//   the artifact takes them, and prints how many. A first word that opens with `--` is no folder,
+//   and a `<folder>/project/` that exists is refused, since an earlier build's files would stand
+//   beside the new ones;
 // - `pnpm --dir ui run artifact <folder> --index <file>` does the same, and keeps the own fields of
 //   the live index, the artifact's `project/design-system.json` as its page holds it, read just
 //   before.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -80,19 +82,30 @@ function liveIn(file: string): LiveIndex {
   return live;
 }
 
+/** Returns the folder's `project/`, or refuses one that exists, emptying nothing. */
+function unused(folder: string): string {
+  const project = join(given(folder), "project");
+  if (existsSync(project)) {
+    throw new Error(
+      `${project} exists, and a file of an earlier build would stand beside the new ones: give a folder that holds no \`project/\`, or remove it`,
+    );
+  }
+  return project;
+}
+
 const words = formOf(process.argv.slice(2));
 if (words === undefined) {
   throw new Error(
     "give the folder to write the files in, with `--index <file>` or not; or `--hash`",
   );
 }
+const project = words.form === "--hash" ? undefined : unused(words.folder);
 const parts = artifact(artifactSources(ROOT), {
   at: new Date().toISOString().replace(/\.\d+Z$/u, "Z"),
   live: words.form === "<folder> --index <file>" ? liveIn(words.file) : undefined,
 });
 let said = [hash(parts), ...hashes(parts)];
-if (words.form !== "--hash") {
-  const project = join(given(words.folder), "project");
+if (project !== undefined) {
   for (const { path, body } of parts) {
     const file = join(project, path);
     // oxlint-disable-next-line eslint/no-await-in-loop -- the cover is written after what it shows, and the index last
