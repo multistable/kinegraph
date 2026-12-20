@@ -1,0 +1,245 @@
+// SPDX-License-Identifier: Apache-2.0
+// The program that writes the generated files, run in a small repository of the test's own: what
+// it says and how it exits when a file is stale, when the table is refused and when it is given a
+// word that it does not take, and the refusal of a table whose font has no file and of a repository
+// with no table or no kit.
+import { spawnSync } from "node:child_process";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { afterAll, expect, test } from "vitest";
+
+import { generate, GENERATED, type Outcome } from "../src/files.ts";
+
+const TOOLS = fileURLToPath(new URL("../", import.meta.url));
+const TABLE = "ui/design-system/foundations/tokens.json";
+const KIT = "ui/design-system/components/kit.css";
+const USAGE = "give nothing, which writes the files, or `--check`";
+const REASON =
+  "`color.tokens[0].name`: a name of up to 64 letters, digits, `-` and `_`, which a custom property takes";
+const made: string[] = [];
+
+afterAll(() => {
+  for (const root of made) {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+/** Returns a small table of design tokens, with the fonts given, that is otherwise taken. */
+function table(fonts: readonly unknown[] = [], name = "black"): unknown {
+  return {
+    name: "small",
+    version: 1,
+    color: {
+      themes: [{ id: "light" }, { id: "dark" }],
+      tokens: [{ name, value: "#000000", usage: "Raw. Black." }],
+    },
+    type: { fonts, families: { text: "system-ui" }, groups: [] },
+    duration: { tokens: [{ name: "motion-reduced", value: "0ms", usage: "Raw. No time." }] },
+  };
+}
+
+/** Returns the root of a small repository that holds the files given, and nothing else. */
+function holding(files: Readonly<Record<string, string>>): string {
+  const root = mkdtempSync(join(tmpdir(), "kinegraph-gen-"));
+  made.push(root);
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  }
+  return root;
+}
+
+/**
+ * Returns the root of a small repository: the program and its code, the table, a kit, and the
+ * files given.
+ */
+function repository(source: unknown, files: Readonly<Record<string, string>> = {}): string {
+  const root = holding({ [TABLE]: JSON.stringify(source), [KIT]: "a kit", ...files });
+  mkdirSync(join(root, "ui/tools"), { recursive: true });
+  cpSync(join(TOOLS, "generate.ts"), join(root, "ui/tools/generate.ts"));
+  cpSync(join(TOOLS, "src"), join(root, "ui/tools/src"), { recursive: true });
+  symlinkSync(join(TOOLS, "node_modules"), join(root, "ui/tools/node_modules"));
+  return root;
+}
+
+/** Runs the program of a small repository with the words given: how it exits, and its lines. */
+function run(root: string, ...words: string[]): [number | null, string[]] {
+  const ran = spawnSync(process.execPath, [join(root, "ui/tools/generate.ts"), ...words], {
+    encoding: "utf8",
+  });
+  return [ran.status, ran.stdout.split("\n").filter((line) => line !== "")];
+}
+
+/** Returns where a finding in the form that GitHub reads is, and what it is: the part before `::`. */
+function where(line: string): string | undefined {
+  return line.split("::")[1];
+}
+
+/** Returns what a finding in the form that GitHub reads says, without its help. */
+function says(line: string): string | undefined {
+  return line.split("::")[2]?.split("%0A")[0];
+}
+
+/** Returns where a finding of the given title at the first line of a file is. */
+function at(path: string, title: string): string {
+  return `error file=${path},line=1,endLine=1,title=${title}`;
+}
+
+/**
+ * A stale file is a finding of the check, which exits 1 until the files are written.
+ *
+ * Scenario: in a small repository with a table and no generated file, the check runs, then the
+ * program writes the files, then the check runs again.
+ *
+ * Expected behavior:
+ * - the first check exits 1, with a finding `stale` at each generated file of the canvas;
+ * - the program exits 0, and says each file that it wrote;
+ * - the second check exits 0, and says nothing.
+ */
+test("a stale file is a finding, and the check exits 1 until the files are written", () => {
+  const root = repository(table());
+  const canvas = [GENERATED.tokensJson, GENERATED.tokensCss, GENERATED.sheet];
+
+  const [first, found] = run(root, "--check");
+  const [wrote, written] = run(root);
+  const [again, said] = run(root, "--check");
+
+  expect([first, found.map((line) => where(line))]).toEqual([
+    1,
+    canvas.map((path) => at(path, "stale")),
+  ]);
+  expect([wrote, written]).toEqual([0, canvas.map((path) => `wrote ${path}`)]);
+  expect([again, said]).toEqual([0, []]);
+});
+
+/**
+ * A word that the program does not take is refused, and nothing is written.
+ *
+ * Scenario: in a small repository with a table, the program runs with a word that it does not
+ * take, `--chekc`, then with `--check` and a word after it.
+ *
+ * Expected behavior:
+ * - each run exits 1, says what the program takes, prints nothing, and writes nothing.
+ */
+test("a word that the program does not take is refused, and nothing is written", () => {
+  const root = repository(table());
+
+  const ran = [["--chekc"], ["--check", "x"]].map((words) =>
+    spawnSync(process.execPath, [join(root, "ui/tools/generate.ts"), ...words], {
+      encoding: "utf8",
+    }),
+  );
+
+  expect(ran.map(({ status, stdout, stderr }) => [status, stdout, stderr.includes(USAGE)])).toEqual(
+    [
+      [1, "", true],
+      [1, "", true],
+    ],
+  );
+  expect(existsSync(join(root, "ui/design-system/canvas"))).toBe(false);
+});
+
+/**
+ * A refused table is a finding at the table, and nothing is written.
+ *
+ * Scenario: in a small repository whose table names a colour with a space, the check runs, then the
+ * program.
+ *
+ * Expected behavior:
+ * - the check exits 1, with one finding `refused` at the table, which says the reason;
+ * - the program exits 1, says the reason, and writes nothing.
+ */
+test("a refused table is a finding at the table, and nothing is written", () => {
+  const root = repository(table([], "black ink"));
+
+  const [checked, found] = run(root, "--check");
+  const [wrote, said] = run(root);
+
+  expect([checked, found.map((line) => where(line)), found.map((line) => says(line))]).toEqual([
+    1,
+    [at(TABLE, "refused")],
+    [REASON],
+  ]);
+  expect([wrote, said]).toEqual([1, [`refused: ${REASON}`]]);
+  expect(existsSync(join(root, "ui/design-system/canvas"))).toBe(false);
+});
+
+/** The font of a small table, and its file and licence as a small repository holds them. */
+const FONT = { family: "Face", file: "fonts/Face.ttf", weight: "400", style: "normal" };
+const FACE_FILE = { "ui/design-system/fonts/Face.ttf": "a face" };
+const FACE_LICENCE = { "ui/design-system/fonts/OFL-Face.txt": "a licence" };
+
+/** Returns what the sources write in a small repository whose table names the font, with the files given. */
+function writtenWith(files: Readonly<Record<string, string>>): Outcome {
+  return generate(pathToFileURL(`${repository(table([FONT]), files)}/`));
+}
+
+/** Returns the reasons of a refusal, and none where the files are written. */
+function faultsOf(outcome: Outcome): readonly string[] {
+  return outcome.kind === "refused" ? outcome.faults : [];
+}
+
+/**
+ * A table whose font has no file, or no licence, is refused, and one whose font has both is written.
+ *
+ * Scenario: a small repository's table names one font, whose file and licence are both missing,
+ * then the licence alone, then the file alone, then neither.
+ *
+ * Expected behavior:
+ * - with both missing, the table is refused, with a reason for each;
+ * - with one missing, it is refused with that one's reason alone, and nothing fails on the way;
+ * - with both there, the files are written.
+ */
+test("a table whose font has no file is refused", () => {
+  const outcomes = [
+    writtenWith({}),
+    writtenWith(FACE_FILE),
+    writtenWith(FACE_LICENCE),
+    writtenWith({ ...FACE_FILE, ...FACE_LICENCE }),
+  ];
+
+  expect(outcomes.map((outcome) => faultsOf(outcome))).toEqual([
+    [
+      "ui/design-system/fonts/Face.ttf does not exist",
+      "ui/design-system/fonts/OFL-Face.txt does not exist",
+    ],
+    ["ui/design-system/fonts/OFL-Face.txt does not exist"],
+    ["ui/design-system/fonts/Face.ttf does not exist"],
+    [],
+  ]);
+  expect(outcomes.map(({ kind }) => kind)).toEqual(["refused", "refused", "refused", "written"]);
+});
+
+/**
+ * A repository with no table of design tokens, or no kit, is refused, and says each that is missing
+ * from it.
+ *
+ * Scenario: the generated files are written from a small repository that holds neither the table
+ * nor the kit, then from one that holds the kit alone, then from one that holds the table alone.
+ *
+ * Expected behavior:
+ * - with both missing, it is refused with a reason for each, the table's first;
+ * - with one missing, it is refused with that one's reason alone.
+ */
+test("a repository with no table or no kit is refused, and says each that does not exist", () => {
+  const roots = [holding({}), holding({ [KIT]: "a kit" }), holding({ [TABLE]: "{}" })];
+
+  const said = roots.map((root) => faultsOf(generate(pathToFileURL(`${root}/`))));
+
+  expect(said).toEqual([
+    [`${TABLE} does not exist`, `${KIT} does not exist`],
+    [`${TABLE} does not exist`],
+    [`${KIT} does not exist`],
+  ]);
+});

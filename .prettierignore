@@ -3,3 +3,9 @@
 /typescript/kinegraph/src/describe.ts
 /ui/bundle/files/
 pnpm-lock.yaml
+/ui/design-system/canvas/kit/
+# A canvas is kept byte for byte as it was signed off: its boards, and the stylesheet they link.
+/ui/design-system/canvases/**/*.dc.html
+/ui/design-system/canvases/**/ds/
+# Laid out as signed off; the generator copies it byte for byte.
+/ui/design-system/components/kit.css

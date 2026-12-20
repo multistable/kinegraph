@@ -1,0 +1,19 @@
+{
+  "name": "kinegraph-ui-tools",
+  "private": true,
+  "description": "The programs that write and check the design system of kinegraph's web page.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "gen": "node generate.ts",
+    "typecheck": "tsc",
+    "test": "vitest run --dir tests --testTimeout=4000"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "prettier": "3.10.2",
+    "typescript": "7.0.2",
+    "vitest": "^5.1.2",
+    "zod": "4.6.7"
+  }
+}

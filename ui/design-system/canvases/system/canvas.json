@@ -1,0 +1,170 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-19T15:23:28Z"
+  },
+  "title": "kinegraph design system",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "S00-Overview.dc.html": {
+      "x": 0,
+      "y": 220,
+      "w": 1600,
+      "h": 1530,
+      "title": "00 · Overview"
+    },
+    "S01-Rules.dc.html": {
+      "x": 1720,
+      "y": 220,
+      "w": 1600,
+      "h": 2800,
+      "title": "01 · Rules"
+    },
+    "S02-Colour.dc.html": {
+      "x": 3440,
+      "y": 220,
+      "w": 1600,
+      "h": 3680,
+      "title": "02 · Colour"
+    },
+    "S03-Type.dc.html": {
+      "x": 5160,
+      "y": 220,
+      "w": 1600,
+      "h": 1830,
+      "title": "03 · Type"
+    },
+    "S04-Shape.dc.html": {
+      "x": 0,
+      "y": 4060,
+      "w": 1600,
+      "h": 1570,
+      "title": "04 · Space, shape, density"
+    },
+    "S05-Motion.dc.html": {
+      "x": 1720,
+      "y": 4060,
+      "w": 1600,
+      "h": 1190,
+      "title": "05 · Motion"
+    },
+    "S06-Nodes.dc.html": {
+      "x": 3440,
+      "y": 4060,
+      "w": 1600,
+      "h": 1820,
+      "title": "06 · Nodes"
+    },
+    "S07-Edges.dc.html": {
+      "x": 5160,
+      "y": 4060,
+      "w": 1600,
+      "h": 1770,
+      "title": "07 · Edges and regions"
+    },
+    "S08-States.dc.html": {
+      "x": 0,
+      "y": 6040,
+      "w": 1600,
+      "h": 2300,
+      "title": "08 · Run states"
+    },
+    "S09-Messages.dc.html": {
+      "x": 1720,
+      "y": 6040,
+      "w": 1600,
+      "h": 1290,
+      "title": "09 · Messages and attempts"
+    },
+    "S10-Components.dc.html": {
+      "x": 3440,
+      "y": 6040,
+      "w": 1600,
+      "h": 2620,
+      "title": "10 · Components"
+    },
+    "S11-Conditions.dc.html": {
+      "x": 5160,
+      "y": 6040,
+      "w": 1600,
+      "h": 1960,
+      "title": "11 · Empty, error, out of reach"
+    },
+    "S12-Keyboard.dc.html": {
+      "x": 0,
+      "y": 8820,
+      "w": 1600,
+      "h": 1620,
+      "title": "12 · Keyboard"
+    },
+    "S13-Words.dc.html": {
+      "x": 1720,
+      "y": 8820,
+      "w": 1600,
+      "h": 1230,
+      "title": "13 · Words"
+    },
+    "S14-RunLight.dc.html": {
+      "x": 3440,
+      "y": 8820,
+      "w": 1440,
+      "h": 1740,
+      "title": "14 · Specimen: a run, light"
+    },
+    "S15-RunDark.dc.html": {
+      "x": 5000,
+      "y": 8820,
+      "w": 1440,
+      "h": 1740,
+      "title": "15 · Specimen: a run, dark"
+    },
+    "S16-ListLight.dc.html": {
+      "x": 0,
+      "y": 10720,
+      "w": 1440,
+      "h": 950,
+      "title": "16 · Specimen: runs, light"
+    },
+    "S17-ListDark.dc.html": {
+      "x": 1560,
+      "y": 10720,
+      "w": 1440,
+      "h": 950,
+      "title": "17 · Specimen: runs, dark"
+    }
+  },
+  "order": [
+    "S00-Overview.dc.html",
+    "S01-Rules.dc.html",
+    "S02-Colour.dc.html",
+    "S03-Type.dc.html",
+    "S04-Shape.dc.html",
+    "S05-Motion.dc.html",
+    "S06-Nodes.dc.html",
+    "S07-Edges.dc.html",
+    "S08-States.dc.html",
+    "S09-Messages.dc.html",
+    "S10-Components.dc.html",
+    "S11-Conditions.dc.html",
+    "S12-Keyboard.dc.html",
+    "S13-Words.dc.html",
+    "S14-RunLight.dc.html",
+    "S15-RunDark.dc.html",
+    "S16-ListLight.dc.html",
+    "S17-ListDark.dc.html"
+  ],
+  "notes": {
+    "t-system": {
+      "x": 0,
+      "y": 0,
+      "text": "kinegraph design system: Bench, round 1",
+      "kind": "title1",
+      "maxW": 6800
+    }
+  },
+  "designSystems": []
+}
