@@ -14,7 +14,7 @@ One kind whose work is a model's. A node of the kind `agent` gives a model its w
 | `output_schema` | the schema of an object, which the result must then be | the result is text alone | a schema, and no expression |
 | `turns` | the most turns in which the model is asked (§6), from 1 to 200 | 25 | a literal |
 | `window_seconds` | the agent's window (§6), in seconds, within the bounds of an approval's window (kinds §6) | 86,400, one day | a literal |
-| `max_tokens` | the most that the model may give back at one asking, from 1 to 64,000 | 4,096 | a literal |
+| `max_tokens` | the most that the model may give back in one reply, from 1 to 64,000 | 4,096 | a literal |
 
 The model's service is the one that `llm` asks, and `model` has no value where it is left out, as there (pack §6).
 
@@ -62,15 +62,17 @@ The kind states one port, `done`, which closes, and its shape gives it `failed` 
 
 A *tool* is a kind that the node lists in `tools`, so that its model may ask for work of that kind. `tools` is the field that the kind's manifest marks with `node_kinds`, so the document names each tool (document §2), and each item has the `kind`, `with` and `connection` that manifest §3 gives an item. The kind gives an item one field more:
 
-| Field | What it holds | |
-|---|---|---|
-| `approve` | `true`, where a person must allow each use of the tool (§4) | |
+| Field | What it holds | Where left out | Takes |
+|---|---|---|---|
+| `approve` | `true`, where a person must allow each use of the tool (§4) | no person allows its uses | a literal |
 
 **A tool's manifest already holds what a model needs to know of it.** Its `description` says what it does, and its `config` says what it takes. So a tool is described once, where its kind is, and the check knows every tool that a node names.
 
-**What the model is told of a tool** is its name for the model (§8), its kind's `description`, and the schema of what the model writes for it: the kind's `config` without the fields that the item's `with` states. A turn is given each tool's `description` and `config` (worker §2). A field that the node states is the node's, and the model is not shown it.
+**A tool's name for the model** is its kind's name, without the version, with each character that is no letter, no digit, no `_` and no `-` written as `_`, which is all that the model's service takes. Two tools of a node never share it (§8), so a node names no kind twice, at whatever versions.
 
-**A use** is one asking by the model for a tool's work. Each use that is taken up becomes a job of the tool's kind, which a turn asks for (machine §5.11): the turn that takes it up, or, where a person must allow it, the turn that takes the answer (§4). The job's id is the one that the model's service gave the use, and what the model wrote for it is the job's `with`. So a use is done once, however often its turn is tried, and what the model wrote is a value that is never resolved: a model reads no secret, and nothing of the run but what it was given. A field that the model writes and the node states ends the job as machine §5.11 says, as does one that the kind does not take.
+**What the model is told of a tool** is its name for the model, its kind's `description`, and the schema of what the model writes for it: the kind's `config` without the fields that the item's `with` states. A turn is given each tool's `description` and `config` (worker §2). A field that the node states is the node's, and the model is not shown it.
+
+**A use** is one time that the model asks for a tool's work. Each use that is taken up becomes a job of the tool's kind, which a turn asks for (machine §5.11): the turn that takes it up, or, where a person must allow it, the turn that takes the answer (§4). The job's id is the one that the model's service gave the use, and what the model wrote for it is the job's `with`. So a use is done once, however often its turn is tried, and what the model wrote is a value that is never resolved: a model reads no secret, and nothing of the run but what it was given. A field that the model writes and the node states ends the job as machine §5.11 says, as does one that the kind does not take.
 
 **What a use gives goes back to the model.** The payload that the job gives for `main` is the use's result. A job that ends with an error gives the model the error, with its `type`, its `message` and its `details` ([errors](errors.md) §1), so a use whose configuration did not pass is given the violation. A use of a name that is no tool of the node is asked for nothing, and its result says so. A tool's failure is the model's to deal with, and it never fails the agent.
 
@@ -78,7 +80,7 @@ A *tool* is a kind that the node lists in `tools`, so that its model may ask for
 
 ## 3. Turns
 
-A turn asks the model at most once. A turn that asks gives the model `instructions`, then `data`, written as JSON, and then the *transcript*: what the model has given back and what it was given in return, in order. The transcript is what the process keeps as its state, with the uses that are open, how many turns have asked the model, and what the askings used.
+A turn asks the model at most once. A turn that asks gives the model `instructions`, then `data`, written as JSON, and then the *transcript*: what the model has given back and what it was given in return, in order. The transcript is what the process keeps as its state, with the uses that are open, how many turns have asked the model, and what those turns used.
 
 An agent's turn takes one event, as any process's does (machine §5.4). It sets two timers of its own, `window` and `again`:
 
@@ -101,6 +103,7 @@ An agent's turn takes one event, as any process's does (machine §5.4). It sets 
 | holds no use, and the model has ended its work | the firing closes (§5) |
 | was cut at `max_tokens` | the firing closes on `failed`, with `agent.reply_cut` |
 | is none, because the model declined | the firing closes on `failed`, with `agent.refused` |
+| is none of these: the service ended it for a reason that no row above names, or the body that came is no reply at all | the turn's attempt fails with `llm.empty_response`, retryable, as `llm`'s does where a reply does not hold what was asked and no `output_schema` is stated (pack §6) |
 
 A turn that has asked the model, and that leaves no use open while the work goes on, sets the timer `again` for no time at all, and the turn that the timer starts asks the model.
 
@@ -138,14 +141,14 @@ Where the node states no `output_schema`, a reply that holds no use and ends the
 | `agent.window_ended` | the agent's window ended | `usage`, as `done` gives it |
 | `agent.transcript_full` | what the process keeps would pass a value's bound | `usage`, as `done` gives it |
 
-The error's `message` is the model's own where the model gave up. The five `llm` error types of §3 are the kind's too, and the firing closes on `failed` with one of them where a turn's attempts are spent, as with any error of a failed attempt (manifest §3). The kind's manifest states the thirteen in `failures` (errors §4).
+The error's `message` is the model's own where the model gave up. The six `llm` error types of §3 are the kind's too, and the firing closes on `failed` with one of them where a turn's attempts are spent, as with any error of a failed attempt (manifest §3). The kind's manifest states the fourteen in `failures` (errors §4).
 
 ## 6. What bounds an agent
 
 - **`turns`** bounds how often the model is asked. A turn that only keeps a use's result asks nothing and counts for nothing here.
 - **The agent's window** bounds how long the firing stays open, with the time that its uses take and the time that people take to allow them.
 - **A turn is tried as any turn is,** by the node's `retry` and `timeout_seconds` (document §2). The kind's manifest states `"timeout_seconds": 300`, since one reply may take minutes.
-- **Nothing bounds what the askings use in all.** `turns` and `max_tokens` bound each part of it, and `usage` says what it came to.
+- **Nothing bounds what an agent uses of its model in all.** `turns` and `max_tokens` bound each part of it, and `usage` says what it came to.
 
 ## 7. In a rehearsal
 
@@ -157,7 +160,7 @@ The kind's manifest refuses most of what can be written wrongly, as any manifest
 
 1. `api_key` is anything but the read of a secret;
 2. `output_schema` is not the schema of an object;
-3. a tool's name for the model is longer than 64 characters, is another tool's of the node, or is `submit` or `give_up`. That name is the kind's name with each character that is no letter, no digit, no `_` and no `-` written as `_`, which is all that the model's service takes. So a node names no kind twice, at whatever versions.
+3. a tool's name for the model (§2) is longer than 64 characters, is another tool's of the node, or is `submit` or `give_up`.
 
 ## 9. Laws
 
@@ -166,7 +169,7 @@ No law has its holder yet, and the change that builds a holder names it in this 
 | | Law | Its holder, to come |
 |---|---|---|
 | A1 | **A use is done once.** However often a turn or an attempt is tried, and wherever the engine stops, each use that a settled turn took up is one job, and no use of a turn that did not settle is a job at all | cases under both runners that stop the engine at every step, and count the jobs at a worker that each case holds |
-| A2 | **A settled turn asks no second time.** A run that goes on after its engine stopped asks the model for no turn that had settled | the same cases, which count the askings at a service that each case holds |
+| A2 | **A settled turn asks no second time.** A run that goes on after its engine stopped asks the model for no turn that had settled | the same cases, which count how often the service that each case holds is asked |
 | A3 | **A model writes values alone.** Nothing that a model writes is resolved: not as the read of a secret, of the input or of a step, and not as a template | cases whose model writes what a document would read |
 | A4 | **No more than `turns`.** No firing asks its model in more than `turns` turns, whatever the replies hold | a property over generated replies |
 
@@ -178,7 +181,7 @@ These are the agent page's own words, and no context's ([contexts](contexts.md) 
 |---|---|
 | **agent** | a process whose work is a model's: the model is asked, turn after turn, until it gives a result or gives up |
 | **tool** | a kind that an agent's node names, so that its model may ask for work of that kind |
-| **use**, of a tool | one asking by the model for a tool's work |
+| **use**, of a tool | one time that the model asks for a tool's work |
 | **transcript** | what the model has given back and what it was given in return, in order |
 | **window**, of an agent | how long an agent's firing may stay open, which `window_seconds` states |
 
@@ -207,7 +210,7 @@ Never said, with what is said instead:
 
 **Why no result is a failure where a schema is stated.** What reads `output` reads a value of that schema. Text in its place would be a value that nothing after the node can read as what it was promised.
 
-**Why nothing bounds what the askings use in all.** A bound on cost needs prices, which are the service's and change. A bound on tokens in all would stop the work at a point that no author could name beforehand. `turns` and `max_tokens` are an author's to state, and each bounds a part.
+**Why nothing bounds what an agent uses of its model in all.** A bound on cost needs prices, which are the service's and change. A bound on tokens in all would stop the work at a point that no author could name beforehand. `turns` and `max_tokens` are an author's to state, and each bounds a part.
 
 **Why nothing shortens a transcript.** What a model may forget is a question of the work, and no engine can answer it for every agent. An agent whose transcript outgrows its model fails as its service says, and one whose transcript outgrows a value fails by its own error type.
 
