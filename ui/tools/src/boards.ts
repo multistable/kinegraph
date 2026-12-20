@@ -91,8 +91,8 @@ export const SCAFFOLD = new Set(
 
 /**
  * The one class `k-` that the signed-off boards name and the kit defines nowhere: pending is drawn
- * as the bare node. `ui/design-system/canvases/system/sign-off.md` lists it among the kit's
- * departures, and no other class is let through.
+ * as the bare node. `ui/design-system/canvases/departures.md` states it, and no other class is let
+ * through.
  */
 const UNDEFINED_SIGNED_OFF = new Set(["k-node--pending"]);
 

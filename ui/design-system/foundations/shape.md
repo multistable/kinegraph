@@ -11,7 +11,7 @@ Holds the space scale, the radii, the lines, the one raise, the two densities an
 
 Space comes from an 8 px unit, in steps of 4, 8, 12, 16, 24, 32, 48 and 64. Radius is 3 px on controls and modules, 6 px on panels, 2 px on a plate or a tab. Lines are 1, 1.5 and 2 px; a port that closes its node has a 4 px edge.
 **Why:** few values, so a page lines up.
-**Held by:** a reader, until the lint `space-scale`, over the screens' own lengths; the kit's lengths that depart from the scale are listed in its sign-off record, `ui/design-system/canvases/system/sign-off.md`.
+**Held by:** a reader, until the lint `space-scale`, over the screens' own lengths; the kit's lengths that depart from the scale as signed off stand in `ui/design-system/canvases/departures.md`.
 
 ### DS-SHAPE-002 Only buttons stand proud
 

@@ -44,4 +44,4 @@ A board's names, ids, times and figures are invented: never a person's, a compan
 
 Every class `k-` that a board names is a part that `kinegraph.css` defines. A part that the kit does not hold is drawn as an addition, with a class of the board's own.
 **Why:** a part that the kit does not define draws as nothing, and the board looks whole when it is not.
-**Held by:** the test "a part that the kit does not define is refused" in `ui/tools/tests/boards.test.ts`; the one class that the signed-off boards name and the kit does not define stands in the canvas's sign-off record.
+**Held by:** the test "a part that the kit does not define is refused" in `ui/tools/tests/boards.test.ts`; the one class that signed-off boards name and the kit does not define stands in `ui/design-system/canvases/departures.md`.

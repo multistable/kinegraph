@@ -27,7 +27,7 @@ What kinegraph's web page is drawn to: one table of design tokens, the leaves th
 - `patterns/`: the leaves of the graph, the states, the conditions and the keys.
 - `words/`: the leaf of what a screen says.
 - `canvas/kit/`: the canvas's design tokens and stylesheet, which `pnpm --dir ui run gen` writes. `kinegraph.css` is written from four sources, `tokens.json`, `components/kit.css`, the faces in `fonts/` and their licences; it is the one stylesheet that a board links, and stands alone: the design tokens for each theme, the fonts inline with their licences, the type styles and the kit. `tokens.css` and `tokens.json` are the design tokens alone.
-- `canvases/`: `drawing.md`, the leaf of how a board is drawn; and in `canvases/<name>/`, a canvas as it was signed off, whose boards link `ds/kinegraph/kinegraph.css` alone, and its sign-off record.
+- `canvases/`: `drawing.md`, the leaf of how a board is drawn; `departures.md`, the leaf of where the signed-off canvas departs from the design rules; and in `canvases/<name>/`, a canvas as it was signed off, whose boards link `ds/kinegraph/kinegraph.css` alone, and its sign-off record.
 - `design-rules.md`: every design rule by its ID, written from the leaves.
 
 ## How a change is made
