@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The values that the properties are tested over: pairs made equal by construction, with each number written as a whole number or as a fraction, and a value changed at one position, in its type or its value.
+//! The values that the properties are checked over: pairs made equal by construction, with each number written as a whole number or as a fraction, and a value changed at one position, in its type or its value.
 
 use proptest::collection::{btree_map, vec};
 use proptest::prelude::{Just, Strategy, any, prop_oneof};

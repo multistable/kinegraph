@@ -18,6 +18,6 @@ workspace = true
 regex = { version = "1.13.2", default-features = false, features = ["perf", "std", "unicode"] }
 serde_json.workspace = true
 
-# proptest generates the values that the properties are tested over.
+# proptest generates the values that the properties are checked over.
 [dev-dependencies]
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }

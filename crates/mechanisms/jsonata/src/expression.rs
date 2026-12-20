@@ -65,7 +65,7 @@ impl Expression {
     /// Returns the [`Failure`] of `JSONata`'s evaluator, or one of a value that JSON cannot
     /// hold.
     pub fn evaluate(&self, data: &Value) -> Result<Option<Value>, Failure> {
-        value::evaluate(&self.tree, data)
+        value::evaluate(&self.tree, data.clone())
     }
 
     /// Returns the tree that the parse gave.

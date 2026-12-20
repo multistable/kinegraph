@@ -43,8 +43,8 @@ const FORMS: [(&str, usize); 31] = [
     ("(◊; 1)", 1),
 ];
 
-/// Paths, each with how deep it is: 1 where its steps are names alone, however many it has, and a step in parentheses is the step.
-const PATHS: [(&str, usize); 19] = [
+/// Paths, each with how deep it is: 1 where its steps are names alone, however many it has, and a step in parentheses is the step, with the brackets after it.
+const PATHS: [(&str, usize); 22] = [
     ("a", 1),
     ("a.b.c.d.e.f.g.h.i.j.k.l.m.n.o.p.q.r.s.t.u.v.w.x.y.z", 1),
     ("$.a.b", 1),
@@ -64,6 +64,9 @@ const PATHS: [(&str, usize); 19] = [
     ("(a.b).c", 1),
     ("a.(b.c).d", 1),
     ("(a[0]).b", 2),
+    ("(a[0])[1]", 2),
+    ("(a[0].b)[1].c", 2),
+    ("(a.b)[].c", 1),
 ];
 
 /// Texts with a called function, whose name is an operand, each with how deep it is.

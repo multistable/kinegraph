@@ -63,7 +63,7 @@ impl Path {
     ///
     /// Returns the [`Failure`] of `JSONata`'s evaluator, which a path is never known to give.
     pub fn evaluate(&self, data: &Map<String, Value>) -> Result<Option<Value>, Failure> {
-        value::evaluate(self.expression.tree(), &Value::Object(data.clone()))
+        value::evaluate(self.expression.tree(), Value::Object(data.clone()))
     }
 }
 

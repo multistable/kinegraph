@@ -149,7 +149,7 @@ fn a_text_that_is_no_expression_is_refused_with_what_jsonata_says() {
 
 /// A path is read on any thread, and shared between threads.
 ///
-/// Scenario: a path parsed on the test's thread, and its steps read on another.
+/// Scenario: a path parsed on the check's thread, and its steps read on another.
 ///
 /// Expected behavior:
 /// - the other thread reads the same steps.

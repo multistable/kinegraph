@@ -38,7 +38,7 @@ fn nested_too_far(refusal: Option<Refusal>) -> bool {
 ///
 /// Expected behavior:
 /// - each is refused, as deep or as unread with the parser's code `U1002`;
-/// - the test's thread is not overflowed.
+/// - the check's thread is not overflowed.
 #[test]
 fn a_text_nested_as_far_as_its_length_allows_is_refused() {
     let texts = [
