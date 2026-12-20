@@ -51,10 +51,11 @@ fn rows_of_the_recorded_form_are_read_and_open() {
 
 /// A line that is not a row of its list's form is refused at its line, by the rule `row`, saying what is wrong.
 ///
-/// Scenario: each planted line stands as the second line of a list whose first is a sound row. It is no JSON; no object; holds the file it was read from, or where it may go; a kind that is no text, or of the other list; an id of capitals, or of nine digits; no name where its kind holds one; a name where its kind's name is an address or a title; an empty name; or a unit that is no text.
+/// Scenario: each planted line stands as the second line of a list whose first is a sound row. It is no JSON; no object; holds the file it was read from, or where it may go; a kind that is no text, or of the other list; an id of capitals, or of nine digits; no name where its kind holds one; a name where its kind's name is an address or a title; an empty name, or one of spaces; or a unit that is no text.
 ///
 /// Expected behavior:
-/// - the program exits 1 with one finding of the rule `row`, at line 2 of the list, which says what the line breaks.
+/// - the program exits 1 with one finding of the rule `row`, at line 2 of the list, which says what the line breaks;
+/// - a kind of the other list is told the kinds of its own.
 #[test]
 fn a_line_that_is_no_row_is_refused_at_its_line() {
     let capabilities = [
@@ -74,7 +75,7 @@ fn a_line_that_is_no_row_is_refused_at_its_line() {
         ),
         (
             r#"{"row":"module","id":"2b2b2b2b2b"}"#,
-            "its `row` is `module`, which is no kind of `lists/capabilities.jsonl`",
+            "its `row` is `module`, which is no kind of `lists/capabilities.jsonl`: its kinds are `code`, `constant`, `field`, `kind`, `nothing`, `operator`, `option`, `port`, `provider`, `route` and `trigger`",
         ),
         (
             r#"{"row":"option","id":"2B2B2B2B2B","name":"Roast.DARK"}"#,
@@ -94,7 +95,11 @@ fn a_line_that_is_no_row_is_refused_at_its_line() {
         ),
         (
             r#"{"row":"option","id":"2b2b2b2b2b","name":""}"#,
-            "its `name` is no text, or an empty one",
+            "its `name` is no text, or one that is empty or of spaces alone",
+        ),
+        (
+            r#"{"row":"option","id":"2b2b2b2b2b","name":"  "}"#,
+            "its `name` is no text, or one that is empty or of spaces alone",
         ),
         (
             r#"{"row":"option","id":"2b2b2b2b2b","name":"Roast.DARK","unit":3}"#,
@@ -180,4 +185,37 @@ fn rows_out_of_order_or_twice_are_refused() {
         );
         assert!(message.contains(says), "{message}");
     }
+}
+
+/// A file of `lists/` that is neither recorded list is refused, since no row of it would be read.
+///
+/// Scenario: beside a sound list of capabilities, `lists/` holds `capabilities.json`, a name one letter short of the list's.
+///
+/// Expected behavior:
+/// - the program exits 1 with one finding of the rule `lists`, at line 1 of that file, which says that it is neither recorded list.
+#[test]
+fn a_file_of_lists_that_is_neither_list_is_refused() {
+    let folder = Folder::new("a_file_of_lists_that_is_neither_list_is_refused");
+    folder.lines(CAPABILITIES, &CAPABLE);
+    folder.lines("lists/capabilities.json", &CAPABLE);
+    folder.judge("write", &|_, _| None);
+
+    let said = folder.check();
+
+    assert_eq!(said.exit, Some(1));
+    let findings = said.findings();
+    let [(rule, place, message)] = findings.as_slice() else {
+        panic!("{findings:?}");
+    };
+    assert_eq!(
+        (rule.as_str(), place.clone()),
+        (
+            "lists",
+            format!("{}:1", folder.path("lists/capabilities.json"))
+        )
+    );
+    assert!(
+        message.contains("it is neither recorded list, so no row of it would be read"),
+        "{message}"
+    );
 }

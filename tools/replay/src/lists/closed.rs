@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `closed.toml`: each row of the recorded lists that a change closes, by its kind and its id, and what holds it. An entry is a table `[[closed]]` that names the kind of its rows in `kind`, their ids in `ids`, and one holder:
 //!
-//! - `file`: a file of the repository, from its root; with `section`, a heading of it, where a section of a page holds the rows;
-//! - `test`: a test, by the name that a file of code of the repository defines it by, after `fn`, `def` or `function`;
+//! - `file`: a file of the repository, from its root, and no link; with `section`, where the file is a page (`.md`) and a section of it holds the rows, a heading of it: a line of one to six `#` and a space, outside a fenced block of code;
+//! - `test`: a test, by its name. In Rust, a `fn` whose item carries `#[test]`, or an attribute that ends in `::test]`, on the lines above it; in Python, a `def` whose name starts with `test_`, in a file named `test_*.py`. No row is held by a TypeScript test yet: that form is added in the change whose row needs one;
 //! - `dropped`: why the rows were dropped, for rows of explanations alone.
 //!
 //! A row is closed once, by an entry that names a row of its list.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::io;
 use std::path::Path;
 
 use serde::Deserialize;
 use toml::Spanned;
 
 use crate::finding::Finding;
+use crate::folder::Unjudged;
 use crate::git::Repository;
 use crate::lists::line_at;
 use crate::rows::{self, List, Listed};
@@ -28,13 +30,13 @@ pub(crate) const NAME: &str = "closed.toml";
 struct Written {
     /// Its entries.
     #[serde(default)]
-    closed: Vec<Spanned<Entry>>,
+    closed: Vec<Spanned<WrittenEntry>>,
 }
 
 /// One entry, as the file writes it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Entry {
+struct WrittenEntry {
     /// The kind of its rows.
     kind: String,
     /// Their ids.
@@ -65,7 +67,7 @@ pub(crate) enum Holder {
 }
 
 /// One entry whose form holds.
-pub(crate) struct Closure {
+pub(crate) struct Entry {
     /// Its line in the list.
     line: usize,
     /// The kind of its rows.
@@ -76,13 +78,37 @@ pub(crate) struct Closure {
     pub(crate) holder: Holder,
 }
 
-/// Returns the entries of the list of the folder `root` whose form holds, and a finding for each that is wrong.
-pub(crate) fn read(root: &Path) -> (Vec<Closure>, Vec<Finding>) {
+/// What puts an entry of the list out of its form: what is wrong with it, in words.
+struct NotAnEntry(String);
+
+/// Returns the entries of the list of the folder `root` whose form holds, and a finding for each that is wrong. A list that is not UTF-8 is one finding, at the line of its first byte that no UTF-8 text holds, and no entry.
+///
+/// # Errors
+///
+/// Where the list is there and cannot be read.
+pub(crate) fn read(root: &Path) -> Result<(Vec<Entry>, Vec<Finding>), Unjudged> {
     let path = root.join(NAME);
     let file = path.to_string_lossy().into_owned();
-    // A list that is not there is the folder's finding.
-    let text = fs::read_to_string(&path).unwrap_or_default();
+    let bytes = match fs::read(&path) {
+        Ok(bytes) => bytes,
+        // A list that is not there is the folder's finding.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
+        Err(error) => return Err(Unjudged::Unreadable(file, error)),
+    };
     let mut findings = Vec::new();
+    let text = match String::from_utf8(bytes) {
+        Ok(text) => text,
+        Err(error) => {
+            let good = error.as_bytes().get(..error.utf8_error().valid_up_to());
+            let ends = good
+                .unwrap_or_default()
+                .iter()
+                .filter(|byte| **byte == b'\n');
+            let what = "the line holds a byte that no UTF-8 text holds".to_owned();
+            findings.push(finding(&file, ends.count() + 1, what));
+            return Ok((Vec::new(), findings));
+        }
+    };
     let mut found = |line: usize, what: String| findings.push(finding(&file, line, what));
     let written = match toml::from_str::<Written>(&text) {
         Ok(written) => written,
@@ -90,17 +116,17 @@ pub(crate) fn read(root: &Path) -> (Vec<Closure>, Vec<Finding>) {
             let line = error.span().map_or(1, |span| line_at(&text, span.start));
             found(
                 line,
-                format!("it is not a list of closures: {}", error.message()),
+                format!("it is not a list of entries: {}", error.message()),
             );
-            return (Vec::new(), findings);
+            return Ok((Vec::new(), findings));
         }
     };
-    let mut closures = Vec::new();
+    let mut entries = Vec::new();
     for entry in written.closed {
         let line = line_at(&text, entry.span().start);
         let entry = entry.into_inner();
         match holder(&entry) {
-            Ok(holder) => closures.push(Closure {
+            Ok(holder) => entries.push(Entry {
                 line,
                 ids: entry
                     .ids
@@ -110,50 +136,74 @@ pub(crate) fn read(root: &Path) -> (Vec<Closure>, Vec<Finding>) {
                 kind: entry.kind,
                 holder,
             }),
-            Err(what) => found(line, what),
+            Err(NotAnEntry(what)) => found(line, what),
         }
     }
-    (closures, findings)
+    Ok((entries, findings))
 }
 
-/// Returns what holds the rows of `entry`, or what is wrong with its form.
-fn holder(entry: &Entry) -> Result<Holder, String> {
+/// Returns what holds the rows of `entry`, or what puts it out of its form.
+fn holder(entry: &WrittenEntry) -> Result<Holder, NotAnEntry> {
+    let refuse = |what: String| Err(NotAnEntry(what));
     let kind = &entry.kind;
     let Some(list) = rows::list_of(kind) else {
-        return Err(format!("`{kind}` is no kind of row"));
+        return refuse(format!("`{kind}` is no kind of row: {}", rows::kinds()));
     };
     if entry.ids.is_empty() {
-        return Err("the entry names no row".to_owned());
+        return refuse("the entry names no row".to_owned());
     }
     let named = [&entry.file, &entry.test, &entry.dropped];
     if named.iter().filter(|holder| holder.is_some()).count() != 1 {
-        return Err("the entry names no holder, or more than one: it names one of `file`, `test` and `dropped`".to_owned());
+        return refuse("the entry names no holder, or more than one: it names one of `file`, `test` and `dropped`".to_owned());
     }
     if [&entry.file, &entry.section, &entry.test, &entry.dropped]
         .iter()
         .any(|text| text.as_ref().is_some_and(|text| text.trim().is_empty()))
     {
-        return Err("a text of the entry is empty".to_owned());
+        return refuse("a text of the entry is empty".to_owned());
     }
     match (&entry.file, &entry.section, &entry.test, &entry.dropped) {
+        (Some(path), Some(_), _, _) if !ends_in(path, "md") => refuse(format!(
+            "its `section` names a heading of a page, and `{path}` is no page: a page ends in `.md`"
+        )),
         (Some(path), section, _, _) => Ok(Holder::File {
             path: path.clone(),
             section: section.clone(),
         }),
-        (None, Some(_), _, _) => Err("`section` stands without `file`".to_owned()),
+        (None, Some(_), _, _) => refuse("`section` stands without `file`".to_owned()),
+        (None, None, Some(test), _) if !is_name(test) => refuse(format!(
+            "its `test` `{test}` is no name of a test: a name is ASCII letters, digits and `_`, and starts with no digit"
+        )),
         (None, None, Some(test), _) => Ok(Holder::Test(test.clone())),
-        (None, None, None, Some(_)) if list == List::Capabilities => Err(format!(
+        (None, None, None, Some(_)) if list == List::Capabilities => refuse(format!(
             "a row of the kind `{kind}` is a capability, which is held by a file or a test, and never dropped"
         )),
         (None, None, None, Some(why)) => Ok(Holder::Dropped(why.clone())),
-        (None, None, None, None) => Err("the entry names no holder".to_owned()),
+        (None, None, None, None) => refuse("the entry names no holder".to_owned()),
     }
 }
 
-/// Returns a finding for each row that a closure names and its list lacks, that is closed twice, or whose holder the repository lacks.
+/// Returns whether the file `path` ends in `.` and `extension`, as written.
+fn ends_in(path: &str, extension: &str) -> bool {
+    Path::new(path)
+        .extension()
+        .is_some_and(|written| written == extension)
+}
+
+/// Returns whether `text` is a name that code can define: ASCII letters, digits and `_`, starting with no digit.
+fn is_name(text: &str) -> bool {
+    text.chars()
+        .next()
+        .is_some_and(|first| !first.is_ascii_digit())
+        && text
+            .chars()
+            .all(|each| each.is_ascii_alphanumeric() || each == '_')
+}
+
+/// Returns a finding for each row that an entry names and its list lacks, that is closed twice, or whose holder the repository lacks.
 pub(crate) fn check(
     root: &Path,
-    closures: &[Closure],
+    entries: &[Entry],
     listed: &[Listed],
     repository: &Repository,
 ) -> Vec<Finding> {
@@ -168,96 +218,168 @@ pub(crate) fn check(
                 .map(|row| ((row.kind.as_str(), row.id.as_str()), listed.list))
         })
         .collect();
-    let tested = closures
+    let tested = entries
         .iter()
-        .any(|closure| matches!(closure.holder, Holder::Test(_)));
+        .any(|entry| matches!(entry.holder, Holder::Test(_)));
     // Read once, and only where a test holds a row.
-    let code = if tested {
-        code(repository)
+    let tests = if tested {
+        tests(repository)
     } else {
-        String::new()
+        BTreeSet::new()
     };
     let mut closed_at = BTreeMap::new();
-    for closure in closures {
-        for (id, line) in &closure.ids {
-            let key = (closure.kind.as_str(), id.as_str());
+    for entry in entries {
+        for (id, line) in &entry.ids {
+            let key = (entry.kind.as_str(), id.as_str());
             if !rows.contains_key(&key) {
-                let list = rows::list_of(&closure.kind).map_or("", List::file);
-                let what = format!("`{} {id}` names no row of `{list}`", closure.kind);
+                let list = rows::list_of(&entry.kind).map_or("", List::file);
+                let what = format!("`{} {id}` names no row of `{list}`", entry.kind);
                 findings.push(finding(&file, *line, what));
             } else if let Some(first) = closed_at.insert(key, *line) {
                 let what = format!(
                     "the row `{} {id}` is closed on line {first} too",
-                    closure.kind
+                    entry.kind
                 );
                 findings.push(finding(&file, *line, what));
             }
         }
-        if let Some(what) = lacking(&closure.holder, repository, &code) {
-            findings.push(finding(&file, closure.line, what));
+        if let Some(what) = lacking(&entry.holder, repository, &tests) {
+            findings.push(finding(&file, entry.line, what));
         }
     }
     findings
 }
 
-/// Returns what the repository, whose files of code hold `code`, lacks of `holder`, where it lacks it.
-fn lacking(holder: &Holder, repository: &Repository, code: &str) -> Option<String> {
+/// Returns what the repository, whose tests are `tests`, lacks of `holder`, where it lacks it.
+fn lacking(holder: &Holder, repository: &Repository, tests: &BTreeSet<String>) -> Option<String> {
     match holder {
         Holder::File { path, section } => {
             if !repository.files.contains(path) {
                 return Some(format!("`{path}` is no file of the repository"));
             }
+            let whole = repository.top.join(path);
+            if fs::symlink_metadata(&whole).is_ok_and(|held| held.file_type().is_symlink()) {
+                return Some(format!(
+                    "`{path}` is a link, and a holder is a file of the repository itself"
+                ));
+            }
             let section = section.as_ref()?;
-            let text = fs::read_to_string(repository.top.join(path)).unwrap_or_default();
-            let headed = text.lines().any(|line| {
-                let text = line.trim_start_matches('#');
-                (1..=6).contains(&(line.len() - text.len()))
-                    && text.strip_prefix(' ').map(str::trim) == Some(section.as_str())
-            });
+            let text = fs::read_to_string(whole).unwrap_or_default();
+            let headed = headings(&text).any(|heading| heading == section.as_str());
             (!headed).then(|| format!("`{path}` has no heading `{section}`"))
         }
-        Holder::Test(name) => {
-            let defined = ["fn", "def", "function"]
-                .iter()
-                .any(|word| bounded(code, &format!("{word} {name}")));
-            (!defined)
-                .then(|| format!("no file of code of the repository defines the test `{name}`"))
-        }
+        Holder::Test(name) => (!tests.contains(name)).then(|| {
+            format!(
+                "no test of the repository is named `{name}`: a Rust `fn` under `#[test]`, or a Python `def test_…` in a file `test_*.py`"
+            )
+        }),
         Holder::Dropped(_) => None,
     }
 }
 
-/// Returns the files of code of the repository, whole, one after the other.
-fn code(repository: &Repository) -> String {
-    let code = repository.files.iter().filter(|file| {
-        [".rs", ".py", ".ts", ".tsx"]
-            .iter()
-            .any(|end| file.ends_with(end))
-    });
-    code.filter_map(|file| fs::read_to_string(repository.top.join(file)).ok())
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
-/// Returns whether `text` holds `name` with no letter, digit or `_` on either side.
-fn bounded(text: &str, name: &str) -> bool {
-    let word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
-    text.match_indices(name).any(|(at, _)| {
-        let before = text.get(..at).and_then(|before| before.chars().next_back());
-        let after = text
-            .get(at + name.len()..)
-            .and_then(|after| after.chars().next());
-        !word(before) && !word(after)
+/// Returns the headings of a page, each without its `#`: a line of one to six `#` and a space, outside a block of code fenced by three or more backticks or tildes.
+fn headings(text: &str) -> impl Iterator<Item = &str> {
+    let mut fence: Option<(char, usize)> = None;
+    text.lines().filter_map(move |line| {
+        let start = line.trim_start();
+        let run = |mark: char| start.chars().take_while(|each| *each == mark).count();
+        if let Some((mark, length)) = fence {
+            if run(mark) >= length && start.trim_end().chars().all(|each| each == mark) {
+                fence = None;
+            }
+            return None;
+        }
+        if let Some(mark) = ['`', '~'].into_iter().find(|mark| run(*mark) >= 3) {
+            fence = Some((mark, run(mark)));
+            return None;
+        }
+        let title = line.trim_start_matches('#');
+        if !(1..=6).contains(&(line.len() - title.len())) {
+            return None;
+        }
+        title.strip_prefix(' ').map(str::trim)
     })
 }
 
+/// Returns the name of each test of the repository: of each `fn` of its Rust files under a test's attribute, and of each `def test_…` of its Python files named `test_*.py`.
+fn tests(repository: &Repository) -> BTreeSet<String> {
+    let mut tests = BTreeSet::new();
+    for file in &repository.files {
+        let base = file.rsplit('/').next().unwrap_or(file);
+        let python = base.starts_with("test_") && ends_in(file, "py");
+        if !python && !ends_in(file, "rs") {
+            continue;
+        }
+        let Ok(text) = fs::read_to_string(repository.top.join(file)) else {
+            continue;
+        };
+        if python {
+            python_tests(&text, &mut tests);
+        } else {
+            rust_tests(&text, &mut tests);
+        }
+    }
+    tests
+}
+
+/// Adds to `tests` the name of each `fn` of a Rust file's `text` whose item carries `#[test]`, or an attribute that ends in `::test]`, on the lines above it, among its other attributes, its comments and blank lines.
+fn rust_tests(text: &str, tests: &mut BTreeSet<String>) {
+    let qualifiers = ["pub", "pub(crate)", "async", "unsafe", "const"];
+    let mut marked = false;
+    // The brackets that an attribute of more than one line holds open.
+    let mut open = 0;
+    for line in text.lines().map(str::trim) {
+        if open > 0 || line.starts_with("#[") {
+            if open == 0 {
+                marked |= line == "#[test]" || line.ends_with("::test]");
+            }
+            let count = |bracket: char| line.chars().filter(|each| *each == bracket).count();
+            open = (open + count('[')).saturating_sub(count(']'));
+            continue;
+        }
+        if line.is_empty() || line.starts_with("//") {
+            continue;
+        }
+        if marked && let Some(name) = defined(line, &qualifiers, "fn", '<') {
+            tests.insert(name.to_owned());
+        }
+        marked = false;
+    }
+}
+
+/// Adds to `tests` the name of each `def` of a Python file's `text` whose name starts with `test_`.
+fn python_tests(text: &str, tests: &mut BTreeSet<String>) {
+    for line in text.lines().map(str::trim) {
+        if let Some(name) = defined(line, &["async"], "def", '(')
+            && name.starts_with("test_")
+        {
+            tests.insert(name.to_owned());
+        }
+    }
+}
+
+/// Returns the name that `line` defines after the word `keyword`, where all that stands before the word is of `qualifiers`, and the name is followed by `(` or `opens`.
+fn defined<'a>(line: &'a str, qualifiers: &[&str], keyword: &str, opens: char) -> Option<&'a str> {
+    let mut rest = line;
+    while let Some(after) = qualifiers
+        .iter()
+        .find_map(|qualifier| rest.strip_prefix(qualifier)?.strip_prefix(' '))
+    {
+        rest = after;
+    }
+    let rest = rest.strip_prefix(keyword)?.strip_prefix(' ')?;
+    let end = rest.find(|each: char| !(each.is_ascii_alphanumeric() || each == '_'))?;
+    let (name, after) = rest.split_at(end);
+    (!name.is_empty() && (after.starts_with('(') || after.starts_with(opens))).then_some(name)
+}
+
 /// Returns each closed row, by its kind and its id, with what holds it: where a row is closed twice, the first.
-pub(crate) fn held(closures: &[Closure]) -> BTreeMap<(&str, &str), &Holder> {
+pub(crate) fn held(entries: &[Entry]) -> BTreeMap<(&str, &str), &Holder> {
     let mut held = BTreeMap::new();
-    for closure in closures {
-        for (id, _) in &closure.ids {
-            held.entry((closure.kind.as_str(), id.as_str()))
-                .or_insert(&closure.holder);
+    for entry in entries {
+        for (id, _) in &entry.ids {
+            held.entry((entry.kind.as_str(), id.as_str()))
+                .or_insert(&entry.holder);
         }
     }
     held
@@ -270,6 +392,6 @@ fn finding(file: &str, line: usize, what: String) -> Finding {
         file: file.to_owned(),
         line,
         what,
-        fix: "Write each entry as a table `[[closed]]` that names a kind of row in `kind`, ids of that kind's list in `ids`, each once in the file, and one holder that the repository holds: `file`, with `section` or none; `test`; or, for rows of explanations alone, `dropped` with the reason.".to_owned(),
+        fix: "Write each entry as a table `[[closed]]` that names a kind of row in `kind`, ids of that kind's list in `ids`, each once in the file, and one holder that the repository holds: `file`, with `section` on a page or none; `test`, a Rust or Python test by its name; or, for rows of explanations alone, `dropped` with the reason.".to_owned(),
     }
 }

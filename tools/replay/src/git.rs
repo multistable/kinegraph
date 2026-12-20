@@ -77,13 +77,18 @@ pub(crate) struct Repository {
     pub(crate) files: BTreeSet<String>,
 }
 
-/// Returns the repository that holds the folder `root`, or why git could not say.
-pub(crate) fn repository(root: &Path) -> Result<Repository, String> {
+/// Returns the repository that holds the folder `root`.
+///
+/// # Errors
+///
+/// Where git cannot say which files it holds.
+pub(crate) fn repository(root: &Path) -> Result<Repository, Unjudged> {
     let top = git(
         root,
         &["rev-parse", "--show-toplevel"],
         "it said nothing of why",
-    )?;
+    )
+    .map_err(Unjudged::Repository)?;
     let top = PathBuf::from(top.trim_end_matches('\n'));
     let listed = git(
         &top,
@@ -95,7 +100,8 @@ pub(crate) fn repository(root: &Path) -> Result<Repository, String> {
             "--exclude-standard",
         ],
         "it said nothing of why",
-    )?;
+    )
+    .map_err(Unjudged::Repository)?;
     let files = listed.split_terminator('\0').map(str::to_owned).collect();
     Ok(Repository { top, files })
 }

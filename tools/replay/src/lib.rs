@@ -25,7 +25,7 @@ pub use slots::{Answer, Returned, Slot, Slots, engine};
 use compare::Verdict;
 use finding::Finding;
 use folder::{Recorded, Unjudged};
-use lists::closed::{self, Closure};
+use lists::closed::{self, Entry};
 use lists::{differences, passed};
 use rows::{Listed, tables};
 
@@ -39,7 +39,7 @@ const FOUND: u8 = 1;
 /// The exit of a run that could not judge.
 const UNJUDGED: u8 = 2;
 
-/// Does what `words` ask for, asking each case of the folder through `slots`: writes each finding to `out`, and to `err` what it read. Returns the exit: 0 where it found nothing, 1 where it found a fault, and 2 where it could not judge, or could not write `passed.txt`, which it says on `err`.
+/// Does what `words` ask for, asking each case of the folder through `slots`: writes each finding to `out`, and to `err` what it read. Returns the exit: 0 where it found nothing, 1 where it found a fault, and 2 where it could not judge, or could not write a file of the folder, which it says on `err`.
 ///
 /// # Errors
 ///
@@ -91,7 +91,7 @@ struct Held {
     /// The rows of the recorded lists.
     listed: Vec<Listed>,
     /// The entries of `closed.toml` whose form holds.
-    closures: Vec<Closure>,
+    entries: Vec<Entry>,
     /// What is wrong with the vectors, the lists and the rows.
     findings: Vec<Finding>,
     /// Whether the rows and `closed.toml` were read whole, so that the tables can be made of them.
@@ -102,14 +102,14 @@ struct Held {
 fn read(root: &Path) -> Result<(Vec<Recorded>, Held), Unjudged> {
     let read = folder::read(root)?;
     let (listed, rows) = rows::read(root)?;
-    let (closures, closed) = closed::read(root);
+    let (entries, closed) = closed::read(root)?;
     let whole = rows.is_empty() && closed.is_empty();
     let mut findings = read.findings;
     findings.extend(rows);
     findings.extend(closed);
     let held = Held {
         listed,
-        closures,
+        entries,
         findings,
         whole,
     };
@@ -135,17 +135,25 @@ fn write(
         )?;
         return Ok(FOUND);
     }
-    let (ids, new) = match passed::write(root, judged) {
+    let written = passed::write(root, judged).and_then(|(ids, new)| {
+        let made = tables::write(root, &held.listed, &closed::held(&held.entries))?;
+        Ok((ids, new, made))
+    });
+    let (ids, new, made) = match written {
         Ok(written) => written,
         Err(unjudged) => {
             writeln!(err, "replay: {unjudged}")?;
             return Ok(UNJUDGED);
         }
     };
-    tables::write(root, &held.listed, &closed::held(&held.closures))?;
+    let also = if made == 0 {
+        ""
+    } else {
+        "; the table of each recorded list is written"
+    };
     writeln!(
         err,
-        "replay: `{}` holds {ids} ids, {new} of them new; the tables are written",
+        "replay: `{}` holds {ids} ids, {new} of them new{also}",
         passed::NAME
     )?;
     Ok(0)
@@ -160,7 +168,7 @@ fn check(
     err: &mut impl Write,
 ) -> io::Result<u8> {
     let known = git::at_base(root, passed::NAME).and_then(|base| {
-        let repository = git::repository(root).map_err(Unjudged::Repository)?;
+        let repository = git::repository(root)?;
         Ok((base, repository))
     });
     let (base, repository) = match known {
@@ -176,11 +184,11 @@ fn check(
     findings.extend(differences::check(root, judged));
     findings.extend(closed::check(
         root,
-        &held.closures,
+        &held.entries,
         &held.listed,
         &repository,
     ));
-    let closed = closed::held(&held.closures);
+    let closed = closed::held(&held.entries);
     if held.whole {
         findings.extend(tables::check(root, &held.listed, &closed));
     }

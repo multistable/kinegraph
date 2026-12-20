@@ -187,7 +187,7 @@ fn passed_only_grows() {
 ///
 /// Expected behavior:
 /// - `passed.txt` holds the two ids of `add`, in order, and nothing else: the id of the case answered otherwise stays;
-/// - the run exits 0 and says that the list holds 2 ids, 1 of them new.
+/// - the run exits 0 and says that the list holds 2 ids, 1 of them new, and nothing of tables, since no list stands.
 #[test]
 fn write_adds_each_case_that_passes() {
     let folder = folder(
@@ -204,6 +204,6 @@ fn write_adds_each_case_that_passes() {
     assert_eq!(said.exit, Some(0));
     assert_eq!(
         said.err,
-        "replay: `passed.txt` holds 2 ids, 1 of them new; the tables are written\n"
+        "replay: `passed.txt` holds 2 ids, 1 of them new\n"
     );
 }

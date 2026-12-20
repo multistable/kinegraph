@@ -9,6 +9,7 @@ use std::path::Path;
 use serde::Serialize;
 
 use crate::finding::Finding;
+use crate::folder::Unjudged;
 use crate::lists::WRITE;
 use crate::lists::closed::{self, Holder};
 use crate::rows::{List, Listed};
@@ -121,8 +122,9 @@ pub(crate) fn check(
                     .zip(written.lines())
                     .take_while(|(made, written)| made == written)
                     .count();
+                // Where the file is what `write` makes, cut short, its last line is named: never one past its end.
                 (
-                    same + 1,
+                    (same + 1).min(written.lines().count().max(1)),
                     format!(
                         "it is not what `write` makes of `{}` and `{}`",
                         listed.list.file(),
@@ -142,22 +144,31 @@ pub(crate) fn check(
     findings
 }
 
-/// Writes the table of each of `listed`, whose closed rows `held` holds, into the folder `root`.
+/// Writes the table of each of `listed`, whose closed rows `held` holds, into the folder `root`, and takes out the table of a list that is not there. Returns how many tables it wrote.
+///
+/// # Errors
+///
+/// Where a table cannot be made, written or taken out.
 pub(crate) fn write(
     root: &Path,
     listed: &[Listed],
     held: &BTreeMap<(&str, &str), &Holder>,
-) -> io::Result<()> {
+) -> Result<usize, Unjudged> {
+    let mut written = 0;
     for listed in listed {
         let path = root.join(file(listed.list));
+        let unwritable = |error| Unjudged::Unwritable(path.to_string_lossy().into_owned(), error);
         if !listed.present {
             match fs::remove_file(&path) {
-                Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+                Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                    return Err(unwritable(error));
+                }
                 Ok(()) | Err(_) => continue,
             }
         }
-        let made = text(listed, held).map_err(io::Error::other)?;
-        fs::write(path, made)?;
+        let made = text(listed, held).map_err(|error| unwritable(io::Error::other(error)))?;
+        fs::write(&path, made).map_err(unwritable)?;
+        written += 1;
     }
-    Ok(())
+    Ok(written)
 }

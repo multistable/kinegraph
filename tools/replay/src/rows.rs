@@ -3,9 +3,9 @@
 //!
 //! A line is one row: one object of ASCII JSON that holds these members and no other:
 //!
-//! - `row`: its kind, one of its list's;
+//! - `row`: its kind, one of its list's. The kinds of `capabilities.jsonl` are `code`, `constant`, `field`, `kind`, `nothing`, `operator`, `option`, `port`, `provider`, `route` and `trigger`; those of `explanations.jsonl` are `document`, `guide`, `module`, `record` and `skill`;
 //! - `id`: ten lowercase hexadecimal digits that the export takes from the row's kind, its name and the file it was read from, none of which this program can see, so it holds their form alone;
-//! - `name`: its name, where that is the capability's own. A row of a kind whose name is an address or a title in the repository it was recorded in holds none;
+//! - `name`: its name, where that is the capability's own: a text that is neither empty nor of spaces alone. A row of a kind whose name is an address or a title in the repository it was recorded in holds none: `nothing`, a module that gives no other row, and each kind of `explanations.jsonl`, six kinds in all;
 //! - `value` and `unit`: its value, and what the value counts, where it has them.
 //!
 //! A list holds its rows in the order of their kinds and then of their ids, and an id once. A list that is not there holds no row yet.
@@ -65,6 +65,31 @@ const KINDS: [(&str, List, bool); 16] = [
     ("record", List::Explanations, false),
     ("skill", List::Explanations, false),
 ];
+
+/// Returns the kinds of `list`, in its order, as a refusal names them: `a`, `b` and `c`.
+fn kinds_of(list: List) -> String {
+    let words: Vec<_> = KINDS
+        .iter()
+        .filter(|(_, of, _)| *of == list)
+        .map(|(kind, _, _)| format!("`{kind}`"))
+        .collect();
+    match words.split_last() {
+        Some((end, [])) => end.clone(),
+        Some((end, before)) => format!("{} and {end}", before.join(", ")),
+        None => String::new(),
+    }
+}
+
+/// Returns the kinds of each list, as a refusal of a word that is no kind of row names them.
+pub(crate) fn kinds() -> String {
+    format!(
+        "the kinds of `{}` are {}, and those of `{}` are {}",
+        List::Capabilities.file(),
+        kinds_of(List::Capabilities),
+        List::Explanations.file(),
+        kinds_of(List::Explanations)
+    )
+}
 
 /// Returns the list of the kind `word`, where it is a kind of row.
 pub(crate) fn list_of(word: &str) -> Option<List> {
@@ -126,7 +151,7 @@ pub(crate) fn read(root: &Path) -> Result<(Vec<Listed>, Vec<Finding>), Unjudged>
         for (index, text) in text.split_terminator('\n').enumerate() {
             let at = index + 1;
             match row(list, text) {
-                Err(what) => found(at, format!("the line is no row: {what}")),
+                Err(NotARow(what)) => found(at, format!("the line is no row: {what}")),
                 Ok(row) => {
                     if let Some(first) = first_at.get(&row.id) {
                         found(
@@ -161,16 +186,27 @@ pub(crate) fn read(root: &Path) -> Result<(Vec<Listed>, Vec<Finding>), Unjudged>
     Ok((listed, findings))
 }
 
-/// Returns the row that a line of `list` holds, or what is wrong with it.
-fn row(list: List, text: &str) -> Result<Row, String> {
-    let value = json::read(text).map_err(|unread| unread.to_string())?;
+/// What makes a line of a list no row: what is wrong with it, in words.
+struct NotARow(String);
+
+impl From<&str> for NotARow {
+    fn from(what: &str) -> Self {
+        Self(what.to_owned())
+    }
+}
+
+/// Returns the row that a line of `list` holds, or what makes it no row.
+fn row(list: List, text: &str) -> Result<Row, NotARow> {
+    let value = json::read(text).map_err(|unread| NotARow(unread.to_string()))?;
     let members = value.members().ok_or("it is not an object")?;
     let known = ["row", "id", "name", "value", "unit"];
     if let Some((name, _)) = members
         .iter()
         .find(|(name, _)| !known.contains(&name.as_str()))
     {
-        return Err(format!("it holds the member `{name}`, which a row has not"));
+        return Err(NotARow(format!(
+            "it holds the member `{name}`, which a row has not"
+        )));
     }
     let word = value
         .get("row")
@@ -180,10 +216,11 @@ fn row(list: List, text: &str) -> Result<Row, String> {
         .iter()
         .find(|(kind, of, _)| *kind == word && *of == list)
     else {
-        return Err(format!(
-            "its `row` is `{word}`, which is no kind of `{}`",
-            list.file()
-        ));
+        return Err(NotARow(format!(
+            "its `row` is `{word}`, which is no kind of `{}`: its kinds are {}",
+            list.file(),
+            kinds_of(list)
+        )));
     };
     let id = value
         .get("id")
@@ -192,24 +229,24 @@ fn row(list: List, text: &str) -> Result<Row, String> {
         .ok_or("its `id` is not ten lowercase hexadecimal digits")?;
     let name = match (named, value.get("name")) {
         (true, None) => {
-            return Err(format!(
+            return Err(NotARow(format!(
                 "it lacks the member `name`, which a row of the kind `{kind}` holds"
-            ));
+            )));
         }
         (false, Some(_)) => {
-            return Err(format!(
+            return Err(NotARow(format!(
                 "it holds a `name`, which a row of the kind `{kind}` has not: that name is an address or a title in the repository it was recorded in"
-            ));
+            )));
         }
         (false, None) => None,
         (true, Some(name)) => Some(
             name.text()
-                .filter(|name| !name.is_empty())
-                .ok_or("its `name` is no text, or an empty one")?,
+                .filter(|name| !name.trim().is_empty())
+                .ok_or("its `name` is no text, or one that is empty or of spaces alone")?,
         ),
     };
     if value.get("unit").is_some_and(|unit| unit.text().is_none()) {
-        return Err("its `unit` is no text".to_owned());
+        return Err("its `unit` is no text".into());
     }
     Ok(Row {
         kind: (*kind).to_owned(),

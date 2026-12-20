@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The referee's program: `replay check <folder>` judges the folder with this engine's slots, and `replay write <folder>` adds to `passed.txt` each case that this engine answers as recorded.
+//! The referee's program: `replay check <folder>` judges the folder with this engine's slots, and `replay write <folder>` adds to `passed.txt` each case that this engine answers as recorded and writes the table of each recorded list, taking out one whose list is not there; while a recorded list or `closed.toml` is out of its form it writes nothing and exits 1.
 //!
-//! It prints each finding on standard output in the form of `finding.rs`, and on standard error what it read. It exits 0 where it found nothing, 1 where it found a fault, and 2 where it could not judge: the words ask for nothing that it does, or the folder, or what its lists held at the base, cannot be read, or `passed.txt` cannot be written.
+//! It prints each finding on standard output in the form of `finding.rs`, and on standard error what it read. It exits 0 where it found nothing, 1 where it found a fault, and 2 where it could not judge: the words ask for nothing that it does, or the folder, what its lists held at the base, or the files that the repository holds, cannot be read, or `passed.txt` or a table cannot be written.
 
 use std::io;
 use std::process::ExitCode;
