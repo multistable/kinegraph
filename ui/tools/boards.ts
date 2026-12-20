@@ -4,12 +4,13 @@
 //
 // Run from the repository's root as `pnpm --dir ui run boards`. It prints each fault in the form
 // that GitHub reads, `::error file=<path>,line=<n>,…,title=<title>::<what is wrong>`, with its
-// mend after it, and exits 1 when there is one. The title is the word of the design rule broken, or
-// `refused` where a parser cannot read the board's CSS. A table of design tokens or the canvas's
-// stylesheet that does not exist is said so, and a table that is refused is said reason by reason;
-// it then reads no board, and exits 1.
+// mend after it, as `ui/tools/src/findings.ts` writes it, and exits 1 when there is one. The title
+// is the word of the design rule broken, or `refused` where a parser cannot read the board's CSS.
+// A table of design tokens or the canvas's stylesheet that does not exist is said so, and a table
+// that is refused is said reason by reason; it then reads no board, and exits 1.
 import { boardFaults, MENDS } from "./src/boards.ts";
 import { boards, drawnWith } from "./src/files.ts";
+import { finding } from "./src/findings.ts";
 
 /** The repository's root, from which every path here is named. */
 const ROOT = new URL("../../", import.meta.url);
@@ -19,9 +20,8 @@ const said =
   drawn.kind === "refused"
     ? drawn.faults.map((fault) => `refused: ${fault}`)
     : boards(ROOT).flatMap(({ path, text }) =>
-        boardFaults(path, text, drawn.system).map(
-          ({ title, line, says }) =>
-            `::error file=${path},line=${line},endLine=${line},title=${title}::${says}%0A  help: ${MENDS[title]}`,
+        boardFaults(path, text, drawn.system).map(({ title, line, says }) =>
+          finding(path, title, says, MENDS[title], line),
         ),
       );
 if (said.length > 0) {

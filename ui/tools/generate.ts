@@ -20,19 +20,16 @@
 // `::error file=<path>,line=<n>,…,title=<what>::<what is wrong>`, at the file that holds it: a
 // missing source at its own path, the table's reasons and its missing files at the table, the
 // pairs' reasons at `contrast.json`, each at its first line, and the kit's at its line of
-// `kit.css`. `cargo xtask verify` reads them as findings.
+// `kit.css`, as `ui/tools/src/findings.ts` writes them. `cargo xtask verify` reads them as
+// findings.
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 
 import { COMMAND, generate } from "./src/files.ts";
+import { finding } from "./src/findings.ts";
 
 /** The repository's root, from which every path here is named. */
 const ROOT = new URL("../../", import.meta.url);
-
-/** Returns a finding in the form that GitHub reads, at a line of a file, the first by default. */
-function finding(path: string, title: string, says: string, help: string, line = 1): string {
-  return `::error file=${path},line=${line},endLine=${line},title=${title}::${says}%0A  help: ${help}`;
-}
 
 /** Writes a file where it is stale, or with `check` only finds that it is. Returns what it says. */
 async function renew(check: boolean, path: string, text: string): Promise<string[]> {
