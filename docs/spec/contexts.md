@@ -92,6 +92,8 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | lock file | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | the file that locks a member's dependencies: it is committed, and the checks run with `--locked` |
 | map | graphs | a node that emits one token for each item of a list |
 | map | the workspace, in [`crates/AGENTS.md`](../../crates/AGENTS.md) | `crates/map.toml`: the rows, the contexts and the layers, and what may import what, which the check `map` holds |
+| namespace | graphs | the part of a kind's name before its first dot, which says whose kind it is |
+| namespace | runs, on the [Temporal runner](temporal.md) page | not said alone of Temporal's: **Temporal namespace**, said whole, is the part of a Temporal server that a kinegraph server works in |
 | node | graphs | a step written in a graph: always the written thing |
 | node | runs | not said of the work at a node: a **firing** |
 | node | releases | not said of what differs between two revisions: a **change**, which names each node that differs |
@@ -110,7 +112,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | record | runs | what a reader is shown of a run |
 | record | a read of a change, in [`REVIEW.md`](../../REVIEW.md) | the one line that a read leaves as a comment on the pull request, the newest of which `land` reads |
 | refusal | releases | a deployment that is not made, with why |
-| refusal | runs | the plain sense: the machine refuses an emission or a message that it does not take, each refusal with its named verdict, recorded and never raised |
+| refusal | runs | the plain sense: the machine refuses an emission by the first refusal of law 5 that applies, and a message by its verdict. A refusal is recorded, never raised |
 | refusal | graphs | the plain sense: the check refuses a document, with findings |
 | refusal | intake | not said of a delivery that intake takes no further: a **rejected delivery** |
 | refusal | the program, on the [API](api.md) page | a request that is not done, whose body is a **problem** |
@@ -121,7 +123,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | result | graphs, on the [types](types.md) page | the plain word: what an expression gives |
 | result | the program, on the [command line](cli.md) page | `result`, the name of a field of the line and of a description, never what an attempt's work gave back |
 | run | runs | one real execution of a workflow |
-| run | rehearsals | **rehearsed run**, said whole: the run that a rehearsal pretends, on the same machine. Not said alone of what a rehearsal does: a run alone is real |
+| run | rehearsals | the run that a rehearsal pretends, on the same machine: said alone on the [scenario](scenario.md) page, and **rehearsed run** where it is told from a real one |
 | run | runs, on the [Temporal runner](temporal.md) page | not said of Temporal's run: an **execution**, one stretch of a program of Temporal's |
 | run | GitHub Actions, as [`tools/AGENTS.md`](../../tools/AGENTS.md) names it | a run of CI, green only when every job succeeded |
 | run | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | one running of one command of the tool, such as `cargo xtask verify` |
@@ -161,7 +163,7 @@ Each context keeps its own sense of a word it shares. That one concept has one w
 
 **Why a boundary where a word changes meaning.** Two parts that use one word in one sense are one model, however they are split; a split there makes each part say less and the two talk more. Where a word's sense changes, one model would have to hold two meanings under one name, and a reader cannot tell which. The alternative, a part for each folder of code or each team, was rejected: it makes boundaries that the language crosses.
 
-**Why a word that a context owns has one meaning inside it, and not one across the specification.** Inside a context, a word for two concepts would make its one model hold two meanings under one name. Across contexts, a word that two of them need in their own senses, such as event or refusal, is the plain word in each, and one meaning for all would leave one context with the plain word and give each other context a stranger one for its own concept. A context's page names under "Translates at" the changes of meaning that it meets, and §3 gathers them in one table, so a reader who crosses a boundary knows which words to read again. The alternative, one meaning for each word of the whole specification, was rejected for that cost.
+**Why a word that a context owns has one meaning inside it, and not one across the specification.** Inside a context, a word for two concepts would make its one model hold two meanings under one name. Across contexts, a word that two of them need in their own senses, such as event or refusal, is the plain word in each, and one meaning for all would leave one context with the plain word and give each other context a stranger one for its own concept. §3 gathers in one table what the contexts' pages name under "Translates at", with other shared words met so far, so a reader who crosses a boundary knows which words to read again. The alternative, one meaning for each word of the whole specification, was rejected for that cost.
 
 **Why six, and not more.** Each of the five in §4 was weighed as a context and uses the words of one that exists. A context is earned by a language of its own, never made by splitting one.
 

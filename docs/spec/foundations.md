@@ -1,6 +1,6 @@
 # Foundations
 
-What kinegraph's engine is, said once: the model in nine statements, the rules that the statements leave open, what two runs must agree on to count as the same, the laws that must always be true, the words, and where the ideas come from. Every other page of the specification builds on this one, and keeps a word's meaning as §5 says.
+What kinegraph's engine is, said once: the model in nine statements, the rules that the statements leave open, what two runs must agree on to count as the same, the laws that must always be true, the words, and where the ideas come from. Every other page of the specification builds on this one, and is held to a word's meaning as §5 says.
 
 ## 1. The model
 
@@ -180,7 +180,7 @@ A law is a sentence that must be true of every run. The machine is not built yet
 
 ## 5. Words
 
-Inside a context, a word that the context owns has one meaning; a word that it reads from another context, and a plain word, are not bound by this. An owned word keeps a second sense inside its context only where its rows in §3 of the [contexts](contexts.md) page say so, as the rows for port and for process do. Where contexts share a word, each keeps its own meaning: a context's page names under "Translates at" the changes of meaning that it meets, and that table gathers them, with other shared words met so far. The page that owns a word says more about it, and never something else.
+Inside a context, a word that the context owns has one meaning; a word that it reads from another context, and a plain word, are not bound by this. An owned word keeps a second sense inside its context only where its rows in §3 of the [contexts](contexts.md) page say so, as the rows for port and for process do. Where contexts share a word, each keeps its own meaning, and that table gathers what the contexts' pages name under "Translates at", with other shared words met so far. The page that owns a word says more about it, and never something else.
 
 The model's words:
 

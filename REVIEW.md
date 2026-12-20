@@ -47,7 +47,7 @@ Report each that fails as a Medium finding, with its evidence.
 2. **Scope beyond the task:** a changed file the description does not explain.
 3. **A check weakened:** a test removed, skipped or loosened, or a lint lowered, with no reason given for that exact change.
 4. **Written twice:** a function, type or constant the tree already holds. Give the path of the one that exists.
-5. **A word with no home:** a public name whose concept no `## Language` owns (a context's stands on its page of `docs/spec/`, the program's in the Words of its own pages there, any other part's in its hub), or a word one says it never uses.
+5. **A word with no home:** a public name whose concept no home states (a context's home is its page of `docs/spec/`; any other part's is its hub's `## Language`, or the page or guide that §3 of `docs/spec/contexts.md` names for it), or a word one says it never uses.
 
 ## Depth
 
