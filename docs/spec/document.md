@@ -159,7 +159,7 @@ Each row says when its first operator is true. A second operator that opens with
 | Source | What it reads |
 |---|---|
 | `input` | the run's input |
-| `steps.<id>.output` | what the node with that id emitted, on the port by which the reader is reached (types §2.2) |
+| `steps.<id>.output` | what the node with that id emitted, on a port that reaches the reader. Types §2.2 says on which, where several do |
 | `steps.<id>.successful`, `.skipped`, `.upstream_failed` | how that node's firing settled, each as a boolean |
 | `steps.<id>.error` | the error of a firing that failed: an exact object (types §2.1) of its `type`, its `message`, and `details`, which is `unknown`. It is null of any other firing |
 | `now` | the time of the step in which the read is made, as an instant |
