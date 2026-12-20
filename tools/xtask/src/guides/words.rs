@@ -38,7 +38,7 @@ struct Phrase {
     instead: String,
 }
 
-/// Prints each phrase never said where a tracked file says it, and each page of `docs/spec/` that keeps a table of them where none may, and returns the exit: 1 for any, and 2 where the list or git cannot be read, or the map where a page keeps a table, which `err` says.
+/// Prints each phrase never said where a tracked file says it, and each page of `docs/spec/` that keeps a table of them where none may, and returns the exit: 1 for any, and 2 where the list or git cannot be read, or, where a page keeps a table, the map cannot be read or is not of its form, which `err` says.
 pub(crate) fn check(out: &mut impl Write, err: &mut impl Write) -> io::Result<u8> {
     let list = std::fs::read_to_string(LIST).map_err(|error| error.to_string());
     let list =

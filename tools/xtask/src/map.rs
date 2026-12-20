@@ -72,12 +72,12 @@ pub(crate) fn check(
     }
 }
 
-/// Returns the contexts that the map lists, from the top, or what cannot be read and what to do.
+/// Returns the contexts that the map lists, from the top, or what is wrong with the map and what to do: that it cannot be read, or is not of its form.
 pub(crate) fn contexts() -> Result<Vec<String>, (String, String)> {
     read().map(|map| map.contexts)
 }
 
-/// Returns the map, or what cannot be read and what to do.
+/// Returns the map, or what is wrong with it and what to do: that it cannot be read, or is not of its form.
 fn read() -> Result<Map, (String, String)> {
     toml::from_str(&file(FILE)?).map_err(|error| {
         (
