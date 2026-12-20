@@ -43,12 +43,13 @@ const CRATES: [(&str, &[&str]); 15] = [
 
 /// The map refuses what imports upward or across its exceptions, a crate or folder at no place, and an order of Python's that is not its own, and allows the rest.
 ///
-/// Scenario: the repository's own map, over a workspace in which some crates import downward, one imports upward for its tests alone, and one of each kind imports where the map says no, a build's import and a pack's of a pack among them; a Python package whose layers swap two contexts, with a module named for none; two TypeScript packages with an import down, an import up in double quotes and by `import(` in single ones, a context's import of the UI's shell in single quotes, one that leaves its package, a folder named for no context, the UI's shell, and a planted folder that the words leave out; and a contexts' page with a block above its map, and whose map swaps two contexts; then that page with no block, and no page.
+/// Scenario: the repository's own map, over a workspace in which some crates import downward, one imports upward for its tests alone, and one of each kind imports where the map says no, a build's import and a pack's of a pack among them; a Python package whose layers swap two contexts, with a module named for none; two TypeScript packages with an import down, an import up in double quotes and by `import(` in single ones, a context's import of the UI's shell in single quotes, one that leaves its package, a folder named for no context, the UI's shell, and a planted folder that the words leave out; and a contexts' page with a block above its map, and whose map swaps two contexts; then that page with no block, and no page; then no map, and a map that is not of its form.
 ///
 /// Expected behavior:
 /// - `map` exits 1, and prints each refused crate, import and folder once, and nothing that the map allows;
 /// - a page with no block under its heading, and no page, are each refused;
-/// - without a map it exits 2, and says which file and what to do.
+/// - without a map it exits 2, and says which file and what to do;
+/// - with a map that is not of its form it exits 2, and says so and what to do.
 #[test]
 fn the_map_refuses_what_imports_against_it_and_allows_the_rest() {
     let tree = Tree::new("map", "");
@@ -176,5 +177,17 @@ fn the_map_refuses_what_imports_against_it_and_allows_the_rest() {
     assert_eq!(
         said.err,
         "xtask map: `crates/map.toml` cannot be read: No such file or directory (os error 2). — fix: Run it from the repository's root.\n"
+    );
+    tree.write("crates/map.toml", "contexts = \"alpha\"\n");
+    let said = tree.xtask("map");
+    assert_eq!((said.exit, said.out.as_str()), (Some(2), ""));
+    assert!(
+        said.err
+            .starts_with("xtask map: `crates/map.toml` is not the map's form: ")
+            && said
+                .err
+                .ends_with(" — fix: Write `crates/map.toml` as its header says.\n"),
+        "{}",
+        said.err
     );
 }

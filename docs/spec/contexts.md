@@ -155,6 +155,8 @@ Each context keeps its own sense of a word it shares. That one concept has one w
 
 "Law" is the specification's own word, and no context's: each context page lists the laws that it keeps. The program's own words, and its own senses of call and refusal (the rows above), are stated in the Words sections of its pages: the [API](api.md), [command line](cli.md), [settings](settings.md), [versions](versions.md), [bounds](bounds.md), [security](security.md) and [pack](pack.md) pages.
 
+Each page that keeps a table headed `| Not said | Said |` is a context's own page, one of the program's pages named above, or a page that a context's page names under "Never says". That is held by the check `words`.
+
 ## 4. What is no context
 
 | Not a context | Where it belongs |
