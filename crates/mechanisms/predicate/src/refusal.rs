@@ -8,6 +8,10 @@ pub const MOST_DEPTH: usize = 64;
 /// The most code points that a pattern may hold.
 pub const MOST_CHARACTERS: usize = 8_192;
 
+/// The most bytes that a pattern may build to, as the `regex` crate counts what it builds
+/// of one.
+pub const MOST_BUILT: usize = 10_485_760;
+
 /// Why a predicate or a pattern is refused, which is always before it is evaluated.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refusal {
@@ -18,7 +22,10 @@ pub enum Refusal {
         /// The code points that the pattern holds.
         characters: usize,
     },
-    /// The `regex` crate reads no pattern in the text, or reads one larger than it builds.
+    /// The pattern builds to more than [`MOST_BUILT`] bytes: the `regex` crate stopped
+    /// building it there.
+    Large,
+    /// The `regex` crate reads no pattern in the text.
     Unread {
         /// What the `regex` crate says of the text.
         message: String,

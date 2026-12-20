@@ -6,6 +6,11 @@ use kinegraph_predicate::{MOST_CHARACTERS, MOST_DEPTH, Pattern, Predicate, Refus
 /// What joins a predicate, one level deeper.
 type Join = fn(Predicate<&'static str>) -> Result<Predicate<&'static str>, Refusal>;
 
+/// Returns a test of its own, to stand beside a deeper predicate in a join.
+fn beside() -> Predicate<&'static str> {
+    Predicate::test("b", Test::Exists)
+}
+
 /// Returns a predicate `depth` deep: a test, joined at each level above it by `join`.
 fn built(depth: usize, join: Join) -> Result<Predicate<&'static str>, Refusal> {
     let mut predicate = Predicate::test("a", Test::Exists);
@@ -15,19 +20,23 @@ fn built(depth: usize, join: Join) -> Result<Predicate<&'static str>, Refusal> {
     Ok(predicate)
 }
 
-/// A predicate as deep as the bound is built, and one a level deeper is refused as it is built, whichever operator joins it.
+/// A predicate as deep as the bound is built, and one a level deeper is refused as it is built, whichever operator joins it and wherever the deeper condition stands among those that it joins.
 ///
-/// Scenario: a test within 63 levels of `not`, of `and` and of `or`, each beside a test at every level; then one level more of each.
+/// Scenario: a test within 63 levels of `not`, and within 63 levels of `and` and of `or`, the deeper condition first, last and in the middle of those that each level joins; then one level more of each.
 ///
 /// Expected behavior:
 /// - each predicate 64 deep is built;
 /// - each 65 deep is refused as deep.
 #[test]
 fn a_predicate_is_refused_one_level_past_its_bound() {
-    let joins: [Join; 3] = [
+    let joins: [Join; 7] = [
         Predicate::not,
-        |inner| Predicate::and(vec![Predicate::test("b", Test::Exists), inner]),
-        |inner| Predicate::or(vec![inner, Predicate::test("b", Test::Exists)]),
+        |inner| Predicate::and(vec![inner, beside()]),
+        |inner| Predicate::and(vec![beside(), inner]),
+        |inner| Predicate::and(vec![beside(), inner, beside()]),
+        |inner| Predicate::or(vec![inner, beside()]),
+        |inner| Predicate::or(vec![beside(), inner]),
+        |inner| Predicate::or(vec![beside(), inner, beside()]),
     ];
 
     for join in joins {
@@ -82,19 +91,32 @@ fn a_pattern_is_refused_one_code_point_past_its_bound() {
     }
 }
 
-/// A pattern that the `regex` crate does not read, or reads as larger than it builds, is refused with what the crate says.
+/// A pattern that the `regex` crate does not read is refused with what the crate says.
 ///
-/// Scenario: a look-behind, a back-reference, a group that is never closed, and a short pattern whose repetitions build past the crate's size.
+/// Scenario: a look-behind, a back-reference and a group that is never closed.
 ///
 /// Expected behavior:
 /// - each is refused as unread, with words of the crate's own.
 #[test]
 fn a_pattern_that_the_regex_crate_does_not_build_is_refused() {
-    for text in ["(?<=a)b", r"(a)\1", "(a", r"\w{1000}{1000}"] {
+    for text in ["(?<=a)b", r"(a)\1", "(a"] {
         let Some(Refusal::Unread { message }) = Pattern::new(text).err() else {
             panic!("{text} is not refused as unread");
         };
 
         assert!(!message.is_empty(), "{text}");
     }
+}
+
+/// A pattern that builds within its bound is built, and one that builds past it is refused as large, however few code points it holds. The two below stand on each side of the bound as the `regex` crate counts what it builds today: where a release of the crate moves them, this test fails, and the bound is to be looked at again.
+///
+/// Scenario: `\w{200}c` and `\w{300}c`, each of fewer than ten code points.
+///
+/// Expected behavior:
+/// - the first is built;
+/// - the second is refused as large.
+#[test]
+fn a_pattern_is_refused_where_it_builds_past_its_bound() {
+    assert!(Pattern::new(r"\w{200}c").is_ok());
+    assert_eq!(Pattern::new(r"\w{300}c").err(), Some(Refusal::Large));
 }

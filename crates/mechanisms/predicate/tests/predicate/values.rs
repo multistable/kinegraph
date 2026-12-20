@@ -66,7 +66,8 @@ pub(crate) fn changed(value: &Value, seed: u64) -> Value {
         Value::Number(number) => {
             let number = number.as_f64().unwrap();
             match choice {
-                0 | 1 => Value::from(number + 1.0),
+                0 => Value::from(number + 1.0),
+                1 => Value::from(number.next_up()),
                 2 => Value::from(number.to_string()),
                 _ => Value::Bool(number != 0.0),
             }

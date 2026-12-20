@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What each test says of a subject that is there: the operators' table, row by row.
+//! What each operator says of a subject that is there: the operators' table, row by row.
 
 use kinegraph_predicate::{Comparand, Pattern, Test};
 use serde_json::{Value, json};
@@ -19,16 +19,18 @@ fn number(value: f64) -> Comparand {
 
 /// `equals` holds of a value of the same type and the same value, however a number is written, and of nothing else; `not_equals` holds exactly where it does not.
 ///
-/// Scenario: `equals 1` and `not_equals 1` of `1`, `1.0`, `true`, `"1"`, `null` and `[1]`; `equals` of an object of the same keys in another order.
+/// Scenario: `equals 1` and `not_equals 1` of `1`, `1.0`, `1.5`, `1.0000000000000002`, `true`, `"1"`, `null` and `[1]`; `equals` of an object of the same keys in another order.
 ///
 /// Expected behavior:
-/// - `equals 1` holds of 1 and 1.0 alone, and `not_equals 1` of the rest;
+/// - `equals 1` holds of 1 and 1.0 alone, even of no number a step from 1, and `not_equals 1` of the rest;
 /// - the object equals the one of its keys in another order.
 #[test]
 fn equals_holds_of_the_same_value_of_the_same_type() {
     let subjects = [
         json!(1),
         json!(1.0),
+        json!(1.5),
+        json!(1.000_000_000_000_000_2),
         json!(true),
         json!("1"),
         json!(null),
@@ -37,11 +39,11 @@ fn equals_holds_of_the_same_value_of_the_same_type() {
 
     assert_eq!(
         held(&Test::Equals(json!(1)), &subjects),
-        [true, true, false, false, false, false]
+        [true, true, false, false, false, false, false, false]
     );
     assert_eq!(
         held(&Test::NotEquals(json!(1)), &subjects),
-        [false, false, true, true, true, true]
+        [false, false, true, true, true, true, true, true]
     );
     assert!(
         Test::Equals(json!({"a": 1, "b": [true]})).holds(Some(&json!({"b": [true], "a": 1.0})))

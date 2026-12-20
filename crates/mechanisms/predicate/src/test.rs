@@ -12,7 +12,7 @@ use crate::pattern::Pattern;
 /// test without it is false, and so is [`Test::IsFalsy`] where [`Test::IsTruthy`] is
 /// false. [`Test::IsNotNull`] is the exception: it and [`Test::IsNull`] are both false of
 /// a subject that is missing.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub enum Test {
     /// The subject equals the value. A missing subject is compared as null, so it equals
     /// null alone.
@@ -58,7 +58,7 @@ pub enum Test {
 }
 
 /// What a subject is ordered against: a number or a text.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub enum Comparand {
     /// A number.
     Number(serde_json::Number),

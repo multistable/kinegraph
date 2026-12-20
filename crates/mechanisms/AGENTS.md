@@ -2,12 +2,12 @@
 
 ## Rules
 
-- **A mechanism knows no word of kinegraph:** its code, its tests and its examples speak its own language, of keys, indexes and values. Held by a reader.
+- **A mechanism knows no word of kinegraph:** its code, the code that checks it and its examples speak its own language, of keys, indexes and values. Held by a reader.
 - **A mechanism imports `utils` alone,** and no other mechanism. Held by the check `map`.
 - **A text is parsed once, and the tree that the parse gave is the one evaluated,** by the evaluator of `jsonata-core` that walks a tree, never by the form that it compiles a tree to. Held by a reader.
 - **A text past a bound is refused before anything of it is evaluated:** an expression of more than 8,192 code points, or whose tree is more than 64 deep. Held by `a_text_is_refused_one_code_point_past_its_bound`, `an_expression_is_refused_one_level_past_its_bound` and `a_text_nested_as_far_as_its_length_allows_is_refused`.
 - **`jsonata-core`'s parser reads no text nested more than 1,000 levels,** as it counts them, each parenthesis, `.` and `[` among them: such a text is unread, with the code `U1002`, whatever its depth. Held by `a_text_nested_past_the_parser_s_limit_is_unread`.
-- **A predicate past its bound is never built:** one more than 64 deep, or a pattern of more than 8,192 code points or that the `regex` crate does not build, is refused as it is built. Held by `a_predicate_is_refused_one_level_past_its_bound`, `a_pattern_is_refused_one_code_point_past_its_bound` and `a_pattern_that_the_regex_crate_does_not_build_is_refused`.
+- **A predicate past its bound is never built:** one more than 64 deep is refused as it is built, and so is a pattern of more than 8,192 code points, one that builds to more than 10,485,760 bytes as the `regex` crate counts what it builds of a pattern, or one that the crate does not read. Held by `a_predicate_is_refused_one_level_past_its_bound`, `a_pattern_is_refused_one_code_point_past_its_bound`, `a_pattern_is_refused_where_it_builds_past_its_bound` and `a_pattern_that_the_regex_crate_does_not_build_is_refused`.
 - **Values are equal in one way, and none changes its type to be compared:** `true` equals no number, `"1"` equals no number, and `1` equals `1.0`. Held by `values_made_equal_are_equal_by_every_test_that_compares`, `a_value_changed_at_one_position_is_equal_by_no_test` and `no_value_changes_its_type_to_be_compared`.
 - **A predicate compares a missing subject as null,** and its tests of presence tell the two apart. Held by `a_missing_subject_is_compared_as_null_and_is_not_there`.
 - **A predicate's subject is the caller's:** the caller chooses its type and reads its value, and a predicate imports no language that writes one. Held by a reader.
@@ -28,13 +28,13 @@ Owns, each in its language's own sense, `JSONata`'s or the predicates':
 - **expression**: a text that `JSONata` reads, parsed into a tree within the bounds.
 - **path**: an expression that is one key or more, each with indexes or none. `$` at its start names the whole of what it reads from, and adds no step.
 - **step**, of a path: one key or one index.
-- **depth**: how many levels a tree counts, from the whole expression, which is 1, down to its deepest operand.
+- **depth**: how many levels a tree counts, from the whole expression, which is 1, down to its deepest operand. Of a predicate: a test is 1 deep, and what joins others is one deeper than the deepest of them.
 - **missing**: no value at all, which `JSONata` calls undefined.
-- **predicate**: tests of subjects, joined by `and`, `or` and `not`, which gives a boolean.
-- **subject**: what a test of a predicate tests, of a type that the caller chooses, whose value the caller reads.
-- **test**, of a subject: one of the nineteen operators that test a subject, such as `equals` or `matches`.
+- **predicate**: as the document page states one (§8): tests of subjects, joined by `and`, `or` and `not`, which gives a boolean.
+- **subject**: what a test tests (document §8). Here it is of a type that the caller chooses, whose value the caller reads.
+- **test**, of a subject: one of the nineteen operators that test a subject, with what stands beside it, such as `equals 1`. Not a test of the code.
 - **pattern**: a regular expression as the `regex` crate reads one, found anywhere in a text.
-- **refusal**: why a text, a predicate or a pattern is refused, before anything of it is evaluated: it is long, deep, unread, or no path.
+- **refusal**: why a text, a predicate or a pattern is refused, before anything of it is evaluated: it is long, deep, unread, or no path, or it is a pattern that builds past its bound.
 - **failure**: why an evaluation gives no value: `JSONata` stopped, or the value holds what JSON cannot hold, a function or a number that is not finite.
 
 Never says:
@@ -45,6 +45,6 @@ Never says:
 ## Commands
 
 ```sh
-cargo test --package kinegraph-jsonata  # the tests of JSONata and its paths
-cargo test --package kinegraph-predicate  # the tests of predicates
+cargo test --package kinegraph-jsonata  # the checks of JSONata and its paths
+cargo test --package kinegraph-predicate  # the checks of predicates
 ```
