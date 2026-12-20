@@ -10,7 +10,15 @@ const PATH = "ui/design-system/foundations/colour.md";
 /** Returns what the checks see of a small repository: test files, covered files and a leaf. */
 function small(): Look {
   const files = new Map([
-    [TESTS, 'test("ink holds", () => {});\n// ink is dark'],
+    [
+      TESTS,
+      [
+        'test("ink holds", () => {});',
+        "// ink is dark",
+        '// test("ink in a comment", () => {});',
+        "const quoted = 'test(\"ink in a string\", () => {});';",
+      ].join("\n"),
+    ],
     ["f", 'test("x", () => {});'],
     ["a", ""],
     ["ui/design-system/foundations/tokens.json", "{}"],
@@ -236,6 +244,14 @@ test("a planted leaf fault is found", () => {
     [
       leafWith(heldBy(`the test "ink is dark" in \`${TESTS}\`.`)),
       [`DS-COLOUR-001 names "ink is dark", no test of ${TESTS}`],
+    ],
+    [
+      leafWith(heldBy(`the test "ink in a comment" in \`${TESTS}\`.`)),
+      [`DS-COLOUR-001 names "ink in a comment", no test of ${TESTS}`],
+    ],
+    [
+      leafWith(heldBy(`the test "ink in a string" in \`${TESTS}\`.`)),
+      [`DS-COLOUR-001 names "ink in a string", no test of ${TESTS}`],
     ],
     [
       leafWith(heldBy('the test "ink holds" in `gone.test.ts`.')),

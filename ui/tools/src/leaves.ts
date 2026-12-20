@@ -5,7 +5,7 @@
 // `ui/design-system/`. It opens with the paths of the code that it covers (`covers:`), then its
 // title, then its design rules: each `### DS-<AREA>-NNN <title>`, the rule, a `**Why:**` line and a
 // `**Held by:**` line. What holds a design rule is a test, named as `the test "<title>" in
-// \`<file>\``, or "a reader". The laws: an ID is a design rule's alone, every `###` heading is a
+// \`<file>\`` and standing at the top level of its file, or "a reader". The laws: an ID is a design rule's alone, every `###` heading is a
 // design rule's, every test that a leaf names exists, and a design rule's heading and its
 // `**Held by:**` line hold no link, since the index copies both as they are written.
 /** The most lines a leaf holds, so that it is read whole before a change. */
@@ -109,6 +109,11 @@ export function leaf(path: string, source: string): Leaf {
   return { path, covers: covers(source), lines: lines.length, rules, strays };
 }
 
+/** Returns whether a test file's text holds the test of the title given: a line that opens with `test("<title>",`. */
+function holdsTest(text: string | undefined, title: string): boolean {
+  return text?.split("\n").some((line) => line.startsWith(`test("${title}",`)) === true;
+}
+
 /** Returns a line for each fault of what holds a design rule. */
 function heldByFaults(where: string, rule: Rule, look: Look): string[] {
   if (rule.why === undefined || rule.heldBy === undefined) {
@@ -124,7 +129,7 @@ function heldByFaults(where: string, rule: Rule, look: Look): string[] {
       : [`${where}: ${rule.id} names no test, and does not say "a reader"`];
   }
   return tests
-    .filter(({ title, file }) => look.read(file)?.includes(`test("${title}"`) !== true)
+    .filter(({ title, file }) => !holdsTest(look.read(file), title))
     .map(({ title, file }) => `${where}: ${rule.id} names "${title}", no test of ${file}`);
 }
 
