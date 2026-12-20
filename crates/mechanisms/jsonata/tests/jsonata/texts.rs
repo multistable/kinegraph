@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The texts that the tests build: an inner text within pairs of others, and lists of lists of a known depth.
+//! The texts that the checks build: an inner text within pairs of others, and lists of lists of a known depth.
 
 /// Returns `inner` within `times` pairs of `open` and `close`.
 pub(crate) fn within(open: &str, inner: &str, close: &str, times: usize) -> String {

@@ -186,7 +186,7 @@ mod tests {
         }
     }
 
-    /// `jsonata-core` reads `??` and `?:` otherwise than `JSONata`'s grammar, which is why an expression may not write them: this asks the crate directly, past the refusal, and holds its values of today. A release of the crate that gives `JSONata`'s values, which stand beside each line below, is the day the two may be admitted, and this test then fails.
+    /// `jsonata-core` reads `??` and `?:` otherwise than `JSONata`'s grammar, which is why an expression may not write them: this asks the crate directly, past the refusal, and holds its values of today. A release of the crate that gives `JSONata`'s values, which stand beside each line below, is the day the two may be admitted, and this check then fails.
     ///
     /// Scenario: `a ?? b ?: c` over three objects in which `a` is there and falsy, and `a or b ?? c` over an object that holds `c` alone, each parsed and evaluated by the crate.
     ///
