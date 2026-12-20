@@ -7,12 +7,11 @@
 // a reader changes the source and not the page.
 import { relative } from "node:path/posix";
 
-import { parse } from "postcss";
+import { CssSyntaxError, parse, type Rule } from "postcss";
 import selectorParser from "postcss-selector-parser";
 
 import { measure, type Pair } from "./contrast.ts";
 import type { Leaf } from "./leaves.ts";
-import { parts } from "./sheet.ts";
 import { alias, type DesignToken, layer, type Table, value } from "./table.ts";
 
 /**
@@ -130,51 +129,72 @@ export function tokensPage(table: Table, pairs: readonly Pair[]): string {
   ].join("\n\n");
 }
 
-/** Returns the class names that a selector names, as the selector parser reads them: whole and unescaped. */
-function classesOf(selector: string): string[] {
+/**
+ * Returns the class names that a rule's selector names, as the selector parser reads them: whole
+ * and unescaped. A selector that it cannot read throws the CSS parser's error, at the rule's line.
+ */
+function classesOf(rule: Rule): string[] {
   const names: string[] = [];
   selectorParser((selectors) => {
     selectors.walkClasses((node) => {
       names.push(node.value);
     });
-  }).processSync(selector);
+  }).processSync(rule, { updateSelector: false });
   return names;
 }
 
+/** The kit's headings, each with its classes; or the line of `kit.css` not read, and why. */
+export type KitHeadings =
+  | { readonly kind: "taken"; readonly headings: [string, string[]][] }
+  | { readonly kind: "refused"; readonly line: number; readonly says: string };
+
 /**
- * Returns each heading of `components/kit.css`, after its head, with the classes `k-` and `is-` that
- * the rules under it are the first to name, as a CSS parser reads the sheet. A heading is written
- * as each of the kit's is: a comment at the sheet's top level, of one line, after an empty line. A
- * class is one that a rule's selector names, wherever the rule stands; a comment names none. What
- * comes before the first heading stands under `base`.
+ * Returns each heading of `components/kit.css`, with the classes `k-` and `is-` that the rules
+ * under it are the first to name, as a CSS parser reads the whole file. A heading is written as
+ * each of the kit's is: a comment at the sheet's top level, of one line, after an empty line; the
+ * head, which no empty line comes before, is none. A class is one that a rule's selector names,
+ * wherever the rule stands; a comment names none. What comes before the first heading stands under
+ * `base`. A file that the CSS parser or the selector parser cannot read is refused at its line.
  */
-export function kitHeadings(kit: string): [string, string[]][] {
+export function kitHeadings(kit: string): KitHeadings {
   const found: [string, string[]][] = [["base", []]];
   const named = new Set<string>();
-  parse(parts(kit)).walk((node) => {
-    const afterEmptyLine = (node.raws.before ?? "").split("\n").length > 2;
-    if (
-      node.type === "comment" &&
-      node.parent?.type === "root" &&
-      !node.text.includes("\n") &&
-      afterEmptyLine
-    ) {
-      found.push([node.text, []]);
-    }
-    if (node.type === "rule") {
-      for (const name of classesOf(node.selector)) {
-        if ((name.startsWith("k-") || name.startsWith("is-")) && !named.has(name)) {
-          named.add(name);
-          found.at(-1)?.[1].push(name);
+  try {
+    parse(kit).walk((node) => {
+      const afterEmptyLine = (node.raws.before ?? "").split("\n").length > 2;
+      if (
+        node.type === "comment" &&
+        node.parent?.type === "root" &&
+        !node.text.includes("\n") &&
+        afterEmptyLine
+      ) {
+        found.push([node.text, []]);
+      }
+      if (node.type === "rule") {
+        for (const name of classesOf(node)) {
+          if ((name.startsWith("k-") || name.startsWith("is-")) && !named.has(name)) {
+            named.add(name);
+            found.at(-1)?.[1].push(name);
+          }
         }
       }
+    });
+  } catch (error) {
+    if (error instanceof CssSyntaxError) {
+      const line = error.line ?? 1;
+      return {
+        kind: "refused",
+        line,
+        says: `kit.css cannot be read at line ${line}: ${error.reason}`,
+      };
     }
-  });
-  return found;
+    throw error;
+  }
+  return { kind: "taken", headings: found };
 }
 
 /** Returns `components/parts.md`: the type styles, then each heading of the kit and its classes. */
-export function classesPage(table: Table, kit: string): string {
+export function classesPage(table: Table, headings: readonly [string, string[]][]): string {
   return [
     "# The kit's classes",
     "Each heading of [`kit.css`](kit.css), and the classes that its rules are the first to name; the type styles come from [`tokens.json`](../foundations/tokens.json). [`kit.md`](kit.md) holds the design rules that the kit's parts keep.",
@@ -182,7 +202,7 @@ export function classesPage(table: Table, kit: string): string {
       ["Heading", "Classes"],
       [
         ["type styles", codes(table.styles.map(({ name }) => `k-${name}`))],
-        ...kitHeadings(kit).map(([heading, classes]) => [heading, codes(classes)]),
+        ...headings.map(([heading, classes]) => [heading, codes(classes)]),
       ],
     ),
   ].join("\n\n");

@@ -69,28 +69,58 @@ test("the kit's classes are read under its headings", () => {
     ".k-x { gap: 0; }",
   ].join("\n");
 
-  expect(kitHeadings(kit)).toEqual([
-    ["base", ["k-board"]],
-    [
-      "chip: a state",
+  expect(kitHeadings(kit)).toEqual({
+    kind: "taken",
+    headings: [
+      ["base", ["k-board"]],
       [
-        "k-chip",
-        "is-focus",
-        "k-stop",
-        "k-stop-guard",
-        "k-node",
-        "k-a1",
-        "k-a",
-        "k-",
-        "k-node--upstream_failed",
-        "k-Tab",
-        "k-w-1/2",
-        "k-wide",
-        "k-outer",
-        "k-inner",
+        "chip: a state",
+        [
+          "k-chip",
+          "is-focus",
+          "k-stop",
+          "k-stop-guard",
+          "k-node",
+          "k-a1",
+          "k-a",
+          "k-",
+          "k-node--upstream_failed",
+          "k-Tab",
+          "k-w-1/2",
+          "k-wide",
+          "k-outer",
+          "k-inner",
+        ],
       ],
+      ["x", ["k-x"]],
     ],
-    ["x", ["k-x"]],
+  });
+});
+
+/**
+ * A kit that the CSS parser or the selector parser cannot read is refused at its line of the file,
+ * the head counted.
+ *
+ * Scenario: two kits, each with a head of two lines, are read: one leaves a block open, and one
+ * holds a selector that the CSS parser takes and the selector parser does not.
+ *
+ * Expected behavior:
+ * - the first is refused at the line where the open block starts, with the CSS parser's reason;
+ * - the second is refused at the line of the rule, with the selector parser's reason.
+ */
+test("a kit that a parser cannot read is refused at its line", () => {
+  const head = "/* SPDX */\n/* The head. */\n\n.k-a { gap: 0; }\n\n/* x */\n";
+
+  expect([
+    kitHeadings(`${head}.k-b { gap: 0;\n`),
+    kitHeadings(`${head}.k-c:: { gap: 0; }\n`),
+  ]).toEqual([
+    { kind: "refused", line: 7, says: "kit.css cannot be read at line 7: Unclosed block" },
+    {
+      kind: "refused",
+      line: 7,
+      says: "kit.css cannot be read at line 7: Expected a pseudo-class or pseudo-element.",
+    },
   ]);
 });
 

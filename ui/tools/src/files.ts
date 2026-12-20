@@ -7,7 +7,8 @@
 // laid out by Prettier, as the check `layout` lays out every other. A source that does not exist
 // is a reason that nothing is written: the table, the contrast pairs, the kit and the folders of the
 // leaves are looked for before the table is read, and the fonts and their licences once it is
-// taken; so is each reason that the contrast pairs are refused, read once the fonts are there.
+// taken; so is each reason that the contrast pairs are refused, read once the fonts are there, and
+// then a kit that the CSS parser cannot read, at its line.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { isAbsolute, normalize } from "node:path/posix";
 import { fileURLToPath } from "node:url";
@@ -16,7 +17,7 @@ import { format, resolveConfig } from "prettier";
 
 import { pairs } from "./contrast.ts";
 import { leaf, LEAF_FOLDERS, type Leaf, type Look } from "./leaves.ts";
-import { classesPage, rulesPage, tokensPage } from "./pages.ts";
+import { classesPage, kitHeadings, rulesPage, tokensPage } from "./pages.ts";
 import { kinegraphCss, licenceFile, tokensCss, tokensJson } from "./sheet.ts";
 import { read } from "./table.ts";
 
@@ -42,9 +43,11 @@ export interface Written {
   readonly text: string;
 }
 
-/** A reason why the generated files cannot be written, and the file that holds it. */
+/** A reason why the generated files cannot be written, the file that holds it, and its line. */
 export interface Fault {
   readonly path: string;
+  /** The line of the file, where the reason has one. */
+  readonly line?: number;
   readonly says: string;
 }
 
@@ -149,6 +152,10 @@ export async function generate(root: URL): Promise<Outcome> {
     };
   }
   const kit = readFileSync(new URL(KIT_FILE, root), "utf8");
+  const headed = kitHeadings(kit);
+  if (headed.kind === "refused") {
+    return { kind: "refused", faults: [{ path: KIT_FILE, line: headed.line, says: headed.says }] };
+  }
   const sheet = kinegraphCss({
     table,
     kit,
@@ -158,7 +165,7 @@ export async function generate(root: URL): Promise<Outcome> {
   });
   const pages = [
     [GENERATED.tokensPage, "`tokens.json` and `contrast.json`", tokensPage(table, listed.pairs)],
-    [GENERATED.classesPage, "`kit.css` and `tokens.json`", classesPage(table, kit)],
+    [GENERATED.classesPage, "`kit.css` and `tokens.json`", classesPage(table, headed.headings)],
     [GENERATED.rulesPage, "the leaves", rulesPage(leaves(root), DESIGN)],
   ] as const;
   return {

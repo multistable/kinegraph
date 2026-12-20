@@ -102,9 +102,9 @@ function says(line: string): string | undefined {
   return line.split("::")[2]?.split("%0A")[0];
 }
 
-/** Returns where a finding of the given title at the first line of a file is. */
-function at(path: string, title: string): string {
-  return `error file=${path},line=1,endLine=1,title=${title}`;
+/** Returns where a finding of the given title at a line of a file is: the first, unless one is given. */
+function at(path: string, title: string, line = 1): string {
+  return `error file=${path},line=${line},endLine=${line},title=${title}`;
 }
 
 /**
@@ -290,6 +290,29 @@ test("contrast pairs of no colour of the table are refused", async () => {
     [CONTRAST, "contrast.json: `text[0]` names `paper`, which is no colour of the table"],
   ]);
   expect([checked, found.map((line) => where(line))]).toEqual([1, [at(CONTRAST, "refused")]]);
+});
+
+/**
+ * A kit that the CSS parser cannot read is refused at its line of `kit.css`, and no file is
+ * written.
+ *
+ * Scenario: a small repository's kit, after a head of one line and an empty line, leaves the block
+ * of its second rule open; the files are written from it, then the check runs.
+ *
+ * Expected behavior:
+ * - the generated files are refused, with one reason, the CSS parser's, at `kit.css`;
+ * - the check exits 1, with one finding `refused` at the line of `kit.css` where the block opens.
+ */
+test("a kit that the CSS parser cannot read is refused at its line", async () => {
+  const root = repository(table(), {
+    [KIT]: "/* The head. */\n\n.k-a { gap: 0; }\n.k-b { gap: 0;\n",
+  });
+
+  const outcome = await generate(pathToFileURL(`${root}/`));
+  const [checked, found] = run(root, "--check");
+
+  expect(faultsOf(outcome)).toEqual([[KIT, "kit.css cannot be read at line 4: Unclosed block"]]);
+  expect([checked, found.map((line) => where(line))]).toEqual([1, [at(KIT, "refused", 4)]]);
 });
 
 /**

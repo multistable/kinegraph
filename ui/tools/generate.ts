@@ -15,11 +15,12 @@
 // said so. A table that is refused is said, reason by reason: each field that its schema refuses;
 // once the schema takes the table, each disagreement between its fields; and once none remains,
 // each font or licence file that it names and that is missing, then each contrast pair that is
-// refused. Nothing is written, and it exits 1. With `--check`, a stale file and a reason are each a
-// line in the form that GitHub reads, `::error file=<path>,line=1,…,title=<what>::<what is wrong>`,
-// at the file that holds it: a missing source at its own path, the table's reasons and its missing
-// files at the table, and the pairs' reasons at `contrast.json`. `cargo xtask verify` reads them as
-// findings.
+// refused, then a kit that the CSS parser cannot read. Nothing is written, and it exits 1. With
+// `--check`, a stale file and a reason are each a line in the form that GitHub reads,
+// `::error file=<path>,line=<n>,…,title=<what>::<what is wrong>`, at the file that holds it: a
+// missing source at its own path, the table's reasons and its missing files at the table, the
+// pairs' reasons at `contrast.json`, each at its first line, and the kit's at its line of
+// `kit.css`. `cargo xtask verify` reads them as findings.
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 
@@ -28,9 +29,9 @@ import { COMMAND, generate } from "./src/files.ts";
 /** The repository's root, from which every path here is named. */
 const ROOT = new URL("../../", import.meta.url);
 
-/** Returns a finding in the form that GitHub reads, at the first line of a file. */
-function finding(path: string, title: string, says: string, help: string): string {
-  return `::error file=${path},line=1,endLine=1,title=${title}::${says}%0A  help: ${help}`;
+/** Returns a finding in the form that GitHub reads, at a line of a file, the first by default. */
+function finding(path: string, title: string, says: string, help: string, line = 1): string {
+  return `::error file=${path},line=${line},endLine=${line},title=${title}::${says}%0A  help: ${help}`;
 }
 
 /** Writes a file where it is stale, or with `check` only finds that it is. Returns what it says. */
@@ -58,9 +59,15 @@ if (!check && words.length > 0) {
 const outcome = await generate(ROOT);
 const said =
   outcome.kind === "refused"
-    ? outcome.faults.map(({ path, says }) =>
+    ? outcome.faults.map(({ path, line, says }) =>
         check
-          ? finding(path, "refused", says, "change the sources as the design system's README says")
+          ? finding(
+              path,
+              "refused",
+              says,
+              "change the sources as the design system's README says",
+              line,
+            )
           : `refused: ${says}`,
       )
     : (await Promise.all(outcome.files.map(({ path, text }) => renew(check, path, text)))).flat();
