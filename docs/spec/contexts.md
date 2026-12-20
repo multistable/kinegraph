@@ -152,7 +152,7 @@ Temporal's own words are listed in §12 of the [Temporal runner](temporal.md) pa
 
 Each context keeps its own sense of a word it shares. That one concept has one word is held by a reader, and by perch once a context has its language rule.
 
-"Law" is the specification's own word, and no context's: each context page lists the laws that it keeps.
+"Law" is the specification's own word, and no context's: each context page lists the laws that it keeps. The program's own words, which no context owns, are stated in the Words sections of its pages: the [API](api.md), [command line](cli.md), [settings](settings.md), [versions](versions.md), [bounds](bounds.md), [security](security.md) and [pack](pack.md) pages.
 
 ## 4. What is no context
 

@@ -13,6 +13,9 @@ Owns, each word with the page that defines it:
 | Word | Defined on |
 |---|---|
 | **rehearsal** | [foundations](foundations.md) |
+| **arrival**, of a scenario | [scenario](scenario.md) |
+| **due** | [scenario](scenario.md) |
+| **pass**, of a scenario | [scenario](scenario.md) |
 
 Owns, defined here:
 
@@ -25,6 +28,8 @@ Owns, defined here:
 | **difference** | a way in which what happened is not what was expected |
 
 **Reads from below:** runs' machine and its words, and the calls by which a run is steered; graphs' checked graphs, with the manifests that they name; and releases' revision, which a rehearsed run names by its digest.
+
+Never says what the [scenario](scenario.md) page lists as never said, and says what it says instead.
 
 **Translates at:** **run**: a run is real; a rehearsal pretends, on the same machine. **failure**: a rehearsal reports a difference, never a failed run. **arrival**: in the foundations, whatever reaches a run with an id of its sender's making, a message or an emission; here, what a scenario has reach the run at a stated time, a person's answer and a request to stop among them.
 

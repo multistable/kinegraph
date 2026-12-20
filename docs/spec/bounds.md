@@ -84,6 +84,8 @@ Each law names what holds it.
 
 ## 7. Words
 
+These are the bounds page's own words, and no context's. Every other word of this page is the one that its context's page defines.
+
 | Word | Meaning |
 |---|---|
 | **bound** | the most, or the least, that something may be |

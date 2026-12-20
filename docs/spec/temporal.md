@@ -186,7 +186,6 @@ These add to the words of the pages that this one builds on. Temporal's own word
 | **the server's queue** | the queue on which the server's own workers of Temporal's take a run's program, what the program asks of the store, which is the record's writes, a call's starts and the writes and readings of a snapshot's pieces, and the work of kinegraph's own kinds |
 | **continue as new** | to end one execution and start the next from a snapshot |
 | **piece**, of a snapshot | at most 1,048,576 bytes of what is written of a snapshot, in their order |
-| **build** | one building of the server's code, and the text that names it (versions §4) |
 | **worker deployment** | Temporal's name for the builds of one server's workers of Temporal's, taken together. It is always said whole: a *deployment* is what puts a space's revisions live |
 | **current**, of a build | the one build of a worker deployment on which Temporal begins executions |
 | **drained**, of an execution | with nothing that it asked of Temporal left unanswered: no activity open, which is no job, no write of the record and no `start_run`, and no program of a mounted process whose start Temporal has not answered |
