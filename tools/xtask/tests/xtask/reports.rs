@@ -36,12 +36,13 @@ const REPORTS: [(&str, &str, u8); 19] = [
 
 /// What each tool prints of a fault becomes one finding, and nothing else that it prints does.
 ///
-/// Scenario: each report is printed by a check that ends badly. Among the faults are a test that fails in a helper, in a fixture, by an error that it returns, and for want of a panic; an example in the documentation; a file of tests that does not load, and one that fails as a whole; a test whose name ends as a sheet's does; faults that a program of the repository titles by a rule's word alone; rules' faults on indented lines, whose help is indented as deep; files whose names hold spaces, commas, colons and brackets; and a message that holds a percent sign, the text of an escape and a carriage return before its line break, each escaped as GitHub's form asks. Beside them stand warnings, sums, and lines that look like a fault's.
+/// Scenario: each report is printed by a check that ends badly. Among the faults are a test that fails in a helper, in a fixture, by an error that it returns, and for want of a panic; an example in the documentation; a file of tests that does not load, and one that fails as a whole; a test whose name ends as a sheet's does; faults that a program of the repository titles by a rule's word alone; rules' faults on indented lines, whose help is indented as deep; a board whose own text holds a line that opens with `help: `; files whose names hold spaces, commas, colons and brackets; and a message that holds a percent sign, the text of an escape and a carriage return before its line break, each escaped as GitHub's form asks. Beside them stand warnings, sums, and lines that look like a fault's.
 ///
 /// Expected behavior:
 /// - the run exits 1, with the findings that are written beside the report: each at the file and the line that the tool names, or at the member where it names none, and with the tool's own help as its fix where it gives any;
 /// - a fault titled by a rule's word alone is said under that word, and a test whose title ends as a sheet's name does, or that is a file's name, is said as a test;
-/// - what the form escapes is said as it was written, each escape read once.
+/// - what the form escapes is said as it was written, each escape read once;
+/// - the fix is the help on the last line alone, and a line before it that opens with `help: ` stays in the message.
 #[test]
 fn what_a_tool_prints_of_a_fault_becomes_a_finding() {
     for (name, form, stream) in REPORTS {

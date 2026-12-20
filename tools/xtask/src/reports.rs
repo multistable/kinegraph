@@ -208,11 +208,10 @@ fn command(line: &str) -> Option<Told> {
         _ => return Some(Told::test(&title, at, text.lines().take(1))),
     };
     let (_, said) = text.split_once(before)?;
-    // The help is a line of its own, which ast-grep indents as deep as the line that it matched.
-    let help = said.match_indices('\n').find_map(|(at, _)| {
-        let (message, rest) = said.split_at_checked(at)?;
-        Some((message, rest.trim_start().strip_prefix("help: ")?))
-    });
+    // The help is the last line, where it opens with `help: ` after its indent, which ast-grep deepens by the indent of the line that it matched. Every line before it is the message, even one that opens with `help: `, as a message that quotes a file's text may hold.
+    let help = said
+        .rsplit_once('\n')
+        .and_then(|(message, last)| Some((message, last.trim_start().strip_prefix("help: ")?)));
     let (message, help) = help.unzip();
     let message = message.unwrap_or(said).trim_start_matches([':', ' ']);
     let own = "correct the line, or take out the suppression that it is";
