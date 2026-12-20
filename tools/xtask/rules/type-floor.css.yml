@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-# Type under 11 px, the floor of the design rule DS-TYPE-001, in any sheet. A board is held by the
-# check `boards`, which reads its sizes against the whole type scale.
+# Type under 11 px, the floor of the design rule DS-TYPE-001, in any sheet, read from the tree of
+# each `font` or `font-size`. The size is a length of its own, or the left of `/` where spaces stand
+# round it, which the tree reads as a division. Written as `9px/1.3`, with no spaces, the tree reads
+# the number `9`, then `px/1.3`: the size is that number. A length after `/` is a line's height. A
+# board is held by the check `boards`, which reads its sizes against the whole type scale.
 id: type-floor.css
 language: css
 severity: error
@@ -9,5 +12,18 @@ message: |-
     help: take a size of the type scale, in `ui/design-system/foundations/tokens.json`
 rule:
   kind: declaration
-  has: { kind: property_name, regex: '^font(-size)?$' }
-  regex: '[\s:](?:[0-9]|10)(?:\.[0-9]+)?px'
+  all:
+    - has: { kind: property_name, regex: '^font(-size)?$' }
+    - has:
+        any:
+          - kind: integer_value
+            regex: '^(?:[0-9]|10)px$'
+            not: { follows: { regex: '^/$' } }
+          - kind: float_value
+            regex: '^(?:[0-9]|10)\.[0-9]+px$'
+            not: { follows: { regex: '^/$' } }
+          # A division's left, its first named child.
+          - kind: binary_expression
+            has: { nthChild: 1, regex: '^(?:[0-9]|10)(?:\.[0-9]+)?px$' }
+          - regex: '^(?:[0-9]|10)(?:\.[0-9]+)?$'
+            precedes: { kind: plain_value, regex: '^px(?:/|$)' }
