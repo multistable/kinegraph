@@ -13,24 +13,30 @@ pub struct Description {
     pub name: &'static str,
     /// The program's version.
     pub version: &'static str,
+    /// The program's licence, as an SPDX licence expression.
+    pub licence: &'static str,
     /// The contexts that the program is designed in, from the top down. One is listed before it has code.
     pub contexts: &'static [Context],
 }
 
 impl Description {
-    /// Returns the description of the program at `version`.
+    /// Returns the description of the program at `version`, under the SPDX licence expression `licence`.
     ///
     /// # Examples
     ///
     /// ```
-    /// let described = kinegraph_output::Description::of("1.2.3");
-    /// assert_eq!((described.name, described.version), ("kinegraph", "1.2.3"));
+    /// let described = kinegraph_output::Description::of("1.2.3", "Apache-2.0");
+    /// assert_eq!(
+    ///     (described.name, described.version, described.licence),
+    ///     ("kinegraph", "1.2.3", "Apache-2.0")
+    /// );
     /// ```
     #[must_use]
-    pub const fn of(version: &'static str) -> Self {
+    pub const fn of(version: &'static str, licence: &'static str) -> Self {
         Self {
             name: "kinegraph",
             version,
+            licence,
             contexts: &Context::ALL,
         }
     }

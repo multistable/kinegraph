@@ -1,6 +1,7 @@
 ---
 covers:
   - ui/design-system/components/kit.css
+  - ui/packages/kit/src/state
 ---
 
 # Run states

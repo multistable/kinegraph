@@ -55,6 +55,7 @@ A run's output is a value too. One that passes the bound cannot be worked out, a
 - **The jobs and the approvals that one process asks for**, in all and at one time (machine §5.11).
 - **What an agent uses of its model in all** (agent §6).
 - **Requests in a span of time.** The engine counts none, and refuses none for their number.
+- **The time for which a stream is open.** A stream closes with its run or with its credential, and a credential that has no time closes none (API §6).
 - **The work of one expression.** The length of its text bounds what it says and not what it builds: a few characters write a long list. An expression that builds more than a value may hold fails where its result enters (§1), and nothing stops it sooner.
 
 Whoever runs a server bounds its requests in front of it, where they need to. Whoever deploys a workflow answers for what its expressions, its maps and what its processes ask for cost the server.

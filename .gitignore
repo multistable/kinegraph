@@ -8,5 +8,6 @@
 /ui/node_modules/
 /ui/app/node_modules/
 /ui/tools/node_modules/
+/ui/packages/kit/node_modules/
 /.perch/node_modules/
 __pycache__/

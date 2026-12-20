@@ -58,7 +58,7 @@ function shown(page: Page, term: string, within = ""): Promise<string[]> {
  * Scenario: Chrome opens the address of the running server; the command `describe` of the program is run beside it.
  *
  * Expected behavior:
- * - the page names three things: the name, the version and the contexts;
+ * - the page names four things: the name, the version, the licence and the contexts;
  * - what it shows of them, put together again as one line of JSON, equals what the command prints, byte for byte.
  */
 test("the page shows what the program's command prints", async () => {
@@ -70,9 +70,15 @@ test("the page shows what the program's command prints", async () => {
 
   const [name] = await shown(page, "Name");
   const [version] = await shown(page, "Version");
+  const [licence] = await shown(page, "Licence");
   const contexts = await shown(page, "Contexts", "li");
-  expect(await page.locator("dt").allInnerTexts()).toEqual(["Name", "Version", "Contexts"]);
-  expect(`${JSON.stringify({ name, version, contexts })}\n`).toBe(described);
+  expect(await page.locator("dt").allInnerTexts()).toEqual([
+    "Name",
+    "Version",
+    "Licence",
+    "Contexts",
+  ]);
+  expect(`${JSON.stringify({ name, version, licence, contexts })}\n`).toBe(described);
 });
 
 /**

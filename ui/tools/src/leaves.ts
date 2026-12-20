@@ -40,8 +40,11 @@ export interface Leaf {
   readonly strays: readonly string[];
 }
 
-/** What the checks look at: whether a path exists, a file's text, and the names in a folder. */
-export interface Look {
+/**
+ * The repository as the checks read it: whether a path exists, a file's text, and the names in a
+ * folder.
+ */
+export interface Repository {
   readonly exists: (path: string) => boolean;
   readonly read: (path: string) => string | undefined;
   readonly names: (folder: string) => readonly string[];
@@ -130,7 +133,7 @@ function isRuleOf(name: string, word: string): boolean {
 }
 
 /** Returns a line for each fault of what holds a design rule. */
-function heldByFaults(where: string, rule: Rule, look: Look): string[] {
+function heldByFaults(where: string, rule: Rule, repository: Repository): string[] {
   if (rule.why === undefined || rule.heldBy === undefined) {
     return [`${where}: ${rule.id} lacks its **Why:** or its **Held by:** line`];
   }
@@ -146,16 +149,16 @@ function heldByFaults(where: string, rule: Rule, look: Look): string[] {
   }
   return [
     ...tests
-      .filter(({ title, file }) => !holdsTest(look.read(file), title))
+      .filter(({ title, file }) => !holdsTest(repository.read(file), title))
       .map(({ title, file }) => `${where}: ${rule.id} names "${title}", no test of ${file}`),
     ...lints
-      .filter((word) => !look.names(RULES).some((name) => isRuleOf(name, word)))
+      .filter((word) => !repository.names(RULES).some((name) => isRuleOf(name, word)))
       .map((word) => `${where}: ${rule.id} names the lint \`${word}\`, which no rule is`),
   ];
 }
 
 /** Returns a line for each fault of the leaves: their size, covers, headings, IDs, holders and `](`. */
-export function leafFaults(leaves: readonly Leaf[], look: Look): string[] {
+export function leafFaults(leaves: readonly Leaf[], repository: Repository): string[] {
   const faults: string[] = [];
   const seen = new Set<string>();
   for (const { path, covers: paths, lines, rules, strays } of leaves) {
@@ -168,7 +171,7 @@ export function leafFaults(leaves: readonly Leaf[], look: Look): string[] {
       );
     }
     for (const covered of paths ?? []) {
-      if (!look.exists(covered)) {
+      if (!repository.exists(covered)) {
         faults.push(`${path}: covers ${covered}, which does not exist`);
       }
     }
@@ -183,7 +186,7 @@ export function leafFaults(leaves: readonly Leaf[], look: Look): string[] {
         faults.push(`${path}: ${rule.id} is another design rule's ID`);
       }
       seen.add(rule.id);
-      faults.push(...heldByFaults(path, rule, look));
+      faults.push(...heldByFaults(path, rule, repository));
       if (rule.title.includes("](") || rule.heldBy?.includes("](") === true) {
         faults.push(
           `${path}: ${rule.id} writes \`](\` in its heading or its **Held by:** line, which the index copies as written`,

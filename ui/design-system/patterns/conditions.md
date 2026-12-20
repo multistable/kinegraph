@@ -28,5 +28,5 @@ While a place is read it shows its frame and the word Reading, without shimmer; 
 ### DS-COND-004 Lists are read on request; a run keeps up
 
 A list of runs says when it was read and offers Read again. Only a run's page keeps up with its record.
-**Why:** only a run's read waits for change (API §6); the screen makes no second way.
+**Why:** a stream and a held read are of one run (API §6). No call waits for a list to change, and the screen makes no way of its own.
 **Held by:** a reader, until the unit test `lists-read-on-request`.
