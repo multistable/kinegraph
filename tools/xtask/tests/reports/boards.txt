@@ -1,3 +1,3 @@
+::error file=ui/design-system/canvases/a%2C b%3A c/100%25.dc.html,line=7,endLine=7,title=board-face::`font-family` names a face of the board's own, "%250A", "%2525", "100%25",%0A  serif%0A  help: take the face from a design token, as `var(--font-…)`
 ::error file=ui/design-system/canvases/small/a.dc.html,line=7,endLine=7,title=board-colour::`color` is a colour of the board's own, red%0A  help: take the colour from a design token, as `var(--…)`
-::error file=ui/design-system/canvases/small/a.dc.html,line=12,endLine=12,title=DS-BOARD-002::the class `k-wide` is no part of the kit%0A  help: name a part that `kinegraph.css` defines, or draw it as an addition
-::error file=ui/design-system/canvases/a%2C b%3A c.dc.html,line=4,endLine=4,title=board-face::`content` holds `%250A` and `%2525`, 100%25 as written%0D%0Aon its second line%0D%0A  help: take the face from a design token, as `var(--font-…)`
+::error file=ui/design-system/canvases/small/a.dc.html,line=12,endLine=12,title=board-part::the class `k-wide` is no part of the kit%0A  help: name a part that `kinegraph.css` defines, or draw it as an addition
