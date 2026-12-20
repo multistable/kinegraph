@@ -6,7 +6,10 @@ use serde_json::{Value, json};
 
 /// Returns what the path `text` reads from `data`.
 fn read(text: &str, data: &Value) -> Option<Value> {
-    Path::parse(text).unwrap().evaluate(data).unwrap()
+    Path::parse(text)
+        .unwrap()
+        .evaluate(data.as_object().unwrap())
+        .unwrap()
 }
 
 /// A value that is missing is `None`, and a null that is there is null.

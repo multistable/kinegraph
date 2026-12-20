@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Which texts are paths, and the steps that each reads; which are refused as no path; and what is said of a text that is no expression.
 
+use std::hash::{BuildHasher, RandomState};
+
 use kinegraph_jsonata::{Path, Refusal, Step, Unread};
 
 /// Returns a key step.
@@ -49,6 +51,26 @@ fn a_path_from_the_whole_is_the_path_without_it() {
 
     assert_eq!(with, without);
     assert_eq!(with.steps(), [key("order"), key("total")]);
+}
+
+/// Two paths are equal where they read the same keys and indexes, and equal paths hash alike; paths that read others are unequal.
+///
+/// Scenario: `$.order.lines[0]` and `order.lines[0]`; then `order.lines[0]` beside `order.lines[1]`, `order.line[0]`, `order.lines` and `lines[0]`.
+///
+/// Expected behavior:
+/// - the first two are equal, and hash alike;
+/// - `order.lines[0]` is equal to none of the others.
+#[test]
+fn equal_paths_hash_alike_and_other_paths_are_unequal() {
+    let state = RandomState::new();
+    let with = Path::parse("$.order.lines[0]").unwrap();
+    let without = Path::parse("order.lines[0]").unwrap();
+
+    assert_eq!(with, without);
+    assert_eq!(state.hash_one(&with), state.hash_one(&without));
+    for other in ["order.lines[1]", "order.line[0]", "order.lines", "lines[0]"] {
+        assert_ne!(without, Path::parse(other).unwrap(), "{other}");
+    }
 }
 
 /// An expression that is more than keys and indexes is no path.

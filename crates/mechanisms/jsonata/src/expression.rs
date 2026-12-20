@@ -8,10 +8,6 @@ use jsonata_core::parser::{self, ParserError};
 use crate::bounds::{MOST_CHARACTERS, MOST_DEPTH, depth};
 use crate::failure::{Refusal, Unread};
 
-/// `JSONata`'s code for a tree nested deeper than its parser follows, which is far deeper
-/// than [`MOST_DEPTH`].
-const NESTED_PAST_THE_PARSER: &str = "U1002";
-
 /// An expression in `JSONata`, within its bounds.
 #[derive(Debug, Clone)]
 pub struct Expression {
@@ -47,7 +43,9 @@ impl Expression {
 
 /// Returns the refusal of `text`, in which the parser found `error`. What `JSONata` says
 /// opens with its code where it gives one, and the parser puts words of its own in front
-/// of what it says of a syntax, which are left out.
+/// of what it says of a syntax, which are left out. The parser reads no text nested more
+/// than 1,000 levels, as it counts them, and says so with the code `U1002`: such a text is
+/// unread, whatever its depth by [`MOST_DEPTH`]'s count.
 fn unread(text: &str, error: &ParserError) -> Refusal {
     let message = match error {
         ParserError::InvalidSyntax(said) => said.clone(),
@@ -68,9 +66,6 @@ fn unread(text: &str, error: &ParserError) -> Refusal {
         } => error.to_string(),
     };
     let code = error_code_prefix(&message).map(str::to_owned);
-    if code.as_deref() == Some(NESTED_PAST_THE_PARSER) {
-        return Refusal::Deep;
-    }
     let at = parser::trace(text).error_span.map(|(from, to)| from..to);
     Refusal::Unread(Unread { code, message, at })
 }
