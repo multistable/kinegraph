@@ -139,7 +139,7 @@ function classesOf(rule: Rule): string[] {
     selectors.walkClasses((node) => {
       names.push(node.value);
     });
-  }).processSync(rule, { updateSelector: false });
+  }).processSync(rule);
   return names;
 }
 
