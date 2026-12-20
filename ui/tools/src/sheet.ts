@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Writes the canvas's design tokens and stylesheet from the table of design tokens:
-// `kinegraph.css`, `tokens.css` and `tokens.json`.
+// `kinegraph.css`, `tokens.css` and `tokens.json`; and the page's stylesheet, the same sheet with
+// the faces by their files.
 //
 // A board on a Design canvas links `kinegraph.css` and nothing else. A canvas pastes a linked
 // sheet's text into the board, so the sheet stands alone: the design tokens as custom properties
@@ -146,6 +147,28 @@ export function kinegraphCss(sources: Sources): string {
   };
   const sheet = [...designTokenLines(sources.table, inline), "", ...typeLines(sources.table)];
   return `${head.join("\n")}${sheet.join("\n")}\n\n${parts(sources.kit)}`;
+}
+
+/** Returns a font face's `src`, by the font's file, which stands in `fonts/` beside `page/`. */
+function besidePage(font: Font): string {
+  return `url('../${font.file}') format('truetype')`;
+}
+
+/**
+ * Returns the page's stylesheet, which `ui/design-system/page/` holds: the canvas's sheet but for
+ * its head and the faces' sources, which are the font files of `ui/design-system/fonts/`, beside
+ * their licences, so that a build serves each face as a file of its own.
+ */
+export function pageCss(table: Table, kit: string): string {
+  const head = [
+    "/* SPDX-License-Identifier: Apache-2.0 */",
+    "/* kinegraph: the page's stylesheet, which the kit's parts are drawn with. It is the canvas's",
+    "   stylesheet but for this head and the faces' sources, the files of `../fonts/`, each beside",
+    "   its licence. Written from foundations/tokens.json and components/kit.css: do not edit. */",
+    "",
+  ];
+  const sheet = [...designTokenLines(table, besidePage), "", ...typeLines(table)];
+  return `${head.join("\n")}${sheet.join("\n")}\n\n${parts(kit)}`;
 }
 
 /** Returns the design tokens and type styles alone, with the fonts by their files. */

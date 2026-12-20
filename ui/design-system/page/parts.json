@@ -1,0 +1,184 @@
+{
+  "$comment": "Written from `kit.css` and `tokens.json` by `pnpm --dir ui run gen`, never by hand.",
+  "headings": [
+    {
+      "heading": "type styles",
+      "classes": [
+        "k-display-xl",
+        "k-display-l",
+        "k-display-m",
+        "k-text-l",
+        "k-text-m",
+        "k-text-s",
+        "k-button-text",
+        "k-caption",
+        "k-mono-readout",
+        "k-mono-title",
+        "k-mono-m",
+        "k-mono-node",
+        "k-mono-s",
+        "k-kind-line"
+      ]
+    },
+    { "heading": "base", "classes": ["k-board", "k-mono", "is-focus"] },
+    {
+      "heading": "tones: what a state is drawn in",
+      "classes": [
+        "k-tone-settled",
+        "k-tone-running",
+        "k-tone-failed",
+        "k-tone-quiet",
+        "k-tone-person"
+      ]
+    },
+    { "heading": "mark: a state's shape", "classes": ["k-mark", "k-mark--small", "k-mark--tiny"] },
+    {
+      "heading": "chip: a state, with its open kind",
+      "classes": ["k-chip", "k-chip-sep", "k-inline"]
+    },
+    {
+      "heading": "label: a run's label, name and text",
+      "classes": ["k-label", "k-label-name", "k-label-text"]
+    },
+    {
+      "heading": "button: raised; primary is ink, person is amber, quiet, stop",
+      "classes": [
+        "k-button",
+        "k-button--person",
+        "k-button--quiet",
+        "k-button--stop",
+        "k-button--small",
+        "is-pressed",
+        "k-off",
+        "k-off-why"
+      ]
+    },
+    {
+      "heading": "stop: under a hinged guard",
+      "classes": [
+        "k-stop",
+        "k-stop-well",
+        "k-stop-button",
+        "k-stop-guard",
+        "k-stop--up",
+        "k-stop-hint"
+      ]
+    },
+    {
+      "heading": "field",
+      "classes": [
+        "k-field",
+        "k-field-label",
+        "k-input",
+        "k-input--multi",
+        "k-field-help",
+        "k-field-error"
+      ]
+    },
+    { "heading": "panel", "classes": ["k-panel", "k-panel-head"] },
+    {
+      "heading": "readout: figures on a dark plate",
+      "classes": [
+        "k-readout",
+        "k-readout-plate",
+        "k-readout--small",
+        "k-readout--lit",
+        "k-readout--behind"
+      ]
+    },
+    {
+      "heading": "table: two densities",
+      "classes": ["k-table", "k-table--regular", "k-table--wrap", "k-num", "is-selected"]
+    },
+    { "heading": "tabs, and the dial that echoes them", "classes": ["k-tabs", "k-tab", "k-dial"] },
+    {
+      "heading": "keeping up with a run's record",
+      "classes": ["k-keep", "k-keep--paused", "k-keep--behind", "k-keep-pause"]
+    },
+    {
+      "heading": "a refusal, as the server wrote it",
+      "classes": [
+        "k-problem",
+        "k-problem--fault",
+        "k-problem-head",
+        "k-problem-title",
+        "k-problem-meta",
+        "k-problem-fix"
+      ]
+    },
+    {
+      "heading": "empty, reading, out of reach",
+      "classes": [
+        "k-empty",
+        "k-empty-body",
+        "k-reading",
+        "k-reading-row",
+        "k-reading-cell",
+        "k-banner"
+      ]
+    },
+    { "heading": "a payload", "classes": ["k-json", "k-json-key", "k-withheld"] },
+    { "heading": "a key", "classes": ["k-kbd"] },
+    {
+      "heading": "node: a module of the graph",
+      "classes": [
+        "k-node",
+        "k-node-face",
+        "k-node-row",
+        "k-node-kind",
+        "k-node-id",
+        "k-node-count",
+        "k-node-state",
+        "k-node-sub",
+        "k-node-items",
+        "k-node--succeeded",
+        "k-node--running",
+        "k-node--failed",
+        "k-node--upstream_failed",
+        "k-node--cancelled",
+        "k-node--skipped",
+        "k-node--person",
+        "k-node--placeholder",
+        "k-node--open",
+        "k-node--collect",
+        "k-node--trigger",
+        "k-node--receive",
+        "k-node--emit",
+        "k-node--map",
+        "k-node-ports",
+        "k-node-join",
+        "k-node-guard",
+        "k-node-error",
+        "k-port",
+        "k-port--active",
+        "k-port--closes",
+        "k-node-error--active"
+      ]
+    },
+    {
+      "heading": "the graph's lines, drawn in SVG",
+      "classes": [
+        "k-graph",
+        "k-edge",
+        "k-edge--taken",
+        "k-edge--not-taken",
+        "k-edge--failed",
+        "k-edge--unsettled",
+        "k-head--taken",
+        "k-head--not-taken",
+        "k-head--failed",
+        "k-head--unsettled",
+        "k-cross-ground",
+        "k-cross",
+        "k-msg",
+        "k-msg-end",
+        "k-region",
+        "k-region--beyond",
+        "k-region-ground",
+        "k-region-cap",
+        "k-guard-tab",
+        "k-guard-word"
+      ]
+    }
+  ]
+}

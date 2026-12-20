@@ -3,8 +3,9 @@
 //
 // Every path here is named from the repository's root. The sources are `foundations/tokens.json`,
 // `foundations/contrast.json`, `components/kit.css`, the fonts with their licences, and the leaves;
-// the generated files are the canvas's design tokens and stylesheet, and three pages. A page is
-// laid out by Prettier, as the check `layout` lays out every other. A source that does not exist
+// the generated files are the canvas's design tokens and stylesheet, three pages, and the page's
+// stylesheet and list of the kit's parts. A page, the page's stylesheet and the list are laid out
+// by Prettier, as the check `layout` lays out every other file. A source that does not exist
 // is a reason that nothing is written: the table, the contrast pairs, the kit and the folders of the
 // leaves are looked for before the table is read, and the fonts and their licences once it is
 // taken; so is each reason that the contrast pairs are refused, read once the fonts are there, and
@@ -18,8 +19,8 @@ import type { ArtifactSources } from "./artifact.ts";
 import { system, type System } from "./boards.ts";
 import { pairs } from "./contrast.ts";
 import { leaf, LEAF_FOLDERS, type Leaf, type Look } from "./leaves.ts";
-import { classesPage, kitHeadings, rulesPage, tokensPage } from "./pages.ts";
-import { kinegraphCss, licenceFile, tokensCss, tokensJson } from "./sheet.ts";
+import { classesPage, kitHeadings, partsList, rulesPage, tokensPage } from "./pages.ts";
+import { kinegraphCss, licenceFile, pageCss, tokensCss, tokensJson } from "./sheet.ts";
 import { read } from "./table.ts";
 
 /** The design system's folder. */
@@ -36,6 +37,8 @@ export const GENERATED = {
   tokensPage: `${DESIGN}/foundations/tokens.md`,
   classesPage: `${DESIGN}/components/parts.md`,
   rulesPage: `${DESIGN}/design-rules.md`,
+  pageSheet: `${DESIGN}/page/kinegraph.css`,
+  partsList: `${DESIGN}/page/parts.json`,
 } as const;
 
 /** A generated file: where it is, and what it holds. */
@@ -186,13 +189,17 @@ export function artifactSources(root: URL): ArtifactSources {
 }
 
 /**
- * Returns a page under the comment that names its sources, as Prettier lays it out: with the options
- * that its configuration gives the page's file, and the parser that the page's path names.
+ * Returns a file's text as Prettier lays it out: with the options that its configuration gives the
+ * file, and the parser that the file's path names.
  */
-async function laidOut(root: URL, path: string, sources: string, page: string): Promise<string> {
-  const head = `<!-- Written from ${sources} by \`${COMMAND}\`, never by hand. -->`;
+async function laidOut(root: URL, path: string, text: string): Promise<string> {
   const options = await resolveConfig(new URL(path, root));
-  return format(`${head}\n\n${page}`, { ...options, filepath: path });
+  return format(text, { ...options, filepath: path });
+}
+
+/** Returns the words that head a generated file: its sources, and the command that writes it. */
+function writtenFrom(sources: string): string {
+  return `Written from ${sources} by \`${COMMAND}\`, never by hand.`;
 }
 
 /** The table of design tokens, the pairs whose contrast is held, and the kit's parts. */
@@ -253,6 +260,12 @@ export async function generate(root: URL): Promise<Outcome> {
     [GENERATED.classesPage, "`kit.css` and `tokens.json`", classesPage(table, headed.headings)],
     [GENERATED.rulesPage, "the leaves", rulesPage(leaves(root), DESIGN)],
   ] as const;
+  const list = partsList(table, headed.headings, writtenFrom("`kit.css` and `tokens.json`"));
+  const laid = [
+    ...pages.map(([path, sources, page]) => [path, `<!-- ${writtenFrom(sources)} -->\n\n${page}`]),
+    [GENERATED.pageSheet, pageCss(table, kit)],
+    [GENERATED.partsList, list],
+  ] as const;
   return {
     kind: "written",
     files: [
@@ -260,10 +273,7 @@ export async function generate(root: URL): Promise<Outcome> {
       { path: GENERATED.tokensCss, text: tokensCss(table) },
       { path: GENERATED.sheet, text: sheet },
       ...(await Promise.all(
-        pages.map(async ([path, sources, page]) => ({
-          path,
-          text: await laidOut(root, path, sources, page),
-        })),
+        laid.map(async ([path, text]) => ({ path, text: await laidOut(root, path, text) })),
       )),
     ],
   };

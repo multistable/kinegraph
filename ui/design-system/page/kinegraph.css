@@ -1,0 +1,1271 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* kinegraph: the page's stylesheet, which the kit's parts are drawn with. It is the canvas's
+   stylesheet but for this head and the faces' sources, the files of `../fonts/`, each beside
+   its licence. Written from foundations/tokens.json and components/kit.css: do not edit. */
+@font-face {
+  font-family: "Saira Condensed";
+  src: url("../fonts/SairaCondensed-ExtraBold.ttf") format("truetype");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "B612";
+  src: url("../fonts/B612-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "B612";
+  src: url("../fonts/B612-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Azeret Mono";
+  src: url("../fonts/AzeretMono-Variable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --paper-50: #f1efe9;
+  --paper-100: #f6f5f1;
+  --paper-200: #e6e4dd;
+  --stone-400: #a9a69d;
+  --stone-500: #8e8b81;
+  --stone-600: #7d7a71;
+  --stone-700: #504e46;
+  --graphite-400: #72767d;
+  --graphite-600: #55585e;
+  --graphite-700: #34363a;
+  --graphite-800: #232528;
+  --graphite-900: #17181a;
+  --graphite-950: #0b0c0d;
+  --carbon-950: #111111;
+  --white: #ffffff;
+  --amber-300: #ffb23d;
+  --amber-500: #ff9a00;
+  --amber-800: #8a4f00;
+  --blue-300: #7cb4ff;
+  --blue-700: #0a52a0;
+  --red-300: #ff6f61;
+  --red-700: #bd150b;
+  --ground: var(--paper-200);
+  --surface: var(--paper-100);
+  --ink: var(--carbon-950);
+  --ink-muted: var(--stone-700);
+  --frame: var(--stone-600);
+  --rule: var(--stone-500);
+  --signal: var(--amber-500);
+  --on-signal: var(--carbon-950);
+  --signal-text: var(--amber-800);
+  --progress: var(--blue-700);
+  --failure: var(--red-700);
+  --on-failure: var(--white);
+  --plate: var(--carbon-950);
+  --on-plate: var(--paper-50);
+  --lamp-settled: var(--ink);
+  --lamp-running: var(--progress);
+  --lamp-failed: var(--failure);
+  --lamp-quiet: var(--ink-muted);
+  --lamp-person: var(--signal);
+  --lamp-person-edge: var(--on-signal);
+  --lamp-person-text: var(--signal-text);
+  --lamp-cut: var(--on-failure);
+  --node-fill: var(--surface);
+  --node-edge: var(--frame);
+  --node-edge-settled: var(--ink);
+  --node-person-fill: var(--signal);
+  --node-person-ink: var(--on-signal);
+  --edge-taken: var(--ink);
+  --edge-not-taken: var(--ink-muted);
+  --edge-failed: var(--failure);
+  --edge-unsettled: var(--frame);
+  --region-frame: var(--ink);
+  --ring: var(--ink);
+  --button-fill: var(--ink);
+  --button-ink: var(--ground);
+  --button-edge: var(--ink);
+  --button-primary-raise: var(--ink);
+  --button-person-fill: var(--signal);
+  --button-person-ink: var(--on-signal);
+  --button-quiet-fill: var(--surface);
+  --button-stop-fill: var(--failure);
+  --button-stop-ink: var(--on-failure);
+  --field-fill: var(--surface);
+  --field-edge: var(--frame);
+  --field-edge-invalid: var(--failure);
+  --panel-fill: var(--surface);
+  --panel-edge: var(--rule);
+  --hatch: var(--frame);
+  --readout-plate: var(--plate);
+  --readout-figure: var(--on-plate);
+  --readout-lit: var(--signal);
+  --readout-edge: var(--plate);
+  --readout-hatch: var(--graphite-700);
+  --tab-on-fill: var(--ink);
+  --tab-on-ink: var(--surface);
+  --raise: 0 3px 0 #111111;
+  --raise-primary: 0 3px 0 #111111;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: var(--graphite-900);
+  --surface: var(--graphite-800);
+  --ink: var(--paper-50);
+  --ink-muted: var(--stone-400);
+  --frame: var(--graphite-400);
+  --rule: var(--graphite-600);
+  --signal: var(--amber-500);
+  --on-signal: var(--carbon-950);
+  --signal-text: var(--amber-300);
+  --progress: var(--blue-300);
+  --failure: var(--red-300);
+  --on-failure: var(--carbon-950);
+  --plate: var(--graphite-950);
+  --on-plate: var(--paper-50);
+  --lamp-settled: var(--ink);
+  --lamp-running: var(--progress);
+  --lamp-failed: var(--failure);
+  --lamp-quiet: var(--ink-muted);
+  --lamp-person: var(--signal);
+  --lamp-person-edge: var(--on-signal);
+  --lamp-person-text: var(--signal-text);
+  --lamp-cut: var(--on-failure);
+  --node-fill: var(--surface);
+  --node-edge: var(--frame);
+  --node-edge-settled: var(--ink);
+  --node-person-fill: var(--signal);
+  --node-person-ink: var(--on-signal);
+  --edge-taken: var(--ink);
+  --edge-not-taken: var(--ink-muted);
+  --edge-failed: var(--failure);
+  --edge-unsettled: var(--frame);
+  --region-frame: var(--ink);
+  --ring: var(--ink);
+  --button-fill: var(--ink);
+  --button-ink: var(--ground);
+  --button-edge: var(--ink);
+  --button-primary-raise: var(--frame);
+  --button-person-fill: var(--signal);
+  --button-person-ink: var(--on-signal);
+  --button-quiet-fill: var(--surface);
+  --button-stop-fill: var(--failure);
+  --button-stop-ink: var(--on-failure);
+  --field-fill: var(--surface);
+  --field-edge: var(--frame);
+  --field-edge-invalid: var(--failure);
+  --panel-fill: var(--surface);
+  --panel-edge: var(--rule);
+  --hatch: var(--frame);
+  --readout-plate: var(--plate);
+  --readout-figure: var(--on-plate);
+  --readout-lit: var(--signal);
+  --readout-edge: var(--frame);
+  --readout-hatch: var(--graphite-700);
+  --tab-on-fill: var(--ink);
+  --tab-on-ink: var(--surface);
+  --raise: 0 3px 0 #f1efe9;
+  --raise-primary: 0 3px 0 #72767d;
+}
+
+:root {
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+  --space-64: 64px;
+  --radius-plate: 2px;
+  --radius-control: 3px;
+  --radius-panel: 6px;
+  --line-hair: 1px;
+  --line-quiet: 1.5px;
+  --line-regular: 2px;
+  --line-closing: 4px;
+  --ring-width: 3px;
+  --ring-offset: 2px;
+  --target-min: 24px;
+  --row-dense: 24px;
+  --row-regular: 36px;
+  --control-small: 32px;
+  --field-height: 40px;
+  --control: 44px;
+  --node-min-height: 62px;
+  --mark-tiny: 10px;
+  --mark-small: 12px;
+  --mark: 16px;
+  --raise-depth: 3px;
+  --motion-press: 60ms;
+  --motion-state: 80ms;
+  --motion-open: 120ms;
+  --motion-reduced: 0ms;
+  --ease-state: linear;
+  --ease-open: cubic-bezier(0, 0, 0.38, 1);
+  --font-display: "Saira Condensed", "Arial Narrow", sans-serif;
+  --font-text: B612, system-ui, sans-serif;
+  --font-mono: "Azeret Mono", ui-monospace, monospace;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-press: var(--motion-reduced);
+    --motion-state: var(--motion-reduced);
+    --motion-open: var(--motion-reduced);
+  }
+}
+
+.k-display-xl {
+  font-family: var(--font-display);
+  font-size: 72px;
+  line-height: 1;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  margin: 0;
+}
+.k-display-l {
+  font-family: var(--font-display);
+  font-size: 40px;
+  line-height: 1;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  margin: 0;
+}
+.k-display-m {
+  font-family: var(--font-display);
+  font-size: 26px;
+  line-height: 1;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  margin: 0;
+}
+.k-text-l {
+  font-family: var(--font-text);
+  font-size: 16px;
+  line-height: 1.45;
+  font-weight: 400;
+  margin: 0;
+}
+.k-text-m {
+  font-family: var(--font-text);
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 400;
+  margin: 0;
+}
+.k-text-s {
+  font-family: var(--font-text);
+  font-size: 12px;
+  line-height: 1.45;
+  font-weight: 400;
+  margin: 0;
+}
+.k-button-text {
+  font-family: var(--font-text);
+  font-size: 14px;
+  line-height: 1;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin: 0;
+}
+.k-caption {
+  font-family: var(--font-text);
+  font-size: 11px;
+  line-height: 1.3;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--ink-muted);
+  margin: 0;
+}
+.k-mono-readout {
+  font-family: var(--font-mono);
+  font-size: 34px;
+  line-height: 1.05;
+  font-weight: 700;
+  margin: 0;
+}
+.k-mono-title {
+  font-family: var(--font-mono);
+  font-size: 26px;
+  line-height: 1.1;
+  font-weight: 700;
+  margin: 0;
+}
+.k-mono-m {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 400;
+  margin: 0;
+}
+.k-mono-node {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.3;
+  font-weight: 700;
+  margin: 0;
+}
+.k-mono-s {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 400;
+  margin: 0;
+}
+.k-kind-line {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.3;
+  font-weight: 400;
+  margin: 0;
+}
+
+[data-theme] {
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-text);
+}
+.k-board,
+.k-board *,
+.k-board *::before,
+.k-board *::after {
+  box-sizing: border-box;
+}
+.k-mono {
+  font-family: var(--font-mono);
+}
+.is-focus,
+.k-board :focus-visible {
+  outline: var(--ring-width) solid var(--ring);
+  outline-offset: var(--ring-offset);
+}
+
+/* tones: what a state is drawn in */
+.k-tone-settled {
+  color: var(--lamp-settled);
+}
+.k-tone-running {
+  color: var(--lamp-running);
+}
+.k-tone-failed {
+  color: var(--lamp-failed);
+}
+.k-tone-quiet {
+  color: var(--lamp-quiet);
+}
+.k-tone-person {
+  color: var(--lamp-person-text);
+}
+
+/* mark: a state's shape */
+.k-mark {
+  flex: none;
+  display: block;
+  width: var(--mark);
+  height: var(--mark);
+  overflow: visible;
+}
+.k-mark--small {
+  width: var(--mark-small);
+  height: var(--mark-small);
+}
+.k-mark--tiny {
+  width: var(--mark-tiny);
+  height: var(--mark-tiny);
+}
+.k-mark .s {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.k-mark .t {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+.k-mark .f {
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.k-mark .n {
+  fill: currentColor;
+  stroke: none;
+}
+.k-mark .dash {
+  stroke-dasharray: 3 2;
+}
+.k-mark .c {
+  fill: none;
+  stroke: var(--lamp-cut);
+  stroke-width: 2;
+}
+.k-mark .d {
+  fill: var(--lamp-person);
+  stroke: var(--lamp-person-edge);
+  stroke-width: 1.8;
+}
+.k-mark .b {
+  fill: none;
+  stroke: var(--lamp-person-edge);
+  stroke-width: 2.4;
+}
+
+/* chip: a state, with its open kind */
+.k-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: var(--target-min);
+  padding: 0 var(--space-8);
+  border: var(--line-hair) solid var(--frame);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font: 400 12px/1 var(--font-mono);
+  white-space: nowrap;
+}
+.k-chip-sep {
+  color: var(--ink-muted);
+}
+.k-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* label: a run's label, name and text */
+.k-label {
+  display: inline-flex;
+  align-items: stretch;
+  height: var(--target-min);
+  border: var(--line-hair) solid var(--frame);
+  border-radius: var(--radius-control);
+  font: 400 12px/1 var(--font-mono);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.k-label > span {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-4);
+}
+.k-label-name {
+  color: var(--ink-muted);
+  background: var(--ground);
+}
+.k-label-text {
+  color: var(--ink);
+  background: var(--surface);
+}
+
+/* button: raised; primary is ink, person is amber, quiet, stop */
+.k-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--control);
+  padding: 0 18px;
+  font: 700 14px/1 var(--font-text);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border: var(--line-regular) solid var(--button-edge);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  background: var(--button-fill);
+  color: var(--button-ink);
+  box-shadow: var(--raise-primary);
+  transition:
+    transform var(--motion-press) linear,
+    box-shadow var(--motion-press) linear;
+}
+.k-button--person {
+  background: var(--button-person-fill);
+  color: var(--button-person-ink);
+  border-color: var(--button-person-ink);
+  box-shadow: var(--raise);
+}
+.k-button--quiet {
+  background: var(--button-quiet-fill);
+  color: var(--ink);
+  box-shadow: var(--raise);
+}
+.k-button--stop {
+  background: var(--button-stop-fill);
+  color: var(--button-stop-ink);
+  box-shadow: var(--raise);
+}
+.k-button--small {
+  height: var(--control-small);
+  padding: 0 var(--space-12);
+  font-size: 12px;
+}
+.k-button:active,
+.k-button.is-pressed {
+  transform: translateY(var(--raise-depth));
+  box-shadow: none;
+}
+.k-button:disabled {
+  background: transparent;
+  color: var(--ink-muted);
+  border: var(--line-regular) dashed var(--frame);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.k-off {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+.k-off-why {
+  font: 400 12px/1.45 var(--font-text);
+  color: var(--ink-muted);
+}
+
+/* stop: under a hinged guard */
+.k-stop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.k-stop-well {
+  position: relative;
+  width: 86px;
+  height: 66px;
+  flex: none;
+}
+.k-stop-button {
+  position: absolute;
+  left: 8px;
+  top: 18px;
+  width: 70px;
+  height: 40px;
+  cursor: pointer;
+  background: var(--button-stop-fill);
+  color: var(--button-stop-ink);
+  border: var(--line-regular) solid var(--button-edge);
+  border-radius: var(--radius-control);
+  box-shadow: var(--raise);
+  font: 700 12px/1 var(--font-text);
+  letter-spacing: 0.1em;
+}
+.k-stop-guard {
+  position: absolute;
+  left: 0;
+  top: 14px;
+  width: 86px;
+  height: 50px;
+  padding: 0;
+  cursor: pointer;
+  border: var(--line-regular) solid var(--ink);
+  border-radius: var(--radius-panel);
+  background: repeating-linear-gradient(135deg, transparent 0 6px, var(--hatch) 6px 8px);
+  transition:
+    height var(--motion-open) var(--ease-open),
+    top var(--motion-open) var(--ease-open);
+}
+.k-stop--up .k-stop-guard {
+  top: 0;
+  height: 14px;
+  border-bottom: 0;
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  background: var(--surface);
+}
+.k-stop-hint {
+  width: 96px;
+}
+
+/* field */
+.k-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.k-field-label {
+  color: var(--ink);
+}
+.k-input {
+  width: 100%;
+  height: var(--field-height);
+  padding: 0 10px;
+  font: 400 14px/1.4 var(--font-mono);
+  color: var(--ink);
+  background: var(--field-fill);
+  border: var(--line-regular) solid var(--field-edge);
+  border-radius: var(--radius-control);
+}
+.k-input--multi {
+  height: auto;
+  padding: var(--space-8) 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  resize: none;
+}
+.k-input[aria-invalid="true"] {
+  border-color: var(--field-edge-invalid);
+}
+.k-field-help {
+  font: 400 12px/1.45 var(--font-text);
+  color: var(--ink-muted);
+}
+.k-field-error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font: 400 12px/1.45 var(--font-text);
+  color: var(--lamp-failed);
+}
+
+/* panel */
+.k-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  min-width: 0;
+  padding: var(--space-16);
+  background: var(--panel-fill);
+  border: var(--line-regular) solid var(--panel-edge);
+  border-radius: var(--radius-panel);
+}
+.k-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+/* readout: figures on a dark plate */
+.k-readout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.k-readout-plate {
+  align-self: flex-start;
+  padding: var(--space-4) 10px;
+  white-space: nowrap;
+  font: 700 34px/1.05 var(--font-mono);
+  background: var(--readout-plate);
+  color: var(--readout-figure);
+  border: var(--line-hair) solid var(--readout-edge);
+  border-radius: var(--radius-plate);
+}
+.k-readout--small .k-readout-plate {
+  font-size: 26px;
+}
+.k-readout--lit .k-readout-plate {
+  color: var(--readout-lit);
+}
+.k-readout--behind .k-readout-plate {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--readout-plate) 0 7px,
+    var(--readout-hatch) 7px 9px
+  );
+}
+
+/* table: two densities */
+.k-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  color: var(--ink);
+}
+.k-table caption {
+  text-align: left;
+  padding-bottom: var(--space-4);
+}
+.k-table th[scope="col"] {
+  height: var(--row-dense);
+  padding: 0 var(--space-8);
+  text-align: left;
+  border-bottom: var(--line-regular) solid var(--ink);
+  font: 700 11px/1.3 var(--font-text);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.k-table td,
+.k-table th[scope="row"] {
+  height: var(--row-dense);
+  padding: 0 var(--space-8);
+  text-align: left;
+  border-bottom: var(--line-hair) solid var(--rule);
+  font: 400 12px/1.5 var(--font-mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.k-table th[scope="row"] {
+  font-weight: 700;
+}
+.k-table--regular th[scope="col"] {
+  height: var(--row-regular);
+}
+.k-table--regular td,
+.k-table--regular th[scope="row"] {
+  height: var(--row-regular);
+  font: 400 14px/1.45 var(--font-text);
+}
+.k-table--regular th[scope="row"] {
+  font-weight: 700;
+}
+.k-table--wrap td,
+.k-table--wrap th[scope="row"] {
+  height: auto;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  white-space: normal;
+  overflow: visible;
+}
+.k-table .k-num {
+  text-align: right;
+}
+.k-table tr.is-selected > * {
+  background: var(--ground);
+}
+.k-table tr.is-selected > :first-child {
+  box-shadow: inset var(--line-closing) 0 0 var(--ink);
+}
+
+/* tabs, and the dial that echoes them */
+.k-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-4);
+  border-bottom: var(--line-regular) solid var(--ink);
+}
+.k-tab {
+  height: var(--control-small);
+  padding: 0 var(--space-12);
+  cursor: pointer;
+  font: 700 12px/1 var(--font-text);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  background: transparent;
+  border: var(--line-regular) solid transparent;
+  border-bottom: 0;
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+}
+.k-tab[aria-selected="true"] {
+  background: var(--tab-on-fill);
+  color: var(--tab-on-ink);
+}
+.k-dial {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+.k-dial .ring {
+  fill: var(--surface);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.k-dial .tick {
+  stroke: var(--ink-muted);
+  stroke-width: 1.5;
+}
+.k-dial .hand {
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+/* keeping up with a run's record */
+.k-keep {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  height: var(--control-small);
+  padding: 0 10px;
+  cursor: pointer;
+  font: 400 12px/1 var(--font-mono);
+  color: var(--ink);
+  background: var(--surface);
+  border: var(--line-regular) solid var(--ink);
+  border-radius: var(--radius-control);
+}
+.k-keep--paused {
+  background: var(--ground);
+}
+.k-keep--behind {
+  border-style: dashed;
+  border-color: var(--lamp-failed);
+}
+.k-keep-pause {
+  width: 10px;
+  height: 10px;
+  border-left: 3px solid currentColor;
+  border-right: 3px solid currentColor;
+}
+
+/* a refusal, as the server wrote it */
+.k-problem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-16);
+  background: var(--surface);
+  border: var(--line-regular) solid var(--frame);
+  border-radius: var(--radius-panel);
+}
+.k-problem--fault {
+  border-color: var(--lamp-failed);
+}
+.k-problem-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.k-problem-title {
+  font: 700 16px/1.45 var(--font-text);
+}
+.k-problem-meta {
+  font: 400 12px/1.5 var(--font-mono);
+  color: var(--ink-muted);
+}
+.k-problem-fix {
+  font: 400 14px/1.45 var(--font-text);
+}
+
+/* empty, reading, out of reach */
+.k-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-12);
+  padding: var(--space-48);
+  border: var(--line-regular) dashed var(--frame);
+  border-radius: var(--radius-panel);
+}
+.k-empty-body {
+  font: 400 14px/1.45 var(--font-text);
+  color: var(--ink-muted);
+  max-width: 520px;
+  margin: 0;
+}
+.k-reading {
+  display: flex;
+  flex-direction: column;
+}
+.k-reading-row {
+  height: var(--row-dense);
+  border-bottom: var(--line-hair) solid var(--rule);
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.k-reading-cell {
+  height: 8px;
+  border: var(--line-hair) solid var(--frame);
+  border-radius: var(--radius-plate);
+}
+.k-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-8) var(--space-16);
+  background: var(--surface);
+  border: var(--line-regular) dashed var(--lamp-failed);
+  border-radius: var(--radius-control);
+  font: 400 14px/1.45 var(--font-text);
+}
+
+/* a payload */
+.k-json {
+  padding: var(--space-8) 10px;
+  font: 400 12px/1.6 var(--font-mono);
+  color: var(--ink);
+  background: var(--ground);
+  border: var(--line-hair) solid var(--rule);
+  border-radius: var(--radius-control);
+}
+.k-json > div {
+  white-space: nowrap;
+}
+.k-json-key {
+  color: var(--ink-muted);
+}
+.k-withheld {
+  padding: 0 var(--space-4);
+  color: var(--ink-muted);
+  background: var(--ground);
+  border: var(--line-hair) solid var(--frame);
+  border-radius: var(--radius-plate);
+}
+
+/* a key */
+.k-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--target-min);
+  height: var(--target-min);
+  padding: 0 6px;
+  font: 700 12px/1 var(--font-mono);
+  color: var(--ink);
+  background: var(--surface);
+  border: var(--line-regular) solid var(--ink);
+  border-radius: var(--radius-control);
+}
+
+/* node: a module of the graph */
+.k-node {
+  position: relative;
+}
+.k-node-face {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: var(--node-min-height);
+  padding: 6px 9px 6px 10px;
+  background: var(--node-fill);
+  border: var(--line-regular) solid var(--node-edge);
+  border-radius: var(--radius-control);
+  color: var(--ink);
+}
+.k-node-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.k-node-kind {
+  font: 400 11px/1.3 var(--font-mono);
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.k-node-id {
+  min-width: 0;
+  font: 700 13px/1.3 var(--font-mono);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.k-node-count {
+  font: 400 11px/1.3 var(--font-mono);
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+.k-node-state {
+  font: 400 12px/1.5 var(--font-mono);
+}
+.k-node-sub {
+  color: var(--ink-muted);
+}
+.k-node-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 3px;
+}
+.k-node--succeeded .k-node-face {
+  border-color: var(--node-edge-settled);
+}
+.k-node--running .k-node-face {
+  border-color: var(--lamp-running);
+}
+.k-node--failed .k-node-face,
+.k-node--upstream_failed .k-node-face {
+  border-color: var(--lamp-failed);
+}
+.k-node--cancelled .k-node-face {
+  border-color: var(--lamp-quiet);
+}
+.k-node--skipped .k-node-face {
+  border-style: dashed;
+  border-color: var(--lamp-quiet);
+}
+.k-node--person .k-node-face {
+  background: var(--node-person-fill);
+  border-color: var(--node-person-ink);
+  color: var(--node-person-ink);
+}
+.k-node--person .k-node-kind,
+.k-node--person .k-node-id,
+.k-node--person .k-node-count,
+.k-node--person .k-node-state,
+.k-node--person .k-node-state *,
+.k-node--person .k-node-sub {
+  color: var(--node-person-ink);
+}
+.k-node--placeholder .k-node-face {
+  border-style: dashed;
+  border-color: var(--hatch);
+  background: repeating-linear-gradient(135deg, var(--surface) 0 7px, var(--ground) 7px 10px);
+}
+.k-node--open .k-node-face,
+.k-node--collect .k-node-face,
+.k-node--trigger .k-node-face,
+.k-node--receive .k-node-face {
+  padding-left: 17px;
+}
+.k-node--open .k-node-face::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 6px;
+  bottom: 6px;
+  width: 7px;
+  border-left: var(--line-regular) solid var(--ink-muted);
+  border-right: var(--line-regular) solid var(--ink-muted);
+}
+.k-node--collect .k-node-face::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 6px;
+  bottom: 6px;
+  width: 7px;
+  border: var(--line-regular) solid var(--ink-muted);
+  border-right: 0;
+}
+.k-node--person.k-node--open .k-node-face::before {
+  border-color: var(--node-person-ink);
+}
+.k-node--trigger .k-node-face::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  margin-top: -9px;
+  border-top: 9px solid transparent;
+  border-bottom: 9px solid transparent;
+  border-left: 9px solid var(--ink);
+}
+.k-node--receive .k-node-face::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  margin-top: -10px;
+  width: 10px;
+  height: 20px;
+  border: var(--line-regular) solid var(--ink);
+  border-left: 0;
+  background: var(--ground);
+}
+.k-node--emit .k-node-face::after {
+  content: "";
+  position: absolute;
+  right: -11px;
+  top: 50%;
+  margin-top: -9px;
+  border-top: 9px solid transparent;
+  border-bottom: 9px solid transparent;
+  border-left: 9px solid var(--ink);
+}
+.k-node--map::before,
+.k-node--map::after {
+  content: "";
+  position: absolute;
+  height: 40px;
+  background: var(--node-fill);
+  border: var(--line-regular) solid var(--node-edge);
+  border-radius: var(--radius-control);
+}
+.k-node--map::before {
+  left: 8px;
+  right: -8px;
+  top: -8px;
+  z-index: 0;
+}
+.k-node--map::after {
+  left: 4px;
+  right: -4px;
+  top: -4px;
+  z-index: 0;
+}
+.k-node-ports,
+.k-node-join,
+.k-node-guard,
+.k-node-error {
+  z-index: 2;
+}
+.k-node-ports {
+  position: absolute;
+  left: calc(100% - 2px);
+  top: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.k-port {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 5px 0 4px;
+  white-space: nowrap;
+  font: 400 11px/1 var(--font-mono);
+  color: var(--ink);
+  background: var(--surface);
+  border: var(--line-quiet) solid var(--ink);
+  border-radius: 0 var(--radius-plate) var(--radius-plate) 0;
+}
+.k-port--active {
+  background: var(--tab-on-fill);
+  color: var(--tab-on-ink);
+}
+.k-port--closes {
+  border-left-width: var(--line-closing);
+}
+.k-node-join {
+  position: absolute;
+  left: 0;
+  top: -12px;
+  padding: 0 5px;
+  white-space: nowrap;
+  font: 400 11px/16px var(--font-mono);
+  color: var(--surface);
+  background: var(--ink);
+  border-radius: var(--radius-plate);
+}
+.k-node-guard {
+  position: absolute;
+  right: 8px;
+  top: -12px;
+  padding: 0 4px;
+  font: 400 11px/14px var(--font-mono);
+  color: var(--ink);
+  background: var(--surface);
+  border: var(--line-quiet) solid var(--ink);
+  border-radius: var(--radius-plate);
+}
+.k-node-error {
+  position: absolute;
+  left: 50%;
+  bottom: -15px;
+  transform: translateX(-50%);
+  padding: 0 5px;
+  font: 400 11px/13px var(--font-mono);
+  color: var(--lamp-failed);
+  background: var(--surface);
+  border: var(--line-quiet) solid var(--lamp-failed);
+  border-radius: 0 0 var(--radius-plate) var(--radius-plate);
+}
+.k-node-error--active {
+  color: var(--on-failure);
+  background: var(--lamp-failed);
+}
+
+/* the graph's lines, drawn in SVG */
+.k-graph {
+  position: relative;
+}
+.k-graph > svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+}
+.k-graph > .k-node {
+  position: absolute;
+}
+.k-edge {
+  fill: none;
+}
+.k-edge--taken {
+  stroke: var(--edge-taken);
+  stroke-width: 2;
+}
+.k-edge--not-taken {
+  stroke: var(--edge-not-taken);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 5;
+}
+.k-edge--failed {
+  stroke: var(--edge-failed);
+  stroke-width: 2;
+}
+.k-edge--unsettled {
+  stroke: var(--edge-unsettled);
+  stroke-width: 1.5;
+}
+.k-head--taken {
+  fill: var(--edge-taken);
+  stroke: var(--edge-taken);
+  stroke-width: 1.5;
+}
+.k-head--not-taken {
+  fill: var(--edge-not-taken);
+  stroke: var(--edge-not-taken);
+  stroke-width: 1.5;
+}
+.k-head--failed {
+  fill: var(--edge-failed);
+  stroke: var(--edge-failed);
+  stroke-width: 1.5;
+}
+.k-head--unsettled {
+  fill: var(--surface);
+  stroke: var(--edge-unsettled);
+  stroke-width: 1.5;
+}
+.k-cross-ground {
+  fill: var(--surface);
+}
+.k-cross {
+  stroke: var(--edge-failed);
+  stroke-width: 2.5;
+}
+.k-msg {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-dasharray: 1.5 4;
+  stroke-linecap: round;
+}
+.k-msg-end {
+  fill: var(--surface);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.k-region {
+  fill: none;
+  stroke: var(--region-frame);
+  stroke-width: 1.5;
+}
+.k-region--beyond {
+  stroke-dasharray: 2 4;
+}
+.k-region-ground {
+  fill: var(--surface);
+}
+.k-region-cap {
+  font: 700 11px var(--font-text);
+  letter-spacing: 0.14em;
+  fill: var(--ink-muted);
+}
+.k-guard-tab {
+  fill: var(--surface);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.k-guard-word {
+  font: 400 11px var(--font-mono);
+  fill: var(--ink);
+}
