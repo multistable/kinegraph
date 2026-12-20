@@ -232,6 +232,56 @@ fn a_record_of_the_head_before_main_was_merged_holds() {
     );
 }
 
+/// A branch whose head does not hold `main`'s commit is refused, with and without `--check`, and lands once it is updated.
+///
+/// Scenario: a change read at its commit, into which `main` is merged once; then `main` moves on again, and `land --check` and `land` run; then `main` is merged in again, as `gh pr update-branch` does, and `land --check` runs.
+///
+/// Expected behavior:
+/// - each run on the branch that is behind exits 1, says that the head does not hold `main`'s commit, and says to update the branch with the pull request's number, wait for `ci-ok` and land it, and the log holds no merge;
+/// - once updated, the check says the new head that it would merge, the read of the first commit holding for it.
+#[test]
+fn a_branch_behind_main_is_refused_until_it_is_updated() {
+    let tree = repository("land-behind");
+    tree.run("git switch --quiet --create work");
+    let read = change(&tree, "a");
+    for name in ["b", "c"] {
+        tree.run("git switch --quiet main");
+        change(&tree, name);
+        tree.run("git push --quiet origin main");
+        tree.run("git switch --quiet work");
+        if name == "b" {
+            tree.run("git merge --quiet --no-edit main");
+        }
+    }
+    let behind = commit(&tree, "work");
+    let said = pull(&tree, &behind, &read);
+    let main = commit(&tree, "main");
+    let why = format!(
+        "[land] GOVERNANCE.md:1: The head `{behind}` does not hold `main`'s commit `{main}`: the branch is behind. — fix: Update the branch: `gh pr update-branch 7`, wait for `ci-ok` on its new head, then land it.\n"
+    );
+    for words in ["7 --check", "7"] {
+        let refused = landed(&tree, &said, words);
+        assert_eq!(
+            (refused.exit, refused.out.as_str()),
+            (Some(1), why.as_str()),
+            "{words}: {}",
+            refused.err
+        );
+        assert!(!tree.read("gh.log").contains("pr merge"), "{words}");
+    }
+
+    tree.run("git switch --quiet work");
+    tree.run("git merge --quiet --no-edit main");
+    let updated = commit(&tree, "HEAD");
+    let checked = landed(&tree, &pull(&tree, &updated, &read), "7 --check");
+    assert_eq!(
+        (checked.exit, checked.out),
+        (Some(0), format!("would-merge={updated}\n")),
+        "{}",
+        checked.err
+    );
+}
+
 /// Each check refuses alone, says what to do, and asks GitHub to merge nothing.
 ///
 /// Scenario: a change that holds, then broken one way at a time: a checkout that is not `main`, a pull request that is closed, against another branch, opened by no code owner, a draft, without a record, with the record of a code owner in a stranger's comment alone, with lines shaped like a record that are none (no read's name, too few parts, an empty head), a stale comment in `CODEOWNERS` that names the author, an older record of the head before a newer record of another commit, with the record of a commit before its head, and an owner added to `CODEOWNERS` in the working tree alone.

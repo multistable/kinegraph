@@ -20,7 +20,7 @@ This skill states no rule: each step names the page that holds it. [`CONTRIBUTIN
 
 ## What `land` holds
 
-Its checks, in their order, stand at the head of `tools/xtask/src/land.rs`; the first that fails is the refusal, under the rule `land`, with what to do. The rule on `main` holds the rest: `ci-ok` passed, the branch is not behind, and no thread is open. A record counts only in a code owner's comment. A read of a commit holds for a head that merged `main` into it and changed nothing else; where the merge needed a resolution by hand, the head needs its own read.
+Its checks, in their order, stand at the head of `tools/xtask/src/land.rs`; the first that fails is the refusal, under the rule `land`, with what to do; a branch that is behind `main` is among them. The rule on `main` holds the rest: `ci-ok` passed, and no thread is open. A record counts only in a code owner's comment. A read of a commit holds for a head that merged `main` into it and changed nothing else; where the merge needed a resolution by hand, the head needs its own read.
 
 ## Never
 
