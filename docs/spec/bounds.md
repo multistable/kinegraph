@@ -28,7 +28,7 @@ A run's output is a value too. One that passes the bound cannot be worked out, a
 
 | What is bounded | Stated by |
 |---|---|
-| a node's label, the attempts at its work and the wait between them, and the time of an attempt and of a held step | document §2 |
+| a node's label, the attempts at its work and the wait between them, and the time of an attempt and of a held firing | document §2 |
 | a space's name | [principals](principals.md) §1 |
 | an identity provider's prefix, how far two clocks may differ, and how many identity providers a server trusts | principals §2.1 |
 | a door's slug, how old a signed request may be, and a request's body at the door | starts §4.1, §4.2, §4.3 |
@@ -37,11 +37,13 @@ A run's output is a value too. One that passes the bound cannot be worked out, a
 | the items that a map takes, and how many are at work at one time | [kinds](kinds.md) §3 |
 | how long a wait and an approval may last | kinds §4, §6 |
 | how often a worker beats, when an attempt is lost, and how long a worker's request for jobs waits | worker §4, §5 |
+| the id that a turn gives a job or an approval that it asks for | worker §3 |
 | a request's body, a list's page, and how long a request waits | API §1, §5, §6 |
-| what `http_request` reads of an answer, and what `llm` asks for | [pack](pack.md) §3, §6 |
+| what `http_request` reads of a reply, and what `llm` asks for | [pack](pack.md) §3, §6 |
+| how many turns an agent asks its model in, the most that the model may give back in one reply, the length of its window, and a tool's name for the model | [agent](agent.md) §1, §8 |
 | how long a record is kept | [record](record.md) §5 |
 | the store's connections, and how long one is waited for | [settings](settings.md) §2 |
-| the occurrences of one execution, and how long it lasts | [Temporal runner](temporal.md) §7 |
+| the occurrences of one execution of a program of Temporal's, and how long it lasts | [Temporal runner](temporal.md) §7 |
 | the occurrences that a run goes on from between two snapshots, under the local runner | [local runner](local.md) §5 |
 | the line that the command line prints, and a text of the caller's in it | [command line](cli.md) §10 |
 
@@ -50,10 +52,12 @@ A run's output is a value too. One that passes the bound cannot be worked out, a
 - **The nodes and the edges of a document.** The body of a deployment bounds a space's documents and manifests together (API §1).
 - **A run's state, the time that a run lasts, and the events that one open firing takes in** (§1, foundations §2.6).
 - **The runs of a space, and the jobs that are open at one time.** A map's `max_concurrent` bounds the jobs of that one map (kinds §3).
+- **The jobs and the approvals that one process asks for**, in all and at one time (machine §5.11).
+- **What an agent uses of its model in all** (agent §6).
 - **Requests in a span of time.** The engine counts none, and refuses none for their number.
 - **The work of one expression.** The length of its text bounds what it says and not what it builds: a few characters write a long list. An expression that builds more than a value may hold fails where its result enters (§1), and nothing stops it sooner.
 
-Whoever runs a server bounds its requests in front of it, where they need to. Whoever deploys a workflow answers for what its expressions and its maps cost the server.
+Whoever runs a server bounds its requests in front of it, where they need to. Whoever deploys a workflow answers for what its expressions, its maps and what its processes ask for cost the server.
 
 ## 5. Under the Temporal runner
 
@@ -83,6 +87,8 @@ Each law names what holds it.
 | B2 | **What passes a bound is refused, and never tried.** The check refuses an expression, a predicate and a pattern past its bound, and a file that nests deeper than 256, before any of them is evaluated or read into a graph | the check's cases, one planted at each bound and one past it |
 
 ## 7. Words
+
+These are the bounds page's own words, and no context's. Every other word of this page is the one that its context's page defines, or, for the program's own words, the page of the program that states it ([contexts](contexts.md) §3).
 
 | Word | Meaning |
 |---|---|

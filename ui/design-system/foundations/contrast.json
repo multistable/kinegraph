@@ -1,0 +1,67 @@
+{
+  "text": [
+    { "text": "ink", "beside": "ground" },
+    { "text": "ink", "beside": "surface" },
+    { "text": "ink-muted", "beside": "ground" },
+    { "text": "ink-muted", "beside": "surface" },
+    { "text": "signal-text", "beside": "ground" },
+    { "text": "signal-text", "beside": "surface" },
+    { "text": "progress", "beside": "ground" },
+    { "text": "progress", "beside": "surface" },
+    { "text": "failure", "beside": "ground" },
+    { "text": "failure", "beside": "surface" },
+    { "text": "on-signal", "beside": "signal" },
+    { "text": "on-failure", "beside": "failure" },
+    { "text": "button-ink", "beside": "button-fill" },
+    { "text": "tab-on-ink", "beside": "tab-on-fill" },
+    { "text": "on-plate", "beside": "plate" },
+    { "text": "readout-lit", "beside": "readout-plate" }
+  ],
+  "marks": [
+    {
+      "mark": "frame",
+      "beside": "ground",
+      "need": 3,
+      "draws": "a node at rest, a field's edge, an edge not settled"
+    },
+    { "mark": "frame", "beside": "surface", "need": 3, "draws": "the same, on a panel" },
+    { "mark": "ink", "beside": "ground", "need": 3, "draws": "a taken edge, a settled lamp" },
+    { "mark": "ink", "beside": "surface", "need": 3, "draws": "the same, on a panel" },
+    { "mark": "ring", "beside": "ground", "need": 3, "draws": "the focus ring" },
+    { "mark": "ring", "beside": "surface", "need": 3, "draws": "the focus ring, on a panel" },
+    {
+      "mark": "on-signal",
+      "beside": "signal",
+      "need": 3,
+      "draws": "the edge and marks on an amber fill"
+    },
+    {
+      "mark": "ink-muted",
+      "beside": "ground",
+      "need": 3,
+      "draws": "a not-taken edge, a skipped or cancelled lamp"
+    },
+    { "mark": "ink-muted", "beside": "surface", "need": 3, "draws": "the same, on a panel" },
+    { "mark": "progress", "beside": "surface", "need": 3, "draws": "a running lamp and outline" },
+    {
+      "mark": "failure",
+      "beside": "surface",
+      "need": 3,
+      "draws": "a failed lamp, outline and edge"
+    },
+    {
+      "mark": "signal-text",
+      "beside": "surface",
+      "need": 3,
+      "draws": "amber written as a mark on a panel"
+    },
+    {
+      "mark": "signal",
+      "beside": "ground",
+      "need": 0,
+      "draws": "an amber fill: its dark edge carries it (DS-COLOUR-005)"
+    },
+    { "mark": "rule", "beside": "ground", "need": 0, "draws": "a divider: decor" },
+    { "mark": "rule", "beside": "surface", "need": 0, "draws": "a divider: decor" }
+  ]
+}

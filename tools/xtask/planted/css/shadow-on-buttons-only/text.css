@@ -1,0 +1,6 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* A planted fault. */
+.k-label {
+  /* The fault: a label whose text stands proud. */
+  text-shadow: 0 1px 0 var(--ink);
+}

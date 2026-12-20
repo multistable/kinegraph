@@ -1,4 +1,5 @@
+[ruff/N999] python/kinegraph/src/kinegraph/a b, c.py:1: Invalid module name: 'a b, c'. — fix: See `N999`.
 [ruff/F821] python/kinegraph/src/kinegraph/a b, c.py:4: Undefined name `undefined`. — fix: See `F821`.
-[ruff/unformatted] python/kinegraph/src/kinegraph/planted.py:3: File would be reformatted. — fix: See `unformatted`.
-[ruff/ANN001] python/kinegraph/src/kinegraph/planted.py:7: Missing type annotation for function argument `x`. — fix: See `ANN001`.
-[ruff/T201] python/kinegraph/src/kinegraph/planted.py:9: `print` found. — fix: Remove `print`.
+[ruff/ANN001] python/kinegraph/src/kinegraph/planted.py:5: Missing type annotation for function argument `x`. — fix: See `ANN001`.
+[ruff/T201] python/kinegraph/src/kinegraph/planted.py:7: `print` found. — fix: Remove `print`.
+[ruff/T201] python/kinegraph/tests/planted/T201/planted.py:5: `print` found. — fix: Remove `print`.

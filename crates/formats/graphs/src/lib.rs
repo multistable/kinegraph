@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The published language of graphs: the document, the manifest and the lock file.
+//!
+//! The types here are the source of the schemas by which other languages read the three files, as `docs/spec/document.md`, `docs/spec/manifest.md` and `docs/spec/providers.md` state them. A schema says what each field holds and in what form; what it cannot say, such as two nodes that share an id, is the check's (document §7, manifest §7). The types are written, never read: the check reads a file by its own parse, which keeps each value's line and column.
+
+mod document;
+mod format;
+mod guard;
+mod manifest;
+mod names;
+mod value;
+
+pub use document::{Document, Edge, Exhausted, Join, MessageEdge, Node, OnError, Retry};
+pub use format::One;
+pub use guard::{
+    Affix, AgainstLiteral, Comparand, Guard, GuardExpression, Joined, Lang, Match, Membership,
+    Negated, Order, Predicate, Test,
+};
+pub use manifest::{
+    ConnectionField, Effect, EffectPort, EffectPorts, Example, LockFile, Manifest, NodeKinds,
+    NodePorts, Process, ProcessPort, Runner, StatedFailure, Trigger,
+};
+pub use names::{
+    ErrorType, KindAndVersion, KindName, KindVersion, Name, TriggerKindName, WorkflowName,
+};
+pub use value::{ConfigurationValue, Expression, Literal, Object, Value};

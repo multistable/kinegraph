@@ -1,0 +1,2 @@
+::error file=ui/design-system/canvas/kit/tokens.css,line=1,endLine=1,title=stale::the file is not what its sources write%0A  help: run `pnpm --dir ui run gen`, and commit what it writes
+::error file=ui/design-system/foundations/tokens.json,line=1,endLine=1,title=refused::`ui/design-system/fonts/SairaCondensed-ExtraBold.ttf` does not exist%0A  help: change the sources as the design system's README says

@@ -6,9 +6,12 @@
 # version with no tag and no pre-release part.
 #
 # The pull request is opened with the release App's token, since one opened with this
-# run's own token starts no workflow, so `ci-ok` would never report on it. The job runs
-# only where the App's client id is set, and is skipped, never red, before. It makes no
-# release on GitHub: the job `publish-github` of `release.yml` does.
+# run's own token starts no workflow, so `ci-ok` would never report on it. The App's key
+# is a secret of the environment `release-pr`, which admits `main` alone, so that a
+# workflow of no other branch reads it: a repository's own secret is read by a workflow
+# of any branch. The job runs only where the App's client id is set, and is skipped,
+# never red, before. It makes no release on GitHub: the job `publish-github` of
+# `release.yml` does.
 name: release-pr
 
 on:
@@ -27,12 +30,13 @@ jobs:
     if: vars.RELEASE_APP_CLIENT_ID != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    environment: release-pr
     permissions:
       contents: read
     steps:
       - id: app
         name: Take a token of the release App, for the branch and the pull request alone
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_PEM }}

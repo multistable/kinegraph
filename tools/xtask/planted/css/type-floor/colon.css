@@ -1,0 +1,7 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* A planted fault. */
+/* prettier-ignore */
+.k-note {
+  /* The fault: a size under the floor, right after the colon. */
+  font-size:9px;
+}

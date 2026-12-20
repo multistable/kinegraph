@@ -5,17 +5,18 @@
 - **Where a crate goes, and what it may use,** is [`architecture`](../.agents/skills/architecture/SKILL.md)'s. Held by a reader.
 - **A crate's folder is its place:** `crates/<row>/<crate>`, and `crates/contexts/<context>/<layer>/<crate>` in the row `contexts`. Open [`crates/map.toml`](map.toml) before you add or move one: it lists the rows, the contexts and the layers from top to bottom, says what each holds, and gives the four exceptions that the order cannot show. Held by a reader.
 - **A crate imports downward only.** Held by `the_map_refuses_what_imports_against_it_and_allows_the_rest`.
-- **The contexts are the map's six,** and the program's answer names the same six, in the same order, as the map block of [`docs/spec/contexts.md`](../docs/spec/contexts.md) does, with strangers on one line. Held by `the_answer_and_the_map_agree` and `the_map_refuses_what_imports_against_it_and_allows_the_rest`.
+- **The contexts are the map's six,** and the program's description names the same six, in the same order, as the map block of [`docs/spec/contexts.md`](../docs/spec/contexts.md) does, with strangers on one line. Held by `the_answer_and_the_map_agree` and `the_map_refuses_what_imports_against_it_and_allows_the_rest`.
 - **A name is in the map before it has code, and only what has code gets a folder.** Held by a reader.
 - **A crate is named for its folder:** its package is `kinegraph-<folder>`, and the program's is `kinegraph`. Held by a reader.
 - **The lints are set once,** in `[workspace.lints]` of the root `Cargo.toml`, with their thresholds in `clippy.toml`. A crate takes them with `[lints] workspace = true`, and sets none of its own. Held by the check `crate-lints`; that it sets none of its own, by a reader.
 - **A crate's tests are one program,** `tests/<crate>/main.rs` in its folder, with a file beside it for each behaviour, and they ask through what the crate publishes. A test that can only ask a private item stands beside it in `src`, in `#[cfg(test)] mod tests`. Held by a reader, who weighs whether it had to.
-- **`contracts/` is written from `crates/formats/output`,** never by hand. Held by the check `schemas`.
+- **`contracts/` is written from the types of `crates/formats`,** by the generator of `crates/formats/output`, never by hand. Held by the check `schemas`.
 - **Change this file in the change that adds a row, or a crate to the map below.**
 
 ## Map
 
-- `crates/formats/output`: what the program says of itself, and the schema by which other languages read it.
+- `crates/formats/graphs`: the published language of graphs: the document, the manifest and the lock file.
+- `crates/formats/output`: what the program says of itself, and the generator of the schemas by which other languages read the published language.
 - `crates/hosts/kinegraph`: the program.
 - `crates/utils/listen`: the HTTP listener that holds every caller to its bounds.
 - `crates/utils/ui-files`: the files of the web page, embedded when the program is built.

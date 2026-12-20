@@ -101,11 +101,12 @@ run = "xtask guides"
 report = "cases"
 fix = "Mend the link, part the guide, or name what holds the rule."
 
-# The phrases never said, which `tools/xtask/words.toml` lists, in every tracked file.
+# The phrases never said, which `tools/xtask/words.toml` lists, in every tracked file, and
+# the pages of `docs/spec/` that keep a table of them.
 [member.crates.check.words]
 run = "xtask words"
 report = "cases"
-fix = "Say what the finding gives instead; a page names a phrase it never says in a table headed `| Not said | Said |`."
+fix = "Say what the finding gives instead; a page names a phrase it never says in a table headed `| Not said | Said |`. For a page of `docs/spec/` that keeps one, name the page under a context's \"Never says\", or move its table to a page that may keep one."
 
 # The planted runner puts the faults of other rules in `src/planted/` of each TypeScript
 # package, a folder that names no context, so the map leaves it out.
@@ -277,10 +278,29 @@ report = "github"
 fix = "Make the code do what the test expects, or change the test where what it expects is wrong. `pnpm --dir typescript/kinegraph run test` shows the whole report."
 
 [member.ui]
-holds = "The pnpm workspace of the web page: `app`, the page that the program serves."
+holds = "The pnpm workspace of the web page: `app`, the page that the program serves, and `tools`, which writes and checks its design system."
 publishes = ["ui/bundle"]
 reads = ["typescript"]
 prepare = "pnpm --dir ui install --frozen-lockfile"
+
+# The design system's generated files, from its sources: the canvas's design tokens and
+# stylesheet, and three pages, of the design tokens, of the kit's classes and of the design
+# rules. A stale file is a finding, and so is each reason that nothing is written, at the file
+# that holds it: a table, contrast pairs, a kit or a folder of leaves that does not exist; a
+# table that is refused, or a font or licence that it names and that is missing; contrast pairs
+# that are refused; and a kit that a parser cannot read, at its line.
+[member.ui.check.design-system]
+run = "pnpm --dir ui run gen --check"
+report = "github"
+fix = "Run `pnpm --dir ui run gen`, and commit what it writes; for a refusal, change the sources as `ui/design-system/README.md` says."
+
+# The check `boards`: every board of every canvas under `ui/design-system/canvases/`, read against
+# the design rules of `ui/design-system/canvases/drawing.md`, each fault titled as its design rule's
+# holder line names it; CSS of a board that a parser cannot read is a finding `refused`, at its line.
+[member.ui.check.boards]
+run = "pnpm --dir ui run boards"
+report = "github"
+fix = "Draw the board as `ui/design-system/canvases/drawing.md` says."
 
 [member.ui.check.layout]
 run = "ui/node_modules/.bin/prettier --list-different ui"
@@ -293,11 +313,18 @@ at = "ui"
 report = "github"
 fix = "Change the code as https://oxc.rs/docs/guide/usage/linter/rules/{code}.html says, which shows an example. What the rules are, and why, is in `.oxlintrc.jsonc`."
 
+# A check for each package, so that tsc's paths are read from the package's own folder.
 [member.ui.check.tsc]
-run = "pnpm --dir ui --recursive run typecheck"
+run = "pnpm --dir ui/app run typecheck"
 at = "ui/app"
 report = "tsc"
-fix = "Change the code so that its types agree. `pnpm --dir ui --recursive run typecheck` shows the whole report."
+fix = "Change the code so that its types agree. `pnpm --dir ui/app run typecheck` shows the whole report."
+
+[member.ui.check.tsc-tools]
+run = "pnpm --dir ui/tools run typecheck"
+at = "ui/tools"
+report = "tsc"
+fix = "Change the code so that its types agree. `pnpm --dir ui/tools run typecheck` shows the whole report."
 
 [member.ui.check.rules]
 run = "ast-grep scan --format github ui"

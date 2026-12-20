@@ -48,6 +48,8 @@ A workflow is stated by one file, its *document*. The file is JSON in UTF-8, and
 
 **Every field is one that something reads.** An object of a document takes the fields that this page names for it, or that its kind's manifest names under `with`, and the check refuses any other. A document holds no note that the engine carries and never reads.
 
+**The schema of the file.** `contracts/schemas/document.v1.json` states, as JSON Schema, the fields of §1 to §3 and the form of each, and the forms of §4 that a field may hold: a literal, an expression and a guard. Under `with` it takes an expression and a guard at any position, since the kind says where one may stand: an expression by its manifest's `x-takes` ([manifest](manifest.md) §2), a guard by its row of the [kinds](kinds.md) page (§2). The check refuses one where none may (§7). `manifest.v1.json` and `lock.v1.json` beside it do the same for a manifest and a lock file ([manifest](manifest.md) §1, §5). Each is written from the engine's own types (types §3), as the check `schemas` holds, so an editor or another language may read it. What a schema cannot state, such as two nodes that share an id, the check refuses (§7).
+
 **The canonical form.** RFC 8785 gives every JSON value one written form: its keys in one order, each number and each text written in one way, and no space between. A document's canonical form is the document written so, and its *digest* is the SHA-256 of that form. Two files with one canonical form are one document. The form changes how a document is written and nothing of what it says. A field that is left out is not filled in, so a document that writes a default and one that leaves it out are two documents that mean the same. A schema stays in the draft that it was written to. A list keeps its order. The order of `nodes` is part of what a document means, because the commands of one step come in it (foundations §2.4).
 
 ## 2. Nodes
@@ -60,8 +62,8 @@ A workflow is stated by one file, its *document*. The file is JSON in UTF-8, and
 | `kind` | the node's kind and its version | required |
 | `label` | a short name for people, of 120 characters at most | |
 | `description` | what the node is for | |
-| `join` | one of the six joins (foundations §2.2). Left out, it is `all_success` | |
-| `when` | the node's own guard (§4) | |
+| `join` | one of the six joins (foundations §2.2). A collect and a receive take none (§7). Any other node with more than one in-edge names it, and left out on one with one in-edge or none, it is `all_success` | |
+| `when` | the node's own guard (§4). A collect and a receive take none (§7) | |
 | `on_error` | `fail_run`, which it is where left out, or `continue` (foundations §2.3) | |
 | `retry`, `timeout_seconds` | how the node's work is tried again, and how long one attempt may take | where the kind's work is done in attempts |
 | `connection` | the name of the connection that the node acts under, or listens on ([providers](providers.md) §3) | where the kind's manifest takes one |
@@ -69,20 +71,20 @@ A workflow is stated by one file, its *document*. The file is JSON in UTF-8, and
 
 Everything that a kind defines stands under `with`, and the kind's manifest says what `with` takes (types §2.7). So a field of a kind is never taken for one of the fields above, and a new field here breaks no kind.
 
-**A kind is named `name@version`.** The name may open with a *namespace*, which is a lower-case letter and then lower-case letters, digits and `_`, with a dot after it. A name with no namespace is one of kinegraph's own, and has no dot. After the namespace the name is 1 to 128 of letters, digits, `_`, `.` and `-`. The version is 1 to 64 of the same characters. Both are compared exactly as written. The check takes a document together with the manifests of the kinds that it names, and refuses a `kind` that it has no manifest for.
+**A kind is named `name@version`.** The name may open with a *namespace*, which is a lower-case letter and then lower-case letters, digits and `_`, with a dot after it. A name with no namespace is one of kinegraph's own, and has no dot. After the namespace the name is 1 to 128 of letters, digits, `_`, `.` and `-`. The version is 1 to 64 of the same characters. Both are compared exactly as written. A document *names* the kind of each of its nodes, and each kind that a node's configuration lists in the field that the node's kind's manifest marks with `node_kinds` (manifest §3). The check takes a document together with the manifests of the kinds that it names, and refuses one that names a kind which it has no manifest for.
 
 **`retry`** holds any of six fields. Each that is left out takes what the kind's manifest says, and where the manifest says nothing, the value here:
 
 | Field | What it holds | Left out |
 |---|---|---|
-| `attempts` | how many attempts the work gets. `1` means that it is never tried again | 3 |
-| `first_seconds` | the wait before the second attempt | 1 |
-| `factor` | what each later wait is multiplied by | 2 |
-| `non_retryable_error_types` | the types of error after which no further attempt is made | none |
-| `exhausted` | what follows the last failed attempt: `fail`, or `hold`, which makes the firing a held step | `fail` |
-| `hold_seconds` | how long a held step waits for a person, from 60 to 2,592,000 | 259,200 |
+| `attempts` | how many attempts the work gets, an integer of 1 or more. `1` means that it is never tried again | 3 |
+| `first_seconds` | the wait before the second attempt, a number of seconds of 0 or more | 1 |
+| `factor` | what each later wait is multiplied by, a number of 1 or more | 2 |
+| `non_retryable_error_types` | the error types after which no further attempt is made, as a list of texts. Each is one that an attempt of the node can fail with ([errors](errors.md) §5) | none |
+| `exhausted` | what follows the last failed attempt: `fail`, or `hold`, which makes the firing a held firing | `fail` |
+| `hold_seconds` | how long a held firing waits for a person, an integer of seconds from 60 to 2,592,000 | 259,200 |
 
-`timeout_seconds` is 60 where the node and its manifest both leave it out. A node of a mounted process states no `retry`, since its work is tried once, and its manifest always states `timeout_seconds` (manifest §1).
+`timeout_seconds` is an integer of seconds of 1 or more, and is 60 where the node and its manifest both leave it out. A node of a mounted process states no `retry`, since its work is tried once. Its manifest always states `timeout_seconds`, and the node may state its own, which holds for it in place of its manifest's (manifest §1).
 
 ## 3. Edges and message edges
 
@@ -114,7 +116,7 @@ A message edge has an id because each of its messages gets a receipt, and a rece
 
 A value is written in one of four forms. The types page says where each may stand and what it gives (types §2.4). This section says how each is written.
 
-**A literal** is any JSON value, and gives itself.
+**A literal** is any JSON value but an object with the key `$expr`, and gives itself.
 
 **An expression** is an object with the one key `$expr`, whose value is the text in JSONata: `{"$expr": "input.cents / 100"}`. A field of a node's configuration takes an expression where its kind's manifest says so. Three fields take one whatever the kind: a message edge's `payload`, a trigger's `input_mapping`, and the document's `output`. A guard may be one too. The check refuses an expression anywhere else. Where a field takes an expression, so does each position inside a literal object or list that is written there:
 
@@ -124,7 +126,7 @@ A value is written in one of four forms. The types page says where each may stan
 
 Such an object or list has the type of one that an expression builds from the same keys or items (types §2.4).
 
-An object with a key `$expr` is never a literal. Data that must carry a key of that name is built by an expression, which may give an object any key.
+Data that must carry a key `$expr` is built by an expression, which may give an object any key.
 
 A text is never read as an expression. In a field that takes one, a literal text that opens with `$.` and is nothing but a path from a source, such as `"$.input.order_id"`, is refused, and the finding gives the expression that was meant.
 
@@ -157,9 +159,9 @@ Each row says when its first operator is true. A second operator that opens with
 | Source | What it reads |
 |---|---|
 | `input` | the run's input |
-| `steps.<id>.output` | what the node with that id emitted, on the port by which the reader is reached (types §2.2) |
+| `steps.<id>.output` | what the node with that id emitted, on a port that reaches the reader. Types §2.2 says on which, where several do |
 | `steps.<id>.successful`, `.skipped`, `.upstream_failed` | how that node's firing settled, each as a boolean |
-| `steps.<id>.error` | the error of a firing that failed: its `type`, its `message`, and `details`, which is `unknown`. It is null of any other firing |
+| `steps.<id>.error` | the error of a firing that failed ([errors](errors.md) §1): a tagged union, told apart by its `type`, of the errors that the node can fail with (errors §5). It is null of any other firing |
 | `now` | the time of the step in which the read is made, as an instant |
 | `run` | the run: its `id`, the `revision` that it runs, the instant at which it `started_at`, and its `depth`, which counts the calls above it |
 | `space` | the name of the run's space |
@@ -197,7 +199,7 @@ What the output may read is the types page's to say (types §2.2): it reads the 
 
 Before any type is looked at, the check refuses a document in which:
 
-1. an object holds a field that it does not take, or the file names a key twice, or nests deeper than a file may ([bounds](bounds.md) §1), or `kinegraph` is not `1`;
+1. an object holds a field that it does not take, or a field holds a value of a form that this page does not give it, or the file names a key twice, or nests deeper than a file may ([bounds](bounds.md) §1), or `kinegraph` is not `1`;
 2. two nodes share an id, two message edges share an id, or two edges share their `from`, `port` and `to`;
 3. an edge or a message edge names a node that the document does not hold, an edge leaves and enters one node, or the edges make a cycle;
 4. an edge or a message edge leaves a port that its node does not have;
@@ -205,10 +207,11 @@ Before any type is looked at, the check refuses a document in which:
 6. there is no trigger;
 7. an edge leaves the `error` port of a node that does not say `on_error: continue` (foundations §2.3);
 8. a message edge's `to` is not a call node;
-9. `retry` or `timeout_seconds` stands on a node whose kind's work is not done in attempts, `retry` stands on a node of a mounted process, or `join`, `when` or `on_error` stands on a receive, which has no firing (foundations §2.5);
+9. `retry` or `timeout_seconds` stands on a node whose kind's work is not done in attempts, `retry` stands on a node of a mounted process, `join`, `when` or `on_error` stands on a receive, which has no firing (foundations §2.5), or `join` or `when` stands on a collect, whose firing neither decides (foundations §2.2);
 10. an expression stands where none may, a slot holds what is not a path, a literal text is a path that opens with `$.` where an expression may stand, or the text of an expression, of a guard in CEL or of a pattern does not parse, or one of them, or a predicate, passes its bound (bounds §2);
 11. a secret is read anywhere but as the whole of an expression in the configuration of an effect or a process (§4);
-12. an expression makes a function, or names one that it may not, or a guard in CEL calls a function that is not of CEL's standard definitions (§4).
+12. an expression makes a function, or names one that it may not, or a guard in CEL calls a function that is not of CEL's standard definitions (§4);
+13. `non_retryable_error_types` names an error type that no attempt of the node can fail with ([errors](errors.md) §5).
 
 The foundations add what the check refuses of regions and of joins (§2.1, §2.2), and the types page what it refuses of reads and of fit. The check reports every finding, each with its file, line and column (types §3).
 
@@ -225,10 +228,11 @@ These add to the words of the foundations and of the types page.
 | **namespace** | the part of a kind's name before its first dot, which says whose kind it is |
 | **event**, of a trigger | what is delivered to the trigger, and starts a run |
 | **input** | what a run is given at its start |
-| **output** | what a run that completed returns, as the document's `output` states it. In a path, `steps.<id>.output` is what that node emitted |
+| **output** | what a run that completed returns, as the document's `output` states it. In a path, `output` is the key of `steps.<id>.output`, which reads what that node emitted |
 | **source** | where a path starts: the input, a node, the time, the run, its space, a secret, an event |
 | **slot** | a path between `{{` and `}}` in a template. The value at the path is printed there |
 | **subject** | the path that a predicate tests |
+| **names**, of a document and a kind | a document names the kind of each of its nodes, and each kind that a node's configuration lists in the field that the node's kind's manifest marks with `node_kinds` (§2) |
 
 Never said, with what is said instead:
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-output"
-description = "What the program says of itself, and the schema by which other languages read it."
+description = "What the program says of itself, and the schemas by which other languages read the published language."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,10 +13,13 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+graphs.workspace = true
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
 serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
 serde_json.workspace = true
 
 [dev-dependencies]
+# The tests validate the pages' examples, planted faults and the types' output against the generated schemas. It fetches nothing, since every feature is off.
+jsonschema = { version = "0.64.1", default-features = false }
 # The tests read `crates/map.toml`.
 toml = { version = "1.2.2", default-features = false, features = ["parse", "serde", "std"] }

@@ -40,11 +40,11 @@ An occurrence is first *recorded*, and then *taken*. To record it is to write it
 | `answered`, `hold_answered` | the server, for an `answer` that it is sent |
 | `stop_requested` | the server, for a `stop` that it is sent; or the caller's step |
 
-An occurrence that arrives twice has one id, and the machine takes the first (L4). Nothing is recorded for a run that has ended: an occurrence would change nothing there (machine §5.10).
+An occurrence that arrives twice has one id, and the machine takes the first (L4), but for an `answered` that changed nothing, whose id is not taken (machine §2). Nothing is recorded for a run that has ended: an occurrence would change nothing there (machine §5.10).
 
 **What is recorded is taken.** An occurrence that the store holds for a live run is taken, however the server ends meanwhile (§6).
 
-**What the server answers.** A `message` and an `answer` (API §7.1) are answered with what the machine made of them. The server records the occurrence, and answers once its step is made: with the message's verdict, or with whether the answer counted. For a run that has ended it answers as the API page says: `run_ended` for a message, and `not_open` for an answer. A `stop` waits for no step: the server records the occurrence, and answers with the status of the run's record.
+**What the server answers.** A `message` and an `answer` (API §7.1) are answered with what the machine made of them. The server records the occurrence, and answers once its step is made: with the message's verdict, or with whether the answer counted, and with the violation where a question's value did not pass (machine §5.6). For a run that has ended it answers as the API page says: `run_ended` for a message, and `not_open` for an answer. A `stop` waits for no step: the server records the occurrence, and answers with the status of the run's record.
 
 ## 3. A step is one transaction
 
@@ -73,13 +73,13 @@ The runner makes each step in one transaction of the store. In it, the runner ma
 
 A worker makes the three calls over HTTP (worker §3, §5), and the server answers each from the store.
 
-**`take`.** A worker is handed an attempt that is open and may start (worker §4), in the worker's space, of a kind and version that the worker carries or of a namespace that it said ([providers](providers.md) §4). The server writes that the attempt is handed out, with the instant, before the answer leaves (worker §4). Of the attempts that a worker may be handed, the one that has been able to start for longest goes first. Where there is none, the server holds the request for as long as the worker said (API §6), and answers as soon as a step opens one.
+**`take`.** A worker is handed an attempt that is open and may start (worker §4), in the worker's space, of a kind and version that the worker carries or of a namespace that it said ([providers](providers.md) §4). The server writes that the attempt is handed out, with the instant, before the reply leaves (worker §4). Of the attempts that a worker may be handed, the one that has been able to start for longest goes first. Where there is none, the server holds the request for as long as the worker said (API §6), and answers as soon as a step opens one.
 
-**`beat` and `settle`.** A `beat` writes its instant. A `settle` is validated as the worker page says (§3), and the server then records `attempt_settled` for the run: with the result, with the failure, or, where a result did not pass, with the violation. It answers `accepted` or `violated` once that is written. The first settlement of an attempt counts, and a later one is answered `ended`.
+**`beat` and `settle`.** A `beat` writes its instant. A `settle` is validated as the worker page says (§3), and the server then records `attempt_settled` for the run: with the result, with the failure, or, where what was settled did not pass, with the violation, and for a failure also with what it said of another attempt ([errors](errors.md) §4). It answers `accepted` or `violated` once that is written. The first settlement of an attempt counts, and a later one is answered `ended`.
 
-**What the engine ends.** The runner settles an attempt as failed at the instant at which the worker page says that it has failed (§4): as `attempt.lost`, 90 seconds after the attempt was handed out or last beat; as `attempt.timed_out`, at its deadline; and as `attempt.no_worker`, where no worker was handed it in its node's `timeout_seconds`. Each is an `attempt_settled` that the runner records.
+**What the engine ends.** The runner settles an attempt as failed at the instant at which the worker page says that it has failed (§4): as `attempt.lost`, 90 seconds after the attempt was handed out or last beat; as `attempt.timed_out`, at its deadline; and as `attempt.no_worker`, where no worker was handed it in its `timeout_seconds` (worker §4). Each is an `attempt_settled` that the runner records.
 
-**The server's own work.** The server itself does the work of a kind of kinegraph's own that a worker does ([pack](pack.md) §1), and no worker is handed an attempt of it. Such an attempt is handed out at the instant at which the server begins it, it ends by its deadline as any attempt does, and the runner records its settlement.
+**The server's own work.** The server itself does the work of a kind of kinegraph's own that a worker does ([pack](pack.md) §1, [agent](agent.md)), and no worker is handed an attempt of it. Such an attempt is handed out at the instant at which the server begins it, it ends by its deadline as any attempt does, and the runner records its settlement.
 
 **Upkeep** (providers §5) is a job that a provider's worker is handed by its namespace, as it is handed any job. It is for no run, so nothing is recorded for one: the runner makes its next attempt by the rule that a firing's work has, and tells intake how the job ended, as the providers page says.
 
@@ -101,8 +101,8 @@ A server that starts on a store that holds live runs goes on from the store alon
 - **Each occurrence that was recorded and not taken is taken,** in the order of its number.
 - **Each timer whose instant came while no server ran fires,** in the order of the instants.
 - **Each attempt of the server's own work that was handed out is lost.** The server that did it is gone, so the runner settles the attempt as `attempt.lost` at once. One that was open and not yet begun is begun as any is (§4).
-- **Every other attempt is where the instants put it.** The time while no server ran counts: an attempt whose last beat is 90 seconds old is lost, one whose deadline has passed has timed out, and one that has waited for a worker for its node's `timeout_seconds` has failed for want of one (worker §4). A worker whose work went on meanwhile learns of it at its next `beat`, which is answered `stop`. The machine makes another attempt where the node allows one (machine §5.3).
-- **A request that the server held is gone** with its connection: a `take`, and a `read` that waited (API §6). Its sender asks again.
+- **Every other attempt is where the instants put it.** The time while no server ran counts: an attempt whose last beat is 90 seconds old is lost, one whose deadline has passed has timed out, and one that has waited for a worker for its `timeout_seconds` has failed for want of one (worker §4). A worker whose work went on meanwhile learns of it at its next `beat`, which is answered `stop`. The machine makes another attempt where its rule for retries allows one (machine §5.3, §5.11).
+- **A request that the server held is gone** with the server that held it: a `take`, and a `read` that waited (API §6). Its sender asks again.
 
 ## 7. An ending that the runner writes
 
@@ -136,6 +136,6 @@ Each law names what holds it. L2 and L13 of the [foundations](foundations.md) ho
 
 **Why one server.** A `take` and a `read` wait at the server, and are answered when a step makes what they wait for. With one server, the step and the wait are in one place. Two servers would each have to ask the store, over and over, what the other did. Whoever needs a second server has the Temporal runner, which is made for several.
 
-**Why the time while no server ran counts.** A deadline is an instant, and the worker was handed it. A clock that stopped with the server would give the engine one deadline and the worker another. The machine tries lost work again where the node allows it (machine §5.3), so a server's end costs an attempt, and no run.
+**Why the time while no server ran counts.** A deadline is an instant, and the worker was handed it. A clock that stopped with the server would give the engine one deadline and the worker another. The machine tries lost work again where its rule for retries allows it (machine §5.3, §5.11), so a server's end costs an attempt, and no run.
 
 **Why the server does the work of kinegraph's own kinds itself.** A server in development starts with nothing beside it (settings §5), and a workflow that sends one request must run there. So that work needs no worker to be started.

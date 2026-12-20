@@ -1,14 +1,14 @@
 # The pack that kinegraph carries
 
-Three kinds whose work is outside the engine: a request to an address, a payload sent to an address, and a question to a model. Each is an effect as an author's own is. Its work is done in attempts by a worker ([worker](worker.md)), it has a manifest ([manifest](manifest.md)), and it emits on `main` or fails to `error`. They are kinegraph's own in two ways alone: a document names them with no namespace, at version `1`, and the check carries their manifests, so no lock file holds them. This page builds on those two pages, on [the document](document.md), on [the machine](machine.md) and on [starts](starts.md), and uses their words.
+Three kinds whose work is outside the engine: a request to an address, a payload sent to an address, and a question to a model. Each is an effect as an author's own is. Its work is done in attempts by a worker ([worker](worker.md)), it has a manifest ([manifest](manifest.md)), and it emits on `main` or fails to `error`. They are kinegraph's own in two ways alone: a document names them with no namespace, at version `1`, and the check carries their manifests, so no lock file holds them. A fourth kind is kinegraph's own in the same ways, a process whose turns ask the model that `llm` asks, and the [agent](agent.md) page states it. This page builds on those two pages, on [the document](document.md), on [the machine](machine.md) and on [starts](starts.md), and uses their words.
 
 ## 1. The three
 
 | Kind | What a node of it does | What `main` gives |
 |---|---|---|
-| `http_request` | sends one request to an address and reads the answer | the answer's status and body, whether the body was cut, and how long the answer took |
-| `webhook` | sends a payload to an address | the answer's status, and how long the answer took |
-| `llm` | asks a model one question | the answer, as text or as a value of a schema, and what the question used |
+| `http_request` | sends one request to an address and reads the reply | the reply's status and body, whether the body was cut, and how long the reply took |
+| `webhook` | sends a payload to an address | the reply's status, and how long the reply took |
+| `llm` | asks a model one question | the reply, as text or as a value of a schema, and what the question used |
 
 Each takes `retry` and `timeout_seconds`, as every effect does (document §2). The manifests of `http_request` and `webhook` state `"timeout_seconds": 30`, and none of the three states `retry`, so the document page's values hold.
 
@@ -29,7 +29,7 @@ An address is judged in two steps, in this order. First, an IPv6 address in the 
 
 A url that does not pass fails the attempt with `http.blocked_url`, and no further attempt is made. A name that resolves to no address fails as a connection that was not made does (§3), and may be tried again.
 
-The request is sent to one of the addresses that were checked, directly and through no proxy, and to no other, so a name that resolves otherwise a moment later changes nothing. A redirect is not followed: an answer whose status is in the 300s is an answer like any other, judged by its status.
+The request is sent to one of the addresses that were checked, directly and through no proxy, and to no other, so a name that resolves otherwise a moment later changes nothing. A redirect is not followed: a reply whose status is in the 300s is a reply like any other, judged by its status.
 
 ## 3. `http_request`
 
@@ -41,7 +41,7 @@ The request is sent to one of the addresses that were checked, directly and thro
 | `query_params` | an object whose values are text, numbers or booleans. Each is added to the url's query: text as it is, a number and a boolean as JSON writes them | none | a template |
 | `body` | an object, sent as JSON | no body | an expression |
 | `auth` | the proof that the request carries (§5) | none | as §5 says |
-| `fail_on_status` | whether an answer outside the 200s is a failure | `true` | a literal |
+| `fail_on_status` | whether a reply outside the 200s is a failure | `true` | a literal |
 
 **What is sent.** The node's headers; then the headers of the proof, each in the stead of a header of the same name; then two that the worker adds where the node wrote none of that name. `Content-Type: application/json` is added where a body is sent. `Idempotency-Key` is added where the method is not `GET`. It holds the SHA-256 of the job's key (machine §4) as UTF-8, in lower-case hexadecimal, since a key may hold characters that a header may not. It is the same at every attempt, so a receiver that keeps it does the work once.
 
@@ -49,24 +49,24 @@ The request is sent to one of the addresses that were checked, directly and thro
 
 | Key | What it holds |
 |---|---|
-| `status_code` | the answer's status |
-| `body` | the answer's body. Its type is `unknown` |
+| `status_code` | the reply's status |
+| `body` | the reply's body. Its type is `unknown` |
 | `truncated` | whether the body was longer than was read |
 | `duration_ms` | from the sending to the last byte read, in milliseconds |
 
-At most 524,288 bytes of a body are read. `body` is null where the answer has none. It is a value where the answer names a media type of JSON, the body was not cut, and the body is JSON. Otherwise it is text: the bytes read as UTF-8, with the mark of replacement at each that is not.
+At most 524,288 bytes of a body are read. `body` is null where the reply has none. It is a value where the reply names a media type of JSON, the body was not cut, and the body is JSON. Otherwise it is text: the bytes read as UTF-8, with the mark of replacement at each that is not.
 
-**How the answer is judged**, where `fail_on_status` is `true`:
+**How the reply is judged**, where `fail_on_status` is `true`:
 
-| The answer | What follows |
+| The reply | What follows |
 |---|---|
 | a status in the 200s | `main` |
-| status 429 | a failure of type `http.rate_limited`, retryable. It says to wait what the answer's `Retry-After` says, where that is a number of seconds written in digits alone, and 30 seconds otherwise |
-| status 408, or one in the 500s | a failure of type `http.unavailable`, retryable |
-| any other status | a failure of type `http.status`, not retryable. Its `details` hold `status_code` and `body_excerpt`, the first 500 bytes of the body, read as text as `body` is |
-| none: no connection was made, or it broke | a failure of type `http.unreachable`, retryable |
+| status 429 | a failure with the error type `http.rate_limited`, retryable. It says to wait what the reply's `Retry-After` says, where that is a number of seconds written in digits alone, and 30 seconds otherwise |
+| status 408, or one in the 500s | a failure with the error type `http.unavailable`, retryable |
+| any other status | a failure with the error type `http.status`, not retryable. Its `details` hold `status_code` and `body_excerpt`, the first 500 bytes of the body, read as text as `body` is |
+| none: no connection was made, or it broke | a failure with the error type `http.unreachable`, retryable |
 
-Where `fail_on_status` is `false`, every answer goes to `main`, whatever its status, and only the last row fails.
+Where `fail_on_status` is `false`, every reply goes to `main`, whatever its status, and only the last row fails.
 
 ## 4. `webhook`
 
@@ -80,7 +80,7 @@ Where `fail_on_status` is `false`, every answer goes to `main`, whatever its sta
 
 What is sent is as §3 says, and both of the worker's headers are added, since there is always a body and the method is never `GET`.
 
-`main` gives `status_code` and `duration_ms`, as §3 does, and nothing of the answer's body. The answer is judged as §3's table judges it, so its failures are `http.rate_limited`, `http.unavailable` and `http.unreachable` as there, with one row changed: any status that is not in the 200s, 408, 429 or in the 500s is a failure of type `webhook.rejected`, not retryable, with the same `details`.
+`main` gives `status_code` and `duration_ms`, as §3 does, and nothing of the reply's body. The reply is judged as §3's table judges it, so its failures are `http.rate_limited`, `http.unavailable` and `http.unreachable` as there, with one row changed: any status that is not in the 200s, 408, 429 or in the 500s is a failure with the error type `webhook.rejected`, not retryable, with the same `details`.
 
 ## 5. The proof that a request carries
 
@@ -106,33 +106,33 @@ A node of this kind asks one question of a model through Anthropic's Messages AP
 | `api_key` | the key for the model's service: the read of a secret | required | an expression |
 | `prompt` | what is asked, of at least one character once its reads are resolved | required | a template |
 | `system_prompt` | what the model is told before the question | none | a template |
-| `max_tokens` | the most that the answer may hold, from 1 to 64,000 | 1,024 | a literal |
+| `max_tokens` | the most that the reply may hold, from 1 to 64,000 | 1,024 | a literal |
 | `temperature` | from 0 to 1 | 0 | a literal |
-| `output_schema` | the schema of an object, which the answer must then be | the answer is text | a schema, and no expression |
+| `output_schema` | the schema of an object, which the reply must then be | the reply is text | a schema, and no expression |
 
 **What `main` gives.**
 
 | Key | What it holds |
 |---|---|
-| `text` | the answer's text, and null where `output_schema` is stated |
-| `data` | the answer as a value, of the type that `output_schema` states (manifest §3), and null where none is stated |
+| `text` | the reply's text, and null where `output_schema` is stated |
+| `data` | the reply as a value, of the type that `output_schema` states (manifest §3), and null where none is stated |
 | `model` | the name of the model that answered |
 | `usage` | an object of two whole numbers, `input_tokens` and `output_tokens` |
 
-Where `output_schema` is stated, the model is made to answer with one value of that schema, and the worker validates the value against it (types §2.5). An answer that holds no such value, or one that does not pass, is a failure of type `llm.schema_mismatch`, retryable; where the value does not pass, the failure's message holds the violation (types §2.5). Where none is stated, an answer that holds no text is a failure of type `llm.empty_response`, retryable.
+Where `output_schema` is stated, the model is made to answer with one value of that schema, and the worker validates the value against it (types §2.5). A reply that holds no such value, or one that does not pass, is a failure with the error type `llm.schema_mismatch`, retryable; the failure's `details` are the violation ([errors](errors.md) §1), which says `missing` of the whole value where the reply holds none. Where none is stated, a reply that holds no text is a failure with the error type `llm.empty_response`, retryable.
 
-**How the service's answer is judged:**
+**How the service's reply is judged:**
 
 | The service answers | What follows |
 |---|---|
-| status 200 | `main` where the answer holds what was asked. Where it does not, `llm.schema_mismatch` or `llm.empty_response`, as the paragraph on `output_schema` says |
-| status 429 | a failure of type `llm.rate_limited`, retryable. It says to wait what the service says, and 30 seconds where it says nothing |
-| status 401 or 403 | a failure of type `llm.auth_error`, not retryable |
-| status 400, 404 or 422 | a failure of type `llm.bad_request`, not retryable |
-| any other status in the 400s | a failure of type `llm.api_error`, not retryable |
-| any other status, or no answer | a failure of type `llm.unavailable`, retryable |
+| status 200 | `main` where the reply holds what was asked. Where it does not, `llm.schema_mismatch` or `llm.empty_response`, as the paragraph on `output_schema` says |
+| status 429 | a failure with the error type `llm.rate_limited`, retryable. It says to wait what the service says, and 30 seconds where it says nothing |
+| status 401 or 403 | a failure with the error type `llm.auth_error`, not retryable |
+| status 400, 404 or 422 | a failure with the error type `llm.bad_request`, not retryable |
+| any other status in the 400s | a failure with the error type `llm.api_error`, not retryable |
+| any other status, or no reply | a failure with the error type `llm.unavailable`, retryable |
 
-Each failure that is not retryable holds the status in its `details`.
+Each failure that is not retryable holds the status in its `details`, as `status_code`.
 
 An attempt that is made again asks again, and the service counts the question again. Nothing here makes a question safe to repeat.
 
@@ -147,6 +147,8 @@ The manifests of the three refuse most of what can be written wrongly, as any ma
 5. `output_schema` is not the schema of an object.
 
 The fourth is refused of a trigger at the door too (starts §5).
+
+The check refuses the same of a node's item that names one of the three (manifest §3). A job of one of them that a process asked for ends with `config.violated` (machine §5.11) where its turn's `with` gives a position that the second keeps for the read of a secret: those positions are the item's to fill.
 
 ## 8. Laws
 
@@ -188,4 +190,4 @@ Never said, with what is said instead:
 
 **Why the key for the model is read in the configuration.** A key that the worker held by itself would be one that withholding knows nothing of, and one that every node of the worker shares. Read as a secret, it is a name in the document, a value in the worker alone, and withheld from what the node gives back.
 
-**Why `webhook` stands beside `http_request`.** It says less and gives less: a payload, an address, and whether the receiver took it. A node that only tells another system something reads as that, and nothing of the receiver's answer enters the run.
+**Why `webhook` stands beside `http_request`.** It says less and gives less: a payload, an address, and whether the receiver took it. A node that only tells another system something reads as that, and nothing of the receiver's reply enters the run.

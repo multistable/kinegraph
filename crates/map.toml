@@ -42,7 +42,7 @@ infrastructure = ["hosts"]
 says = "The programs: each composes, and holds no logic."
 
 [row.cli]
-says = "The program's commands, and the typed client of its HTTP API."
+says = "The program's leaves, and the typed client of its HTTP API."
 
 [row.packs]
 says = "Sets of kinds, built on `sdk` and `formats` alone, as anyone's pack is."
@@ -54,7 +54,7 @@ says = "The six bounded contexts."
 says = "Closed formal machinery, such as a language and its evaluator, that knows no word of kinegraph."
 
 [row.sdk]
-says = "What a step in Rust is written with."
+says = "What a kind's work in Rust is written with."
 
 [row.formats]
 says = "The published language: a crate for each context, and one for what the program says as a whole."

@@ -24,8 +24,8 @@ A record is not what a run goes on from. A run goes on from the occurrences that
 | `edition` | the edition that the run keeps, from its first step on ([versions](versions.md) §2) |
 | `status` | `pending`, `running`, or how the run ended (§3) |
 | `written_by` | who wrote the status: `machine` or `runner` (§3) |
-| `error` | where the run ended as `failed`: an error's `type`, `message` and `details` (document §4) |
-| `trigger` | the id of the trigger that the run started from. Its firing's emission is the run's event |
+| `error` | where the run ended as `failed`: its error ([errors](errors.md) §3.3) |
+| `trigger` | the id of the trigger that the run started from. Its firing's emission is the run's event of a trigger |
 | `started_by` | the name of the principal that started the run, for a start by name. A run that a request at the door, a provider's event or a call started has none |
 | `caller` | where the run was called: the caller's run, node, tag and depth |
 | `key` | the start's key, where it had one |
@@ -47,9 +47,9 @@ A record holds every firing of the run, each by its node and its tag:
 | `node`, `tag` | the firing's key (machine §4) |
 | `phase` | the firing's phase (foundations §2.3) |
 | `ports` | the ports that it made active |
-| `config`, `secrets` | for a firing whose work is done outside the machine: its configuration as it was resolved when the firing started, and the secrets that it reads, as a job carries both (worker §2) |
-| `asked` | for an approval: its title and its context as they were resolved (kinds §6) |
-| `error` | where the firing failed: the error's `type`, `message` and `details` |
+| `config`, `secrets` | for a firing whose work is done outside the machine: its configuration as it was resolved when the firing started, and every read of a secret in it, as the state keeps both (machine §7). Each read is written as an item of a job's `secrets` is (worker §2) |
+| `asked` | for an approval node: its title and its context as they were resolved (kinds §6) |
+| `error` | where the firing failed: its error ([errors](errors.md) §1) |
 | `attempts` | the attempts at its work (§2.3) |
 | `turns` | for a process that takes turns: how many it has taken |
 | `called_run` | for a call: the id of the run that it started |
@@ -60,14 +60,14 @@ A firing that was skipped, or that failed because of what came before it, is the
 
 ### 2.3 Of an attempt
 
-A firing's `attempts` are those at its job, and for a process that takes turns those at its newest turn alone. So a process that takes turns for months keeps no more of them than an effect does.
+A firing's `attempts` are those at its job, and for a process that takes turns those at its newest turn alone. So a process that takes turns for months keeps no more of them than an effect does. A job that a process asked for keeps all of its own (§2.7).
 
 | Field | What it is |
 |---|---|
 | `attempt` | the attempt's number, from 1 |
 | `worker` | the name and the build of the worker that took it (worker §3), where one did |
 | `handed_out_at`, `ended_at` | the instants at which it was handed out and at which it ended |
-| `failure` | where it failed: the failure as the worker, the runner of a mounted process or the engine settled it, with its `type`, `message`, `details` and `retryable` (worker §3, §4) |
+| `failure` | where it failed: the failure as the worker, the runner of a mounted process or the engine settled it ([errors](errors.md) §1) |
 
 ### 2.4 Of a token
 
@@ -115,20 +115,46 @@ A record holds each receipt too:
 
 | Kind | What else it says |
 |---|---|
-| `job` | the kind and version of the node, and whether an attempt is handed out |
+| `job` | the kind and version of the node, or of an asked job its own (§2.7), and whether an attempt is handed out |
 | `timer` | the timer's name, and the instant at which it is due |
 | `called_run` | the called run's id |
-| `approval` | the instant at which its window ends. Its firing says what is asked (§2.2) |
-| `held_step` | the instant at which its window ends. The firing's last attempt says why it is held |
+| `approval` | the instant at which its window ends. Its firing says what is asked (§2.2), and an asked approval says it itself (§2.7) |
+| `held_firing` | the instant at which its window ends. The firing's last attempt says why it is held |
 | `process` | nothing more. It is a process that takes turns and has none at work: it waits for its next event |
 
 A run that is live and whose `open` is empty is between two steps.
+
+### 2.7 Of what a process asked for
+
+A record holds each job and each approval that a turn of a process asked for (machine §5.11), each by its firing and the id that the turn gave it. An asked job:
+
+| Field | What it is |
+|---|---|
+| `node`, `tag`, `id` | the firing that asked for it, and the id that its turn gave it |
+| `kind` | its kind and version |
+| `config`, `secrets` | its configuration and the secrets that it reads, as a job carries both (worker §2) |
+| `attempts` | every attempt at it (§2.3) |
+| `result`, `error` | how it ended: its result, or its error ([errors](errors.md) §1). One that ended because its firing closed has neither |
+| `asked_at`, `ended_at` | the instants at which it was asked for and at which it ended |
+| `changed` | the record's number at the write that last changed it |
+
+An asked approval:
+
+| Field | What it is |
+|---|---|
+| `node`, `tag`, `id` | the firing that asked for it, and the id that its turn gave it |
+| `asked` | its title and its context, as the turn gave them, and a question's `answer_schema` |
+| `ended` | how it ended: `approved`, `rejected` or `timed_out`, as an approval node's ports are named (kinds §6), or `withdrawn`, where its firing closed first. A question ends `provided` or `declined` where an approval that is none ends `approved` or `rejected` (machine §5.6) |
+| `resolved_by`, `comment` | where a person answered: who, and their comment |
+| `value` | where a question ended `provided`: the value that the person gave |
+| `asked_at`, `ended_at` | the instants at which it was asked for and at which it ended |
+| `changed` | the record's number at the write that last changed it |
 
 ## 3. Who wrote the status
 
 `written_by` is `machine` where the machine worked the status out: `pending`, `running`, `completed`, `failed` and `cancelled` (foundations §2.3).
 
-It is `runner` for the three endings that are written from outside the machine (foundations §2.3): `terminated` and `timed_out`, where the run was ended from outside it, and `failed`, with an error of the type `engine.failed`, where the engine itself could not go on. The runner observes such an ending and writes it. No step is made for it, so the state says nothing of it, and the runner settles the record as the machine settles a run that ends as `failed`: each firing that was pending is shown as skipped, each that was running as failed, with the run's end as its reason, and `open` is empty.
+It is `runner` for the three endings that are written from outside the machine (foundations §2.3): `terminated` and `timed_out`, where the run was ended from outside it, and `failed`, with the error `engine.failed`, where the engine itself could not go on. The runner observes such an ending and writes it. No step is made for it, so the state says nothing of it, and the runner settles the record as the machine settles a run that ends as `failed`: each firing that was pending is shown as skipped, each that was running as failed, with the error `run.ended` ([errors](errors.md) §3.1), each asked job that was at work as ended, with neither result nor error, and each asked approval that was open as `withdrawn`, each of the two with the instant at which the run ended as its `ended_at` (§2.7), and `open` is empty.
 
 ## 4. What is whole, and what is never there
 
@@ -160,11 +186,11 @@ Within a space, runs are found by any of these, and by several together:
 
 They come newest first, by the instant at which they started. How many come at once, the [API](api.md) page says (§5).
 
-So the approvals that wait for an answer in a space are the open `approval`s of its runs, each with what its firing asks, and its held steps are their open `held_step`s. Neither is kept anywhere else.
+So the approvals that wait for an answer in a space are the open `approval`s of its runs, each with what it asks, and its held firings are their open `held_firing`s. Neither is kept anywhere else.
 
 ## 7. Keeping up with a run
 
-The *parts* of a record are the run's own fields (§2.1), taken together as one part; each firing; each token; each message; and each receipt. No part is removed while the record is kept, and each says, as `changed`, the record's number at the write that last changed it.
+The *parts* of a record are the run's own fields (§2.1), taken together as one part; each firing; each token; each message; each receipt; and each asked job and each asked approval (§2.7). No part is removed while the record is kept, and each says, as `changed`, the record's number at the write that last changed it.
 
 A reader that holds a record as of a number asks for what changed after it. It is answered with an *update*: the record's number, and each part whose `changed` is greater than the number that the reader gave, as that part now stands. A reader that puts each part of an update where the one that it holds was has the record as it stands (R3).
 
@@ -191,7 +217,7 @@ These add to runs' words.
 |---|---|---|
 | **record** | what a reader is shown of a run | runs |
 | **number**, of a record | how many writes have changed it | runs |
-| **part**, of a record | the run's own fields, a firing, a token, a message or a receipt | runs |
+| **part**, of a record | the run's own fields, a firing, a token, a message, a receipt, an asked job or an asked approval | runs |
 | **update** | the parts of a record that changed after a number, as they now stand | runs |
 
 Never said, with what is said instead:
@@ -211,7 +237,7 @@ Never said, with what is said instead:
 
 **Why an update says what is true now.** A reader that was away for an hour wants the run as it is, and not ten thousand changes to replay. The parts carry their own instants, so nothing about the order is lost.
 
-**Why every payload is whole.** A reader who asks what a firing was given, or what it emitted, is debugging, and a payload that was cut short answers a different question. A rule that reads the names of keys replaces a model's count of its tokens as readily as a credential, and it keeps nothing out that is not kept out already: a secret is a name from the document to where the work is done (law 17).
+**Why every payload is whole.** A reader who asks what a firing was given, or what it emitted, is debugging, and a payload that was cut short tells them something else. A rule that reads the names of keys replaces a model's count of its tokens as readily as a credential, and it keeps nothing out that is not kept out already: a secret is a name from the document to where the work is done (law 17).
 
 **Why the attempts of the newest turn alone.** A process may take turns for months. Its tokens are bounded by its ports' caps, and its attempts would be bounded by nothing.
 

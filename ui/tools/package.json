@@ -1,0 +1,27 @@
+{
+  "name": "kinegraph-ui-tools",
+  "private": true,
+  "description": "The programs that write and check the design system of kinegraph's web page.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "gen": "node generate.ts",
+    "boards": "node boards.ts",
+    "artifact": "node artifact.ts",
+    "typecheck": "tsc",
+    "test": "vitest run --dir tests --testTimeout=4000"
+  },
+  "devDependencies": {
+    "@csstools/css-color-parser": "4.2.8",
+    "@csstools/css-parser-algorithms": "4.0.3",
+    "@csstools/css-tokenizer": "4.0.3",
+    "@types/node": "^26.0.0",
+    "parse5": "8.1.1",
+    "postcss": "8.5.34",
+    "postcss-selector-parser": "7.2.1",
+    "prettier": "3.10.2",
+    "typescript": "7.0.2",
+    "vitest": "^5.1.2",
+    "zod": "4.6.7"
+  }
+}

@@ -8,6 +8,15 @@ Its contract is [principals and what they may do](principals.md): how a server k
 
 ## Language
 
+Owns, each word with the page that defines it:
+
+| Word | Defined on |
+|---|---|
+| **signed credential** | [principals](principals.md) |
+| **session** | [principals](principals.md) |
+| **listed credential** | [principals](principals.md) |
+| **development identity** | [principals](principals.md) |
+
 Owns, defined here:
 
 | Word | Meaning |
@@ -30,7 +39,9 @@ Never says, with what it says instead:
 |---|---|
 | token, of what a caller presents | credential |
 
-**Translates at:** **token**: runs' word; access says credential. **provider**: graphs' word for an outside system whose catalogue defines kinds; access says identity provider in full.
+Nor does it say what the [principals](principals.md) page lists as never said, and it says what that page says instead.
+
+**Translates at:** **token**: runs' word; access says credential. **provider**: graphs' word for code whose kinds an outside system's catalogue defines; access says identity provider in full.
 
 ## Laws
 

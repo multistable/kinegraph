@@ -43,11 +43,15 @@ What a value may be, where a workflow says so, and what the check proves before 
 | tagged union | one of several objects, told apart by one key that each of them fixes to a value of its own | `oneOf` |
 | named type | a type that is defined once and used by its name. A name may not lead back to itself | `$ref` into `$defs`, or into `definitions` in Draft 7 |
 
+**A schema that a field of a document or of a manifest holds is a JSON object,** and `{}` names no type. Inside one, `true` and `false` stand where JSON Schema allows a schema, as in `"additionalProperties": false`.
+
 An object that takes no other key is *exact*, and one that takes any is *loose*. A schema that says nothing of its other keys is loose, as JSON Schema has it.
 
 A position is an object or a list only where `type` says so. `properties` and `items` say nothing of a value of another type, so without `type` beside them the position is `unknown`.
 
 A schema names its draft, and one that names none is read as the 2020-12 draft of JSON Schema. The check reads Draft 7 too. Within the language the two drafts differ in one thing: Draft 7 ignores every keyword beside a `$ref`. The check follows it, and reads a Draft 7 schema as the 2020-12 schema that leaves those keywords out.
+
+A schema that a field of a document or of a manifest holds is read on its own: each `$ref` in it resolves as JSON Schema resolves it in a file that holds that schema and nothing else, never against the file that holds it. So the `$defs` that it names travel with it, and a schema reads the same wherever it is held. The check refuses a `$ref` or a `$dynamicRef` that does not resolve inside that file as it is written, whether it names another file or a place that the file does not hold. What Draft 7 ignores beside a `$ref` can still be resolved into, as `definitions` are. The engine fetches no schema, at the check or in a run, so a run would have nothing to validate a value against there (§2.5).
 
 A schema may say more than a type:
 
@@ -81,7 +85,7 @@ A document reads from these sources, and each has a type:
 
 A read names a source and then a path of keys and indexes into it. Five rules give it a type or refuse it.
 
-1. **A reference names an ancestor.** A node reads what a node before it in the graph emitted, never itself and never a node after it. A node inside a region other than the root region is read only from inside that region: it fires once for each tag of the region, so a read of it by a node outside the region, or by the graph's output, names no one firing, and the check refuses it. What a collect gathered is the way out of its map's region.
+1. **A reference names an ancestor.** A node reads what a node before it in the graph emitted, never itself and never a node after it. A node may be in more than one region (foundations §2.1). One that is in a region other than the root region is read only by a node that shares such a region with it: it fires once for each tag of each region that it is in, so a read of it by a node that shares none of them, or by the graph's output, names no one firing, and the check refuses it. A reader that is also in a region that the node is not in may fire under that region's tags too, where the node has no firing, and rule 5 says of the read whether it may be missing. What a collect gathered is the way out of its map's region.
 2. **A key that need not be there reads as its type, and may be missing.** A read of a missing key gives no value, and nothing makes a null of it (§2.6). So a read of a key that its schema does not require has the key's type, and the check knows one thing more of it: it *may be missing*. So may a read of an item of a list, which may be shorter, and so may every read below such a key or item. An object that is given such a read at a key need not have the key, whether an expression builds the object or a document writes it. A key that is there and holds null is another matter: its schema says whether it may, as "T or null".
 3. **A read names only what a schema declares.** The check decides each key by what it is read from:
    - an exact object, or a position that takes no object: the key cannot be there, and the read is a mistake. A step by key through a list is such a mistake in a slot and in a predicate. In an expression it maps over the list (§2.4);
@@ -89,7 +93,7 @@ A read names a source and then a path of keys and indexes into it. Five rules gi
    - a loose object, or an `unknown` position: the key may be there, and the check cannot tell the read from a mistake.
 
    The document is refused in the first case until the path is mended, and in the third until a type is stated where the value is made. A read may end at a declared position whose type is `unknown`.
-4. **Several ports are taken in turn.** Where the reader can be reached from more than one port of the node that it reads, the check takes each of those ports in turn and checks the reader once for each. Every read of that node is then typed from the one port, and so is each expression that holds such a read, so no read needs a type that covers two ports. A key that one port declares and another cannot take is missing from the other. The read is a mistake only where none of them declares the key. A read into a tagged union takes each member in turn, in the same way.
+4. **Several ports are taken in turn.** Where the reader can be reached from more than one port of the node that it reads, the check takes each of those ports in turn and checks the reader once for each. Every read of that node is then typed from the one port, and so is each expression that holds such a read, so no read needs a type that covers two ports. A key that one port declares and another cannot take is missing from the other. The read is a mistake only where none of them declares the key. A read into a tagged union takes each member in turn, in the same way. Under a tag that one of that node's ports made (foundations §2.1), a read of the node gives the token that made the tag, whichever other port also reaches the reader. Under any other tag, a read gives nothing of a port that makes tags. Of the other ports that reach the reader, more than one may hold a token of the firing that is read, since a node that stays open inside a region makes no tags there (foundations §2.1). A read then gives the token of the first of those ports that holds one, in the order of the document's edges: a port stands where the first edge that leaves it stands.
 5. **A read of a node that need not have fired may be missing.** A node fires when its join is satisfied, and only `all_success` needs every in-edge taken. So a read of an earlier node is *sure* where a path of edges leads from the port to the reader and every node on it after the node that is read joins by `all_success`, the reader among them: the reader then fires only where that port was active. No path through a collect makes a read sure: a collect fires when its region's work has settled or it stops waiting, whatever its in-edges came to (foundations §2.1). Any other read of a node may be missing. What an edge or a message edge reads, in its guard or its payload, it reads where its port is active: it is sure of that port's node, and of an earlier node by the same rule, with the port's node as the reader. Every read of a node in the graph's output may be missing: the output is read when the run completes, whatever was skipped on the way.
 
 A type is stated where a value is made: in the workflow's input schema, in the schema that a trigger declares for its event, and in a node's configuration, for a port whose kind leaves a position `unknown`. A kind that has such a position in a port says which field of the node's configuration states it. The engine validates the value against the stated schema when the value is made (§2.5).
@@ -157,11 +161,11 @@ Where a row says that the result may be missing, the tree gives no value there, 
 
 Arithmetic takes numbers, an ordering takes two numbers or two texts, and a built-in function takes what each of its parameters says. The check refuses an operand or an argument of another type, `unknown` included: the author states the type where the value is made. Every other operand is a destination that takes any value, and so are a parameter that takes any value, a slot, and a key or an item of what an expression builds.
 
-An expression can still fail when it runs, as where a function is given text that it cannot read as a number. It then fails the firing that it feeds, as a configuration that does not pass does (§2.5).
+An expression can still fail when it runs, as where a function is given text that it cannot read as a number. It then fails the firing that it feeds, with `expression.failed` ([errors](errors.md) §3.1).
 
 Where the answer is `unknown` and something reads into the result, rule 3 of §2.2 applies: the author states the result's type on the node that carries the expression, and the engine validates the result against it. A stated type promises a value: the position that it states is required, so a result that is not there does not pass.
 
-A guard is a destination that takes a boolean. The check refuses a guard whose tree gives another type, "a boolean or null" included, and a guard whose tree may be missing. Where the tree gives `unknown`, the guard is its own stated type, since a guard has nowhere else to state one: its result is validated as a boolean when it runs, and a guard that gives anything else, or no value, fails what it guards, as a guard that cannot be evaluated does.
+A guard is a destination that takes a boolean. The check refuses a guard whose tree gives another type, "a boolean or null" included, and a guard whose tree may be missing. Where the tree gives `unknown`, the guard is its own stated type, since a guard has nowhere else to state one: its result is validated as a boolean when it runs, and a guard that gives anything else, or no value, fails what it guards, as a guard that cannot be evaluated does: with `expression.failed`.
 
 A guard may also be written as text in CEL. The check parses it and takes its reads from the tree, and rules 1, 3 and 4 of §2.2 judge them like any others: a read in CEL names an ancestor and a key that a schema declares. The check does not work out what the text gives, so the guard's result is validated as a boolean when it runs. Nor does it tell a text that tests whether a key is there from one that does not. Where rule 2 or rule 5 says that a read may be missing, CEL calls the read an error in the run where it does (§2.6): the guard cannot be evaluated, and it fails what it guards. What §2.6 says of values holds in CEL as in the other forms, and T5 covers it.
 
@@ -175,17 +179,20 @@ A value *passes* a schema when every keyword of the schema is true of it, the re
 |---|---|---|
 | A run's input | the workflow's input schema | The start is refused, and no run exists. A call that started it closes on its `failed` port |
 | A trigger's event | the schema that the trigger declares | The delivery is refused, and starts nothing |
-| A node's configuration, after its reads are resolved | the schema of its kind's configuration | The firing fails before any work is asked for |
-| The result of an attempt | the schema of the port that it names | The attempt fails, and the node's rule for retries decides what follows, as for any failed attempt |
-| What the engine itself works out for a port, as a transform's result | the schema of the port | The firing fails |
-| An emission of a firing that stays open | the schema of its port | The emission is refused, in its turn among the refusals of law 5. A closing emission that does not pass becomes a closing on the `failed` port, with the violation as its error |
+| A node's configuration, after its reads are resolved | the schema of its kind's configuration | The firing fails before any work is asked for, with `config.violated` |
+| The configuration of a job that a process asked for | the schema of its kind's configuration | The job ends before any work is asked for, with `config.violated`, and its end is an event for the process's next turn ([machine](machine.md) §5.11) |
+| The result of an attempt | the schema of the port that it names, for a turn the schema of each port that it emits on, and for a job that a process asked for the schema of its kind's `main`. What a turn gives on `failed` is held to the errors that its kind states ([errors](errors.md) §4) | The attempt fails with `result.violated`, and the node's rule for retries, or that of an asked job's kind, decides what follows, as for any failed attempt |
+| The failure of a firing's attempt, or of an asked job's | what is stated for its error type: by the kind's manifest, or, for an error that a library or a provider makes, by its row ([errors](errors.md) §3.1, §4) | The attempt fails with `failure.violated` instead |
+| What the engine itself works out for a port, as a transform's result | the schema of the port | The firing fails, with `emission.violated` |
+| An emission that arrives as an occurrence of its own, from a mounted process or a called run | the schema of its port, and for what a mounted process closes on `failed` with, the errors that its kind states (errors §4) | The emission is refused, in its turn among the refusals of law 5. A closing emission that does not pass becomes a closing on the `failed` port, with `emission.violated` as its error |
 | A message | the schema of the receive that it names | It gets the verdict that says so, and nothing else changes |
 | A message of a process's own | the schema that the process's kind declares for it | It is refused, and the process takes no turn for it |
-| The state that a process keeps between its turns | the schema that its kind declares for it | The turn fails as an attempt |
+| The value that a person gives a question ([machine](machine.md) §5.6) | the question's `answer_schema` | The answer is refused with the violation, and the question stays open |
+| The state that a process keeps between its turns | the schema that its kind declares for it | The turn fails as an attempt, with `result.violated` |
 
-A value that does not pass is described by one *violation*, the same at every point of entry: the point, a pointer to the position in the value, what the schema expected there, and the kind of value that was found. A violation never carries the value itself.
+A value that does not pass a schema, a bound ([bounds](bounds.md) §1) or a rule of what a process may ask for ([machine](machine.md) §5.11) is described by one *violation*, the same at every point of entry: a pointer to the position in the value, what the schema, the bound or the rule expected there, and the kind of value that was found ([errors](errors.md) §1). A violation never carries the value itself, and what carries the violation says the point of entry.
 
-Every schema that a document or a manifest can state belongs to one row of this table. There is no field for a schema that nothing enforces.
+Every schema that a document or a manifest can state belongs to one row of this table, and so does the one schema that a turn gives, a question's `answer_schema`. There is no field for a schema that nothing enforces.
 
 ### 2.6 Values
 
@@ -225,7 +232,7 @@ The rules for the engine's code are those of the repository's [coding style](../
 
 - **One model, in three languages.** The types that cross a boundary are defined once, in the engine. The schemas, and the TypeScript and Python types, are generated from them, and no client writes the model a second time.
 - **Every published format carries a version:** a document, a manifest, a snapshot, and each message between the engine and a worker.
-- **Error codes are one fixed list**, generated for every client.
+- **The errors that the engine makes are one fixed list** ([errors](errors.md) §3), generated for every client.
 - **The check reports every finding**, in a fixed order, each with its file, line, column and a pointer into the document. Only the machine's refusals stop at the first.
 
 ## 4. Laws
@@ -264,7 +271,7 @@ These add to the words of the foundations. The page that owns a word says more a
 | **validate** | to try a value against a schema, in a run. Before a run, the check is of a document |
 | **pass** | a value passes a schema when every keyword of the schema is true of it |
 | **point of entry** | one of the points of §2.5, where a value is validated |
-| **violation** | the one description of a value that does not pass |
+| **violation** | the one description of a value that does not pass a schema, a bound or a rule of what a process may ask for |
 | **interface** | what a workflow takes and gives, worked out from its checked graph |
 | **kind** | a named sort of node, with a version |
 | **manifest** | what a kind states of itself: its configuration and its ports, as schemas |
@@ -291,11 +298,13 @@ Never said, with what is said instead:
 
 **Why a read names only what is declared.** A read of a key that no schema declares cannot be told from a typing mistake, and such a mistake gives no value in every run and says nothing. The price is a stated type where a value enters from outside, and where an expression's result cannot be worked out and is read.
 
+**Why a read of several emissions goes by the document's order.** Two emissions of one firing on two ports contend for nothing unless one of them closes the firing (foundations §2.4). So they are independent, and a run is the same whichever was recorded first (law 7). A read that gave the one that came last would break that. The order of the document's edges is the same in every run, and a collect with several in-edges reads by it too (kinds §3).
+
 **Why a loose object never fits an exact one.** The run would refuse the first key that the exact one does not name, as the value enters. The check says so before the run.
 
 **Why the type of an expression is worked out, and stated where it cannot be.** The rules of §2.4 are few on purpose. A checker that understood the whole expression language would be a second implementation of it, and the two would drift. Where the rules stop, the author's statement is short, and the run validates the value against it.
 
-**Why `unknown` fits nothing but a destination that takes any value.** Any softer answer needs a third verdict, "cannot say", and a document full of those is a document that the check has not checked.
+**Why `unknown` fits nothing but a destination that takes any value.** Any softer answer needs a third outcome, "cannot say", and a document full of those is a document that the check has not checked.
 
 **Why a refinement is no part of fit.** Whether text matches a pattern depends on the value, which exists only in a run. The check answers what it can prove, and the point of entry answers for the rest.
 

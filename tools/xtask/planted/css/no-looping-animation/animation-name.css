@@ -1,0 +1,6 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* A planted fault. */
+.k-lamp {
+  /* The fault: an animation by its name alone, which runs the keyframes that it names. */
+  animation-name: k-blink;
+}

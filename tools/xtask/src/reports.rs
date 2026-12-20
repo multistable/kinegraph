@@ -25,7 +25,7 @@ pub(crate) enum Report {
     Diff,
     /// A line for each file that its tool would write otherwise: its path, whole or from `at`, or the repository's own `stale <path>: <what to do>`.
     Files,
-    /// GitHub's workflow commands, as ruff, oxlint, ast-grep and vitest print them.
+    /// GitHub's workflow commands, as ruff, oxlint, ast-grep and vitest print them, and as a member's own program may, where `members.toml` gives its check this form.
     Github,
     /// Import-linter's: the imports that a contract refuses, and the modules that it does not list.
     ImportLinter,
@@ -167,15 +167,17 @@ fn diff(stdout: &str) -> Vec<Told> {
     told
 }
 
-/// Reads the workflow command of an error. Ruff titles it `ruff (<code>)`, and says the place and the code again before the message, and its help after. Oxlint titles it `<plugin>(<rule>)`, or `oxlint` where the fault is of no rule, such as a suppression that silences nothing, and says the place again before the message. Ast-grep titles it by the rule's id, `<rule>.<language>`. Vitest titles it by the test, after the file and a space.
+/// Reads the workflow command of an error. Ruff titles it `ruff (<code>)`, and says the place and the code again before the message, and its help after. Oxlint titles it `<plugin>(<rule>)`, or `oxlint` where the fault is of no rule, such as a suppression that silences nothing, and says the place again before the message, which is read after the first `: `, so that a path that held one would leave the rest of the place in the message. Ast-grep titles it by the rule's id, `<rule>.<language>`, and the repository's own programs by the rule's word alone; both say its help after the message. Vitest titles it by the test, after the file and a space, by the file alone where it failed as a whole, and `Unhandled error` where no test caught the error.
 fn command(line: &str) -> Option<Told> {
+    // What GitHub's form escapes, in a message and in a property. The percent sign comes last, so that what it gives is not read again.
     let plain = |text: &str| {
-        let text = text.replace("%0A", "\n").replace("%3A", ":");
-        text.replace("%2C", ",").replace("%25", "%")
+        let text = text.replace("%0D", "\r").replace("%0A", "\n");
+        let text = text.replace("%3A", ":").replace("%2C", ",");
+        text.replace("%25", "%")
     };
     let (properties, text) = line.strip_prefix("::error ")?.split_once("::")?;
     let properties = format!(",{properties}");
-    // Ruff leaves a comma in a path as it is, so a value ends where the next name begins.
+    // Ruff leaves a comma in a path as it is, so a value ends where the next name begins, and a path that holds a comma and then one of these names is cut there.
     let property = |name| {
         let (_, value) = properties.split_once(name)?;
         let names = [",title=", ",file=", ",line=", ",col", ",end"];
@@ -188,21 +190,31 @@ fn command(line: &str) -> Option<Told> {
     let at = Some((file.as_str(), property(",line=")?.parse().ok()?));
     let named = title.strip_suffix(')').and_then(|it| it.split_once('('));
     let (rule, before) = match (named, title.as_str()) {
-        (Some(("ruff ", code)), _) => (format!("ruff/{code}"), code),
+        // Ruff says the code after its place and `: `, and its path may hold the code too, as a folder named for it does.
+        (Some(("ruff ", code)), _) => (format!("ruff/{code}"), format!(": {code}")),
         // The page of the rule, and a suppression, know `react-perf` as `react_perf`.
-        (Some((plugin, rule)), _) if !plugin.contains(' ') => {
-            (format!("oxlint/{}/{rule}", plugin.replace('-', "_")), ": ")
-        }
-        (None, "oxlint") => (title, ": "),
+        (Some((plugin, rule)), _) if !plugin.contains(' ') => (
+            format!("oxlint/{}/{rule}", plugin.replace('-', "_")),
+            ": ".to_owned(),
+        ),
+        (None, "oxlint") => (title, ": ".to_owned()),
+        // A title that holds no space and ends in one of ast-grep's languages is that tool's rule, and one that holds no space and no dot is a rule's word of its own. Any other is a test's: vitest titles a file that failed as a whole by the file's name, a test by that name, ` > ` and the test's own, which may end as a sheet's name does, and an error that no test caught `Unhandled error`.
         (None, title)
-            if let Some((rule, "python" | "rust" | "typescript")) = title.rsplit_once('.') =>
+            if !title.contains(' ')
+                && let Some((rule, "python" | "rust" | "typescript" | "css")) =
+                    title.rsplit_once('.') =>
         {
-            (format!("ast-grep/{rule}"), "")
+            (format!("ast-grep/{rule}"), String::new())
         }
+        (None, title) if !title.contains([' ', '.']) => (title.to_owned(), String::new()),
         _ => return Some(Told::test(&title, at, text.lines().take(1))),
     };
-    let (_, said) = text.split_once(before)?;
-    let (message, help) = said.split_once("\n  help: ").unzip();
+    let (_, said) = text.split_once(before.as_str())?;
+    // The help is the last line, where it opens with `help: ` after its indent, which ast-grep deepens by the indent of the line that it matched. Every line before it is the message, even one that opens with `help: `, as a message that quotes a file's text may hold.
+    let help = said
+        .rsplit_once('\n')
+        .and_then(|(message, last)| Some((message, last.trim_start().strip_prefix("help: ")?)));
+    let (message, help) = help.unzip();
     let message = message.unwrap_or(said).trim_start_matches([':', ' ']);
     let own = "correct the line, or take out the suppression that it is";
     let help = help.or((rule == "oxlint").then_some(own));

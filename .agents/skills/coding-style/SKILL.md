@@ -43,7 +43,7 @@ What is not known is typed as unknown, and the code narrows it before use.
 
 The names are those that `crates/map.toml` lists, and what belongs to a context is named for it.
 
-- **In Rust:** `crates/contexts/<context>/`. Held by a reader. That the program's answer names the map's six: held by `the_answer_and_the_map_agree`.
+- **In Rust:** `crates/contexts/<context>/`. Held by a reader. That the program's description names the map's six: held by `the_answer_and_the_map_agree`.
 - **In Python:** `kinegraph.<context>`. Held by the check `imports`, which refuses a module that its order does not list.
 - **In TypeScript:** `kinegraph/<context>`. Held by a reader.
 
@@ -99,7 +99,7 @@ Only a program's `main` writes to a stream. What needs the time takes a value th
 
 Change its source, run its generator, and commit what it writes.
 
-- **In Rust:** `contracts/schemas/`, written from the types of `crates/formats/output` by `cargo run --package kinegraph-output --example schemas`. Held by the check `schemas`.
+- **In Rust:** `contracts/schemas/`, written from the types of the crates of `crates/formats` by `cargo run --package kinegraph-output --example schemas`. Held by the check `schemas`.
 - **In Python:** `python/kinegraph/src/kinegraph/describe.py`, which names its generator at its head. Held by the check `models`.
 - **In TypeScript:** `typescript/kinegraph/src/describe.ts`, which names its generator at its head. Held by the check `types`.
 
@@ -113,4 +113,4 @@ A second file of settings for the same tool is a second set of rules.
 
 ## One word for one thing
 
-A word that a hub owns, under its `## Language`, is used in that sense in names, comments and messages, and nothing else is called by it. Held by a reader.
+A context's words belong under `## Language` on its page of `docs/spec/`; any other part's under its hub's, or on the page or guide that §3 of [`docs/spec/contexts.md`](../../../docs/spec/contexts.md) names for that part. Inside a context, a word that the context owns has one meaning; a word that it reads from another context, and a plain word, are not bound by this. An owned word keeps a second sense inside its context only where its rows in §3 say so, as the rows for port and for process do. Inside the context or the part that owns a word, it is used in that sense in names, comments and messages, and nothing else is called by it, save where its rows in §3 say so. Where contexts share a word, each keeps its own sense, and §3 gathers what the contexts' pages name under "Translates at", with other shared words met so far. Held by a reader.

@@ -34,8 +34,8 @@ cargo xtask guides
     prints each link of a Markdown file that leads nowhere, each guide over the budget of `[guides]` in `members.toml`, and each name after `held by` that holds nothing
     exit 0: none; 1: at least one; 2: `members.toml` or git cannot be read
 cargo xtask words
-    prints each phrase of `tools/xtask/words.toml` that a tracked file says, with what is said instead
-    exit 0: none; 1: at least one; 2: the list or git cannot be read
+    prints each phrase of `tools/xtask/words.toml` that a tracked file says, with what is said instead, and each page of `docs/spec/` that keeps a table of what is not said where §3 of `docs/spec/contexts.md` does not let it
+    exit 0: none; 1: at least one; 2: the list or git cannot be read, or, where a page keeps such a table, the map cannot be read or is not of its form
 cargo xtask map [<pathspec>...]
     prints each crate, Python layer, TypeScript folder and import that `crates/map.toml` refuses; git's pathspecs leave out files of the Python and TypeScript folders
     exit 0: none; 1: at least one; 2: the map, cargo or git cannot be read
@@ -62,7 +62,7 @@ pub(crate) enum Asked {
     Verdict(String),
     /// The guides, held to their links, budgets and holders.
     Guides,
-    /// The tracked files, held to the phrases never said.
+    /// The tracked files, held to the phrases never said, and the pages that keep a table of them.
     Words,
     /// The tree, held to the map, with git's pathspecs that leave files out.
     Map(Vec<String>),

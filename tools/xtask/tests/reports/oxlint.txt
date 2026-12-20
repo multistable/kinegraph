@@ -1,6 +1,7 @@
-::error file=src/a (b)%2C c.ts,line=5,endLine=5,col=5,endColumn=8,title=typescript(no-floating-promises)::src/a (b), c.ts:5:5: Promises must be awaited, add void operator to ignore.
-::error file=src/describe.ts,line=1,endLine=1,col=1,endColumn=53,title=oxlint::src/describe.ts:1:1: Unused oxlint-disable directive (no problems were reported).
-::error file=tests/page.test.tsx,line=9,endLine=9,col=22,endColumn=40,title=react-perf(jsx-no-new-object-as-prop)::tests/page.test.tsx:9:22: JSX attribute values should not contain objects created in the same scope.
+::error file=src/keys.ts,line=4,endLine=4,col=48,endColumn=54,title=eslint(no-dupe-keys)::src/keys.ts:4:48: Duplicate key 'a%0Ab'
+::error file=tests/page.test.tsx,line=7,endLine=7,col=22,endColumn=38,title=react-perf(jsx-no-new-object-as-prop)::tests/page.test.tsx:7:22: JSX attribute values should not contain objects created in the same scope.
+::error file=src/a (b)%2C c.ts,line=5,endLine=5,col=3,endColumn=21,title=typescript(no-floating-promises)::src/a (b), c.ts:5:3: Promises must be awaited, add void operator to ignore.
+::error file=src/silent.ts,line=4,endLine=4,col=1,endColumn=71,title=oxlint::src/silent.ts:4:1: Unused oxlint-disable directive (no problems were reported).
 
-Found 0 warnings and 3 errors.
-Finished in 77ms on 4 files with 414 rules using 18 threads.
+Found 0 warnings and 4 errors.
+Finished in 68ms on 7 files with 414 rules using 18 threads.

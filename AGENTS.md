@@ -10,7 +10,8 @@ This is the root hub. Read it first; the hub nearest your file adds to it.
 | write Rust, or add or move a crate | `crates/AGENTS.md`, then `crates/map.toml` |
 | change the Python package or its settings | `python/AGENTS.md` |
 | change the TypeScript client or its settings | `typescript/AGENTS.md` |
-| change the page under `ui/` | `typescript/AGENTS.md`, then `[member.ui]` of `members.toml` |
+| change the page under `ui/`, or its design system | `ui/AGENTS.md` |
+| draw a board or build a screen | `.agents/skills/drawing-screens/SKILL.md` |
 | change a check, a rule, a planted fault, a pinned tool or the push hook | `tools/AGENTS.md` |
 | add a dependency, or move a version | `tools/AGENTS.md` |
 | add a member, or change what one publishes or reads | the head of `members.toml` |
@@ -39,7 +40,7 @@ No hub and no skill of this one loads by itself. Every path in a hub or a skill 
 - [`crates/`](crates/AGENTS.md): the Rust workspace: the program and the published language.
 - [`python/`](python/AGENTS.md): the Python package.
 - [`typescript/`](typescript/AGENTS.md): the client library for TypeScript.
-- `ui/`: the web page that the program serves.
+- [`ui/`](ui/AGENTS.md): the web page that the program serves, and its design system.
 - `packaging/`: what packs the built program as a wheel and an image.
 - `charts/`: the Helm chart. It and `packaging/` have no hub.
 - [`tools/`](tools/AGENTS.md): what judges the repository. No member: its crate stands in the Rust workspace.

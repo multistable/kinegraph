@@ -1,10 +1,10 @@
 # The worker protocol
 
-How the work that the machine asks for reaches the code that does it, and how the answer comes back. This page builds on [the machine](machine.md), which asks for work with `run` and takes its answer as `attempt_settled`, and on [the manifest](manifest.md), which says what a kind's work takes and gives. It uses their words and those of the [foundations](foundations.md). A kind's author rarely reads this page: the library that a kind's code is written with speaks the protocol. Its reader is whoever writes such a library, or a runner.
+How the work that the machine asks for reaches the code that does it, and how its result or its failure comes back. This page builds on [the machine](machine.md), which asks for work with `run` and takes its result or its failure as `attempt_settled`, and on [the manifest](manifest.md), which says what a kind's work takes and gives. It uses their words and those of the [foundations](foundations.md). A kind's author rarely reads this page: the library that a kind's code is written with speaks the protocol. Its reader is whoever writes such a library, or a runner.
 
 ## 1. A worker and a job
 
-A worker takes jobs and does their work, and it carries the code of some kinds. A job is a firing's work, one turn of a process, or the upkeep of a provider's subscriptions ([providers](providers.md) §5), and it is tried in attempts (foundations §5). What a worker is handed is one attempt at a job. The work of a mounted process is a job too, and no worker is handed it (§5).
+A worker takes jobs and does their work, and it carries the code of some kinds. A job is a firing's work, one turn of a process, work of a kind that a process asked for (machine §5.11), or the upkeep of a provider's subscriptions ([providers](providers.md) §5), and it is tried in attempts (foundations §5). What a worker is handed is one attempt at a job. The work of a mounted process is a job too, and no worker is handed it (§5).
 
 A worker asks for jobs of the kinds that it carries, each by its name and version, in one space. A provider's worker may ask by namespace ([providers](providers.md) §4). There is no registration: a worker is known for as long as it asks, and one that stops asking is forgotten. Any worker that carries a kind and version may take any job of it in that space. No worker is refused for the build that it runs, and no worker sends a manifest (manifest §5). A worker may ask for a kind that no live document names: it waits, and is handed nothing.
 
@@ -19,16 +19,16 @@ A worker asks for jobs of the kinds that it carries, each by its name and versio
 | `space` | the run's space, and for a job of upkeep the space whose subscriptions it keeps. A worker that asks in one space has said it; one behind a queue that serves several reads it here ([Temporal runner](temporal.md) §5) |
 | `namespace` | on a job of upkeep alone, the provider's namespace, in place of `kind`, `version`, `run`, `node` and `tag` ([providers](providers.md) §5) |
 | `given` | what the work is given (below) |
-| `connection` | the connection that the node names, where it names one ([providers](providers.md) §3) |
+| `connection` | the connection that the node names, where it names one, and for an asked job the one that the node's item for its kind names ([providers](providers.md) §3) |
 | `secrets` | the secrets that the configuration reads (below) |
 | `deadline` | the instant by which the attempt must be settled |
 | `trace` | the trace under which the runner asked for this attempt, as the W3C's Trace Context writes one, so that the worker's spans join it. It is the runner's own, and no part of the run's state |
 
-**What the work is given.** `given` holds `config`: the node's configuration as it was resolved when the firing started (machine §5.2), the same at every attempt and at every turn. For a turn of a process it holds two things more: `state`, which is what the process kept, and null at its first turn; and `event`, an object with exactly one of three keys. `started` holds an empty object. `message` holds the message's `name` and `payload`. `timer` holds the timer's `name`, as the turn that set it gave it.
+**What the work is given.** `given` holds `config`: the node's configuration as it was resolved when the firing started (machine §5.2), the same at every attempt and at every turn, and for an asked job the configuration that machine §5.11 makes. For a turn of a process it holds two things more: `state`, which is what the process kept, and null at its first turn; and `event`, an object with exactly one of five keys. `started` holds an empty object. `message` holds the message's `name` and `payload`. `timer` holds the timer's `name`, as the turn that set it gave it. `job` holds an asked job's `id`, and either its `payload` or its `error`. `approval` holds an asked approval's `id`, and either its `answer`, `approved` or `rejected`, with `resolved_by`, `comment` and `resolved_at` as an approval node emits them (kinds §6), or `expired_at`, an instant. A question's `answer` is `provided` or `declined` in their place (machine §5.6), and with `provided` the key holds `value` too, which passes the question's `answer_schema`. Where the process's manifest holds `node_kinds`, `given` also holds `kinds`: an object with a key for each kind that the node names in that field, written as a node's `kind` is, whose value is an object of that kind's `description` and its `config` (manifest §1).
 
 **A job of upkeep is for no firing.** Its `given` is what the providers page states ([providers](providers.md) §5). It names no connection and reads no secret. Where this page speaks of the node's `retry` and `timeout_seconds`, it has what a node has where nothing states them (document §2), and the worker that it waits for is one that said its namespace.
 
-**A secret travels as a name and a position.** `secrets` is a list with one object for each read of a secret in the configuration: `name`, the secret's name, and `at`, the JSON Pointer (RFC 6901) into `config` of the position that the read fills. In `config` that position holds null. The worker's library looks each name up where the worker runs, in its environment or in a file, and puts the value at its position before it calls the kind's code, at every attempt and at every turn. So the machine never has a secret's value (L17), and nothing inside `config` says "this is a secret": data that came from outside the run cannot ask for one.
+**A secret travels as a name and a position.** `secrets` is a list with one object for each read of a secret in the configuration: `name`, the secret's name, and `at`, the JSON Pointer (RFC 6901) into `config` of the position that the read fills. In `config` that position holds null. A turn of a process is given no secret that is read inside the items of the field that its kind's manifest marks with `node_kinds`: each such position holds null in its `config`, and no object of its `secrets` names it. That secret is the asked job's, at its position in that job's configuration (machine §5.11). The worker's library looks each name up where the worker runs, in its environment or in a file, and puts the value at its position before it calls the kind's code, at every attempt and at every turn. So the machine never has a secret's value (L17), and nothing inside `config` says "this is a secret": data that came from outside the run cannot ask for one.
 
 The machine validates a configuration with each such position counted as text (document §4). The library validates it again once the values are in. A configuration that then does not pass, and a name that the worker cannot find, fail the attempt (§4).
 
@@ -40,23 +40,23 @@ Withholding finds a value as it was given, of four characters or more. It does n
 
 A worker makes three calls. Each names the space, and carries the protocol's version, which is `1`. The engine refuses a version that it does not speak, with the versions that it does.
 
-| Call | What the worker says | What the engine answers |
+| Call | What the worker says | What the engine replies |
 |---|---|---|
 | `take` | the kinds and versions that it carries, how many jobs it will take, and how long it will wait for one; and its name and its build, which the engine shows beside what the worker took and reads for nothing else | the jobs, which may be none |
 | `beat` | an attempt, by its `key` and `attempt` | `go_on`; `stop`, where the attempt has ended; or `unknown` |
-| `settle` | an attempt, and either a `result` or a `failure` | `accepted`; `ended`; `unknown`; or, of a result alone, `violated`, with the violation |
+| `settle` | an attempt, and either a `result` or a `failure` | `accepted`; `ended`; `unknown`; or `violated`, with the violation |
 
 `unknown` answers a `beat` or a `settle` that names an attempt that the engine never handed out. It changes nothing, and a worker that is told it ends the work and settles nothing.
 
-**A result** of an effect is its `payload`, which is what the node emits on `main`. A result of a turn holds `state`, the state to keep; `emissions`, a list of objects with a `port` and a `payload`, in the order in which the turn made them; and `timers`, with `set`, a list of objects with a `name` and either `until`, an instant, or `duration_seconds`, counted from `now` of the step that takes the result (machine §1), and `cancel`, a list of names.
+**A result** of an effect is its `payload`, which is what the node emits on `main`. A result of a turn holds `state`, the state to keep; `emissions`, a list of objects with a `port` and a `payload`, in the order in which the turn made them; and `timers`, with `set`, a list of objects with a `name` and either `until`, an instant, or `duration_seconds`, a whole number of seconds, zero or more, counted from `now` of the step that takes the result (machine §1), and `cancel`, a list of names. A timer whose instant is not after that `now` fires at once, as one whose instant has come. It may hold two more lists, of what the turn asks for (machine §5.11). `jobs` holds objects with an `id`, a text of 1 to 128 characters; a `kind`, written as a node's `kind` is; and `with`, an object. `approvals` holds objects with an `id`, as a job's; a `title`, a text of at least one character; `context`, a text, which may be left out; `window_seconds`, an integer from 60 to 2,592,000, which may be left out; and `answer_schema`, a schema as machine §5.11 holds one, which may be left out. An approval that holds one is a question (machine §5.11).
 
-**A failure** holds an error's `type`, `message` and `details` (document §4); `retryable`, which is false where another attempt could not help; and `retry_after_seconds`, where what failed said how long to wait.
+**A failure** is an error with `retryable`, which is false where another attempt could not help, and `retry_after_seconds`, where what failed said how long to wait ([errors](errors.md) §1). Where a worker settles a firing's attempt, or an asked job's, with it, its error type is one that the kind's manifest states, or one of those that a library or a provider makes (errors §4).
 
-Each answer to a `settle` says what became of it. `accepted` means that the attempt is settled as the worker said. `ended` means that the attempt had ended before the settlement arrived (§4), and the settlement changes nothing. `violated` means that the result did not pass a schema: an effect's payload against its port's, a turn's state against the manifest's `state`, an emission against its port's, or an upkeep's result against the form of its two lists ([providers](providers.md) §5). The attempt is then a failed one, with the violation as its error (machine §5.3), and the answer tells the worker why.
+Each reply to a `settle` says what became of it. `accepted` means that the attempt is settled as the worker said. `ended` means that the attempt had ended before the settlement arrived (§4), and the settlement changes nothing. `violated` means that what was settled did not pass. A result is held to a schema: an effect's payload to its port's; a turn's state to the manifest's `state`, its timers to the form above, and what it asks for to that form and to machine §5.11; an emission to its port's and, on `failed`, to the errors that its kind states (errors §4); and an upkeep's result to the form of its two lists ([providers](providers.md) §5). A failure is held to what is stated for its error type (errors §4), and one that settles an attempt at an upkeep's job as errors §3.4 says. The attempt is then a failed one, with the error `result.violated` or `failure.violated` (errors §3.1, machine §5.3), and the reply tells the worker why.
 
 ## 4. What each side may rely on
 
-**An attempt is handed out at most once, and a job may be tried in more than one attempt.** An attempt is *handed out* at the instant at which the engine records that it answers a `take` with it, and the record is made before the answer leaves. Where the answer is lost on its way, no worker has the attempt, and it ends as lost (below). So the work of an attempt is started at most once, and the work of a job may be started once for each attempt, and left half done by any of them. A kind's code makes what it does safe to repeat by the job's `key`, which every attempt carries. `"attempts": 1` on a node means that the machine asks for one attempt, so the work is started at most once, unless a person runs a held step again (machine §5.3).
+**An attempt is handed out at most once, and a job may be tried in more than one attempt.** An attempt is *handed out* at the instant at which the engine records that it answers a `take` with it, and the record is made before the reply leaves. Where the reply is lost on its way, no worker has the attempt, and it ends as lost (below). So the work of an attempt is started at most once, and the work of a job may be started once for each attempt, and left half done by any of them. A kind's code makes what it does safe to repeat by the job's `key`, which every attempt carries. `"attempts": 1` on a node means that the machine asks for one attempt, so the work is started at most once, unless a person runs a held firing again (machine §5.3).
 
 **An attempt ends once.** It ends when a worker settles it, when the engine settles it as failed by one of the three rules below, or when it is cancelled. The first of these counts. A `settle` for an attempt that has ended is answered `ended`, and a `beat` for one is answered `stop`.
 
@@ -64,24 +64,15 @@ Each answer to a `settle` says what became of it. `accepted` means that the atte
 
 **A worker holds an attempt while it beats.** A worker says `beat` for an attempt at least every 30 seconds until it settles it. An attempt with no beat for 90 seconds, counted from the instant at which it was handed out and then from each beat, is *lost*: the engine settles it as failed.
 
-**An attempt ends by its deadline.** `deadline` is the instant at which the attempt was handed out and the node's `timeout_seconds` after it (document §2). The engine settles as failed an attempt that has not ended by then.
+**An attempt's `timeout_seconds` is its node's** (document §2). An asked job has no node of its own, and its attempts count by its kind's manifest's `timeout_seconds`, and by document §2's value where the manifest states none (machine §5.11).
 
-**An attempt that no worker takes waits.** It waits for a worker that carries its kind and version for the node's `timeout_seconds`, counted from the instant at which it may start. Then the engine settles it as failed. The wait and the deadline are two limits of that one length: an attempt may wait that long, and then take that long.
+**An attempt ends by its deadline.** `deadline` is the instant at which the attempt was handed out and its `timeout_seconds` after it. The engine settles as failed an attempt that has not ended by then.
+
+**An attempt that no worker takes waits.** It waits for a worker that carries its kind and version for its `timeout_seconds`, counted from the instant at which it may start. Then the engine settles it as failed. The wait and the deadline are two limits of that one length: an attempt may wait that long, and then take that long.
 
 **A cancelled attempt is told at its next beat.** The machine's `cancel` ends the attempt, and reaches the worker as `stop`. A worker that is told `stop` ends the work as soon as it can and settles nothing. What it had already done stays done: the key is what keeps a later attempt from doing it twice.
 
-**Eight errors are not the kind's own.** The engine makes six of them and the worker's library two. Each has a type, which a node may name among its `non_retryable_error_types` (document §2), and each says whether another attempt may be made (machine §5.3):
-
-| `type` | Made where | Another attempt |
-|---|---|---|
-| `attempt.lost` | the engine had no beat for 90 seconds | allowed |
-| `attempt.timed_out` | the attempt had not ended by its deadline | allowed |
-| `attempt.no_worker` | no worker took the attempt in time | allowed |
-| `attempt.no_runner` | the kind is mounted under a runner that is not the server's (manifest §1) | not allowed |
-| `closing.missing` | the work of a mounted process ended while its firing was open (machine §5.3) | not allowed |
-| `result.violated` | a result did not pass a schema (§3) | allowed |
-| `config.violated` | the library found that the configuration, with its secrets in, does not pass the kind's schema | not allowed |
-| `secret.not_found` | the library found no secret of a name that the configuration reads | not allowed |
+**Not every error of an attempt is the kind's own.** The engine makes some, by the three rules above among others, and the worker's library makes some: where the kind's code ends in an error that it did not give as a failure, where the configuration with its secrets in does not pass the kind's schema, and where it finds no secret of a name that the configuration reads. [Errors](errors.md) §3.1 names each, with its details and whether another attempt may be made (machine §5.3). A node may name any of them among its `non_retryable_error_types` (document §2).
 
 ## 5. Over HTTP, and over a runner's own queues
 
@@ -89,7 +80,7 @@ The local runner serves the three calls over HTTP, as requests of a worker to th
 
 The Temporal runner hands jobs to workers through Temporal's own queues, and a worker for it is built with Temporal's library. It gives each `run` one attempt of Temporal's: Temporal's own way of trying work again never stands in for the machine's (§4). What a worker is handed and what it gives back are the same, field for field, so a kind's code is the same on both. The [Temporal runner](temporal.md) page says how each is written there (§5).
 
-The work of a mounted process is handed out by none of the three calls (manifest §1). The runner that its manifest names starts it, as a program of that runner's own, records each emission that it makes, and settles its one attempt when it ends. Of what §4 says of an attempt, this much is said of it. The attempt is handed out at the instant at which its runner starts the program. No beat is asked of it, so it is never lost. It waits for no worker, so `attempt.no_worker` is never made for it. Its deadline counts from that start, and a `cancel` reaches the program by its runner's own means. It ends once, as §4 says, and the first of these counts: its runner settles it when the program ends, the engine settles it as failed at its deadline, or it is cancelled. The program is handed its configuration as a worker is, with each secret as a name and a position and no value (§2). It is written with kinegraph's library for its runner. That library puts each value in where the work is done, and withholds it from what the program emits, as a worker's library does of a result. It makes the two errors that a worker's library makes, and the attempt fails with the one that it made (§4). Under any other runner the attempt is settled at once as failed, with `attempt.no_runner`. How the Temporal runner starts such a program, and what the two say to each other, [its page](temporal.md) says (§6).
+The work of a mounted process is handed out by none of the three calls (manifest §1). The runner that its manifest names starts it, as a program of that runner's own, records each emission that it makes, and settles its one attempt when it ends. Of what §4 says of an attempt, this much is said of it. The attempt is handed out at the instant at which its runner starts the program. No beat is asked of it, so it is never lost. It waits for no worker, so `attempt.no_worker` is never made for it. Its deadline counts from that start, and a `cancel` reaches the program by its runner's own means. It ends once, as §4 says, and the first of these counts: its runner settles it when the program ends, the engine settles it as failed at its deadline, or it is cancelled. The program is handed its configuration as a worker is, with each secret as a name and a position and no value (§2). It is written with kinegraph's library for its runner. That library puts each value in where the work is done, and withholds it from what the program emits, as a worker's library does of a result. It makes the errors that a worker's library makes, and the attempt fails with the one that it made (§4). Under any other runner the attempt is settled at once as failed, with `attempt.no_runner`. How the Temporal runner starts such a program, and what the two say to each other, [its page](temporal.md) says (§6).
 
 A rehearsal hands out no job: it answers for a kind from the kind's examples, or from what its scenario says (manifest §4).
 
@@ -99,7 +90,7 @@ These add to the words of the pages that this one builds on.
 
 | Word | Meaning |
 |---|---|
-| **handed out**, of an attempt | recorded by the engine as the answer to a worker's `take`; of an attempt at the work of a mounted process, started by its runner |
+| **handed out**, of an attempt | recorded by the engine as the reply to a worker's `take`; of an attempt at the work of a mounted process, started by its runner |
 | **beat** | a worker's word that it still holds an attempt |
 | **lost**, of an attempt | with no beat for 90 seconds |
 | **ended**, of an attempt | settled, by a worker, by the runner of a mounted process or by the engine, or cancelled |
@@ -110,7 +101,7 @@ Never said, with what is said instead:
 | Not said | Said |
 |---|---|
 | register, of a worker | a worker asks for jobs, and is known while it asks |
-| heartbeat | beat |
+| heartbeat, of an attempt | beat |
 | lease, visibility timeout | a worker holds an attempt while it beats |
 | poll | take |
 
@@ -120,7 +111,7 @@ Never said, with what is said instead:
 
 **Why there is no registration.** A list of workers that the engine keeps is a second statement of what the workers themselves say each time they ask. It would have to be kept true when a worker dies without saying so, which is the usual way.
 
-**Why an attempt is handed out at most once.** A network cannot say whether a lost answer was lost on the way out or on the way back, so no engine can promise that work is done exactly once. It can promise that an attempt is never handed out twice, or that one is never lost, and not both. This one promises the first. The machine already tries a job again, by a rule that the node's author wrote (`retry`). A second way of repeating work, beneath that rule, would be one that the author could not turn off.
+**Why an attempt is handed out at most once.** A network cannot say whether a lost reply was lost on the way out or on the way back, so no engine can promise that work is done exactly once. It can promise that an attempt is never handed out twice, or that one is never lost, and not both. This one promises the first. The machine already tries a job again, by its rule for retries (`retry`), which an author may write. A second way of repeating work, beneath that rule, would be one that no author could turn off.
 
 **Why an attempt is named by the job's key and a number.** Both are the machine's own (machine §4), so the calls need no name that the protocol would have to make and keep.
 

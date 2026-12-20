@@ -10,7 +10,7 @@ use serde_json::Value;
 use crate::tree::Tree;
 
 /// Where faults are put: their folder, the place of the files of each rule among the code of a member, and the rules that the place is not held to.
-const PLACES: [(&str, &str, &[&str]); 8] = [
+const PLACES: [(&str, &str, &[&str]); 9] = [
     ("python", "python/kinegraph/tests/planted/{rule}", &[]),
     // A script prints.
     ("python", "packaging/planted/{rule}", &["T201"]),
@@ -25,6 +25,8 @@ const PLACES: [(&str, &str, &[&str]); 8] = [
     ("words", "docs/planted/{rule}", &[]),
     // Nothing reads the page's declarations, so its exports need not state their types.
     ("typescript", "ui/app/src/planted/{rule}", &["TS9010"]),
+    // Beside the kit's sheet, which these rules hold.
+    ("css", "ui/design-system/components/planted/{rule}", &[]),
 ];
 
 /// Each planted fault is refused at its line, by the rule that its folder is named for and by no other.

@@ -1,6 +1,6 @@
 # The kinds that kinegraph carries
 
-The kinds that shape a graph and that start a run. An author's own kinds are effects and processes, each stated by its manifest. These thirteen are kinegraph's own, with a fourteenth, `on_webhook`, that the [starts](starts.md) page states: the check and the machine carry them, a document names them with no namespace, and each is at version `1`. Three kinds more have no namespace, effects whose work a worker does, and the [pack](pack.md) page states them. This page builds on the [foundations](foundations.md), on [types](types.md), on [the document](document.md) and on [the manifest](manifest.md), and uses their words. It says, for each kind, what `with` takes, which ports the node has and what each emits, and what the node does.
+The kinds that shape a graph and that start a run. An author's own kinds are effects and processes, each stated by its manifest. These thirteen are kinegraph's own, with a fourteenth, `on_webhook`, that the [starts](starts.md) page states: the check and the machine carry them, a document names them with no namespace, and each is at version `1`. Three kinds more have no namespace, effects whose work a worker does, and the [pack](pack.md) page states them. A fourth, `agent`, is a process whose turns a worker takes, and the [agent](agent.md) page states it. This page builds on the [foundations](foundations.md), on [types](types.md), on [the document](document.md) and on [the manifest](manifest.md), and uses their words. It says, for each kind, what `with` takes, which ports the node has and what each emits, and what the node does.
 
 ## 1. The thirteen
 
@@ -14,7 +14,7 @@ The kinds that shape a graph and that start a run. An author's own kinds are eff
 | `emit` | an emission to the run's caller | settles once |
 | `receive` | a receive | has no firing |
 | `call` | a call | stays open |
-| `approval` | an approval | stays open |
+| `approval` | an approval node | stays open |
 | `on_start`, `on_call` | a trigger | settles once |
 | `placeholder` | a node whose kind is not written yet | settles once, in attempts |
 
@@ -29,7 +29,7 @@ In the tables below, "takes" says what form of value a node may write in a field
 | `value` | what to work out | an expression | required |
 | `value_schema` | a schema that states the value's type, where the check cannot work it out (types §2.4) | a literal | |
 
-`main` emits an object with one key, `value`. Where the expression gives no value, the key is left out (types §2.6), and the check knows a read of it as one that may be missing. An expression that fails when it runs fails the firing. Where `value_schema` is stated, the engine validates the value against it (types §2.5), and an expression that gives no value does not pass.
+`main` emits an object with one key, `value`. Where the expression gives no value, the key is left out (types §2.6), and the check knows a read of it as one that may be missing. An expression that fails when it runs fails the firing, with `expression.failed` ([errors](errors.md) §3.1). Where `value_schema` is stated, the engine validates the value against it (types §2.5), and an expression that gives no value does not pass.
 
 ### switch
 
@@ -65,7 +65,7 @@ An `if_else` has two ports, `true` and `false`, and makes one of them active by 
 
 A map has one port, `each`, which emits one token for each item: an object with `value`, the item, and `index`, its position in the list from 0. Each token has a tag of its own, and opens the map's region (foundations §2.1).
 
-A map takes the first `max_items` items of its list and leaves the rest out. With `max_concurrent`, the work of that many items goes on at once, in the order of the list, and the others wait their turn. A list with no item makes no token, and the map's collect then fires at once with nothing gathered. A value that is not a list fails the firing before any item is taken (types §2.5).
+A map takes the first `max_items` items of its list and leaves the rest out. With `max_concurrent`, the work of that many items goes on at once, in the order of the list, and the others wait their turn. A list with no item makes no token, and the map's collect then fires at once with nothing gathered. A value that is not a list fails the firing before any item is taken, with `config.violated` (types §2.5).
 
 ### collect
 
@@ -79,7 +79,7 @@ A collect has one port, `main`, which emits an object:
 | Key | What it holds |
 |---|---|
 | `results` | for each item whose work succeeded, in the order of the list: what the node before the collect emitted for it |
-| `failures` | for each item whose work failed: its `index`, and an `error` that says why |
+| `failures` | for each item whose work failed: its `index`, and its `error` ([errors](errors.md) §3.2) |
 | `count`, `failure_count`, `cancelled_count` | how many items succeeded, failed, and were cancelled |
 | `statuses` | for each item, in the order of the list: `completed`, `failed` or `cancelled` |
 
@@ -87,9 +87,9 @@ The node before the collect is the one that its in-edge leaves. Where a collect 
 
 An item's work *succeeded* where that node's firing succeeded and did not close on `failed`. It *failed* where the firing failed, is `upstream_failed` or closed on `failed`, and where no node before the collect fired for the item at all. It was *cancelled* where it had not settled when the collect fired. So an item that a guard skipped counts as a failed one: a list is narrowed in the map's `over`, before its items are taken.
 
-A collect fires when the work of every item has settled, or when its `straggler_timeout_seconds` have passed. Then each item still at work is cancelled. A cancelled item counts as neither a success nor a failure. Under `{"count": n}` the collect fails once more than n items have failed, and under `{"fraction": f}` once more than f of the items taken have, the product rounded down. It fails as soon as that is so, without waiting for the rest, and the items still at work are cancelled.
+A collect fires when the work of every item has settled, or when its `straggler_timeout_seconds` have passed. Then each item still at work is cancelled. A cancelled item counts as neither a success nor a failure. Under `{"count": n}` the collect fails once more than n items have failed, and under `{"fraction": f}` once more than f of the items taken have, the product rounded down. It fails as soon as that is so, with `collect.tolerance_exceeded`, without waiting for the rest, and the items still at work are cancelled.
 
-What a collect emits is a value, and a collect that gathered more than a value may hold fails ([bounds](bounds.md) §1). Where its map failed or was skipped, the collect is skipped.
+What a collect emits is a value, and a collect that gathered more than a value may hold fails, with `emission.violated` ([bounds](bounds.md) §1). Where its map failed or was skipped, the collect is skipped. Neither a join nor a guard of its own decides when a collect fires, so it takes no `join` and no `when` (document §7).
 
 ## 4. A timer
 
@@ -102,7 +102,7 @@ What a collect emits is a value, and a collect that gathered more than a value m
 
 A node states exactly one of the two. `main` emits an object with `resumed_at`, the instant at which the wait ended, and `waited_seconds`, the length of the wait that was set.
 
-The check refuses a literal that is out of range. A value that is worked out in a run and is out of range fails the firing. An `until` that has passed ends the wait at once.
+The check refuses a literal that is out of range. A value that is worked out in a run and is out of range fails the firing, with `config.violated`. An `until` that has passed ends the wait at once.
 
 ## 5. Between a workflow and its caller
 
@@ -119,7 +119,7 @@ An emit hands its payload to the run's caller: the call node that started the ru
 
 `main` emits an object with `name`, `payload` and `delivered`. `delivered` is false where the run has no caller, where the call node has no port of that name, and where the caller has said that the port is at its cap ([machine](machine.md) §5.7). It says what the run knew as the emit fired. The emit has succeeded all the same: a workflow runs alike whether it was called or started.
 
-Where `data_schema` is stated, the engine validates the payload against it, and a payload that does not pass fails the firing (types §2.5). No two emits of a document share a name, with the case of letters ignored, and none is named `completed` or `failed`, which are a call's own ports.
+Where `data_schema` is stated, the engine validates the payload against it, and a payload that does not pass fails the firing, with `emission.violated` (types §2.5). No two emits of a document share a name, with the case of letters ignored, and none is named `completed` or `failed`, which are a call's own ports.
 
 ### receive
 
@@ -160,7 +160,7 @@ A call closes on `failed` in five cases, and the error's `type` says which:
 | `call.too_deep` | the call would nest deeper than 5 (foundations §2.6) | |
 | `call.not_completed` | the called run ended in any way other than `completed` | `status`, how that run ended, and `error`, its own, where it has one |
 
-An `arguments` that cannot be worked out is none of these: it fails the firing, as a configuration that cannot be resolved does on any node (types §2.5).
+An `arguments` that cannot be worked out is none of these: it fails the firing, as a configuration that cannot be resolved does on any node (machine §5.2).
 
 When the caller's run ends, the called run is asked to stop.
 
@@ -174,14 +174,14 @@ When the caller's run ends, the called run is asked to stop.
 | `context` | what a person needs to know to answer | a template | |
 | `window_seconds` | how long the approval waits for an answer, from 60 to 2,592,000. It is 259,200, three days, where left out | a literal | |
 
-An approval has three ports, and each closes:
+An approval node has three ports, and each closes:
 
 | Port | What it emits |
 |---|---|
 | `approved`, `rejected` | an object with `resolved_by`, who answered; `comment`, their words or null; and `resolved_at`, an instant |
 | `timed_out` | an object with `expired_at`, an instant |
 
-An approval asks no work of anything outside the engine, so nothing of it can fail, and it has no `failed` port. The first answer counts. Where none comes within the window, the approval closes on `timed_out`. Where the run ends first, the approval is withdrawn, and no answer to it is taken.
+An approval node asks no work of anything outside the engine, so nothing of it can fail, and it has no `failed` port. The first answer counts. Where none comes within the window, the node closes on `timed_out`. Where the run ends first, the approval is withdrawn, and no answer to it is taken.
 
 ## 7. Triggers
 
@@ -220,7 +220,8 @@ Beside what the document page refuses of every node (document §7), the check re
 5. two emits, or two receives, that share a name, and an emit named `completed` or `failed`;
 6. an `approval` whose `window_seconds` is out of range, or whose `title` is a literal with no character;
 7. a second `on_call` trigger, or an `on_call` that states `event_schema` or `input_mapping`;
-8. a placeholder whose `input_schema` or `output_schema` is not a schema, whose `input_schema` is not the schema of an object, or whose `example_output` does not pass `output_schema`.
+8. a placeholder whose `input_schema` or `output_schema` is not a schema, whose `input_schema` is not the schema of an object, or whose `example_output` does not pass `output_schema`;
+9. `placeholder` as a kind that a node's configuration lists in the field that its kind's manifest marks with `node_kinds` (manifest §3): nothing does a placeholder's work.
 
 The foundations add what the check refuses of a map and of a collect in the graph (§2.1).
 
@@ -253,7 +254,7 @@ Never said, with what is said instead:
 
 **Why an emit succeeds where nothing was delivered.** A workflow is written once and run both ways, called and started. An emit that failed with no caller would make every such workflow fail when started by its name.
 
-**Why an approval's wait is `window_seconds`.** `timeout_seconds` is how long one attempt may take (document §2), and an approval makes no attempt. One name for two lengths of time would have each read as the other.
+**Why an approval's window is `window_seconds`.** `timeout_seconds` is how long one attempt may take (document §2), and an approval makes no attempt. One name for two lengths of time would have each read as the other.
 
 **Why a placeholder is a node.** A graph is most often drawn before every kind in it is written. With the node in the graph, its edges, the reads of what it gives and everything after it are checked and rehearsed now, and what the kind has to take and give is written where the kind's author will read it. A note beside the document would be held to nothing.
 

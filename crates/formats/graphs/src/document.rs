@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: Apache-2.0
+//! A workflow's document: the one file that states a workflow, its nodes, its edges and its message edges (document §1 to §3).
+//!
+//! Every object is exact: it takes the fields named here and no other, as the document page says of every field: one that nothing reads is refused. What a kind takes stands under a node's `with`, which its manifest states, so that object is loose here: it takes any key but `$expr`, which would make it an expression (document §4).
+
+use schemars::JsonSchema;
+use serde::Serialize;
+use serde_json::{Map, Value as Json};
+
+use crate::{ConfigurationValue, Guard, KindAndVersion, Name, Object, One, Value, WorkflowName};
+
+/// A workflow, as one file states it (document §1).
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct Document {
+    /// The version of this format, which is `1`.
+    pub kinegraph: One,
+    /// The workflow's name in its space.
+    pub name: WorkflowName,
+    /// What the workflow is for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// The schema of a run's input (document §5).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub input_schema: Option<Map<String, Json>>,
+    /// The nodes, in the order in which a step's commands come (document §2).
+    #[schemars(length(min = 1))]
+    pub nodes: Vec<Node>,
+    /// The edges (document §3).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub edges: Option<Vec<Edge>>,
+    /// The message edges (document §3).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub messages: Option<Vec<MessageEdge>>,
+    /// What a run that completes returns: a value, with an expression at any position (document §6). Left out, an empty object.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub output: Option<Value>,
+}
+
+/// A node of a document (document §2).
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct Node {
+    /// The node's name in its document.
+    pub id: Name,
+    /// The node's kind and its version.
+    pub kind: KindAndVersion,
+    /// A short name for people.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(length(max = 120))]
+    pub label: Option<String>,
+    /// What the node is for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// How the node decides from its in-edges whether to fire. A collect and a receive take none. Any other node with more than one in-edge names it, and left out on one with one in-edge or none, `all_success`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub join: Option<Join>,
+    /// The node's own guard (document §4). A collect and a receive take none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub when: Option<Guard>,
+    /// What a failure of the node does to the run. Left out, `fail_run`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub on_error: Option<OnError>,
+    /// How the node's work is tried again, where its kind's work is done in attempts.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retry: Option<Retry>,
+    /// How long one attempt may take, in seconds, where the kind's work is done in attempts. Left out, what the manifest says, and 60 where it says nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1))]
+    pub timeout_seconds: Option<u32>,
+    /// The name of the connection that the node acts under, or listens on, where its kind's manifest takes one (providers §3).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 1, max = 128))]
+    pub connection: Option<String>,
+    /// The node's configuration: what its kind takes, as the kind's manifest states it. A field holds an expression where the manifest marks it as taking one, and a guard where the kind takes one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub with: Option<Object<ConfigurationValue>>,
+}
+
+/// How a node decides from the states of its in-edges whether to fire (foundations §2.2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Join {
+    /// Every in-edge is taken.
+    AllSuccess,
+    /// No in-edge failed, and at least one is taken.
+    NoneFailedMinOneSuccess,
+    /// Always.
+    AllDone,
+    /// At least one in-edge is taken.
+    AnySuccess,
+    /// At least one in-edge failed.
+    AnyFailed,
+    /// Every in-edge failed, and there is at least one.
+    AllFailed,
+}
+
+/// What a node's failure does to its run (foundations §2.3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OnError {
+    /// The failure fails the run.
+    FailRun,
+    /// The failure travels on the node's `error` port, and the run goes on.
+    Continue,
+}
+
+/// How a node's work is tried again (document §2). A field that is left out takes what the kind's manifest says, and where it says nothing, the value that the document page gives.
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct Retry {
+    /// How many attempts the work gets. `1` means that it is never tried again.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1))]
+    pub attempts: Option<u32>,
+    /// The wait before the second attempt, in seconds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0))]
+    pub first_seconds: Option<f64>,
+    /// What each later wait is multiplied by.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1))]
+    pub factor: Option<f64>,
+    /// The types of error after which no further attempt is made.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub non_retryable_error_types: Option<Vec<String>>,
+    /// What follows the last failed attempt.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exhausted: Option<Exhausted>,
+    /// How long a held firing waits for a person, in seconds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 60, max = 2_592_000))]
+    pub hold_seconds: Option<u32>,
+}
+
+/// What follows the last failed attempt of a node's work (document §2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Exhausted {
+    /// The firing fails.
+    Fail,
+    /// The firing becomes a held firing, which waits for a person.
+    Hold,
+}
+
+/// An edge: from a port of one node to another node (document §3). Its `from`, `port` and `to` name it.
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct Edge {
+    /// The id of the node whose port the edge leaves.
+    pub from: Name,
+    /// That port. Left out, `main`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub port: Option<Name>,
+    /// The id of the node that the edge enters.
+    pub to: Name,
+    /// The edge's guard (document §4).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub when: Option<Guard>,
+}
+
+/// A message edge: from a port to a call node, whose called run it sends a message (document §3).
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct MessageEdge {
+    /// The message edge's name in its document.
+    pub id: Name,
+    /// The id of the node whose port sends.
+    pub from: Name,
+    /// That port. Left out, `main`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub port: Option<Name>,
+    /// The id of a call node.
+    pub to: Name,
+    /// The name of a receive that the called workflow offers.
+    pub receive: Name,
+    /// The message's payload, as a value (document §4). Left out, null.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub payload: Option<Value>,
+    /// The message edge's guard (document §4).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub when: Option<Guard>,
+}
