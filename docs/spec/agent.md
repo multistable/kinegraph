@@ -105,7 +105,7 @@ An agent's turn takes one event, as any process's does (machine §5.4). It sets 
 | is none, because the model declined | the firing closes on `failed`, with `agent.refused` |
 | is none of these: the service ended it for a reason that no row above names, or the body that came is no reply at all | the turn's attempt fails with `llm.empty_response`, retryable, as `llm`'s does where a reply does not hold what was asked and no `output_schema` is stated (pack §6) |
 
-A turn that has asked the model, and that leaves no use open while the work goes on, sets the timer `again` for no time at all, and the turn that the timer starts asks the model.
+A turn that has asked the model, and that leaves no use open while the work goes on, sets the timer `again` with a `duration_seconds` of 0, which fires at once (worker §3), and the turn that takes it asks the model.
 
 **The service's answer is judged as `llm`'s table judges it** (pack §6), but where its status is 200, which is a reply. So a turn's attempt fails with `llm.rate_limited`, `llm.auth_error`, `llm.bad_request`, `llm.api_error` or `llm.unavailable` as there, with the same `details`, and the machine decides what follows, as for any turn (machine §5.3, §5.4).
 
