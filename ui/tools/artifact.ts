@@ -7,9 +7,9 @@
 // - `pnpm --dir ui run artifact --hash` prints the hash of what the artifact shows, then the hash of
 //   each file by its path. A published copy whose `project/sync.json` holds another hash is stale;
 // - `pnpm --dir ui run artifact <folder>` writes each file under `<folder>/project/`, as a publish of
-//   the artifact takes them, and prints how many. A first word that opens with `--` is no folder,
-//   and a `<folder>/project/` that exists is refused, since an earlier build's files would stand
-//   beside the new ones;
+//   the artifact takes them, and prints how many. A first word that is empty or opens with `-` is
+//   no folder: a folder so named is given with `./` before it. A `<folder>/project/` that exists
+//   is refused, since an earlier build's files would stand beside the new ones;
 // - `pnpm --dir ui run artifact <folder> --index <file>` does the same, and keeps the own fields of
 //   the live index, the artifact's `project/design-system.json` as its page holds it, read just
 //   before.
@@ -45,7 +45,7 @@ function formOf(words: readonly string[]): Words | undefined {
   if (first === "--hash" && option === undefined) {
     return { form: "--hash" };
   }
-  if (first === undefined || first.startsWith("--") || rest.length > 0) {
+  if (first === undefined || first === "" || first.startsWith("-") || rest.length > 0) {
     return undefined;
   }
   if (option === undefined) {

@@ -317,6 +317,8 @@ test("the program prints the hashes, or writes the files", () => {
 /** Words of none of the program's three forms, each with the folder that it would write in. */
 const UNTAKEN: [string[], string][] = [
   [[], ""],
+  [[""], ""],
+  [["-h"], "-h"],
   [["--index"], "--index"],
   [["--index", "f"], "--index"],
   [["--hash", "x"], "--hash"],
@@ -331,13 +333,15 @@ const UNTAKEN: [string[], string][] = [
  * `<folder> --index <file>`, and refuses any others, writing nothing.
  *
  * Scenario: in a small repository that holds a file `live.json`, the program runs with no word;
- * with `--index`, alone or with a file; with `--hash` and a word after it, or `--index` and a
- * file; with a folder and `--index` alone; with a folder, an option of another name and the file;
- * and with a folder, `--index`, the file and a word after them.
+ * with an empty word, or `-h`, as the first; with `--index`, alone or with a file; with `--hash`
+ * and a word after it, or `--index` and a file; with a folder and `--index` alone; with a folder,
+ * an option of another name and the file; and with a folder, `--index`, the file and a word after
+ * them.
  *
  * Expected behavior:
  * - each exits 1, says what it takes, and prints nothing;
- * - none writes a `project/` under its first word, or under the root where it has none.
+ * - none writes a `project/` under its first word, or under the root where that word is empty or
+ *   there is none.
  */
 test("the program refuses words of none of its three forms, and writes nothing", () => {
   const root = holding({ ...DESIGNED, "live.json": "{}" });
