@@ -9,6 +9,14 @@ image:
   repository: ""
   digest: ""
 
+# The listed credentials that the server believes, and no other: each with its
+# `name`, its `role`, the `space` that it is for or `"*"` for every space, and its
+# `sha256`, the SHA-256 of the credential as it is presented, in 64 lower-case
+# hexadecimal digits. A SHA-256 is no secret. The server runs in production, which
+# does not start with no credential, so one is required.
+access:
+  credentials: []
+
 # The pod's resources, and the nodes it may run on.
 resources: {}
 nodeSelector: {}

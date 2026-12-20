@@ -432,7 +432,7 @@ jobs:
         run: |
           kubectl create namespace kinegraph
           kubectl label namespace kinegraph pod-security.kubernetes.io/enforce=restricted
-          helm install kinegraph charts/kinegraph --namespace kinegraph --set "image.repository=$IMAGE" --set "image.digest=$DIGEST" --wait --timeout 90s
+          helm install kinegraph charts/kinegraph --namespace kinegraph --set "image.repository=$IMAGE" --set "image.digest=$DIGEST" --set "access.credentials[0].name=ci" --set "access.credentials[0].role=viewer" --set "access.credentials[0].space=*" --set "access.credentials[0].sha256=$(printf '%064d' 0)" --wait --timeout 90s
       # Of this, the `restricted` profile asks the user, the seccomp profile and the
       # capabilities alone. `pod.jq` prints each thing that is not as it says.
       - name: Hold the running pod to what the chart's page says of it

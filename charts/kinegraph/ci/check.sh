@@ -6,9 +6,9 @@
 # - The values that the schema takes, those of `values.yaml` and those of
 #   `ci/default-values.yaml` are the same ones, and each is in what the chart renders:
 #   so none is taken and then ignored.
-# - With every value set, with the image alone, and as a part of another chart, it
-#   renders a Deployment and a Service and nothing else: so no Secret, above all. The
-#   Service is of the type `ClusterIP`.
+# - With every value set, with the image and a credential alone, and as a part of
+#   another chart, it renders a ConfigMap, a Deployment and a Service and nothing
+#   else: so no Secret, above all. The Service is of the type `ClusterIP`.
 # - Each file of `ci/refused/`, laid over those values, is refused with the words
 #   that its line "Helm says" gives, so that it is refused for its own fault.
 #
@@ -34,8 +34,8 @@ renders() {
     return
   fi
   kinds=$(sed -n 's/^kind: //p' <<< "$rendered" | sort | xargs)
-  if [ "$kinds" != "Deployment Service" ]; then
-    finding templates/ "with $how, the chart renders '$kinds', and it renders a Deployment and a Service alone"
+  if [ "$kinds" != "ConfigMap Deployment Service" ]; then
+    finding templates/ "with $how, the chart renders '$kinds', and it renders a ConfigMap, a Deployment and a Service alone"
   fi
   if ! grep --quiet --line-regexp '  type: ClusterIP' <<< "$rendered"; then
     finding templates/service.yaml "with $how, the Service is not of the type ClusterIP"
@@ -59,10 +59,15 @@ while read -r value; do
   fi
 done < <(sed -nE 's/^[^#]*: ([^ ]+)$/\1/p' "$values")
 
-# The second repository is of the hardest form that a registry takes.
+# The second repository is of the hardest form that a registry takes. A server in
+# production does not start with no credential, so one is required.
 image=(--set "image.digest=sha256:$(printf '%064d' 0)")
+credential=(
+  --set "access.credentials[0].name=ci" --set "access.credentials[0].role=viewer"
+  --set "access.credentials[0].space=*" --set "access.credentials[0].sha256=$(printf '%064d' 0)"
+)
 renders "every value set" --values "$values"
-renders "the image alone" "${image[@]}" --set image.repository=registry.example:5000/a__b/c--d.e
+renders "the image and a credential alone" "${image[@]}" "${credential[@]}" --set image.repository=registry.example:5000/a__b/c--d.e
 renders "the values that Helm gives a part of another chart" --values "$values" --set global.any=thing
 
 for refused in "$chart"/ci/refused/*.yaml; do

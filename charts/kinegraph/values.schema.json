@@ -3,7 +3,7 @@
   "title": "The values of kinegraph's chart",
   "type": "object",
   "additionalProperties": false,
-  "required": ["image"],
+  "required": ["image", "access"],
   "properties": {
     "image": {
       "description": "The image, by its digest alone: a tag can be pushed over, a digest cannot.",
@@ -20,6 +20,47 @@
           "description": "The digest of the image's index, `sha256:<64 hex>`.",
           "type": "string",
           "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      }
+    },
+    "access": {
+      "description": "Whom the server believes: in production, the credentials that its settings list, and no other.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["credentials"],
+      "properties": {
+        "credentials": {
+          "description": "The listed credentials. A server in production that lists none does not start.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "role", "space", "sha256"],
+            "properties": {
+              "name": {
+                "description": "Its name, written as a space's name is. Its principal is `listed:<name>`.",
+                "type": "string",
+                "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$",
+                "maxLength": 63
+              },
+              "role": {
+                "description": "The role that it gives.",
+                "enum": ["viewer", "operator", "admin", "worker"]
+              },
+              "space": {
+                "description": "The space that it is for, or `*` for every space.",
+                "type": "string",
+                "pattern": "^([a-z0-9]+([-_][a-z0-9]+)*|\\*)$",
+                "maxLength": 63
+              },
+              "sha256": {
+                "description": "The SHA-256 of the credential as it is presented, in 64 lower-case hexadecimal digits. It is no secret.",
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
         }
       }
     },
