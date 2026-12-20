@@ -27,12 +27,7 @@ pub(crate) fn inside(tree: &AstNode) -> Vec<&AstNode> {
         | AstNode::Parent(_) => Vec::new(),
         AstNode::Path { steps } => steps
             .iter()
-            .flat_map(|step| {
-                iter::once(&step.node).chain(step.stages.iter().filter_map(|stage| match stage {
-                    Stage::Filter(inside) => Some(&**inside),
-                    Stage::KeepArray | Stage::Index(_) => None,
-                }))
-            })
+            .flat_map(|step| iter::once(&step.node).chain(brackets(&step.stages)))
             .collect(),
         AstNode::Binary { op: _, lhs, rhs } => vec![&**lhs, &**rhs],
         AstNode::Unary { op: _, operand } => vec![&**operand],
@@ -77,4 +72,15 @@ pub(crate) fn inside(tree: &AstNode) -> Vec<&AstNode> {
             .chain(delete.as_deref())
             .collect(),
     }
+}
+
+/// Returns what stands between the brackets of a step, in `stages`, in the order that the
+/// text writes them.
+pub(crate) fn brackets<'a>(
+    stages: impl IntoIterator<Item = &'a Stage>,
+) -> impl Iterator<Item = &'a AstNode> {
+    stages.into_iter().filter_map(|stage| match stage {
+        Stage::Filter(inside) => Some(&**inside),
+        Stage::KeepArray | Stage::Index(_) => None,
+    })
 }

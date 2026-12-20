@@ -3,7 +3,8 @@
 //!
 //! A text is parsed once into a tree, and it is refused before anything of it is
 //! evaluated where it passes a bound: [`MOST_CHARACTERS`] code points, or [`MOST_DEPTH`]
-//! levels of its tree. A [`Path`] is the expression that is keys and indexes alone, and
+//! levels of its tree; or where it writes `??` or `?:`, which the parser groups otherwise
+//! than `JSONata`'s grammar. A [`Path`] is the expression that is keys and indexes alone, and
 //! its [`Step`]s say what it reads. A value is JSON, and what is missing is `None`,
 //! never null.
 //!
