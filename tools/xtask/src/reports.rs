@@ -169,9 +169,11 @@ fn diff(stdout: &str) -> Vec<Told> {
 
 /// Reads the workflow command of an error. Ruff titles it `ruff (<code>)`, and says the place and the code again before the message, and its help after. Oxlint titles it `<plugin>(<rule>)`, or `oxlint` where the fault is of no rule, such as a suppression that silences nothing, and says the place again before the message. Ast-grep titles it by the rule's id, `<rule>.<language>`, and the repository's own programs by the rule's word alone; both say its help after the message. Vitest titles it by the test, after the file and a space, or by the file alone where it failed as a whole.
 fn command(line: &str) -> Option<Told> {
+    // What GitHub's form escapes, in a message and in a property. The percent sign comes last, so that what it gives is not read again.
     let plain = |text: &str| {
-        let text = text.replace("%0A", "\n").replace("%3A", ":");
-        text.replace("%2C", ",").replace("%25", "%")
+        let text = text.replace("%0D", "\r").replace("%0A", "\n");
+        let text = text.replace("%3A", ":").replace("%2C", ",");
+        text.replace("%25", "%")
     };
     let (properties, text) = line.strip_prefix("::error ")?.split_once("::")?;
     let properties = format!(",{properties}");
