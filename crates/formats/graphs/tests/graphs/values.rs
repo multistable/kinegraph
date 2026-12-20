@@ -292,7 +292,7 @@ fn full_retry(exhausted: Option<Exhausted>, hold_seconds: Option<u32>) -> Retry 
         attempts: Some(3),
         first_seconds: Some(2.0),
         factor: Some(2.0),
-        non_retryable_error_types: Some(vec!["Timeout".to_owned()]),
+        non_retryable_error_types: Some(vec!["attempt.timed_out".to_owned()]),
         exhausted,
         hold_seconds,
     }

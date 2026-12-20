@@ -267,6 +267,9 @@ fn a_manifest_whose_failures_have_a_fault_is_refused() {
         "shop..busy",
         "shop.9busy",
         "shop.too-busy",
+        "Shop.busy",
+        "_shop.busy",
+        "shop._busy",
     ]
     .map(|form| (form, "", "failures", failure(form)));
     let cases = [
