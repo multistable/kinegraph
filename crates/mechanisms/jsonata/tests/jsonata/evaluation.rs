@@ -7,7 +7,7 @@ use std::process::Command;
 use kinegraph_jsonata::{Expression, Failure};
 use serde_json::{Value, json};
 
-/// The test that reads a date and a time with no offset, which runs again under other zones.
+/// The check that reads a date and a time with no offset, which runs again under other zones.
 const IN_UTC: &str = "evaluation::a_date_and_a_time_with_no_offset_are_read_in_utc";
 
 /// Returns what `text` gives over `data`.
@@ -56,7 +56,7 @@ fn a_transform_applied_with_the_chain_operator_gives_the_changed_value() {
 
 /// `$toMillis` reads a date and a time that state no offset as UTC.
 ///
-/// Scenario: `$toMillis("2024-01-01T10:00:00")`, in the zone that the test runs under.
+/// Scenario: `$toMillis("2024-01-01T10:00:00")`, in the zone that the check runs under.
 ///
 /// Expected behavior:
 /// - it gives 1704103200000, ten o'clock on the first of January 2024 in UTC.
@@ -68,12 +68,12 @@ fn a_date_and_a_time_with_no_offset_are_read_in_utc() {
     );
 }
 
-/// What the machine's zone is changes nothing of what `$toMillis` reads: the test above passes under a zone behind UTC and under one ahead of it.
+/// What the machine's zone is changes nothing of what `$toMillis` reads: the check above passes under a zone behind UTC and under one ahead of it.
 ///
-/// Scenario: this test program, run again with that test alone, under `TZ=America/New_York` and under `TZ=Asia/Tokyo`.
+/// Scenario: this program of checks, run again with that check alone, under `TZ=America/New_York` and under `TZ=Asia/Tokyo`.
 ///
 /// Expected behavior:
-/// - each run succeeds, and says that one test passed.
+/// - each run succeeds, and says that one check passed.
 #[test]
 fn a_date_and_a_time_are_read_alike_in_each_zone() {
     let program = env::current_exe().unwrap();
