@@ -173,7 +173,7 @@ Never said, with what is said instead:
 
 **Why a failed check is named, and what was expected is not.** Which check failed is what the credential's owner needs to mend it. What was expected is what a stranger needs to pass it.
 
-**Why a session is the identity provider's own credential.** A session that the server made would be one more thing to keep, to share between a server's copies and to end. The provider's credential is checked as every other is, by one piece of code, and ends by itself.
+**Why a session is the identity provider's own credential.** A session that the server made would be one more thing to keep, to share between a server's copies and to end. The identity provider's credential is checked as every other is, by one piece of code, and ends by itself.
 
 **Why acts are kept apart from what they changed.** A run's record goes when its time is up, and a deleted record is gone at once. Who deleted it is then the one fact that is still asked for.
 

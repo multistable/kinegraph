@@ -1,6 +1,6 @@
 # Providers
 
-How a workflow acts at an outside system, and how it starts from what happens there. A *provider* is code that serves an outside system whose catalogue defines kinds ([graphs](graphs.md)): the system's actions are effects, and its events are triggers. Whoever runs kinegraph runs it, outside the server. This page says what a provider is asked and what it may ask: the manifest of an event's kind, the connection that a node names, the work that a worker takes by namespace, the upkeep of subscriptions, and the delivery that a provider hands in. It builds on [the document](document.md), [the manifest](manifest.md), [the worker protocol](worker.md), [starts](starts.md) and [deployments](deployments.md), and uses their words and those of [intake](intake.md) and [access](access.md).
+How a workflow acts at an outside system, and how it starts from what happens there. A *provider* is code whose kinds an outside system's catalogue defines, which serves that system and runs outside the server ([graphs](graphs.md)): the system's actions are effects, and its events are triggers. Whoever runs kinegraph runs it. This page says what a provider is asked and what it may ask: the manifest of an event's kind, the connection that a node names, the work that a worker takes by namespace, the upkeep of subscriptions, and the delivery that a provider hands in. It builds on [the document](document.md), [the manifest](manifest.md), [the worker protocol](worker.md), [starts](starts.md) and [deployments](deployments.md), and uses their words and those of [intake](intake.md) and [access](access.md).
 
 ## 1. A provider and its kinds
 
@@ -27,7 +27,7 @@ What a provider does is four things, and each has its own road:
 
 A library for writing a provider gives its author these as five functions: `describe`, `act`, `ensure`, `remove` and `receive`. A provider of actions alone has the first two.
 
-The server runs no provider, takes no request of an outside system for a provider, and keeps no credential of one.
+The server runs no provider, takes no request of an outside system for a provider, and keeps no credential of an outside system (§3).
 
 ## 2. The manifest of an event's kind
 
@@ -226,7 +226,7 @@ Never said, with what is said instead:
 
 ## Why
 
-**Why a provider's code runs outside the server.** Inside it, an outside system's code and its credentials would be the engine's, and a new system would need a release of kinegraph. An adopter that already speaks to a system, with one writer of what is set there, would find a second writer in the engine undoing the first.
+**Why a provider runs outside the server.** Inside it, a provider and the credentials it holds for its outside system would be the engine's, and a new system would need a release of kinegraph. An adopter that already speaks to a system, with one writer of what is set there, would find a second writer in the engine undoing the first.
 
 **Why a provider's actions and events are kinds, and not one general kind with the action as a field.** The type of the arguments would then depend on the values of other fields. That needs a second rule for types, a second part of the lock file, and a second thing for a deployment to carry. As kinds, a provider's actions are checked, locked, compared and deployed by the rules that every kind has.
 
