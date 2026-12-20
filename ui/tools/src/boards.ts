@@ -174,11 +174,13 @@ function textOf(node: ChildNode): string {
   return "childNodes" in node ? node.childNodes.map(textOf).join("") : "";
 }
 
-/** Returns the classes of an element's `class`, split on ASCII whitespace, as HTML splits them. */
+/**
+ * Returns the classes of an element's `class`, split on ASCII whitespace, as HTML splits them.
+ * parse5 gives a prefix to the attributes of XLink, XML and XMLNS alone, and never to `class` or
+ * `style`, so both are found by their name.
+ */
 function classList(element: Element): string[] {
-  const value = element.attrs.find(
-    ({ name, prefix }) => name === "class" && prefix === undefined,
-  )?.value;
+  const value = element.attrs.find(({ name }) => name === "class")?.value;
   return (value ?? "").split(/[\t\n\f\r ]+/u).filter((name) => name !== "");
 }
 
@@ -291,7 +293,7 @@ function readAttributes(read: Read, element: Element): void {
         read.faults.push({ title: "board-links", line, says: `the board links ${value}` });
       }
     }
-    if (name === "style" && prefix === undefined) {
+    if (name === "style") {
       readCss(read, value, line, (root) => {
         root.walkDecls(({ prop, value: written, source }) => {
           const at = line + (source?.start?.line ?? 1) - 1;
