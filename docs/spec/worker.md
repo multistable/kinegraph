@@ -111,7 +111,7 @@ Never said, with what is said instead:
 
 **Why there is no registration.** A list of workers that the engine keeps is a second statement of what the workers themselves say each time they ask. It would have to be kept true when a worker dies without saying so, which is the usual way.
 
-**Why an attempt is handed out at most once.** A network cannot say whether a lost reply was lost on the way out or on the way back, so no engine can promise that work is done exactly once. It can promise that an attempt is never handed out twice, or that one is never lost, and not both. This one promises the first. The machine already tries a job again, by a rule that the node's author wrote (`retry`). A second way of repeating work, beneath that rule, would be one that the author could not turn off.
+**Why an attempt is handed out at most once.** A network cannot say whether a lost reply was lost on the way out or on the way back, so no engine can promise that work is done exactly once. It can promise that an attempt is never handed out twice, or that one is never lost, and not both. This one promises the first. The machine already tries a job again, by its rule for retries (`retry`), which an author may write. A second way of repeating work, beneath that rule, would be one that no author could turn off.
 
 **Why an attempt is named by the job's key and a number.** Both are the machine's own (machine §4), so the calls need no name that the protocol would have to make and keep.
 

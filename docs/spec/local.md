@@ -136,6 +136,6 @@ Each law names what holds it. L2 and L13 of the [foundations](foundations.md) ho
 
 **Why one server.** A `take` and a `read` wait at the server, and are answered when a step makes what they wait for. With one server, the step and the wait are in one place. Two servers would each have to ask the store, over and over, what the other did. Whoever needs a second server has the Temporal runner, which is made for several.
 
-**Why the time while no server ran counts.** A deadline is an instant, and the worker was handed it. A clock that stopped with the server would give the engine one deadline and the worker another. The machine tries lost work again where the node allows it (machine §5.3), so a server's end costs an attempt, and no run.
+**Why the time while no server ran counts.** A deadline is an instant, and the worker was handed it. A clock that stopped with the server would give the engine one deadline and the worker another. The machine tries lost work again where its rule for retries allows it (machine §5.3, §5.11), so a server's end costs an attempt, and no run.
 
 **Why the server does the work of kinegraph's own kinds itself.** A server in development starts with nothing beside it (settings §5), and a workflow that sends one request must run there. So that work needs no worker to be started.

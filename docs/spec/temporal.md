@@ -211,7 +211,7 @@ Never said, with what is said instead:
 
 **Why every id comes from a key.** A library of Temporal's numbers what a program asks for in the order of asking, and reads a history again by those numbers. A build that asked for two jobs the other way round would then be handed each one's result or failure for the other, and say nothing. Ids from the machine's keys make that an error that Temporal reports. A timer has no id to give, which is why the record's write carries the digest of the whole step.
 
-**Why Temporal tries nothing again.** The machine tries a job again by a rule that the node's author wrote, and counts the attempts in the run's state. A second way of repeating work, beneath that rule, would be one that the author could not turn off, and that no record showed.
+**Why Temporal tries nothing again.** The machine tries a job again by its rule for retries, which an author may write, and counts the attempts in the run's state. A second way of repeating work, beneath that rule, would be one that no author could turn off, and that no record showed.
 
 **Why a job is an activity and a mounted process a program of its own.** An activity belongs to the execution that asked for it, and its result or its failure is dropped when that execution ends. A job is short, so an execution can wait for it. A mounted process may run for days while its run takes thousands of occurrences, so it cannot belong to one execution.
 
