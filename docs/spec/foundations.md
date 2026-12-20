@@ -234,7 +234,7 @@ Other words used here:
 | **attempt** | one try at a job |
 | **job** | a firing's work, one turn of a process, work of a kind that a process asked for ([machine](machine.md) §5.11), or a provider's upkeep ([providers](providers.md) §5), as a worker is asked to do it; or the work of a mounted process, as its runner starts it. A job is tried in attempts |
 | **timer** | a time that the run waits for |
-| **held firing** | a firing whose attempts ran out and which waits for a person to run it again or fail it |
+| **held firing** | a firing whose job ran out of attempts, and which waits for a person to run it again or fail it |
 | **approval** | a wait for a person's answer. It ends with the first answer, at the end of its window, or when it is withdrawn. An approval node opens one, and a process may ask for one (machine §5.11) |
 | **message** | a payload sent to one of a run's receives |
 | **message edge** | what sends a message from a port to the run that a call node started |
