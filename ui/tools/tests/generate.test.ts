@@ -12,7 +12,7 @@ import { expect, test } from "vitest";
 
 import { DESIGN, generate, GENERATED, type Outcome } from "../src/files.ts";
 import { LEAF_FOLDERS } from "../src/leaves.ts";
-import { holding, rooted, run, TABLE, taking } from "./repository.ts";
+import { holding, rooted, run, TABLE, taking } from "./helpers/repository.ts";
 
 const CONTRAST = "ui/design-system/foundations/contrast.json";
 const KIT = "ui/design-system/components/kit.css";

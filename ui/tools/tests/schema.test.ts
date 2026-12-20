@@ -2,7 +2,7 @@
 // The schema of the table of design tokens: each field that it refuses, said once, at its path.
 import { expect, test } from "vitest";
 
-import { faults, family, palette, small, styled, THEMED, TYPE, typed } from "./small.ts";
+import { faults, family, palette, small, styled, THEMED, TYPE, typed } from "./helpers/small.ts";
 
 /** Returns a planted table, and the path at which its one fault is said. */
 function at(path: string, changed: Record<string, unknown>): [string, string] {

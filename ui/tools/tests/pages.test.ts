@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 import { leaf } from "../src/leaves.ts";
 import { kitHeadings, rulesPage, tokensPage } from "../src/pages.ts";
-import { family, palette, small, tableOf, TYPE } from "./small.ts";
+import { family, palette, small, tableOf, TYPE } from "./helpers/small.ts";
 
 /** Returns the number of cells of a row of a Markdown table: its `|` that no backslash escapes, less one. */
 function cellsOf(line: string): number {

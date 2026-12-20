@@ -10,13 +10,13 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll } from "vitest";
 
 /** The repository's root, from which every path here is named. */
-export const ROOT = new URL("../../../", import.meta.url);
+export const ROOT = new URL("../../../../", import.meta.url);
 
 /** The table of design tokens, by its path from the root. */
 export const TABLE = "ui/design-system/foundations/tokens.json";
 
 /** The tools of the repository, whose programs and code a small repository takes. */
-const TOOLS = fileURLToPath(new URL("../", import.meta.url));
+const TOOLS = fileURLToPath(new URL("../../", import.meta.url));
 
 const made: string[] = [];
 

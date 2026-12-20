@@ -14,7 +14,7 @@ import {
   TEXT_BAR,
 } from "../src/contrast.ts";
 import { resolve, type Theme, THEMES } from "../src/table.ts";
-import { tableOf } from "./small.ts";
+import { tableOf } from "./helpers/small.ts";
 
 const FOUNDATIONS = new URL("../../design-system/foundations/", import.meta.url);
 const TABLE = tableOf(readFileSync(new URL("tokens.json", FOUNDATIONS), "utf8"));

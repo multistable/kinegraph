@@ -9,8 +9,8 @@ import { expect, test } from "vitest";
 
 import { ADDITION, boardFaults, MENDS } from "../src/boards.ts";
 import { boards, GENERATED } from "../src/files.ts";
-import { board, faultsOf, SMALL, SYSTEM, where } from "./board.ts";
-import { holding, ROOT, run, TABLE, taking } from "./repository.ts";
+import { board, faultsOf, SMALL, SYSTEM, where } from "./helpers/board.ts";
+import { holding, ROOT, run, TABLE, taking } from "./helpers/repository.ts";
 
 /**
  * Every board of every canvas is drawn on the system.

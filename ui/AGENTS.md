@@ -21,7 +21,7 @@
 ## Map
 
 - `ui/app/`: the page, built into `ui/bundle/`.
-- `ui/tools/generate.ts`: writes the design system's generated files, and `ui/tools/boards.ts` checks the boards; their modules are in `ui/tools/src/`, and their tests in `ui/tools/tests/`.
+- `ui/tools/generate.ts`: writes the design system's generated files, and `ui/tools/boards.ts` checks the boards; their modules are in `ui/tools/src/`, their tests in `ui/tools/tests/`, and what the tests share in `ui/tools/tests/helpers/`.
 - [`ui/design-system/`](design-system/README.md): the design tokens, the leaves, the kit and the canvases.
 
 ## Language
