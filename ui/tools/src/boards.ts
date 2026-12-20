@@ -5,12 +5,12 @@
 // A board is a canvas's `<name>.dc.html`. It links the canvas's stylesheet and the canvas's script
 // alone; every colour, face and design token that it reads is the stylesheet's, and every part `k-`
 // that it names is the kit's; every size of type is on the type scale; and a class that its own
-// `<style>` defines, past the scaffold that every board draws itself in, is an addition to the
-// system, which a post-it names. Parsers read the board, and this holds the design rules' policy
-// alone: parse5 reads the HTML as a browser does, postcss each `<style>` and `style` attribute, the
-// selector parser each selector, and the parsers of `@csstools` each value, in
-// `ui/tools/src/values.ts`, so that a colour is what CSS reads as one. CSS that a parser cannot
-// read is refused at its line, and the rest of its block is not read.
+// `<style>` defines, past the scaffold and the kit, is an addition to the system, which a post-it
+// names. Parsers read the board, and this holds the design rules' policy alone: parse5 reads the
+// HTML as a browser does, postcss each `<style>` and `style` attribute, the selector parser each
+// selector, and the parsers of `@csstools` each value, in `ui/tools/src/values.ts`, where a colour
+// is a colour's name, a hex or a call of a colour function. CSS that a parser cannot read is
+// refused at its line, and the rest of its block is not read.
 import type { ComponentValue } from "@csstools/css-parser-algorithms";
 import { type DefaultTreeAdapterMap, html, parse as parseHtml } from "parse5";
 import { CssSyntaxError, parse as parseCss, type Root, type Rule } from "postcss";
