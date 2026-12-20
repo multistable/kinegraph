@@ -112,7 +112,7 @@ test("the page's sheet is the canvas's, but for the faces' sources", async () =>
  *
  * Expected behavior:
  * - the index exists by both paths, and the folder exists; the index's text is the committed one;
- * - the canvases' folder names its two leaves and its canvas;
+ * - the canvases' folder names its two leaves and its three canvases;
  * - none of the others exists, or has a text, or names anything.
  */
 test("the checks look at the repository as it is", () => {
@@ -135,6 +135,8 @@ test("the checks look at the repository as it is", () => {
   expect(seen.names(`${DESIGN}/canvases`).toSorted()).toEqual([
     "departures.md",
     "drawing.md",
+    "run",
+    "runs",
     "system",
   ]);
   expect(others.map((path) => [seen.exists(path), seen.read(path), seen.names(path)])).toEqual(

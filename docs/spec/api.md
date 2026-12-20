@@ -10,7 +10,7 @@ How a client asks a server over HTTP, and how it is answered: the form of a requ
 
 **A server refuses what it does not know, and a client ignores it.** A body that holds a member that its call does not take is refused (§4), so a misspelt member is never read as one that was left out. A reply may hold a member that its client does not know, and the client reads past it (§9).
 
-**A request that is done is answered with status 200** and one JSON object, as `application/json`. Every other reply is a refusal, and its body is a problem (§4). There are three exceptions: the two routes of signing in that send a browser on (§7.4), the route of the metrics, which answers in a text format (§7.5), and the call that follows a run, which answers with a stream (§6).
+**A request that is done is answered with status 200** and one JSON object, as `application/json`. Every other reply is a refusal, and its body is a problem (§4). There are four exceptions: the two routes of signing in that send a browser on (§7.4), the files of the server's own pages, each in its own media type (§2), the route of the metrics, which answers in a text format (§7.5), and the call that follows a run, which answers with a stream (§6).
 
 **What is not there is left out.** Where this page or another says that a member is there where something holds, the member is left out wherever it does not, and is never written as null. Null is written only where a page gives it as a value. An instant is written as the types page says (types §2.6): text in the form of RFC 3339, in UTC.
 
@@ -20,6 +20,8 @@ How a client asks a server over HTTP, and how it is answered: the form of a requ
 |---|---|
 | `GET /livez` | status 200 and an empty object, for as long as the server runs |
 | `GET /readyz` | the same where the server reaches its store, and `unavailable` (§4) where it does not |
+| `GET /v1/describe` | the program's description: the object that `kinegraph describe` gives under `program` ([command line](cli.md) §7) |
+| `GET /`, and `GET` of each file of the server's own pages | the pages' files, which hold nothing of any space |
 | `GET /v1/reasons`, `GET /v1/reasons/{reason}` | the reasons, or one of them (§4) |
 | `GET /v1/access/sign-in`, `GET /v1/access/sign-in/callback`, `POST /v1/access/sign-out` | signing in, which a browser does by the first two by itself, and signing out (§7.4) |
 | the door, `/v1/hooks/{space}/{slug}` | a request from outside, which its trigger proves and which the door judges in its own order (starts §4.3) |
@@ -39,14 +41,14 @@ A request is judged in this order, and refused at the first check that it fails.
 | 5 | **Its body:** its media type, then its length, then that it is a JSON object which holds what the call takes and nothing else | `unsupported_media_type`, `too_large`, `malformed` |
 | 6 | **What it asks,** as the call's own page judges it. What it names and is not in the space is `not_found` | the call's own |
 
-So a request with no good credential learns nothing, not even whether its address names a call. One for a space that is not its principal's is answered as it would be were the space empty, whatever its body holds. And no byte of a body is read for a principal that may not make the call.
+So a request with no good credential learns nothing, not even whether its address names a call. One for a space that is not its principal's is answered as it would be were the space empty, whatever its body holds. And nothing of a body is parsed or kept for a principal that may not make the call.
 
 **The origin rule.** A browser sends the header `Origin` with every `POST` that a page makes, and a page of another origin can make one with no leave of the server's. So a request whose principal does not come from the `Authorization` header is judged by where it comes from:
 
 - one that presents a session is refused as `foreign_origin` where it has no `Origin` header, or one that is not the server's own address;
 - one that would be given the development identity is refused so where it has an `Origin` header that is not the server's own address. The [command line](cli.md) sends none (§6 there), and passes, as does any client that sends no `Origin` header.
 
-*The server's own address* is the scheme, the host and the port at which the settings say that the server is reached (`address`, [settings](settings.md) §2). Where they say none, a server in development mode takes `http://127.0.0.1` and `http://localhost`, each with the port that it listens on.
+*The server's own address* is the scheme, the host and the port at which the settings say that the server is reached (`address`, [settings](settings.md) §2). Where they say none, a server in development mode takes `http://localhost` and, of `http://127.0.0.1` and `http://[::1]`, the one at which it listens, each with the port that it listens on.
 
 ## 4. A problem
 
@@ -75,7 +77,7 @@ A problem holds no sentence that is written for the one refusal. What differs fr
 | `transient` | may make the same request again |
 | `generic` | met a fault of the server's own |
 
-**The reasons** are one list. `GET /v1/reasons` answers `items`, with each reason's name, status, class, title, the keys of its details and its fix, and `GET /v1/reasons/{reason}` answers one of them.
+**The reasons** are one list. `GET /v1/reasons` answers `items`: each item holds `reason`, the reason's name; `status`; `code`, its class; `title`; `details`, the keys of its details as a list; and `fix`. `GET /v1/reasons/{reason}` answers one item. A name that is no reason names no route, and the request is judged as any other that names none (§3). A reason's name is lower-case words joined by underscores.
 
 | Reason | Status | Class | A request is refused so where | `details` |
 |---|---|---|---|---|
@@ -85,10 +87,10 @@ A problem holds no sentence that is written for the one refusal. What differs fr
 | `foreign_origin` | 403 | `refused` | the origin rule refuses it (§3) | |
 | `unknown_route` | 404 | `not_found` | its method and its address name no route | |
 | `not_found` | 404 | `not_found` | its principal has no role in the space, or what it names is not in the space; or, at the door, no live trigger of the space has the slug (starts §4.3) | |
-| `forbidden` | 403 | `refused` | its principal's role does not hold the permission that the call needs | `permission` and `role` |
+| `forbidden` | 403 | `refused` | its principal's role does not hold the permission that the call needs; or, at the route of the metrics, its credential is not for every space ([security](security.md) §5) | `permission`, and `role`, which a credential for some spaces is not told at the route of the metrics |
 | `unsupported_media_type` | 415 | `invalid_input` | it names a media type that is not JSON | |
-| `too_large` | 413 | `invalid_input` | its body is longer than the call takes (§1) | `limit_bytes` |
-| `malformed` | 400 | `invalid_input` | its body is not JSON, is no object, lacks a member that the call needs, or holds one that the call does not take or does not take so | `at`, a JSON Pointer (RFC 6901) to the position in the body; `expected`, what the call takes there; and `found`, the kind of value that is there. They are said as a violation says them (types §2.5), and never hold the value |
+| `too_large` | 413 | `invalid_input` | its body is longer than its route takes (§1; at the door, starts §4.3) | `limit_bytes` |
+| `malformed` | 400 | `invalid_input` | its body is not JSON, or nests deeper than 256 (bounds §1); or, at a `POST` route other than the door, its body is no object, lacks a member that its route needs, or holds one that its route does not take or does not take so | `at`, a JSON Pointer (RFC 6901) to the position in the body; `expected`, what its route takes there; and `found`, the kind of value that is there, or `not JSON` where the body is not JSON. They are said as a violation says them (types §2.5), and never hold the value |
 | `version_unspoken` | 400 | `invalid_input` | its `protocol` is a version that the server does not speak (worker §3) | `speaks`, the versions that it does |
 | `start_refused` | 422 | `refused` | a start is refused (starts §2) | `step`, and `violation` where there is one |
 | `deployment_refused` | 422 | `refused` | a deployment is refused (deployments §8) | `stage` and `reasons` (§7.2) |
@@ -97,10 +99,10 @@ A problem holds no sentence that is written for the one refusal. What differs fr
 | `answer_refused` | 422 | `refused` | the `value` that it gives a question does not pass the question's `answer_schema` (§7.1) | `violation` |
 | `method_not_allowed` | 405 | `invalid_input` | at the door: its method is not among the trigger's (starts §4.3) | |
 | `sender_unproven` | 401 | `unauthenticated` | at the door: it does not prove its sender (starts §4.2) | `step`, the number of the step that did not hold, where the proof has steps |
-| `unavailable` | 503 | `transient` | the server could not finish what was asked. It may have been done or not, and §8 says what the same request does when it is made again | |
+| `unavailable` | 503 | `transient` | the server could not finish what was asked, or holds as many requests open as it may (§6). It may have been done or not, and §8 says what the same request does when it is made again | |
 | `internal_error` | 500 | `generic` | the server met a fault of its own | |
 
-A 401 that §3 gives carries the header `WWW-Authenticate: Bearer`, and a 405 the header `Allow`, as HTTP asks.
+A 401 that §3 gives carries the header `WWW-Authenticate: Bearer`, and a 405 the header `Allow`, as HTTP asks. A 503 that §6's bound gives carries the header `Retry-After`, as that section says.
 
 ## 5. Lists
 
@@ -127,6 +129,8 @@ An update says what is true when it is made (record §7). So several writes of a
 **A stream that closes with no end says nothing of the run.** A server may close a stream at any time. It closes one at the instant from which the credential that opened it would be refused as expired (principals §2.1), so no stream outlives the instant at which its credential expires. A credential that has no such instant closes none. A reader that has been sent nothing for 45 seconds takes the stream as broken. What goes wrong once a stream is open closes it, since a reply that has begun can hold no problem. In each case the reader asks again, with the number that it holds as `after`. It then has missed nothing (record §7, R3), or is answered with the problem.
 
 The reply carries `Cache-Control: no-store`, so that nothing in front of the server keeps it, and `X-Accel-Buffering: no`, which tells a proxy that reads that header, as nginx does, not to hold the reply back. Whoever runs the server sees that nothing else in front of it holds back a reply of this media type: behind something that does, a reader is sent nothing, and takes each stream as broken.
+
+**What a server holds open is bounded.** A server holds at most as many requests open at one time as its setting `held` says, 500 where nothing else does ([settings](settings.md) §2): held requests and streams together. A `take` or a `read` whose `wait_seconds` is more than 0, and a `follow`, is judged as every request is (§3). Where the server then already holds that many, it refuses the request at once as `unavailable`, with the header `Retry-After: 15`. Nothing of the request was done. Beside what it holds open, a server keeps room for 128 connections on which it answers requests at once, the routes of §2 among them, and what is held open takes none of that room, where the system lets the server open that many files beside what it holds open and the files that it opens for itself (settings §4). A connection past those 128 waits until one of them closes. The server counts nothing else of a request: one that it answers at once holds nothing open, and no count is kept of who asks.
 
 ## 7. The calls
 
@@ -163,7 +167,7 @@ In the tables, a member with `?` may be left out, and the permission is the one 
 | `key?` | whose key it is |
 | `caller?` | that the run of that id called |
 | `started_from?`, `started_before?` | that started at the first instant or after it, and before the second |
-| `open?` | that wait for something of that kind (record §2.6) |
+| `open?` | that wait for something of one of the list's kinds (record §2.6) |
 
 Each item holds the run's own fields (record §2.1) without `input` and `output`. Beside an open `approval` it holds `asked`, and beside an open `held_firing` the `failure` of the firing's last attempt, as the record has them (record §2.2, §2.3, §2.7). So what waits for a person in a space is read with one request.
 
@@ -238,13 +242,13 @@ With no `after`, the reply is the whole record. With `after`, it is the update: 
 
 | Route | Permission | Its body holds | It answers |
 |---|---|---|---|
-| `POST /v1/access/whoami` | none | nothing | `principal`, its name; `spaces`, a list of objects with `space` and `role`; and `every_space`, a role, where the credential is for every space (principals §3) |
+| `POST /v1/access/whoami` | none | nothing | `principal`, its name; `spaces`, a list of objects with `space` and `role`; and `every_space`, a role, where the credential is for every space (principals §3). Of the development identity, each role is written `dev`, which is no role |
 | `POST /v1/spaces/{space}/access/acts` | `read` | `principal?`; `permission?`; `run?` or `deployment?`; a list's members | a list of acts, newest first: `principal`, `permission`, `run` or `deployment`, and `at` (principals §5) |
 | `GET /v1/access/sign-in` | none | nothing. Its address may say `return_to`, a path of the server's own | sends the browser to the identity provider for people (principals §2.2) |
 | `GET /v1/access/sign-in/callback` | none | what the identity provider sends | gives the browser the session, and sends it to `return_to`, or to `/` |
 | `POST /v1/access/sign-out` | none | nothing | an empty object, and has the browser drop the session |
 
-`whoami` names no space, so nothing is judged of it after its credential and its body. With a credential for every space, `spaces` holds each space in which something was deployed, with that role.
+`whoami` names no space, so nothing is judged of it after its credential and its body. With a credential for every space, `spaces` holds each space in which something was deployed, with that role. The development identity is answered as a credential for every space is, with `dev` written where a role is written: it has every permission (principals §2.4).
 
 The three routes of signing in are there where the settings mark an identity provider for people, and are `unknown_route` where they mark none. A `return_to` that is not a path opening with one `/` is `malformed`. A callback whose credential fails a check is `credential_refused`. `sign-out` asks no credential, and is judged by the origin rule as a request that presents a session is (§3).
 
@@ -352,4 +356,4 @@ Never said, with what is said instead:
 
 **Why `unavailable` promises nothing.** A server that lost its store in the middle of a request does not know whether the write was kept. Saying so, with a table of what asking again does, is all that a client can use.
 
-**Why nothing says "too busy".** A server keeps no count of how much each client asks, and has no rule for when it would be too much. Where it cannot serve, it says `unavailable`.
+**Why one bound on what is held open, and room kept beside it.** A held request and a stream each keep a connection, and a stream keeps one for as long as its run lasts. What one program may hold open is finite, and the routes of health share its listener, so a server that held without a bound would stop answering everyone at once. So it bounds what it holds open, the two together, and past the bound it refuses at once, with a time to ask again. A request that is answered at once holds only its connection, within the room of 128 that §6 keeps, and a server keeps no count of how much each client asks (bounds §4). Where it cannot serve, it says `unavailable`, whose class, `transient`, leaves a client to ask again.
