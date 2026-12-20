@@ -261,9 +261,9 @@ fn a_manifest_whose_failures_have_a_fault_is_refused() {
         "shop.busy": {"description": "The desk is closed."},
         "shop.refused": {"description": "The desk refused.", "details": {"type": "object"}}
     });
-    // One part alone, of each kind of character that a part takes, so that no other character
-    // joins parts; then, where a part opens and where it goes on, each kind of character that a
-    // kind's name takes and an error type does not; then a dot at the end.
+    // One part alone, of each kind of character that a part takes, so that none of them joins
+    // parts; then, where a part opens, where it goes on and where it ends, each kind of character
+    // that a kind's name takes and the place does not; then a dot at the end.
     let forms = [
         "my_shop2a",
         "Shop.busy",
@@ -273,6 +273,8 @@ fn a_manifest_whose_failures_have_a_fault_is_refused() {
         ".shop.busy",
         "sHop.busy",
         "my-shop.busy",
+        "shoP.busy",
+        "shop-.busy",
         "shop.Busy",
         "shop.9busy",
         "shop._busy",
@@ -280,6 +282,8 @@ fn a_manifest_whose_failures_have_a_fault_is_refused() {
         "shop..busy",
         "shop.bUsy",
         "shop.too-busy",
+        "shop.busY",
+        "shop.busy-",
         "shop.busy.",
     ]
     .map(|form| (form, "", "failures", failure(form)));
