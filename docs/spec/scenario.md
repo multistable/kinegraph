@@ -64,7 +64,7 @@ A rehearsal does none of a kind's work. Where the machine asks for work, the reh
 | a process | what the firing emits, and when | the first example of the kind's manifest is its one emission, as the firing starts |
 | a call | what the called run emits, and how it ends | the rehearsal stops there (§6) |
 
-An approval's answer is an arrival (§3). The machine does every other node's work itself, and such a node takes no stand-in.
+An approval node is answered by an arrival (§3). The machine does every other node's work itself, and such a node takes no stand-in.
 
 **An effect's stand-in** is one answer, or the field `attempts` with a list of at least one. An answer is an object with exactly one of two fields:
 

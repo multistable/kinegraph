@@ -254,7 +254,7 @@ Never said, with what is said instead:
 
 **Why an emit succeeds where nothing was delivered.** A workflow is written once and run both ways, called and started. An emit that failed with no caller would make every such workflow fail when started by its name.
 
-**Why an approval's wait is `window_seconds`.** `timeout_seconds` is how long one attempt may take (document §2), and an approval makes no attempt. One name for two lengths of time would have each read as the other.
+**Why an approval's window is `window_seconds`.** `timeout_seconds` is how long one attempt may take (document §2), and an approval makes no attempt. One name for two lengths of time would have each read as the other.
 
 **Why a placeholder is a node.** A graph is most often drawn before every kind in it is written. With the node in the graph, its edges, the reads of what it gives and everything after it are checked and rehearsed now, and what the kind has to take and give is written where the kind's author will read it. A note beside the document would be held to nothing.
 

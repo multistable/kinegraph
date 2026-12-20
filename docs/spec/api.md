@@ -165,7 +165,7 @@ With no `after`, the reply is the whole record. With `after`, it is the update: 
 
 **`stop`.** A stop of a run that was asked to stop already, or that has ended, changes nothing, and is answered like the first.
 
-**`answer`.** The principal is who answered. The first answer counts (kinds §6, machine §5.3). An answer that names no open approval and no held firing, or one that gives `again` or `fail` to an approval or `approve` or `reject` to a held firing, is `not_open`. The record then says how the firing closed, and who answered.
+**`answer`.** The principal is who answered. The first answer counts (kinds §6, machine §5.3). An answer that names no open approval and no held firing, or one that gives `again` or `fail` to an approval or `approve` or `reject` to a held firing, is `not_open`. The record then says how the approval ended, or how the held firing went on, and who answered.
 
 **`label`.** Each label of the body is put on the run, and takes the text of one of its name that the run had. No call takes a label off.
 
