@@ -25,7 +25,7 @@ pub(crate) enum Report {
     Diff,
     /// A line for each file that its tool would write otherwise: its path, whole or from `at`, or the repository's own `stale <path>: <what to do>`.
     Files,
-    /// GitHub's workflow commands, as ruff, oxlint, ast-grep and vitest print them.
+    /// GitHub's workflow commands, as ruff, oxlint, ast-grep and vitest print them, and as a member's own program may, where `members.toml` gives its check this form.
     Github,
     /// Import-linter's: the imports that a contract refuses, and the modules that it does not list.
     ImportLinter,
