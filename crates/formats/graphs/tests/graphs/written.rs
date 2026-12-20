@@ -219,11 +219,12 @@ fn a_document_with_every_field_given_writes_each_by_its_name() {
 fn a_manifest_with_every_field_given_writes_each_by_its_name() {
     let retry = json!({"attempts": 3, "first_seconds": 2.0, "factor": 2.0, "non_retryable_error_types": ["Timeout"]});
     let examples = json!([{"with": {"order_id": "o1"}, "port": "main", "output": {}}]);
+    let failures = json!({"shop.busy": {"description": "The desk is closed.", "details": {}}});
     let ports = json!({"noted": {"schema": {}, "closes": false, "cap": 5}, "picked": {"schema": {}, "closes": true}});
     let process = |kept: bool| {
         let mut process = json!({
             "shape": "process", "manifest": 1, "kind": "shop.pick", "version": "1", "description": "Pick an order.",
-            "config": {}, "ports": ports, "messages": {"pick": {}}, "timeout_seconds": 3600,
+            "config": {}, "ports": ports, "messages": {"pick": {}}, "failures": failures, "timeout_seconds": 3600,
             "connection": if kept { "required" } else { "optional" }, "examples": examples
         });
         let more = if kept {
@@ -243,7 +244,7 @@ fn a_manifest_with_every_field_given_writes_each_by_its_name() {
         effect,
         json!({
             "shape": "effect", "manifest": 1, "kind": "shop.refund", "version": "1", "description": "Refund an order.",
-            "config": {}, "ports": {"main": {"schema": {}}}, "retry": retry, "timeout_seconds": 60,
+            "config": {}, "ports": {"main": {"schema": {}}}, "failures": failures, "retry": retry, "timeout_seconds": 60,
             "connection": "required", "examples": examples
         })
     );

@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use super::passed;
+use super::{passed, planted};
 use crate::schemas::File;
 
 /// A manifest of an effect that passes.
@@ -244,6 +244,57 @@ fn a_trigger_with_a_fault_is_refused() {
     ];
 
     assert_manifest_refuses(&trigger(), &cases);
+}
+
+/// A manifest's schema refuses a failure in each form that the errors page does not give, and any failure of a trigger.
+///
+/// Scenario: an effect and a process that each state two failures of their own, one with the schema of its details, are planted with one fault at a time; a kind of event is given a failure.
+///
+/// Expected behavior:
+/// - each manifest that states its failures passes;
+/// - each of the planted manifests is refused, among them an error type of one part and a failure with no description;
+/// - the trigger that states a failure is refused.
+#[test]
+fn a_manifest_whose_failures_have_a_fault_is_refused() {
+    let failure = |error_type: &str| json!({error_type: {"description": "The desk is closed."}});
+    let stated = json!({
+        "shop.busy": {"description": "The desk is closed."},
+        "shop.refused": {"description": "The desk refused.", "details": {"type": "object"}}
+    });
+    let forms = [
+        "busy",
+        "shop.Busy",
+        "shop..busy",
+        "shop.9busy",
+        "shop.too-busy",
+    ]
+    .map(|form| (form, "", "failures", failure(form)));
+    let cases = [
+        ("no description", "", "failures", json!({"shop.busy": {}})),
+        (
+            "a field that a failure does not take",
+            "/failures/shop.busy",
+            "retryable",
+            json!(true),
+        ),
+        (
+            "details that are no schema",
+            "/failures/shop.busy",
+            "details",
+            json!(true),
+        ),
+        ("failures as a list", "", "failures", json!(["shop.busy"])),
+    ];
+
+    for base in [effect(), process()] {
+        let base = planted(base, "", "failures", stated.clone()).unwrap();
+        assert_manifest_refuses(&base, &forms);
+        assert_manifest_refuses(&base, &cases);
+    }
+    assert_manifest_refuses(
+        &trigger(),
+        &[("a trigger's failure", "", "failures", failure("shop.busy"))],
+    );
 }
 
 /// A lock file's schema refuses another version, and a kind that is no manifest.

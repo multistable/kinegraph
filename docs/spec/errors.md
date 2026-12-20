@@ -14,7 +14,7 @@ Every way in which work fails has a name, its *error type*. The engine makes som
 | `message` | text for a person. Nothing decides by it |
 | `details` | an object with the keys that the error type states (§3, §4). An error whose error type states none has no `details` |
 
-**A failure** is what an attempt's work settles with where it failed ([worker](worker.md) §3). It is an error with two more keys:
+**A failure** is the value that an attempt settles with where its work did not succeed ([worker](worker.md) §3). It is an error with two more keys:
 
 | Key | What it holds |
 |---|---|
@@ -130,7 +130,7 @@ Neither law has its holder yet, and the change that builds a holder names it in 
 | **error type** | the fixed name of a way of failing. An error holds it under the key `type` |
 | **details** | what an error holds beside its error type and its message, by keys that the error type states |
 
-*Error type* is [graphs](graphs.md)' word, said whole, since a type alone is what a value may be (types §2.1). A *failure* is [runs](runs.md)' word for what an attempt's work settles with where it failed, and a *violation* is the [types](types.md) page's for what describes a value that does not pass. This page states the form of both (§1).
+*Error type* is [graphs](graphs.md)' word, said whole, since a type alone is what a value may be (types §2.1). A *failure* is [runs](runs.md)' word for the value that an attempt settles with where its work did not succeed, and a *violation* is the [types](types.md) page's for what describes a value that does not pass. This page states the form of both (§1).
 
 | Never said | Said instead |
 |---|---|
