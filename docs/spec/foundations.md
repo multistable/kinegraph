@@ -68,7 +68,7 @@ A node's join is one of six:
 
 Each waits until every in-edge that it reads has settled, and then answers. A join that is not satisfied settles its node as `upstream_failed` if any in-edge failed, and as `skipped` otherwise (§2.3 lists the phases).
 
-A collect and a receive take no join: §2.1 says when a collect fires, and a receive has no firing (§2.5). Of every other node, one with more than one in-edge names its join, and the check refuses one that leaves it out. Where one of several in-edges is not taken, `all_success` is not satisfied, and whether that is meant is its author's to say. One with one in-edge or none may leave its join out, and its join is then `all_success`. One with no in-edge may name `all_success` or `all_done` alone.
+A collect and a receive take no join and no guard of their own: §2.1 says when a collect fires, and a receive has no firing (§2.5). Of every other node, one with more than one in-edge names its join, and the check refuses one that leaves it out. Where one of several in-edges is not taken, `all_success` is not satisfied, and whether that is meant is its author's to say. One with one in-edge or none may leave its join out, and its join is then `all_success`. One with no in-edge may name `all_success` or `all_done` alone.
 
 A *guard* is a condition that is true or false. A node's own guard is read after its join is satisfied, and where it is false the node is skipped. A guard that cannot be evaluated is neither true nor false: it fails what it guards. A node's own guard fails that node, an edge's guard fails the edge's target, and a choice's guard fails the choice. A message's guard guards no node, so there the message is not sent, and its receipt says why (§2.5).
 

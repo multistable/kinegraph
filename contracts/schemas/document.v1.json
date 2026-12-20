@@ -87,7 +87,7 @@
           "$ref": "#/$defs/Join"
         },
         "when": {
-          "description": "The node's own guard (document §4).",
+          "description": "The node's own guard (document §4). A collect and a receive take none.",
           "$ref": "#/$defs/Guard"
         },
         "on_error": {
