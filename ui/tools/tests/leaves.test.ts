@@ -110,8 +110,8 @@ test("a leaf is read whole", () => {
  * A fence opens at a line of up to three spaces, then three backticks or tildes or more, and
  * closes at a line of its own character alone, as long as its opening one or longer.
  *
- * Scenario: a leaf's first design rule holds, before its reason, a fence of four backticks with an
- * example rule's heading and reason and a line of three backticks; after it, a fence of three
+ * Scenario: a leaf's first design rule holds, before its reason, a fence of four backticks with a
+ * line of five tildes, an example rule's heading and reason and a line of three backticks; after it, a fence of three
  * tildes holds a heading of no rule; then lines that open no fence: two backticks, three backticks
  * at four spaces, and two tildes with three backticks inside the line. A second design rule follows;
  * then a fence at three spaces' indent holds a line of three backticks and a word and another
@@ -138,6 +138,7 @@ test("a fence of code holds no design rule", () => {
     written(COVERS, [
       ...RULE.slice(0, 3),
       "````md",
+      "~~~~~",
       "### DS-COLOUR-008 An example",
       "```",
       ...example,
@@ -336,7 +337,7 @@ test("a link to no file is found", () => {
  * A link's target is read where CommonMark reads one, and nowhere else.
  *
  * Scenario: a page links inline to missing files after a space, on the next line, in angle
- * brackets with a space in the name, with a pair of empty parentheses in the name, and with a colon
+ * brackets with a space in the name or of one character, with a pair of empty parentheses in the name, and with a colon
  * after its anchor; it defines references to missing files whose target follows on the next line,
  * after a tab or spaces on each side of the line break, whose label runs over two lines, whose
  * target holds angle brackets, and at three spaces. It also holds texts that CommonMark reads as
@@ -353,7 +354,7 @@ test("a link's target is read where CommonMark reads one", () => {
     "[spaced]( gone-spaced.md )",
     "[broken](",
     "  gone-broken.md)",
-    "[angled](<gone file.md>)",
+    "[angled](<gone file.md>) [one](<g>)",
     "[paired](gone().md) [colon](gone-colon.md#part:one)",
     "[empty]() [empty angled](<>) [lt](<gone<lt.md>) [nl](<gone",
     "nl.md>)",
@@ -391,6 +392,7 @@ test("a link's target is read where CommonMark reads one", () => {
     "gone-spaced.md",
     "gone-broken.md",
     "gone file.md",
+    "g",
     "gone().md",
     "gone-colon.md",
     "gone-next.md",
