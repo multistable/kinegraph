@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The tests of `JSONata` and its paths: the bounds that a text is refused past, how deep a tree is counted, which expressions are paths, and what a path reads.
+//! The checks of `JSONata` and its paths: the bounds that a text is refused past, how deep a tree is counted, which expressions are paths, and what a path reads.
 
 #[cfg(test)]
 mod bounds;
