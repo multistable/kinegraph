@@ -62,7 +62,7 @@ A workflow is stated by one file, its *document*. The file is JSON in UTF-8, and
 | `kind` | the node's kind and its version | required |
 | `label` | a short name for people, of 120 characters at most | |
 | `description` | what the node is for | |
-| `join` | one of the six joins (foundations §2.2). Left out on a node with one in-edge or none, it is `all_success`. A node with more than one in-edge names it, and a collect and a receive take none (§7) | |
+| `join` | one of the six joins (foundations §2.2). A collect and a receive take none (§7). Any other node with more than one in-edge names it, and left out on one with one in-edge or none, it is `all_success` | |
 | `when` | the node's own guard (§4) | |
 | `on_error` | `fail_run`, which it is where left out, or `continue` (foundations §2.3) | |
 | `retry`, `timeout_seconds` | how the node's work is tried again, and how long one attempt may take | where the kind's work is done in attempts |

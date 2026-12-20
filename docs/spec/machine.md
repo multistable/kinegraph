@@ -96,7 +96,7 @@ On `started` the trigger that the occurrence names fires, succeeds, and emits it
 
 ### 5.2 A firing that starts
 
-A node fires under a tag once its join is satisfied there and its own guard holds (foundations §2.2). What the step then asks for depends on the node:
+A node fires under a tag once its join is satisfied there and its own guard holds (foundations §2.2). A collect has no join, and fires when foundations §2.1 says. What the step then asks for depends on the node:
 
 | The node is | The step |
 |---|---|
