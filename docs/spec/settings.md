@@ -33,7 +33,7 @@ A cell that says *none* means that the setting has no value until one is given. 
 | `address` | `https://` or `http://`, a host, and a port where it is not the scheme's own, with nothing after it | none | | `KINEGRAPH_ADDRESS` | | The server's own address (API §3): where a person's browser reaches it |
 | `held` | an integer of 1 or more | `500` | | `KINEGRAPH_HELD` | | How many requests the server holds open at one time, held requests and streams together (API §6) |
 | `store.kind` | `memory`, `sqlite` or `postgres` | `sqlite` | none | `KINEGRAPH_STORE_KIND` | | Where the store is kept: in memory, and lost when the server stops; in the SQLite file that `store.data` names; or in the Postgres database that `store.url` names |
-| `store.data` | a path | `.kinegraph/dev.db` | none | `KINEGRAPH_STORE_DATA` | | The file of a `sqlite` store. Whatever makes the store makes the file where it is missing, with the directories above it ([versions](versions.md) §3) |
+| `store.data` | a path | `.kinegraph/dev.db` | none | `KINEGRAPH_STORE_DATA` | | The file of a `sqlite` store. Whatever makes the store makes the file where it is missing, with the folders above it ([versions](versions.md) §3) |
 | `store.url` | `postgresql://<user>@<host>:<port>/<database>` | none | | `KINEGRAPH_STORE_URL` | | The database of a `postgres` store. It holds no password. The store verifies the database's certificate and its name. Its query may say `sslmode=disable`, which turns that off, and nothing else |
 | `store.ca` | a path | none | | `KINEGRAPH_STORE_CA` | | A file of certificates, in PEM, against which the database's certificate is verified, in place of the system's own |
 | `store.password_file` | a path | none | | `KINEGRAPH_STORE_PASSWORD_FILE` | | The file that holds the password of the user that `store.url` names |
@@ -85,7 +85,7 @@ A server does not start where its settings do not pass. The strict reading refus
 5. a key of `runner.temporal.queues` that is no namespace, and a queue's name that holds `{` or `}` other than in `{space}`;
 6. a `client_secret_file` or `scopes` on an identity provider that is not the one for people;
 7. a key of `record.keep_days_by_space` that is no space's name (principals §1);
-8. a file that a setting names and that the server cannot read, but for the file of a `sqlite` store where it is missing, which whatever makes the store makes (`store.data`), and a `secrets` that names what is no folder;
+8. a `secrets` that names what is no folder, and a file that a setting names and that the server cannot read, but for the file of a `sqlite` store where it is missing, which whatever makes the store makes (`store.data`);
 9. a server in `production` that is given `agent.script`, and a file of that setting that holds no script (agent §3);
 10. a `held`, given or by default, that with the 128 connections of API §6 is more than the files that the system lets the server open, once the server has raised its own limit of open files as far as the system lets it.
 

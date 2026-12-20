@@ -94,7 +94,7 @@ A request passes by these steps, and fails at the first that does not hold:
 
 Every comparison with a secret, or with what is made from one, takes the same time whatever the two hold, and every signature given is compared.
 
-A request that does not pass is told which step did not hold, and nothing of what was expected. Where the server has no secret of the name, no request passes: the server says so in its own log, and tells the sender no more than that the request did not pass.
+A request that does not pass is told which step did not hold, and nothing of what was expected. Where the server finds no value of the secret, or an empty one, no request passes: the server says so in its own log, and tells the sender no more than that the request did not pass.
 
 ### 4.3 The checks, in order
 
