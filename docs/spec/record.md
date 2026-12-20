@@ -196,7 +196,7 @@ A reader that holds a record as of a number asks for what changed after it. It i
 
 An update says what is true now, and not each change on the way: a firing that started and settled between two asks comes once, settled. Every part carries its own instants, so the order in which things happened is read from the record itself. A token, a message and a receipt come in one update and in no later one, since none of them changes.
 
-How a reader waits for a change without asking again and again, the [API](api.md) page says (§6).
+How a reader waits for a change without asking again and again, the [API](api.md) page says (§6): by a request that the server holds, or by a stream, in which the server sends each update as it is made.
 
 ## 8. Laws
 
@@ -204,7 +204,7 @@ How a reader waits for a change without asking again and again, the [API](api.md
 |---|---|---|
 | R1 | **Never ahead, never back.** Of what a run did, a record shows nothing that the run's occurrences, its state and the commands of its steps did not hold. Beside those it holds only what its runner saw (§1), the run's labels, and an ending that its runner wrote (§3). Its number never goes down, and a write that arrives after a later one changes nothing | a suite of properties over each store, with a runner's writes delayed, repeated and out of order |
 | R2 | **Whole at the end.** Once a run has ended and its runner has written, its record holds what the state held: every firing settled, every token, every verdict and receipt, the output or the error. Where the runner wrote the ending, it holds what the state last held, settled as §3 says | the suite that every runner passes, with a write lost at each step |
-| R3 | **Nothing missed.** A record as of any number, with the update for that number, is the record as it stands | a suite of properties over generated runs, with a reader that asks at every number |
+| R3 | **Nothing missed.** A record as of any number, with the update for that number, is the record as it stands | a suite of properties over generated runs, with a reader that asks at every number, and with one that follows the run, whose stream is broken after each event |
 | R4 | **An ended run's record stays.** After a run has ended and its runner has written, its record changes in its labels alone, until its time is up or it is deleted | a suite of properties over each store |
 
 The four are runs' to keep. Law 17 of the foundations, no secret value, covers a record as it covers a state.
