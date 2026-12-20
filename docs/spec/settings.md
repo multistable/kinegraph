@@ -1,6 +1,6 @@
 # Settings
 
-What a server is told when it starts: its mode, where it listens and where it is reached, where its store is, which runner carries its runs, whom it believes, and how long it keeps a record. This page builds on [principals](principals.md), which says what an identity provider and a listed credential are; on the [API](api.md), which says what the server's own address is for; on the [record](record.md); and on the [Temporal runner](temporal.md). It uses their words and those of the [foundations](foundations.md). Its reader is whoever runs a server.
+What a server is told when it starts: its mode, where it listens and where it is reached, where its store is, which runner carries its runs, whom it believes, how long it keeps a record, and, in development, the script that answers for its agents' models. This page builds on [principals](principals.md), which says what an identity provider and a listed credential are; on the [API](api.md), which says what the server's own address is for; on the [record](record.md); and on the [Temporal runner](temporal.md). It uses their words and those of the [foundations](foundations.md). Its reader is whoever runs a server.
 
 ## 1. How a start reads them
 
@@ -174,7 +174,7 @@ Never said, with what is said instead:
 
 **Why production states its store.** A server that chose where its store is has a store that the person who runs it did not put there, and may not find again.
 
-**Why production takes no script.** A scripted reply is what its author wrote, and no model's work, and nothing in a run's record tells the two apart. So a server that people rely on starts with none.
+**Why production takes no script.** A scripted reply is what its author wrote, and no model's work, and a run's record does not mark it. So a server that people rely on starts with none.
 
 **Why a queue's name may hold the space.** Nothing creates a space (principals §1), so no setting could list them. One line with `{space}` gives every space a queue of its own, the ones that come later too.
 
