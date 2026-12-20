@@ -228,7 +228,7 @@ fn a_manifest_with_every_field_given_writes_each_by_its_name() {
             "connection": if kept { "required" } else { "optional" }, "examples": examples
         });
         let more = if kept {
-            json!({"state": {}, "retry": retry})
+            json!({"state": {}, "retry": retry, "node_kinds": {"stated_by": "remedies"}})
         } else {
             json!({"runner": "temporal", "node_ports": {"stated_by": "ports", "schema": {}}})
         };

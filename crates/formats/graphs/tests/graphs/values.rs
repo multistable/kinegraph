@@ -7,9 +7,9 @@ use kinegraph_graphs::{
     Affix, AgainstLiteral, Comparand, ConfigurationValue, ConnectionField, Document, Edge, Effect,
     EffectPort, EffectPorts, ErrorType, Example, Exhausted, Expression, Guard, GuardExpression,
     Join, Joined, KindAndVersion, KindName, KindVersion, Lang, Literal, Manifest, Match,
-    Membership, MessageEdge, Name, Negated, Node, NodePorts, Object, OnError, One, Order,
-    Predicate, Process, ProcessPort, Retry, Runner, StatedFailure, Test, Trigger, TriggerKindName,
-    Value, WorkflowName,
+    Membership, MessageEdge, Name, Negated, Node, NodeKinds, NodePorts, Object, OnError, One,
+    Order, Predicate, Process, ProcessPort, Retry, Runner, StatedFailure, Test, Trigger,
+    TriggerKindName, Value, WorkflowName,
 };
 use serde_json::{Map, json};
 
@@ -240,6 +240,7 @@ fn kept_process() -> Process {
         config: Map::new(),
         ports: BTreeMap::from([(name("picked"), port())]),
         node_ports: None,
+        node_kinds: None,
         messages: None,
         state: Some(Map::new()),
         runner: None,
@@ -454,6 +455,9 @@ pub(crate) fn full_manifests() -> [Manifest; 4] {
             (name("picked"), port(true, None)),
             (name("noted"), port(false, Some(5))),
         ]),
+        node_kinds: Some(NodeKinds {
+            stated_by: "remedies".to_owned(),
+        }),
         messages: Some(BTreeMap::from([("pick".to_owned(), Map::new())])),
         failures: Some(failures()),
         retry: Some(full_retry(None, None)),
@@ -466,6 +470,7 @@ pub(crate) fn full_manifests() -> [Manifest; 4] {
         state: None,
         runner: Some(Runner::Temporal),
         retry: None,
+        node_kinds: None,
         node_ports: Some(NodePorts {
             stated_by: "ports".to_owned(),
             schema: Map::new(),

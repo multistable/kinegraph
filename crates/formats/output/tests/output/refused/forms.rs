@@ -303,6 +303,18 @@ fn a_manifest_field_of_another_form_is_refused() {
             "node_ports",
             json!({"stated_by": 1, "schema": {}}),
         ),
+        (
+            "the nodes' kinds stated by a number",
+            "",
+            "node_kinds",
+            json!({"stated_by": 1}),
+        ),
+        (
+            "the nodes' kinds as a list of fields",
+            "",
+            "node_kinds",
+            json!(["remedies"]),
+        ),
     ];
 
     assert_eq!(

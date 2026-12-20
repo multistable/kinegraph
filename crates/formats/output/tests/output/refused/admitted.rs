@@ -297,6 +297,12 @@ fn a_manifest_with_each_value_and_each_end_of_a_bound_passes() {
             "restock",
             json!({"cap": 1, "schema": {}}),
         ),
+        (
+            "kinds that the nodes name",
+            "",
+            "node_kinds",
+            json!({"stated_by": "remedies"}),
+        ),
     ];
     let triggers = [
         (

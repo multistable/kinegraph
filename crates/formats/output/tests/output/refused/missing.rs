@@ -167,6 +167,14 @@ fn a_manifest_without_a_required_field_is_refused() {
     for key in ["stated_by", "schema"] {
         shapes.push((stated.clone(), (key, "/node_ports", key)));
     }
+    let named = planted(
+        process(),
+        "",
+        "node_kinds",
+        json!({"stated_by": "remedies"}),
+    )
+    .unwrap_or(Value::Null);
+    shapes.push((named, ("stated_by", "/node_kinds", "stated_by")));
     let lock = json!({"lock": 1, "kinds": [effect()]});
 
     for (base, case) in shapes {

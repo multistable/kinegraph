@@ -92,6 +92,9 @@ pub struct Process {
     /// The ports that each node of the kind states for itself (manifest §3).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub node_ports: Option<NodePorts>,
+    /// The kinds that each node of the kind names, whose jobs the process's turns may ask for (manifest §3).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub node_kinds: Option<NodeKinds>,
     /// The messages that the process takes, each a schema by its name.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub messages: Option<BTreeMap<String, Map<String, Value>>>,
@@ -142,6 +145,14 @@ pub struct NodePorts {
     pub stated_by: String,
     /// The schema of what each such port emits.
     pub schema: Map<String, Value>,
+}
+
+/// The kinds that a process that takes turns leaves to each of its nodes (manifest §3).
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct NodeKinds {
+    /// The field of `config` whose items each name one kind.
+    pub stated_by: String,
 }
 
 /// A runner whose program the work of a mounted process is.
