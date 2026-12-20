@@ -168,3 +168,37 @@ test("every name on the design tokens' page is code", () => {
   expect(page.join("\n")).toContain("| `Face_One` | `fonts/Face_One.ttf` | 400 | normal |");
   expect(page.join("\n")).toContain("| `k-body` | `text_body` | 14px |");
 });
+
+/**
+ * A link of a design rule's title or holder leads from the index where it led from the leaf.
+ *
+ * Scenario: the index, in the design system's folder, is written from a leaf in `foundations/`
+ * whose rule's title links to a leaf beside it, and whose holder links to a leaf beside it with an
+ * anchor, to the README a folder up, to an anchor of the leaf alone, to a page on the web, and,
+ * in a code span, to a file.
+ *
+ * Expected behavior:
+ * - each link to a file leads from the index's folder, its anchor kept, and the anchor alone
+ *   leads to the leaf;
+ * - the page on the web and the link in code are as written.
+ */
+test("a design rule's links lead from the index where they led from its leaf", () => {
+  const read = leaf(
+    "ui/design-system/foundations/colour.md",
+    [
+      "# Colour",
+      "### DS-COLOUR-001 Ink, as [type](type.md) says",
+      "**Why:** read.",
+      "**Held by:** a reader, as [scale](type.md#scale), [the README](../README.md), [this](#why), " +
+        "[WCAG](https://www.w3.org/TR/WCAG22/) and `[code](kept.md)` say.",
+    ].join("\n"),
+  );
+
+  const page = rulesPage([read], "ui/design-system");
+
+  expect(page).toContain(
+    "| DS-COLOUR-001 | Ink, as [type](foundations/type.md) says | [foundations/colour.md](foundations/colour.md) | " +
+      "a reader, as [scale](foundations/type.md#scale), [the README](README.md), " +
+      "[this](foundations/colour.md#why), [WCAG](https://www.w3.org/TR/WCAG22/) and `[code](kept.md)` say. |",
+  );
+});

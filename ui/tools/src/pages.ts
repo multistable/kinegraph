@@ -4,10 +4,10 @@
 //
 // Each is written from its sources alone; `files.ts` heads it with a comment that says so, so that
 // a reader changes the source and not the page.
-import { relative } from "node:path/posix";
+import { dirname, join, relative } from "node:path/posix";
 
 import { measure, type Pair } from "./contrast.ts";
-import type { Leaf } from "./leaves.ts";
+import { fileOf, type Leaf, links } from "./leaves.ts";
 import { parts } from "./sheet.ts";
 import { alias, type DesignToken, layer, type Table, value } from "./table.ts";
 
@@ -165,8 +165,31 @@ export function partsPage(table: Table, kit: string): string {
 }
 
 /**
+ * Returns a link's target, of the leaf at the path given, as it leads from the folder given: a file
+ * from the leaf's folder, and an anchor alone to the leaf. An address is kept.
+ */
+function rehomed(target: string, path: string, folder: string): string {
+  const file = fileOf(target);
+  if (file === undefined && !target.startsWith("#")) {
+    return target;
+  }
+  const to = file === undefined ? path : join(dirname(path), file);
+  return `${relative(folder, to)}${target.slice(file?.length ?? 0)}`;
+}
+
+/** Returns a text of the leaf at the path given, each of its links leading from the folder given. */
+function relinked(text: string, path: string, folder: string): string {
+  return links(text).reduceRight(
+    (done, { at, target }) =>
+      `${done.slice(0, at)}${rehomed(target, path, folder)}${done.slice(at + target.length)}`,
+    text,
+  );
+}
+
+/**
  * Returns `design-rules.md`, which stands in the folder given: every design rule by its ID, its
- * leaf, linked from that folder, and what holds it.
+ * leaf, linked from that folder, and what holds it, each link of a title or a holder leading from
+ * that folder where it led from the leaf.
  */
 export function rulesPage(leaves: readonly Leaf[], folder: string): string {
   return [
@@ -177,9 +200,9 @@ export function rulesPage(leaves: readonly Leaf[], folder: string): string {
       leaves.flatMap(({ path, rules }) =>
         rules.map((rule) => [
           rule.id,
-          rule.title,
+          relinked(rule.title, path, folder),
           `[${relative(folder, path)}](${relative(folder, path)})`,
-          rule.heldBy ?? "",
+          relinked(rule.heldBy ?? "", path, folder),
         ]),
       ),
     ),
