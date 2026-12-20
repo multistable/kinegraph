@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An answer made ready to compare, the recorded one and this engine's alike, so that two answers that differ only in what a run makes are equal.
 //!
-//! - **An instant or a span that a run clocked** is read where the recording says so alone: each place of the answer that the case's `moves` marks as a time or a duration holds `null` on both sides once the sets are in order, and `compare.rs` holds the answer there to what JSON writes as the recorded value was. No recorded case held an instant in a member's name when they were counted, on 20 December 2026, so a name is compared as it is written.
+//! - **An instant or a span that a run clocked** is read where the recording says so alone: each place of the answer that the case's `moves` marks as a time or a duration holds `null` on both sides once the sets are in order, and `compare.rs` holds the answer there to what JSON writes as the recorded value was. A time mark whose last step is itself an instant names a member's name: the name, and what it holds, are compared as they are written. No recorded case held an instant in a member's name when they were counted, on 20 December 2026.
 //! - **An id that a run drew** is numbered: each that the question does not hold, written as a version-4 UUID or at a place where the slot says its engine drew one, becomes `00000000-0000-4000-8000-` and twelve hexadecimal digits, numbered from the highest of the question's own, in the order in which they are met.
-//! - **A set, and a mapping written as pairs,** are put in the order of their members' lines, the deepest first, with every id that the question does not hold and every instant taken out of the line first, so that neither the order the run drew ids in nor its clock gives a member its place or an id its number. Members that tie differ in what a run made alone: where the recording marks their instants, they are the same to the comparison, and either order of them is equal.
+//! - **A set, and a mapping written as pairs,** are put in the order of their members, the deepest first. A member is ranked by its line with what a run makes taken out: every id that the question does not hold, every instant, what stands where the slot says its engine drew an id, and each span that the recording marks below the set, read at each member's own place. Members that tie are ranked by their lines with the spans and the ids not yet numbered taken out, those met outside every set holding their numbers. So neither the order in which the run drew ids nor its clock gives a member its place, and members that differ only in the question's instants, or in an id met before the set, stand in one order. An instant that the run clocked is read in that second ranking: a set of one and of an instant of the question is unequal where the question's lies between the recorded instant and this run's. No recorded set or pairs that held both had members that tie in the first ranking, nor did any hold a marked span in a set within it, when they were counted, on 20 December 2026.
 //!
-//! The order in which ids are met is that of the engine which kinegraph replaces: each member's name before what it holds, and the members of each set and of each mapping written as pairs after all the rest, the mappings first.
+//! The order in which ids are met is that of the engine which kinegraph replaces: each member's name before what it holds, and the members of each set and of each mapping written as pairs after all the rest, the mappings first. Those met outside every set are numbered first; the sets are put in order; then the members of each are met in the order in which they stand.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -14,11 +14,9 @@ use crate::json::{Json, below};
 use crate::line::line;
 use crate::slots::{Answer, Returned};
 
-/// How every fixed id begins: its last twelve hexadecimal digits are its number, from 1.
-const FIXED_ID: &str = "00000000-0000-4000-8000-";
+mod ids;
 
-/// The length of an id written as a version-4 UUID.
-const UUID: usize = 36;
+use ids::{Fixed, in_place_of, replaced};
 
 /// A case's question with an answer, ready to compare.
 pub(crate) struct Settled {
@@ -28,6 +26,16 @@ pub(crate) struct Settled {
     pub(crate) types: Vec<(String, Type)>,
     /// Each place that holds `null` in the place of what the run made, with the value it held.
     pub(crate) unread: BTreeMap<String, Json>,
+}
+
+/// What a run made, by place: what is read nowhere, what no member is ranked by, and where an engine drew an id.
+struct Made {
+    /// Each place that holds `null` once the sets are in order.
+    marked: BTreeSet<String>,
+    /// Each place of a span that the recording marks.
+    spans: BTreeSet<String>,
+    /// Each place where the slot says its engine drew an id.
+    drawn: BTreeSet<String>,
 }
 
 /// Returns the answer that `case` recorded, settled.
@@ -44,23 +52,33 @@ pub(crate) fn recorded(case: &Case) -> Settled {
             other.clone()
         }
     };
-    let clocked = case.moves.iter().filter(|(_, why)| match why {
-        Moving::Time | Moving::Duration => true,
+    let clocked = case.moves.iter().filter(|(at, why)| match why {
+        Moving::Time => !names_an_instant(at),
+        Moving::Duration => true,
         Moving::Id => false,
     });
-    let marked = clocked.map(|(at, _)| at.clone()).collect();
-    settled(case, out, case.types.clone(), &marked, &BTreeSet::new())
+    let made = Made {
+        marked: clocked.map(|(at, _)| at.clone()).collect(),
+        spans: spans(case),
+        drawn: BTreeSet::new(),
+    };
+    settled(case, out, case.types.clone(), &made)
 }
 
 /// Returns what this engine answered `case`, settled.
 pub(crate) fn answered(case: &Case, answer: Answer) -> Settled {
     let asked = case.types.iter().filter(|(at, _)| at.starts_with("/in/"));
     let mut typed: Vec<(String, Type)> = asked.cloned().collect();
+    let mut made = Made {
+        marked: BTreeSet::new(),
+        spans: spans(case),
+        drawn: BTreeSet::new(),
+    };
     match answer {
         Answer::Refused(error) => {
             let refused = Json::Object(vec![("error".to_owned(), Json::Text(error))]);
             let out = Json::Object(vec![("refused".to_owned(), refused)]);
-            settled(case, out, typed, &BTreeSet::new(), &BTreeSet::new())
+            settled(case, out, typed, &made)
         }
         Answer::Returned(Returned {
             value,
@@ -73,20 +91,29 @@ pub(crate) fn answered(case: &Case, answer: Answer) -> Settled {
                 out.push(("left".to_owned(), Json::Object(left)));
             }
             typed.extend(types.into_iter().filter(|(at, _)| at.starts_with("/out/")));
-            let drawn = drawn.into_iter().collect();
-            settled(case, Json::Object(out), typed, &BTreeSet::new(), &drawn)
+            made.drawn = drawn.into_iter().collect();
+            settled(case, Json::Object(out), typed, &made)
         }
     }
 }
 
-/// Returns the question of `case` with `out`, settled: each place of `out` that `marked` holds holds `null` once the sets are in order.
-fn settled(
-    case: &Case,
-    out: Json,
-    types: Vec<(String, Type)>,
-    marked: &BTreeSet<String>,
-    drawn: &BTreeSet<String>,
-) -> Settled {
+/// Returns each place of a span that the recording of `case` marks.
+fn spans(case: &Case) -> BTreeSet<String> {
+    let measured = case.moves.iter().filter(|(_, why)| match why {
+        Moving::Duration => true,
+        Moving::Time | Moving::Id => false,
+    });
+    measured.map(|(at, _)| at.clone()).collect()
+}
+
+/// Returns whether the last step of `at` is itself an instant, so that it names a member's name and not a value.
+fn names_an_instant(at: &str) -> bool {
+    let last = at.rsplit_once('/').map_or(at, |(_, last)| last);
+    !last.is_empty() && instant(last.as_bytes()) == Some(last.len())
+}
+
+/// Returns the question of `case` with `out`, settled: each place of `out` that `made` marks holds `null` once the sets are in order.
+fn settled(case: &Case, out: Json, types: Vec<(String, Type)>, made: &Made) -> Settled {
     let body = Json::Object(vec![
         ("in".to_owned(), case.arguments.clone()),
         ("out".to_owned(), out),
@@ -96,22 +123,46 @@ fn settled(
         types,
         unread: BTreeMap::new(),
     };
-    let fixed = numbered(&settled, &case.arguments, drawn);
-    settled.body = replaced(&settled.body, "", &fixed, drawn);
-    let renamed = |at: &String| in_place_of(at, &fixed.ids);
+    let mut places = Places {
+        marked: made
+            .marked
+            .iter()
+            .filter(|at| at.starts_with("/out/"))
+            .cloned()
+            .collect(),
+        drawn: made.drawn.iter().cloned().collect(),
+    };
+    let mut unordered: Vec<String> = Vec::new();
+    for wanted in [Type::Pairs, Type::Set] {
+        let listed = settled
+            .types
+            .iter()
+            .filter(|(_, value_type)| *value_type == wanted);
+        unordered.extend(listed.map(|(at, _)| at.clone()));
+    }
+    let mut fixed = Fixed::of(&case.arguments);
+    let later = fixed.number_outside(&settled.body, &unordered, &made.drawn);
+    settled.in_order(&mut places, &made.spans, &fixed);
+    let drawn: BTreeSet<String> = places.drawn.into_iter().collect();
+    fixed.number_within(&settled.body, &later, &drawn);
+    settled.body = replaced(&settled.body, "", &fixed, &drawn);
+    let renamed = |at: &String| in_place_of(at, &fixed);
     settled.types = settled
         .types
         .iter()
         .map(|(at, value_type)| (renamed(at), *value_type))
         .collect();
-    let mut marked: Vec<String> = marked
-        .iter()
-        .filter(|at| at.starts_with("/out/"))
-        .map(renamed)
-        .collect();
-    settled.in_order(&mut marked, &fixed.asked);
+    let marked: Vec<String> = places.marked.iter().map(renamed).collect();
     settled.blank(marked.iter());
     settled
+}
+
+/// The places that move with the member that holds them when a set is put in order.
+struct Places {
+    /// Each place that holds `null` once the sets are in order.
+    marked: Vec<String>,
+    /// Each place where the slot says its engine drew an id.
+    drawn: Vec<String>,
 }
 
 impl Settled {
@@ -125,8 +176,8 @@ impl Settled {
         }
     }
 
-    /// Puts each set, and each mapping written as pairs, in the order of its members, the deepest first, ranked with the ids that are not `asked` taken out; moves every place listed below a member with it, those of `places` among them.
-    fn in_order(&mut self, places: &mut [String], asked: &BTreeSet<String>) {
+    /// Puts each set, and each mapping written as pairs, in the order of its members, the deepest first, each member ranked as `standing` says, with `spans` and the ids that `fixed` holds; moves every place listed below a member with it, those of `places` among them.
+    fn in_order(&mut self, places: &mut Places, spans: &BTreeSet<String>, fixed: &Fixed) {
         let mut unordered: Vec<(String, Type)> = self
             .types
             .iter()
@@ -135,16 +186,24 @@ impl Settled {
             .collect();
         unordered.sort_by_key(|(at, _)| at.len());
         for (at, _) in unordered.iter().rev() {
-            let Some(Json::Array(members)) = self.body.at_mut(at) else {
+            let Some(Json::Array(members)) = self.body.at(at) else {
                 continue;
             };
-            let mut order: Vec<usize> = (0..members.len()).collect();
-            order.sort_by_cached_key(|n| members.get(*n).map(|member| standing(member, asked)));
-            let before = std::mem::take(members);
-            *members = order
+            let drawn: BTreeSet<String> = places.drawn.iter().cloned().collect();
+            let ranks: Vec<(String, String)> = members
                 .iter()
-                .filter_map(|n| before.get(*n).cloned())
+                .enumerate()
+                .map(|(n, member)| standing(member, at, n, (spans, &drawn), fixed))
                 .collect();
+            let mut order: Vec<usize> = (0..members.len()).collect();
+            order.sort_by(|one, other| ranks.get(*one).cmp(&ranks.get(*other)));
+            if let Some(Json::Array(members)) = self.body.at_mut(at) {
+                let before = std::mem::take(members);
+                *members = order
+                    .iter()
+                    .filter_map(|n| before.get(*n).cloned())
+                    .collect();
+            }
             let now_at: BTreeMap<String, String> = order
                 .iter()
                 .enumerate()
@@ -156,11 +215,7 @@ impl Settled {
                 .iter()
                 .map(|(place, value_type)| (moved(place), *value_type))
                 .collect();
-            self.unread = std::mem::take(&mut self.unread)
-                .into_iter()
-                .map(|(place, value)| (moved(&place), value))
-                .collect();
-            for place in places.iter_mut() {
+            for place in places.marked.iter_mut().chain(places.drawn.iter_mut()) {
                 *place = moved(place);
             }
         }
@@ -183,12 +238,40 @@ fn unordered(value_type: Type) -> bool {
     }
 }
 
-/// Returns where a member stands among the others: its line, with every id that is not `asked` and every instant taken out. A pair stands with its key first, so where its key does.
-fn standing(member: &Json, asked: &BTreeSet<String>) -> String {
-    let kept = rewritten(&line(member), |id| {
-        asked.get(id).map_or_else(String::new, String::clone)
-    });
-    untimed(&kept)
+/// Returns where `member`, the `n`th of the set at `set`, stands among the others: first its line with every id that the question does not hold and every instant taken out, then its line with the ids that `fixed` numbered in their place and those it did not taken out. In both, what stands where an engine drew an id is taken out as such an id is, and each span marked below the set, read at this member, holds `null`. A pair stands with its key first, so where its key does.
+fn standing(
+    member: &Json,
+    set: &str,
+    n: usize,
+    made: (&BTreeSet<String>, &BTreeSet<String>),
+    fixed: &Fixed,
+) -> (String, String) {
+    let (spans, drawn) = made;
+    let mut ranked = member.clone();
+    for span in spans {
+        let Some(rest) = span
+            .strip_prefix(set)
+            .and_then(|rest| rest.strip_prefix('/'))
+        else {
+            continue;
+        };
+        let deeper = rest.split_once('/').map_or("", |(_, deeper)| deeper);
+        let place = if deeper.is_empty() {
+            String::new()
+        } else {
+            format!("/{deeper}")
+        };
+        if let Some(value) = ranked.at_mut(&place) {
+            *value = Json::Null;
+        }
+    }
+    let written = line(&replaced(
+        &ranked,
+        &below(set, &n.to_string()),
+        fixed,
+        drawn,
+    ));
+    (untimed(&fixed.unnumbered(&written)), written)
 }
 
 /// Returns `place` by where it stands now, where it lies under the array at `at`, whose members moved as `now_at` says.
@@ -206,202 +289,6 @@ fn moved(place: &str, at: &str, now_at: &BTreeMap<String, String>) -> String {
         Some(now) => deeper.map_or_else(|| now.clone(), |deeper| format!("{now}/{deeper}")),
         None => place.to_owned(),
     }
-}
-
-/// The fixed id of each id that the run drew, and the ids that the question holds.
-struct Fixed {
-    /// The question's own ids, which keep their text.
-    asked: BTreeSet<String>,
-    /// By its text, for one written as a version-4 UUID.
-    ids: BTreeMap<String, String>,
-    /// By the text of its value, for one at a place where the engine says it drew an id.
-    whole: BTreeMap<String, String>,
-}
-
-/// What stands at a place where the engine says it drew an id: its text, or the line of a value that is no text.
-fn whole(value: &Json) -> String {
-    value.text().map_or_else(|| line(value), str::to_owned)
-}
-
-/// Returns the fixed id of each id drawn, numbered in the order met after the highest that the question holds.
-fn numbered(settled: &Settled, arguments: &Json, drawn: &BTreeSet<String>) -> Fixed {
-    let none = BTreeSet::new();
-    let mut texts_asked = Vec::new();
-    texts(arguments, "/in", &[], [&none, &none], &mut texts_asked);
-    let asked: BTreeSet<String> = texts_asked
-        .iter()
-        .flat_map(|met| uuids(met.text()))
-        .map(str::to_owned)
-        .collect();
-    let taken = asked
-        .iter()
-        .filter_map(|id| id.strip_prefix(FIXED_ID))
-        .filter_map(|number| u64::from_str_radix(number, 16).ok());
-    let mut next = taken.max().unwrap_or(0) + 1;
-    let mut unordered: Vec<String> = Vec::new();
-    for wanted in [Type::Pairs, Type::Set] {
-        let listed = settled
-            .types
-            .iter()
-            .filter(|(_, value_type)| *value_type == wanted);
-        unordered.extend(listed.map(|(at, _)| at.clone()));
-    }
-    let mut met = Vec::new();
-    texts(&settled.body, "", &unordered, [drawn, &asked], &mut met);
-    let mut ids = BTreeMap::new();
-    let mut whole = BTreeMap::new();
-    let mut number = |table: &mut BTreeMap<String, String>, id: &str| {
-        if !asked.contains(id) && !table.contains_key(id) {
-            table.insert(id.to_owned(), format!("{FIXED_ID}{next:012x}"));
-            next += 1;
-        }
-    };
-    for text in &met {
-        match text {
-            Met::Text(text) => {
-                for id in uuids(text) {
-                    number(&mut ids, id);
-                }
-            }
-            Met::Drawn(id) => number(&mut whole, id),
-        }
-    }
-    Fixed { asked, ids, whole }
-}
-
-/// A text met in a value: one that may hold ids, or a whole id that the engine says it drew.
-enum Met {
-    /// A text, or a member's name.
-    Text(String),
-    /// What stands at a place where the engine drew an id.
-    Drawn(String),
-}
-
-impl Met {
-    /// Returns the text met.
-    fn text(&self) -> &str {
-        match self {
-            Self::Text(text) | Self::Drawn(text) => text,
-        }
-    }
-}
-
-/// Adds the texts of `value`, at `at`, to `met`, in the order in which ids are met; the members of each place of `unordered` after all the rest, in that order, each set in the order in which `in_order` ranks its members. Of `places`, the first holds where the engine says it drew an id, and the second the question's own ids.
-fn texts(
-    value: &Json,
-    at: &str,
-    unordered: &[String],
-    places: [&BTreeSet<String>; 2],
-    met: &mut Vec<Met>,
-) {
-    let [drawn, asked] = places;
-    let mut later = BTreeMap::new();
-    ordered_texts(value, at, unordered, drawn, &mut later, met);
-    for place in unordered {
-        let Some(members) = later.remove(place) else {
-            continue;
-        };
-        let members = match members {
-            Json::Array(mut items) => {
-                items.sort_by_cached_key(|item| standing(item, asked));
-                Json::Array(items)
-            }
-            other @ (Json::Null
-            | Json::Bool(_)
-            | Json::Number(_)
-            | Json::Text(_)
-            | Json::Object(_)) => other,
-        };
-        ordered_texts(&members, place, &[], drawn, &mut BTreeMap::new(), met);
-    }
-}
-
-/// Adds the texts of `value` outside the places of `unordered` to `met`; those that stand at one are put in `later`, by place.
-fn ordered_texts(
-    value: &Json,
-    at: &str,
-    unordered: &[String],
-    drawn: &BTreeSet<String>,
-    later: &mut BTreeMap<String, Json>,
-    met: &mut Vec<Met>,
-) {
-    if unordered.iter().any(|place| place == at) {
-        later.insert(at.to_owned(), value.clone());
-        return;
-    }
-    if drawn.contains(at) {
-        met.push(Met::Drawn(whole(value)));
-        return;
-    }
-    match value {
-        Json::Text(text) => met.push(Met::Text(text.clone())),
-        Json::Array(items) => {
-            for (n, item) in items.iter().enumerate() {
-                ordered_texts(
-                    item,
-                    &below(at, &n.to_string()),
-                    unordered,
-                    drawn,
-                    later,
-                    met,
-                );
-            }
-        }
-        Json::Object(members) => {
-            for (name, item) in members {
-                met.push(Met::Text(name.clone()));
-                ordered_texts(item, &below(at, name), unordered, drawn, later, met);
-            }
-        }
-        Json::Null | Json::Bool(_) | Json::Number(_) => {}
-    }
-}
-
-/// Returns `value`, at `at`, with each id that the run drew in the place of its fixed one.
-fn replaced(value: &Json, at: &str, fixed: &Fixed, drawn: &BTreeSet<String>) -> Json {
-    if drawn.contains(at)
-        && let Some(id) = fixed.whole.get(&whole(value))
-    {
-        return Json::Text(id.clone());
-    }
-    match value {
-        Json::Text(text) => Json::Text(in_place_of(text, &fixed.ids)),
-        Json::Array(items) => Json::Array(
-            items
-                .iter()
-                .enumerate()
-                .map(|(n, item)| replaced(item, &below(at, &n.to_string()), fixed, drawn))
-                .collect(),
-        ),
-        Json::Object(members) => Json::Object(
-            members
-                .iter()
-                .map(|(name, item)| {
-                    let item = replaced(item, &below(at, name), fixed, drawn);
-                    (in_place_of(name, &fixed.ids), item)
-                })
-                .collect(),
-        ),
-        Json::Null | Json::Bool(_) | Json::Number(_) => value.clone(),
-    }
-}
-
-/// Returns `text` with each id written as a version-4 UUID in it put as `ids` gives it, and each that `ids` lacks as it is.
-fn in_place_of(text: &str, ids: &BTreeMap<String, String>) -> String {
-    rewritten(text, |id| ids.get(id).map_or(id, String::as_str).to_owned())
-}
-
-/// Returns `text` with each id written as a version-4 UUID in it put as `put` gives it.
-fn rewritten(text: &str, put: impl Fn(&str) -> String) -> String {
-    let mut written = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some((start, id)) = first_uuid(rest) {
-        written.push_str(rest.get(..start).unwrap_or_default());
-        written.push_str(&put(id));
-        rest = rest.get(start + UUID..).unwrap_or_default();
-    }
-    written.push_str(rest);
-    written
 }
 
 /// Returns `text` with each instant spelled in it taken out.
@@ -456,31 +343,4 @@ fn instant(bytes: &[u8]) -> Option<usize> {
         _ => {}
     }
     Some(end)
-}
-
-/// Returns each id in `text` written as a version-4 UUID, in order.
-fn uuids(text: &str) -> Vec<&str> {
-    let mut found = Vec::new();
-    let mut rest = text;
-    while let Some((start, id)) = first_uuid(rest) {
-        found.push(id);
-        rest = rest.get(start + UUID..).unwrap_or_default();
-    }
-    found
-}
-
-/// Returns the first id in `text` written as a version-4 UUID, in lower case, with where it starts.
-fn first_uuid(text: &str) -> Option<(usize, &str)> {
-    let bytes = text.as_bytes();
-    (0..bytes.len().saturating_sub(UUID - 1)).find_map(|start| {
-        let candidate = bytes.get(start..start + UUID)?;
-        let held = candidate.iter().enumerate().all(|(n, byte)| match n {
-            8 | 13 | 18 | 23 => *byte == b'-',
-            14 => *byte == b'4',
-            19 => matches!(byte, b'8' | b'9' | b'a' | b'b'),
-            _ => matches!(byte, b'0'..=b'9' | b'a'..=b'f'),
-        });
-        held.then(|| text.get(start..start + UUID).map(|id| (start, id)))
-            .flatten()
-    })
 }

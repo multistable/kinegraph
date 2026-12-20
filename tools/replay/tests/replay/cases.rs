@@ -66,3 +66,21 @@ pub(crate) const BOTH: &str = r#"{"id":"9/both/a5bc6e1180","call":"both","in":{"
 
 /// A set that holds an instant of the run's own clock beside a year, which the fixed instant ranks before and the run's own after.
 pub(crate) const TIMED_BESIDE: &str = r#"{"id":"7/since/e9131ef6a9","call":"since","in":{"year":"2010"},"out":{"returned":["2000-01-01T00:00:00+00:00","2010"]},"types":{"/out/returned":"set"},"moves":{"/out/returned/0":"time"},"test":{"name":"test_invented","summary":"An invented question.","scenario":"It is asked once.","expected":"Its answer."}}"#;
+
+/// A set of the two instants that the question holds, neither of the run's own.
+pub(crate) const DATED: &str = r#"{"id":"7/dated/1615916e43","call":"dated","in":{"from":"2010-05-05T00:00:00+00:00","to":"2011-06-06T00:00:00+00:00"},"out":{"returned":["2011-06-06T00:00:00+00:00","2010-05-05T00:00:00+00:00"]},"types":{"/out/returned":"set"},"moves":{},"test":{"name":"test_invented","summary":"An invented question.","scenario":"It is asked once.","expected":"Its answer."}}"#;
+
+/// An answer that names two ids that the run drew, then holds them in a set: the members of the set differ in those ids alone.
+pub(crate) const NAMED_BEFORE: &str = r#"{"id":"9/named/812a6e70ab","call":"named","in":{"parent":"00000000-0000-4000-8000-000000000001"},"out":{"returned":{"first":"00000000-0000-4000-8000-000000000002","second":"00000000-0000-4000-8000-000000000003","both":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"]}},"types":{"/out/returned/both":"set"},"moves":{"/out/returned/both/0":"id","/out/returned/both/1":"id","/out/returned/first":"id","/out/returned/second":"id"},"test":{"name":"test_invented","summary":"An invented question.","scenario":"It is asked once.","expected":"Its answer."}}"#;
+
+/// A set that holds an instant of the run's own clock, fixed and marked as moving, beside an instant that the question holds.
+pub(crate) const CLOCKED_BESIDE: &str = r#"{"id":"7/after/28cb2a5bd2","call":"after","in":{"since":"2010-05-05T00:00:00+00:00"},"out":{"returned":["2000-01-01T00:00:00+00:00","2010-05-05T00:00:00+00:00"]},"types":{"/out/returned":"set"},"moves":{"/out/returned/0":"time"},"test":{"name":"test_invented","summary":"An invented question.","scenario":"It is asked once.","expected":"Its answer."}}"#;
+
+/// A mapping written as pairs whose values hold a span that the run measured, set to 0 and marked as moving, beside a note: each key holds an id that the run drew.
+pub(crate) const SPANNED: &str = r#"{"id":"7/spans/81afbb4233","call":"spans","in":{"parent":"00000000-0000-4000-8000-000000000001"},"out":{"returned":[[["agent","00000000-0000-4000-8000-000000000002"],{"duration_ms":0,"note":"a"}],[["agent","00000000-0000-4000-8000-000000000003"],{"duration_ms":0,"note":"b"}]]},"types":{"/out/returned":"pairs"},"moves":{"/out/returned/0/0/1":"id","/out/returned/0/1/duration_ms":"duration","/out/returned/1/0/1":"id","/out/returned/1/1/duration_ms":"duration"},"test":{"name":"test_invented","summary":"An invented question.","scenario":"It is asked once.","expected":"Its answer."}}"#;
+
+/// A mapping written as pairs, one of whose values is an id that the run drew.
+pub(crate) const DRAWN_PAIRS: &str = r#"{"id":"9/lettered/d9e70c8a73","call":"lettered","in":{"parent":"00000000-0000-4000-8000-000000000001"},"out":{"returned":[["a","x"],["b","00000000-0000-4000-8000-000000000002"]]},"types":{"/out/returned":"pairs"},"moves":{"/out/returned/1/1":"id"},"test":{"name":"test_invented","summary":"An invented question.","scenario":"It is asked once.","expected":"Its answer."}}"#;
+
+/// A set of one set, whose two members each hold an id that the run drew.
+pub(crate) const SET_OF_A_SET: &str = r#"{"id":"9/grouped/7d37eb87ef","call":"grouped","in":{"parent":"00000000-0000-4000-8000-000000000001"},"out":{"returned":[["x:00000000-0000-4000-8000-000000000002","y:00000000-0000-4000-8000-000000000003"]]},"types":{"/out/returned":"set","/out/returned/0":"set"},"moves":{"/out/returned/0/0":"id","/out/returned/0/1":"id"},"test":{"name":"test_invented","summary":"An invented question.","scenario":"It is asked once.","expected":"Its answer."}}"#;

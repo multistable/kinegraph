@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Where order counts in a comparison, and what is compared beside the value: a set and pairs stand in no order, an object's keys do, and what JSON cannot say of a value and what a call left are compared too.
 
-use replay::{Answer, Json, Returned, Type};
+use replay::{Answer, Json, Returned, Slot, Type};
 
-use crate::cases::{BIG, LEFT, NESTED, PAIRED, PAIRS, SET, STAMPED, TIMED_BESIDE, TIMED_SET};
+use crate::cases::{
+    BIG, CLOCKED_BESIDE, DATED, DRAWN_PAIRS, LEFT, NAMED_BEFORE, NESTED, PAIRED, PAIRS, SET,
+    SET_OF_A_SET, SPANNED, STAMPED, TIMED_BESIDE, TIMED_SET,
+};
 use crate::comparing::{assert_equal, judged, unequal_at};
 use crate::stand_in::{answer, number, object, returned, text, typed};
 
@@ -55,12 +58,12 @@ fn a_set_and_pairs_are_compared_in_no_order() {
     assert_eq!(unequal_at(&said).as_deref(), Some("/out/returned/2"));
 }
 
-/// What a run made gives no member of a set or of pairs its place: members are ranked by their lines with drawn ids and instants taken out, and only then are the instants that the recording marks read nowhere.
+/// What a run made gives no member of a set or of pairs its place: members are ranked by their lines with drawn ids, instants and the spans that the recording marks taken out, and only then are the instants and spans that the recording marks read nowhere.
 ///
-/// Scenario: the set that holds an instant of its run beside `b` is answered with `b` first and another instant; the set that holds one beside the year 2010, which the fixed instant ranks before and the run's own after, is answered with the run's own; the pairs whose keys hold drawn ids and whose values hold instants of the run are answered in the other order, with fresh ids and other instants.
+/// Scenario: the set that holds an instant of its run beside `b` is answered with `b` first and another instant; the set that holds one beside the year 2010, which the fixed instant ranks before and the run's own after, is answered with the run's own; the pairs whose keys hold drawn ids and whose values hold instants of the run are answered in the other order, with fresh ids and other instants; the pairs whose values hold a span of the run beside the notes `a` and `b` are answered in their order, with the spans 5 and 3.
 ///
 /// Expected behavior:
-/// - both answers make their cases equal: the two pairs differ in what the run made alone, so either order of them is equal.
+/// - each answer makes its case equal: the two pairs with instants differ in what the run made alone, so either order of them is equal, and the spans, which would rank `b` first, rank neither.
 #[test]
 fn what_a_run_made_gives_no_member_its_place() {
     let test = "what_a_run_made_gives_no_member_its_place";
@@ -90,6 +93,119 @@ fn what_a_run_made_gives_no_member_its_place() {
             ),
         ]);
         typed(pairs, "/out/returned", Type::Pairs)
+    });
+    assert_equal(test, "7-runs.jsonl", SPANNED, |_| {
+        let run = |id: &str, span: &str, note: &str| {
+            Json::Array(vec![
+                texts(&["agent", id]),
+                object(&[("duration_ms", number(span)), ("note", text(note))]),
+            ])
+        };
+        let pairs = Json::Array(vec![
+            run("6f9619ff-8b86-4011-b42d-00cf4fc964ff", "5", "a"),
+            run("a1b2c3d4-e5f6-4a7b-9c8d-0e1f2a3b4c5d", "3", "b"),
+        ]);
+        typed(pairs, "/out/returned", Type::Pairs)
+    });
+}
+
+/// Members that tie once what a run makes is taken out are ranked by what is left of their lines: the question's instants as written, and each id met outside every set by its number.
+///
+/// Scenario: the set of the question's two instants is answered in each order; the answer that names two drawn ids and then holds them in a set is answered with fresh ids, the second of which is written before the first, and the set in each order; the set of an instant of the run, recorded as one fixed in 2000, and an instant of the question in 2010, is answered with an instant of this run in each order.
+///
+/// Expected behavior:
+/// - the question's instants, and the ids met before the set, make their cases equal in either order;
+/// - the run's instant beside the question's is unequal at `/out/returned/1` in either order: the run's own instant is read in ranking the members that tie, and the question's lies between the recorded one and this run's.
+#[test]
+fn members_that_tie_are_ranked_by_what_the_run_did_not_make() {
+    let test = "members_that_tie_are_ranked_by_what_the_run_did_not_make";
+    let dated: [Slot; 2] = [
+        |_| {
+            let set = texts(&["2010-05-05T00:00:00+00:00", "2011-06-06T00:00:00+00:00"]);
+            typed(set, "/out/returned", Type::Set)
+        },
+        |_| {
+            let set = texts(&["2011-06-06T00:00:00+00:00", "2010-05-05T00:00:00+00:00"]);
+            typed(set, "/out/returned", Type::Set)
+        },
+    ];
+    let named: [Slot; 2] = [|_| named([FIRST, SECOND]), |_| named([SECOND, FIRST])];
+    for slot in dated {
+        assert_equal(test, "7-runs.jsonl", DATED, slot);
+    }
+    for slot in named {
+        assert_equal(test, "9-records.jsonl", NAMED_BEFORE, slot);
+    }
+
+    let clocked: [Slot; 2] = [
+        |_| {
+            let set = texts(&["2026-12-20T10:00:00+00:00", "2010-05-05T00:00:00+00:00"]);
+            typed(set, "/out/returned", Type::Set)
+        },
+        |_| {
+            let set = texts(&["2010-05-05T00:00:00+00:00", "2026-12-20T10:00:00+00:00"]);
+            typed(set, "/out/returned", Type::Set)
+        },
+    ];
+    for slot in clocked {
+        let said = judged(test, "7-runs.jsonl", CLOCKED_BESIDE, slot);
+        assert_eq!(
+            unequal_at(&said).as_deref(),
+            Some("/out/returned/1"),
+            "{}",
+            said.out
+        );
+    }
+}
+
+/// The first id that the answer of `named` names, written after the second.
+const FIRST: &str = "f47ac10b-58cc-4372-a567-0e02b2c3d479";
+
+/// The second id that the answer of `named` names, written before the first.
+const SECOND: &str = "0e8f5c6a-1b2d-4c3e-9f4a-5b6c7d8e9f01";
+
+/// Returns the answer that names `FIRST` and then `SECOND`, and holds them in a set in the order of `both`.
+fn named(both: [&str; 2]) -> Answer {
+    let answer = object(&[
+        ("first", text(FIRST)),
+        ("second", text(SECOND)),
+        ("both", texts(&both)),
+    ]);
+    typed(answer, "/out/returned/both", Type::Set)
+}
+
+/// The ids that a run drew are numbered once the sets are in order: the members of each set are met in the order in which they stand, a set within a set too, and a place where the slot says its engine drew an id moves with its member.
+///
+/// Scenario: the pairs that map `a` to `x` and `b` to a drawn id are answered with `b` first, mapped to the number 17 at a place where the slot says it drew an id; the set of one set, whose members hold drawn ids after `x:` and `y:`, is answered with the inner members in the other order, with fresh ids.
+///
+/// Expected behavior:
+/// - both answers make their cases equal.
+#[test]
+fn ids_are_numbered_once_the_sets_are_in_order() {
+    let test = "ids_are_numbered_once_the_sets_are_in_order";
+    assert_equal(test, "9-records.jsonl", DRAWN_PAIRS, |_| {
+        let pairs = Json::Array(vec![
+            Json::Array(vec![text("b"), number("17")]),
+            texts(&["a", "x"]),
+        ]);
+        Answer::Returned(Returned {
+            types: vec![("/out/returned".to_owned(), Type::Pairs)],
+            drawn: vec!["/out/returned/0/1".to_owned()],
+            ..returned(pairs)
+        })
+    });
+    assert_equal(test, "9-records.jsonl", SET_OF_A_SET, |_| {
+        let inner = texts(&[
+            "y:6f9619ff-8b86-4011-b42d-00cf4fc964ff",
+            "x:a1b2c3d4-e5f6-4a7b-9c8d-0e1f2a3b4c5d",
+        ]);
+        let types = ["/out/returned", "/out/returned/0"]
+            .map(|at| (at.to_owned(), Type::Set))
+            .to_vec();
+        Answer::Returned(Returned {
+            types,
+            ..returned(Json::Array(vec![inner]))
+        })
     });
 }
 
