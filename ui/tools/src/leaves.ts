@@ -77,7 +77,12 @@ export function fenced(lines: readonly string[]): boolean[] {
       open = mark;
       return mark !== undefined;
     }
-    if (mark?.[0] === open[0] && mark.length >= open.length && line.trim() === mark) {
+    if (
+      mark !== undefined &&
+      mark[0] === open[0] &&
+      mark.length >= open.length &&
+      line.trim() === mark
+    ) {
       open = undefined;
     }
     return true;
