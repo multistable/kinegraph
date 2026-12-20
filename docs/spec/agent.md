@@ -146,7 +146,7 @@ The error's `message` is the model's own where the model gave up. The six `llm` 
 ## 6. What bounds an agent
 
 - **`turns`** bounds how many turns ask the model, and each attempt of such a turn may ask it (machine §5.4). A turn that only keeps a use's result asks nothing and counts for nothing here.
-- **The agent's window** bounds how long the firing stays open, with the time that its uses take and the time that people take to allow them.
+- **The agent's window** is how long an agent's work goes on after its first turn, which `window_seconds` states. The turn that takes its end closes the firing. It holds the time that the uses take and the time that people take to allow them.
 - **A turn is tried as any turn is,** by the node's `retry` and `timeout_seconds` (document §2). The kind's manifest states `"timeout_seconds": 300`, since one reply may take minutes.
 - **Nothing bounds what an agent uses of its model in all.** `turns` and `max_tokens` bound each part of it, and `usage` says what the turns that settled used.
 
@@ -183,7 +183,7 @@ These are the agent page's own words, and no context's ([contexts](contexts.md) 
 | **tool** | a kind that an agent's node names, so that its model may ask for work of that kind |
 | **use**, by a model | one time that the model asks for a tool's work, or for `submit` or `give_up` |
 | **transcript** | what the model has given back and what it was given in return, in order |
-| **window**, of an agent | how long an agent's firing may stay open, which `window_seconds` states |
+| **window**, of an agent | how long an agent's work goes on after its first turn, which `window_seconds` states. The turn that takes its end closes the firing |
 
 Never said, with what is said instead:
 
