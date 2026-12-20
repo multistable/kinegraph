@@ -67,6 +67,8 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | delivery | intake | one arrival from outside that a registration is found for and whose sender is proven. It holds an event, unless what was sent cannot be read as one |
 | delivery | runs | not said of what a node receives: a **message** |
 | delivery | rehearsals | not said of what a scenario sends: an **arrival** |
+| duplicate | runs | an arrival whose id was taken before; `duplicate` is also the verdict of a start whose key names a run |
+| duplicate | intake | a delivery whose key names a run that an earlier start made |
 | event | graphs | **event, of a trigger**: what is delivered to a trigger, and starts a run. graphs says what type it has, and intake delivers it |
 | event | runs | **event, of a process**: what one turn takes: the process's start, a message of its own, or one of its timers |
 | event | runs | not said of what the machine takes: an **occurrence** |
@@ -88,6 +90,8 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | key | access | an identity provider's key, which signs a credential |
 | layer | the workspace, in [`crates/AGENTS.md`](../../crates/AGENTS.md) | one of a context's six folders, from `api` down to `domain` |
 | layer | the program, on the [settings](settings.md) page | one of the five places that a setting's value comes from |
+| live | releases | of a revision: the one that a new run of its workflow starts from |
+| live | runs | of a run: one that has not ended |
 | lock file | graphs | the file in which a project keeps the manifests of its kinds, which a deployment reads |
 | lock file | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | the file that locks a member's dependencies: it is committed, and the checks run with `--locked` |
 | map | graphs | a node that emits one token for each item of a list |
@@ -112,7 +116,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | record | runs | what a reader is shown of a run |
 | record | a read of a change, in [`REVIEW.md`](../../REVIEW.md) | the one line that a read leaves as a comment on the pull request, the newest of which `land` reads |
 | refusal | releases | a deployment that is not made, with why |
-| refusal | runs | the plain sense: the machine refuses an emission by the first refusal of law 5 that applies, and a message by its verdict. A refusal is recorded, never raised |
+| refusal | runs | the plain sense: the machine refuses an emission by the first refusal of law 5 that applies, and a message by its verdict, which is recorded, never raised |
 | refusal | graphs | the plain sense: the check refuses a document, with findings |
 | refusal | intake | not said of a delivery that intake takes no further: a **rejected delivery** |
 | refusal | the program, on the [API](api.md) page | a request that is not done, whose body is a **problem** |

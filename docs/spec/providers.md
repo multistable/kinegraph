@@ -115,7 +115,7 @@ A subscription is in one of four states:
 | `failed` | the last upkeep did not make it, with the error |
 | `removing` | it is no longer wanted, it has an id, and its provider has not yet said that it is gone |
 
-A subscription keeps its id from the first answer that gives one until its provider answers that it is gone, whatever its state becomes meanwhile. One that is no longer wanted and has no id is forgotten at once. One that is wanted again while it is `removing` is `pending`, and keeps its id.
+A subscription keeps its id from the first result that gives one until its provider answers that it is gone, whatever its state becomes meanwhile. One that is no longer wanted and has no id is forgotten at once. One that is wanted again while it is `removing` is `pending`, and keeps its id.
 
 **Upkeep follows every deployment.** After each deployment of a space that is made, the one that changed nothing too (deployments §5), intake asks runs for one job of each namespace that has a subscription in the space. The job states the whole of what is wanted, not what changed:
 
@@ -137,14 +137,14 @@ This object is the job's `given`. `deployment` is the deployment's number (deplo
 
 A result that does not hold the two lists in this form does not pass, and its attempt is a failed one, as any attempt is whose result does not pass (worker §3).
 
-**An answer is applied to a subscription as it then is,** which a deployment may have changed since the job was asked. When the job settles with a result:
+**A result is applied to a subscription as it then is,** which a deployment may have changed since the job was asked. When the job settles with a result:
 
-- A key of a subscription that the job asked for, and that is still wanted, is `listening` under the `id` that was answered for it, or `failed` with its `error`. One that the result does not name is `failed`, and its error says that the provider gave no answer for it.
+- A key of a subscription that the job asked for, and that is still wanted, is `listening` under the `id` that was answered for it, or `failed` with its `error`. One that the result does not name is `failed`, and its error says that the result held nothing for it.
 - An `id` that is answered for a key of a subscription that is no longer wanted is kept, and its subscription is `removing`, so that the next upkeep asks for its removal.
 - A subscription whose removal is answered without an error is forgotten. Where it is wanted again, it loses its id and stays `pending`, and the next upkeep asks for it anew.
 - Any other removal that the job asked for changes nothing: its subscription stays as it is. What a result names that the job did not ask is ignored.
 
-When the job's last attempt fails, each key of a subscription that the job asked for, and that is still wanted, is `failed` with that attempt's error, and nothing else changes. A subscription that came to be wanted after the job was asked stays `pending` either way. Each subscription says the number of the deployment whose upkeep last settled it, so a reader can tell an answer to its own deployment from an earlier one.
+When the job's last attempt fails, each key of a subscription that the job asked for, and that is still wanted, is `failed` with that attempt's error, and nothing else changes. A subscription that came to be wanted after the job was asked stays `pending` either way. Each subscription says the number of the deployment whose upkeep last settled it, so a reader can tell a result for its own deployment from one for an earlier one.
 
 **One upkeep of a namespace is in flight in a space at a time.** Where a deployment is made while one is in flight, its own is asked when that one ends, and states what is wanted and unwanted then. Where several were made meanwhile, the newest alone is asked: each states the whole.
 
@@ -242,7 +242,7 @@ Never said, with what is said instead:
 
 **Why a deployment does not wait for a subscription.** A deployment covers a space. Were it to wait, one outside system's failure would hold every other workflow's change, and a deployment could no longer be judged without asking anyone.
 
-**Why an id that is answered for a key of a subscription no longer wanted is kept.** The provider has set something at the outside system by then. Were the answer dropped, nothing would ever ask for its removal.
+**Why an id that is answered for a key of a subscription no longer wanted is kept.** The provider has set something at the outside system by then. Were that result dropped, nothing would ever ask for its removal.
 
 **Why a failed upkeep leaves a subscription its id.** The outside system may well still send, and what it sends must still find its triggers. The state says that the last upkeep could not confirm the subscription, and the id is what a delivery is found by.
 

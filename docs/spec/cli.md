@@ -258,7 +258,7 @@ Each law names what holds it.
 | **line** | the one JSON object that the program prints for an invocation that asks for it |
 | **refusal** | a line whose `ok` is `false`: what the program prints where it did not do what was asked, or judged a no. This is the plain sense, as the API says it of a request; a deployment's refusal is releases' |
 | **code** | a refusal's kind: one of seven, which sets the exit class. Six of them are the API's six classes |
-| **exit class** | one of the eight numbers that the process ends with |
+| **exit class** | one of the eight numbers that the program ends with |
 | **next action** | an invocation that may follow, written so that it runs as it is |
 | **description** | what `describe` returns: of the program, or of a leaf |
 | **rendering** | what a person is shown instead of the line |

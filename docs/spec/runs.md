@@ -51,6 +51,7 @@ Owns, defined here:
 | Word | Meaning |
 |---|---|
 | **result** | what an attempt's work gave back |
+| **failure** | what an attempt's work settles with where it failed |
 | **answer** | what a person gives an approval or a held firing |
 | **host** | a program that someone runs |
 | **worker** | a program that takes jobs and does their work |
@@ -67,7 +68,7 @@ Never says, with what it says instead, from the [foundations](foundations.md):
 | liveness | what can fire does fire, or the run says that it stalled (law 9) |
 | confluence | independent occurrences give the same run (law 7) |
 
-**Translates at:** **wait**: a kind of node, a timer, on the [kinds](kinds.md) page; runs owns no other word "wait". **result**: here what an attempt gave back; an expression's result on the [types](types.md) page is the plain word. **token**: here what the machine took in on a port; access says credential for what a caller presents. **call**: a call node runs another workflow; a worker takes a job, and is never said to be called. **runner** and **host**: a runner carries out commands; a host is a program someone runs. **program**: a host and a worker are programs that someone runs; a *program of Temporal's* is what Temporal calls a workflow, and the [Temporal runner](temporal.md) page always says it so, as it always says *Temporal namespace* whole.
+**Translates at:** **wait**: a kind of node, a timer, on the [kinds](kinds.md) page; runs owns no other word "wait". **result**: here what an attempt gave back; an expression's result on the [types](types.md) page is the plain word. **token**: here what the machine took in on a port; access says credential for what a caller presents. **call**: a call node runs another workflow; a worker takes a job, and is never said to be called. **runner** and **host**: a runner carries out commands; a host is a program someone runs. **program**: a host and a worker are programs that someone runs; a *program of Temporal's* is what Temporal calls a workflow, and the [Temporal runner](temporal.md) page always says it so, as it always says *Temporal namespace* whole. **live**: here of a run, one that has not ended; releases says it of a revision, the one that a new run of its workflow starts from.
 
 ## Laws
 

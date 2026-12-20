@@ -16,7 +16,7 @@ What kinegraph's engine is, said once: the model in nine statements, the rules t
 
 **6. What may fire is worked out from the state.** There is no queue of work. A run halts when it is quiet: nothing can fire, nothing is in flight, and nothing can still emit.
 
-**7. A failure is a fact about a firing.** A firing's *phase* says where it is in its life. A run's status is worked out from its state, and is never a latch kept beside it.
+**7. That a firing failed is a fact about the firing.** A firing's *phase* says where it is in its life. A run's status is worked out from its state, and is never a latch kept beside it.
 
 **8. A workflow's interface is worked out from its graph:** what it takes in, what it emits, the messages it receives and what it returns. Whether two workflows fit each other is a rule about who writes and who reads.
 
@@ -76,13 +76,13 @@ A *guard* is a condition that is true or false. A node's own guard is read after
 
 A firing's phase is one of seven: `pending`, `running`, and the five settled ones, `succeeded`, `failed`, `skipped`, `upstream_failed` and `cancelled`. A settled firing never changes. A firing is *closed* once it has settled or has made its closing emission, and what arrives for a closed firing is refused (law 5).
 
-A node that settles once fails as a firing. A node that stays open reports the failure of its work through a port: it closes on its `failed` port, and its firing has succeeded.
+A node that settles once fails as a firing. A node that stays open says through a port that its work failed: it closes on its `failed` port, and its firing has succeeded.
 
 A run's status is `pending`, `running`, or one of three final ones that the machine works out: `completed`, `failed` and `cancelled`. A run ends when it is asked to stop, or when it is quiet, and its final status is the first of these that applies:
 
 1. `cancelled`, where the run was asked to stop;
 2. `failed`, where a firing is not settled: the run has stalled (law 9);
-3. `failed`, where a failure was left unanswered. A node answers its own failures by saying `on_error: continue`, and only such a node may have an edge on its `error` port. Of a node that does not say so, these fail the run: a firing that failed; and, where the node stays open, a closing on its `failed` port that no edge leaves and that no collect counts;
+3. `failed`, where a firing failed, or a node that stays open closed on its `failed` port, and nothing answered for it. A node that says `on_error: continue` answers for its own, and only such a node may have an edge on its `error` port. Of a node that does not say so, these fail the run: a firing that failed; and, where the node stays open, a closing on its `failed` port that no edge leaves and that no collect counts;
 4. `failed`, where the run would complete and its output cannot be worked out;
 5. `completed` otherwise.
 
@@ -288,9 +288,9 @@ The engine is modelled on none of these as a whole. Each row says what was taken
 
 **Why three states for an edge, and joins that wait.** A join that answers before its in-edges settle must guess whether more can still arrive. A graph with no cycle, in which every branch that is not taken says so, never has to guess: a join becomes a table. The cost is that no join answers early. A collect is the one node that stops waiting, and §2.4 says what decides there.
 
-**Why a stall is a failure in every region.** With these rules a quiet run with a firing that is not settled cannot happen. If it does, a rule is broken, and a run that says so is worth more than one that ends as completed with the firing quietly skipped.
+**Why a stall fails the run in every region.** With these rules a quiet run with a firing that is not settled cannot happen. If it does, a rule is broken, and a run that says so is worth more than one that ends as completed with the firing quietly skipped.
 
-**Why a guard that cannot be evaluated fails.** Read as false, a mistake in a guard routes a run down the wrong branch and leaves no trace. A failure names the guard.
+**Why a guard that cannot be evaluated fails.** Read as false, a mistake in a guard routes a run down the wrong branch and leaves no trace. A firing that fails names the guard.
 
 **Why no claim to be a Petri net.** A firing here removes no token, and readiness is read from the states of in-edges. The words token and firing are kept because they are the plain ones. The theory that fits is tagged-token dataflow over a log that only grows.
 

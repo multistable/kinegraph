@@ -24,7 +24,7 @@ Owns, defined here:
 
 **Reads from below:** the [event of a trigger](document.md) and [provider](graphs.md), graphs' words; changes of live revisions from releases; runs' start, message and verdict; graphs' types of an event; access's secret names, to check a signature, and its connection, which is part of what names a subscription.
 
-**Translates at:** **event**: intake delivers it; graphs says its type; the machine never takes an event, only an occurrence. **delivery**: here an arrival from outside; a node receives a message. **verdict**: a delivery whose start is not refused has the start's verdict, `started` or `duplicate`; any other has intake's own, `rejected`.
+**Translates at:** **event**: intake delivers it; graphs says its type; the machine never takes an event, only an occurrence. **delivery**: here an arrival from outside; a node receives a message. **verdict**: a delivery whose start is not refused has the start's verdict, `started` or `duplicate`; any other has intake's own, `rejected`. **duplicate**: here a delivery whose key names a run that an earlier start made; runs says it of an arrival whose id was taken before, and gives the verdict `duplicate` to a start whose key names a run.
 
 ## Laws
 

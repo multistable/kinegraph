@@ -16,7 +16,7 @@ A row is a folder of `crates/`, and imports only the rows below it. From the top
 | Row | Holds |
 |---|---|
 | `hosts` | the programs; each composes the rest, and decides nothing |
-| `cli` | the program's commands, and the typed client of its HTTP API |
+| `cli` | the program's leaves, and the typed client of its HTTP API |
 | `packs` | sets of kinds, built only on `sdk` and `formats`, as anyone's pack is |
 | `contexts` | the six bounded contexts |
 | `mechanisms` | closed formal machinery, such as a language and its evaluator, that knows no word of kinegraph |

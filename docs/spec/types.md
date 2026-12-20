@@ -301,7 +301,7 @@ Never said, with what is said instead:
 
 **Why the type of an expression is worked out, and stated where it cannot be.** The rules of §2.4 are few on purpose. A checker that understood the whole expression language would be a second implementation of it, and the two would drift. Where the rules stop, the author's statement is short, and the run validates the value against it.
 
-**Why `unknown` fits nothing but a destination that takes any value.** Any softer answer needs a third verdict, "cannot say", and a document full of those is a document that the check has not checked.
+**Why `unknown` fits nothing but a destination that takes any value.** Any softer answer needs a third outcome, "cannot say", and a document full of those is a document that the check has not checked.
 
 **Why a refinement is no part of fit.** Whether text matches a pattern depends on the value, which exists only in a run. The check answers what it can prove, and the point of entry answers for the rest.
 
