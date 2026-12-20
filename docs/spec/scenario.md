@@ -165,7 +165,7 @@ An arrival is held to nothing but its form, since the run judges it (§3).
 | `stopped` | `ended`, where the run ended. `waiting`, where the run is live and nothing more is due: its record says what it waits for (record §2.6). `unanswered`, where the machine asked for the work of a node that has neither a stand-in nor an example. `refused`, where the start was refused |
 | `node` | beside `unanswered`, the node's id |
 | `refusal` | beside `refused`, the step at which the start was refused and its violation, as a start's refusal says both (starts §2) |
-| `arrivals` | for each arrival that was made, in the list's order, what its call would have been answered (api §7.1): the answer's fields, or the reason of its refusal |
+| `arrivals` | for each arrival that was made, in the list's order, what its call would have been answered (api §7.1): the reply's fields, or the reason of its refusal |
 | `record` | the run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. A start that was refused has none |
 | `differences` | each way in which what happened is not what was expected |
 
