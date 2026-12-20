@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: Apache-2.0
+//! A space's name, in the one form that principals §1 admits.
+//!
+//! A [`Space`] is made by reading a text, and only a text of the form becomes one, so whatever holds a `Space` holds a name that the page admits. The schema says the same form, by a pattern and a length.
+
+use std::str::FromStr;
+
+use schemars::JsonSchema;
+use serde::Serialize;
+
+/// The name of a space: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most (principals §1).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+pub struct Space(#[schemars(pattern(r"^[a-z0-9]+([-_][a-z0-9]+)*$"), length(max = 63))] String);
+
+impl Space {
+    /// The most characters that a space's name holds.
+    pub const LONGEST: usize = 63;
+
+    /// Returns the name, as it was read.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_access::Space;
+    ///
+    /// let space: Space = "team-a_2".parse()?;
+    /// assert_eq!(space.as_str(), "team-a_2");
+    /// assert!("Team".parse::<Space>().is_err());
+    /// assert!("a--b".parse::<Space>().is_err());
+    /// # Ok::<(), kinegraph_access::NotASpace>(())
+    /// ```
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl FromStr for Space {
+    type Err = NotASpace;
+
+    /// Reads a space's name, and refuses a text that principals §1 does not admit.
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        if text.len() > Self::LONGEST {
+            return Err(NotASpace);
+        }
+        // A separator is refused at the start, after another, and at the end.
+        let mut after_separator = true;
+        for character in text.chars() {
+            match character {
+                'a'..='z' | '0'..='9' => after_separator = false,
+                '-' | '_' if !after_separator => after_separator = true,
+                _ => return Err(NotASpace),
+            }
+        }
+        if after_separator {
+            Err(NotASpace)
+        } else {
+            Ok(Self(text.to_owned()))
+        }
+    }
+}
+
+/// A text that is not a space's name, as principals §1 writes one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotASpace;
