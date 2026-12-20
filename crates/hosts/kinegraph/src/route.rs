@@ -145,7 +145,7 @@ impl Answers for Routes {
 
 /// Returns the gate of a server whose settings are `settings`, and that listens on `address`.
 ///
-/// In development, a request with no credential is the development identity where it comes from no page or from the server's own address: the settings' `address`, or else `http://localhost` and the address at which it listens, with its port. The settings refuse development on an address that another machine reaches. In production, the listed credentials alone are believed.
+/// In development, a request with no credential is the development identity where it comes from no page or from the server's own address: the settings' `address`, or else `http://localhost` and the address at which it listens, with its port where that is not the scheme's own. The settings refuse development on an address that another machine reaches. In production, the listed credentials alone are believed.
 pub(crate) fn gate(settings: &Settings, address: SocketAddr) -> Gate {
     let mode = match settings.mode() {
         settings::Mode::Development => Mode::Development(settings.address().map_or_else(
@@ -176,7 +176,6 @@ fn with(
 mod tests {
     use std::ffi::OsString;
     use std::net::SocketAddr;
-    use std::path::Path;
 
     use access::Permission;
     use output::Context;
@@ -321,12 +320,12 @@ mod tests {
             config: None,
             options: &[],
             variables: &variables,
-            folder: Path::new("."),
+            folder: &|| None,
         };
         read(&given).unwrap()
     }
 
-    /// A server in development gives a request with no credential the development identity where it comes from no page or from the server's own address: `http://localhost` and the address at which it listens, with its port, where the settings give no address, and that address alone where they give one.
+    /// A server in development gives a request with no credential the development identity where it comes from no page or from the server's own address: `http://localhost` and the address at which it listens, with its port where that is not the scheme's own, where the settings give no address, and that address alone where they give one.
     ///
     /// Scenario: the gate of a server on `127.0.0.1:5463` with no address is asked for the principal of requests with no credential, from no page, from `http://localhost:5463` and from `https://kinegraph.example.com`; then that of one whose settings give `https://kinegraph.example.com` is asked the same.
     ///

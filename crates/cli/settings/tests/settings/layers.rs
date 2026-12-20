@@ -45,7 +45,7 @@ fn a_start_given_nothing_runs_in_development_on_this_machine() {
     assert_eq!(settings.mode(), Mode::Development);
     assert_eq!(settings.listen(), cell("listen", 3).parse().unwrap());
     assert_eq!(settings.address(), None);
-    assert_eq!(settings.credentials(), []);
+    assert_eq!(settings.credentials().in_order(), []);
 }
 
 /// A server in production listens on every address of its machine, as the page's column for production says, unless it is told where.

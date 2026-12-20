@@ -3,9 +3,9 @@
 
 use std::ffi::OsString;
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use principals::ListedCredential;
+use principals::Listed;
 
 use crate::file::{Unread, Written, written};
 use crate::layer::Read;
@@ -34,8 +34,8 @@ pub struct Given<'g> {
     pub options: &'g [(&'g str, &'g str)],
     /// The process's variable of each name, where it has one.
     pub variables: &'g dyn Fn(&str) -> Option<OsString>,
-    /// The folder that the program was started in, from which a relative path is read.
-    pub folder: &'g Path,
+    /// The folder that the program was started in, from which a relative path is read, or none where it is gone. It is asked for only where a path is relative.
+    pub folder: &'g dyn Fn() -> Option<PathBuf>,
 }
 
 /// Why a start does not take its settings.
@@ -57,7 +57,7 @@ pub struct Settings {
     /// `address`, where it is given.
     address: Option<Read<Address>>,
     /// `access.credentials`.
-    credentials: Read<Vec<ListedCredential>>,
+    credentials: Read<Listed>,
 }
 
 impl Settings {
@@ -81,7 +81,7 @@ impl Settings {
 
     /// Returns the listed credentials, in the order that the file lists them.
     #[must_use]
-    pub fn credentials(&self) -> &[ListedCredential] {
+    pub const fn credentials(&self) -> &Listed {
         &self.credentials.value
     }
 }
@@ -95,15 +95,13 @@ impl Settings {
 /// # Examples
 ///
 /// ```
-/// use std::path::Path;
-///
 /// use kinegraph_settings::{Given, Mode, read};
 ///
 /// let given = Given {
 ///     config: None,
 ///     options: &[("--listen", "[::1]:5463")],
 ///     variables: &|_| None,
-///     folder: Path::new("."),
+///     folder: &|| None,
 /// };
 /// let settings = read(&given).unwrap();
 /// assert_eq!(settings.mode(), Mode::Development);
@@ -126,26 +124,25 @@ pub fn read(given: &Given<'_>) -> Result<Settings, NotRead> {
             layer: Layer::Default,
         })
     });
-    let production = matches!(
-        &mode,
+    let local = Read {
+        value: SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::LOCALHOST, PORT)),
+        layer: Layer::Default,
+    };
+    let listened = match &mode {
         Ok(Read {
             value: Mode::Production,
-            ..
+            layer: _,
+        }) => Read {
+            value: SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, PORT)),
+            layer: Layer::Mode,
+        },
+        Ok(Read {
+            value: Mode::Development,
+            layer: _,
         })
-    );
-    let listen = reading.given(&LISTEN).map(|listen| {
-        listen.unwrap_or(if production {
-            Read {
-                value: SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, PORT)),
-                layer: Layer::Mode,
-            }
-        } else {
-            Read {
-                value: SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::LOCALHOST, PORT)),
-                layer: Layer::Default,
-            }
-        })
-    });
+        | Err(Refused) => local,
+    };
+    let listen = (reading.given(&LISTEN)).map(|listen| listen.unwrap_or(listened));
     let address = reading.given(&ADDRESS);
     let credentials = reading.credentials();
     let Reading { mut refusals, .. } = reading;
@@ -182,21 +179,22 @@ struct Reading<'r, 'g> {
 }
 
 impl Reading<'_, '_> {
-    /// Returns the value of `setting` that the last layer of the file, its variable and its option gives, or none where none gives one.
+    /// Returns the value of `setting` that the last layer of the file, its variable and its option gives, or none where none gives one. A variable whose option is given is not read (command line §6, §9).
     ///
     /// # Errors
     ///
     /// [`Refused`] where any of them gives one that it does not take, each such refusal put among the start's.
     fn given<T: Takes>(&mut self, setting: &Setting) -> Result<Option<Read<T>>, Refused> {
         let file = (self.written.take(setting.name)).map(|value| (Layer::File, T::written(&value)));
-        let variable = (setting.variable)
-            .and_then(|variable| (self.given.variables)(variable))
-            .map(|text| (Layer::Variable, text.to_str().and_then(T::text)));
         let option = (setting.option).and_then(|option| {
             let given = self.given.options.iter();
             let (_, text) = given.copied().find(|(name, _)| *name == option)?;
             Some((Layer::Option, T::text(text)))
         });
+        let variable = (setting.variable)
+            .filter(|_| option.is_none())
+            .and_then(|variable| (self.given.variables)(variable))
+            .map(|text| (Layer::Variable, text.to_str().and_then(T::text)));
         let mut read = Ok(None);
         for (layer, value) in [file, variable, option].into_iter().flatten() {
             if let Some(value) = value {
@@ -214,11 +212,11 @@ impl Reading<'_, '_> {
     /// # Errors
     ///
     /// [`Refused`] where any of them is refused, each refusal put among the start's.
-    fn credentials(&mut self) -> Result<Read<Vec<ListedCredential>>, Refused> {
+    fn credentials(&mut self) -> Result<Read<Listed>, Refused> {
         let Some(value) = self.written.take(CREDENTIALS.name) else {
             let layer = Layer::Default;
             return Ok(Read {
-                value: Vec::new(),
+                value: Listed::default(),
                 layer,
             });
         };
@@ -233,12 +231,15 @@ impl Reading<'_, '_> {
 /// Returns the refusal of the value of `setting` that `layer` gives, which is not one that it takes.
 fn not_taken<T: Takes>(setting: &Setting, layer: Layer) -> Refusal {
     let takes = T::TAKES;
-    let change = match (layer, setting.variable, setting.option) {
-        (Layer::Variable, Some(variable), _) => {
+    let in_file = || format!("Write `{}` in the file as {takes}.", setting.name);
+    let change = match layer {
+        Layer::Variable => setting.variable.map_or_else(in_file, |variable| {
             format!("Set `{variable}` to {takes}, or unset it.")
+        }),
+        Layer::Option => {
+            (setting.option).map_or_else(in_file, |option| format!("Give `{option}` {takes}."))
         }
-        (Layer::Option, _, Some(option)) => format!("Give `{option}` {takes}."),
-        _ => format!("Write `{}` in the file as {takes}.", setting.name),
+        Layer::Default | Layer::Mode | Layer::File => in_file(),
     };
     Refusal::new(setting.name, layer, change)
 }

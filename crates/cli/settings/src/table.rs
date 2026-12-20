@@ -43,6 +43,18 @@ pub(crate) const CREDENTIALS: Setting = Setting {
 /// Every setting that a start reads, in the order of settings §2.
 pub(crate) const SETTINGS: [&Setting; 4] = [&MODE, &LISTEN, &ADDRESS, &CREDENTIALS];
 
+/// Returns the option of each setting that a start takes as an option, in the order of settings §2: those that an invocation may give it, beside `--config`.
+///
+/// # Examples
+///
+/// ```
+/// let options: Vec<&str> = kinegraph_settings::options().collect();
+/// assert_eq!(options, ["--mode", "--listen"]);
+/// ```
+pub fn options() -> impl Iterator<Item = &'static str> {
+    SETTINGS.iter().filter_map(|setting| setting.option)
+}
+
 #[cfg(test)]
 #[path = "../../../formats/access/tests/access/tables.rs"]
 mod tables;

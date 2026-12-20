@@ -42,6 +42,7 @@
 
 [member.charts]
 holds = "The Helm chart that runs the program on Kubernetes."
+reads = ["crates"]
 
 [member.charts.check.chart]
 run = "charts/kinegraph/ci/check.sh"

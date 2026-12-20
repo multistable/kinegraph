@@ -73,15 +73,16 @@ fn a_server_in_production_with_no_credential_does_not_start() {
 
 /// A start that finds several faults says every one of them, and not the first alone: those of the file's keys, then each setting's in the order of settings §2, then those of the rules.
 ///
-/// Scenario: a start is given a file with a key that no setting names and a credential with a role that is none of the four, `KINEGRAPH_ADDRESS` with a path, and `--listen` with no port; then a start in production, by its option, with no credential and `--listen` on `0.0.0.0`; then one with `--mode develop`, which is no mode, and `--listen` on `0.0.0.0`.
+/// Scenario: a start is given a file with a key that no setting names and a credential with a role that is none of the four, `KINEGRAPH_ADDRESS` with a path, and `--listen` with no port; then a start in production, by its option, with no credential and `--listen` on `0.0.0.0`; then one with `--mode develop`, which is no mode, and `--listen` on `0.0.0.0`; then one in production, by its option, with a file whose one credential is refused.
 ///
 /// Expected behavior:
 /// - the first is refused four times: the key, `listen` from the option, `address` from the variable, and the credential;
 /// - the second is refused once, as `mode`: in production `0.0.0.0` is no fault;
-/// - the third is refused once, as `mode`: a rule that rests on a setting that was refused is not judged.
+/// - the third is refused once, as `mode`, and the fourth once, as `access.credentials` from the file: a rule that rests on a setting that was refused is not judged.
 #[test]
 fn settings_with_several_faults_are_refused_with_every_one() {
-    let file = format!("store = 1\n{}", CREDENTIAL.replace("operator", "boss"));
+    let boss = CREDENTIAL.replace("operator", "boss");
+    let file = format!("moed = 1\n{boss}");
     let several = settings(
         Some(&file),
         &[("--listen", "127.0.0.1")],
@@ -97,11 +98,12 @@ fn settings_with_several_faults_are_refused_with_every_one() {
         &[("--mode", "develop"), ("--listen", "0.0.0.0:5463")],
         &[],
     );
+    let unlisted = settings(Some(&boss), &[("--mode", "production")], &[]);
 
     assert_eq!(
         named(several),
         [
-            ("store", Layer::File),
+            ("moed", Layer::File),
             ("listen", Layer::Option),
             ("address", Layer::Variable),
             ("access.credentials", Layer::File),
@@ -110,4 +112,8 @@ fn settings_with_several_faults_are_refused_with_every_one() {
     );
     assert_eq!(named(production), [("mode".to_owned(), Layer::Option)]);
     assert_eq!(named(unknown), [("mode".to_owned(), Layer::Option)]);
+    assert_eq!(
+        named(unlisted),
+        [("access.credentials".to_owned(), Layer::File)]
+    );
 }

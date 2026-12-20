@@ -11,7 +11,7 @@ const LONGEST_HOST: usize = 253;
 /// The longest label of a host's name, in characters.
 const LONGEST_LABEL: usize = 63;
 
-/// The server's own address: `https://` or `http://`, a host, and a port where it is not the scheme's own, with nothing after it. A browser writes the `Origin` of the server's own page so, and the origin rule compares the two (API §3).
+/// The server's own address: `https://` or `http://`, a host, and a port where it is not the scheme's own, with nothing after it (settings §2). The origin rule compares a request's `Origin` header with this text as it is written, the case of letters apart (API §3), so an address is written as the browser shows it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Address(String);
 

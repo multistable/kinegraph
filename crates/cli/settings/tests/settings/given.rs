@@ -48,12 +48,11 @@ pub(crate) fn read_named(
             .find(|(variable, _)| *variable == name)
             .map(|(_, value)| OsString::from(value))
     };
-    let folder = folder();
     let given = Given {
         config,
         options,
         variables: &variables,
-        folder: &folder,
+        folder: &|| Some(folder()),
     };
     read(&given)
 }

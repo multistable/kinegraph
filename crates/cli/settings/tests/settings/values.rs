@@ -8,20 +8,18 @@ use crate::given::{named, refused, settings};
 /// What `--listen` and its variable take, as a refusal says it.
 const LISTEN: &str = "an IP address and a port, as `127.0.0.1:5463` or `[::1]:5463`";
 
-/// A value that its setting does not take is refused in each layer that gives it, with the change that the layer needs, even where a later layer gives one that it takes.
+/// A value that its setting does not take is refused in each layer that gives it and is read, with the change that the layer needs, even where a later layer gives one that it takes; a variable whose option is given is not read (command line §6).
 ///
-/// Scenario: `mode` is given `1` by the file, `dev` by its variable and `Production` by its option; then `listen` is given `localhost:5463` by the file, `5463` by its variable and `127.0.0.1` by its option, and then a good value by its option alone after a bad one by its variable.
+/// Scenario: `mode` is given `1` by the file and `dev` by its variable, then `Production` by its option alone; `listen` is given `localhost:5463` by the file, `5463` by its variable and `127.0.0.1` by its option; then a good value by its option, with the bad one by its variable.
 ///
 /// Expected behavior:
-/// - for each setting, one refusal for each layer, in the order of the layers, each with its change;
-/// - the bad variable is refused under the good option.
+/// - `mode`: refusals from the file and the variable, in that order, then one from the option, each with its change;
+/// - `listen`: refusals from the file and the option, and none from the variable, which is not read;
+/// - the good option with the bad variable is read: `listen` is the option's.
 #[test]
 fn a_value_that_its_setting_does_not_take_is_refused_in_each_layer() {
-    let mode = settings(
-        Some("mode = 1"),
-        &[("--mode", "Production")],
-        &[("KINEGRAPH_MODE", "dev")],
-    );
+    let mode = settings(Some("mode = 1"), &[], &[("KINEGRAPH_MODE", "dev")]);
+    let mode_option = settings(None, &[("--mode", "Production")], &[]);
     let listen = settings(
         Some(r#"listen = "localhost:5463""#),
         &[("--listen", "127.0.0.1")],
@@ -47,9 +45,16 @@ fn a_value_that_its_setting_does_not_take_is_refused_in_each_layer() {
                 Layer::Variable,
                 format!("Set `KINEGRAPH_MODE` to {takes}, or unset it.")
             ),
-            ("mode", Layer::Option, format!("Give `--mode` {takes}.")),
         ]
         .map(|(setting, layer, change)| (setting.to_owned(), layer, change))
+    );
+    assert_eq!(
+        refused(mode_option),
+        [(
+            "mode".to_owned(),
+            Layer::Option,
+            format!("Give `--mode` {takes}.")
+        )]
     );
     assert_eq!(
         refused(listen),
@@ -61,21 +66,16 @@ fn a_value_that_its_setting_does_not_take_is_refused_in_each_layer() {
             ),
             (
                 "listen",
-                Layer::Variable,
-                format!("Set `KINEGRAPH_LISTEN` to {LISTEN}, or unset it.")
-            ),
-            (
-                "listen",
                 Layer::Option,
                 format!("Give `--listen` {LISTEN}.")
             ),
         ]
         .map(|(setting, layer, change)| (setting.to_owned(), layer, change))
     );
-    assert_eq!(named(under), [("listen".to_owned(), Layer::Variable)]);
+    assert_eq!(under.unwrap().listen().to_string(), "127.0.0.1:5463");
 }
 
-/// The server's own address is one that a browser writes as an origin: `https://` or `http://`, a host, and a port where it is not the scheme's own, with nothing after it.
+/// The server's own address is `https://` or `http://`, a host, and a port where it is not the scheme's own, with nothing after it (settings §2).
 ///
 /// Scenario: `KINEGRAPH_ADDRESS` is given each of six addresses of that form, and then each of twenty that are not: with no scheme or another, with no host or a bad one, with a path, a query, a user or a fragment, with the scheme's own port, with a port of 0 or 65536, with a leading zero or a sign, with no port after its colon, and an IPv6 address unclosed, with a zone, or with a port and no colon.
 ///
@@ -83,7 +83,7 @@ fn a_value_that_its_setting_does_not_take_is_refused_in_each_layer() {
 /// - each of the six is the server's own address, as it was written;
 /// - each of the twenty is refused, from the variable.
 #[test]
-fn an_address_is_one_that_a_browser_writes_as_an_origin() {
+fn an_address_is_a_scheme_a_host_and_a_port() {
     let admitted = [
         "https://kinegraph.example.com",
         "http://127.0.0.1:5463",

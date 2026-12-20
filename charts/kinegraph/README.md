@@ -57,6 +57,8 @@ The pod meets Kubernetes' `restricted` profile: it runs as the user 65532, drops
 
 ## How it is checked
 
-`ci/check.sh` needs Helm and no cluster. It renders the chart with every value set and with the image and a credential alone, and holds that it renders a ConfigMap, a Deployment and a Service and nothing else, that each value is in what is rendered, that the Service is a `ClusterIP`, and that each file of `ci/refused/` is refused for its own fault.
+`ci/check.sh` needs Helm and no cluster. It renders the chart with every value set and with the image and a credential alone, and holds that it renders a ConfigMap, a Deployment and a Service and nothing else, that each value is in what is rendered, that the Service is a `ClusterIP`, and that each file of `ci/refused/` is refused for its own fault. It renders the chart with two lists of credentials, and holds that the Deployment carries `checksum/settings` both times and that the two differ, so that a pod whose settings change is started again. And it holds a credential's `name`, `space` and `role` in the schema to the program's own words for a space and a role, in `contracts/schemas/whoami.v1.json`: the chart `ci/words/`, which no one installs, reads both schemas and says where they differ.
+
+The schema holds each credential alone, and compares none with another: two credentials of one name, or of one SHA-256, pass it. The server refuses them as it starts, and the pod never becomes ready.
 
 In CI, the job `cluster` installs the chart in a cluster whose namespace refuses a pod that is not restricted. `ci/pod.jq` then holds the running pod to this page: its one container and its image, the settings' file that it is asked to read and the ConfigMap that it mounts, its port, its probes, how long a stop may take, its user and its security.

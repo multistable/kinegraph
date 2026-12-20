@@ -4,7 +4,7 @@
 use std::str::FromStr as _;
 
 use access::{Role, Space};
-use principals::{ListedCredential, Scope};
+use principals::{Listed, ListedCredential, Repeated, Spaces};
 
 use crate::table::CREDENTIALS;
 use crate::{Layer, Refusal};
@@ -15,9 +15,6 @@ const KEYS: [&str; 4] = ["name", "role", "space", "sha256"];
 /// What a credential's `name` takes.
 const NAME: &str = "a space's name is written: lower-case letters and digits, in groups joined by one `-` or `_`, of 63 characters at most";
 
-/// What a credential's `role` takes.
-const ROLE: &str = "one of `viewer`, `operator`, `admin` and `worker`";
-
 /// What a credential's `space` takes.
 const SPACE: &str = "a space's name, or `\"*\"` for every space";
 
@@ -25,11 +22,8 @@ const SPACE: &str = "a space's name, or `\"*\"` for every space";
 const SHA256: &str =
     "the SHA-256 of the credential as it is presented, in 64 lower-case hexadecimal digits";
 
-/// Returns the credentials that `value` lists, in its order, or none where any of them is refused, with each refusal in `refusals`.
-pub(crate) fn read(
-    value: &toml::Value,
-    refusals: &mut Vec<Refusal>,
-) -> Option<Vec<ListedCredential>> {
+/// Returns the credentials that `value` lists, in its order, or none where any of them is refused, with each refusal in `refusals`: those of each credential's keys, then those of two that may not stand together (principals §6.4), which [`Listed`] finds.
+pub(crate) fn read(value: &toml::Value, refusals: &mut Vec<Refusal>) -> Option<Listed> {
     let before = refusals.len();
     let Some(items) = value.as_array() else {
         let change =
@@ -41,8 +35,26 @@ pub(crate) fn read(
         .zip(items)
         .filter_map(|(at, item)| Some((at, credential(at, item, refusals)?)))
         .collect();
-    twice(&read, refusals);
-    (refusals.len() == before).then(|| read.into_iter().map(|(_, credential)| credential).collect())
+    let (ats, credentials): (Vec<usize>, Vec<ListedCredential>) = read.into_iter().unzip();
+    let listed = Listed::new(credentials).map_err(|repeats| {
+        let at = |place: usize| ats.get(place).copied().unwrap_or(place);
+        for repeat in repeats {
+            let change = match repeat {
+                Repeated::Name { first, again } => format!(
+                    "Give credential {} a name of its own: credential {} has that name.",
+                    at(again),
+                    at(first)
+                ),
+                Repeated::Sha256 { first, again } => format!(
+                    "List each credential once: credentials {} and {} have one SHA-256.",
+                    at(first),
+                    at(again)
+                ),
+            };
+            refusals.push(refused(change));
+        }
+    });
+    listed.ok().filter(|_| refusals.len() == before)
 }
 
 /// Returns credential `at`, counted from 1, as `item` writes it, or none where any of its keys is refused, with each refusal in `refusals`.
@@ -65,13 +77,13 @@ fn credential(
     }
     let item = Item { at, table };
     let name = item.key("name", name, NAME, refusals);
-    let role = item.key("role", |role| Role::from_str(role).ok(), ROLE, refusals);
-    let scope = item.key("space", scope, SPACE, refusals);
+    let role = item.key("role", |role| Role::from_str(role).ok(), &roles(), refusals);
+    let spaces = item.key("space", spaces, SPACE, refusals);
     let sha256 = item.key("sha256", sha256, SHA256, refusals);
     Some(ListedCredential {
         name: name?,
         role: role?,
-        scope: scope?,
+        spaces: spaces?,
         sha256: sha256?,
     })
 }
@@ -113,11 +125,23 @@ fn name(name: &str) -> Option<String> {
 }
 
 /// Returns the spaces that `space` names: one space, or every space for `*`.
-fn scope(space: &str) -> Option<Scope> {
+fn spaces(space: &str) -> Option<Spaces> {
     if space == "*" {
-        return Some(Scope::Every);
+        return Some(Spaces::Every);
     }
-    Space::from_str(space).ok().map(Scope::One)
+    Space::from_str(space).ok().map(Spaces::One)
+}
+
+/// Returns what a credential's `role` takes: one of the four roles, by their names.
+fn roles() -> String {
+    let names: Vec<String> = (Role::ALL.iter())
+        .map(|role| format!("`{}`", role.name()))
+        .collect();
+    match names.split_last() {
+        Some((last, [])) => last.clone(),
+        Some((last, before)) => format!("one of {} and {last}", before.join(", ")),
+        None => String::new(),
+    }
 }
 
 /// Returns the SHA-256 that `text` writes in 64 lower-case hexadecimal digits.
@@ -136,26 +160,6 @@ fn sha256(text: &str) -> Option<[u8; 32]> {
         .map(|&[high, low]| Some((nibble(high)? << 4) | nibble(low)?))
         .collect();
     bytes?.try_into().ok()
-}
-
-/// Refuses each credential of `read` that has the name or the SHA-256 of one before it (principals §6): a name is its principal's, and a SHA-256 finds one credential alone.
-fn twice(read: &[(usize, ListedCredential)], refusals: &mut Vec<Refusal>) {
-    for (seen, (at, credential)) in read.iter().enumerate() {
-        let before = || read.iter().take(seen);
-        if let Some((first, _)) = before().find(|(_, other)| other.name == credential.name) {
-            let name = &credential.name;
-            let change = format!(
-                "Give credential {at} a name of its own: credential {first} is named `{name}` too."
-            );
-            refusals.push(refused(change));
-        }
-        if let Some((first, _)) = before().find(|(_, other)| other.sha256 == credential.sha256) {
-            let change = format!(
-                "List each credential once: credentials {first} and {at} have one SHA-256."
-            );
-            refusals.push(refused(change));
-        }
-    }
 }
 
 /// Returns the refusal of `access.credentials`, which the file alone writes, that needs `change`.

@@ -3,7 +3,7 @@
 
 use access::{Role, Space};
 use kinegraph_settings::Layer;
-use principals::{ListedCredential, Scope};
+use principals::{ListedCredential, Spaces};
 use sha2::{Digest as _, Sha256};
 
 use crate::given::{refused, settings};
@@ -56,13 +56,13 @@ sha256 = "{WATCH}"
         ListedCredential {
             name: "ci".to_owned(),
             role: Role::Operator,
-            scope: Scope::One("north".parse::<Space>().unwrap()),
+            spaces: Spaces::One("north".parse::<Space>().unwrap()),
             sha256: Sha256::digest(b"ci").into(),
         },
         ListedCredential {
             name: "watch".to_owned(),
             role: Role::Viewer,
-            scope: Scope::Every,
+            spaces: Spaces::Every,
             sha256: Sha256::digest(b"watch").into(),
         },
     ];
@@ -70,7 +70,7 @@ sha256 = "{WATCH}"
     for file in [tables, inline] {
         let settings = settings(Some(&file), &[], &[]).unwrap();
 
-        assert_eq!(settings.credentials(), listed);
+        assert_eq!(settings.credentials().in_order(), listed);
     }
 }
 
@@ -108,17 +108,18 @@ fn each_fault_of_a_credential_is_refused() {
     );
 }
 
-/// Two credentials under one name are refused (principals §6.4), and so are two of one SHA-256, which would find one credential alone; credentials written as no list are refused too.
+/// Two credentials under one name are refused (principals §6.4), and so are two of one SHA-256, which would find one credential alone, each pair by its places in the file; a credential refused for another key keeps its place, and is compared with none. Credentials written as no list are refused too.
 ///
-/// Scenario: a file lists three credentials: the second has the first's name, and the third the first's SHA-256; then a file writes `access.credentials` as a text.
+/// Scenario: a file lists four credentials: the first with the role `boss` and the third's SHA-256, the third with the second's name, and the fourth with the second's SHA-256; then a file writes `access.credentials` as a text.
 ///
 /// Expected behavior:
-/// - two refusals of the first file: the second credential's name, and the SHA-256 of the first and the third;
+/// - three refusals of the first file: the first credential's role, the third's name, and the SHA-256 of the second and the fourth;
 /// - one of the second, which says to write a list of tables.
 #[test]
 fn a_name_or_a_sha256_listed_twice_is_refused() {
     let twice = format!(
         r#"access.credentials = [
+  {{ name = "boss", role = "boss", space = "north", sha256 = "{WATCH}" }},
   {{ name = "ci", role = "operator", space = "north", sha256 = "{CI}" }},
   {{ name = "ci", role = "viewer", space = "*", sha256 = "{WATCH}" }},
   {{ name = "deploy", role = "admin", space = "*", sha256 = "{CI}" }},
@@ -131,8 +132,9 @@ fn a_name_or_a_sha256_listed_twice_is_refused() {
     assert_eq!(
         twice,
         [
-            "Give credential 2 a name of its own: credential 1 is named `ci` too.",
-            "List each credential once: credentials 1 and 3 have one SHA-256.",
+            "Write the `role` of credential 1 as one of `viewer`, `operator`, `admin` and `worker`.",
+            "Give credential 3 a name of its own: credential 2 has that name.",
+            "List each credential once: credentials 2 and 4 have one SHA-256.",
         ]
         .map(credentials)
     );

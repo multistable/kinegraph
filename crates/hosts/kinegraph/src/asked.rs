@@ -4,8 +4,13 @@
 use std::ffi::OsString;
 use std::fmt;
 
-/// The options that `serve` takes, each with a value: the file of the server's settings, and two of its settings.
-const OPTIONS: [&str; 3] = ["--config", "--mode", "--listen"];
+/// The option that names the file of the server's settings. The others that `serve` takes are those of its settings that a start takes as options ([`settings::options`]).
+const CONFIG: &str = "--config";
+
+/// Returns each option that `serve` takes, each with a value: [`CONFIG`], then the settings' own.
+fn options() -> impl Iterator<Item = &'static str> {
+    std::iter::once(CONFIG).chain(settings::options())
+}
 
 /// What the words ask for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,7 +50,7 @@ fn given(words: &[&str]) -> Option<Vec<(&'static str, String)>> {
             Some(named) => named,
             None => (*word, *words.next()?),
         };
-        let name = OPTIONS.into_iter().find(|option| *option == name)?;
+        let name = options().find(|option| *option == name)?;
         if given.iter().any(|(before, _)| *before == name) {
             return None;
         }
@@ -55,16 +60,28 @@ fn given(words: &[&str]) -> Option<Vec<(&'static str, String)>> {
 }
 
 impl fmt::Display for Refused {
+    /// Writes the commands to give, with each option that `serve` takes.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(
-            "usage: kinegraph describe\n       kinegraph serve [--config <file>] [--mode <mode>] [--listen <address>:<port>]",
-        )
+        write!(
+            formatter,
+            "usage: kinegraph describe\n       kinegraph serve"
+        )?;
+        for option in options() {
+            let value = if option == CONFIG {
+                "file"
+            } else {
+                option.trim_start_matches('-')
+            };
+            write!(formatter, " [{option} <{value}>]")?;
+        }
+        Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::{Asked, Refused};
+    use crate::asked::options;
 
     /// Returns what the words of `line` ask for.
     fn read(line: &str) -> Result<Asked, Refused> {
@@ -99,6 +116,30 @@ mod tests {
                 ("--config", "./settings.toml"),
                 ("--listen", "0.0.0.0:80"),
             ])
+        );
+    }
+
+    /// `serve` takes `--config` and each option of the settings' table, and refuses one that the table lacks; the usage line names each.
+    ///
+    /// Scenario: `serve` is given each option that it takes, with a value; then `--store`, which the table names no option of; and the usage line is written.
+    ///
+    /// Expected behavior:
+    /// - each option is taken, with its value;
+    /// - `--store` is refused;
+    /// - the usage line is the two commands, `serve` with `--config <file>`, `--mode <mode>` and `--listen <listen>`.
+    #[test]
+    fn serve_takes_the_options_of_the_settings_table() {
+        for option in options() {
+            assert_eq!(
+                read(&format!("serve {option} x")),
+                Ok(Asked::Serve(vec![(option, "x".to_owned())])),
+                "{option}"
+            );
+        }
+        assert_eq!(read("serve --store memory"), Err(Refused));
+        assert_eq!(
+            Refused.to_string(),
+            "usage: kinegraph describe\n       kinegraph serve [--config <file>] [--mode <mode>] [--listen <listen>]"
         );
     }
 }
