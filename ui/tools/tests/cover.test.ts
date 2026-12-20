@@ -9,7 +9,7 @@ import { parse as parseCss } from "postcss";
 import { expect, test } from "vitest";
 
 import { TAGLINE, TITLE } from "../src/artifact.ts";
-import { classList, elements, namesOf, textOf } from "../src/boards.ts";
+import { classList, elements, namesOf, nodeText } from "../src/boards.ts";
 import { cover } from "../src/cover.ts";
 import { calls, keyword, nameOf, reads, significant, valuesOf } from "../src/values.ts";
 import { ROOT } from "./helpers/repository.ts";
@@ -21,7 +21,7 @@ const COVER = cover(TITLE, TAGLINE);
 const DRAWN = elements(parseHtml(COVER));
 /** The CSS of the cover's own `<style>`. */
 const STYLED = DRAWN.filter(({ tagName }) => tagName === "style")
-  .map((style) => textOf(style))
+  .map((style) => nodeText(style))
   .join("\n");
 /** What the cover's drawing paints with: its fills, strokes and radii. */
 const PAINT = new Set(["fill", "stroke", "stroke-width", "rx", "ry"]);

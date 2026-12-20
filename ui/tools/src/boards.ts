@@ -171,11 +171,11 @@ export function elements(node: ParentNode): Element[] {
 }
 
 /** Returns the text that a node holds. */
-export function textOf(node: ChildNode): string {
+export function nodeText(node: ChildNode): string {
   if (node.nodeName === "#text" && "value" in node) {
     return node.value;
   }
-  return "childNodes" in node ? node.childNodes.map(textOf).join("") : "";
+  return "childNodes" in node ? node.childNodes.map(nodeText).join("") : "";
 }
 
 /**
@@ -246,7 +246,7 @@ function readAttributes(read: Read, element: Element): void {
 /** Reads a `<style>`: its declarations, its imports and addresses, and its selectors' classes. */
 function readStyle(read: Read, element: Element): void {
   const start = element.sourceCodeLocation?.startTag?.endLine ?? 1;
-  readCss(read, element.childNodes.map((node) => textOf(node)).join(""), start, (root) => {
+  readCss(read, element.childNodes.map((node) => nodeText(node)).join(""), start, (root) => {
     root.walk((node) => {
       const line = start + (node.source?.start?.line ?? 1) - 1;
       if (node.type === "decl") {
@@ -288,8 +288,8 @@ function additionsOf(element: Element): string | undefined {
     return undefined;
   }
   const after = element.childNodes.slice(element.childNodes.indexOf(heading) + 1);
-  return textOf(heading).trim() === ADDITION
-    ? after.map((node) => textOf(node)).join("")
+  return nodeText(heading).trim() === ADDITION
+    ? after.map((node) => nodeText(node)).join("")
     : undefined;
 }
 
