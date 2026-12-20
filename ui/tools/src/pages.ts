@@ -113,7 +113,8 @@ export function tokensPage(table: Table, pairs: readonly Pair[]): string {
 
 /**
  * Returns the kit's parts: each heading of `components/kit.css`, and the classes that it is the
- * first to name. What comes before the first heading is the part `base`.
+ * first to name, each whole: `k-` or `is-`, then letters, digits, `-` and `_`. What comes before
+ * the first heading is the part `base`.
  */
 export function kitParts(kit: string): [string, string[]][] {
   const found: [string, string[]][] = [["base", []]];
@@ -123,7 +124,7 @@ export function kitParts(kit: string): [string, string[]][] {
     if (heading !== undefined) {
       found.push([heading, []]);
     }
-    for (const [name] of line.matchAll(/(?<=\.)(?:k|is)-[a-z0-9-]+/gu)) {
+    for (const [name] of line.matchAll(/(?<=\.)(?:k|is)-[\w-]+/gu)) {
       if (!named.has(name)) {
         named.add(name);
         found.at(-1)?.[1].push(name);

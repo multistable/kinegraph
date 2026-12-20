@@ -7,12 +7,13 @@ import { kitParts, rulesPage } from "../src/pages.ts";
 
 /**
  * The kit's parts are read under their headings, each class under the first part that names it. A
- * heading is a line that is one comment, of a text of one character or more.
+ * heading is a line that is one comment, of a text of one character or more; a class is `k-` or
+ * `is-`, then letters, digits, `-` and `_`.
  *
  * Scenario: a kit with a head comment, a class before any heading, and parts, one of which names a
  * class of another again, is read. Among its lines are a comment after a rule and one before a
- * rule, an empty comment, a heading of one character, classes of a digit and of one character, and
- * a `.k-` that names nothing.
+ * rule, an empty comment, a heading of one character, classes of a digit, of one character, of a
+ * capital and of `_`, and a `.k-` that names nothing.
  *
  * Expected behavior:
  * - the head comment names no part;
@@ -32,6 +33,7 @@ test("the kit's parts are read under their headings", () => {
     "/* a note */ .k-a1 { gap: 1px; }",
     "/*  */",
     ".k-a, .k- { gap: 0; }",
+    ".k-node--upstream_failed, .k-Tab { gap: 0; }",
     "/* x */",
     ".k-x { gap: 0; }",
   ].join("\n");
@@ -39,7 +41,7 @@ test("the kit's parts are read under their headings", () => {
   expect(kitParts(kit)).toEqual([
     ["base", ["k-board"]],
     ["chip: a state", ["k-chip", "is-focus"]],
-    ["node", ["k-node", "k-a1", "k-a"]],
+    ["node", ["k-node", "k-a1", "k-a", "k-node--upstream_failed", "k-Tab"]],
     ["x", ["k-x"]],
   ]);
 });
