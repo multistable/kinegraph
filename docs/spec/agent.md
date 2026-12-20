@@ -72,11 +72,11 @@ A *tool* is a kind that the node lists in `tools`, so that its model may ask for
 
 **What the model is told of a tool** is its name for the model, its kind's `description`, and the schema of what the model writes for it: the kind's `config` without the fields that the item's `with` states. A turn is given each tool's `description` and `config` (worker §2). A field that the node states is the node's, and the model is not shown it.
 
-**A use** is one time that the model asks for a tool's work. Each use that is taken up becomes a job of the tool's kind, which a turn asks for (machine §5.11): the turn that takes it up, or, where a person must allow it, the turn that takes the answer (§4). The job's id is the one that the model's service gave the use, and what the model wrote for it is the job's `with`. So a use is done once, however often its turn is tried, and what the model wrote is a value that is never resolved: a model reads no secret, and nothing of the run but what it was given. A field that the model writes and the node states ends the job as machine §5.11 says, as does one that the kind does not take.
+**A use** is one time that the model asks for a tool's work, or for `submit` or `give_up` (below). Each use of a tool that is taken up becomes a job of the tool's kind, which a turn asks for (machine §5.11): the turn that takes it up, or, where a person must allow it, the turn that takes the answer (§4). The job's id is the one that the model's service gave the use, and what the model wrote for it is the job's `with`. So a use is done once, however often its turn is tried, and what the model wrote is a value that is never resolved: a model reads no secret, and nothing of the run but what it was given. A field that the model writes and the node states ends the job as machine §5.11 says, as does one that the kind does not take.
 
 **What a use gives goes back to the model.** The payload that the job gives for `main` is the use's result. A job that ends with an error gives the model the error, with its `type`, its `message` and its `details` ([errors](errors.md) §1), so a use whose configuration did not pass is given the violation. A use of a name that is no tool of the node is asked for nothing, and its result says so. A tool's failure is the model's to deal with, and it never fails the agent.
 
-**Two tools are the kind's own.** `submit` is offered where the node states `output_schema`, and takes one value of that schema. `give_up` is always offered, and takes a `reason`, which is one of `refused`, `missing_input` and `cannot_proceed`, and a `message`. Each ends the work (§5), and neither is a job.
+**Two names more are the kind's own.** The model is offered each and uses each as it uses a tool, and neither is a tool and neither is a job. `submit` is offered where the node states `output_schema`, and takes one value of that schema. Where the node states none, a `submit` is a use of a name that is no tool. `give_up` is always offered, and takes a `reason`, which is one of `refused`, `missing_input` and `cannot_proceed`, and a `message`. Each ends the work where its value passes (§5).
 
 ## 3. Turns
 
@@ -127,7 +127,7 @@ Where the answer is `approved`, the turn asks for the use's job. Where it is `re
 | `output` | the value that `submit` took, of the type that `output_schema` states (manifest §3), and null where the node states none |
 | `usage` | an object of three whole numbers: `turns`, how many turns asked the model, and `input_tokens` and `output_tokens`, each summed over those turns |
 
-Where the node states no `output_schema`, a reply that holds no use and ends the model's work closes the firing on `done`. Where it states one, `submit` with a value that passes it does. A value that does not pass is no result: the violation is the use's result, and the work goes on.
+Where the node states no `output_schema`, a reply that holds no use and ends the model's work closes the firing on `done`. Where it states one, `submit` with a value that passes it does. A `submit` or a `give_up` whose value does not pass, `output_schema` or the form that §2 gives `give_up`, ends nothing: the violation is the use's result, and the work goes on.
 
 **`failed`** emits an error (errors §1). The kind makes eight error types of its own:
 
@@ -181,7 +181,7 @@ These are the agent page's own words, and no context's ([contexts](contexts.md) 
 |---|---|
 | **agent** | a process whose work is a model's: the model is asked, turn after turn, until it gives a result or gives up |
 | **tool** | a kind that an agent's node names, so that its model may ask for work of that kind |
-| **use**, of a tool | one time that the model asks for a tool's work |
+| **use**, by a model | one time that the model asks for a tool's work, or for `submit` or `give_up` |
 | **transcript** | what the model has given back and what it was given in return, in order |
 | **window**, of an agent | how long an agent's firing may stay open, which `window_seconds` states |
 
