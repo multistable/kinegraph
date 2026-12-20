@@ -41,7 +41,7 @@ A run's output is a value too. One that passes the bound cannot be worked out, a
 | what `http_request` reads of a reply, and what `llm` asks for | [pack](pack.md) §3, §6 |
 | how long a record is kept | [record](record.md) §5 |
 | the store's connections, and how long one is waited for | [settings](settings.md) §2 |
-| the occurrences of one execution, and how long it lasts | [Temporal runner](temporal.md) §7 |
+| the occurrences of one execution of a program of Temporal's, and how long it lasts | [Temporal runner](temporal.md) §7 |
 | the occurrences that a run goes on from between two snapshots, under the local runner | [local runner](local.md) §5 |
 | the line that the command line prints, and a text of the caller's in it | [command line](cli.md) §10 |
 
