@@ -12,7 +12,7 @@ A server reads its settings once, as it starts. Each *setting* has a name, and i
 4. its variable;
 5. its option, in the invocation ([command line](cli.md) §5).
 
-**The file is read strictly.** A key that no setting names is refused, and so is a value that its setting does not take.
+**The file is read strictly.** A key that no setting names is refused, and so is a value that its setting does not take. The file is read whole, whatever a later layer says over it. A variable whose option is given is not read, as the command line page says of every variable (§6 there), so what it holds refuses nothing.
 
 **A list and a table are written in the file alone.** They have no variable and no option.
 
@@ -71,7 +71,7 @@ A cell that says *none* means that the setting has no value until one is given. 
 | `client_secret_file` | a path, on the one for people alone: the file that holds the client's secret, where the identity provider asks for one |
 | `scopes` | a list of texts, on the one for people alone: the scopes to ask for beside `openid` |
 
-**A listed credential** is one table of `access.credentials`, with four keys: `name`, which is written as a space's name is (principals §1); `role`, one of the four roles; `space`, a space's name, or `"*"` for every space; and `sha256`, the SHA-256 of the credential as it is presented, in 64 hexadecimal digits.
+**A listed credential** is one table of `access.credentials`, with four keys: `name`, which is written as a space's name is (principals §1); `role`, one of the four roles; `space`, a space's name, or `"*"` for every space; and `sha256`, the SHA-256 of the credential as it is presented, in 64 lower-case hexadecimal digits.
 
 ## 4. What a start refuses
 
@@ -131,7 +131,7 @@ role = { claim = "groups", gives = [{ value = "platform", role = "admin" }, { va
 name = "shop-worker"
 role = "worker"
 space = "shop"
-sha256 = "<the SHA-256 of the credential, in 64 hexadecimal digits>"
+sha256 = "<the SHA-256 of the credential, in 64 lower-case hexadecimal digits>"
 
 [record]
 keep_days = 30

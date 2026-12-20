@@ -150,16 +150,17 @@ The check works out what an expression gives from its tree:
 | a literal | fixed values |
 | a test that two values are equal or differ, or `and` and `or` | a boolean |
 | an ordering | a boolean. It may be missing where an operand may be |
+| a test of membership, with `in` | a boolean |
 | arithmetic | a number. It may be missing where an operand may be |
 | a joining of text | text, whatever is joined |
 | an object built key by key, with its keys written out | an exact object. Each key has the type of what it is given, and need not be there where that may be missing |
 | a list built item by item | a list. Its items have the type that the written items share, where they share one. An item that is a path or another expression which may give a list is spread into the list, and the items are then `unknown` |
-| a built-in function whose result has one type whatever it is given | that type. It may be missing where an argument may be |
+| a built-in function whose result has one type whatever it is given | that type. It may be missing where an argument may be. `$exists` and `$count` are never missing, since each gives a value where it is given none, and `$max`, `$min` and `$average` may be missing whatever they are given, since each gives no value of an empty list |
 | anything else | `unknown` |
 
 Where a row says that the result may be missing, the tree gives no value there, and §2.6 says what becomes of that where it is fed.
 
-Arithmetic takes numbers, an ordering takes two numbers or two texts, and a built-in function takes what each of its parameters says. The check refuses an operand or an argument of another type, `unknown` included: the author states the type where the value is made. Every other operand is a destination that takes any value, and so are a parameter that takes any value, a slot, and a key or an item of what an expression builds.
+Arithmetic takes numbers, an ordering takes two numbers or two texts, a test of membership takes on its left a value that is neither a list nor an object, and a built-in function takes what each of its parameters says. The check refuses an operand or an argument of another type, `unknown` included: the author states the type where the value is made. A parameter that takes a list also takes one of the list's items alone, which the function reads as a list of one, and a path that steps through a list by a key, where the same path would pass with each list that it steps through read as one of its items. Such a path may be missing, since the step gives no value where the list has no item. Every other operand is a destination that takes any value, and so are a parameter that takes any value, a slot, and a key or an item of what an expression builds.
 
 An expression can still fail when it runs, as where a function is given text that it cannot read as a number. It then fails the firing that it feeds, with `expression.failed` ([errors](errors.md) §3.1).
 
@@ -201,7 +202,7 @@ A value is null, a boolean, a number, text, a list or an object. A run carries n
 - **Missing is not null, and stays missing.** A key that is not there is *missing*, and a read of it gives no value. Nothing makes a null of no value. Where a document or an expression would hold the value, it is left out of what would hold it: a field of a node's configuration, as though the node had not written it, and a key of an object or an item of a list, whether an expression builds it or a document writes it. A slot prints it as empty text. A guard that is given no value fails what it guards (§2.4), and a value that a document writes whole cannot be worked out (§2.3). An operand is not held: the next point says what each form does with a missing one.
 - **Each form says what it does with a missing operand.**
   - A predicate compares it as null, and has tests of its own for whether a key is there and whether it is null.
-  - In an expression, a test that two values are equal is false where either is missing, and so is a test that they differ. An ordering and arithmetic give no value, and a joining of text takes it as empty text.
+  - In an expression, a test that two values are equal is false where either is missing, and so are a test that they differ and a test of membership. An ordering and arithmetic give no value, and a joining of text takes it as empty text.
   - In a guard written in CEL, a read of a missing key is an error, so the guard cannot be evaluated. CEL has a test of its own for whether a key is there.
 - **A number is one kind of value.** An integer is a number with no fraction: `1` and `1.0` are the same value, and the canonical form writes both as `1`. A whole number is exact up to 2^53. An identifier that may be larger is text.
 - **An instant is text**, in the form of RFC 3339 and in UTC. The time that a run reads is one.
@@ -303,6 +304,10 @@ Never said, with what is said instead:
 **Why a loose object never fits an exact one.** The run would refuse the first key that the exact one does not name, as the value enters. The check says so before the run.
 
 **Why the type of an expression is worked out, and stated where it cannot be.** The rules of §2.4 are few on purpose. A checker that understood the whole expression language would be a second implementation of it, and the two would drift. Where the rules stop, the author's statement is short, and the run validates the value against it.
+
+**Why a test of membership takes neither a list nor an object on its left.** JSONata looks for the value on the left among the items on the right. It finds a number, a text or a boolean by what it is, and a list or an object only where it is the very one, which is not how two values are equal here (§2.6), and which one engine may answer otherwise than another of two reads of one path. The check refuses the test whose answer this page could not state.
+
+**Why a parameter that takes a list takes a path through a list.** A step through a list is `unknown` because it gives one value, a list or none, by how many items the list has. A function that takes a list reads each of the three as a list, so what makes the step `unknown` never reaches it. Were the argument refused, the sum of a list's prices could not be written.
 
 **Why `unknown` fits nothing but a destination that takes any value.** Any softer answer needs a third outcome, "cannot say", and a document full of those is a document that the check has not checked.
 
