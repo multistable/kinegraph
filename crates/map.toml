@@ -33,8 +33,9 @@ strangers = [["intake", "rehearsals"]]
 packs = ["sdk", "formats"]
 mechanisms = ["utils"]
 
-# A layer that only these rows import. What needs a supplier calls a trait in
-# `ports`, and the host hands it the adapter.
+# A layer that only these rows import. What needs a supplier, or a fact that a
+# higher context keeps, calls a trait in `ports`, and the host hands it the
+# adapter.
 [imported-only-by]
 infrastructure = ["hosts"]
 

@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-access"
+description = "The published language of access: a space's name, the roles, the permissions, the checks of a credential, and what `whoami` answers."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
+serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
+
+[dev-dependencies]
+# The tests read what the types write.
+serde_json.workspace = true

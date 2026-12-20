@@ -1,0 +1,99 @@
+{
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ReasonItem"
+      },
+      "description": "Each reason, in the order of the API's table."
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "description": "What `GET /v1/reasons` answers: every reason.",
+  "title": "Reasons",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ReasonItem": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "description": "The reason's name.",
+          "pattern": "^[a-z]+(_[a-z]+)*$"
+        },
+        "status": {
+          "type": "integer",
+          "description": "The status of a reply that refuses for it.",
+          "minimum": 400,
+          "maximum": 599
+        },
+        "code": {
+          "$ref": "#/$defs/Class",
+          "description": "Its class."
+        },
+        "title": {
+          "type": "string",
+          "description": "Its sentence."
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The keys that a problem of it may hold in its details."
+        },
+        "fix": {
+          "type": "string",
+          "description": "What the client does next."
+        }
+      },
+      "required": [
+        "reason",
+        "status",
+        "code",
+        "title",
+        "details",
+        "fix"
+      ],
+      "description": "One reason, with what a problem of it says each time: what `GET /v1/reasons/{reason}` answers."
+    },
+    "Class": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "unauthenticated",
+          "description": "The client presents a credential, or a good one."
+        },
+        {
+          "type": "string",
+          "const": "not_found",
+          "description": "The client named something that is not there for it."
+        },
+        {
+          "type": "string",
+          "const": "invalid_input",
+          "description": "The client sent a request that is not written as the server takes it, and mends the request."
+        },
+        {
+          "type": "string",
+          "const": "refused",
+          "description": "The client was understood, and asked for what may not be done as things stand."
+        },
+        {
+          "type": "string",
+          "const": "transient",
+          "description": "The client may make the same request again."
+        },
+        {
+          "type": "string",
+          "const": "generic",
+          "description": "The client met a fault of the server's own."
+        }
+      ],
+      "description": "Which of six kinds a reason is, written as a problem's `code`."
+    }
+  }
+}
