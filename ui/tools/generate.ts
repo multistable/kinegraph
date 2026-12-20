@@ -14,7 +14,8 @@
 // A table of design tokens, its contrast pairs or a kit that does not exist is said so. A table
 // that is refused is said, reason by reason: each field that its schema refuses; once the schema
 // takes the table, each disagreement between its fields; and once none remains, each font or
-// licence file that it names and that is missing. Nothing is written, and it exits 1. With
+// licence file that it names and that is missing, then each contrast pair that is refused.
+// Nothing is written, and it exits 1. With
 // `--check`, a stale file and a reason are each a line in the form that GitHub reads,
 // `::error file=<path>,line=1,…,title=<what>::<what is wrong>`, so that `cargo xtask verify` reads
 // them as findings.

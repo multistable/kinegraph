@@ -6,7 +6,8 @@
 // the generated files are the canvas's design tokens and stylesheet, and three pages. A page is
 // laid out by Prettier, as the check `layout` lays out every other. A source that does not exist
 // is a reason that nothing is written: the table, the contrast pairs and the kit are looked for
-// before the table is read, and the fonts and their licences once it is taken.
+// before the table is read, and the fonts and their licences once it is taken; so is each reason
+// that the contrast pairs are refused, read once the fonts are there.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -104,8 +105,11 @@ export async function generate(root: URL): Promise<Outcome> {
   if (missing.length > 0) {
     return { kind: "refused", faults: missing.map((path) => `${DESIGN}/${path} does not exist`) };
   }
+  const listed = pairs(readFileSync(new URL(CONTRAST_FILE, root), "utf8"), table);
+  if (listed.kind === "refused") {
+    return listed;
+  }
   const kit = readFileSync(new URL(KIT_FILE, root), "utf8");
-  const listed = pairs(readFileSync(new URL(CONTRAST_FILE, root), "utf8"));
   const sheet = kinegraphCss({
     table,
     kit,
@@ -114,7 +118,7 @@ export async function generate(root: URL): Promise<Outcome> {
       readFileSync(new URL(`${DESIGN}/fonts/${licenceFile(family)}`, root), "utf8"),
   });
   const pages = [
-    [GENERATED.tokensPage, "`tokens.json` and `contrast.json`", tokensPage(table, listed)],
+    [GENERATED.tokensPage, "`tokens.json` and `contrast.json`", tokensPage(table, listed.pairs)],
     [GENERATED.partsPage, "`kit.css` and `tokens.json`", partsPage(table, kit)],
     [GENERATED.rulesPage, "the leaves", rulesPage(leaves(root), DESIGN)],
   ] as const;

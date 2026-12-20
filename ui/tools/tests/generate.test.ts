@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // The program that writes the generated files, run in a small repository of the test's own: what
 // it says and how it exits when a file is stale, when the table is refused and when it is given a
-// word that it does not take; the refusal of a table whose font has no file and of a repository
-// with no table, no contrast pairs or no kit; and how a page is laid out.
+// word that it does not take; the refusal of a table whose font has no file, of contrast pairs
+// that name no colour of the table, and of a repository with no table, no contrast pairs or no
+// kit; and how a page is laid out.
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
@@ -264,6 +265,24 @@ test("a table whose font has no file is refused", async () => {
     [],
   ]);
   expect(outcomes.map(({ kind }) => kind)).toEqual(["refused", "refused", "refused", "written"]);
+});
+
+/**
+ * Contrast pairs that name a colour that the table lacks are refused, and no file is written.
+ *
+ * Scenario: a small repository's contrast pairs hold a text pair in a colour that its table lacks.
+ *
+ * Expected behavior:
+ * - the generated files are refused, with one reason, which names the entry and the colour.
+ */
+test("contrast pairs of no colour of the table are refused", async () => {
+  const listed = JSON.stringify({ text: [{ text: "paper", beside: "black" }] });
+
+  const outcome = await generate(pathToFileURL(`${repository(table(), { [CONTRAST]: listed })}/`));
+
+  expect(faultsOf(outcome)).toEqual([
+    "contrast.json: `text[0]` names `paper`, which is no colour of the table",
+  ]);
 });
 
 /**

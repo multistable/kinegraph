@@ -34,6 +34,6 @@ What kinegraph's web page is drawn to: one table of design tokens, the leaves th
 
 1. Change a source: `tokens.json`, `contrast.json`, `kit.css` or a leaf.
 2. Run `pnpm --dir ui run gen`, and commit what it writes.
-3. Run `cargo xtask verify --member ui`. Its check `design-system` names a generated file that is stale, and each reason that the table is refused, and the tests of `ui/tools/` hold the contrast, reduced motion, the fonts, the signed-off stylesheet, the leaves, and every link and ID of the design system.
+3. Run `cargo xtask verify --member ui`. Its check `design-system` names a generated file that is stale, and each reason that the table or the contrast pairs are refused, and the tests of `ui/tools/` hold the contrast, reduced motion, the fonts, the signed-off stylesheet, the leaves, and every link and ID of the design system.
 
 A leaf opens with `covers:` and a line `  - <path>` for each path of the code that it covers, or with `covers: []`. Each design rule is `### DS-<AREA>-NNN <title>`, the design rule, a `**Why:**` line and a `**Held by:**` line, which names a test as `the test "<title>" in` and its file, or says "a reader"; every `###` heading of a leaf is a design rule's. A leaf holds 80 lines.
