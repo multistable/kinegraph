@@ -2,7 +2,6 @@
   "anyOf": [
     {
       "type": "object",
-      "additionalProperties": false,
       "properties": {
         "principal": {
           "type": "string",
@@ -20,11 +19,15 @@
         "principal",
         "spaces"
       ],
-      "description": "A credential for some spaces: its role in each, and no `every_space`."
+      "description": "A credential for some spaces: its role in each, and no `every_space`.",
+      "not": {
+        "required": [
+          "every_space"
+        ]
+      }
     },
     {
       "type": "object",
-      "additionalProperties": false,
       "properties": {
         "principal": {
           "type": "string",
@@ -51,7 +54,6 @@
     },
     {
       "type": "object",
-      "additionalProperties": false,
       "properties": {
         "principal": {
           "$ref": "#/$defs/Dev",
@@ -83,7 +85,6 @@
   "$defs": {
     "RoleInSpace": {
       "type": "object",
-      "additionalProperties": false,
       "properties": {
         "space": {
           "$ref": "#/$defs/Space",
@@ -143,7 +144,6 @@
     },
     "DevInSpace": {
       "type": "object",
-      "additionalProperties": false,
       "properties": {
         "space": {
           "$ref": "#/$defs/Space",

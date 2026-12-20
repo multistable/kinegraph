@@ -43,7 +43,7 @@ pub enum Reason {
     UnsupportedMediaType,
     /// Its body is longer than its route takes.
     TooLarge,
-    /// Its body is not JSON, is no object, lacks a member that its route needs, or holds one that its route does not take or does not take so.
+    /// Its body is not JSON, or nests deeper than 256; or, at a `POST` route other than the door, its body is no object, lacks a member that its route needs, or holds one that its route does not take or does not take so.
     Malformed,
     /// Its `protocol` is a version that the server does not speak.
     VersionUnspoken,

@@ -12,7 +12,7 @@ use serde::Serialize;
 pub enum Class {
     /// The client presents a credential, or a good one.
     Unauthenticated,
-    /// The client named something that is not there, or not there for it.
+    /// The client named something that is not there for it.
     NotFound,
     /// The client sent a request that is not written as the server takes it, and mends the request.
     InvalidInput,
