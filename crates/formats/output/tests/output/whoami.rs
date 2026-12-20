@@ -12,12 +12,12 @@ use crate::space_texts::{ADMITTED, REFUSED};
 /// Where the crate writes the schema of what `whoami` answers.
 const SCHEMA: &str = "contracts/schemas/whoami.v1.json";
 
-/// What `whoami` answers passes its schema, and the schema refuses a space that is not a name, a role that is none, and `dev` written by any but the development identity, or a role by it.
+/// What `whoami` answers passes its schema, which reads past a member more, and refuses a space that is not a name, a role that is none, `dev` where a role goes in any reply but the development identity's, and a role or another principal in that one.
 ///
-/// Scenario: the answers for a listed credential for one space, for one for every space, and for the development identity, each with one space, are written as JSON and validated against `contracts/schemas/whoami.v1.json`; then they are planted with a space in upper case, a space of 64 characters, the role `owner`, the role `dev` in a listed credential's space and in its `every_space`, and the role `admin` in the development identity's space.
+/// Scenario: the answers for a listed credential for one space, for one for every space, and for the development identity, each with one space, are written as JSON and validated against `contracts/schemas/whoami.v1.json`; then each with one member more, and each with one member more in its space's item; then they are planted with a space in upper case, a space of 64 characters, the role `owner`, the role `dev` in a listed credential's space and in its `every_space`, the role `admin` in the development identity's space and in its `every_space`, and the principal `listed:ci` in the development identity's answer.
 ///
 /// Expected behavior:
-/// - the three answers pass;
+/// - the three answers pass, and so does each with a member more, on the answer or on its item;
 /// - each planted answer has a complaint.
 #[test]
 fn what_whoami_answers_passes_its_schema() {
@@ -39,6 +39,11 @@ fn what_whoami_answers_passes_its_schema() {
 
     for answer in [&listed, &every, &dev] {
         assert_eq!(complaints_at(SCHEMA, answer), Ok(Vec::new()), "{answer}");
+        for at in ["", "/spaces/0"] {
+            let mut more = answer.clone();
+            more.pointer_mut(at).unwrap()["note"] = json!("read past");
+            assert_eq!(complaints_at(SCHEMA, &more), Ok(Vec::new()), "{more}");
+        }
     }
     let planted = [
         (&listed, "/spaces/0/space", json!("Team-A")),
@@ -47,6 +52,8 @@ fn what_whoami_answers_passes_its_schema() {
         (&listed, "/spaces/0/role", json!("dev")),
         (&every, "/every_space", json!("dev")),
         (&dev, "/spaces/0/role", json!("admin")),
+        (&dev, "/every_space", json!("admin")),
+        (&dev, "/principal", json!("listed:ci")),
     ];
     for (answer, pointer, value) in planted {
         let mut planted = answer.clone();
