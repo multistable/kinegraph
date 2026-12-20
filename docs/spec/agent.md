@@ -125,7 +125,7 @@ Where the answer is `approved`, the turn asks for the use's job. Where it is `re
 |---|---|
 | `text` | the text of the reply that ended the work, which may be empty |
 | `output` | the value that `submit` took, of the type that `output_schema` states (manifest §3), and null where the node states none |
-| `usage` | an object of three whole numbers: `turns`, how many turns asked the model, and `input_tokens` and `output_tokens`, each summed over those turns |
+| `usage` | an object of three whole numbers: `turns`, how many turns that settled asked the model, and `input_tokens` and `output_tokens`, each summed over those turns |
 
 Where the node states no `output_schema`, a reply that holds no use and ends the model's work closes the firing on `done`. Where it states one, `submit` with a value that passes it does. A `submit` or a `give_up` whose value does not pass, `output_schema` or the form that §2 gives `give_up`, ends nothing: the violation is the use's result, and the work goes on.
 
@@ -145,10 +145,10 @@ The error's `message` is the model's own where the model gave up. The six `llm` 
 
 ## 6. What bounds an agent
 
-- **`turns`** bounds how often the model is asked. A turn that only keeps a use's result asks nothing and counts for nothing here.
+- **`turns`** bounds how many turns ask the model, and each attempt of such a turn may ask it (machine §5.4). A turn that only keeps a use's result asks nothing and counts for nothing here.
 - **The agent's window** bounds how long the firing stays open, with the time that its uses take and the time that people take to allow them.
 - **A turn is tried as any turn is,** by the node's `retry` and `timeout_seconds` (document §2). The kind's manifest states `"timeout_seconds": 300`, since one reply may take minutes.
-- **Nothing bounds what an agent uses of its model in all.** `turns` and `max_tokens` bound each part of it, and `usage` says what it came to.
+- **Nothing bounds what an agent uses of its model in all.** `turns` and `max_tokens` bound each part of it, and `usage` says what the turns that settled used.
 
 ## 7. In a rehearsal
 
@@ -214,4 +214,4 @@ Never said, with what is said instead:
 
 **Why nothing shortens a transcript.** What a model may forget is a question of the work, and no engine can answer it for every agent. An agent whose transcript outgrows its model fails as its service says, and one whose transcript outgrows a value fails by its own error type.
 
-**Why `usage` is a sum.** A record keeps the attempts of a process's newest turn alone (record §2.3), so the turns before it leave no trace of their own there. The sum is kept in the state, and the firing gives it when it closes.
+**Why `usage` is a sum.** A record keeps the attempts of a process's newest turn alone (record §2.3), so the turns before it leave no trace of their own there. The sum is kept in the state, and the firing gives it where it closes on `done`, or on `failed` with one of the kind's own eight error types (§5).
