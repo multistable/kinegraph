@@ -471,7 +471,7 @@ function first(named: readonly Named[]): Named[] {
 
 /**
  * Returns the size and the face of a `font`. The size stands before `/`, or else it is the last
- * value, but the last of all, that is a number, a length or a function, but a `var()` that a comma
+ * value, but the last of all, that is a number, a length or a function, but one that a comma
  * follows, which is a face of a list. The face is all that follows the line height, or the size.
  */
 function fontOf(top: readonly ComponentValue[]): {
@@ -482,7 +482,7 @@ function fontOf(top: readonly ComponentValue[]): {
   const sized = (value: ComponentValue, at: number): boolean =>
     at < top.length - 1 &&
     ((isTokenNode(value) && isTokenNumeric(value.value)) ||
-      (isFunctionNode(value) && !(calls(value, "var") && top[at + 1]?.toString() === ",")));
+      (isFunctionNode(value) && top[at + 1]?.toString() !== ","));
   const sizeAt = slash >= 0 ? slash - 1 : top.findLastIndex((value, at) => sized(value, at));
   const size = top[sizeAt];
   return { size: size && [size], face: top.slice(slash >= 0 ? slash + 2 : sizeAt + 1) };
