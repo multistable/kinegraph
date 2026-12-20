@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use hyper::body::Incoming;
 use hyper::{Request, Response};
-use kinegraph_listen::{Answers, Bounds, Cut, Phases, Stop, read_off, run};
+use kinegraph_listen::{Answers, Bounds, Came, Cut, Phases, Stop, read_off, run, whole};
 use tokio::runtime::Runtime;
 use tokio::sync::{Notify, oneshot};
 
@@ -30,7 +30,7 @@ pub(crate) const QUICK: Bounds = Bounds {
     drain_time: Duration::from_secs(1),
 };
 
-/// The script: each call's body is read off first. Then one to `/held` is answered once the test lets it go, and any other is answered the listener's phase.
+/// The script: a call to `/whole` is answered with what its body came to, read whole. Every other call's body is read off first. Then one to `/held` is answered once the test lets it go, and any other is answered the listener's phase.
 struct Script {
     /// The bounds that it reads a body off within.
     bounds: Bounds,
@@ -47,6 +47,14 @@ impl Answers for Script {
 
     async fn answer(&self, request: Request<Incoming>) -> Result<Response<String>, Cut> {
         let (head, body) = request.into_parts();
+        if head.uri.path() == "/whole" {
+            return Ok(Response::new(
+                match whole(&head, body, &self.bounds).await? {
+                    Came::Whole(bytes) => format!("whole {}", String::from_utf8_lossy(&bytes)),
+                    Came::Over => "over".to_owned(),
+                },
+            ));
+        }
         read_off(&head, body, &self.bounds).await?;
         if head.uri.path() != "/held" {
             return Ok(Response::new(format!("{:?}", self.phases.now())));

@@ -13,7 +13,7 @@ Most of what guards a server is stated on the page of what is guarded, and §1 s
 | a person's session | a cookie that no script reads and that is sent over TLS alone, and the origin rule | principals §2.2, API §3 |
 | the door | the sender is proven before the body is read, and a signed request has an age | [starts](starts.md) §4.2, §4.3 |
 | what a server is told as it starts | no setting holds a secret, and a start refuses settings that would open the server | [settings](settings.md) §4 and C2, principals §6 |
-| a secret's value | the machine holds its name alone. The value is put in where the work is done, and withheld from what comes back | [foundations](foundations.md) L17, [worker](worker.md) §2 |
+| a secret's value | the machine holds its name alone. The value is read from a file where the work is done, in the folder of the work's space, and withheld from what comes back. A worker is trusted by every space whose jobs it takes | [foundations](foundations.md) L17, [worker](worker.md) §2 |
 | what a worker is shown | what its jobs hold, and nothing else | principals §3, worker §2 |
 | where a kind of kinegraph's own sends a request | to public addresses alone | [pack](pack.md) §2 |
 | who did what | each act that changed something is kept | principals §5 |
