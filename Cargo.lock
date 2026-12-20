@@ -521,8 +521,12 @@ dependencies = [
  "http-body-util",
  "hyper",
  "jsonschema",
+ "kinegraph-access",
+ "kinegraph-deployed-spaces",
  "kinegraph-listen",
  "kinegraph-output",
+ "kinegraph-principals",
+ "kinegraph-requests",
  "kinegraph-ui-files",
  "serde_json",
  "tokio",
@@ -593,8 +597,45 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-principals"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "base64",
+ "kinegraph-access",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
+name = "kinegraph-requests"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "http-body-util",
+ "hyper",
+ "kinegraph-access",
+ "kinegraph-deployed-spaces",
+ "kinegraph-listen",
+ "kinegraph-output",
+ "kinegraph-principals",
+ "kinegraph-whoami",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+]
+
+[[package]]
 name = "kinegraph-ui-files"
 version = "0.1.0-alpha.0"
+
+[[package]]
+name = "kinegraph-whoami"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+ "kinegraph-deployed-spaces",
+ "kinegraph-principals",
+]
 
 [[package]]
 name = "libc"

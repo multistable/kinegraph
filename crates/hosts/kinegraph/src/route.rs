@@ -1,40 +1,74 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The server's routes, by path, and what each answers: `/livez`, whether the server lives; `/readyz`, whether to send it calls; `/v1/describe`, what the program says of itself; and the files of the web page, its index at `/`.
+//! The server's routes: those that ask no credential (API §2), which the host answers itself, and every other, which access's judge judges in API §3's order before its call answers it.
 //!
-//! Each takes `GET`, and `HEAD`, whose answer the listener sends without its body. A path of no route is answered 404, and another method 405, both with no body.
+//! The open routes take `GET` alone: `/livez`, whether the server lives; `/readyz`, whether to send it calls; `/v1/describe`, what the program says of itself; `/v1/reasons` and `/v1/reasons/{reason}`, why a request can be refused; and the files of the web page, its index at `/`. Every other request is the judge's, `HEAD` among them, which names no call: it is judged over the table of the calls that the program serves, and refused with a problem (API §4) where it fails a step.
+
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
 use http_body_util::Full;
 use hyper::body::{Bytes, Incoming};
-use hyper::header::{ALLOW, CONTENT_TYPE, HeaderName, HeaderValue};
-use hyper::{Method, Request, Response, StatusCode};
+use hyper::header::{CONTENT_TYPE, HeaderName, HeaderValue};
+use hyper::{Method, Request, Response};
 use listen::{Answers, Cut, Phase, Phases, read_off};
+use output::{Reason, ReasonItem, Reasons, Refusal};
+use principals::{Gate, Listed, Mode, OwnAddresses};
+use requests::{Admitted, Judge, Judged, Table, WHOAMI, answer_whoami, json, problem};
 use ui_files::File;
 
+use crate::deployed::NothingDeployed;
 use crate::serve::BOUNDS;
 
-/// What a path names.
-enum Route {
+/// What a request of `GET` names among the routes that ask no credential.
+#[derive(Clone, Copy)]
+enum Open {
     /// Whether the server lives.
     Live,
     /// Whether the server is ready.
     Ready,
     /// What the program says of itself.
     Describe,
+    /// Every reason.
+    Reasons,
+    /// One reason.
+    Reason(Reason),
     /// A file of the web page.
     File(&'static File),
 }
 
-impl Route {
-    /// Returns the route that `path` names, or none where no route has it.
-    fn of(path: &str) -> Option<Self> {
+impl Open {
+    /// Returns the open route that a request of `method` on `path` names, or none where it names none and is the judge's.
+    fn of(method: &Method, path: &str) -> Option<Self> {
+        if method != Method::GET {
+            return None;
+        }
         match path {
             "/livez" => Some(Self::Live),
             "/readyz" => Some(Self::Ready),
             "/v1/describe" => Some(Self::Describe),
+            "/v1/reasons" => Some(Self::Reasons),
             "/" => ui_files::file("index.html").map(Self::File),
-            _ => ui_files::file(path.strip_prefix('/')?).map(Self::File),
+            _ => match path.strip_prefix(Reason::ADDRESS) {
+                Some(name) => Reason::named(name).map(Self::Reason),
+                None => ui_files::file(path.strip_prefix('/')?).map(Self::File),
+            },
         }
     }
+}
+
+/// A call in a space that the program serves, by what answers it: none yet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum InSpace {}
+
+/// A call outside every space that the program serves, by what answers it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Outside {
+    /// access's `whoami`.
+    Whoami,
+}
+
+/// Returns the table of the calls that the program serves.
+fn table() -> Table<InSpace, Outside> {
+    Table::new([], [(WHOAMI, Outside::Whoami)])
 }
 
 /// What answers each call of the server.
@@ -43,37 +77,38 @@ pub(crate) struct Routes {
     described: Bytes,
     /// Where the server is in its run, which readiness follows.
     phases: Phases,
+    /// What judges every request but those of the open routes.
+    judge: Judge<InSpace, Outside>,
+    /// What says in which spaces something was deployed.
+    deployed: NothingDeployed,
 }
 
 impl Routes {
-    /// Returns the routes of a server in `phases`, which answers `described` where it is asked what the program says of itself.
-    pub(crate) fn new(described: String, phases: Phases) -> Self {
+    /// Returns the routes of a server in `phases` that listens on `address`, which answers `described` where it is asked what the program says of itself.
+    pub(crate) fn new(described: String, phases: Phases, address: SocketAddr) -> Self {
         Self {
             described: described.into(),
             phases,
+            judge: Judge::new(table(), gate(address), BOUNDS),
+            deployed: NothingDeployed,
         }
     }
 
-    /// Returns the answer to a call of `method` on `path`.
-    fn answered(&self, method: &Method, path: &str) -> Response<Full<Bytes>> {
-        let Some(route) = Route::of(path) else {
-            return empty(StatusCode::NOT_FOUND);
-        };
-        if method != Method::GET && method != Method::HEAD {
-            let refused = empty(StatusCode::METHOD_NOT_ALLOWED);
-            return with(refused, ALLOW, "GET, HEAD");
-        }
-        match route {
-            Route::Live => empty(StatusCode::OK),
-            Route::Ready => empty(match self.phases.now() {
-                Phase::Serving => StatusCode::OK,
-                Phase::Draining => StatusCode::SERVICE_UNAVAILABLE,
-            }),
-            Route::Describe => {
+    /// Returns the answer of the open route `open`.
+    fn open(&self, open: Open) -> Response<Full<Bytes>> {
+        match open {
+            Open::Live => json(&serde_json::Map::new()),
+            Open::Ready => match self.phases.now() {
+                Phase::Serving => json(&serde_json::Map::new()),
+                Phase::Draining => problem(Refusal::Unavailable),
+            },
+            Open::Describe => {
                 let answer = Response::new(Full::new(self.described.clone()));
                 with(answer, CONTENT_TYPE, "application/json")
             }
-            Route::File(file) => {
+            Open::Reasons => json(&Reasons::all()),
+            Open::Reason(reason) => json(&ReasonItem::from(reason)),
+            Open::File(file) => {
                 let answer = Response::new(Full::new(Bytes::from_static(file.bytes)));
                 with(answer, CONTENT_TYPE, file.media_type)
             }
@@ -86,16 +121,44 @@ impl Answers for Routes {
 
     async fn answer(&self, request: Request<Incoming>) -> Result<Response<Full<Bytes>>, Cut> {
         let (head, body) = request.into_parts();
-        read_off(&head, body, &BOUNDS).await?;
-        Ok(self.answered(&head.method, head.uri.path()))
+        if let Some(open) = Open::of(&head.method, head.uri.path()) {
+            read_off(&head, body, &BOUNDS).await?;
+            return Ok(self.open(open));
+        }
+        Ok(match self.judge.judge(&head, body).await? {
+            Judged::Refused(refusal) => problem(refusal),
+            Judged::Admitted(Admitted::Outside {
+                call: Outside::Whoami,
+                principal,
+                body,
+            }) => answer_whoami(&principal, &body, &self.deployed).await,
+            Judged::Admitted(Admitted::InSpace {
+                call,
+                principal: _,
+                space: _,
+                body: _,
+            }) => match call {},
+        })
     }
 }
 
-/// Returns the answer of `status` with no body.
-fn empty(status: StatusCode) -> Response<Full<Bytes>> {
-    let mut answer = Response::new(Full::default());
-    *answer.status_mut() = status;
-    answer
+/// Returns the gate of a server that listens on `address`, which lists no credential.
+///
+/// Where it listens on `127.0.0.1` or `::1`, which no other machine reaches, it is in development mode: a request with no credential is the development identity where it comes from no page or from the server's own address, `http://localhost` or the address at which it listens, with its port. Where it listens on any other address, it is in production mode, and a request with no credential has no principal.
+fn gate(address: SocketAddr) -> Gate {
+    let loopback = [
+        IpAddr::V4(Ipv4Addr::LOCALHOST),
+        IpAddr::V6(Ipv6Addr::LOCALHOST),
+    ];
+    let mode = if loopback.contains(&address.ip()) {
+        Mode::Development(OwnAddresses::local(address))
+    } else {
+        Mode::Production
+    };
+    Gate {
+        listed: Listed::default(),
+        mode,
+    }
 }
 
 /// Returns `answer` with the header `name`, as `value`.
@@ -108,4 +171,185 @@ fn with(
         .headers_mut()
         .insert(name, HeaderValue::from_static(value));
     answer
+}
+
+#[cfg(test)]
+mod tests {
+    use std::net::SocketAddr;
+
+    use access::Permission;
+    use output::Context;
+    use principals::{Authorization, NoPrincipal, Principal};
+    use requests::{InSpace, Method, Outside};
+
+    use super::{gate, table};
+    use crate::tables::{quoted, table as page_table};
+
+    /// The page that states the calls, as the repository holds it.
+    const API: &str = include_str!("../../../../docs/spec/api.md");
+
+    /// Returns how the pages write a context's name.
+    fn context_name(context: Context) -> String {
+        serde_json::to_value(context)
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .to_owned()
+    }
+
+    /// Returns how the pages write a permission's name.
+    fn permission_name(permission: Permission) -> String {
+        serde_json::to_value(permission)
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .to_owned()
+    }
+
+    /// Returns the rows of the table of calls of `context`'s section of API §7, each as its first cell's quoted text and its permission, `none` where it needs none; none where it has no such section.
+    fn calls_of(context: Context) -> Vec<(String, String)> {
+        let heading = format!(" {}", context_name(context));
+        let Some((_, from)) = API.split_once("\n## 7. The calls") else {
+            return Vec::new();
+        };
+        let Some(section) = from.split("\n### ").find(|section| {
+            let line = section.lines().next().unwrap_or_default();
+            line.starts_with("7.") && line.ends_with(&heading)
+        }) else {
+            return Vec::new();
+        };
+        let rows = page_table(section, "| Call | Permission |")
+            .or_else(|| page_table(section, "| Route | Permission |"))
+            .unwrap_or_default();
+        rows.iter()
+            .skip(1)
+            .map(|cells| {
+                let permission = quoted(&cells[2]).first().cloned();
+                (
+                    quoted(&cells[1]).first().cloned().unwrap_or_default(),
+                    permission.unwrap_or_else(|| cells[2].clone()),
+                )
+            })
+            .collect()
+    }
+
+    /// Returns whether a call in a space is a row of its context's table, by its name or its route, with its permission.
+    fn in_space_on_page(row: &InSpace) -> bool {
+        let context = context_name(row.context);
+        let route = format!("POST /v1/spaces/{{space}}/{context}/{}", row.call);
+        calls_of(row.context).iter().any(|(call, permission)| {
+            (*call == row.call || *call == route) && *permission == permission_name(row.permission)
+        })
+    }
+
+    /// Returns whether a call outside every space is a row of a context's table, by its route, with its permission.
+    fn outside_on_page(row: &Outside) -> bool {
+        let method = match row.method {
+            Method::Get => "GET",
+            Method::Post => "POST",
+        };
+        let route = format!("{method} {}", row.path);
+        let needs = row
+            .permission
+            .map_or_else(|| "none".to_owned(), permission_name);
+        Context::ALL.iter().any(|&context| {
+            calls_of(context)
+                .iter()
+                .any(|(call, permission)| *call == route && *permission == needs)
+        })
+    }
+
+    /// Each call that the program serves is a row of the API page's tables of calls, with the page's permission.
+    ///
+    /// Scenario: each call of the program's table is looked for in the tables of API §7: a call in a space in its context's section, by its name or its route, and one outside every space by its route; then calls planted beside them are: `whoami` by `GET`, `whoami` needing `read`, and runs' `start` needing `read`, none of which the page states, and runs' `start` needing `start`, which it does.
+    ///
+    /// Expected behavior:
+    /// - each of the program's calls is found, with the page's permission;
+    /// - the three planted calls that the page does not state are not found, and runs' `start` needing `start` is.
+    #[test]
+    fn each_call_of_the_program_is_a_row_of_the_page() {
+        let table = table();
+        for row in table.in_space() {
+            assert!(in_space_on_page(&row.route), "{row:?}");
+        }
+        for row in table.outside() {
+            assert!(outside_on_page(&row.route), "{row:?}");
+        }
+        assert!(table.outside().count() > 0);
+
+        let whoami = Outside {
+            method: Method::Post,
+            path: "/v1/access/whoami",
+            permission: None,
+        };
+        let start = InSpace {
+            context: Context::Runs,
+            call: "start",
+            permission: Permission::Start,
+        };
+        assert!(outside_on_page(&whoami));
+        assert!(in_space_on_page(&start));
+        for planted in [
+            Outside {
+                method: Method::Get,
+                ..whoami
+            },
+            Outside {
+                permission: Some(Permission::Read),
+                ..whoami
+            },
+        ] {
+            assert!(!outside_on_page(&planted), "{planted:?}");
+        }
+        let read = InSpace {
+            permission: Permission::Read,
+            ..start
+        };
+        assert!(!in_space_on_page(&read));
+    }
+
+    /// A server that listens on `127.0.0.1` or `::1` gives a request with no credential the development identity.
+    ///
+    /// Scenario: the gate of a server that listens on `127.0.0.1:5463`, then on `[::1]:5463`, is asked for the principal of a request with no credential and no page.
+    ///
+    /// Expected behavior:
+    /// - the development identity, on both.
+    #[test]
+    fn a_server_on_a_loopback_address_gives_the_development_identity() {
+        for address in ["127.0.0.1:5463", "[::1]:5463"] {
+            let address: SocketAddr = address.parse().unwrap();
+
+            assert_eq!(
+                gate(address).principal(Authorization::Absent, None),
+                Ok(Principal::development()),
+                "{address}"
+            );
+        }
+    }
+
+    /// A server that listens on any other address gives a request with no credential no principal: it would give every machine that reaches it the development identity.
+    ///
+    /// Scenario: the gate of a server that listens on `0.0.0.0:5463`, `[::]:5463`, `127.0.0.2:5463`, `192.168.1.20:5463` or `[::ffff:127.0.0.1]:5463` is asked for the principal of a request with no credential and no page.
+    ///
+    /// Expected behavior:
+    /// - `unauthenticated`, on each.
+    #[test]
+    fn a_server_on_any_other_address_gives_no_principal_without_a_credential() {
+        let addresses = [
+            "0.0.0.0:5463",
+            "[::]:5463",
+            "127.0.0.2:5463",
+            "192.168.1.20:5463",
+            "[::ffff:127.0.0.1]:5463",
+        ];
+        for address in addresses {
+            let address: SocketAddr = address.parse().unwrap();
+
+            assert_eq!(
+                gate(address).principal(Authorization::Absent, None),
+                Err(NoPrincipal::Unauthenticated),
+                "{address}"
+            );
+        }
+    }
 }

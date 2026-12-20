@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: Apache-2.0
+//! How a request is judged and answered: the order of `docs/spec/api.md` §3, over the table of calls that the program serves.
+//!
+//! Each context states its own calls, a [`Row`] each, in a space or outside every space, and the program puts them together in one [`Table`], which it hands a [`Judge`]. The judge judges every request in one order, and refuses it at the first step that it fails: its credential, with the origin rule; its route; its space; its permission; its body, read with its call's own bound. A request refused before its body is read has the body read off and thrown away within the listener's bounds, so that its caller reads the refusal. What passes is [`Admitted`], with its space where its call is in one, and the call's own code judges the rest. Every refusal is answered with a [`problem`].
+//!
+//! access's own call is `whoami` ([`WHOAMI`], [`answer_whoami`]).
+
+mod body;
+mod judge;
+mod reply;
+mod row;
+mod whoami;
+
+pub use judge::{Admitted, Judge, Judged};
+pub use reply::{json, problem};
+pub use row::{BODY, InSpace, Method, Outside, Row, Table};
+pub use whoami::{WHOAMI, answer_whoami};
