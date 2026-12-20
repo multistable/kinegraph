@@ -54,6 +54,6 @@ Put `target/tools/bin` first on your `PATH`, so that `node` and `pnpm` are the p
 cargo xtask verify --member ui  # every check of the member
 pnpm --dir ui install --frozen-lockfile  # once, and when the lock file changes
 pnpm --dir ui run gen  # writes the design system's generated files again
-pnpm --dir ui run gen --check  # names each stale file, a table, its contrast pairs or a kit that does not exist, each field the schema refuses, once it takes the table each disagreement between fields, once none remains each file it names that is missing, then each contrast pair it refuses; writes nothing
+pnpm --dir ui run gen --check  # names each stale file, a table, its contrast pairs, a kit or a folder of leaves that does not exist, each field the schema refuses, once it takes the table each disagreement between fields, once none remains each file it names that is missing, then each contrast pair it refuses; writes nothing
 pnpm --dir ui/tools run test tests/files.test.ts  # one file's tests
 ```

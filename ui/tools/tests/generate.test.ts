@@ -2,8 +2,8 @@
 // The program that writes the generated files, run in a small repository of the test's own: what
 // it says and how it exits when a file is stale, when the table is refused and when it is given a
 // word that it does not take; the refusal of a table whose font has no file, of contrast pairs
-// that name no colour of the table, and of a repository with no table, no contrast pairs or no
-// kit; and how a page is laid out.
+// that name no colour of the table, and of a repository with no table, no contrast pairs, no kit
+// or no folder of leaves; and how a page is laid out.
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
@@ -286,33 +286,43 @@ test("contrast pairs of no colour of the table are refused", async () => {
 });
 
 /**
- * A repository with no table of design tokens, no contrast pairs or no kit is refused, and says
- * each that is missing from it.
+ * A repository with no table of design tokens, no contrast pairs, no kit or no folder of leaves is
+ * refused, and says each that is missing from it.
  *
- * Scenario: the generated files are written from a small repository that holds none of the three,
- * then from one that holds all but the table, all but the pairs, and all but the kit.
+ * Scenario: the generated files are written from a small repository that holds none of them, then
+ * from one that holds all but the table, all but the pairs, and all but the kit, each with the
+ * folders of leaves, and from one whose table is taken and which holds all but the folder `words/`.
  *
  * Expected behavior:
- * - with all three missing, it is refused with a reason for each, the table's first;
- * - with one missing, it is refused with that one's reason alone.
+ * - with all missing, it is refused with a reason for each, the table's first and the folders last;
+ * - with one missing, it is refused with that one's reason alone, and nothing fails on the way.
  */
-test("a repository with no table, no pairs or no kit is refused, and says each that does not exist", async () => {
+test("a repository with no table, no pairs, no kit or no folder of leaves is refused, and says each that does not exist", async () => {
   const sources = { [TABLE]: "{}", [CONTRAST]: "{}", [KIT]: "a kit" };
-  const roots = [
-    holding({}),
-    ...[TABLE, CONTRAST, KIT].map((path) =>
-      holding(Object.fromEntries(Object.entries(sources).filter(([held]) => held !== path))),
-    ),
-  ];
+  const folders = LEAF_FOLDERS.map((folder) => `${DESIGN}/${folder}`);
+  const wordless = repository(table());
+  rmSync(join(wordless, DESIGN, "words"), { recursive: true });
+  const roots = [TABLE, CONTRAST, KIT].map((path) => {
+    const root = holding(
+      Object.fromEntries(Object.entries(sources).filter(([held]) => held !== path)),
+    );
+    for (const folder of folders) {
+      mkdirSync(join(root, folder), { recursive: true });
+    }
+    return root;
+  });
 
   const said = await Promise.all(
-    roots.map(async (root) => faultsOf(await generate(pathToFileURL(`${root}/`)))),
+    [holding({}), ...roots, wordless].map(async (root) =>
+      faultsOf(await generate(pathToFileURL(`${root}/`))),
+    ),
   );
 
   expect(said).toEqual([
-    [`${TABLE} does not exist`, `${CONTRAST} does not exist`, `${KIT} does not exist`],
+    [TABLE, CONTRAST, KIT, ...folders].map((path) => `${path} does not exist`),
     [`${TABLE} does not exist`],
     [`${CONTRAST} does not exist`],
     [`${KIT} does not exist`],
+    [`${DESIGN}/words does not exist`],
   ]);
 });

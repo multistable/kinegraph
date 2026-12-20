@@ -5,9 +5,9 @@
 // `foundations/contrast.json`, `components/kit.css`, the fonts with their licences, and the leaves;
 // the generated files are the canvas's design tokens and stylesheet, and three pages. A page is
 // laid out by Prettier, as the check `layout` lays out every other. A source that does not exist
-// is a reason that nothing is written: the table, the contrast pairs and the kit are looked for
-// before the table is read, and the fonts and their licences once it is taken; so is each reason
-// that the contrast pairs are refused, read once the fonts are there.
+// is a reason that nothing is written: the table, the contrast pairs, the kit and the folders of the
+// leaves are looked for before the table is read, and the fonts and their licences once it is
+// taken; so is each reason that the contrast pairs are refused, read once the fonts are there.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { isAbsolute, normalize } from "node:path/posix";
 import { fileURLToPath } from "node:url";
@@ -108,7 +108,8 @@ const KIT_FILE = `${DESIGN}/components/kit.css`;
 
 /** Returns the generated files, written from the sources under the given root. */
 export async function generate(root: URL): Promise<Outcome> {
-  const absent = [TABLE_FILE, CONTRAST_FILE, KIT_FILE].filter(
+  const folders = LEAF_FOLDERS.map((folder) => `${DESIGN}/${folder}`);
+  const absent = [TABLE_FILE, CONTRAST_FILE, KIT_FILE, ...folders].filter(
     (path) => !existsSync(new URL(path, root)),
   );
   if (absent.length > 0) {
