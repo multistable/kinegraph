@@ -1,6 +1,6 @@
 # Intake
 
-What arrives from outside, and what it starts: the registrations it keeps for live triggers, the subscriptions it keeps at a provider, and each delivery that comes in, which it checks and either starts or answers a run with, or rejects.
+What arrives from outside, and what it starts: the registrations it keeps for live triggers, the subscriptions it keeps at an outside system, and each delivery that comes in, which it checks and either starts or answers a run with, or rejects.
 
 **What it may use:** runs, to start or answer a run, and to have a provider's upkeep done as a job; releases, whose live triggers it registers; graphs; and access. rehearsals is a stranger to it.
 

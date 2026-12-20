@@ -30,7 +30,7 @@ Never says, with what it says instead:
 |---|---|
 | token, of what a caller presents | credential |
 
-**Translates at:** **token**: runs' word; access says credential. **provider**: graphs' word for an outside system whose catalogue defines kinds; access says identity provider in full.
+**Translates at:** **token**: runs' word; access says credential. **provider**: graphs' word for code that serves an outside system whose catalogue defines kinds; access says identity provider in full.
 
 ## Laws
 

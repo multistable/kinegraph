@@ -110,7 +110,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | process | the code's layers, in the [architecture](../../.agents/skills/architecture/SKILL.md) skill | the layer `processes`: long coordination that keeps state across events. Both senses stay inside a context, since a layer of each context's code is named `processes` |
 | program | runs | a program that someone runs: a host or a worker |
 | program | runs, on the [Temporal runner](temporal.md) page | **a program of Temporal's**, always said so: what Temporal calls a workflow |
-| provider | graphs | an outside system whose catalogue defines kinds |
+| provider | graphs | code that serves an outside system whose catalogue defines kinds, and runs outside the server |
 | provider | access | not said alone: an **identity provider**, said in full, is an outside system that says who a principal is |
 | provider | the program, on the [pack](pack.md) page | not said of a model's vendor: **the model's service** |
 | record | runs | what a reader is shown of a run |

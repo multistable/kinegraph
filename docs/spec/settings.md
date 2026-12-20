@@ -64,7 +64,7 @@ A cell that says *none* means that the setting has no value until one is given. 
 | `space` | a space's name; or `"*"`, which is every space; or a table with the one key `claim`, the name of the claim that holds the space |
 | `role` | one of the four roles; or a table with `claim`, a claim's name, and `gives`, a list of tables that each hold a `value` and a `role`, read in their order |
 | `people` | `true`, on the one for people. Left out, it is `false` |
-| `client_secret_file` | a path, on the one for people alone: the file that holds the client's secret, where the provider asks for one |
+| `client_secret_file` | a path, on the one for people alone: the file that holds the client's secret, where the identity provider asks for one |
 | `scopes` | a list of texts, on the one for people alone: the scopes to ask for beside `openid` |
 
 **A listed credential** is one table of `access.credentials`, with four keys: `name`, a text; `role`, one of the four roles; `space`, a space's name, or `"*"` for every space; and `sha256`, the SHA-256 of the credential as it is presented, in 64 hexadecimal digits.

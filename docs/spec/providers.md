@@ -1,6 +1,6 @@
 # Providers
 
-How a workflow acts at an outside system, and how it starts from what happens there. A *provider* is an outside system whose catalogue defines kinds ([graphs](graphs.md)): its actions are effects, and its events are triggers. Whoever runs kinegraph serves a provider with code of their own, which runs outside the server. This page says what that code is asked and what it may ask: the manifest of an event's kind, the connection that a node names, the work that a worker takes by namespace, the upkeep of subscriptions, and the delivery that a provider hands in. It builds on [the document](document.md), [the manifest](manifest.md), [the worker protocol](worker.md), [starts](starts.md) and [deployments](deployments.md), and uses their words and those of [intake](intake.md) and [access](access.md).
+How a workflow acts at an outside system, and how it starts from what happens there. A *provider* is code that serves an outside system whose catalogue defines kinds ([graphs](graphs.md)): the system's actions are effects, and its events are triggers. Whoever runs kinegraph runs it, outside the server. This page says what a provider is asked and what it may ask: the manifest of an event's kind, the connection that a node names, the work that a worker takes by namespace, the upkeep of subscriptions, and the delivery that a provider hands in. It builds on [the document](document.md), [the manifest](manifest.md), [the worker protocol](worker.md), [starts](starts.md) and [deployments](deployments.md), and uses their words and those of [intake](intake.md) and [access](access.md).
 
 ## 1. A provider and its kinds
 
@@ -14,9 +14,9 @@ A provider is known by a namespace (document §2), and every kind of that namesp
 
 **An event is a trigger,** and its kind has a manifest of a third shape (§2).
 
-**A provider's manifests come from the catalogue,** where an author's come from code. They stand in the lock file as any manifest does, a deployment carries them, and a revision keeps them (manifest §5). So the check reads a provider's kinds beside the document and asks no provider, and a change to one is seen where a change to the code is seen.
+**A provider's manifests come from the outside system's catalogue,** where an author's come from code. They stand in the lock file as any manifest does, a deployment carries them, and a revision keeps them (manifest §5). So the check reads a provider's kinds beside the document and asks no provider, and a change to one is seen where a change to the code is seen.
 
-What a provider's code does is four things, and each has its own road:
+What a provider does is four things, and each has its own road:
 
 | It | When | Stated in |
 |---|---|---|
@@ -27,7 +27,7 @@ What a provider's code does is four things, and each has its own road:
 
 A library for writing a provider gives its author these as five functions: `describe`, `act`, `ensure`, `remove` and `receive`. A provider of actions alone has the first two.
 
-The server runs no provider's code, takes no request of an outside system for a provider, and keeps no credential of one.
+The server runs no provider, takes no request of an outside system for a provider, and keeps no credential of one.
 
 ## 2. The manifest of an event's kind
 
@@ -90,7 +90,7 @@ A *connection* is the name of an account at an outside system (access). A node n
 
 A manifest of any shape may hold `connection`, which is `required` or `optional`. Left out, a node of the kind names none. The check holds a node to it: a connection where the kind takes one, and one where the kind requires it.
 
-**kinegraph keeps the name and nothing more.** It holds no credential of an outside system, runs no sign-in and has no list of accounts. The provider's code resolves the name where its work runs, for the space that the work is of, as a worker's library resolves a secret's (worker §2).
+**kinegraph keeps the name and nothing more.** It holds no credential of an outside system, runs no sign-in and has no list of accounts. The provider resolves the name where its work runs, for the space that the work is of, as a worker's library resolves a secret's (worker §2).
 
 A job carries its node's connection in a field of its own, `connection`, beside `given`, and leaves the field out where the node names none. Where a connection is optional and a node names none, the provider chooses one for the space. Where the provider knows no connection of the name, the attempt fails with an error of type `connection.not_found`, and no further attempt is made.
 
@@ -154,7 +154,7 @@ When the job's last attempt fails, each key of a subscription that the job asked
 
 ## 6. What a provider hands in
 
-An outside system sends its events to the provider, at an address that the provider's own code serves. That code proves the request as the system has it proven, by a signature or otherwise, reads it into events, and hands each to intake with one call, `deliver`. Like the worker's three (worker §3), the call names the space and carries the protocol's version, and its caller presents a credential, which access holds to the space. The [API](api.md) page says how the call is written (§7.3).
+An outside system sends its events to the provider, at an address that the provider serves. The provider proves the request as the system has it proven, by a signature or otherwise, reads it into events, and hands each to intake with one call, `deliver`. Like the worker's three (worker §3), the call names the space and carries the protocol's version, and its caller presents a credential, which access holds to the space. The [API](api.md) page says how the call is written (§7.3).
 
 | Field | What it holds |
 |---|---|

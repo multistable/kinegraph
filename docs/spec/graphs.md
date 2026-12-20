@@ -69,7 +69,7 @@ Owns, defined here:
 | Word | Meaning |
 |---|---|
 | **finding** | what the check reports of a document that it refuses: where, what is wrong and the mend. The [types](types.md) page states the check's findings |
-| **provider** | an outside system whose catalogue defines kinds. Its kinds have manifests like any other kind's |
+| **provider** | code that serves an outside system whose catalogue defines kinds, and runs outside the server. Its kinds have manifests like any other kind's |
 
 **Reads from below:** a space and a principal from access, when a document is checked for one, and a connection, which a node names.
 
