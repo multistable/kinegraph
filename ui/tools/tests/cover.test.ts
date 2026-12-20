@@ -73,16 +73,16 @@ test("the cover names only design tokens and classes that are defined", () => {
 
 /**
  * No element of the cover holds an attribute named `fill`, `stroke`, `stroke-width`, `rx` or `ry`,
- * and each of those that its own styles set is bound to a design token.
+ * and each of those that its own styles set is bound to a design token, or is `none`.
  *
  * Scenario: the cover's elements are read for attributes of those names, and its own styles for
- * each property of those names that is not a design token.
+ * each property of those names that is neither a design token nor `none`.
  *
  * Expected behavior:
  * - no element holds an attribute of those names;
  * - each of the 12 properties of those names in its styles is one `var()`, or `none`.
  */
-test("no element of the cover holds a paint attribute, and its styles bind each paint", () => {
+test("no element of the cover holds a paint attribute, and its styles bind each paint, or set none", () => {
   const written = DRAWN.flatMap(({ attrs }) => attrs.filter(({ name }) => PAINT.has(name)));
   const styled = declarations().filter(({ prop }) => PAINT.has(prop));
 
