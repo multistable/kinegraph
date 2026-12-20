@@ -36,3 +36,5 @@ The Overview board (`S00-Overview`) says that the design rules go into `rules/<a
 ## Older than the stream
 
 The boards `S01-Rules` and `S05-Motion` name one held read, answered within 60 s, as the way a run page keeps up with its record, and `S01-Rules` gives a run's read as the one read that waits for change. Both are older than the stream of a run's updates, and are kept as signed off: [DS-MOTION-002](../../foundations/motion.md) and [DS-COND-004](../../patterns/conditions.md) state the rules as they stand. The maintainer's word on keeping both, on 2026-12-20: "approved".
+
+The board `S13-Words` gives "a reader that keeps up with a run" as words of API §6. The page holds them only where it says why there is a stream. The board is of the same age, and is kept as signed off.
