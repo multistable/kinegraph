@@ -277,13 +277,14 @@ Each context keeps the four for its own calls.
 
 ## 11. Words
 
-These are the API's own words, and its own sense of call, which graphs owns ([contexts](contexts.md) §3). Every other word of this page is the one that its context's page defines, or, for the program's own words, the page of the program that states it ([contexts](contexts.md) §3).
+These are the API's own words, and its own senses of call and refusal, which graphs and releases own ([contexts](contexts.md) §3). Every other word of this page is the one that its context's page defines, or, for the program's own words, the page of the program that states it ([contexts](contexts.md) §3).
 
 | Word | Meaning |
 |---|---|
 | **route** | a method and an address that a server answers |
 | **call** | here, a named request to one context, as the worker page says it of its three. A call node is the kinds page's |
 | **reply** | what a server gives back for a request |
+| **refusal** | a request that is not done, whose body is a **problem** |
 | **problem** | the body that answers a request that is refused |
 | **reason** | the fixed name of why a request was refused |
 | **class** | which of six kinds a reason is, written as `code` |
