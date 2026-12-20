@@ -825,7 +825,7 @@
           "type": "integer",
           "maximum": 2592000,
           "minimum": 60,
-          "description": "How long a held step waits for a person, in seconds."
+          "description": "How long a held firing waits for a person, in seconds."
         }
       },
       "description": "How a node's work is tried again (document §2). A field that is left out takes what the kind's manifest says, and where it says nothing, the value that the document page gives."
@@ -840,7 +840,7 @@
         {
           "type": "string",
           "const": "hold",
-          "description": "The firing becomes a held step, which waits for a person."
+          "description": "The firing becomes a held firing, which waits for a person."
         }
       ],
       "description": "What follows the last failed attempt of a node's work (document §2)."

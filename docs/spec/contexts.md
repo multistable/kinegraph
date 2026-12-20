@@ -42,10 +42,10 @@ Each word whose change of meaning a context's page states under "Translates at" 
 
 | Word | Part | What it means there |
 |---|---|---|
-| answer | runs | what a person gives an approval |
+| answer | runs | what a person gives an approval or a held firing |
 | answer | runs | not said of what an attempt's work gives back: its **result** |
 | answer | rehearsals | the plain sense: what a stand-in gives in place of the world |
-| answer | the program, on the [API](api.md) and [command line](cli.md) pages | the plain sense: what a server gives back, and the member `answer` of what a server gives a `beat` and a `settle` |
+| answer | the program, on the [API](api.md) and [command line](cli.md) pages | the plain sense: what a server gives back |
 | arrival | runs | whatever reaches a run with an id of its sender's making: a message or an emission |
 | arrival | rehearsals | what a scenario has reach the run at a stated time: a message, a person's answer or a request to stop |
 | call | graphs | a node that runs another workflow, and emits what that run emits and how it ended |

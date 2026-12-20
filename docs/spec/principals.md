@@ -85,7 +85,7 @@ There are four roles and eleven permissions. A credential gives at most one role
 | `start` | start a run by a workflow's name (starts §1) | | yes | yes | |
 | `message` | send a message to a run (foundations §2.5) | | yes | yes | |
 | `stop` | ask a run to stop | | yes | yes | |
-| `answer` | answer an approval or a held step | | yes | yes | |
+| `answer` | answer an approval or a held firing | | yes | yes | |
 | `label` | put a label on a run (starts §1) | | yes | yes | |
 | `deploy` | make a deployment (deployments §2) | | | yes | |
 | `delete` | delete the record of a run that has ended | | | yes | |

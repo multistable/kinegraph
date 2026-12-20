@@ -26,7 +26,7 @@ Owns, each word with the page that defines it:
 | **attempt** | [foundations](foundations.md) |
 | **job** | [foundations](foundations.md) |
 | **timer** | [foundations](foundations.md) |
-| **held step** | [foundations](foundations.md) |
+| **held firing** | [foundations](foundations.md) |
 | **message** | [foundations](foundations.md) |
 | **message edge** | [foundations](foundations.md) |
 | **verdict** | [foundations](foundations.md) |
@@ -51,7 +51,7 @@ Owns, defined here:
 | Word | Meaning |
 |---|---|
 | **result** | what an attempt's work gave back |
-| **answer** | what a person gives an approval |
+| **answer** | what a person gives an approval or a held firing |
 | **host** | a program that someone runs |
 | **worker** | a program that takes jobs and does their work |
 

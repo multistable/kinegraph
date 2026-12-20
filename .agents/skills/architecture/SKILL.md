@@ -20,7 +20,7 @@ A row is a folder of `crates/`, and imports only the rows below it. From the top
 | `packs` | sets of kinds, built only on `sdk` and `formats`, as anyone's pack is |
 | `contexts` | the six bounded contexts |
 | `mechanisms` | closed formal machinery, such as a language and its evaluator, that knows no word of kinegraph |
-| `sdk` | what a step in Rust is written with |
+| `sdk` | what a kind's work in Rust is written with |
 | `formats` | the published language: a crate for each context, and one for what the program says of itself |
 | `utils` | plumbing that carries no policy |
 

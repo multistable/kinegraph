@@ -104,7 +104,7 @@ The machine takes one occurrence at a time, in the order in which the runner rec
 | A run's stopping | Two requests to stop the run | The first is kept, and the second changes nothing |
 | A run's ending | A message, and the occurrence that leaves the run quiet | The message first: it is judged as any other, and the run goes on if it is admitted. The other first: the run has ended, and the message is refused |
 | A called run's ending | A message to a called run, and that run's end | The message first: it is sent. The end first: it is not, and its receipt says so |
-| A wait for a person | A person's answer, to an approval or to a held step, and the timer that ends its window | The answer first: it counts, and the timer changes nothing. The timer first: the window has ended, and the answer changes nothing |
+| A wait for a person | A person's answer, to an approval or to a held firing, and the timer that ends its window | The answer first: it counts, and the timer changes nothing. The timer first: the window has ended, and the answer changes nothing |
 | A process's closing | A message of a process's own, and the emission that closes the process | The message first: it is admitted, and no turn takes it. The closing first: the message gets the verdict that the run has no such receive |
 
 Two occurrences that contend for nothing are *independent*.
@@ -169,7 +169,7 @@ A law is a sentence that must be true of every run. The machine is not built yet
 | L6 | **A payload passes its schema.** Every token's payload passes the schema that the checked graph gives its port | one check when running, and a suite of properties |
 | L7 | **Independence.** Two independent occurrences (§2.4) give the same run in either order: the same firings and tokens, with the same phases and payloads, the same verdicts and receipts, and the same commands, whose order may differ | a suite of properties |
 | L8 | **A join is local and total.** Its answer depends only on one state for each in-edge, and every combination of states has an answer | the types, and a test of every combination up to four in-edges |
-| L9 | **No silent stall.** A run that is not final has something open that its state names: a job, a timer, a process, a called run, an approval or a held step. These six kinds are all there are. A run that is quiet while a firing is not settled has stalled, in whichever region, and ends as a failure that says so | a suite of properties over generated graphs |
+| L9 | **No silent stall.** A run that is not final has something open that its state names: a job, a timer, a process, a called run, an approval or a held firing. These six kinds are all there are. A run that is quiet while a firing is not settled has stalled, in whichever region, and ends as a failure that says so | a suite of properties over generated graphs |
 | L10 | **Nothing left open.** In a final run every firing is settled, and in a run that completed none was settled by the run's end | a suite of properties |
 | L11 | **Status is worked out.** Working a run's status out again from its state gives the status that is stored, wherever the machine wrote it | one function, and a suite of properties |
 | L12 | **Regions agree.** A node that the check puts in a region fires only under tags that the region's port made, and one that it puts in the root region only under the root tag. A token carries a tag that its port made, or else its firing's tag | a suite of properties over generated graphs |
@@ -234,7 +234,7 @@ Other words used here:
 | **attempt** | one try at a job |
 | **job** | a firing's work, one turn of a process, or a provider's upkeep ([providers](providers.md) §5), as a worker is asked to do it; or the work of a mounted process, as its runner starts it. A job is tried in attempts |
 | **timer** | a time that the run waits for |
-| **held step** | a firing whose attempts ran out and which waits for a person to run it again or fail it |
+| **held firing** | a firing whose attempts ran out and which waits for a person to run it again or fail it |
 | **message** | a payload sent to one of a run's receives |
 | **message edge** | what sends a message from a port to the run that a call node started |
 | **verdict** | what was decided about something that arrived: a run decides about a message, and intake about a delivery |

@@ -28,7 +28,7 @@ A run's output is a value too. One that passes the bound cannot be worked out, a
 
 | What is bounded | Stated by |
 |---|---|
-| a node's label, the attempts at its work and the wait between them, and the time of an attempt and of a held step | document §2 |
+| a node's label, the attempts at its work and the wait between them, and the time of an attempt and of a held firing | document §2 |
 | a space's name | [principals](principals.md) §1 |
 | an identity provider's prefix, how far two clocks may differ, and how many identity providers a server trusts | principals §2.1 |
 | a door's slug, how old a signed request may be, and a request's body at the door | starts §4.1, §4.2, §4.3 |

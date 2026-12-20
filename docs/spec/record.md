@@ -119,7 +119,7 @@ A record holds each receipt too:
 | `timer` | the timer's name, and the instant at which it is due |
 | `called_run` | the called run's id |
 | `approval` | the instant at which its window ends. Its firing says what is asked (§2.2) |
-| `held_step` | the instant at which its window ends. The firing's last attempt says why it is held |
+| `held_firing` | the instant at which its window ends. The firing's last attempt says why it is held |
 | `process` | nothing more. It is a process that takes turns and has none at work: it waits for its next event |
 
 A run that is live and whose `open` is empty is between two steps.
@@ -160,7 +160,7 @@ Within a space, runs are found by any of these, and by several together:
 
 They come newest first, by the instant at which they started. How many come at once, the [API](api.md) page says (§5).
 
-So the approvals that wait for an answer in a space are the open `approval`s of its runs, each with what its firing asks, and its held steps are their open `held_step`s. Neither is kept anywhere else.
+So the approvals that wait for an answer in a space are the open `approval`s of its runs, each with what its firing asks, and its held firings are their open `held_firing`s. Neither is kept anywhere else.
 
 ## 7. Keeping up with a run
 
