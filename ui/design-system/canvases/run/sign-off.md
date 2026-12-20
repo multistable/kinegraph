@@ -26,7 +26,7 @@ Each is a post-it's decision, signed off with the canvas:
 - **The answer's form** (`P01-Run`, and `P03-Acts`, state 5): a question's answer is asked for by its answer schema. An enum is a choice of its values, and any other schema a field for the value as JSON. "Provide" sends it, and "Decline" answers none.
 - **A viewer's stop** (`P03-Acts`): drawn with what the system has, the off act (DS-KIT-002) on a stop button, since the system draws the guarded stop (DS-KIT-001) in no off state.
 - **At 390 px** (`P06-RunNarrow`): the graph is read as its table, whose rows fold into `stack-row`s; what waits for a person comes first, with each answer's form whole; a payload's lines scroll sideways. A firing's row drops its tag and its attempts, and the selected firing's panel says both.
-- **Dark and narrow draw the page as it is most often seen** (`P06-RunNarrow`): each status, the acts and the conditions, and the other tabs are drawn once, at 1440 px in light, on boards 2, 3 and 4.
+- **Left out of dark and narrow** (`P06-RunNarrow`): each status, the acts and the conditions, and the other tabs are drawn once, at 1440 px in light, on boards 2, 3 and 4.
 - **Drawn by the system, and not again here** (`P03-Acts`): the verdicts duplicate, taken and full, which the system's board `S09-Messages` draws, and a run with nothing that waits for a person, which `S11-Conditions` draws.
 
 ## Left open by the sign-off
