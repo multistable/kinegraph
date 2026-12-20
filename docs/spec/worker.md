@@ -64,9 +64,11 @@ Each reply to a `settle` says what became of it. `accepted` means that the attem
 
 **A worker holds an attempt while it beats.** A worker says `beat` for an attempt at least every 30 seconds until it settles it. An attempt with no beat for 90 seconds, counted from the instant at which it was handed out and then from each beat, is *lost*: the engine settles it as failed.
 
-**An attempt ends by its deadline.** `deadline` is the instant at which the attempt was handed out and the node's `timeout_seconds` after it (document §2). The engine settles as failed an attempt that has not ended by then. An asked job has no node of its own: wherever this section counts by the node's `timeout_seconds`, it counts by its kind's manifest's, and by document §2's value where the manifest states none.
+**An attempt's `timeout_seconds` is its node's** (document §2). An asked job has no node of its own, and its attempts count by its kind's manifest's `timeout_seconds`, and by document §2's value where the manifest states none (machine §5.11).
 
-**An attempt that no worker takes waits.** It waits for a worker that carries its kind and version for the node's `timeout_seconds`, counted from the instant at which it may start. Then the engine settles it as failed. The wait and the deadline are two limits of that one length: an attempt may wait that long, and then take that long.
+**An attempt ends by its deadline.** `deadline` is the instant at which the attempt was handed out and its `timeout_seconds` after it. The engine settles as failed an attempt that has not ended by then.
+
+**An attempt that no worker takes waits.** It waits for a worker that carries its kind and version for its `timeout_seconds`, counted from the instant at which it may start. Then the engine settles it as failed. The wait and the deadline are two limits of that one length: an attempt may wait that long, and then take that long.
 
 **A cancelled attempt is told at its next beat.** The machine's `cancel` ends the attempt, and reaches the worker as `stop`. A worker that is told `stop` ends the work as soon as it can and settles nothing. What it had already done stays done: the key is what keeps a later attempt from doing it twice.
 
