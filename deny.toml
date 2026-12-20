@@ -12,6 +12,8 @@ all-features = true
 # and it asks for no more than its notice. A crate of several is met by one of them.
 allow = [
     "Apache-2.0",
+    # ar_archive_writer, with which psm is built.
+    "Apache-2.0 WITH LLVM-exception",
     "MIT",
     # borrow-or-share, which the tests alone reach.
     "MIT-0",

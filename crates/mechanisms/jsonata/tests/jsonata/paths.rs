@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: Apache-2.0
+//! Which texts are paths, and the steps that each reads; which are refused as no path; and what is said of a text that is no expression.
+
+use kinegraph_jsonata::{Path, Refusal, Step, Unread};
+
+/// Returns a key step.
+fn key(name: &str) -> Step {
+    Step::Key(name.to_owned())
+}
+
+/// A path reads its keys and indexes in the order that they are written, with an index from the end where it is negative.
+///
+/// Scenario: a path into the first item of a list and through it, one with a key in backticks, one with two indexes on one key, and one with a negative index.
+///
+/// Expected behavior:
+/// - each gives its keys and indexes, in order;
+/// - the key in backticks is given without them.
+#[test]
+fn a_path_reads_its_keys_and_indexes_in_order() {
+    let cases = [
+        (
+            "order.lines[0].sku",
+            vec![key("order"), key("lines"), Step::Index(0), key("sku")],
+        ),
+        (
+            "orders.`order-1`.total",
+            vec![key("orders"), key("order-1"), key("total")],
+        ),
+        ("a[0][2]", vec![key("a"), Step::Index(0), Step::Index(2)]),
+        ("items[-1]", vec![key("items"), Step::Index(-1)]),
+    ];
+
+    for (text, steps) in cases {
+        assert_eq!(Path::parse(text).unwrap().steps(), steps, "{text}");
+    }
+}
+
+/// `$` at the start of a path names the whole of what it reads from, so the path with it and the path without it are one.
+///
+/// Scenario: `$.order.total` and `order.total`.
+///
+/// Expected behavior:
+/// - the two are equal;
+/// - each reads `order`, then `total`.
+#[test]
+fn a_path_from_the_whole_is_the_path_without_it() {
+    let with = Path::parse("$.order.total").unwrap();
+    let without = Path::parse("order.total").unwrap();
+
+    assert_eq!(with, without);
+    assert_eq!(with.steps(), [key("order"), key("total")]);
+}
+
+/// An expression that is more than keys and indexes is no path.
+///
+/// Scenario: expressions of each other form that a path's grammar shares: an operator, a call, a filter, an index that is no whole number, a wildcard, the descendants, `$` alone or with an index, a variable, the parent, a binding, a kept list, a step in parentheses, a grouping, a sort, a literal and a built list.
+///
+/// Expected behavior:
+/// - each is refused as no path.
+#[test]
+fn an_expression_that_is_more_than_keys_and_indexes_is_no_path() {
+    let texts = [
+        "a + b",
+        "$string(a)",
+        "a[b > 1]",
+        "a[1.5]",
+        "a[x]",
+        "a[--1]",
+        "a.*",
+        "a.**.b",
+        "$",
+        "$[0]",
+        "$$.a",
+        "$x.a",
+        "a.%.b",
+        "a@$x.b",
+        "a#$i.b",
+        "a[]",
+        "(a).b",
+        "a.(b)",
+        "a{\"k\": b}",
+        "a^(b)",
+        "\"a\"",
+        "1",
+        "[a]",
+    ];
+
+    for text in texts {
+        assert_eq!(Path::parse(text).err(), Some(Refusal::NoPath), "{text}");
+    }
+}
+
+/// A text in which `JSONata` reads no expression is refused with what `JSONata` says of it: its code, its words, and where in the text it stopped.
+///
+/// Scenario: a path with a number as a step, an operator with nothing after it, and a string literal that is never closed.
+///
+/// Expected behavior:
+/// - each is refused as unread, with `JSONata`'s code: `S0213`, `S0207` and `S0101`;
+/// - each says where it stopped, in code points.
+#[test]
+fn a_text_that_is_no_expression_is_refused_with_what_jsonata_says() {
+    let texts = ["a.0", "é.0", "a +", "\"ab"];
+
+    let said: Vec<_> = texts
+        .into_iter()
+        .map(|text| match Path::parse(text).err() {
+            Some(Refusal::Unread(Unread { code, message, at })) => {
+                (text, code, message.get(..5).map(str::to_owned), at)
+            }
+            other => panic!("{text} is refused as {other:?}"),
+        })
+        .collect();
+
+    let code = |code: &str| Some(code.to_owned());
+    assert_eq!(
+        said,
+        [
+            ("a.0", code("S0213"), code("S0213"), Some(0..3)),
+            ("é.0", code("S0213"), code("S0213"), Some(0..3)),
+            ("a +", code("S0207"), code("S0207"), Some(3..3)),
+            ("\"ab", code("S0101"), code("S0101"), Some(0..3)),
+        ]
+    );
+}
+
+/// A path is read on any thread, and shared between threads.
+///
+/// Scenario: a path parsed on the test's thread, and its steps read on another.
+///
+/// Expected behavior:
+/// - the other thread reads the same steps.
+#[test]
+fn a_path_is_shared_between_threads() {
+    let path = Path::parse("order.total").unwrap();
+
+    let steps = std::thread::scope(|scope| scope.spawn(|| path.steps().to_vec()).join().unwrap());
+
+    assert_eq!(steps, [key("order"), key("total")]);
+}

@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: Apache-2.0
+//! A path: the expression that is keys and indexes alone, as `JSONata` writes one.
+
+use std::hash::{Hash, Hasher};
+
+use jsonata_core::ast::{AstNode, PathStep, Stage, UnaryOp};
+use serde_json::Value;
+
+use crate::expression::Expression;
+use crate::failure::{Failure, Refusal};
+use crate::value::{self, whole};
+
+/// One step of a path.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Step {
+    /// A key of an object, as it is written, without backticks.
+    Key(String),
+    /// An index into a list: from its start where it is 0 or more, and from its end where
+    /// it is negative, so that -1 is the last item. A value that is no list is read as a
+    /// list of one.
+    Index(i64),
+}
+
+/// A path: one key or more, each with indexes or none, as in `order.lines[0].sku`.
+///
+/// It is an [`Expression`], parsed and evaluated as `JSONata` parses and evaluates any. `$`
+/// at its start names the whole of what it reads from, so `$.order.total` and
+/// `order.total` are one path, and are equal.
+#[derive(Debug, Clone)]
+pub struct Path {
+    /// What it reads, step by step.
+    steps: Vec<Step>,
+    /// The expression that it is.
+    expression: Expression,
+}
+
+impl Path {
+    /// Parses `text` as a path.
+    ///
+    /// # Errors
+    ///
+    /// Returns what [`Expression::parse`] refuses `text` for, and else
+    /// [`Refusal::NoPath`] where the expression is more than keys and indexes.
+    pub fn parse(text: &str) -> Result<Self, Refusal> {
+        let expression = Expression::parse(text)?;
+        let steps = steps(expression.tree()).ok_or(Refusal::NoPath)?;
+        Ok(Self { steps, expression })
+    }
+
+    /// Returns what the path reads: its keys and indexes, in order.
+    #[must_use]
+    pub fn steps(&self) -> &[Step] {
+        &self.steps
+    }
+
+    /// Returns the value at the path in `data`, or `None` where it is missing. A key or an
+    /// index that reaches into a list is read in each of its items, so that `items.id`
+    /// gives the `id` of each item, and the value itself where there is one alone.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`Failure`] of `JSONata`'s evaluator, which a path is never known to give.
+    pub fn evaluate(&self, data: &Value) -> Result<Option<Value>, Failure> {
+        value::evaluate(self.expression.tree(), data)
+    }
+}
+
+impl PartialEq for Path {
+    fn eq(&self, other: &Self) -> bool {
+        self.steps == other.steps
+    }
+}
+
+impl Eq for Path {}
+
+impl Hash for Path {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.steps.hash(state);
+    }
+}
+
+/// Returns the steps of `tree`, or `None` where it is no path.
+fn steps(tree: &AstNode) -> Option<Vec<Step>> {
+    let AstNode::Path { steps: written } = tree else {
+        return None;
+    };
+    let whole = written.first().is_some_and(|first| {
+        first.stages.is_empty()
+            && plain(first)
+            && matches!(&first.node, AstNode::Variable(name) if name.is_empty())
+    });
+    let mut steps = Vec::new();
+    for written in written.iter().skip(usize::from(whole)) {
+        let AstNode::Name(key) = &written.node else {
+            return None;
+        };
+        if !plain(written) {
+            return None;
+        }
+        steps.push(Step::Key(key.clone()));
+        for stage in &written.stages {
+            let Stage::Filter(inside) = stage else {
+                return None;
+            };
+            steps.push(Step::Index(index(inside)?));
+        }
+    }
+    (!steps.is_empty()).then_some(steps)
+}
+
+/// Returns whether `step` binds no name and names no ancestor, as `@`, `#` and `%` do.
+fn plain(step: &PathStep) -> bool {
+    let PathStep {
+        node: _,
+        stages: _,
+        focus,
+        index_var,
+        ancestor_label,
+        is_tuple,
+        inner_tuple,
+        id: _,
+        runs_on_nothing: _,
+    } = step;
+    focus.is_none() && index_var.is_none() && ancestor_label.is_none() && !is_tuple && !inner_tuple
+}
+
+/// Returns the index that stands between a step's brackets, or `None` where what stands
+/// there is no whole number, written alone or after `-`.
+fn index(inside: &AstNode) -> Option<i64> {
+    if let AstNode::Number(number) = inside {
+        return whole(*number);
+    }
+    let AstNode::Unary {
+        op: UnaryOp::Negate,
+        operand,
+    } = inside
+    else {
+        return None;
+    };
+    let AstNode::Number(number) = **operand else {
+        return None;
+    };
+    whole(-number)
+}
