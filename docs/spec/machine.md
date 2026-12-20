@@ -5,7 +5,7 @@ What a run does with each thing that arrives: the one function that every runner
 ## 1. The function
 
 ```
-apply(graph, state, occurrence, now) → state, commands
+apply(graph, state, occurrence, now) → state, commands, and of a message or an answer what the step made of it
 ```
 
 - `graph` is a checked graph with the manifests of the kinds that it names: a revision (manifest §5).
@@ -29,7 +29,7 @@ There are ten kinds:
 
 | Occurrence | What happened | Its id | What it carries |
 |---|---|---|---|
-| `started` | the run started | the run's id | the trigger's id, the event, the input, and the run's caller where it was called: the caller's run, node, tag and depth, and the names of the emits that the caller has a port for |
+| `started` | the run started | the run's id | the trigger's id, the event, the input, the run's space, and the run's caller where it was called: the caller's run, node, tag and depth, and the names of the emits that the caller has a port for |
 | `attempt_settled` | an attempt at a firing's work, at one turn of a process, or at a job that a process asked for, ended | the attempt's key | its result or its failure |
 | `timer_fired` | a timer's time came | the timer's key | |
 | `emitted` | a firing that stays open emitted, outside a turn | the emission's id, which its emitter gave | the firing, the port and the payload |
@@ -69,7 +69,7 @@ What an attempt at an effect's work is given is the node's configuration with it
 
 ## 4. Keys
 
-No key is made at random. Each is made of parts, in this order, and is written as the canonical form (document §1) of the JSON list of its parts. So two runners that take the same occurrences make the same keys, whatever characters an id from outside the run holds:
+No key is made at random. Each is made of parts, in this order, and is written as the canonical form (document §1) of the JSON list of its parts. A part that is made of parts itself, a key or an id (§2), stands in that list as the list of its own parts, and never as the text of its written form. The root tag is then written `[]`, and the key of the run that a node `restock` called under the root tag, in a run whose id is the text `r1`, is written `["r1",["restock",[]]]`. So two runners that take the same occurrences make the same keys, whatever characters an id from outside the run holds:
 
 | Key of | Its parts |
 |---|---|
@@ -183,7 +183,7 @@ Once a run has ended, an occurrence changes nothing. A message alone still gets 
 
 A turn of a process may ask for jobs and for approvals in its result ([worker](worker.md) §3), each with an id that the turn gives it. No two of a firing's asked jobs have one id, and no two of its asked approvals. A result that asks for a job of a kind which the node does not name in the field that its kind's manifest marks with `node_kinds` (manifest §3), or that gives an id which the firing's asked jobs, or its asked approvals, already hold, or which two of the result's own jobs, or two of its own approvals, share, does not pass: the attempt fails with `result.violated` (§5.3), and the violation points at that kind or that id in the result.
 
-**An asked job** is of the kind that the turn gives, and the node's item for that kind is the one that names it. Its configuration is the item's `with`, as it was resolved when the firing started (§5.2), together with the `with` that the turn gives. What the turn gives is a value, and nothing in it is resolved. The job's secrets are those that the item's `with` reads, at their positions in the configuration (worker §2), and it acts under the item's connection (providers §3). Where the turn's `with` gives a field that the item's gives, or a position that the pack keeps for the read of a secret ([pack](pack.md) §7), or the configuration does not pass the kind's `config`, the job ends at once with `config.violated` as its error, and the violation points at that field or at what did not pass. Otherwise the step asks `run` for attempt 1. Each attempt settles as an attempt at an effect's work does (§5.3), by the kind's manifest: its result is held to the schema of the kind's `main`, and its `retry` decides, with the values of document §2 where it says nothing. Where no other attempt is made, the job ends with its last error. It is never held, whatever its manifest's `exhausted` says.
+**An asked job** is of the kind that the turn gives, and the node's item for that kind is the one that names it. Its configuration is the item's `with`, as it was resolved when the firing started (§5.2), together with the `with` that the turn gives. What the turn gives is a value, and nothing in it is resolved. The job's secrets are those that the item's `with` reads, at their positions in the configuration (worker §2), and it acts under the item's connection (providers §3). Where the turn's `with` gives a field that the item's gives, or a position that the kind's manifest says takes a secret alone ([manifest](manifest.md) §2), or the configuration does not pass the kind's `config`, the job ends at once with `config.violated` as its error, and the violation points at that field or at what did not pass. Otherwise the step asks `run` for attempt 1. Each attempt settles as an attempt at an effect's work does (§5.3), by the kind's manifest: its result is held to the schema of the kind's `main`, and its `retry` decides, with the values of document §2 where it says nothing. Where no other attempt is made, the job ends with its last error. It is never held, whatever its manifest's `exhausted` says.
 
 **An asked approval** is given its `title`, its `context` and its `window_seconds` by the turn, with what kinds §6 gives those fields of an approval node: their meaning, their bounds, and the value where one is left out. Each is a value, and nothing in it is resolved. The step asks `ask`, and `set_timer` for its window, the machine's timer `window` (§4).
 
@@ -210,7 +210,7 @@ The foundations fix the order of what a step sends and fires (§2.4). Where the 
 A run's state is one value. It holds:
 
 - the edition, and the revision that the run started from;
-- the input, the trigger, and the caller where the run was called;
+- the run's id, its space and the instant at which it started; the input, the trigger, and the caller where the run was called;
 - every firing, by its key, with its phase, the ports that it made active, and its error;
 - the log of tokens, each with its id, node, port, tag and payload;
 - every id that was taken, so that a duplicate is known;

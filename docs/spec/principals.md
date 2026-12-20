@@ -94,7 +94,7 @@ There are four roles and eleven permissions. A credential gives at most one role
 
 A viewer watches. An operator also acts on runs. An admin also changes what is live. A worker does a space's work, a provider's among it, and reads nothing: what a job carries is all that it is shown.
 
-A request that asks who its principal is needs no permission. It is answered with the principal's name and its role in each space that its credential is for. A credential for every space is answered with its role and the names of the spaces in which something was deployed.
+A request that asks who its principal is needs no permission. It is answered with the principal's name and its role in each space that its credential is for. A credential for every space is answered with its role and the names of the spaces in which something was deployed. The development identity is answered as a credential for every space is, with `dev` in the role's place (§2.4).
 
 ## 4. How a request is judged
 
@@ -121,8 +121,8 @@ The [settings](settings.md) page says how an identity provider and a listed cred
 1. are in production mode, and list no credential and name no identity provider;
 2. name more than eight identity providers, mark more than one as the one for people, or mark one and say no address at which the server is reached (API §3), or one that is neither `https` nor, in development mode, at `127.0.0.1`, `[::1]` or `localhost`: a session's cookie is sent over TLS alone (§2.2), and a browser counts its own machine as that;
 3. name an identity provider with no `audience`, with `keys` at an address that is neither `https` nor on the server's own machine, or with a `prefix` that is not written as §2.1 says;
-4. name two identity providers with one `issuer` or one `prefix`, give one the prefix `listed` or `dev`, or list two credentials under one name;
-5. give a role that is not one of the four, or a space whose name §1 does not admit;
+4. name two identity providers with one `issuer` or one `prefix`, give one the prefix `listed` or `dev`, list two credentials under one name, or list one credential twice;
+5. give a role that is not one of the four, a space whose name §1 does not admit, or a listed credential a name that is not written as a space's name is;
 6. list a credential whose SHA-256 is not 64 hexadecimal digits.
 
 ## 7. Laws
@@ -145,6 +145,7 @@ These add to access's words.
 | **session** | the ID token of a person who signed in, kept by their browser until it ends or they sign out | access |
 | **listed credential** | a credential that a server's settings list by its SHA-256, for a principal that no identity provider names | access |
 | **development identity** | the one principal of the development mode | access |
+| **check**, of a credential | one of the things that a server verifies of a credential, each by its name (§2.1, §2.3) | access |
 
 Never said, with what is said instead:
 
