@@ -165,18 +165,22 @@ test("a build keeps the live index's own fields", () => {
  * `#` within a line stays.
  *
  * Scenario: the artifact is built with a drawing leaf whose heading is followed by a line that
- * names a colour by its hex value.
+ * names a colour by its hex value, then by a heading a level deeper and a line under it.
  *
  * Expected behavior:
- * - the heading is of the second level, and the hex value is as written;
+ * - the first heading is of the second level, the deeper one of the third, and the hex value is
+ *   as written;
  * - one empty line parts the leaf from how a canvas links the kit, which follows it.
  */
 test("the readme takes the drawing leaf a level down", () => {
-  const drawing = "---\ncovers: []\n---\n\n# Drawing\n\nInk is `#1d1d1b`.\n";
+  const drawing =
+    "---\ncovers: []\n---\n\n# Drawing\n\nInk is `#1d1d1b`.\n\n## Lines\n\nOne weight.\n";
 
   const readme = text(artifact({ ...artifactSources(ROOT), drawing }, CHANGE), "README.md");
 
-  expect(readme).toContain("\n\n## Drawing\n\nInk is `#1d1d1b`.\n\n## On a Design canvas\n");
+  expect(readme).toContain(
+    "\n\n## Drawing\n\nInk is `#1d1d1b`.\n\n### Lines\n\nOne weight.\n\n## On a Design canvas\n",
+  );
 });
 
 /**
