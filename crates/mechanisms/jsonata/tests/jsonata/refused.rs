@@ -47,7 +47,7 @@ fn an_expression_that_applies_a_function_in_part_is_refused() {
 
 /// An expression that names a function which evaluates a text, reads the clock or draws at random is refused, whether it calls the function, names it as a value, or binds the name.
 ///
-/// Scenario: each of `$eval`, `$now`, `$millis`, `$random` and `$shuffle`, called, named on the right of `~>`, given to another name by `:=`, and bound by `@` in a path.
+/// Scenario: each of `$eval`, `$now`, `$millis`, `$random` and `$shuffle`, called, named on the right of `~>`, given to another name by `:=`, bound by `@` in a path, and bound by `#` after a key and after a filter.
 ///
 /// Expected behavior:
 /// - each is refused as one that names the function, with its name.
@@ -59,32 +59,49 @@ fn an_expression_that_names_a_function_that_is_never_named_is_refused() {
             format!("items ~> {name}"),
             format!("($f := {name}; 1)"),
             format!("items@{name}.id"),
+            format!("items#{name}.id"),
+            format!("items[x]#{name}"),
         ] {
             assert_eq!(refusal(&text), Some(names(name)), "{text}");
         }
     }
 }
 
-/// `$toMillis` is refused, but where a call writes one argument alone between its parentheses and is not the function that `~>` calls: with none, with two, called by `~>`, or named as a value.
+/// `$toMillis` is refused, but where it is called with one argument alone, written between its parentheses, and stands nowhere in the right operand of a `~>`, as the parser groups the text: so it is refused with none, with two, named and not called, passed on, and anywhere in the right operand of a `~>`; and a call of it that stands outside that operand is parsed, wherever it stands in the text.
 ///
-/// Scenario: `$toMillis()`, `$toMillis(at, "[Y0001]")`, `at ~> $toMillis()`, `at ~> $toMillis`, `($f := $toMillis; $f(at))`; then `$toMillis(at)`, and `at ~> $string($toMillis(other))`, in which `~>` calls `$string`.
+/// Scenario: `$toMillis()`, `$toMillis(at, "[Y0001]")`, `($f := $toMillis; $f(at))` and `$each(o, $toMillis)`; then on the right of `~>`, `$toMillis`, `$toMillis()`, `$toMillis(pic)` alone and followed by `[]`, `[0]`, `[true]` and `{"k": 1}`, `($toMillis(y))`, and `$string($toMillis(y))`; then `$toMillis(at)`, `$toMillis(at) ~> $string()`, `[a ~> $trim(), $toMillis(b)]`, `(a ~> $trim) & $string($toMillis(b))`, and `a ~> $trim() = $toMillis(b)`, in which `=` groups to the left.
 ///
 /// Expected behavior:
-/// - each of the first five is refused as one that names `$toMillis`;
-/// - the last two are parsed.
+/// - each of the first thirteen is refused as one that names `$toMillis`;
+/// - the last five are parsed.
 #[test]
 fn to_millis_is_called_with_one_argument_alone() {
     for text in [
         "$toMillis()",
         "$toMillis(at, \"[Y0001]\")",
-        "at ~> $toMillis()",
-        "at ~> $toMillis",
         "($f := $toMillis; $f(at))",
+        "$each(o, $toMillis)",
+        "at ~> $toMillis",
+        "at ~> $toMillis()",
+        "at ~> $toMillis(pic)",
+        "at ~> $toMillis(pic)[]",
+        "at ~> $toMillis(pic)[0]",
+        "at ~> $toMillis(pic)[true]",
+        "at ~> $toMillis(pic){\"k\": 1}",
+        "x ~> ($toMillis(y))",
+        "x ~> $string($toMillis(y))",
     ] {
         assert_eq!(refusal(text), Some(names("$toMillis")), "{text}");
     }
-    assert_eq!(refusal("$toMillis(at)"), None);
-    assert_eq!(refusal("at ~> $string($toMillis(other))"), None);
+    for text in [
+        "$toMillis(at)",
+        "$toMillis(at) ~> $string()",
+        "[a ~> $trim(), $toMillis(b)]",
+        "(a ~> $trim) & $string($toMillis(b))",
+        "a ~> $trim() = $toMillis(b)",
+    ] {
+        assert_eq!(refusal(text), None, "{text}");
+    }
 }
 
 /// A name that is no function of `JSONata`'s may be bound and called, and so may a function of `JSONata`'s that reads no clock and draws nothing at random.
@@ -105,14 +122,15 @@ fn other_names_and_functions_are_parsed() {
     }
 }
 
-/// The first refusal is the one that a text is given: one too long before one unread, one unread before one too deep, and one too deep before what the text may not write, of which the first is the one that a walk from the root down and from left to right meets.
+/// The first refusal is the one that a text is given: one too long before one unread, one unread before one too deep, and one too deep before what the text may not write, of which the first is the one that the walk meets, depth first and from left to right, each tree before the trees that it holds, and a path's names before its steps.
 ///
-/// Scenario: a text one past its length that names `$now`; an unread text that names `$now`; around lists as deep as make the whole 64 deep, and a level deeper, a sum with a call of `$now` and a function written with `function`; then a function whose body writes `??`, `$now()` on either side of `??`, and a list of `$now()` and of `a ?? b`.
+/// Scenario: a text one past its length that names `$now`; an unread text that names `$now`; around lists as deep as make the whole 64 deep, and a level deeper, a sum with a call of `$now` and a function written with `function`; then a function whose body writes `??`, `$now()` on either side of `??`, a list of `$now()` and of `a ?? b`, the same with `$now()` a list deeper, `$now().a@$random`, and a list of `(a ?? b)` and of a function.
 ///
 /// Expected behavior:
 /// - the first is refused as too long, and the second as unread;
 /// - each around the first lists is refused for the function, and each around the second as deep;
-/// - the function is refused as one written, each `??` that `$now()` stands beside as the operator, and the list for `$now`.
+/// - the function is refused as one written, each `??` that `$now()` stands beside as the operator, and each list that opens with `$now()` for `$now`, however deep it stands;
+/// - the path is refused for `$random`, the name that it binds, and the last list as the operator.
 #[test]
 fn a_text_is_given_the_first_of_its_refusals() {
     let long = format!("$now() + {}", "1".repeat(MOST_CHARACTERS));
@@ -140,6 +158,9 @@ fn a_text_is_given_the_first_of_its_refusals() {
         Some(Refusal::WritesFunction)
     );
     assert_eq!(refusal("a ?? $now()"), Some(coalesces.clone()));
-    assert_eq!(refusal("$now() ?? a"), Some(coalesces));
+    assert_eq!(refusal("$now() ?? a"), Some(coalesces.clone()));
     assert_eq!(refusal("[$now(), a ?? b]"), Some(names("$now")));
+    assert_eq!(refusal("[[$now()], a ?? b]"), Some(names("$now")));
+    assert_eq!(refusal("$now().a@$random"), Some(names("$random")));
+    assert_eq!(refusal("[(a ?? b), function($x) { 1 }]"), Some(coalesces));
 }

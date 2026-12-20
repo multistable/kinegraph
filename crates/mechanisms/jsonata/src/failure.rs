@@ -21,8 +21,9 @@ pub enum Refusal {
     /// The expression calls a function with `?` for an argument, which makes a function.
     AppliesInPart,
     /// The expression names a function of `JSONata`'s that it may not: one that evaluates
-    /// a text, reads the clock or draws at random, or `$toMillis` other than called with
-    /// one argument alone.
+    /// a text, reads the clock or draws at random, or `$toMillis` where it is not called
+    /// with one argument alone, written between its parentheses, or stands in the right
+    /// operand of a `~>`.
     NamesFunction {
         /// The function's name, with its `$`.
         name: String,

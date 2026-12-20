@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::values::{changed, twins};
 
 /// Returns a runner of 256 cases that writes no file of the cases that failed.
-fn runner() -> TestRunner {
+pub(crate) fn runner() -> TestRunner {
     TestRunner::new(Config {
         failure_persistence: None,
         ..Config::default()
@@ -99,7 +99,7 @@ fn no_value_changes_its_type_for_either_operator() {
     }
 }
 
-/// A test of membership compares by the one equality, where its left side is a value that is neither a list nor an object, which is all that the check lets it take; and it is false where either side is missing.
+/// A test of membership compares by the one equality, where its left side is a value that is neither a list nor an object, as `Gives::Membership` says that its left side takes; and it is false where either side is missing.
 ///
 /// Scenario: a number written as `1` in a list of `1.0`; `true` in a list of `1`; `null` in a list of null; a missing key in a list, and a number in a missing key.
 ///
@@ -117,4 +117,17 @@ fn a_test_of_membership_compares_by_the_one_equality() {
     assert_eq!(membership("null in nulls"), Some(json!(true)));
     assert_eq!(membership("gone in unit"), Some(json!(false)));
     assert_eq!(membership("one in gone"), Some(json!(false)));
+}
+
+/// `JSONata` compares a list or an object on the left of `in` by what it is, not by its value, so an object is not in a list that holds one equal to it. `Gives::Membership` says that its left side takes neither a list nor an object; this holds what the crate gives where a caller lets one stand there, as it gives it today.
+///
+/// Scenario: `{"p": 1} in [{"p": 1}]`.
+///
+/// Expected behavior:
+/// - it gives false.
+#[test]
+fn the_crate_compares_an_object_in_a_list_by_what_it_is() {
+    let expression = Expression::parse("{\"p\": 1} in [{\"p\": 1}]").unwrap();
+
+    assert_eq!(expression.evaluate(&json!({})), Ok(Some(json!(false))));
 }

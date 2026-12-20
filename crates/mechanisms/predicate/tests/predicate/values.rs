@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The values that the properties are checked over: pairs made equal by construction, with each number written as a whole number or as a fraction, and a value changed at one position, in its type or its value.
+//!
+//! This file is a copy of `crates/mechanisms/jsonata/tests/jsonata/values.rs`, as that one is of this: a check's helper crosses crates only through a crate of its own, and none is made for two files. The third crate that needs it moves it under `crates/utils/`.
 
 use proptest::collection::{btree_map, vec};
 use proptest::prelude::{Just, Strategy, any, prop_oneof};

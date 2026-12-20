@@ -16,26 +16,48 @@ use crate::tree::inside;
 const NEVER_NAMED: [&str; 5] = ["eval", "now", "millis", "random", "shuffle"];
 
 /// The function that an expression names only as a call that writes one argument alone
-/// between its parentheses, and that is never the function that `~>` calls, which gives
-/// it one more: with a second argument, a picture, it takes from the clock each part of a
-/// date above the largest that the picture gives.
+/// between its parentheses, and that stands nowhere in the right operand of a `~>`, which
+/// may give it one more: with a second argument, a picture, it takes from the clock each
+/// part of a date above the largest that the picture gives.
 const ONE_ARGUMENT: &str = "toMillis";
 
+/// Where a tree stands, as the walk meets it: in the right operand of a `~>`, as the
+/// parser groups the text, or elsewhere.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stands {
+    /// In the right operand of a `~>`, however deep.
+    InRightOperand,
+    /// Outside the right operand of every `~>`.
+    Elsewhere,
+}
+
 /// Returns why `tree` is refused, where it is: the first thing that it may not write that
-/// a walk finds, from the root of the tree down, and from left to right.
+/// the walk meets. The walk goes depth first and from left to right, and meets each tree
+/// before the trees that it holds: a path's names, bound by `@` and `#`, are its own, and
+/// are met before its steps.
 pub(crate) fn refused(tree: &AstNode) -> Option<Refusal> {
-    let mut trees = vec![tree];
-    while let Some(tree) = trees.pop() {
-        if let Some(refusal) = refusal(tree) {
+    let mut trees = vec![(tree, Stands::Elsewhere)];
+    while let Some((tree, stands)) = trees.pop() {
+        if let Some(refusal) = refusal(tree, stands) {
             return Some(refusal);
         }
-        trees.extend(inside(tree).into_iter().rev());
+        if let AstNode::Binary {
+            op: BinaryOp::ChainPipe,
+            lhs,
+            rhs,
+        } = tree
+        {
+            trees.extend([(&**rhs, Stands::InRightOperand), (&**lhs, stands)]);
+        } else {
+            trees.extend(inside(tree).into_iter().rev().map(|inner| (inner, stands)));
+        }
     }
     None
 }
 
-/// Returns why `tree` itself is refused, apart from the trees that it holds, where it is.
-fn refusal(tree: &AstNode) -> Option<Refusal> {
+/// Returns why `tree` itself is refused, apart from the trees that it holds, where it is,
+/// as it `stands`.
+fn refusal(tree: &AstNode, stands: Stands) -> Option<Refusal> {
     if let AstNode::Binary { op, lhs: _, rhs: _ } = tree
         && let Some(operator) = unwritten(*op)
     {
@@ -67,21 +89,8 @@ fn refusal(tree: &AstNode) -> Option<Refusal> {
         args,
         is_builtin: true,
     } = tree
-        && (never(name) || (name == ONE_ARGUMENT && args.len() != 1))
-    {
-        return Some(named(name));
-    }
-    if let AstNode::Binary {
-        op: BinaryOp::ChainPipe,
-        lhs: _,
-        rhs,
-    } = tree
-        && let AstNode::Function {
-            name,
-            args: _,
-            is_builtin: true,
-        } = &**rhs
-        && name == ONE_ARGUMENT
+        && (never(name)
+            || (name == ONE_ARGUMENT && (args.len() != 1 || stands == Stands::InRightOperand)))
     {
         return Some(named(name));
     }

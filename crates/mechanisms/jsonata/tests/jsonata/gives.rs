@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What an expression gives, by the form of its tree, and what it reads.
 
-use kinegraph_jsonata::{Expression, Gives, Missing, Read, Step, Type};
+use std::hash::{BuildHasher, RandomState};
+
+use kinegraph_jsonata::{Expression, Gives, Read, Step};
 use serde_json::json;
 
 /// Returns what `text` gives.
@@ -18,18 +20,28 @@ fn keys(keys: &[&str]) -> Vec<Step> {
 
 /// Returns the read of `steps` from the whole.
 fn whole(steps: &[&str]) -> Gives {
-    Gives::Read(Read {
-        within: Vec::new(),
-        steps: keys(steps),
-    })
+    Gives::Read(Read::new(Vec::new(), keys(steps)))
 }
 
 /// Returns the read of `steps` from what `within` reaches.
 fn inside(within: &[&str], steps: &[&str]) -> Gives {
-    Gives::Read(Read {
-        within: keys(within),
-        steps: keys(steps),
-    })
+    Gives::Read(Read::new(keys(within), keys(steps)))
+}
+
+/// Returns whether `gives` holds a function, itself or in any of its operands.
+fn holds_a_function(gives: &Gives) -> bool {
+    match gives {
+        Gives::Function => true,
+        Gives::Read(_) | Gives::Literal(_) => false,
+        Gives::Boolean(operands) | Gives::Ordering(operands) | Gives::Membership(operands) => {
+            operands.iter().any(holds_a_function)
+        }
+        Gives::Arithmetic(operands)
+        | Gives::Joining(operands)
+        | Gives::List(operands)
+        | Gives::Unknown(operands) => operands.iter().any(holds_a_function),
+        Gives::Object(fields) => fields.iter().any(|(_, value)| holds_a_function(value)),
+    }
 }
 
 /// A path of keys and indexes is a read of them, from the whole of the value, however it names the whole.
@@ -40,15 +52,15 @@ fn inside(within: &[&str], steps: &[&str]) -> Gives {
 /// - each is the read of `order`, `lines`, the last item and `sku`, from the whole.
 #[test]
 fn a_path_of_keys_and_indexes_is_a_read_of_them() {
-    let read = Gives::Read(Read {
-        within: Vec::new(),
-        steps: vec![
+    let read = Gives::Read(Read::new(
+        Vec::new(),
+        vec![
             Step::Key("order".to_owned()),
             Step::Key("lines".to_owned()),
             Step::Index(-1),
             Step::Key("sku".to_owned()),
         ],
-    });
+    ));
 
     for text in [
         "order.lines[-1].sku",
@@ -144,91 +156,97 @@ fn a_built_object_and_a_built_list_give_what_they_are_built_of() {
     );
 }
 
-/// A call of `JSONata`'s function gives what the function gives, with its arguments: the value on the left of `~>` first, and what the call is evaluated at where it leaves out the first.
+/// A call of a function, written or made by `~>`, gives anything, with each read that it may make: of what it is evaluated at, which a function may take for a first argument that the call leaves out, of what names its function where that is read, of its arguments, and of the left operand of the `~>`.
 ///
-/// Scenario: `$string(order.total)`, `order.total ~> $string()`, `order.total ~> $string`, and `order.lines.$string()`.
+/// Scenario: `$string(order.total)`, `order.total ~> $string()`, `order.total ~> $string`, `order.lines.$string()`, `string(total)` without its `$`, and `(order.format)(total)`, which calls what a path gives.
 ///
 /// Expected behavior:
-/// - the first three are a call of `$string`, which gives text and gives none where an argument gives none, with the read of `order.total` as its argument;
-/// - the last gives anything, with the read of `order.lines` and the call of `$string` on each of its items.
+/// - the first gives the read of the whole and of `order.total`;
+/// - the second gives the read of `order.total`, and the call with the read of the whole;
+/// - the third gives the read of `order.total`, and the function;
+/// - the fourth gives the read of `order.lines`, and the call with the read of each of its items;
+/// - the fifth gives the read of the whole, of `string` and of `total`;
+/// - the last gives the read of the whole, of `order.format` and of `total`.
 #[test]
-fn a_call_gives_what_its_function_gives() {
-    for text in [
-        "$string(order.total)",
-        "order.total ~> $string()",
-        "order.total ~> $string",
-    ] {
-        let Gives::Call(function, arguments) = gives(text) else {
-            panic!("{text} is no call");
-        };
-        assert_eq!(
-            (function.name, function.gives, function.missing),
-            ("string", Type::Text, Missing::WhereAnArgumentMayBe),
-            "{text}"
-        );
-        assert_eq!(arguments, vec![whole(&["order", "total"])], "{text}");
+fn a_call_gives_anything_with_each_read_that_it_may_make() {
+    let pairs = [
+        (
+            "$string(order.total)",
+            Gives::Unknown(vec![whole(&[]), whole(&["order", "total"])]),
+        ),
+        (
+            "order.total ~> $string()",
+            Gives::Unknown(vec![
+                whole(&["order", "total"]),
+                Gives::Unknown(vec![whole(&[])]),
+            ]),
+        ),
+        (
+            "order.total ~> $string",
+            Gives::Unknown(vec![whole(&["order", "total"]), Gives::Function]),
+        ),
+        (
+            "order.lines.$string()",
+            Gives::Unknown(vec![
+                whole(&["order", "lines"]),
+                Gives::Unknown(vec![inside(&["order", "lines"], &[])]),
+            ]),
+        ),
+        (
+            "string(total)",
+            Gives::Unknown(vec![whole(&[]), whole(&["string"]), whole(&["total"])]),
+        ),
+        (
+            "(order.format)(total)",
+            Gives::Unknown(vec![
+                whole(&[]),
+                whole(&["order", "format"]),
+                whole(&["total"]),
+            ]),
+        ),
+    ];
+
+    for (text, expected) in pairs {
+        assert_eq!(gives(text), expected, "{text}");
     }
-
-    let Gives::Unknown(operands) = gives("order.lines.$string()") else {
-        panic!("the path that calls is known");
-    };
-    let [read, Gives::Call(function, arguments)] = operands.as_slice() else {
-        panic!("{operands:?}");
-    };
-    assert_eq!(*read, whole(&["order", "lines"]));
-    assert_eq!(function.name, "string");
-    assert_eq!(*arguments, vec![inside(&["order", "lines"], &[])]);
 }
 
-/// A parameter that takes a list of a type is given a read as it is written, so that the check can take a read that steps through a list by a key as the list of what the items give.
+/// A name that the expression binds is no function of `JSONata`'s, however it is bound, and a function named and not called gives a function, as a regular expression does; a name that is neither gives anything.
 ///
-/// Scenario: `$sum(order.lines.price)`.
-///
-/// Expected behavior:
-/// - it is a call of `$sum`, whose one parameter takes a list of numbers, with the read of `order.lines.price` as its argument.
-#[test]
-fn a_parameter_that_takes_a_list_is_given_the_read_as_it_is_written() {
-    let Gives::Call(function, arguments) = gives("$sum(order.lines.price)") else {
-        panic!("the sum is no call");
-    };
-
-    assert_eq!(function.name, "sum");
-    assert_eq!(
-        function
-            .parameters
-            .iter()
-            .map(|parameter| parameter.takes)
-            .collect::<Vec<_>>(),
-        [Type::List(&Type::Number)]
-    );
-    assert_eq!(arguments, vec![whole(&["order", "lines", "price"])]);
-}
-
-/// A name that the expression binds is no call of `JSONata`'s function of that name, and a function named and not called gives a function.
-///
-/// Scenario: `($string := $uppercase; $string(a))`, `$string` alone, and `/a+/`.
+/// Scenario: `$string` bound by `:=`, by `@`, by `#` after a key and by `#` after a filter, and named after; each text again with `$other` bound in its place; then `$string` alone, `/a+/` and `$other` alone.
 ///
 /// Expected behavior:
-/// - the first gives anything;
-/// - the second and the third give a function.
+/// - each text that binds `$string` holds no function;
+/// - each that binds `$other` holds one;
+/// - `$string` and `/a+/` give a function, and `$other` gives anything.
 #[test]
-fn a_bound_name_is_no_call_and_a_named_function_gives_a_function() {
-    assert!(matches!(
-        gives("($string := $uppercase; $string(a))"),
-        Gives::Unknown(_)
-    ));
+fn a_bound_name_is_no_function_and_a_named_function_gives_a_function() {
+    for form in [
+        "($◊ := 1; $string)",
+        "items@$◊.$string",
+        "items#$◊.$string",
+        "items[x]#$◊.$string",
+    ] {
+        let bound = form.replace('◊', "string");
+        let other = form.replace('◊', "other");
+
+        assert!(!holds_a_function(&gives(&bound)), "{bound}");
+        assert!(holds_a_function(&gives(&other)), "{other}");
+    }
     assert_eq!(gives("$string"), Gives::Function);
     assert_eq!(gives("/a+/"), Gives::Function);
+    assert_eq!(gives("$other"), Gives::Unknown(Vec::new()));
 }
 
-/// What an expression reads is each read that it is worked out from: a filter reads within each item of what it filters, and a step that is no key ends the read.
+/// What an expression reads is each read that it is worked out from: a filter reads within each item of what it filters, however deep the filters stand, and a step that is no key ends the read.
 ///
-/// Scenario: `order.lines[price > 10].sku`, `order.*.total`, and `a ? b.c : 1`.
+/// Scenario: `order.lines[price > 10].sku`, `order.lines[parts[price > 10]].sku`, `order.*.total`, and `a ? b.c : 1`.
 ///
 /// Expected behavior:
 /// - the first reads `price` within each item of `order.lines`, and `order.lines.sku`;
-/// - the second reads `order` alone;
-/// - the third reads `a` and `b.c`.
+/// - the second reads `price` within each item of `parts` within each item of `order.lines`, then `parts` within each item of `order.lines`, and `order.lines.sku`;
+/// - the third reads `order` alone;
+/// - the last reads `a` and `b.c`.
 #[test]
 fn an_expression_reads_what_it_is_worked_out_from() {
     let reads = |text: &str| -> Vec<Read> {
@@ -253,9 +271,43 @@ fn an_expression_reads_what_it_is_worked_out_from() {
             read(whole(&["order", "lines", "sku"])),
         ]
     );
+    assert_eq!(
+        reads("order.lines[parts[price > 10]].sku"),
+        vec![
+            read(inside(&["order", "lines", "parts"], &["price"])),
+            read(inside(&["order", "lines"], &["parts"])),
+            read(whole(&["order", "lines", "sku"])),
+        ]
+    );
     assert_eq!(reads("order.*.total"), vec![read(whole(&["order"]))]);
     assert_eq!(
         reads("a ? b.c : 1"),
         vec![read(whole(&["a"])), read(whole(&["b", "c"]))]
+    );
+}
+
+/// A read is equal to another, and hashes alike, by the keys and indexes that lead to what it starts from and by those that it reads from there, however it is held; the same keys and indexes read from another place make another read, and so do the same keys split otherwise between the two.
+///
+/// Scenario: the read of `price` in `order.lines[parts[price > 10]]`, which stands within two filters, and the same read built from its keys; then `price` read within each item of `order` and within each item of `items`; then `lines` read within each item of `order`, and `order.lines` read from the whole.
+///
+/// Expected behavior:
+/// - the first two are equal, and hash alike;
+/// - each of the other two pairs is unequal.
+#[test]
+fn a_read_is_equal_and_hashes_alike_by_its_keys_and_indexes() {
+    let expression = Expression::parse("order.lines[parts[price > 10]]").unwrap();
+    let read = expression.reads()[0].clone();
+    let built = Read::new(keys(&["order", "lines", "parts"]), keys(&["price"]));
+    let hasher = RandomState::new();
+
+    assert_eq!(read, built);
+    assert_eq!(hasher.hash_one(&read), hasher.hash_one(&built));
+    assert_ne!(
+        Read::new(keys(&["order"]), keys(&["price"])),
+        Read::new(keys(&["items"]), keys(&["price"]))
+    );
+    assert_ne!(
+        Read::new(keys(&["order"]), keys(&["lines"])),
+        Read::new(Vec::new(), keys(&["order", "lines"]))
     );
 }

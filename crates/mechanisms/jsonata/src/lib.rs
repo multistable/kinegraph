@@ -10,9 +10,8 @@
 //!
 //! An [`Expression`] writes no function, and names none of `JSONata`'s that evaluates a
 //! text, reads the clock or draws at random, so the same reads give the same value. What
-//! it [`Gives`] is worked out from its tree, form by form, before it is evaluated: a
-//! [`Read`] for each place that it reads from, and a [`Function`] for each call of one of
-//! `JSONata`'s functions, with what it takes and gives.
+//! it [`Gives`] is worked out from its tree, form by form, before it is evaluated, with a
+//! [`Read`] for each place that it may read from.
 //!
 //! The evaluator is the one of `jsonata-core` that walks the tree, over the very tree
 //! that the parse gave. Each evaluation reads the wall clock once, as it starts, for
@@ -22,9 +21,9 @@
 mod bounds;
 mod expression;
 mod failure;
-mod functions;
 mod gives;
 mod path;
+mod read;
 mod refused;
 mod tree;
 mod value;
@@ -32,6 +31,6 @@ mod value;
 pub use bounds::{MOST_CHARACTERS, MOST_DEPTH};
 pub use expression::Expression;
 pub use failure::{Failure, Refusal, Unread};
-pub use functions::{Function, Missing, Parameter, Passed, Type};
-pub use gives::{Gives, Read};
+pub use gives::Gives;
 pub use path::{Path, Step};
+pub use read::Read;

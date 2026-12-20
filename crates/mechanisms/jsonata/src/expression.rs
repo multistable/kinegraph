@@ -8,7 +8,8 @@ use serde_json::Value;
 
 use crate::bounds::{MOST_CHARACTERS, MOST_DEPTH, depth};
 use crate::failure::{Failure, Refusal, Unread};
-use crate::gives::{Gives, Read, gives};
+use crate::gives::{Gives, gives};
+use crate::read::Read;
 use crate::refused::refused;
 use crate::value;
 
@@ -29,7 +30,10 @@ impl Expression {
     ///
     /// # Errors
     ///
-    /// Returns the [`Refusal`] of the first of those that it finds, in that order.
+    /// Returns the [`Refusal`] of the first of those that it finds, in that order; of what
+    /// the text may not write, the first that the walk meets: depth first and from left to
+    /// right, each tree before the trees that it holds, and a path's names, bound by `@`
+    /// and `#`, before its steps.
     pub fn parse(text: &str) -> Result<Self, Refusal> {
         let characters = text.chars().count();
         if characters > MOST_CHARACTERS {
