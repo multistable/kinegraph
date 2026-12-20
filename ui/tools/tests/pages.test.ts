@@ -130,12 +130,13 @@ test("the kit's classes are read under its headings", () => {
  *
  * Scenario: two kits, each with a head of two lines, are read: one leaves a block open, and one
  * holds a selector that the CSS parser takes and the selector parser does not. A third leaves a
- * block open in its head.
+ * block open in its head, and a fourth leaves one open after a head that a line break opens.
  *
  * Expected behavior:
  * - the first is refused at the line where the open block starts, with the CSS parser's reason;
  * - the second is refused at the line of the rule, with the selector parser's reason;
- * - the third is taken, with the classes of its parts.
+ * - the third is taken, with the classes of its parts;
+ * - the fourth is refused at its line, the line break counted.
  */
 test("a kit that a parser cannot read is refused at its line", () => {
   const head = "/* SPDX */\n/* The head. */\n\n.k-a { gap: 0; }\n\n/* x */\n";
@@ -144,6 +145,7 @@ test("a kit that a parser cannot read is refused at its line", () => {
     kitHeadings(`${head}.k-b { gap: 0;\n`),
     kitHeadings(`${head}.k-c:: { gap: 0; }\n`),
     kitHeadings("/* SPDX */\n.k-open { gap: 0;\n\n.k-a { gap: 0; }\n"),
+    kitHeadings("\n/* SPDX */\n\n.k-b { gap: 0;\n"),
   ]).toEqual([
     { kind: "refused", line: 7, says: "kit.css cannot be read at line 7: Unclosed block" },
     {
@@ -152,6 +154,7 @@ test("a kit that a parser cannot read is refused at its line", () => {
       says: "kit.css cannot be read at line 7: Expected a pseudo-class or pseudo-element.",
     },
     { kind: "taken", headings: [["base", ["k-a"]]] },
+    { kind: "refused", line: 4, says: "kit.css cannot be read at line 4: Unclosed block" },
   ]);
 });
 
