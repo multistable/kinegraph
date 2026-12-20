@@ -134,7 +134,7 @@ export function hashes(files: readonly ArtifactFile[]): string[] {
 
 /**
  * Returns the artifact's index, which says that code alone edits the artifact's page, and that no
- * preview loads a library. When the system was first made, and the page's own fields, its sections,
+ * preview loads a library. When the system was first made, and that page's own fields, its sections,
  * groups, groups of assets, blobs and the sections of its docs, which a first build makes empty
  * since the system has no asset, are kept from the live index.
  */
