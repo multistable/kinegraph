@@ -151,7 +151,7 @@ fn unnamed<'a>(files: impl Iterator<Item = &'a str>) -> Result<Vec<String>, Stri
     let program = contexts.lines().filter(|line| line.contains(PROGRAM));
     may.extend(program.flat_map(|line| linked(CONTEXTS, line)));
     let refused = kept.into_iter().filter(|(page, _)| !may.contains(*page));
-    Ok(refused.map(|(page, line)| format!("{page}:{line}: It keeps a table headed `{NOT_SAID}`, but it is not a context's own page, one of the program's pages that `{CONTEXTS}` names, or a page that a context's never-says names")).collect())
+    Ok(refused.map(|(page, line)| format!("{page}:{line}: It keeps a table headed `{NOT_SAID}`, but it is not a context's own page, one of the program's pages that `{CONTEXTS}` names, or a page that a context's page names under \"Never says\"")).collect())
 }
 
 /// Returns the files that the relative links of `line`, in the file `file`, lead to, from the repository's root.
