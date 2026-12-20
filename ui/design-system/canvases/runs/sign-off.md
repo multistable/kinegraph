@@ -24,10 +24,10 @@ Each is a post-it's decision, signed off with the canvas:
 - **No count of runs by status is drawn** (`R02-States`): the call that finds runs answers a list and no count, so the list is found by status.
 - **"Status · open"** (`R01-Runs`): a run's status, then the kinds of its open that a person answers, and where there is none, each kind that is open.
 - **"Started by"** (`R01-Runs`): the record's own fields, which are who started it by name, the trigger of a request at the door, or the run that called it.
-- **The list's place** (`R01-Runs`): `runs`, in the shell's bar, opens this page, and a run's id opens its page.
+- **The list's place** (`R01-Runs`): `runs`, in the shell's bar, opens the list, and a run's id opens its page.
 - **Lists are read on request** (`R01-Runs`): "Read again" reads the list once more, and "Read more" its next part (DS-COND-004).
 - **At 390 px** (`R04-RunsNarrow`): the places, the filters and the tabs scroll sideways; what waits for a person comes before the list; each run folds into a `stack-row` of three lines, and drops who started it, which the run's page says.
-- **Dark and narrow draw the list as it is most often seen** (`R04-RunsNarrow`): the states of `R02-States` are drawn once, at 1440 px in light.
+- **Left out of dark and narrow** (`R04-RunsNarrow`): the states of `R02-States` are drawn once, at 1440 px in light, since dark and narrow draw the list as it is most often seen.
 - **Drawn by the system, and not again here** (`R02-States`): nothing waits for a person, `internal_error`, and signed out, which the system's board `S11-Conditions` draws.
 
 ## Left open by the sign-off
