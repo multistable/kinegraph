@@ -111,7 +111,7 @@ A turn that has asked the model, and that leaves no use open while the work goes
 
 **The service's answer is judged as `llm`'s table judges it** (pack §6), but where its status is 200, which is a reply. So a turn's attempt fails with `llm.rate_limited`, `llm.auth_error`, `llm.bad_request`, `llm.api_error` or `llm.unavailable` as there, with the same `details`, and the machine decides what follows, as for any turn (machine §5.3, §5.4).
 
-**The state is a value, and has a value's bound** ([bounds](bounds.md) §1). Where what a turn would keep passes it, the turn keeps nothing and closes the firing on `failed`, with `agent.transcript_full`. Nothing here shortens a transcript.
+**What a turn settles with is a value, and has a value's bound** ([bounds](bounds.md) §1), as the result of an attempt does ([types](types.md) §2.5). It holds the state, and beside it each use's `with` and each approval's `context`. Where what a turn would settle with would not pass that bound, the turn keeps nothing and closes the firing on `failed`, with `agent.transcript_full`. Nothing here shortens a transcript.
 
 ## 4. A use that a person allows
 
@@ -141,7 +141,7 @@ Where the node states no `output_schema`, a reply that holds no use and ends the
 | `agent.reply_cut` | a reply was cut at `max_tokens` | `usage`, as `done` gives it |
 | `agent.turns_spent` | `turns` turns had asked the model, and the work was not over | `usage`, as `done` gives it |
 | `agent.window_ended` | the agent's window ended | `usage`, as `done` gives it |
-| `agent.transcript_full` | what the process keeps would pass a value's bound | `usage`, as `done` gives it |
+| `agent.transcript_full` | what a turn would settle with would pass a value's bound | `usage`, as `done` gives it |
 
 The error's `message` is the model's own where the model gave up. The six `llm` error types of §3 are the kind's too, and the firing closes on `failed` with one of them where a turn's attempts are spent, as with any error of a failed attempt (manifest §3). The kind's manifest states the fourteen in `failures` (errors §4).
 
@@ -214,6 +214,6 @@ Never said, with what is said instead:
 
 **Why nothing bounds what an agent uses of its model in all.** A bound on cost needs prices, which are the service's and change. A bound on tokens in all would stop the work at a point that no author could name beforehand. `turns` and `max_tokens` are an author's to state, and each bounds a part.
 
-**Why nothing shortens a transcript.** What a model may forget is a question of the work, and no engine can answer it for every agent. An agent whose transcript outgrows its model fails as its service says, and one whose transcript outgrows a value fails by its own error type.
+**Why nothing shortens a transcript.** What a model may forget is a question of the work, and no engine can answer it for every agent. An agent whose transcript outgrows its model fails as its service says, and one whose turn would settle with more than a value may hold fails by its own error type.
 
 **Why `usage` is a sum.** A record keeps the attempts of a process's newest turn alone (record §2.3), so the turns before it leave no trace of their own there. The sum is kept in the state, and the firing gives it where it closes on `done`, or on `failed` with one of the kind's own eight error types (§5).
