@@ -270,10 +270,24 @@ const DISAGREEING: [string, Record<string, unknown>][] = [
  *
  * Expected behavior:
  * - each planted table is refused with exactly one fault: a colour of one value for both themes
- *   is said once, not once for each theme.
+ *   is said once, not once for each theme;
+ * - each fault opens with words, or with the family that it is about, in backticks.
  */
 test("a table whose fields disagree is refused, once for each disagreement", () => {
-  const said = DISAGREEING.map(([fault, changed]) => [fault, faults(small(changed)).length]);
+  const said = DISAGREEING.map(([fault, changed]): [string, readonly string[]] => [
+    fault,
+    faults(small(changed)),
+  ]);
 
-  expect(said).toEqual(DISAGREEING.map(([fault]) => [fault, 1]));
+  expect(said.map(([fault, found]) => [fault, found.length])).toEqual(
+    DISAGREEING.map(([fault]) => [fault, 1]),
+  );
+  expect(said.map(([, found]) => found[0]?.split(" ")[0])).toEqual([
+    "`duration`:",
+    "a",
+    "`size`:",
+    "13",
+    ...Array.from({ length: 8 }, () => "`color`:"),
+    ...Array.from({ length: 3 }, () => "`type`:"),
+  ]);
 });

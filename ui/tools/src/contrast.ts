@@ -77,7 +77,7 @@ export function pairs(source: string, table: Table): Listed {
   try {
     parsed = JSON.parse(source);
   } catch {
-    return { kind: "refused", faults: ["contrast.json is not JSON"] };
+    return { kind: "refused", faults: ["`contrast.json` is not JSON"] };
   }
   const fields = record(parsed);
   const faults: string[] = [];

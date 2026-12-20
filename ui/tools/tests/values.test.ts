@@ -115,7 +115,8 @@ test("a colour, a face or a size of a board's own is refused", () => {
  * it: a face's and a size's, each in a `<style>` and in an element's `style`.
  *
  * Expected behavior:
- * - each is refused at its line, by `board-face` or `board-size`.
+ * - each is refused at its line, by `board-face` or `board-size`, and says the value read, the
+ *   property or the size first, in backticks.
  */
 test("a face or a size from a design token that the board declares again is refused", () => {
   const again = [
@@ -125,11 +126,11 @@ test("a face or a size from a design token that the board declares again is refu
     board("", '<i style="--mark-small:9px;font-size:var(--mark-small)">i</i>'),
   ];
 
-  expect(again.map((one) => where(one))).toEqual([
-    ["board-face:7"],
-    ["board-size:7"],
-    ["board-face:10"],
-    ["board-size:10"],
+  expect(again.map((one) => faultsOf(one))).toEqual([
+    [["board-face", 7, "`font-family` names a face of the board's own, var(--font-text)"]],
+    [["board-size", 7, "`var(--mark-small)` is not on the type scale"]],
+    [["board-face", 10, "`font` names a face of the board's own, 400 12px var(--font-text)"]],
+    [["board-size", 10, "`var(--mark-small)` is not on the type scale"]],
   ]);
 });
 
@@ -170,6 +171,10 @@ test("a design token that the stylesheet does not declare is refused", () => {
       [13, "--Space-4"],
       [13, "color"],
       [16, "--nope"],
-    ].map(([line, name]) => ["board-token", line, `${name} is no design token of the stylesheet`]),
+    ].map(([line, name]) => [
+      "board-token",
+      line,
+      `\`${name}\` is no design token of the stylesheet`,
+    ]),
   );
 });

@@ -325,7 +325,7 @@ function declarationFaults(
       faults.push({
         title: "board-token",
         line,
-        says: `${name} is no design token of the stylesheet`,
+        says: `\`${name}\` is no design token of the stylesheet`,
       });
     }
   }
@@ -340,7 +340,7 @@ function declarationFaults(
   }
   const onScale = size?.length === 1 && drawn.sizes.has(size.map(String).join(""));
   if (size !== undefined && !wide && !onScale && !token(size, drawn, own, "--")) {
-    const says = `${size.map(String).join(" ")} is not on the type scale`;
+    const says = `\`${size.map(String).join(" ")}\` is not on the type scale`;
     faults.push({ title: "board-size", line, says });
   }
   return faults;

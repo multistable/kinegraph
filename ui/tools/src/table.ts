@@ -127,7 +127,7 @@ function colourFaults(colours: readonly DesignToken[], faults: string[]): void {
     const own = layer(colour);
     if (own === "raw" && typeof colour.value !== "string") {
       faults.push(
-        `color: \`${colour.name}\` is raw, and takes one value: a meaning takes the themes`,
+        `\`color\`: \`${colour.name}\` is raw, and takes one value: a meaning takes the themes`,
       );
     }
     for (const written of values(colour)) {
@@ -135,13 +135,13 @@ function colourFaults(colours: readonly DesignToken[], faults: string[]): void {
       const target = colours.find((other) => other.name === named);
       if (named === undefined && !(HEX.test(written) && own === "raw")) {
         faults.push(
-          `color: \`${colour.name}\` is \`${written}\`: a raw colour is hex, and any other an alias`,
+          `\`color\`: \`${colour.name}\` is \`${written}\`: a raw colour is hex, and any other an alias`,
         );
       } else if (named !== undefined && target === undefined) {
-        faults.push(`color: \`${colour.name}\` names \`${named}\`, which is no colour`);
+        faults.push(`\`color\`: \`${colour.name}\` names \`${named}\`, which is no colour`);
       } else if (target !== undefined && !BELOW[own].some((below) => below === layer(target))) {
         faults.push(
-          `color: \`${colour.name}\` (${own}) names \`${target.name}\`, not a colour below`,
+          `\`color\`: \`${colour.name}\` (${own}) names \`${target.name}\`, not a colour below`,
         );
       }
     }
@@ -196,12 +196,12 @@ function familyFaults(
     if (!NAMED.has(name) && designTokens.length > MOST_DESIGN_TOKENS) {
       const most = MOST_DESIGN_TOKENS;
       faults.push(
-        `${name}: ${designTokens.length} design tokens, where the artifact takes ${most}`,
+        `\`${name}\`: ${designTokens.length} design tokens, where the artifact takes ${most}`,
       );
     }
     for (const { name: named } of designTokens) {
       if (names.has(named)) {
-        faults.push(`${name}: \`${named}\` is named twice, and the artifact keeps one`);
+        faults.push(`\`${name}\`: \`${named}\` is named twice, and the artifact keeps one`);
       }
       names.add(named);
     }
@@ -224,10 +224,10 @@ function typeStyles(taken: Taken, faults: string[]): Style[] {
     } of group.styles) {
       const face = family ?? group.family;
       if (!faces.has(face)) {
-        faults.push(`type: the style \`${name}\` is in the face \`${face}\`, which is none`);
+        faults.push(`\`type\`: the style \`${name}\` is in the face \`${face}\`, which is none`);
       }
       if (styles.some((other) => other.name === name)) {
-        faults.push(`type: the style \`${name}\` is named twice`);
+        faults.push(`\`type\`: the style \`${name}\` is named twice`);
       }
       styles.push({ name, face, fontSize, lineHeight, fontWeight, letterSpacing, usage });
     }

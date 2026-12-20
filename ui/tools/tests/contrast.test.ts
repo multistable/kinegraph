@@ -144,7 +144,7 @@ test("contrast pairs that lack a colour, or name one that the table lacks, are r
 
   const found = refusals(JSON.stringify(planted));
 
-  expect([READ.kind, refusals("{")]).toEqual(["taken", ["contrast.json is not JSON"]]);
+  expect([READ.kind, refusals("{")]).toEqual(["taken", ["`contrast.json` is not JSON"]]);
   expect(found).toEqual([
     "`contrast.json`: `text[0]` lacks its `text` or its `beside`",
     "`contrast.json`: `text[1]` names `paper-0`, which is no colour of the table",
