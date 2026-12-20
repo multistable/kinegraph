@@ -155,18 +155,19 @@ function times(title: string, line: number, count: number): string[] {
  *
  * Scenario: a board's styles write colours in hex, by name and by each function of colour, in
  * properties of colour and of other kinds, in a board's own custom property, nested in another
- * function, and in an element's own `style`, quoted either way; faces by name, in a list, after a
- * design token's, before one in a `font` and after one there, through a board's own custom property
- * and as a design token's fallback; sizes off the type scale, through a board's own custom
- * property, in `rem`, by `calc()` and `min()`, as a design token's fallback, and as SVG's
- * attributes, each of colour, face and size; a face as a CSS-wide keyword among others, and as a
- * design token of a colour; a size by a property in capitals. A `<style>` with an attribute of its
- * own holds a colour. Its other styles read design tokens, a size and a face by `var()` in either
- * case, give each CSS-wide keyword as a face or a size, name parts of the board by `url(#…)`, write
- * `transparent` in either case, `currentcolor`, `unset` and a colour's name as a string, take a
- * size of the scale before a line height with or without spaces and before `!important`, and hide a
- * colour in a comment, and a face's design token after one in SVG's attribute. An HTML element has
- * SVG's attributes of colour. One block, and one element's `style`, start a line of their own.
+ * function, by a function of colour over a design token, and in an element's own `style`, quoted
+ * either way; faces by name, in a list, after a design token's, before one in a `font` and after
+ * one there, through a board's own custom property and as a design token's fallback; sizes off the
+ * type scale, through a board's own custom property, in `rem`, by `calc()` and `min()`, as a design
+ * token's fallback, and as SVG's attributes, each of colour, face and size; a face as a CSS-wide
+ * keyword among others, and as a design token of a colour; a size by a property in capitals. A
+ * `<style>` with an attribute of its own holds a colour. Its other styles read design tokens, a
+ * size and a face by `var()` in either case, give each CSS-wide keyword as a face or a size, name
+ * parts of the board by `url(#…)`, write `transparent` in either case, `currentcolor` in either
+ * case, `unset` and a colour's name as a string, take a size of the scale before a line height with
+ * or without spaces and before `!important`, and hide a colour in a comment, and a face's design
+ * token after one in SVG's attribute. An HTML element has SVG's attributes of colour. One block,
+ * and one element's `style`, start a line of their own.
  *
  * Expected behavior:
  * - each is refused at its line, by `board-colour`, `board-face` or `board-size`, each colour once;
@@ -198,9 +199,9 @@ test("a colour, a face or a size of a board's own is refused", () => {
       ".prose{--s: 9px; font-size: var(--s)}",
       ".prose{--gap2: #f00}",
       ".prose{font-size:0.5rem;font-size:calc(9px);font-size:min(10px, 2vw)}",
-      ".prose{color:light-dark(red, blue);background:color-mix(in srgb, red, var(--ink))}",
+      ".prose{color:light-dark(red, blue);background:color-mix(in srgb, red, var(--ink));color:rgb(from var(--ink) r g b / 50%);border-color:color-mix(in srgb, var(--ink) 40%, transparent);outline-color:contrast-color(var(--ink))}",
       ".prose{font:400 12px var(--font-text), serif;font-family:var(--font-text, Inter);font-size:var(--ink, 9px)}",
-      '.prose{color:unset;color:currentcolor;background:transparent;content:"red";border-color:TRANSPARENT}',
+      '.prose{color:unset;color:currentcolor;outline-color:currentColor;background:transparent;content:"red";border-color:TRANSPARENT}',
       ".prose{font:400 12px var(--font-text) !important;font:400 12px / 10px var(--font-text);font:400 12px/1.45 var(--font-text);font-size:var(--mark-small);font:400 var(--mark-small) var(--font-text);font-family:VAR(--font-text)}",
     ].join("\n"),
     [
@@ -232,7 +233,7 @@ test("a colour, a face or a size of a board's own is refused", () => {
     "board-size:27",
     "board-colour:28",
     ...times("board-size", 29, 3),
-    ...times("board-colour", 30, 3),
+    ...times("board-colour", 30, 6),
     "board-face:31",
     "board-face:31",
     "board-size:31",

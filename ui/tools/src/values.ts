@@ -21,6 +21,11 @@ import {
   tokenize,
 } from "@csstools/css-tokenizer";
 
+/** The functions of colour, a call of which is a colour, read or not: a tint is a new colour. */
+const COLOUR_FUNCTIONS = new Set(
+  "rgb rgba hsl hsla hwb lab lch oklab oklch color color-mix contrast-color".split(" "),
+);
+
 /** Returns the values of a text, as CSS reads them. */
 export function valuesOf(text: string): ComponentValue[] {
   return parseListOfComponentValues(tokenize({ css: text }));
@@ -48,10 +53,14 @@ export function calls(value: ComponentValue | undefined, name: string): value is
   return value !== undefined && isFunctionNode(value) && value.getName().toLowerCase() === name;
 }
 
-/** Returns each colour that CSS reads among values, nested ones too, but not a colour's parts. */
+/**
+ * Returns each colour among values, nested ones too, but not a colour's parts: what the colour
+ * parser reads as one, and each call of a colour function, which it may not resolve.
+ */
 export function colours(values: readonly ComponentValue[]): ComponentValue[] {
   return values.flatMap((value) => {
-    if (color(value) === false) {
+    const call = isFunctionNode(value) && COLOUR_FUNCTIONS.has(value.getName().toLowerCase());
+    if (color(value) === false && !call) {
       return colours(inside(value));
     }
     return keyword(value) === "transparent" ? [] : [value];
