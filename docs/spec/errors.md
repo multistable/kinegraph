@@ -6,7 +6,7 @@ Every way in which the work of a run fails has a name, its *error type*. The eng
 
 ## 1. An error, a failure and a violation
 
-**An error** is an exact object ([types](types.md) §2.1) of two keys, `type` and `message`, and of a third, `details`, where its error type states any:
+**An error** is an exact object ([types](types.md) §2.1) of two keys, `type` and `message`, and of a third, `details`, where its error type states any or, for an upkeep's error, where it holds any (§3.4):
 
 | Key | What it holds |
 |---|---|
@@ -103,7 +103,7 @@ An upkeep's job is of no kind (providers §5), so no manifest states what its wo
 | `description` | what went wrong where the kind fails so, for whoever reads the error | required |
 | `details` | the schema of the error's `details`, which is an object's. Left out, the error has no `details` | |
 
-**The engine validates the failure that arrives for a firing's attempt, from a worker or from a mounted program,** as it validates a result (types §2.5). A failure passes where its error type is one that the kind's manifest states, with the details that the manifest states for it. It passes also where its error type is one of the four of §3.1 that a worker's library, the library of a mounted process or a provider makes, `attempt.crashed`, `secret.not_found`, `connection.not_found` and `config.violated`, with the details that its row states. A failure that passes settles the attempt as the worker said. Any other is answered `violated` (worker §3), and the attempt fails with `failure.violated`, keeping what the failure said of another attempt.
+**The engine validates the failure that arrives for a firing's attempt, from a worker or from a mounted program,** as it validates a result (types §2.5). A failure passes where its error type is one that the kind's manifest states, with the details that the manifest states for it. It passes also where its error type is one of the four of §3.1 that a worker's library, the library of a mounted process or a provider makes, `attempt.crashed`, `secret.not_found`, `connection.not_found` and `config.violated`, with the details that its row states. A failure that passes settles the attempt as the worker said. Any other does not pass: a worker's is answered `violated` (worker §3), and the attempt fails with `failure.violated`, keeping what the failure said of another attempt.
 
 **The error that a process closes on `failed` with is one of its kind's too.** Where the kind's code gives the payload of `failed`, the payload is held to the errors that the kind states, and not to all that the port may emit (§5). In a turn's result it is validated with the result, and one that does not pass fails the attempt with `result.violated`. As an emission of a mounted program it arrives as an occurrence of its own, and one that does not pass becomes a closing on `failed` with `emission.violated` (types §2.5).
 
@@ -122,15 +122,15 @@ Neither law has its holder yet, and the change that builds a holder names it in 
 | | Law | Its holder, to come |
 |---|---|---|
 | X1 | **Every error of a run has a stated error type.** An error of a run, of a firing or of an item that the engine, a library, a provider or a runner makes has one of §3, made where its row says. One that a kind's code makes has one that the kind's manifest states | the types: §3 is one closed set of cases, written out for every client; a test for each row; and, for a kind's own, the validation of §4, under a suite over generated manifests |
-| X2 | **Details are what the error type states.** An error of a run holds the `details` that its error type states and no others, and none where it states none | a suite of properties over each error type of §3 and over generated manifests |
+| X2 | **Details are what the error type states.** Every error but an upkeep's holds the `details` that its error type states and no others, and none where it states none | a suite of properties over each error type of §3 and over generated manifests |
 
 ## 7. Words
 
 | Word | Meaning |
 |---|---|
-| **error** | what says that something failed: an error type, a message, and the details that the error type states |
+| **error** | what says that something failed: an error type, a message and, where it holds any, its details |
 | **error type** | the fixed name of a way of failing. An error holds it under the key `type` |
-| **details** | what an error holds beside its error type and its message, by keys that the error type states |
+| **details** | what an error holds beside its error type and its message, by keys that the error type states, or for an upkeep's error by any keys (§3.4) |
 
 *Error type* is [graphs](graphs.md)' word, said whole, since a type alone is what a value may be (types §2.1). A *failure* is [runs](runs.md)' word for the value that an attempt settles with where its work did not succeed, and a *violation* is the [types](types.md) page's for what describes a value that does not pass. This page states the form of both (§1).
 
