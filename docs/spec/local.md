@@ -79,7 +79,7 @@ A worker makes the three calls over HTTP (worker §3, §5), and the server answe
 
 **What the engine ends.** The runner settles an attempt as failed at the instant at which the worker page says that it has failed (§4): as `attempt.lost`, 90 seconds after the attempt was handed out or last beat; as `attempt.timed_out`, at its deadline; and as `attempt.no_worker`, where no worker was handed it in its `timeout_seconds` (worker §4). Each is an `attempt_settled` that the runner records.
 
-**The server's own work.** The server itself does the work of a kind of kinegraph's own that a worker does ([pack](pack.md) §1), and no worker is handed an attempt of it. Such an attempt is handed out at the instant at which the server begins it, it ends by its deadline as any attempt does, and the runner records its settlement.
+**The server's own work.** The server itself does the work of a kind of kinegraph's own that a worker does ([pack](pack.md) §1, [agent](agents.md)), and no worker is handed an attempt of it. Such an attempt is handed out at the instant at which the server begins it, it ends by its deadline as any attempt does, and the runner records its settlement.
 
 **Upkeep** (providers §5) is a job that a provider's worker is handed by its namespace, as it is handed any job. It is for no run, so nothing is recorded for one: the runner makes its next attempt by the rule that a firing's work has, and tells intake how the job ended, as the providers page says.
 

@@ -40,6 +40,7 @@ A run's output is a value too. One that passes the bound cannot be worked out, a
 | the id that a turn gives a job or an approval that it asks for | worker §3 |
 | a request's body, a list's page, and how long a request waits | API §1, §5, §6 |
 | what `http_request` reads of a reply, and what `llm` asks for | [pack](pack.md) §3, §6 |
+| how often an agent asks its model, what one asking may give back, and how long its firing stays open | [agent](agents.md) §1 |
 | how long a record is kept | [record](record.md) §5 |
 | the store's connections, and how long one is waited for | [settings](settings.md) §2 |
 | the occurrences of one execution of a program of Temporal's, and how long it lasts | [Temporal runner](temporal.md) §7 |
@@ -52,6 +53,7 @@ A run's output is a value too. One that passes the bound cannot be worked out, a
 - **A run's state, the time that a run lasts, and the events that one open firing takes in** (§1, foundations §2.6).
 - **The runs of a space, and the jobs that are open at one time.** A map's `max_concurrent` bounds the jobs of that one map (kinds §3).
 - **The jobs and the approvals that one process asks for**, in all and at one time (machine §5.11).
+- **What an agent's askings of its model use in all** (agent §6).
 - **Requests in a span of time.** The engine counts none, and refuses none for their number.
 - **The work of one expression.** The length of its text bounds what it says and not what it builds: a few characters write a long list. An expression that builds more than a value may hold fails where its result enters (§1), and nothing stops it sooner.
 
