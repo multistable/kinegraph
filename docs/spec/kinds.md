@@ -14,7 +14,7 @@ The kinds that shape a graph and that start a run. An author's own kinds are eff
 | `emit` | an emission to the run's caller | settles once |
 | `receive` | a receive | has no firing |
 | `call` | a call | stays open |
-| `approval` | an approval | stays open |
+| `approval` | an approval node | stays open |
 | `on_start`, `on_call` | a trigger | settles once |
 | `placeholder` | a node whose kind is not written yet | settles once, in attempts |
 
@@ -174,14 +174,14 @@ When the caller's run ends, the called run is asked to stop.
 | `context` | what a person needs to know to answer | a template | |
 | `window_seconds` | how long the approval waits for an answer, from 60 to 2,592,000. It is 259,200, three days, where left out | a literal | |
 
-An approval has three ports, and each closes:
+An approval node has three ports, and each closes:
 
 | Port | What it emits |
 |---|---|
 | `approved`, `rejected` | an object with `resolved_by`, who answered; `comment`, their words or null; and `resolved_at`, an instant |
 | `timed_out` | an object with `expired_at`, an instant |
 
-An approval asks no work of anything outside the engine, so nothing of it can fail, and it has no `failed` port. The first answer counts. Where none comes within the window, the approval closes on `timed_out`. Where the run ends first, the approval is withdrawn, and no answer to it is taken.
+An approval node asks no work of anything outside the engine, so nothing of it can fail, and it has no `failed` port. The first answer counts. Where none comes within the window, the node closes on `timed_out`. Where the run ends first, the approval is withdrawn, and no answer to it is taken.
 
 ## 7. Triggers
 

@@ -48,7 +48,7 @@ A record holds every firing of the run, each by its node and its tag:
 | `phase` | the firing's phase (foundations §2.3) |
 | `ports` | the ports that it made active |
 | `config`, `secrets` | for a firing whose work is done outside the machine: its configuration as it was resolved when the firing started, and the secrets that it reads, as a job carries both (worker §2) |
-| `asked` | for an approval: its title and its context as they were resolved (kinds §6) |
+| `asked` | for an approval node: its title and its context as they were resolved (kinds §6) |
 | `error` | where the firing failed: its error ([errors](errors.md) §1) |
 | `attempts` | the attempts at its work (§2.3) |
 | `turns` | for a process that takes turns: how many it has taken |

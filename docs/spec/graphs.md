@@ -54,6 +54,7 @@ Owns, each word with the page that defines it:
 | **receive** | [foundations](foundations.md) |
 | **process** | [foundations](foundations.md) |
 | **call** | [foundations](foundations.md) |
+| **approval node** | [foundations](foundations.md) |
 | **destination** | [types](types.md) |
 | **path** | [types](types.md) |
 | **position** | [types](types.md) |
