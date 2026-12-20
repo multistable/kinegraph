@@ -110,7 +110,7 @@ Never said, with what is said instead:
 | Not said | Said |
 |---|---|
 | register, of a worker | a worker asks for jobs, and is known while it asks |
-| heartbeat | beat |
+| heartbeat, of an attempt | beat |
 | lease, visibility timeout | a worker holds an attempt while it beats |
 | poll | take |
 

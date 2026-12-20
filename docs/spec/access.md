@@ -39,6 +39,8 @@ Never says, with what it says instead:
 |---|---|
 | token, of what a caller presents | credential |
 
+Nor does it say what the [principals](principals.md) page lists as never said, and it says what that page says instead.
+
 **Translates at:** **token**: runs' word; access says credential. **provider**: graphs' word for code whose kinds an outside system's catalogue defines; access says identity provider in full.
 
 ## Laws
