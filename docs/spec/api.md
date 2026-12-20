@@ -277,7 +277,7 @@ Each context keeps the four for its own calls.
 
 ## 11. Words
 
-These are the API's own words, and no context's. Every other word of this page is the one that its context's page defines, or, for the program's own words, the page of the program that states it ([contexts](contexts.md) §3).
+These are the API's own words, and its own sense of call, which graphs owns ([contexts](contexts.md) §3). Every other word of this page is the one that its context's page defines, or, for the program's own words, the page of the program that states it ([contexts](contexts.md) §3).
 
 | Word | Meaning |
 |---|---|
