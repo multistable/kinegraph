@@ -47,6 +47,14 @@ struct Map {
     imported_only_by: BTreeMap<String, Vec<String>>,
 }
 
+/// What keeps the map's check from judging: what is wrong, and what to do.
+pub(crate) struct Unjudged {
+    /// What is wrong.
+    pub(crate) what: String,
+    /// What to do.
+    pub(crate) fix: String,
+}
+
 /// Where a crate stands: its row, and its context and layer in the row `contexts`.
 struct Place<'a> {
     /// The row.
@@ -68,37 +76,35 @@ pub(crate) fn check(
             }
             Ok(u8::from(!faults.is_empty()))
         }
-        Err((what, fix)) => writeln!(err, "xtask map: {what} — fix: {fix}").map(|()| UNJUDGED),
+        Err(Unjudged { what, fix }) => {
+            writeln!(err, "xtask map: {what} — fix: {fix}").map(|()| UNJUDGED)
+        }
     }
 }
 
 /// Returns the contexts that the map lists, from the top, or what is wrong with the map and what to do: that it cannot be read, or is not of its form.
-pub(crate) fn contexts() -> Result<Vec<String>, (String, String)> {
+pub(crate) fn contexts() -> Result<Vec<String>, Unjudged> {
     read().map(|map| map.contexts)
 }
 
 /// Returns the map, or what is wrong with it and what to do: that it cannot be read, or is not of its form.
-fn read() -> Result<Map, (String, String)> {
-    toml::from_str(&file(FILE)?).map_err(|error| {
-        (
-            format!("`{FILE}` is not the map's form: {error}"),
-            format!("Write `{FILE}` as its header says."),
-        )
+fn read() -> Result<Map, Unjudged> {
+    toml::from_str(&file(FILE)?).map_err(|error| Unjudged {
+        what: format!("`{FILE}` is not the map's form: {error}"),
+        fix: format!("Write `{FILE}` as its header says."),
     })
 }
 
 /// Returns what the file `path` holds, or that it cannot be read and what to do.
-fn file(path: &str) -> Result<String, (String, String)> {
-    std::fs::read_to_string(path).map_err(|error| {
-        (
-            format!("`{path}` cannot be read: {error}."),
-            "Run it from the repository's root.".to_owned(),
-        )
+fn file(path: &str) -> Result<String, Unjudged> {
+    std::fs::read_to_string(path).map_err(|error| Unjudged {
+        what: format!("`{path}` cannot be read: {error}."),
+        fix: "Run it from the repository's root.".to_owned(),
     })
 }
 
 /// Returns each fault of the tree against the map, or what cannot be read and what to do.
-fn faults(pathspecs: &[String]) -> Result<Vec<String>, (String, String)> {
+fn faults(pathspecs: &[String]) -> Result<Vec<String>, Unjudged> {
     let map = read()?;
     let read = |program: &str, words: &[&str]| {
         let ran = Command::new(program)
@@ -107,18 +113,16 @@ fn faults(pathspecs: &[String]) -> Result<Vec<String>, (String, String)> {
             .stdin(Stdio::null())
             .output();
         let line = format!("`{program} {}`", words.join(" "));
-        let ran = ran.map_err(|error| {
-            (
-                format!("{line} did not start: {error}."),
-                format!("Install `{program}`, and put it on `PATH`."),
-            )
+        let ran = ran.map_err(|error| Unjudged {
+            what: format!("{line} did not start: {error}."),
+            fix: format!("Install `{program}`, and put it on `PATH`."),
         })?;
         let said = String::from_utf8_lossy(&ran.stderr);
         if !ran.status.success() {
-            return Err((
-                format!("{line} failed: {}.", said.trim()),
-                "Correct what it says.".to_owned(),
-            ));
+            return Err(Unjudged {
+                what: format!("{line} failed: {}.", said.trim()),
+                fix: "Correct what it says.".to_owned(),
+            });
         }
         Ok(String::from_utf8_lossy(&ran.stdout).into_owned())
     };
@@ -141,11 +145,9 @@ fn faults(pathspecs: &[String]) -> Result<Vec<String>, (String, String)> {
         ],
     )?;
     let pyproject = file("python/pyproject.toml")?;
-    let metadata: Value = serde_json::from_str(&metadata).map_err(|error| {
-        (
-            format!("`cargo metadata` said no JSON: {error}."),
-            "Correct what cargo says.".to_owned(),
-        )
+    let metadata: Value = serde_json::from_str(&metadata).map_err(|error| Unjudged {
+        what: format!("`cargo metadata` said no JSON: {error}."),
+        fix: "Correct what cargo says.".to_owned(),
     })?;
     let files: Vec<&str> = listed
         .split('\0')
