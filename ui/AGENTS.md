@@ -32,7 +32,7 @@ Owns:
 - **design rule**: a norm of the design system, `DS-<AREA>-NNN`, written in its leaf.
 - **lint**: a rule of ast-grep, a file of `tools/xtask/rules/`, named as a design rule's holder: the lint `<word>`. What the check `boards` runs has no name of its own.
 - **leaf**: a Markdown file of the design system that opens with the code that it covers.
-- **kit**: the parts that the page and the boards are drawn with: the classes `k-` of `components/kit.css`.
+- **kit**: the parts that the page and the boards are drawn with: the classes `k-` of `components/kit.css`, with the states and the pieces that they take, which are the sheet's other classes.
 - **canvas**: a Design canvas project, `canvas.json` and its boards, under `ui/design-system/canvases/<name>/`.
 - **board**: one page of a canvas, a `.dc.html` file.
 - **scaffold**: the classes that every board draws itself in: its sheet, heads, rows, notes and post-its, which `ui/tools/src/boards.ts` lists. No screen takes them.

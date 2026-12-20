@@ -38,12 +38,13 @@ export const SHEET = "ds/kinegraph/kinegraph.css";
 /** The heading of a post-it that names an addition to the system. */
 export const ADDITION = "Addition to the system";
 
-/** The mend of each fault, by its title: a design rule's word, or `refused` for unreadable CSS. */
+/** Each fault's mend, by its title, which its design rule's holder line names, or `refused`. */
 export const MENDS = {
   "board-links": `link \`${SHEET}\` and \`./support.js\` alone, and nothing on the web`,
   "board-colour": "take the colour from a design token, as `var(--…)`",
   "board-face": "take the face from a design token, as `var(--font-…)`",
-  "board-size": "take a size of the type scale, in `ui/design-system/foundations/tokens.json`",
+  "board-size":
+    "take a size of the type scale, written as `ui/design-system/foundations/tokens.json` writes it, such as `12px`",
   "board-token": "read a design token that `kinegraph.css` declares, or declare it on the board",
   "board-addition": `name the class in a post-it headed "${ADDITION}"`,
   "board-part": "name a part that `kinegraph.css` defines, or draw it as an addition",
