@@ -20,7 +20,14 @@ fn nested_too_far(refusal: Option<Refusal>) -> bool {
     match refusal {
         Some(Refusal::Deep) => true,
         Some(Refusal::Unread(Unread { code, .. })) => code.as_deref() == Some(PAST_THE_PARSER),
-        Some(Refusal::Long { characters: _ } | Refusal::NoPath) | None => false,
+        Some(
+            Refusal::Long { characters: _ }
+            | Refusal::WritesFunction
+            | Refusal::AppliesInPart
+            | Refusal::NamesFunction { name: _ }
+            | Refusal::NoPath,
+        )
+        | None => false,
     }
 }
 

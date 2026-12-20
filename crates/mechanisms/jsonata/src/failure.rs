@@ -16,6 +16,17 @@ pub enum Refusal {
     Deep,
     /// `JSONata` reads no expression in the text.
     Unread(Unread),
+    /// The expression writes a function, with `function` or `λ`.
+    WritesFunction,
+    /// The expression calls a function with `?` for an argument, which makes a function.
+    AppliesInPart,
+    /// The expression names a function of `JSONata`'s that it may not: one that evaluates
+    /// a text, reads the clock or draws at random, or `$toMillis` other than called with
+    /// one argument alone.
+    NamesFunction {
+        /// The function's name, with its `$`.
+        name: String,
+    },
     /// The text is an expression, and no path: a path is one key or more, each with
     /// indexes or none, and nothing else.
     NoPath,

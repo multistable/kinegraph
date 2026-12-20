@@ -4,25 +4,33 @@
 use jsonata_core::ast::AstNode;
 use jsonata_core::evaluator::error_code_prefix;
 use jsonata_core::parser::{self, ParserError};
+use serde_json::Value;
 
 use crate::bounds::{MOST_CHARACTERS, MOST_DEPTH, depth};
-use crate::failure::{Refusal, Unread};
+use crate::failure::{Failure, Refusal, Unread};
+use crate::gives::{Gives, Read, gives};
+use crate::refused::refused;
+use crate::value;
 
 /// An expression in `JSONata`, within its bounds.
 #[derive(Debug, Clone)]
 pub struct Expression {
     /// The tree that the parse gave, which is the one evaluated.
     tree: AstNode,
+    /// What the tree gives.
+    gives: Gives,
 }
 
 impl Expression {
     /// Parses `text`, and refuses it where it holds more than [`MOST_CHARACTERS`] code
-    /// points, where `JSONata` reads no expression in it, or where its tree is deeper than
-    /// [`MOST_DEPTH`].
+    /// points, where `JSONata` reads no expression in it, where its tree is deeper than
+    /// [`MOST_DEPTH`], or where it writes a function, calls one in part, or names one that
+    /// it may not.
     ///
     /// # Errors
     ///
-    /// Returns the [`Refusal`] of the first of those that it finds, in that order.
+    /// Returns the [`Refusal`] of the first of those that it finds, in that order, and of
+    /// the first function in the order that the text writes it.
     pub fn parse(text: &str) -> Result<Self, Refusal> {
         let characters = text.chars().count();
         if characters > MOST_CHARACTERS {
@@ -32,7 +40,33 @@ impl Expression {
         if depth(&tree, MOST_DEPTH) > MOST_DEPTH {
             return Err(Refusal::Deep);
         }
-        Ok(Self { tree })
+        if let Some(refusal) = refused(&tree) {
+            return Err(refusal);
+        }
+        let gives = gives(&tree);
+        Ok(Self { tree, gives })
+    }
+
+    /// Returns what the expression gives, by the form of its tree.
+    #[must_use]
+    pub fn gives(&self) -> &Gives {
+        &self.gives
+    }
+
+    /// Returns each place that the expression reads from, in the order of its tree.
+    #[must_use]
+    pub fn reads(&self) -> Vec<&Read> {
+        self.gives.reads()
+    }
+
+    /// Returns the value of the expression over `data`, or `None` where it gives none.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`Failure`] of `JSONata`'s evaluator, or one of a value that JSON cannot
+    /// hold.
+    pub fn evaluate(&self, data: &Value) -> Result<Option<Value>, Failure> {
+        value::evaluate(&self.tree, data)
     }
 
     /// Returns the tree that the parse gave.

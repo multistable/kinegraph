@@ -113,7 +113,7 @@ fn steps(tree: &AstNode) -> Option<Vec<Step>> {
 }
 
 /// Returns whether `step` binds no name and names no ancestor, as `@`, `#` and `%` do.
-fn plain(step: &PathStep) -> bool {
+pub(crate) fn plain(step: &PathStep) -> bool {
     let PathStep {
         node: _,
         stages: _,
@@ -130,7 +130,7 @@ fn plain(step: &PathStep) -> bool {
 
 /// Returns the index that stands between a step's brackets, or `None` where what stands
 /// there is no whole number, written alone or after `-`.
-fn index(inside: &AstNode) -> Option<i64> {
+pub(crate) fn index(inside: &AstNode) -> Option<i64> {
     if let AstNode::Number(number) = inside {
         return whole(*number);
     }

@@ -7,18 +7,30 @@
 //! its [`Step`]s say what it reads. A value is JSON, and what is missing is `None`,
 //! never null.
 //!
+//! An [`Expression`] writes no function, and names none of `JSONata`'s that evaluates a
+//! text, reads the clock or draws at random, so the same reads give the same value. What
+//! it [`Gives`] is worked out from its tree, form by form, before it is evaluated: a
+//! [`Read`] for each place that it reads from, and a [`Function`] for each call of one of
+//! `JSONata`'s functions, with what it takes and gives.
+//!
 //! The evaluator is the one of `jsonata-core` that walks the tree, over the very tree
 //! that the parse gave. Each evaluation reads the wall clock once, as it starts, for
-//! `JSONata`'s functions of time: a path calls no function, so no value of one depends
-//! on it.
+//! `JSONata`'s functions of time: no expression names one that reads it, so no value
+//! depends on it.
 
 mod bounds;
 mod expression;
 mod failure;
+mod functions;
+mod gives;
 mod path;
+mod refused;
+mod tree;
 mod value;
 
 pub use bounds::{MOST_CHARACTERS, MOST_DEPTH};
 pub use expression::Expression;
 pub use failure::{Failure, Refusal, Unread};
+pub use functions::{Function, Json, Missing, Parameter, Passed};
+pub use gives::{Gives, Read};
 pub use path::{Path, Step};
