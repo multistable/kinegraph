@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // The program that writes the generated files, run in a small repository of the test's own: what
 // it says and how it exits when a file is stale, when the table is refused and when it is given a
-// word that it does not take, and the refusal of a table whose font has no file and of a repository
-// with no table or no kit.
+// word that it does not take; the refusal of a table whose font has no file, of contrast pairs
+// that name no colour of the table, and of a repository with no table, no contrast pairs, no kit
+// or no folder of leaves; and how a page is laid out.
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
@@ -19,10 +20,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { afterAll, expect, test } from "vitest";
 
-import { generate, GENERATED, type Outcome } from "../src/files.ts";
+import { DESIGN, generate, GENERATED, type Outcome } from "../src/files.ts";
+import { LEAF_FOLDERS } from "../src/leaves.ts";
 
 const TOOLS = fileURLToPath(new URL("../", import.meta.url));
 const TABLE = "ui/design-system/foundations/tokens.json";
+const CONTRAST = "ui/design-system/foundations/contrast.json";
 const KIT = "ui/design-system/components/kit.css";
 const USAGE = "give nothing, which writes the files, or `--check`";
 const REASON =
@@ -61,15 +64,23 @@ function holding(files: Readonly<Record<string, string>>): string {
 }
 
 /**
- * Returns the root of a small repository: the program and its code, the table, a kit, and the
- * files given.
+ * Returns the root of a small repository: the program and its code, the folders of the leaves, with
+ * no leaf, the table, no contrast pairs, a kit, and the files given.
  */
 function repository(source: unknown, files: Readonly<Record<string, string>> = {}): string {
-  const root = holding({ [TABLE]: JSON.stringify(source), [KIT]: "a kit", ...files });
+  const root = holding({
+    [TABLE]: JSON.stringify(source),
+    [CONTRAST]: "{}",
+    [KIT]: ".k-a { gap: 0; }\n",
+    ...files,
+  });
   mkdirSync(join(root, "ui/tools"), { recursive: true });
   cpSync(join(TOOLS, "generate.ts"), join(root, "ui/tools/generate.ts"));
   cpSync(join(TOOLS, "src"), join(root, "ui/tools/src"), { recursive: true });
   symlinkSync(join(TOOLS, "node_modules"), join(root, "ui/tools/node_modules"));
+  for (const folder of LEAF_FOLDERS) {
+    mkdirSync(join(root, DESIGN, folder), { recursive: true });
+  }
   return root;
 }
 
@@ -91,9 +102,9 @@ function says(line: string): string | undefined {
   return line.split("::")[2]?.split("%0A")[0];
 }
 
-/** Returns where a finding of the given title at the first line of a file is. */
-function at(path: string, title: string): string {
-  return `error file=${path},line=1,endLine=1,title=${title}`;
+/** Returns where a finding of the given title at a line of a file is: the first, unless one is given. */
+function at(path: string, title: string, line = 1): string {
+  return `error file=${path},line=${line},endLine=${line},title=${title}`;
 }
 
 /**
@@ -103,13 +114,13 @@ function at(path: string, title: string): string {
  * program writes the files, then the check runs again.
  *
  * Expected behavior:
- * - the first check exits 1, with a finding `stale` at each generated file of the canvas;
+ * - the first check exits 1, with a finding `stale` at each generated file;
  * - the program exits 0, and says each file that it wrote;
  * - the second check exits 0, and says nothing.
  */
 test("a stale file is a finding, and the check exits 1 until the files are written", () => {
   const root = repository(table());
-  const canvas = [GENERATED.tokensJson, GENERATED.tokensCss, GENERATED.sheet];
+  const generated = Object.values(GENERATED);
 
   const [first, found] = run(root, "--check");
   const [wrote, written] = run(root);
@@ -117,9 +128,9 @@ test("a stale file is a finding, and the check exits 1 until the files are writt
 
   expect([first, found.map((line) => where(line))]).toEqual([
     1,
-    canvas.map((path) => at(path, "stale")),
+    generated.map((path) => at(path, "stale")),
   ]);
-  expect([wrote, written]).toEqual([0, canvas.map((path) => `wrote ${path}`)]);
+  expect([wrote, written]).toEqual([0, generated.map((path) => `wrote ${path}`)]);
   expect([again, said]).toEqual([0, []]);
 });
 
@@ -181,14 +192,49 @@ const FACE_FILE = { "ui/design-system/fonts/Face.ttf": "a face" };
 const FACE_LICENCE = { "ui/design-system/fonts/OFL-Face.txt": "a licence" };
 
 /** Returns what the sources write in a small repository whose table names the font, with the files given. */
-function writtenWith(files: Readonly<Record<string, string>>): Outcome {
+function writtenWith(files: Readonly<Record<string, string>>): Promise<Outcome> {
   return generate(pathToFileURL(`${repository(table([FONT]), files)}/`));
 }
 
-/** Returns the reasons of a refusal, and none where the files are written. */
-function faultsOf(outcome: Outcome): readonly string[] {
-  return outcome.kind === "refused" ? outcome.faults : [];
+/** Returns the reasons of a refusal, each with the file that holds it, and none where the files are written. */
+function faultsOf(outcome: Outcome): (readonly [string, string])[] {
+  return outcome.kind === "refused" ? outcome.faults.map((fault) => [fault.path, fault.says]) : [];
 }
+
+/** Returns the length of each line of prose of the index of design rules, written with the files given. */
+async function prose(files: Readonly<Record<string, string>>): Promise<number[]> {
+  const outcome = await generate(pathToFileURL(`${repository(table(), files)}/`));
+  const written = outcome.kind === "written" ? outcome.files : [];
+  return (written.find(({ path }) => path === GENERATED.rulesPage)?.text ?? "")
+    .split("\n")
+    .filter((line) => line !== "" && !line.startsWith("<!--") && !line.startsWith("|"))
+    .map((line) => line.length);
+}
+
+/**
+ * A page is laid out as the repository's options for Prettier say, as the check `layout` lays out
+ * every other file.
+ *
+ * Scenario: the files are written from two small repositories: one with no options for Prettier,
+ * and one whose options wrap prose at 40 characters.
+ *
+ * Expected behavior:
+ * - with no options, the index of design rules says what it is on one line, of more than 40
+ *   characters;
+ * - with the options, every line of its prose is of 40 characters or fewer.
+ */
+test("a page is laid out as the repository's options for Prettier say", async () => {
+  const [plain, wrapped] = await Promise.all([
+    prose({}),
+    prose({ ".prettierrc.yaml": "proseWrap: always\nprintWidth: 40\n" }),
+  ]);
+
+  expect([plain.some((length) => length > 40), wrapped.length > plain.length]).toEqual([
+    true,
+    true,
+  ]);
+  expect(wrapped.filter((length) => length > 40)).toEqual([]);
+});
 
 /**
  * A table whose font has no file, or no licence, is refused, and one whose font has both is written.
@@ -201,45 +247,110 @@ function faultsOf(outcome: Outcome): readonly string[] {
  * - with one missing, it is refused with that one's reason alone, and nothing fails on the way;
  * - with both there, the files are written.
  */
-test("a table whose font has no file is refused", () => {
-  const outcomes = [
+test("a table whose font has no file is refused", async () => {
+  const outcomes = await Promise.all([
     writtenWith({}),
     writtenWith(FACE_FILE),
     writtenWith(FACE_LICENCE),
     writtenWith({ ...FACE_FILE, ...FACE_LICENCE }),
-  ];
+  ]);
 
   expect(outcomes.map((outcome) => faultsOf(outcome))).toEqual([
     [
-      "ui/design-system/fonts/Face.ttf does not exist",
-      "ui/design-system/fonts/OFL-Face.txt does not exist",
+      [TABLE, "ui/design-system/fonts/Face.ttf does not exist"],
+      [TABLE, "ui/design-system/fonts/OFL-Face.txt does not exist"],
     ],
-    ["ui/design-system/fonts/OFL-Face.txt does not exist"],
-    ["ui/design-system/fonts/Face.ttf does not exist"],
+    [[TABLE, "ui/design-system/fonts/OFL-Face.txt does not exist"]],
+    [[TABLE, "ui/design-system/fonts/Face.ttf does not exist"]],
     [],
   ]);
   expect(outcomes.map(({ kind }) => kind)).toEqual(["refused", "refused", "refused", "written"]);
 });
 
 /**
- * A repository with no table of design tokens, or no kit, is refused, and says each that is missing
- * from it.
+ * Contrast pairs that name a colour that the table lacks are refused at `contrast.json`, and no file
+ * is written.
  *
- * Scenario: the generated files are written from a small repository that holds neither the table
- * nor the kit, then from one that holds the kit alone, then from one that holds the table alone.
+ * Scenario: a small repository's contrast pairs hold a text pair in a colour that its table lacks;
+ * the files are written from it, then the check runs.
  *
  * Expected behavior:
- * - with both missing, it is refused with a reason for each, the table's first;
- * - with one missing, it is refused with that one's reason alone.
+ * - the generated files are refused, with one reason, which names the entry and the colour, at
+ *   `contrast.json`;
+ * - the check exits 1, with one finding `refused` at `contrast.json`.
  */
-test("a repository with no table or no kit is refused, and says each that does not exist", () => {
-  const roots = [holding({}), holding({ [KIT]: "a kit" }), holding({ [TABLE]: "{}" })];
+test("contrast pairs of no colour of the table are refused", async () => {
+  const listed = JSON.stringify({ text: [{ text: "paper", beside: "black" }] });
+  const root = repository(table(), { [CONTRAST]: listed });
 
-  const said = roots.map((root) => faultsOf(generate(pathToFileURL(`${root}/`))));
+  const outcome = await generate(pathToFileURL(`${root}/`));
+  const [checked, found] = run(root, "--check");
 
-  expect(said).toEqual([
-    [`${TABLE} does not exist`, `${KIT} does not exist`],
-    [`${TABLE} does not exist`],
-    [`${KIT} does not exist`],
+  expect(faultsOf(outcome)).toEqual([
+    [CONTRAST, "contrast.json: `text[0]` names `paper`, which is no colour of the table"],
   ]);
+  expect([checked, found.map((line) => where(line))]).toEqual([1, [at(CONTRAST, "refused")]]);
+});
+
+/**
+ * A kit that the CSS parser cannot read is refused at its line of `kit.css`, and no file is
+ * written.
+ *
+ * Scenario: a small repository's kit, after a head of one line and an empty line, leaves the block
+ * of its second rule open; the files are written from it, then the check runs.
+ *
+ * Expected behavior:
+ * - the generated files are refused, with one reason, the CSS parser's, at `kit.css`;
+ * - the check exits 1, with one finding `refused` at the line of `kit.css` where the block opens.
+ */
+test("a kit that the CSS parser cannot read is refused at its line", async () => {
+  const root = repository(table(), {
+    [KIT]: "/* The head. */\n\n.k-a { gap: 0; }\n.k-b { gap: 0;\n",
+  });
+
+  const outcome = await generate(pathToFileURL(`${root}/`));
+  const [checked, found] = run(root, "--check");
+
+  expect(faultsOf(outcome)).toEqual([[KIT, "kit.css cannot be read at line 4: Unclosed block"]]);
+  expect([checked, found.map((line) => where(line))]).toEqual([1, [at(KIT, "refused", 4)]]);
+});
+
+/**
+ * A repository with no table of design tokens, no contrast pairs, no kit or no folder of leaves is
+ * refused, and says each that is missing from it.
+ *
+ * Scenario: the generated files are written from a small repository that holds none of them, then
+ * from one that holds all but the table, all but the pairs, and all but the kit, each with the
+ * folders of leaves, and from one whose table is taken and which holds all but the folder `words/`.
+ *
+ * Expected behavior:
+ * - with all missing, it is refused with a reason for each, the table's first and the folders last;
+ * - with one missing, it is refused with that one's reason alone, and nothing fails on the way.
+ */
+test("a repository with no table, no pairs, no kit or no folder of leaves is refused, and says each that does not exist", async () => {
+  const sources = { [TABLE]: "{}", [CONTRAST]: "{}", [KIT]: ".k-a { gap: 0; }\n" };
+  const folders = LEAF_FOLDERS.map((folder) => `${DESIGN}/${folder}`);
+  const wordless = repository(table());
+  rmSync(join(wordless, DESIGN, "words"), { recursive: true });
+  const roots = [TABLE, CONTRAST, KIT].map((path) => {
+    const root = holding(
+      Object.fromEntries(Object.entries(sources).filter(([held]) => held !== path)),
+    );
+    for (const folder of folders) {
+      mkdirSync(join(root, folder), { recursive: true });
+    }
+    return root;
+  });
+
+  const said = await Promise.all(
+    [holding({}), ...roots, wordless].map(async (root) =>
+      faultsOf(await generate(pathToFileURL(`${root}/`))),
+    ),
+  );
+
+  expect(said).toEqual(
+    [[TABLE, CONTRAST, KIT, ...folders], [TABLE], [CONTRAST], [KIT], [`${DESIGN}/words`]].map(
+      (paths) => paths.map((path) => [path, `${path} does not exist`]),
+    ),
+  );
 });

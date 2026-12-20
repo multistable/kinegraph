@@ -11,9 +11,9 @@
 ## Rules
 
 - **`ui/design-system/foundations/tokens.json` is the one source of the design tokens,** written in the Design System artifact's own shape. A table that its schema, `ui/tools/src/schema.ts`, refuses is refused, and the schema admits only what the artifact keeps and the canvas's stylesheet can write, and no curve whose own numbers a browser refuses: a curve's first and third numbers are from 0 to 1; the checks between fields, in `ui/tools/src/table.ts`, refuse the rest. Held by the check `design-system`; the test "a field that the schema refuses is said once, at its path" in `ui/tools/tests/schema.test.ts`; the test "a table whose fields disagree is refused, once for each disagreement" in `ui/tools/tests/table.test.ts`.
-- **What `pnpm --dir ui run gen` writes is never edited:** `ui/design-system/canvas/kit/`. Held by the check `design-system`.
+- **What `pnpm --dir ui run gen` writes is never edited:** `canvas/kit/`, `foundations/tokens.md`, `components/parts.md` and `design-rules.md` of `ui/design-system/`. Held by the check `design-system`.
 - **The canvas's stylesheet, `canvas/kit/kinegraph.css`, is the one signed off, byte for byte:** it is written from four sources, `tokens.json`, `components/kit.css`, the faces in `fonts/` and their licences, and `kit.css` is copied into it as it stands, so it is laid out by hand and Prettier leaves it. Held by the test "the generated sheet is the signed-off one, byte for byte" in `ui/tools/tests/files.test.ts`.
-- **A design rule is written once, in its leaf, with what holds it.** Held by a reader.
+- **A design rule is written once, in its leaf, under an ID of its own, with its reason and what holds it,** and `design-rules.md`, written from the leaves, is its index. Held by the test "every leaf is whole" in `ui/tools/tests/files.test.ts`; the check `design-system` keeps the index current, naming `ui/design-system/design-rules.md` stale until it is written again from the leaves; that it is written once, a reader.
 - **A canvas under `ui/design-system/canvases/` is kept as it was signed off, with its sign-off record beside it,** and no screen is built before its canvas is signed off. Held by a reader.
 - **Change this file in the change that adds a package to the workspace, or a word to its language.**
 
@@ -54,6 +54,6 @@ Put `target/tools/bin` first on your `PATH`, so that `node` and `pnpm` are the p
 cargo xtask verify --member ui  # every check of the member
 pnpm --dir ui install --frozen-lockfile  # once, and when the lock file changes
 pnpm --dir ui run gen  # writes the design system's generated files again
-pnpm --dir ui run gen --check  # names each stale file, a table or a kit that does not exist, each field the schema refuses, once it takes the table each disagreement between fields, and once none remains each file it names that is missing; writes nothing
+pnpm --dir ui run gen --check  # names each stale file, a table, its contrast pairs, a kit or a folder of leaves that does not exist, each field the schema refuses, once it takes the table each disagreement between fields, once none remains each file it names that is missing, then each contrast pair it refuses, then a kit it cannot read, at its line; writes nothing
 pnpm --dir ui/tools run test tests/files.test.ts  # one file's tests
 ```
