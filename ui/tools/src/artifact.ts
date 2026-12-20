@@ -50,8 +50,8 @@ export interface Sources {
   /** Each other leaf, by its path in `ui/design-system/`. */
   readonly leaves: readonly Part[];
   /**
-   * The canvas's design tokens and stylesheet, and the fonts with their licences, by their paths in
-   * the artifact.
+   * The canvas's design tokens and stylesheet, and the faces of `fonts/` with their licences, by
+   * their paths in the artifact.
    */
   readonly copied: readonly Part[];
 }
@@ -66,7 +66,7 @@ export interface Change {
 const ON_A_CANVAS = `
 ## On a Design canvas
 
-A canvas that picks this system installs its files at \`ds/${NAMESPACE}/\`. A board links \`kinegraph.css\` and nothing else: \`<link rel="stylesheet" href="ds/${NAMESPACE}/kinegraph.css">\`. The sheet stands alone: the design tokens of both themes, the faces inline with their licences, the type styles and the kit's parts, the classes \`k-\`. A board's root is \`<div class="k-board" data-theme="light">\`, or \`"dark"\`.
+A canvas that picks this system installs its files at \`ds/${NAMESPACE}/\`. A board links \`kinegraph.css\` as DS-BOARD-001 says: \`<link rel="stylesheet" href="ds/${NAMESPACE}/kinegraph.css">\`. The sheet stands alone: the design tokens of both themes, the faces inline with their licences, the type styles and the kit's parts, the classes \`k-\`. A board's root is \`<div class="k-board" data-theme="light">\`, or \`"dark"\`.
 `;
 
 /**

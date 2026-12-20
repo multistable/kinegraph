@@ -34,7 +34,7 @@ Run `pnpm --dir ui run boards` from the repository's root. It reads the boards o
 
 ## Build the artifact again
 
-The Design System artifact on claude.ai is built from the repository, and nothing in CI publishes it. It carries the drawing leaf as its readme; each other leaf as a section, `canvases/departures.md` among them, and the kit's leaf as the guide of a part, `components/Kit/README.md`; the canvas's design tokens and stylesheet; the faces with their licences; and a cover drawn from the design tokens alone. `ui/tools/src/artifact.ts` names each file.
+The Design System artifact on claude.ai is built from the repository, and nothing in CI publishes it. It carries the drawing leaf as its readme; each other leaf as a section, `canvases/departures.md` among them, and the kit's leaf as the guide of a part, `components/Kit/README.md`; the canvas's design tokens and stylesheet; the faces with their licences; and a cover, which reads no custom property but the design tokens that `tokens.css` declares. `ui/tools/src/artifact.ts` names each file.
 
 1. `pnpm --dir ui run artifact --hash` prints the hash of what the artifact shows, then each file's. A published copy whose `project/sync.json` holds another hash is stale.
 2. Read the live `project/design-system.json`, then run `pnpm --dir ui run artifact <folder> --index <it>` from the repository's root, from which a path given relative is read: the files stand under `<folder>/project/`, the cover after what it shows and the index last. The index keeps the page's own fields and the time of the first build.

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // The Design System artifact's cover, `components/Cover/preview.html`: the card above the system.
 //
-// One layout of 960 × 288, drawn from the design tokens of `tokens.css` alone: three blocks of the
-// system's colours, one pattern, and the name with the line that says what the system is. Every
-// fill, stroke and radius is a class bound to a design token; the theme is the page's.
+// One layout of 960 × 288: three blocks of the system's colours, one pattern, and the name with the
+// line that says what the system is. Each `var()` that it reads is a design token of `tokens.css`,
+// and each fill, stroke and radius of its drawing a class bound to one, or none; its sizes and
+// places are its own, and the theme is the page's.
 
 /** The cover's height, which its first line tells the artifact's page. */
 export const COVER_HEIGHT = 288;

@@ -46,13 +46,15 @@ function changedLeaf(sources: Sources): Sources {
  * - every other leaf of the repository is a section at its path, `canvases/departures.md` among
  *   them, but the kit's, which is a part's guide; no generated page is among them, and no Markdown
  *   file opens with front matter;
- * - the canvas's stylesheet is the generated one, byte for byte, and the fonts come with their licences;
+ * - the canvas's stylesheet is the generated one, byte for byte, and the faces of `fonts/` come with
+ *   their licences, and nothing else of the folder;
  * - the cover comes after what it shows, then `sync.json`, which lists every file and holds the
  *   hash, of 16 hex digits, and the index last, of the page's third form, made new, with no
  *   section, group, group of assets, blob or section of its docs;
  * - each file that the artifact shows has a hash of 16 hex digits, said with its path, in the order
  *   of paths;
- * - the index says that Claude made the change, through Claude Code, and never through CI.
+ * - the index's title is the name of the canvas's `tokens.json`, and says that Claude made the
+ *   change, through Claude Code, and never through CI.
  */
 test("the artifact holds its readme, the leaves, the stylesheet, the fonts and the cover", () => {
   const parts = artifact(artifactSources(ROOT), CHANGE);
@@ -71,7 +73,14 @@ test("the artifact holds its readme, the leaves, the stylesheet, the fonts and t
     "words/words.md",
     "canvases/departures.md",
   ]);
-  expect(paths).toEqual(expect.arrayContaining(["fonts/B612-Regular.ttf", "fonts/OFL-B612.txt"]));
+  expect(paths.filter((path) => path.startsWith("fonts/")).toSorted()).toEqual(
+    [
+      ...["AzeretMono-Variable", "B612-Bold", "B612-Regular", "SairaCondensed-ExtraBold"].map(
+        (name) => `fonts/${name}.ttf`,
+      ),
+      ...["AzeretMono", "B612", "SairaCondensed"].map((family) => `fonts/OFL-${family}.txt`),
+    ].toSorted(),
+  );
   expect(
     paths
       .filter((path) => path.endsWith(".md"))
@@ -95,6 +104,7 @@ test("the artifact holds its readme, the leaves, the stylesheet, the fonts and t
       .toSorted()
       .map((path) => ["", path]),
   );
+  expect(JSON.parse(text(parts, "tokens.json"))).toMatchObject({ name: "kinegraph" });
   expect(JSON.parse(text(parts, "design-system.json"))).toEqual({
     v: 3,
     layout: "files",
