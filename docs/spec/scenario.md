@@ -73,7 +73,7 @@ An approval's answer is an arrival (§3). The machine does every other node's wo
 | `output` | the payload that the attempt gives for `main` |
 | `error` | the failure that the attempt ends in, written as a worker writes one (worker §3) |
 
-Attempt 1 takes the list's first answer, attempt 2 its second, and an attempt past the list's end takes its last. An attempt's number never repeats for a job (machine §4), so a held step that is run again goes on down the list. Each attempt is answered at the instant from which it may start, so a wait before another attempt passes on the held clock, and the work itself takes no time.
+Attempt 1 takes the list's first answer, attempt 2 its second, and an attempt past the list's end takes its last. An attempt's number never repeats for a job (machine §4), so a held firing that is run again goes on down the list. Each attempt is answered at the instant from which it may start, so a wait before another attempt passes on the held clock, and the work itself takes no time.
 
 A stand-in may give, by its `type`, one of the errors that the engine and the worker's library make (worker §4). A rehearsal has no worker to lose and no deadline to pass, so it shows such a failure only where the scenario says it.
 
@@ -98,7 +98,7 @@ A rehearsal starts no run for a call, so it shows none of the four ways in which
 | Field | What reaches the run | It holds |
 |---|---|---|
 | `message` | a message, for a receive or for a process | `receive`, or `node`, `tag` and `name`; `payload`; and `id`, which is the entry's number in the list, from 1 and as text, where left out |
-| `answer` | a person's answer, to an approval or to a held step | `node`, `tag`, `answer`, and `comment` |
+| `answer` | a person's answer, to an approval or to a held firing | `node`, `tag`, `answer`, and `comment` |
 | `stop` | a request to stop the run | an empty object |
 
 A `tag` is written as a record writes one (record §2.2), and is the root tag where left out.
@@ -202,7 +202,7 @@ The words of a rehearsal are rehearsals' own: scenario, stand-in, held clock, ex
 | **due** | of an occurrence that a rehearsal owes its machine: the instant at which it is given |
 | **pass**, of a scenario | its rehearsal stopped as `ended` or as `waiting`, and found no difference. A value passes a schema, which is the types page's sense |
 
-"Answer" is said here in the plain sense too, of what a stand-in gives for an attempt, as the rehearsals page says it. The answer to an approval is runs' word, and the arrival `answer` gives one.
+"Answer" is said here in the plain sense too, of what a stand-in gives for an attempt, as the rehearsals page says it. The answer to an approval or a held firing is runs' word, and the arrival `answer` gives one.
 
 Never said, with what is said instead:
 

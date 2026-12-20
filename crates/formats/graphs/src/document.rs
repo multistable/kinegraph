@@ -127,7 +127,7 @@ pub struct Retry {
     /// What follows the last failed attempt.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exhausted: Option<Exhausted>,
-    /// How long a held step waits for a person, in seconds.
+    /// How long a held firing waits for a person, in seconds.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 60, max = 2_592_000))]
     pub hold_seconds: Option<u32>,
@@ -139,7 +139,7 @@ pub struct Retry {
 pub enum Exhausted {
     /// The firing fails.
     Fail,
-    /// The firing becomes a held step, which waits for a person.
+    /// The firing becomes a held firing, which waits for a person.
     Hold,
 }
 

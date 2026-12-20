@@ -35,7 +35,7 @@ There are ten kinds:
 | `emitting_stopped` | the run's caller said that its port for one of the run's emits is at its cap | the key of the caller's stop | the emit's name |
 | `message` | a message arrived for the run | the message's id, which its sender gave | the receive's name, or the process's firing and the message's name; the payload; and who sent it |
 | `answered` | a person answered an approval | the approval's firing | the answer, who gave it and their comment |
-| `hold_answered` | a person answered a held step | the key of the hold's timer | whether to run the firing again or to fail it, and who answered |
+| `hold_answered` | a person answered a held firing | the key of the hold's timer | whether to run the firing again or to fail it, and who answered |
 | `stop_requested` | the run was asked to stop | the run's id and the word `stop` | who asked |
 
 **A start is judged before the run exists.** The same pure code that the machine is made of judges it: the event against the trigger's schema, the trigger's `key` where it has one, the trigger's mapping, and the input against the workflow's input schema (types §2.5). A start that does not pass is refused, and no run exists. One that passes becomes the run's first occurrence, unless its key names a run already. The [starts](starts.md) page says in which order a start is judged, and what a key does.
@@ -86,7 +86,7 @@ Every token has an id, and it is the id in the tag that the token makes, where i
 
 Two keys do two things. The attempt's key tells one `run` from the next, so that a runner carries each out once. The job's key is the same for every attempt of the job, and a worker that makes its effect safe to repeat by that key does it once, however many attempts are made: law 5 holds the machine to one firing, and the job's key holds the world to one effect.
 
-A timer's name says what it is for. The machine's own are `wait` for a wait node, `window` for an approval, `straggler` for a collect and `hold` for a held step. A process's own timer has the name that its turn gave, after the prefix `own.`, so it meets none of the machine's.
+A timer's name says what it is for. The machine's own are `wait` for a wait node, `window` for an approval, `straggler` for a collect and `hold` for a held firing. A process's own timer has the name that its turn gave, after the prefix `own.`, so it meets none of the machine's.
 
 ## 5. What a step does
 
@@ -117,7 +117,7 @@ A result is validated against the schema of its port (types §2.5), and a result
 
 On a failed attempt the node's `retry` decides (document §2). Another attempt is made where the failure allows one, its error's type is not among `non_retryable_error_types`, and fewer than `attempts` have been made since the firing started or was last run again. The step then asks `run` again, with the next number and with the instant before which it must not start: `now` and the wait, which is `first_seconds` before the second attempt and `factor` times longer before each one after. A longer wait that the failure itself names is taken instead.
 
-Where no other attempt is made, the firing fails, or, where the node says `exhausted: hold`, it becomes a held step: the step asks `set_timer` for the hold's window (`hold_seconds`), and the run waits for a person. `hold_answered` asks `cancel_timer` for that window. An answer and the window's end are two occurrences with two ids: whichever is recorded first ends the hold, and the other finds a firing that is held no longer and changes nothing (§5.9). With "run it again" the step asks `run` for the next attempt, under the same job's key, and the count of attempts starts again. With "fail it", and when the window ends, the firing fails with its last error.
+Where no other attempt is made, the firing fails, or, where the node says `exhausted: hold`, it becomes a held firing: the step asks `set_timer` for the hold's window (`hold_seconds`), and the run waits for a person. `hold_answered` asks `cancel_timer` for that window. An answer and the window's end are two occurrences with two ids: whichever is recorded first ends the hold, and the other finds a firing that is held no longer and changes nothing (§5.9). With "run it again" the step asks `run` for the next attempt, under the same job's key, and the count of attempts starts again. With "fail it", and when the window ends, the firing fails with its last error.
 
 **The work of a mounted process is tried once.** A failed attempt at it fails the firing with its error, whatever the failure says of another attempt, and the firing is never held. One that settles with nothing while the firing is open fails it too, with an error of the type `closing.missing` ([worker](worker.md) §4): the program ended, and had closed nothing. One that settles after its firing closed changes nothing (§5.9).
 
@@ -138,14 +138,14 @@ A process takes one turn at a time. A message of its own or a timer that arrives
 | a wait's | settles the firing as succeeded, and emits on `main` |
 | an approval's window | closes the approval on `timed_out`, and asks `withdraw` |
 | a collect's `straggler` | fires the collect with what has settled, and cancels each item's firings that have not settled (§5.9) |
-| a held step's | fails the firing with its last error |
+| a held firing's | fails the firing with its last error |
 | a process's own | is an event for the process's next turn |
 
 A timer that fires for a firing that is closed changes nothing.
 
 ### 5.6 An answer
 
-`answered` closes the approval on `approved` or on `rejected`, with who answered, their comment and `now`, and asks `cancel_timer` for its window. A held step's answer is §5.3's.
+`answered` closes the approval on `approved` or on `rejected`, with who answered, their comment and `now`, and asks `cancel_timer` for its window. A held firing's answer is §5.3's.
 
 ### 5.7 A call and its run
 
@@ -163,11 +163,11 @@ A message edge sends at most once for each tag, in the step in which its port be
 
 An occurrence for a firing that is closed changes nothing: an attempt that settles after its firing was cancelled, a called run that ends after its call was, an answer after the window ended.
 
-Where a collect fires before every item's work has settled, by its deadline or because its tolerance is broken (kinds §3), each firing of those items that has not settled is cancelled. For each, the step asks `cancel` for its job, `cancel_timer` for its timers, `stop_run` for its called run and `withdraw` for its approval, and a held step among them is held no longer.
+Where a collect fires before every item's work has settled, by its deadline or because its tolerance is broken (kinds §3), each firing of those items that has not settled is cancelled. For each, the step asks `cancel` for its job, `cancel_timer` for its timers, `stop_run` for its called run and `withdraw` for its approval, and a held firing among them is held no longer.
 
 ### 5.10 The end
 
-After each step the machine asks whether the run is quiet: nothing is ready, and nothing is open, which is to say no job, no timer, no process, no called run, no approval and no held step (law 9). A quiet run ends. Its final status is the first that applies of the foundations' list (§2.3), and where it is `completed` the machine works the output out (document §6). An output that cannot be worked out makes the status `failed` (foundations §2.3). The step asks `finish`.
+After each step the machine asks whether the run is quiet: nothing is ready, and nothing is open, which is to say no job, no timer, no process, no called run, no approval and no held firing (law 9). A quiet run ends. Its final status is the first that applies of the foundations' list (§2.3), and where it is `completed` the machine works the output out (document §6). An output that cannot be worked out makes the status `failed` (foundations §2.3). The step asks `finish`.
 
 On `stop_requested` the run ends in that step, as `cancelled`. The step asks `cancel` for each job at work, `cancel_timer` for each timer, `stop_run` for each called run and `withdraw` for each approval, settles each firing as the foundations say (§2.3), and asks `finish`. A second request changes nothing.
 
@@ -177,7 +177,7 @@ Once a run has ended, an occurrence changes nothing. A message alone still gets 
 
 The foundations fix the order of what a step sends and fires (§2.4). The whole order of one step's commands is:
 
-1. what answers the occurrence for its own firing, in this order: the `cancel` of a job that was at work when an `emitted` closed its process; the `cancel_timer` of a window or a hold that was answered, and of the timers of a process that closed; the `withdraw` of an approval whose window ended; the timers that a turn cancelled and then those that it set, each in the turn's order, where the turn did not close its firing; a held step's `set_timer`; the next attempt's `run`, or the process's next turn; the `send` of a message to the work of a mounted process; a `stop_emitting`;
+1. what answers the occurrence for its own firing, in this order: the `cancel` of a job that was at work when an `emitted` closed its process; the `cancel_timer` of a window or a hold that was answered, and of the timers of a process that closed; the `withdraw` of an approval whose window ended; the timers that a turn cancelled and then those that it set, each in the turn's order, where the turn did not close its firing; a held firing's `set_timer`; the next attempt's `run`, or the process's next turn; the `send` of a message to the work of a mounted process; a `stop_emitting`;
 2. what the step ends in other firings, where a collect fires early or the run is asked to stop: in the order of the document's nodes, and for one node in the order of its tags (foundations §2.4), each firing's `cancel`, then its `cancel_timer`, its `stop_run` and its `withdraw`;
 3. the messages that the step sends, in the order of the document's message edges;
 4. the firings that it starts under the root tag, in the order of the document's nodes, each with the commands of §5.2;
@@ -194,7 +194,7 @@ A run's state is one value. It holds:
 - every firing, by its key, with its phase, the ports that it made active, its error, and how many attempts were made;
 - the log of tokens, each with its id, node, port, tag and payload;
 - every id that was taken, so that a duplicate is known;
-- what is open: each job, timer, called run, approval and held step, by its key;
+- what is open: each job, timer, called run, approval and held firing, by its key;
 - for each open firing whose work a worker does, its configuration as it was resolved when the firing started;
 - for each process that takes turns, the state that it keeps, and the events that wait for its next turn;
 - for each receive, how many messages it has admitted, and each message's verdict;
@@ -209,7 +209,7 @@ These add to the words of the pages that this one builds on.
 
 | Word | Meaning |
 |---|---|
-| **step**, of the machine | one call of the machine: one occurrence taken in, and everything that it makes ready fired. A held step is a firing, and keeps its name |
+| **step**, of the machine | one call of the machine: one occurrence taken in, and everything that it makes ready fired |
 | **turn** | one piece of a process's work: the state and one event go in, and the state, emissions and timers come out |
 | **event**, of a process | what one turn takes: the process's start, a message of its own, or one of its timers |
 | **result**, **failure** | what an attempt gave, or the error that it ended with |
