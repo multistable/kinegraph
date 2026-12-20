@@ -4,7 +4,7 @@
 use std::hash::{Hash, Hasher};
 
 use jsonata_core::ast::{AstNode, PathStep, Stage, UnaryOp};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::expression::Expression;
 use crate::failure::{Failure, Refusal};
@@ -53,15 +53,17 @@ impl Path {
         &self.steps
     }
 
-    /// Returns the value at the path in `data`, or `None` where it is missing. A key or an
-    /// index that reaches into a list is read in each of its items, so that `items.id`
-    /// gives the `id` of each item, and the value itself where there is one alone.
+    /// Returns the value at the path in `data`, or `None` where it is missing. A path
+    /// starts at a key, so it reads from an object, and two paths that are equal read the
+    /// same value from each. A key or an index that reaches into a list is read in each of
+    /// its items, so that `items.id` gives the `id` of each item, and the value itself
+    /// where there is one alone.
     ///
     /// # Errors
     ///
     /// Returns the [`Failure`] of `JSONata`'s evaluator, which a path is never known to give.
-    pub fn evaluate(&self, data: &Value) -> Result<Option<Value>, Failure> {
-        value::evaluate(self.expression.tree(), data)
+    pub fn evaluate(&self, data: &Map<String, Value>) -> Result<Option<Value>, Failure> {
+        value::evaluate(self.expression.tree(), &Value::Object(data.clone()))
     }
 }
 
