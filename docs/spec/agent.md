@@ -102,7 +102,7 @@ The kind takes no message, since its manifest states no `messages`. So no turn t
 |---|---|
 | was cut at `max_tokens` | the firing closes on `failed`, with `agent.reply_cut`. No use of the reply is taken up |
 | is none, because the model declined | the firing closes on `failed`, with `agent.refused` |
-| holds `give_up`, or `submit` where it is offered | the first of the two in the reply's order is judged (§5). No other use of the reply is taken up, and where the work goes on, each has the result "not done" |
+| holds `give_up`, or `submit` where it is offered | the first of its uses, in the reply's order, that is a `give_up`, or a `submit` where it is offered, is judged (§5). No other use of the reply is taken up, and where the work goes on, each has the result "not done" |
 | holds uses | each use is taken up, in the reply's order: the turn asks for its job, or first for its approval where the tool says `approve` (§4). A use of a name that is no tool has its result at once |
 | holds no use, and the model has ended its work | the firing closes (§5) |
 | is none of these: the service ended it for a reason that no row above names, or the body that came is no reply at all | the turn's attempt fails with `llm.empty_response`, retryable. Of a body that holds no text, `llm` says the same where it states no `output_schema` (pack §6) |
