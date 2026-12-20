@@ -129,7 +129,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | run | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | one running of one command of the tool, such as `cargo xtask verify` |
 | token | runs | what the machine took in on a port |
 | token | access | not said of what a caller presents: a **credential** |
-| verdict | runs | what was decided about something that arrived: a run decides about a message, and intake about a delivery |
+| verdict | runs | what was decided about something that arrived: a message, a start, or a worker's `beat` or `settle` |
 | verdict | intake | a delivery's verdict: a start's, `started` or `duplicate`, or `rejected` |
 | verdict | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | what `ci-ok` says of a whole run of CI |
 | verdict | a read of a change, in [`REVIEW.md`](../../REVIEW.md) | what each finding gets: fixed, declined with its reason, or deferred with where it went |

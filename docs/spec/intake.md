@@ -22,9 +22,9 @@ Owns, defined here:
 | **hand in** | [providers](providers.md) |
 | **rejected delivery** | a delivery that intake takes no further, with why |
 
-**Reads from below:** the [event of a trigger](document.md) and [provider](graphs.md), graphs' words; changes of live revisions from releases; runs' start and message; graphs' types of an event; access's secret names, to check a signature, and its connection, which is part of what names a subscription.
+**Reads from below:** the [event of a trigger](document.md) and [provider](graphs.md), graphs' words; changes of live revisions from releases; runs' start, message and verdict; graphs' types of an event; access's secret names, to check a signature, and its connection, which is part of what names a subscription.
 
-**Translates at:** **event**: intake delivers it; graphs says its type; the machine never takes an event, only an occurrence. **delivery**: here an arrival from outside; a node receives a message.
+**Translates at:** **event**: intake delivers it; graphs says its type; the machine never takes an event, only an occurrence. **delivery**: here an arrival from outside; a node receives a message. **verdict**: a delivery that is a start has the start's verdict, `started` or `duplicate`; one that is no start has intake's own, `rejected`.
 
 ## Laws
 
