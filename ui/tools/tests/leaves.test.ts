@@ -28,6 +28,8 @@ function small(): Look {
     ["tools/xtask/rules/closed-set.python.yml", "id: closed-set.python"],
     ["tools/xtask/rules/ink-pale.yml", "id: ink-pale"],
     ["tools/xtask/rules/ink-dim..yml", "id: ink-dim"],
+    ["tools/xtask/rules/ink-old.css.yml.bak", "id: ink-old"],
+    ["tools/xtask/rules/ink-note.css.md", "id: ink-note"],
   ]);
   return {
     exists: (path) => files.has(path),
@@ -218,11 +220,12 @@ test("a leaf at its limits is read", () => {
  * Scenario: one design rule is held by the lint `ink-floor`, whose rule is of CSS; another by the
  * lint `closed-set`, whose rule is of Python; a third by a reader, until the lint `ink-ceiling`,
  * which has none. Then a design rule is held by the lint `ink-pale`, whose file names no language,
- * and by the lint `ink-dim`, whose file names an empty one.
+ * by `ink-dim`, whose file names an empty one, by `ink-old`, whose file has a part more, and by
+ * `ink-note`, whose file is no `.yml`.
  *
  * Expected behavior:
  * - the leaf has no fault;
- * - neither `ink-pale` nor `ink-dim` is a rule.
+ * - none of the four is a rule.
  */
 test("a lint that is a rule holds a design rule", () => {
   const held = [...RULE.slice(0, 4), "**Held by:** the lint `ink-floor`."];
@@ -240,12 +243,11 @@ test("a lint that is a rule holds a design rule", () => {
   const read = leaf(PATH, written(COVERS, [...held, ...other, ...coming]));
   const named = (word: string): string[] =>
     faultsOf(written(COVERS, [...RULE.slice(0, 4), `**Held by:** the lint \`${word}\`.`]));
+  const none = ["ink-pale", "ink-dim", "ink-old", "ink-note"];
 
   expect(leafFaults([read], small())).toEqual([]);
-  expect([named("ink-pale"), named("ink-dim")]).toEqual(
-    ["ink-pale", "ink-dim"].map((word) => [
-      `DS-COLOUR-001 names the lint \`${word}\`, which no rule is`,
-    ]),
+  expect(none.map((word) => named(word))).toEqual(
+    none.map((word) => [`DS-COLOUR-001 names the lint \`${word}\`, which no rule is`]),
   );
 });
 

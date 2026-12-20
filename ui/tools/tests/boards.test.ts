@@ -114,34 +114,36 @@ test("every committed board is drawn on the system", () => {
  * refused, as a browser reads its HTML and its CSS.
  *
  * Scenario: a board links a sheet on the web, a script by `http:`, a script of no address, a sheet
- * and a script by other quotes or none, and no canvas's stylesheet; its CSS imports a sheet, reads
- * an image, a quoted image, a font and a namespace by `url()`, and parts of itself by `url(#…)`;
- * its body leads by SVG's `xlink:href`, by an image's address on the web or of its own, by
- * `srcset`, `poster`, `data`, `action`, `formaction` and `ping`, inside a template, and by an
+ * and a script by other quotes or none, and no canvas's stylesheet; its CSS imports a sheet, in
+ * either case, reads an image, a quoted image, one inside `image-set()`, a font, a namespace and
+ * an image inside `@supports` by `url()`, and parts of itself by `url(#…)`; its body leads by SVG's
+ * `xlink:href`, by an image's address on the web or of its own, by `srcset` naming the canvas's
+ * script, `poster`, `data`, `action`, `formaction` and `ping`, inside a template, and by an
  * element's own `style`, and it holds the canvas's script with no `./`, an address in its text,
- * a link to the sheet that loads nothing, and SVG's own namespace. A second board links the sheet
- * by `rel` among other words and by `./`; a third links nothing but the sheet by `<a>`.
+ * a link to the sheet that loads nothing, and SVG's own namespace. Five boards link the sheet by
+ * `rel` among other words, after each ASCII space, in another case, and by `./`; a last one leads
+ * to the sheet by an `<a>` whose `rel` is `stylesheet`, and by a `<link>` whose `rel` is not.
  *
  * Expected behavior:
  * - the missing sheet is said on line 1, and each link and address at its line;
  * - a part of the board itself, the canvas's script, the text, the namespace and `<a>`'s address
  *   are not;
- * - the second board has no fault, and the third does not link the sheet.
+ * - the five boards have no fault, and the last does not link the sheet.
  */
 test("a board that links anything but the canvas's stylesheet is refused", () => {
   const source = board(
     [
-      '@import "other.css";',
+      '@import "other.css"; @IMPORT "more.css";',
       ".sheet{filter:url(#deutan)}",
-      ".cell{background-image:url(cell.png)}",
+      ".cell{background-image:url(cell.png);mask:image-set(url(m.png) 1x)}",
       `.note{filter:url("#protan") url('#tritan');background:url("x.png")}`,
-      "@font-face{src:url(f.woff2)}",
+      "@font-face{src:url(f.woff2)} @supports (background:url(s.png)){}",
       "@namespace svg url(https://example.org/ns);",
     ].join("\n"),
     [
       '<svg xmlns="http://www.w3.org/2000/svg"><use xlink:href="sprite.svg#a"/><use href="#a"/></svg>',
       '<img src="//example.org/a.png"><img src="https://www.w3.org/Icons/w3c_home.png"><img src="cell.png">',
-      '<img srcset="ds/kinegraph/kinegraph.css 1x"><video poster="p.png"></video><object data="d.svg"></object>',
+      '<img srcset="support.js"><video poster="p.png"></video><object data="d.svg"></object>',
       '<form action="/go"><button formaction="/go">go</button></form><a ping="https://example.org/p" href="#top">top</a>',
       '<template><img src="t.png"></template><i style="background:url(i.png)">i</i>',
       '<script src="support.js"></script><span>https://hooks.example.org/run</span><a href="ds/kinegraph/kinegraph.css">sheet</a>',
@@ -153,19 +155,24 @@ test("a board that links anything but the canvas's stylesheet is refused", () =>
       "<link rel='stylesheet' href='other.css'><script src=other.js></script>",
     ].join(""),
   );
-  const linked = board(
-    "",
-    "",
-    '<link rel="preload stylesheet" href="./ds/kinegraph/kinegraph.css">',
+  const linked = ["&#9;", "&#10;", "&#12;", "&#13;", " "].map((space) =>
+    board("", "", `<link rel="preload${space}Stylesheet" href="./ds/kinegraph/kinegraph.css">`),
   );
-  const unlinked = board("", '<a href="ds/kinegraph/kinegraph.css">sheet</a>', "");
+  const unlinked = board(
+    "",
+    '<a rel="stylesheet" href="ds/kinegraph/kinegraph.css">sheet</a>',
+    '<link rel="preload" href="ds/kinegraph/kinegraph.css">',
+  );
 
   expect(where(source)).toEqual(
-    [1, 5, 5, 5, 5, 5, 7, 9, 10, 11, 12, 15, 16, 16, 16, 17, 17, 17, 18, 18, 18, 19, 19].map(
-      (line) => `board-links:${line}`,
-    ),
+    [
+      1, 5, 5, 5, 5, 5, 7, 7, 9, 9, 10, 11, 11, 12, 15, 16, 16, 16, 17, 17, 17, 18, 18, 18, 19, 19,
+    ].map((line) => `board-links:${line}`),
   );
-  expect([faultsOf(linked), where(unlinked)]).toEqual([[], ["board-links:1"]]);
+  expect([...linked.map((one) => faultsOf(one)), where(unlinked)]).toEqual([
+    ...linked.map(() => []),
+    ["board-links:1"],
+  ]);
 });
 
 /** Returns a fault of the title given at the line given, as many times as given. */
@@ -182,16 +189,21 @@ function times(title: string, line: number, count: number): string[] {
  * function, and in an element's own `style`, quoted either way; faces by name, in a list, after a
  * design token's, through a board's own custom property and as a design token's fallback; sizes
  * off the type scale, through a board's own custom property, in `rem`, by `calc()` and `min()`, as
- * a design token's fallback, and as SVG's attributes. A `<style>` with an attribute of its own
- * holds a colour. Its other styles read design tokens, inherit a face, name parts of the board by
- * `url(#…)`, write `transparent`, `currentcolor`, `unset` and a colour's name as a string, take a
- * size of the scale before a line height with or without spaces and before `!important`, and hide
- * a colour in a comment. One block, and one element's `style`, start a line of their own.
+ * a design token's fallback, and as SVG's attributes, each of colour, face and size; a face as a
+ * CSS-wide keyword among others, and as a design token of a colour; a size by a property in
+ * capitals. A `<style>` with an attribute of its own holds a colour. Its other styles read design
+ * tokens, a size and a face by `var()` in either case, give each CSS-wide keyword as a face or a
+ * size, name parts of the board by `url(#…)`, write `transparent` in either case, `currentcolor`,
+ * `unset` and a colour's name as a string, take a size of the scale before a line height with or
+ * without spaces and before `!important`, and hide a colour in a comment, and a face's design
+ * token after one in SVG's attribute. An HTML element has SVG's attributes of colour. One block,
+ * and one element's `style`, start a line of their own.
  *
  * Expected behavior:
  * - each is refused at its line, by `board-colour`, `board-face` or `board-size`, each colour once;
- * - the text `#ffb23d`, the design tokens, the inherited face, the names of parts, `transparent`,
- *   `currentcolor`, `unset`, the string, the sizes of the scale and the comment are not.
+ * - the text `#ffb23d`, the design tokens, the CSS-wide keywords alone, the names of parts,
+ *   `transparent`, `currentcolor`, `unset`, the string, the sizes of the scale, the comments and
+ *   the HTML element's attributes are not.
  */
 test("a colour, a face or a size of a board's own is refused", () => {
   const source = board(
@@ -199,14 +211,14 @@ test("a colour, a face or a size of a board's own is refused", () => {
       ".note{color:#ffb23d}",
       ".prose{color:red;font:400 12px/1.45 var(--font-text)}",
       ".cell{background:rgb(0 0 0)}",
-      '.refs{font-family:"Inter", sans-serif}',
-      ".row{font-size:15px}",
+      '.refs{font-family:"Inter", sans-serif;font-family:inherit, serif;font-family:var(--ink)}',
+      ".row{font-size:15px;FONT-SIZE:9px}",
       ".cell{background:#fff;border:1px solid #0a0a0a;outline:1px solid #ffb23dff}",
       ".refs{background:hsl(0 0% 0%);border:1px solid hsla(0 0% 0% / 1);outline:1px solid hwb(0 0% 0%)}",
       ".refs{box-shadow:0 0 lab(0 0 0);text-decoration:underline lch(0 0 0);column-rule:1px solid oklab(0 0 0)}",
       ".refs{text-shadow:0 0 oklch(0 0 0);border-image:linear-gradient(color(srgb 0 0 0), red) 1;border-top:1px solid rgba(0 0 0 / 1)}",
       ".note{fill:red;stroke:red;background-color:red;border-color:red;border-top-color:red;outline-color:red;caret-color:red;accent-color:red}",
-      ".sheet{filter:url(#ad) url(#beefy);font-family:inherit}",
+      ".sheet{filter:url(#ad) url(#beefy);font-family:inherit;font-family:initial;font-size:unset;font:revert;font-size:revert-layer}",
       ".refs{font-family:var(--font-text), serif;font:400 12px var(--font-text)}",
       ".row{font-size:0;font:0 var(--font-text)}",
       ".note{/* color: red; */ gap: var(--space-4)}",
@@ -219,14 +231,15 @@ test("a colour, a face or a size of a board's own is refused", () => {
       ".prose{font-size:0.5rem;font-size:calc(9px);font-size:min(10px, 2vw)}",
       ".prose{color:light-dark(red, blue);background:color-mix(in srgb, red, var(--ink))}",
       ".prose{font:400 12px var(--font-text), serif;font-family:var(--font-text, Inter);font-size:var(--ink, 9px)}",
-      '.prose{color:unset;color:currentcolor;background:transparent;content:"red"}',
-      ".prose{font:400 12px var(--font-text) !important;font:400 12px / 10px var(--font-text);font:400 12px/1.45 var(--font-text)}",
+      '.prose{color:unset;color:currentcolor;background:transparent;content:"red";border-color:TRANSPARENT}',
+      ".prose{font:400 12px var(--font-text) !important;font:400 12px / 10px var(--font-text);font:400 12px/1.45 var(--font-text);font-size:var(--mark-small);font:400 var(--mark-small) var(--font-text);font-family:VAR(--font-text)}",
     ].join("\n"),
     [
       '<span style="font:700 9px/1 var(--font-mono);color:var(--ink)">#ffb23d</span>',
       '<span\nstyle="color:red">x</span>',
-      '<div style="background:white"></div><div style="border:1px solid black"></div><div style="box-shadow:0 0 2px black"></div>',
+      '<div style="background:white"></div><div style="border:1px solid black"></div><div style="box-shadow:0 0 2px black"></div><div fill="red" color="red"></div>',
       '<svg><circle fill="#ff0000"/><text font-size="9">x</text><stop stop-color="red"/><rect fill="url(#hatch)"/></svg>',
+      '<svg><circle stroke="red" flood-color="red" lighting-color="red" color="red"/><text font-family="Inter">y</text><text font-family="/* the face */ var(--font-text)">z</text></svg>',
       "<i style='color:red;font-size:9px'>i</i>",
       '<style type="text/css">.note{color:red}</style>',
     ].join("\n"),
@@ -234,8 +247,8 @@ test("a colour, a face or a size of a board's own is refused", () => {
 
   expect(where(source)).toEqual([
     ...[7, 8, 9].map((line) => `board-colour:${line}`),
-    "board-face:10",
-    "board-size:11",
+    ...times("board-face", 10, 3),
+    ...times("board-size", 11, 2),
     ...times("board-colour", 12, 3),
     ...times("board-colour", 13, 3),
     ...times("board-colour", 14, 3),
@@ -259,9 +272,11 @@ test("a colour, a face or a size of a board's own is refused", () => {
     "board-colour:40",
     "board-size:40",
     "board-colour:40",
-    "board-colour:41",
-    "board-size:41",
+    ...times("board-colour", 41, 4),
+    "board-face:41",
     "board-colour:42",
+    "board-size:42",
+    "board-colour:43",
   ]);
 });
 
@@ -311,10 +326,11 @@ test("a design token that the stylesheet does not declare is refused", () => {
  * Scenario: a board defines the scaffold's `.note`, and classes of its own: `.chip-filter`,
  * `.bar-shell`, one inside `@media`, one of a capital letter alone over three lines and again with
  * `:hover`, one opening with `_`, one with `-` and one with `--`, two among the scaffold's classes
- * with quoted attributes, one of which holds a dot, `.chip` beside `.chip-filter`, and `.stem`,
- * which the heading of a post-it holds; it also names the kit's `k-chip` and `is-focus`. Post-its
- * headed as an addition name `.chip-filter`, `.nested` under a heading that is a block, and
- * `.lamp-x` in a post-it of two classes; one headed otherwise names `.other`.
+ * with quoted attributes, one of which holds a dot and one of which runs over two lines, `.chip`
+ * beside `.chip-filter`, and `.stem`, which the heading of a post-it holds; it also names the kit's
+ * `k-chip` and `is-focus`. Post-its headed as an addition name `.chip-filter`, `.nest_ed` under a
+ * heading that is a block, and `.lamp-2` in brackets in a post-it of two classes; one headed
+ * otherwise, and a note that is no post-it headed as an addition, name `.other`.
  *
  * Expected behavior:
  * - each class of its own that no post-it names whole after its heading is refused, at the line
@@ -333,27 +349,27 @@ test("an addition that no post-it names is refused", () => {
       "._b{gap:0}",
       ".-b{gap:0}",
       ".note[title='a.zq']{gap:0}",
-      '.note[title=""] .x-y .note[title="c"]{gap:0}',
+      '.note[title=""]\n.x-y .note[title="c"]{gap:0}',
       ".note[title=''] .y-z .note[title='d']{gap:0}",
       ".chip{gap:0}",
       ".stem{gap:0}",
       ".--b{gap:0}",
       ".note:not(.k-chip){gap:0}",
       ".is-focus{gap:0}",
-      ".nested{gap:0}",
-      ".lamp-x{gap:0}",
+      ".nest_ed{gap:0}",
+      ".lamp-2{gap:0}",
       ".other{gap:0}",
     ].join("\n"),
     [
       `<div class="postit"><b>${ADDITION}</b>chip-filter: opens a choice</div>`,
-      `<div class="postit"><div>${ADDITION}</div>nested: a block <i>inside</i></div>`,
-      `<div class="note postit"><b> ${ADDITION} </b>lamp-x, a lamp</div>`,
-      '<div class="postit"><b>Note</b>other</div>',
+      `<div class="postit"><div>${ADDITION}</div>nest_ed: a block <i>inside</i></div>`,
+      `<div class="note postit"><b> ${ADDITION} </b>a lamp (lamp-2)</div>`,
+      `<div class="postit"><b>Note</b>other</div><div class="note"><b>${ADDITION}</b>other</div>`,
     ].join("\n"),
   );
 
   expect(where(source)).toEqual(
-    [9, 10, 11, 15, 16, 18, 19, 20, 21, 22, 27].map((line) => `board-addition:${line}`),
+    [9, 10, 11, 15, 16, 19, 20, 21, 22, 23, 28].map((line) => `board-addition:${line}`),
   );
 });
 
@@ -363,9 +379,10 @@ test("an addition that no post-it names is refused", () => {
  * signed-off boards that name it alone.
  *
  * Scenario: a board's own style defines `k-glow2` and reads the kit's `k-chip`; its body names
- * the kit's `k-chip`, `k-mono` and `is-focus`, `k-node--pending`, twice `k-chip--glow`, which the
- * kit does not define, `k-glow` by single quotes, and `k-tpl` inside a template. It is read as a
- * board of a canvas of its own, then as the signed-off board `S06-Nodes`.
+ * the kit's `k-chip`, `k-mono` and `is-focus`, split by each ASCII space, `k-node--pending`, twice
+ * `k-chip--glow`, which the kit does not define, and a later `<style>` defines it, `k-glow` by
+ * single quotes, and `k-tpl` inside a template. It is read as a board of a canvas of its own, then
+ * as the signed-off board `S06-Nodes`.
  *
  * Expected behavior:
  * - `k-glow2`, `k-chip--glow`, `k-node--pending`, `k-glow` and `k-tpl` are refused, at the line
@@ -380,8 +397,8 @@ test("a part that the kit does not define is refused", () => {
       '<span class="k-chip k-chip--glow">new</span>',
       '<span class="k-node--pending k-chip--glow"></span>',
       "<i class='k-glow'>i</i>",
-      '<template><i class="k-tpl"></i></template>',
-      '<span class="is-focus k-mono">x</span>',
+      '<template><i class="k-tpl"></i></template><style>.k-chip--glow{gap:0}</style>',
+      '<span class="k-mono&#9;k-chip&#10;k-mono&#12;k-chip&#13;is-focus">x</span>',
     ].join("\n"),
   );
 
