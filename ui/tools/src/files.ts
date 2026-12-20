@@ -145,7 +145,7 @@ export function boards(root: URL): Written[] {
 export function drawnWith(root: URL): Drawn {
   const absent = [TABLE_FILE, GENERATED.sheet].filter((path) => !existsSync(new URL(path, root)));
   if (absent.length > 0) {
-    return { kind: "refused", faults: absent.map((path) => `${path} does not exist`) };
+    return { kind: "refused", faults: absent.map((path) => `\`${path}\` does not exist`) };
   }
   const taken = read(readFileSync(new URL(TABLE_FILE, root), "utf8"));
   if (taken.kind === "refused") {
@@ -177,7 +177,7 @@ export async function generate(root: URL): Promise<Outcome> {
   if (absent.length > 0) {
     return {
       kind: "refused",
-      faults: absent.map((path) => ({ path, says: `${path} does not exist` })),
+      faults: absent.map((path) => ({ path, says: `\`${path}\` does not exist` })),
     };
   }
   const source = readFileSync(new URL(TABLE_FILE, root), "utf8");
@@ -193,7 +193,7 @@ export async function generate(root: URL): Promise<Outcome> {
       kind: "refused",
       faults: missing.map((path) => ({
         path: TABLE_FILE,
-        says: `${DESIGN}/${path} does not exist`,
+        says: `\`${DESIGN}/${path}\` does not exist`,
       })),
     };
   }

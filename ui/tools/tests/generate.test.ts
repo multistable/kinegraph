@@ -257,11 +257,11 @@ test("a table whose font has no file is refused", async () => {
 
   expect(outcomes.map((outcome) => faultsOf(outcome))).toEqual([
     [
-      [TABLE, "ui/design-system/fonts/Face.ttf does not exist"],
-      [TABLE, "ui/design-system/fonts/OFL-Face.txt does not exist"],
+      [TABLE, "`ui/design-system/fonts/Face.ttf` does not exist"],
+      [TABLE, "`ui/design-system/fonts/OFL-Face.txt` does not exist"],
     ],
-    [[TABLE, "ui/design-system/fonts/OFL-Face.txt does not exist"]],
-    [[TABLE, "ui/design-system/fonts/Face.ttf does not exist"]],
+    [[TABLE, "`ui/design-system/fonts/OFL-Face.txt` does not exist"]],
+    [[TABLE, "`ui/design-system/fonts/Face.ttf` does not exist"]],
     [],
   ]);
   expect(outcomes.map(({ kind }) => kind)).toEqual(["refused", "refused", "refused", "written"]);
@@ -287,7 +287,7 @@ test("contrast pairs of no colour of the table are refused", async () => {
   const [checked, found] = run(root, "--check");
 
   expect(faultsOf(outcome)).toEqual([
-    [CONTRAST, "contrast.json: `text[0]` names `paper`, which is no colour of the table"],
+    [CONTRAST, "`contrast.json`: `text[0]` names `paper`, which is no colour of the table"],
   ]);
   expect([checked, found.map((line) => where(line))]).toEqual([1, [at(CONTRAST, "refused")]]);
 });
@@ -311,7 +311,7 @@ test("a kit that the CSS parser cannot read is refused at its line", async () =>
   const outcome = await generate(pathToFileURL(`${root}/`));
   const [checked, found] = run(root, "--check");
 
-  expect(faultsOf(outcome)).toEqual([[KIT, "kit.css cannot be read at line 4: Unclosed block"]]);
+  expect(faultsOf(outcome)).toEqual([[KIT, "`kit.css` cannot be read at line 4: Unclosed block"]]);
   expect([checked, found.map((line) => where(line))]).toEqual([1, [at(KIT, "refused", 4)]]);
 });
 
@@ -350,7 +350,7 @@ test("a repository with no table, no pairs, no kit or no folder of leaves is ref
 
   expect(said).toEqual(
     [[TABLE, CONTRAST, KIT, ...folders], [TABLE], [CONTRAST], [KIT], [`${DESIGN}/words`]].map(
-      (paths) => paths.map((path) => [path, `${path} does not exist`]),
+      (paths) => paths.map((path) => [path, `\`${path}\` does not exist`]),
     ),
   );
 });

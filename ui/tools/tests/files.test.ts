@@ -188,9 +188,12 @@ test("a repository with no table or no stylesheet is refused, and says each that
   const refused = drawnWith(holding({ [TABLE]: "{}", [GENERATED.sheet]: "" }));
 
   expect(said).toEqual([
-    { kind: "refused", faults: [`${TABLE} does not exist`, `${GENERATED.sheet} does not exist`] },
-    { kind: "refused", faults: [`${TABLE} does not exist`] },
-    { kind: "refused", faults: [`${GENERATED.sheet} does not exist`] },
+    {
+      kind: "refused",
+      faults: [`\`${TABLE}\` does not exist`, `\`${GENERATED.sheet}\` does not exist`],
+    },
+    { kind: "refused", faults: [`\`${TABLE}\` does not exist`] },
+    { kind: "refused", faults: [`\`${GENERATED.sheet}\` does not exist`] },
   ]);
   expect(refused.kind).toBe("refused");
   expect(refused).toEqual(readTable("{}"));
