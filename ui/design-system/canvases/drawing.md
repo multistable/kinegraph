@@ -21,13 +21,13 @@ A board links `ds/kinegraph/kinegraph.css` and the canvas's `./support.js`, and 
 
 Every colour is a design token, read as `var(--…)`; every face is `var(--font-…)`; every size of type is on the type scale of `tokens.json`. A colour's value may stand on a board as text, never in a style.
 **Why:** a colour or a face of a board's own is one that no screen can take.
-**Held by:** the test "a colour, a face or a size of a board's own is refused" in `ui/tools/tests/boards.test.ts`, which reads every declaration of a `<style>` and of a `style` attribute, and SVG's `fill`, `stroke`, `stop-color`, `flood-color`, `lighting-color`, `color`, `font-family` and `font-size`, and finds a colour where CSS reads one, but `transparent` by name, which draws nothing; the rest, a reader.
+**Held by:** the test "a colour, a face or a size of a board's own is refused" in `ui/tools/tests/values.test.ts`, which reads every declaration of a `<style>` and of a `style` attribute, and SVG's `fill`, `stroke`, `stop-color`, `flood-color`, `lighting-color`, `color`, `font-family` and `font-size`, and finds a colour where CSS reads one, but `transparent` by name, which draws nothing; the rest, a reader.
 
 ### DS-BOARD-003 Every design token it reads is the stylesheet's
 
 Every `var(--…)` that a board reads is declared by `kinegraph.css`, or by the board itself.
 **Why:** a design token that the stylesheet does not declare draws nothing, and the board looks whole when it is not.
-**Held by:** the test "a design token that the stylesheet does not declare is refused" in `ui/tools/tests/boards.test.ts`, which reads every `var()` of the board's styles and of SVG's attributes of colour, face and size; the rest, a reader.
+**Held by:** the test "a design token that the stylesheet does not declare is refused" in `ui/tools/tests/values.test.ts`, which reads every `var()` of the board's styles and of SVG's attributes of colour, face and size; the rest, a reader.
 
 ### DS-BOARD-004 An addition carries its post-it
 
