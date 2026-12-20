@@ -92,7 +92,7 @@ An agent's turn takes one event, as any process's does (machine §5.4). It sets 
 | the timer `again` | nothing |
 | the timer `window` | closes the firing on `failed`, with `agent.window_ended` |
 
-The kind takes no message: its manifest states no `messages`, so a message for its firing gets the verdict `no_receive` (foundations §2.5, machine §5.8), and no turn takes one.
+The kind takes no message, since its manifest states no `messages`. So no turn takes one, and a message for its firing gets its verdict as one does for any process that takes no message of its name (foundations §2.5, machine §5.8).
 
 **The model is asked when nothing is open.** After a turn has done what its event asks, and where the firing is open, no use is open and the turn has not asked the model, the turn asks it. So the model is asked at the start, and again once every use of its last reply has a result. Before it asks, the turn counts: where `turns` turns have asked already, the firing closes on `failed`, with `agent.turns_spent`.
 
