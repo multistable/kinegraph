@@ -12,19 +12,19 @@ import { board, faultsOf, times, where } from "./board.ts";
  *
  * Scenario: a board's styles write colours in hex, by name and by each function of colour, in
  * properties of colour and of other kinds, in a board's own custom property, nested in another
- * function, by each function of colour over a design token, and in an element's own `style`, quoted
- * either way; faces by name, in a list, after a design token's, before one in a `font` and after
- * one there, through a board's own custom property and as a design token's fallback; sizes off the
- * type scale, through a board's own custom property, in `rem`, by `calc()` and `min()`, as a design
- * token's fallback, and as SVG's attributes, each of colour, face and size; a face as a CSS-wide
- * keyword among others, and as a design token of a colour; a size by a property in capitals. A
- * `<style>` with an attribute of its own holds a colour. Its other styles read design tokens, a
- * size and a face by `var()` in either case, give each CSS-wide keyword as a face or a size, name
- * parts of the board by `url(#…)`, write `transparent` in either case, `currentcolor` in either
- * case, `unset` and a colour's name as a string, take a size of the scale before a line height with
- * or without spaces and before `!important`, and hide a colour in a comment, and a face's design
- * token after one in SVG's attribute. An HTML element has SVG's attributes of colour. One block,
- * and one element's `style`, start a line of their own.
+ * function, by each function of colour over a design token, one in capitals, and in an element's
+ * own `style`, quoted either way; faces by name, in a list, after a design token's, before one in a
+ * `font` and after one there, through a board's own custom property and as a design token's
+ * fallback; sizes off the type scale, through a board's own custom property, in `rem`, by `calc()`
+ * and `min()`, as a design token's fallback, and as SVG's attributes, each of colour, face and
+ * size; a face as a CSS-wide keyword among others, and as a design token of a colour; a size by a
+ * property in capitals. A `<style>` with an attribute of its own holds a colour. Its other styles
+ * read design tokens, a size and a face by `var()` in either case, give each CSS-wide keyword as a
+ * face or a size, name parts of the board by `url(#…)`, write `transparent` in either case,
+ * `currentcolor` in either case, `unset` and a colour's name as a string, take a size of the scale
+ * before a line height with or without spaces and before `!important`, and hide a colour in a
+ * comment, and a face's design token after one in SVG's attribute. An HTML element has SVG's
+ * attributes of colour. One block, and one element's `style`, start a line of their own.
  *
  * Expected behavior:
  * - each is refused at its line, by `board-colour`, `board-face` or `board-size`, each colour once;
@@ -56,7 +56,7 @@ test("a colour, a face or a size of a board's own is refused", () => {
       ".prose{--s: 9px; font-size: var(--s)}",
       ".prose{--gap2: #f00}",
       ".prose{font-size:0.5rem;font-size:calc(9px);font-size:min(10px, 2vw)}",
-      ".prose{color:light-dark(red, blue);background:color-mix(in srgb, red, var(--ink));color:rgb(from var(--ink) r g b / 50%);border-color:color-mix(in srgb, var(--ink) 40%, transparent);outline-color:contrast-color(var(--ink));color:rgba(var(--ink));color:hsl(var(--ink));color:hsla(var(--ink));color:hwb(var(--ink));color:lab(var(--ink));color:lch(var(--ink));color:oklab(var(--ink));color:oklch(var(--ink));color:color(var(--ink))}",
+      ".prose{color:light-dark(red, blue);background:color-mix(in srgb, red, var(--ink));color:rgb(from var(--ink) r g b / 50%);border-color:color-mix(in srgb, var(--ink) 40%, transparent);outline-color:contrast-color(var(--ink));color:rgba(var(--ink));color:hsl(var(--ink));color:hsla(var(--ink));color:hwb(var(--ink));color:lab(var(--ink));color:lch(var(--ink));color:oklab(var(--ink));color:oklch(var(--ink));color:color(var(--ink));color:RGB(var(--ink))}",
       ".prose{font:400 12px var(--font-text), serif;font-family:var(--font-text, Inter);font-size:var(--ink, 9px)}",
       '.prose{color:unset;color:currentcolor;outline-color:currentColor;background:transparent;content:"red";border-color:TRANSPARENT}',
       ".prose{font:400 12px var(--font-text) !important;font:400 12px / 10px var(--font-text);font:400 12px/1.45 var(--font-text);font-size:var(--mark-small);font:400 var(--mark-small) var(--font-text);font-family:VAR(--font-text)}",
@@ -90,7 +90,7 @@ test("a colour, a face or a size of a board's own is refused", () => {
     "board-size:27",
     "board-colour:28",
     ...times("board-size", 29, 3),
-    ...times("board-colour", 30, 15),
+    ...times("board-colour", 30, 16),
     "board-face:31",
     "board-face:31",
     "board-size:31",
@@ -109,21 +109,26 @@ test("a colour, a face or a size of a board's own is refused", () => {
 });
 
 /**
- * A face or a size read from a design token that the board declares again is the board's own.
+ * A face or a size read from a design token that the board declares again, or that nothing
+ * declares, is the board's own.
  *
  * Scenario: four boards each give a design token of the stylesheet a value of their own and read
- * it: a face's and a size's, each in a `<style>` and in an element's `style`.
+ * it: a face's and a size's, each in a `<style>` and in an element's `style`. Two more read a face
+ * and a size from a custom property that neither the stylesheet nor the board declares.
  *
  * Expected behavior:
  * - each is refused at its line, by `board-face` or `board-size`, and says the value read, the
- *   property or the size first, in backticks.
+ *   property or the size first, in backticks;
+ * - the two that nothing declares are refused by `board-token` too.
  */
-test("a face or a size from a design token that the board declares again is refused", () => {
+test("a face or a size from a design token that the board declares again, or none declares, is refused", () => {
   const again = [
     board('.note{--font-text:"Comic Sans MS",cursive;font-family:var(--font-text)}', ""),
     board(".note{--mark-small:9px;font-size:var(--mark-small)}", ""),
     board("", '<i style="--font-text:serif;font:400 12px var(--font-text)">i</i>'),
     board("", '<i style="--mark-small:9px;font-size:var(--mark-small)">i</i>'),
+    board(".note{font-family:var(--font-nope)}", ""),
+    board(".note{font-size:var(--nope)}", ""),
   ];
 
   expect(again.map((one) => faultsOf(one))).toEqual([
@@ -131,6 +136,14 @@ test("a face or a size from a design token that the board declares again is refu
     [["board-size", 7, "`var(--mark-small)` is not on the type scale"]],
     [["board-face", 10, "`font` names a face of the board's own, 400 12px var(--font-text)"]],
     [["board-size", 10, "`var(--mark-small)` is not on the type scale"]],
+    [
+      ["board-token", 7, "`--font-nope` is no design token of the stylesheet"],
+      ["board-face", 7, "`font-family` names a face of the board's own, var(--font-nope)"],
+    ],
+    [
+      ["board-token", 7, "`--nope` is no design token of the stylesheet"],
+      ["board-size", 7, "`var(--nope)` is not on the type scale"],
+    ],
   ]);
 });
 
