@@ -1,10 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # The workspace of the web page. `app` is the page, and refers to the client library for
 # TypeScript by `link:`, since that is a project of its own, with its own lock. `tools` writes
-# and checks the design system that the page is drawn to.
+# and checks the design system that the page is drawn to; `design-system` gives the page's
+# packages its stylesheet and the list of the kit's parts; and `packages/kit` is the kit's parts
+# in React, with its handbook.
 packages:
   - app
   - tools
+  - design-system
+  - packages/kit
 
 # No release younger than 14 days is taken, in minutes: a bad one is most often
 # found, and withdrawn, in its first days.
