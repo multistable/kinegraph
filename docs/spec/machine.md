@@ -227,7 +227,7 @@ These add to the words of the pages that this one builds on.
 | **step**, of the machine | one call of the machine: one occurrence taken in, and everything that it makes ready fired |
 | **turn** | one piece of a process's work: the state and one event go in, and the state, emissions, timers, and the jobs and the approvals that it asks for come out |
 | **event**, of a process | what one turn takes: the process's start, a message of its own, one of its timers, or the end of a job or of an approval that it asked for |
-| **asked**, of a job or an approval | one that a turn of a process asked for (§5.11). The command `ask` opens every approval, an approval node's too |
+| **asked**, of a job or an approval | one that a turn of a process asked for (§5.11). The command `ask` opens every approval, an approval node's too, and the record's field `asked` holds what every approval asks a person: its title and its context (record §2.2, §2.7) |
 
 Never said, with what is said instead:
 
