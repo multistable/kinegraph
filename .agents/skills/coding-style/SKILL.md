@@ -43,7 +43,7 @@ What is not known is typed as unknown, and the code narrows it before use.
 
 The names are those that `crates/map.toml` lists, and what belongs to a context is named for it.
 
-- **In Rust:** `crates/contexts/<context>/`. Held by a reader. That the program's answer names the map's six: held by `the_answer_and_the_map_agree`.
+- **In Rust:** `crates/contexts/<context>/`. Held by a reader. That the program's description names the map's six: held by `the_answer_and_the_map_agree`.
 - **In Python:** `kinegraph.<context>`. Held by the check `imports`, which refuses a module that its order does not list.
 - **In TypeScript:** `kinegraph/<context>`. Held by a reader.
 

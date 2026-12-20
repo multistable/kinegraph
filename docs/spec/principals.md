@@ -129,7 +129,7 @@ The [settings](settings.md) page says how an identity provider and a listed cred
 
 | | Law | Held by |
 |---|---|---|
-| A1 | **A space is closed.** No request reads or changes anything of a space in which its principal has no role, and its answer is the one that it would get were the thing not there | a suite over every route, with a credential for another space |
+| A1 | **A space is closed.** No request reads or changes anything of a space in which its principal has no role, and its reply is the one that it would get were the thing not there | a suite over every route, with a credential for another space |
 | A2 | **No permission, no change.** A request whose principal's role does not hold the permission that it needs changes nothing, and reads nothing but its refusal | a suite over every route and every role, read from §3's table |
 | A3 | **An act names its principal.** Every act that is kept names exactly one principal: the one that the request's credential names | a suite over every route that changes something |
 

@@ -69,7 +69,7 @@ A server writes its log on its standard error, one JSON object a line.
 It never holds:
 
 - a run's content (§3): the key and the labels of its start among it, which its starter chose and which may name a person;
-- the body of a request or of an answer, and the value of a header;
+- the body of a request or of a reply, and the value of a header;
 - the text of an expression, or what one gave;
 - the name and the build that a worker gave of itself (worker §3). The record shows both to those who may read the run;
 - a credential, or a secret's value.

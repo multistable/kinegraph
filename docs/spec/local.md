@@ -73,7 +73,7 @@ The runner makes each step in one transaction of the store. In it, the runner ma
 
 A worker makes the three calls over HTTP (worker §3, §5), and the server answers each from the store.
 
-**`take`.** A worker is handed an attempt that is open and may start (worker §4), in the worker's space, of a kind and version that the worker carries or of a namespace that it said ([providers](providers.md) §4). The server writes that the attempt is handed out, with the instant, before the answer leaves (worker §4). Of the attempts that a worker may be handed, the one that has been able to start for longest goes first. Where there is none, the server holds the request for as long as the worker said (API §6), and answers as soon as a step opens one.
+**`take`.** A worker is handed an attempt that is open and may start (worker §4), in the worker's space, of a kind and version that the worker carries or of a namespace that it said ([providers](providers.md) §4). The server writes that the attempt is handed out, with the instant, before the reply leaves (worker §4). Of the attempts that a worker may be handed, the one that has been able to start for longest goes first. Where there is none, the server holds the request for as long as the worker said (API §6), and answers as soon as a step opens one.
 
 **`beat` and `settle`.** A `beat` writes its instant. A `settle` is validated as the worker page says (§3), and the server then records `attempt_settled` for the run: with the result, with the failure, or, where a result did not pass, with the violation. It answers `accepted` or `violated` once that is written. The first settlement of an attempt counts, and a later one is answered `ended`.
 
