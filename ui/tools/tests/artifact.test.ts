@@ -154,7 +154,7 @@ test("a build keeps the live index's own fields", () => {
     sections: { colour: { order: 1 } },
     blobs: { cover: "blob-1" },
     docs: { readme: "project/README.md", sections: ["project/foundations/colour.md"] },
-    groups: [{ id: "files", title: "Parts" }],
+    groups: [{ id: "parts", title: "Parts" }],
     assetGroups: { marks: { title: "Marks" } },
   };
 
@@ -179,18 +179,19 @@ test("a build keeps the live index's own fields", () => {
  * The readme takes the drawing leaf a level down, where each line that opens with `#` gains one
  * and a `#` within a line stays, then says where a canvas finds the system's files.
  *
- * Scenario: the artifact is built with a drawing leaf whose heading is followed by a line that
- * names a colour by its hex value, then by a heading a level deeper and a line under it.
+ * Scenario: the artifact is built with a drawing leaf whose heading follows its front matter with
+ * no empty line, and is followed by a line that names a colour by its hex value, then by a heading
+ * a level deeper and a line under it.
  *
  * Expected behavior:
- * - the first heading is of the second level, the deeper one of the third, and the hex value is
- *   as written;
- * - one empty line files the leaf from what follows it: where a canvas finds the system's files,
+ * - the front matter is gone; the first heading is of the second level, the deeper one of the
+ *   third, and the hex value is as written;
+ * - one empty line parts the leaf from what follows it: where a canvas finds the system's files,
  *   `ds/kinegraph/`, so that the link of DS-BOARD-001 finds `ds/kinegraph/kinegraph.css`.
  */
 test("the readme takes the drawing leaf a level down, then says where a canvas finds the files", () => {
   const drawing =
-    "---\ncovers: []\n---\n\n# Drawing\n\nInk is `#1d1d1b`.\n\n## Lines\n\nOne weight.\n";
+    "---\ncovers: []\n---\n# Drawing\n\nInk is `#1d1d1b`.\n\n## Lines\n\nOne weight.\n";
 
   const readme = text(artifact({ ...artifactSources(ROOT), drawing }, CHANGE), "README.md");
 
