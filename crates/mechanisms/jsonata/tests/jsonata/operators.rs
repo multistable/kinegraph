@@ -34,15 +34,19 @@ fn an_expression_that_writes_either_operator_is_refused() {
     }
 }
 
-/// A condition says what either operator would, and is parsed.
+/// A condition in parentheses says what either operator would, and is parsed, alone or as an operand: without them, a condition binds more loosely than either operator.
 ///
-/// Scenario: `$exists(a) ? a : b`, for `a ?? b`, and `a ? a : b`, for `a ?: b`.
+/// Scenario: `($exists(a) ? a : b)`, for `a ?? b`; `(a ? a : b)`, for `a ?: b`; and `a or ($exists(b) ? b : c)`, for `a or b ?? c`.
 ///
 /// Expected behavior:
 /// - each is parsed.
 #[test]
 fn a_condition_says_what_either_operator_would() {
-    for text in ["$exists(a) ? a : b", "a ? a : b"] {
+    for text in [
+        "($exists(a) ? a : b)",
+        "(a ? a : b)",
+        "a or ($exists(b) ? b : c)",
+    ] {
         assert_eq!(Expression::parse(text).err(), None, "{text}");
     }
 }

@@ -67,11 +67,12 @@ const PATHS: [(&str, usize); 19] = [
     ("(a[0]).b", 2),
 ];
 
-/// Texts in which a binding, or the name of a called function, is an operand, each with how deep it is.
-const OPERANDS: [(&str, usize); 11] = [
-    ("a@$x.b", 3),
-    ("a#$i.b", 3),
-    ("a[0]#$i", 3),
+/// Texts with a binding, which adds nothing, or with a called function, whose name is an operand, each with how deep it is.
+const OPERANDS: [(&str, usize); 12] = [
+    ("a@$x.b", 1),
+    ("a#$i.b", 1),
+    ("a.b@$x.c", 1),
+    ("a[0]#$i", 2),
     ("[1]#$i", 3),
     ("$f()", 2),
     ("$f(1)", 2),
@@ -127,7 +128,7 @@ fn a_path_counts_one_where_its_steps_are_names_alone() {
     }
 }
 
-/// A binding with `@` or `#` is an operator with one side, the step that it stands on, and what names a called function is an operand of the call, so that `$f()` is 2 and an empty block is 1; a binding with `@` that stands on no step of a path binds nothing, and adds nothing.
+/// A binding with `@` or `#` adds nothing: a step that carries one is counted as the step alone, so that `a.b@$x.c` is 1 and `[1]#$i`, a path whose one step is a list, is 3; and one with `@` that stands on no step of a path binds nothing, so that `[1]@$v` is the list alone. What names a called function is an operand of the call, so that `$f()` is 2, and an empty block is 1.
 ///
 /// Scenario: each text within as many lists as make the whole 64 deep, and within one list more.
 ///
@@ -135,7 +136,7 @@ fn a_path_counts_one_where_its_steps_are_names_alone() {
 /// - each text within the first is parsed;
 /// - each within the second is refused as deep.
 #[test]
-fn a_binding_and_the_name_of_a_called_function_are_each_an_operand() {
+fn a_binding_adds_nothing_and_the_name_of_a_called_function_is_an_operand() {
     for (text, deep) in OPERANDS {
         let at = within("[", text, "]", MOST_DEPTH - deep);
         let past = within("[", text, "]", MOST_DEPTH + 1 - deep);

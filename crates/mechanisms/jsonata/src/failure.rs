@@ -18,7 +18,8 @@ pub enum Refusal {
     Unread(Unread),
     /// The expression writes an operator that it may not: `??` or `?:`, which
     /// `jsonata-core` groups otherwise than `JSONata`'s grammar does, so that one text
-    /// would give two values.
+    /// would give two values. A condition in parentheses says what either would:
+    /// `($exists(a) ? a : b)` for `a ?? b`, and `(a ? a : b)` for `a ?: b`.
     WritesOperator {
         /// The operator, as it is written.
         operator: String,
