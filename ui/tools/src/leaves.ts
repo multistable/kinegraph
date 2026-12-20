@@ -55,8 +55,14 @@ const FRONT = new RegExp(String.raw`^---\ncovers:(?: \[\]|((?:${COVERED}.+)+))\n
 const TEST = /the test "([^"]+)" in `([^`]+)`/gu;
 /** A line that opens or closes a fence of code: up to three spaces, then three backticks or tildes or more. */
 const FENCE = /^ {0,3}(`{3,}|~{3,})/u;
-/** A link's target that is a file of the repository: neither an anchor alone nor an address. */
-const LINK = /(?<=\]\()(?![a-z]+:)[^)\s#]+/gu;
+/** A link's target, inline: what follows `](`, up to a space or `)`, with its parentheses paired. */
+const INLINE = /(?<=\]\()(?:[^()\s]|\([^()\s]*\))+/gu;
+/** A link's target, in a reference definition: `[label]: target`, at up to three spaces. */
+const REFERENCE = /^ {0,3}\[[^\]\n]+\]:[ \t]*<?([^\s<>]+)/dgmu;
+/** A code span: a run of backticks, then text up to a run of as many, within one paragraph. */
+const SPAN = /(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\1(?!`)/gu;
+/** A target that is an address on the web, or of another scheme. */
+const SCHEME = /^[a-z]+:/u;
 
 /** Returns the paths that a leaf covers, or nothing where it does not open with them. */
 function covers(source: string): string[] | undefined {
@@ -167,11 +173,48 @@ export function leafFaults(leaves: readonly Leaf[], look: Look): string[] {
   return faults;
 }
 
+/** A link's target, and where it stands in its text. */
+export interface Link {
+  readonly at: number;
+  readonly target: string;
+}
+
+/** Returns a text with each fence of code and each code span blanked, its line breaks kept. */
+function outsideCode(source: string): string {
+  const lines = source.split("\n");
+  const inFence = fenced(lines);
+  return lines
+    .map((line, at) => (inFence[at] === true ? " ".repeat(line.length) : line))
+    .join("\n")
+    .replaceAll(SPAN, (span) => span.replaceAll(/[^\n]/gu, " "));
+}
+
+/**
+ * Returns each link's target of a Markdown text, inline or in a reference definition, in their
+ * order, outside fences of code and code spans.
+ */
+export function links(source: string): Link[] {
+  const prose = outsideCode(source);
+  const inline = [...prose.matchAll(INLINE)].map(({ index, 0: target }) => ({ at: index, target }));
+  const referred = [...prose.matchAll(REFERENCE)].map((found) => ({
+    at: found.indices?.[1]?.[0] ?? found.index,
+    target: found[1] ?? "",
+  }));
+  return [...inline, ...referred].toSorted((one, other) => one.at - other.at);
+}
+
+/** Returns the file that a link's target names, or nothing where it is an anchor alone or an address. */
+export function fileOf(target: string): string | undefined {
+  const [file = ""] = target.split("#");
+  return file === "" || SCHEME.test(target) ? undefined : file;
+}
+
 /** Returns a line for each link of a Markdown file that leads to no file of the repository. */
 export function linkFaults(path: string, source: string, look: Look): string[] {
-  return (source.match(LINK) ?? [])
-    .filter((target) => !look.exists(join(dirname(path), target)))
-    .map((target) => `${path}: links to ${target}, which does not exist`);
+  return links(source)
+    .flatMap(({ target }) => fileOf(target) ?? [])
+    .filter((file) => !look.exists(join(dirname(path), file)))
+    .map((file) => `${path}: links to ${file}, which does not exist`);
 }
 
 /** Returns a line for each design rule's ID that a file names and no leaf holds. */

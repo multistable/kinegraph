@@ -2,7 +2,7 @@
 // The leaves: how one is read, and each fault of a leaf, a link or an ID that the checks find.
 import { expect, test } from "vitest";
 
-import { idFaults, leaf, leafFaults, linkFaults, type Look } from "../src/leaves.ts";
+import { idFaults, leaf, leafFaults, linkFaults, links, type Look } from "../src/leaves.ts";
 
 const TESTS = "ui/tools/tests/colour.test.ts";
 const PATH = "ui/design-system/foundations/colour.md";
@@ -15,6 +15,7 @@ function small(): Look {
     ["a", ""],
     ["ui/design-system/foundations/tokens.json", "{}"],
     ["ui/design-system/foundations/contrast.json", "{}"],
+    ["ui/design-system/foundations/a(1).md", ""],
     [PATH, ""],
   ]);
   return { exists: (path) => files.has(path), read: (path) => files.get(path) };
@@ -236,17 +237,23 @@ test("a planted leaf fault is found", () => {
 });
 
 /**
- * A link that leads to no file of the repository is found; an outside address, an anchor and a
- * link that leads to a file are not.
+ * A link that leads to no file of the repository is found, inline or in a reference definition; an
+ * outside address, an anchor, a link that leads to a file, and a link in code are not.
  *
  * Scenario: a page in `ui/design-system/` links to files that exist, written in brackets, with a
- * title and with an anchor; to files that do not, one of a one-character name and one whose name
- * opens with `:`; to an anchor of its own; and to outside addresses, one of a one-letter scheme. A
- * page with no link is read too.
+ * title, with an anchor, and with parentheses in the name; to files that do not, one of a
+ * one-character name and one whose name opens with `:`; to an anchor of its own; and to outside
+ * addresses, one of a one-letter scheme. It defines references to a file that exists, and to two
+ * that do not, one in angle brackets and one at an indent; holds links to missing files in a code
+ * span, in one of two backticks, and in a fence of code, on its opening line and inside it, after a
+ * blank line too; and holds a lone backtick, a blank line, and a link to a missing file before
+ * another lone one. A page with no link is read too, and where each target stands is read.
  *
  * Expected behavior:
- * - the three links to missing files alone are found, in their order;
- * - the page with no link has no fault.
+ * - the six links to missing files outside code alone are found, in their order, since a code
+ *   span ends with its paragraph;
+ * - the page with no link has no fault;
+ * - each target is read where it stands.
  */
 test("a link to no file is found", () => {
   const page = [
@@ -257,15 +264,39 @@ test("a link to no file is found", () => {
     "([in brackets](foundations/tokens.json))",
     '[titled](foundations/tokens.json "the tokens")',
     "[anchored](foundations/tokens.json#color)",
+    "",
+    "[angled]: <foundations/gone-angled.md>",
+    "",
     "[short](b)",
     "[colon](:gone)",
     "[one letter](a:b)",
+    "[paired](foundations/a(1).md)",
+    "In code: `[a](code.md)`, ``[b](code.md)``.",
+    "A lone ` here.",
+    "",
+    "[lone](gone-lone.md), and ` there.",
+    "",
+    "[ref]: foundations/tokens.json",
+    "  [gone ref]: foundations/gone-ref.md",
+    "",
+    "```[c](opening.md)",
+    "[d](fenced.md)",
+    "",
+    "[e](fenced.md)",
+    "```",
   ].join("\n");
 
   expect(linkFaults("ui/design-system/README.md", page, small())).toEqual([
     "ui/design-system/README.md: links to foundations/gone.md, which does not exist",
+    "ui/design-system/README.md: links to foundations/gone-angled.md, which does not exist",
     "ui/design-system/README.md: links to b, which does not exist",
     "ui/design-system/README.md: links to :gone, which does not exist",
+    "ui/design-system/README.md: links to gone-lone.md, which does not exist",
+    "ui/design-system/README.md: links to foundations/gone-ref.md, which does not exist",
+  ]);
+  expect(links("  [r]: <x.md>\n[s](y.md)")).toEqual([
+    { at: 8, target: "x.md" },
+    { at: 18, target: "y.md" },
   ]);
   expect(linkFaults("ui/design-system/README.md", "no link", small())).toEqual([]);
 });
