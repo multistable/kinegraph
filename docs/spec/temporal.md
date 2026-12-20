@@ -176,7 +176,7 @@ Each law names what holds it. L2 and L13 of the [foundations](foundations.md) ho
 
 ## 12. Words
 
-These add to the words of the pages that this one builds on. Temporal's own words are said here, on the one page whose reader has Temporal in front of them (machine §8): activity, signal, update, queue, history, heartbeat, and worker where it is said of Temporal's.
+These add to the words of the pages that this one builds on. Temporal's own words are said here, on the one page whose reader has Temporal in front of them (machine §8): activity, signal, update, queue, history, heartbeat, continue as new, current where it is said of a build, and worker where it is said of Temporal's.
 
 | Word | Meaning |
 |---|---|
