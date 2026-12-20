@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-# What moves against the design rule DS-MOTION-001: an animation, which may loop, or a transition
-# whose time is written out rather than taken from a duration design token.
+# What moves against the design rule DS-MOTION-001, read from the tree: a block of keyframes; an
+# animation, which may loop, unless its first value is `none`; or a transition with a time of its
+# own, a number of seconds or milliseconds that is not 0, rather than a duration design token.
+# `nthChild` counts named children, so the property is child 1 and the first value child 2.
 id: no-looping-animation.css
 language: css
 severity: error
@@ -10,7 +12,13 @@ message: |-
 rule:
   any:
     - { kind: keyframes_statement }
-    - { kind: declaration, has: { kind: property_name, regex: '^animation' } }
     - kind: declaration
-      has: { kind: property_name, regex: '^transition' }
-      regex: '[\s:,](?:[0-9]*\.)?[0-9]+m?s\b'
+      has: { kind: property_name, regex: '^animation' }
+      not: { has: { nthChild: 2, regex: '^none$' } }
+    - kind: declaration
+      all:
+        - has: { kind: property_name, regex: '^transition' }
+        - has:
+            any:
+              - { kind: integer_value, regex: '^[0-9]+m?s$', not: { regex: '^0+m?s$' } }
+              - { kind: float_value, regex: '^[0-9]*\.[0-9]+m?s$', not: { regex: '^0*\.0+m?s$' } }
