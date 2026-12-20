@@ -79,6 +79,11 @@ export function reads(values: readonly ComponentValue[]): FunctionNode[] {
   ]);
 }
 
+/** Returns the custom property that a `var()` reads, as it is written, or nothing. */
+export function nameOf(call: FunctionNode): string {
+  return significant(call.value)[0]?.toString() ?? "";
+}
+
 /** Returns each address that a `url()` among values names, quoted or not. */
 function addresses(values: readonly ComponentValue[]): string[] {
   return values.flatMap((value) => {

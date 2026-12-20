@@ -9,6 +9,7 @@ import { parse } from "postcss";
 import { expect, test } from "vitest";
 
 import { resolve, type Table, THEMES } from "../src/table.ts";
+import { nameOf, reads, valuesOf } from "../src/values.ts";
 import { tableOf } from "./small.ts";
 
 const DESIGN = new URL("../../design-system/", import.meta.url);
@@ -20,8 +21,6 @@ const KIT = readFileSync(new URL("components/kit.css", DESIGN), "utf8");
  * readout), the act that moves it on, or the diamond of the mark of an approval or a held firing.
  */
 const PERSON = /person|k-readout--lit|k-mark \.d\b/u;
-/** A `var()`'s design token, read up to its fallback or its end. */
-const READ = /var\(--([\w-]+)[,)]/gu;
 
 /** Returns the names of the design tokens that carry the signal in either theme. */
 function signalled(table: Table): Set<string> {
@@ -41,14 +40,16 @@ function signalled(table: Table): Set<string> {
 
 /**
  * Returns each selector of a sheet that reads a signal design token, with the design token: each
- * selector of a rule's list on its own, as postcss splits it.
+ * selector of a rule's list on its own, as postcss splits it, and each `var()` as the check
+ * `boards` reads it.
  */
 function signalReads(table: Table, sheet: string): string[][] {
   const signal = signalled(table);
   const found: string[][] = [];
   parse(sheet).walkRules((rule) => {
     const names = rule.nodes.flatMap((node) =>
-      node.type === "decl" ? [...node.value.matchAll(READ)].map(([, name = ""]) => name) : [],
+      // A design token by its name in `tokens.json`, the custom property without its `--`.
+      node.type === "decl" ? reads(valuesOf(node.value)).map((call) => nameOf(call).slice(2)) : [],
     );
     for (const selector of rule.selectors) {
       for (const name of names.filter((one) => signal.has(one))) {
@@ -69,9 +70,9 @@ function signalReads(table: Table, sheet: string): string[][] {
  * - every selector that reads one names a part for a person.
  */
 test("the signal fills the kit's parts for a person alone", () => {
-  const reads = signalReads(TABLE, KIT);
+  const read = signalReads(TABLE, KIT);
 
-  expect(reads.map(([selector]) => selector)).toEqual(
+  expect(read.map(([selector]) => selector)).toEqual(
     expect.arrayContaining([
       ".k-tone-person",
       ".k-mark .d",
@@ -80,7 +81,7 @@ test("the signal fills the kit's parts for a person alone", () => {
       ".k-node--person .k-node-face",
     ]),
   );
-  expect(reads.filter(([selector = ""]) => !PERSON.test(selector))).toEqual([]);
+  expect(read.filter(([selector = ""]) => !PERSON.test(selector))).toEqual([]);
 });
 
 /**
@@ -88,11 +89,13 @@ test("the signal fills the kit's parts for a person alone", () => {
  *
  * Scenario: a sheet fills a tab with the person's button fill, writes a chip in `signal-text`, and
  * fills a person's node as the kit does; it writes a table's caption in `signal-text` in one list
- * with a person's node, and a field's outline in `signal` with a fallback.
+ * with a person's node, a field's outline in `signal` with a fallback, and a tag, a crumb and a
+ * badge in `signal-text` by a `var()` with a space after the name, one with a space before it, and
+ * one in capitals.
  *
  * Expected behavior:
- * - the tab, the chip, the caption and the field are found, each with the design token that it
- *   reads;
+ * - the tab, the chip, the caption, the field, the tag, the crumb and the badge are found, each
+ *   with the design token that it reads;
  * - the person's node is not, alone or in the caption's list.
  */
 test("the signal in a part not for a person is found", () => {
@@ -102,6 +105,9 @@ test("the signal in a part not for a person is found", () => {
     ".k-node--person .k-node-face { background: var(--node-person-fill); }",
     ".k-table caption, .k-node--person .k-node-face { color: var(--signal-text); }",
     ".k-field { outline-color: var(--signal, #000); }",
+    ".k-tag { color: var(--signal-text ); }",
+    ".k-crumb { color: var( --signal-text); }",
+    ".k-badge { color: VAR(--signal-text); }",
   ].join("\n");
 
   const found = signalReads(TABLE, sheet).filter(([selector = ""]) => !PERSON.test(selector));
@@ -111,5 +117,8 @@ test("the signal in a part not for a person is found", () => {
     [".k-chip", "signal-text"],
     [".k-table caption", "signal-text"],
     [".k-field", "signal"],
+    [".k-tag", "signal-text"],
+    [".k-crumb", "signal-text"],
+    [".k-badge", "signal-text"],
   ]);
 });

@@ -22,6 +22,7 @@ import {
   colours,
   fontOf,
   keyword,
+  nameOf,
   outside,
   reads,
   significant,
@@ -321,7 +322,7 @@ function declarationFaults(
     faults.push({ title: "board-colour", line, says });
   }
   for (const call of reads(values)) {
-    const name = significant(call.value)[0]?.toString() ?? "";
+    const name = nameOf(call);
     if (!drawn.declared.has(name) && !own.has(name)) {
       faults.push({
         title: "board-token",
