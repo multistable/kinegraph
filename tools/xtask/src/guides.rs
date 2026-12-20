@@ -105,30 +105,59 @@ pub(crate) fn check(out: &mut impl Write, err: &mut impl Write) -> io::Result<u8
     Ok(u8::from(!faults.is_empty()))
 }
 
+/// A relative link of a line of Markdown.
+struct Link {
+    /// Its target, as the line writes it.
+    target: String,
+    /// The path of its target, decoded: empty where it leads to a heading of its own file.
+    path: String,
+    /// The anchor of the heading that it leads to: empty where it leads to a file alone.
+    anchor: String,
+}
+
+impl Link {
+    /// Returns the file that the link leads to, from the repository's root, where the file `file` holds it.
+    fn to(&self, file: &str) -> String {
+        if self.path.is_empty() {
+            file.to_owned()
+        } else {
+            joined(file, &self.path)
+        }
+    }
+}
+
+/// Returns each relative link of `line`, outside inline code. A link to a page outside, by `://`, or to a mail address is none.
+fn relative(line: &str) -> Vec<Link> {
+    // Inline code is no link.
+    let line: String = line.split('`').step_by(2).collect();
+    let targets = line.split("](").skip(1);
+    let targets = targets.map(|target| target.split([')', ' ']).next().unwrap_or_default());
+    let targets =
+        targets.filter(|target| !target.contains("://") && !target.starts_with("mailto:"));
+    targets
+        .map(|target| {
+            let (path, anchor) = target.split_once('#').unwrap_or((target, ""));
+            Link {
+                target: target.to_owned(),
+                path: decoded(path),
+                anchor: anchor.to_owned(),
+            }
+        })
+        .collect()
+}
+
 /// Returns a fault for each relative link of `text`, the file `file`, that leads to no file or to no heading.
 fn links(file: &str, text: &str) -> Vec<String> {
     let mut faults = Vec::new();
     let mut fenced = false;
     for (number, line) in text.lines().enumerate() {
         fenced ^= fence(line);
-        // Inline code is no link.
-        let line: String = line.split('`').step_by(2).collect();
-        for target in line.split("](").skip(1).filter(|_| !fenced) {
-            let target = target.split([')', ' ']).next().unwrap_or_default();
-            if target.contains("://") || target.starts_with("mailto:") {
-                continue;
-            }
-            let (path, anchor) = target.split_once('#').unwrap_or((target, ""));
-            let path = &decoded(path);
-            let to = if path.is_empty() {
-                file.to_owned()
-            } else {
-                joined(file, path)
-            };
+        for link in relative(line).into_iter().filter(|_| !fenced) {
+            let to = link.to(file);
             let why = if !Path::new(&to).exists() {
-                Some(format!("`{target}` leads to no file"))
-            } else if !anchor.is_empty() && !headings(&to).contains(anchor) {
-                Some(format!("`{target}` leads to no heading of `{to}`"))
+                Some(format!("`{}` leads to no file", link.target))
+            } else if !link.anchor.is_empty() && !headings(&to).contains(&link.anchor) {
+                Some(format!("`{}` leads to no heading of `{to}`", link.target))
             } else {
                 None
             };
