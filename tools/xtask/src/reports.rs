@@ -177,7 +177,7 @@ fn command(line: &str) -> Option<Told> {
     };
     let (properties, text) = line.strip_prefix("::error ")?.split_once("::")?;
     let properties = format!(",{properties}");
-    // Ruff leaves a comma in a path as it is, so a value ends where the next name begins.
+    // Ruff leaves a comma in a path as it is, so a value ends where the next name begins, and a path that holds a comma and then one of these names is cut there.
     let property = |name| {
         let (_, value) = properties.split_once(name)?;
         let names = [",title=", ",file=", ",line=", ",col", ",end"];
