@@ -14,7 +14,7 @@ Colours come in three layers in `tokens.json`, by alias: a raw value (`amber-500
 
 Amber fills only what waits for a person (an open approval, a held firing), the count of them, and the answer that moves it on: Approve, Run again. Reject is a quiet button, Fail a red one, and every other primary act an ink one.
 **Why:** one signal colour stays a signal only while nothing else uses it.
-**Held by:** the test "the signal fills the kit's parts for a person alone" in `ui/tools/tests/signal.test.ts`, over every design token that resolves to the signal; on a board or the page, and which act moves a person's wait on, a reader.
+**Held by:** the test "the signal fills the kit's parts for a person alone" in `ui/tools/tests/signal.test.ts`, over every design token that resolves to the signal, as a `var()` of `kit.css` reads it, each selector of a list judged alone, a part for a person known by its selector's words; a selector that names a person's part to leave it out, as `:not(.k-button--person)` does, the signal on a board or the page, and which act moves a person's wait on, a reader.
 
 ### DS-COLOUR-002 Only the abnormal is lit
 

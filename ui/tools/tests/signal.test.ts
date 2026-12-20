@@ -5,6 +5,7 @@
 // listed here.
 import { readFileSync } from "node:fs";
 
+import { parse } from "postcss";
 import { expect, test } from "vitest";
 
 import { resolve, type Table, THEMES } from "../src/table.ts";
@@ -19,9 +20,8 @@ const KIT = readFileSync(new URL("components/kit.css", DESIGN), "utf8");
  * readout), the act that moves it on, or the diamond of the mark of an approval or a held firing.
  */
 const PERSON = /person|k-readout--lit|k-mark \.d\b/u;
-const COMMENT = /\/\*[\s\S]*?\*\//gu;
-const RULE = /([^{}]+)\{([^{}]*)\}/gu;
-const READ = /var\(--([\w-]+)\)/gu;
+/** A `var()`'s design token, read up to its fallback or its end. */
+const READ = /var\(--([\w-]+)[,)]/gu;
 
 /** Returns the names of the design tokens that carry the signal in either theme. */
 function signalled(table: Table): Set<string> {
@@ -39,15 +39,24 @@ function signalled(table: Table): Set<string> {
   );
 }
 
-/** Returns each selector of a sheet that reads a signal design token, with the token. */
+/**
+ * Returns each selector of a sheet that reads a signal design token, with the design token: each
+ * selector of a rule's list on its own, as postcss splits it.
+ */
 function signalReads(table: Table, sheet: string): string[][] {
   const signal = signalled(table);
-  const rules = sheet.replaceAll(COMMENT, "").matchAll(RULE);
-  return [...rules].flatMap(([, selector = "", body = ""]) =>
-    [...body.matchAll(READ)]
-      .filter(([, name = ""]) => signal.has(name))
-      .map(([, name = ""]) => [selector.replaceAll(/\s+/gu, " ").trim(), name]),
-  );
+  const found: string[][] = [];
+  parse(sheet).walkRules((rule) => {
+    const names = rule.nodes.flatMap((node) =>
+      node.type === "decl" ? [...node.value.matchAll(READ)].map(([, name = ""]) => name) : [],
+    );
+    for (const selector of rule.selectors) {
+      for (const name of names.filter((one) => signal.has(one))) {
+        found.push([selector.replaceAll(/\s+/gu, " ").trim(), name]);
+      }
+    }
+  });
+  return found;
 }
 
 /**
@@ -78,17 +87,21 @@ test("the signal fills the kit's parts for a person alone", () => {
  * A part that is not for a person, reading the signal by any of its names, is found.
  *
  * Scenario: a sheet fills a tab with the person's button fill, writes a chip in `signal-text`, and
- * fills a person's node as the kit does.
+ * fills a person's node as the kit does; it writes a table's caption in `signal-text` in one list
+ * with a person's node, and a field's outline in `signal` with a fallback.
  *
  * Expected behavior:
- * - the tab and the chip are found, each with the design token that it reads;
- * - the person's node is not.
+ * - the tab, the chip, the caption and the field are found, each with the design token that it
+ *   reads;
+ * - the person's node is not, alone or in the caption's list.
  */
 test("the signal in a part not for a person is found", () => {
   const sheet = [
     ".k-tab { background: var(--button-person-fill); }",
     ".k-chip { color: var(--signal-text); border-color: var(--rule); }",
     ".k-node--person .k-node-face { background: var(--node-person-fill); }",
+    ".k-table caption, .k-node--person .k-node-face { color: var(--signal-text); }",
+    ".k-field { outline-color: var(--signal, #000); }",
   ].join("\n");
 
   const found = signalReads(TABLE, sheet).filter(([selector = ""]) => !PERSON.test(selector));
@@ -96,5 +109,7 @@ test("the signal in a part not for a person is found", () => {
   expect(found).toEqual([
     [".k-tab", "button-person-fill"],
     [".k-chip", "signal-text"],
+    [".k-table caption", "signal-text"],
+    [".k-field", "signal"],
   ]);
 });
