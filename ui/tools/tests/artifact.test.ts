@@ -281,23 +281,19 @@ const DESIGNED = Object.fromEntries(
 );
 
 /**
- * The program prints the hashes with `--hash`, writes the files into the folder given, and refuses
- * any other words, writing nothing.
+ * The program prints the hashes with `--hash`, and writes the files into the folder given.
  *
  * Scenario: in a small repository, the program runs with `--hash`; with a folder, given from the
- * repository's root; with a folder and a live index; with no word; with `--hash` and a word after
- * it; with a folder and `--index` alone; and with a folder, a live index and a word after them.
+ * repository's root; and with a folder and a live index.
  *
  * Expected behavior:
  * - with `--hash` it exits 0, and prints the hash, then each file's hash and path;
  * - with a folder it exits 0, says how many files it wrote under the folder's `project`, read from
  *   the repository's root, and writes each as the artifact holds it, but the index, which holds
  *   the time of the build; with a live index, the index keeps the first build and dates this one
- *   to the second;
- * - with no word, a word too many, or `--index` with no file, it exits 1, says what it takes,
- *   prints nothing, and writes nothing.
+ *   to the second.
  */
-test("the program prints the hashes, or writes the files, and refuses other words", () => {
+test("the program prints the hashes, or writes the files", () => {
   const first = { createdOnFiles: { v: 1, at: "2026-12-01T09:00:00Z" } };
   const root = holding({ ...DESIGNED, "live.json": JSON.stringify(first) });
   taking(root, "artifact.ts");
@@ -307,22 +303,14 @@ test("the program prints the hashes, or writes the files, and refuses other word
     run(root, "artifact.ts", "--hash"),
     run(root, "artifact.ts", "a"),
     run(root, "artifact.ts", "b", "--index", "live.json"),
-    run(root, "artifact.ts"),
-    run(root, "artifact.ts", "--hash", "x"),
-    run(root, "artifact.ts", "c", "--index"),
-    run(root, "artifact.ts", "c", "--index", "live.json", "x"),
   ];
 
   const project = join(realpathSync(root), "a", "project");
   const index = readFileSync(join(root, "b", "project", "design-system.json"), "utf8");
-  expect(ran.map(([status, lines, said]) => [status, lines, said.includes(USAGE)])).toEqual([
-    [0, [hash(parts), ...hashes(parts)], false],
-    [0, [`${parts.length} files under ${project}`], false],
-    [0, [`${parts.length} files under ${join(realpathSync(root), "b", "project")}`], false],
-    [1, [], true],
-    [1, [], true],
-    [1, [], true],
-    [1, [], true],
+  expect(ran.map(([status, lines]) => [status, lines])).toEqual([
+    [0, [hash(parts), ...hashes(parts)]],
+    [0, [`${parts.length} files under ${project}`]],
+    [0, [`${parts.length} files under ${join(realpathSync(root), "b", "project")}`]],
   ]);
   expect(
     parts
@@ -332,5 +320,41 @@ test("the program prints the hashes, or writes the files, and refuses other word
   ).toEqual([]);
   expect(index).toContain('"createdOnFiles": {\n    "v": 1,\n    "at": "2026-12-01T09:00:00Z"');
   expect(index).toMatch(/"lastChange": \{\n {4}"by": "Claude",\n {4}"at": "[\d-]{10}T[\d:]{8}Z"/u);
-  expect(existsSync(join(root, "c"))).toBe(false);
+});
+
+/** Words of none of the program's three forms, each with the folder that it would write in. */
+const UNTAKEN: [string[], string][] = [
+  [[], ""],
+  [["--index"], "--index"],
+  [["--index", "f"], "--index"],
+  [["--hash", "x"], "--hash"],
+  [["--hash", "--index", "f"], "--hash"],
+  [["c", "--index"], "c"],
+  [["c", "--live", "live.json"], "c"],
+  [["c", "--index", "live.json", "x"], "c"],
+];
+
+/**
+ * The program takes its words in three forms alone, `--hash`, `<folder>` and
+ * `<folder> --index <file>`, and refuses any others, writing nothing.
+ *
+ * Scenario: in a small repository that holds a file `live.json`, the program runs with no word;
+ * with `--index`, alone or with a file; with `--hash` and a word after it, or `--index` and a
+ * file; with a folder and `--index` alone; with a folder, an option of another name and the file;
+ * and with a folder, `--index`, the file and a word after them.
+ *
+ * Expected behavior:
+ * - each exits 1, says what it takes, and prints nothing;
+ * - none writes a `project/` under its first word, or under the root where it has none.
+ */
+test("the program refuses words of none of its three forms, and writes nothing", () => {
+  const root = holding({ ...DESIGNED, "live.json": "{}" });
+  taking(root, "artifact.ts");
+
+  const ran = UNTAKEN.map(([words]) => run(root, "artifact.ts", ...words));
+
+  expect(ran.map(([status, lines, said]) => [status, lines, said.includes(USAGE)])).toEqual(
+    UNTAKEN.map(() => [1, [], true]),
+  );
+  expect(UNTAKEN.filter(([, folder]) => existsSync(join(root, folder, "project")))).toEqual([]);
 });
