@@ -4,7 +4,7 @@ What kinegraph's engine is, said once: the model in nine statements, the rules t
 
 ## 1. The model
 
-**1. A run is a state machine driven by what arrives.** An *occurrence* is something that happened to a run: it started, an attempt settled, a timer fired, a message came. The machine is one function, `apply(state, occurrence)`. It gives the next state and the *commands*, which are what the machine asks a runner to do. It reads nothing else: even the time is passed to it.
+**1. A run is a state machine driven by what arrives.** An *occurrence* is something that happened to a run: it started, an attempt settled, a timer fired, a message came. The machine is one function, `apply`, of the checked graph, the run's state, one occurrence and the instant at which the occurrence was recorded ([machine](machine.md) §1). It gives the next state and the *commands*, which are what the machine asks a runner to do, and of a message or an answer, what it made of it. It reads nothing else: even the time is passed to it.
 
 **2. The state is a fold.** A run's state is what applying its occurrences in order, from the start, gives. It is one value: what admits an emission and what makes a node ready read the same thing. A *snapshot* is a saved point on the way. It belongs to the *edition*, the version of the engine's rules, that made it.
 

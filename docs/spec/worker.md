@@ -76,7 +76,7 @@ Each reply to a `settle` says what became of it. `accepted` means that the attem
 
 ## 5. Over HTTP, and over a runner's own queues
 
-The local runner serves the three calls over HTTP, as requests of a worker to the engine ([local runner](local.md) §4). `take` is a request that the engine holds open for as long as the worker said it would wait, at most 60 seconds, and answers as soon as it has a job. A worker presents a credential with every call, and what that credential may take is access's to say. The [API](api.md) page says how each call is written (§7.1).
+The local runner serves the three calls over HTTP, as requests of a worker to the engine ([local runner](local.md) §4). `take` is a request that the engine holds open for as long as the worker said it would wait, at most 60 seconds, and answers as soon as it has a job. Where the server already holds as many requests open as it may, it refuses the `take` at once as `unavailable`, and the worker's library asks again after the time that the refusal gives (API §6). A worker presents a credential with every call, and what that credential may take is access's to say. The [API](api.md) page says how each call is written (§7.1).
 
 The Temporal runner hands jobs to workers through Temporal's own queues, and a worker for it is built with Temporal's library. It gives each `run` one attempt of Temporal's: Temporal's own way of trying work again never stands in for the machine's (§4). What a worker is handed and what it gives back are the same, field for field, so a kind's code is the same on both. The [Temporal runner](temporal.md) page says how each is written there (§5).
 

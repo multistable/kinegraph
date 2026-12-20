@@ -1,6 +1,6 @@
 # Settings
 
-What a server is told when it starts: its mode, where it listens and where it is reached, where its store is, which runner carries its runs, whom it believes, how long it keeps a record, and, in development, the script that answers for its agents' models. This page builds on [principals](principals.md), which says what an identity provider and a listed credential are; on the [API](api.md), which says what the server's own address is for; on the [record](record.md); and on the [Temporal runner](temporal.md). It uses their words and those of the [foundations](foundations.md). Its reader is whoever runs a server.
+What a server is told when it starts: its mode, where it listens and where it is reached, where its store is, how many requests it holds open, which runner carries its runs, whom it believes, how long it keeps a record, and, in development, the script that answers for its agents' models. This page builds on [principals](principals.md), which says what an identity provider and a listed credential are; on the [API](api.md), which says what the server's own address is for; on the [record](record.md); and on the [Temporal runner](temporal.md). It uses their words and those of the [foundations](foundations.md). Its reader is whoever runs a server.
 
 ## 1. How a start reads them
 
@@ -16,6 +16,8 @@ A server reads its settings once, as it starts. Each *setting* has a name, and i
 
 **A list and a table are written in the file alone.** They have no variable and no option.
 
+**A path that is not absolute is read from the directory in which the program was started,** as the system resolves it, whichever layer gave it. So the default `.kinegraph/dev.db` is in that directory.
+
 **No setting holds a secret.** A password, a client's secret and a key are each named by the file that holds it. The server reads that file each time it needs what the file holds, so a secret that is changed there needs no new start. A listed credential is listed by its SHA-256 (principals §2.3). So a server's settings can be shown whole.
 
 `kinegraph config check` reads and checks the settings as a start does, and starts no server. `kinegraph config show` gives each setting's value and the layer that it came from. Each answers with one line, as every leaf does ([command line](cli.md) §1).
@@ -29,6 +31,7 @@ A cell that says *none* means that the setting has no value until one is given. 
 | `mode` | `development` or `production` | `development` | | `KINEGRAPH_MODE` | `--mode` | How the server runs. In `development` it listens on this machine alone and gives the development identity (principals §2.4). In `production` it believes the credentials that its settings name, and no other |
 | `listen` | an IP address and a port, as `127.0.0.1:5463` or `[::1]:5463` | `127.0.0.1:5463` | `0.0.0.0:5463` | `KINEGRAPH_LISTEN` | `--listen` | Where the server listens |
 | `address` | `https://` or `http://`, a host, and a port where it is not the scheme's own, with nothing after it | none | | `KINEGRAPH_ADDRESS` | | The server's own address (API §3): where a person's browser reaches it |
+| `held` | an integer of 1 or more | `500` | | `KINEGRAPH_HELD` | | How many requests the server holds open at one time, held requests and streams together (API §6) |
 | `store.kind` | `memory`, `sqlite` or `postgres` | `sqlite` | none | `KINEGRAPH_STORE_KIND` | | Where the store is kept: in memory, and lost when the server stops; in the SQLite file that `store.data` names; or in the Postgres database that `store.url` names |
 | `store.data` | a path | `.kinegraph/dev.db` | none | `KINEGRAPH_STORE_DATA` | | The file of a `sqlite` store. Whatever makes the store makes the file where it is missing, with the directories above it ([versions](versions.md) §3) |
 | `store.url` | `postgresql://<user>@<host>:<port>/<database>` | none | | `KINEGRAPH_STORE_URL` | | The database of a `postgres` store. It holds no password. The store verifies the database's certificate and its name. Its query may say `sslmode=disable`, which turns that off, and nothing else |
@@ -68,7 +71,7 @@ A cell that says *none* means that the setting has no value until one is given. 
 | `client_secret_file` | a path, on the one for people alone: the file that holds the client's secret, where the identity provider asks for one |
 | `scopes` | a list of texts, on the one for people alone: the scopes to ask for beside `openid` |
 
-**A listed credential** is one table of `access.credentials`, with four keys: `name`, a text; `role`, one of the four roles; `space`, a space's name, or `"*"` for every space; and `sha256`, the SHA-256 of the credential as it is presented, in 64 hexadecimal digits.
+**A listed credential** is one table of `access.credentials`, with four keys: `name`, which is written as a space's name is (principals §1); `role`, one of the four roles; `space`, a space's name, or `"*"` for every space; and `sha256`, the SHA-256 of the credential as it is presented, in 64 hexadecimal digits.
 
 ## 4. What a start refuses
 
@@ -82,7 +85,8 @@ A server does not start where its settings do not pass. The strict reading refus
 6. a `client_secret_file` or `scopes` on an identity provider that is not the one for people;
 7. a key of `record.keep_days_by_space` that is no space's name (principals §1);
 8. a file that a setting names and that the server cannot read, but for the file of a `sqlite` store where it is missing, which whatever makes the store makes (`store.data`);
-9. a server in `production` that is given `agent.script`, and a file of that setting that holds no script (agent §3).
+9. a server in `production` that is given `agent.script`, and a file of that setting that holds no script (agent §3);
+10. a `held` that needs more open files than the system lets the server open.
 
 A setting is *given* where a file, a variable or an option says it. A default refuses nothing by being there.
 

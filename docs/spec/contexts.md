@@ -58,6 +58,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | change | releases | one difference that a deployment makes, or that a plan shows it would: a workflow added, retired or changed, with what differs in it. Never a change to a running run |
 | change | the repository, in [`AGENTS.md`](../../AGENTS.md) | what a pull request makes to the tree, which `cargo xtask verify` judges and a reader reads |
 | check | graphs | what turns a document into a checked graph, or refuses it |
+| check | access, on the [principals](principals.md) page | one of the things that a server verifies of a signed credential, each by its name |
 | check | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | a command that a change to a member owes: a section of `members.toml` |
 | code | the program, on the [command line](cli.md) page | a refusal's kind: one of seven, which sets the exit class |
 | code | the program, on the [API](api.md) page | how a problem writes a reason's class: which of six kinds the reason is |
@@ -154,7 +155,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | version | the program, on the [versions](versions.md) page | never said alone: whose version it is, a format's, a protocol's, a kind's, the store's or the program's |
 | wait | graphs, on the [kinds](kinds.md) page | `wait`, a kind of node: a timer, which settles once |
 | wait | runs | the plain sense alone: runs owns no other word "wait" |
-| window | runs | how long an approval waits for its answer, which the [kinds](kinds.md) page states |
+| window | runs | how long a wait for a person lasts: an approval's, which the [kinds](kinds.md) page states, or a held firing's, which `hold_seconds` states ([document](document.md) §2) |
 | window | the program, on the [agent](agent.md) page | **window, of an agent**: the time that `window_seconds` states, counted from when the agent's first turn settles. The turn that takes its end closes the firing |
 | workflow | releases | what a document states, kept under a name in a space, with at most one of its revisions live at a time |
 | workflow | runs, on the [Temporal runner](temporal.md) page | not said of Temporal's workflow: **a program of Temporal's** |

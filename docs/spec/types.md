@@ -233,7 +233,7 @@ The rules for the engine's code are those of the repository's [coding style](../
 - **One model, in three languages.** The types that cross a boundary are defined once, in the engine. The schemas, and the TypeScript and Python types, are generated from them, and no client writes the model a second time.
 - **Every published format carries a version:** a document, a manifest, a snapshot, and each message between the engine and a worker.
 - **The errors that the engine makes are one fixed list** ([errors](errors.md) §3), generated for every client.
-- **The check reports every finding**, in a fixed order, each with its file, line, column and a pointer into the document. Only the machine's refusals stop at the first.
+- **The check reports every finding**, in a fixed order. A finding holds `at`, a JSON Pointer (RFC 6901) into the document, the manifest or the lock file that it is of; `file`, `line` and `column`, each counted from 1, where the check read a file; and `message`, one sentence that says what is wrong. Findings come file by file, in the order of the files' paths as text, and in one file by line and then by column. A finding of a deployment has no file, line or column, since a deployment gives its documents in a request ([deployments](deployments.md) §3): those come workflow by workflow, in the order of the workflows' names, and in one document as the places that they point at are written in it. Only the machine's refusals stop at the first.
 
 ## 4. Laws
 
