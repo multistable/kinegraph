@@ -59,6 +59,8 @@ path = [
     ".perch/pnpm-lock.yaml",
     "CHANGELOG.md",
     "Cargo.lock",
+    "conformance/passed.txt",
+    "conformance/vectors/*.jsonl",
     "contracts/**/*.json",
     "python/.python-version",
     "python/uv.lock",
