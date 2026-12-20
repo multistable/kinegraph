@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// The generated pages: how the kit's parts are read, and how a design rule enters the index.
+// The generated pages: how the kit's classes are read, and how a design rule enters the index.
 import { expect, test } from "vitest";
 
 import { leaf } from "../src/leaves.ts";
-import { kitParts, rulesPage, tokensPage } from "../src/pages.ts";
+import { kitHeadings, rulesPage, tokensPage } from "../src/pages.ts";
 import { family, palette, small, tableOf, TYPE } from "./small.ts";
 
 /** Returns the number of cells of a row of a Markdown table: its `|` that no backslash escapes, less one. */
@@ -22,42 +22,48 @@ function whole(page: string): boolean[] {
 }
 
 /**
- * The kit's parts are read under their headings, each class under the first part that names it. A
- * heading is a line that is one comment, of a text of one character or more; a class is `k-` or
- * `is-`, then letters, digits, `-` and `_`.
+ * The kit's classes are read under its headings, as a CSS parser reads the sheet: each class under
+ * the first heading whose rules name it, once, whole; a comment names none.
  *
- * Scenario: a kit with a head comment, a class before any heading, and parts, one of which names a
- * class of another again, is read. Among its lines are a comment after a rule and one before a
- * rule, an empty comment, a heading of one character, classes of a digit, of one character, of a
- * capital and of `_`, and a `.k-` that names nothing.
+ * Scenario: a kit with a head comment, a class before any heading, and headings, one of whose rules
+ * names a class of another again, is read. Among its lines are a commented-out rule, a comment after
+ * a rule and one inside a rule that each name a class, a comment of two lines that names one, a
+ * heading with a space after it, an empty comment, a heading of one character, and classes of a
+ * digit, of one character, of a capital, of `_` and of an escaped `/`, beside one `k-` alone.
  *
  * Expected behavior:
- * - the head comment names no part;
- * - what comes before the first heading is the part `base`;
- * - a comment that shares its line with a rule, or holds no text, is no heading;
- * - each class stands under the first part that names it, once, whole.
+ * - the head comment names no heading and no class;
+ * - what comes before the first heading stands under `base`;
+ * - every comment of some text at the sheet's top level is a heading, read without the spaces
+ *   around it, and an empty one is none;
+ * - a class is listed exactly when a rule names it, whole and unescaped, under the first heading
+ *   whose rules name it.
  */
-test("the kit's parts are read under their headings", () => {
+test("the kit's classes are read under its headings", () => {
   const kit = [
-    "/* The head: .k-head names no part. */",
+    "/* The head: .k-head names no class. */",
     "",
     ".k-board { margin: 0; }",
-    "/* chip: a state */",
+    "/* chip: a state */ ",
     ".k-chip, .k-chip.is-focus { gap: 4px; }",
-    "/* node */",
-    ".k-node .k-chip { gap: 2px; } /* a note */",
-    "/* a note */ .k-a1 { gap: 1px; }",
+    "/* .k-old { gap: 0; } */",
+    ".k-node .k-chip { gap: 2px; } /* .k-ghost */",
+    ".k-a1 { /* .k-inner */ gap: 1px; }",
     "/*  */",
+    "/* two lines,",
+    "   .k-ghost too */",
     ".k-a, .k- { gap: 0; }",
-    ".k-node--upstream_failed, .k-Tab { gap: 0; }",
+    String.raw`.k-node--upstream_failed, .k-Tab, .k-w-1\/2 { gap: 0; }`,
     "/* x */",
     ".k-x { gap: 0; }",
   ].join("\n");
 
-  expect(kitParts(kit)).toEqual([
+  expect(kitHeadings(kit)).toEqual([
     ["base", ["k-board"]],
     ["chip: a state", ["k-chip", "is-focus"]],
-    ["node", ["k-node", "k-a1", "k-a", "k-node--upstream_failed", "k-Tab"]],
+    [".k-old { gap: 0; }", ["k-node"]],
+    [".k-ghost", ["k-a1"]],
+    ["two lines,\n   .k-ghost too", ["k-a", "k-", "k-node--upstream_failed", "k-Tab", "k-w-1/2"]],
     ["x", ["k-x"]],
   ]);
 });

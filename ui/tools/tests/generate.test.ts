@@ -71,7 +71,7 @@ function repository(source: unknown, files: Readonly<Record<string, string>> = {
   const root = holding({
     [TABLE]: JSON.stringify(source),
     [CONTRAST]: "{}",
-    [KIT]: "a kit",
+    [KIT]: ".k-a { gap: 0; }\n",
     ...files,
   });
   mkdirSync(join(root, "ui/tools"), { recursive: true });
@@ -298,7 +298,7 @@ test("contrast pairs of no colour of the table are refused", async () => {
  * - with one missing, it is refused with that one's reason alone, and nothing fails on the way.
  */
 test("a repository with no table, no pairs, no kit or no folder of leaves is refused, and says each that does not exist", async () => {
-  const sources = { [TABLE]: "{}", [CONTRAST]: "{}", [KIT]: "a kit" };
+  const sources = { [TABLE]: "{}", [CONTRAST]: "{}", [KIT]: ".k-a { gap: 0; }\n" };
   const folders = LEAF_FOLDERS.map((folder) => `${DESIGN}/${folder}`);
   const wordless = repository(table());
   rmSync(join(wordless, DESIGN, "words"), { recursive: true });

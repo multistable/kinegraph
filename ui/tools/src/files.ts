@@ -16,7 +16,7 @@ import { format, resolveConfig } from "prettier";
 
 import { pairs } from "./contrast.ts";
 import { leaf, LEAF_FOLDERS, type Leaf, type Look } from "./leaves.ts";
-import { partsPage, rulesPage, tokensPage } from "./pages.ts";
+import { classesPage, rulesPage, tokensPage } from "./pages.ts";
 import { kinegraphCss, licenceFile, tokensCss, tokensJson } from "./sheet.ts";
 import { read } from "./table.ts";
 
@@ -32,7 +32,7 @@ export const GENERATED = {
   tokensCss: `${DESIGN}/canvas/kit/tokens.css`,
   sheet: `${DESIGN}/canvas/kit/kinegraph.css`,
   tokensPage: `${DESIGN}/foundations/tokens.md`,
-  partsPage: `${DESIGN}/components/parts.md`,
+  classesPage: `${DESIGN}/components/parts.md`,
   rulesPage: `${DESIGN}/design-rules.md`,
 } as const;
 
@@ -140,7 +140,7 @@ export async function generate(root: URL): Promise<Outcome> {
   });
   const pages = [
     [GENERATED.tokensPage, "`tokens.json` and `contrast.json`", tokensPage(table, listed.pairs)],
-    [GENERATED.partsPage, "`kit.css` and `tokens.json`", partsPage(table, kit)],
+    [GENERATED.classesPage, "`kit.css` and `tokens.json`", classesPage(table, kit)],
     [GENERATED.rulesPage, "the leaves", rulesPage(leaves(root), DESIGN)],
   ] as const;
   return {

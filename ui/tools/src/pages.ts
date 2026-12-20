@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Writes the design system's three generated pages: the design tokens (`foundations/tokens.md`),
-// the kit's parts (`components/parts.md`) and the index of design rules (`design-rules.md`).
+// the kit's classes by heading (`components/parts.md`) and the index of design rules
+// (`design-rules.md`).
 //
 // Each is written from its sources alone; `files.ts` heads it with a comment that says so, so that
 // a reader changes the source and not the page.
 import { relative } from "node:path/posix";
+
+import { parse } from "postcss";
+import selectorParser from "postcss-selector-parser";
 
 import { measure, type Pair } from "./contrast.ts";
 import type { Leaf } from "./leaves.ts";
@@ -126,39 +130,52 @@ export function tokensPage(table: Table, pairs: readonly Pair[]): string {
   ].join("\n\n");
 }
 
+/** Returns the class names that a selector names, as the selector parser reads them: whole and unescaped. */
+function classesOf(selector: string): string[] {
+  const names: string[] = [];
+  selectorParser((selectors) => {
+    selectors.walkClasses((node) => {
+      names.push(node.value);
+    });
+  }).processSync(selector);
+  return names;
+}
+
 /**
- * Returns the kit's parts: each heading of `components/kit.css`, and the classes that it is the
- * first to name, each whole: `k-` or `is-`, then letters, digits, `-` and `_`. What comes before
- * the first heading is the part `base`.
+ * Returns each heading of `components/kit.css`, after its head, with the classes `k-` and `is-` that
+ * the rules under it are the first to name, as a CSS parser reads the sheet: a heading is a comment
+ * of some text at the sheet's top level, and a class is one that a rule's selector names, wherever
+ * the rule stands. A comment names no class. What comes before the first heading stands under `base`.
  */
-export function kitParts(kit: string): [string, string[]][] {
+export function kitHeadings(kit: string): [string, string[]][] {
   const found: [string, string[]][] = [["base", []]];
   const named = new Set<string>();
-  for (const line of parts(kit).split("\n")) {
-    const heading = /^\/\* (.+) \*\/$/u.exec(line)?.[1];
-    if (heading !== undefined) {
-      found.push([heading, []]);
+  parse(parts(kit)).walk((node) => {
+    if (node.type === "comment" && node.parent?.type === "root" && node.text !== "") {
+      found.push([node.text, []]);
     }
-    for (const [name] of line.matchAll(/(?<=\.)(?:k|is)-[\w-]+/gu)) {
-      if (!named.has(name)) {
-        named.add(name);
-        found.at(-1)?.[1].push(name);
+    if (node.type === "rule") {
+      for (const name of classesOf(node.selector)) {
+        if ((name.startsWith("k-") || name.startsWith("is-")) && !named.has(name)) {
+          named.add(name);
+          found.at(-1)?.[1].push(name);
+        }
       }
     }
-  }
+  });
   return found;
 }
 
-/** Returns `components/parts.md`: the type styles, then each part of the kit and its classes. */
-export function partsPage(table: Table, kit: string): string {
+/** Returns `components/parts.md`: the type styles, then each heading of the kit and its classes. */
+export function classesPage(table: Table, kit: string): string {
   return [
-    "# The kit's parts",
-    "Each part of the kit, under its heading in [`kit.css`](kit.css), and the classes that draw it; the type styles come from [`tokens.json`](../foundations/tokens.json). [`kit.md`](kit.md) holds the design rules that the parts keep.",
+    "# The kit's classes",
+    "Each heading of [`kit.css`](kit.css), and the classes that its rules are the first to name; the type styles come from [`tokens.json`](../foundations/tokens.json). [`kit.md`](kit.md) holds the design rules that the kit's parts keep.",
     rows(
-      ["Part", "Classes"],
+      ["Heading", "Classes"],
       [
         ["type styles", codes(table.styles.map(({ name }) => `k-${name}`))],
-        ...kitParts(kit).map(([part, classes]) => [part, codes(classes)]),
+        ...kitHeadings(kit).map(([heading, classes]) => [heading, codes(classes)]),
       ],
     ),
   ].join("\n\n");
