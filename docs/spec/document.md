@@ -84,7 +84,7 @@ Everything that a kind defines stands under `with`, and the kind's manifest says
 | `exhausted` | what follows the last failed attempt: `fail`, or `hold`, which makes the firing a held step | `fail` |
 | `hold_seconds` | how long a held step waits for a person, an integer of seconds from 60 to 2,592,000 | 259,200 |
 
-`timeout_seconds` is an integer of seconds of 1 or more, and is 60 where the node and its manifest both leave it out. A node of a mounted process states no `retry`, since its work is tried once, and its manifest always states `timeout_seconds` (manifest §1).
+`timeout_seconds` is an integer of seconds of 1 or more, and is 60 where the node and its manifest both leave it out. A node of a mounted process states no `retry`, since its work is tried once. Its manifest always states `timeout_seconds`, and the node may state its own, which holds for it in place of its manifest's (manifest §1).
 
 ## 3. Edges and message edges
 
@@ -161,7 +161,7 @@ Each row says when its first operator is true. A second operator that opens with
 | `input` | the run's input |
 | `steps.<id>.output` | what the node with that id emitted, on the port by which the reader is reached (types §2.2) |
 | `steps.<id>.successful`, `.skipped`, `.upstream_failed` | how that node's firing settled, each as a boolean |
-| `steps.<id>.error` | the error of a firing that failed: its `type`, its `message`, and `details`, which is `unknown`. It is null of any other firing |
+| `steps.<id>.error` | the error of a firing that failed: an exact object (types §2.1) of its `type`, its `message`, and `details`, which is `unknown`. It is null of any other firing |
 | `now` | the time of the step in which the read is made, as an instant |
 | `run` | the run: its `id`, the `revision` that it runs, the instant at which it `started_at`, and its `depth`, which counts the calls above it |
 | `space` | the name of the run's space |

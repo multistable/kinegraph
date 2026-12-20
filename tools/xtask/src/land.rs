@@ -7,9 +7,10 @@
 //! 2. the pull request is open, and against `main`;
 //! 3. a code owner opened it, by `.github/CODEOWNERS` at that commit, and no bot; or Dependabot did, GitHub's app, as `gh` names it: a bot whose login is `app/dependabot`, and no account that only bears its name;
 //! 4. it is no draft;
-//! 5. the newest record of a read, in a code owner's comment, names its head, or a commit that gives the head's tree once merged with `main` and nothing else.
+//! 5. its head holds `main`'s commit: GitHub merges no branch that is behind, and a read of a head that merged an older `main` is judged once the branch is updated;
+//! 6. the newest record of a read, in a code owner's comment, names its head, or a commit that gives the head's tree once merged with `main` and nothing else.
 //!
-//! The rule on `main` holds the rest: `ci-ok` passed on the head, the branch is not behind, and no thread is open. Every fact of the pull request is read from GitHub by `gh`, in [`gh`], and never from the checkout. A `gh` or git that fails is a tool's failure, and nothing merges.
+//! The rule on `main` holds the rest: `ci-ok` passed on the head, and no thread is open. Every fact of the pull request is read from GitHub by `gh`, in [`gh`], and never from the checkout. A `gh` or git that fails is a tool's failure, and nothing merges.
 //!
 //! Its order and the merge at the exact head are from <https://github.com/multistable/munus> at 671a23c3ec720c92c389a290ec361e584e57cd76, by The munus Authors.
 
@@ -139,6 +140,15 @@ fn checked(number: u64) -> Result<Checked, Stop> {
         "origin",
         &format!("refs/pull/{number}/head"),
     ])?;
+    if git(&["rev-list", "--count", &format!("{head}..{main}")])? != "0" {
+        let what = format!(
+            "The head `{head}` does not hold `main`'s commit `{main}`: the branch is behind"
+        );
+        let fix = format!(
+            "Update the branch: `gh pr update-branch {number}`, wait for `ci-ok` on its new head, then land it"
+        );
+        return refused(GOVERNANCE, &what, &fix);
+    }
     let Some(read) = newest_read(&pull, &owners) else {
         let fix = "Read the head, and leave its record line as `REVIEW.md` says";
         return refused(
