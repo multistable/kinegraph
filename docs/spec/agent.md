@@ -64,7 +64,7 @@ A *tool* is a kind that the node lists in `tools`, so that its model may ask for
 
 | Field | What it holds | Where left out | Takes |
 |---|---|---|---|
-| `approve` | `true`, where a person must allow each use of the tool (§4) | no person allows its uses | a literal |
+| `approve` | `true` where a person must allow each use of the tool (§4), and `false` where none must | `false` | a literal |
 
 **A tool's manifest already holds what a model needs to know of it.** Its `description` says what it does, and its `config` says what it takes. So a tool is described once, where its kind is, and the check knows every tool that a node names.
 
