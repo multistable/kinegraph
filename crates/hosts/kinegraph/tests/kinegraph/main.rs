@@ -22,7 +22,7 @@ fn run(words: &[&str]) -> std::io::Result<Output> {
         .output()
 }
 
-/// `describe` prints the program's name, its version and its contexts, as one line of JSON.
+/// `describe` prints the program's name, its version, its licence and its contexts, as one line of JSON.
 ///
 /// Scenario: the program is run with the word `describe`.
 ///
@@ -40,6 +40,8 @@ fn describe_prints_one_line_that_meets_the_schema() {
         concat!(
             r#"{"name":"kinegraph","version":""#,
             env!("CARGO_PKG_VERSION"),
+            r#"","licence":""#,
+            env!("CARGO_PKG_LICENSE"),
             r#"","contexts":["intake","rehearsals","runs","releases","graphs","access"]}"#,
             "\n"
         )

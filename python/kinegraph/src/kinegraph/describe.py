@@ -37,5 +37,7 @@ class Description(BaseModel):
     """The program's name."""
     version: str
     """The program's version."""
+    licence: str
+    """The program's licence, as an SPDX licence expression."""
     contexts: list[Context]
     """The contexts that the program is designed in, from the top down. One is listed before it has code."""
