@@ -84,7 +84,7 @@ Everything that a kind defines stands under `with`, and the kind's manifest says
 | `exhausted` | what follows the last failed attempt: `fail`, or `hold`, which makes the firing a held step | `fail` |
 | `hold_seconds` | how long a held step waits for a person, an integer of seconds from 60 to 2,592,000 | 259,200 |
 
-`timeout_seconds` is an integer of seconds of 1 or more, and is 60 where the node and its manifest both leave it out. A node of a mounted process states no `retry`, since its work is tried once, and its manifest always states `timeout_seconds` (manifest §1).
+`timeout_seconds` is an integer of seconds of 1 or more, and is 60 where the node and its manifest both leave it out. A node of a mounted process states no `retry`, since its work is tried once. Its manifest always states `timeout_seconds`, and the node may state its own, which holds for it in place of its manifest's (manifest §1).
 
 ## 3. Edges and message edges
 

@@ -161,7 +161,7 @@ The check validates each example against the manifest that holds it: `with` agai
 
 **A manifest is worked out, never written by hand.** The library that a kind's code is written with makes it from the code: the types of what the code takes and gives become the schemas.
 
-**A project keeps its manifests in one file, the *lock file*,** `kinds.lock.json`, in its repository beside its documents. It is a JSON object with two fields: `lock`, the version of the file's format, which is `1`, and `kinds`, a list that holds one manifest, as a JSON object, for each kind and version. The list is sorted by kind and then by version, each compared as text, and `contracts/schemas/lock.v1.json` states the file's form. The check reads a document beside its project's lock file, so it needs neither the code nor a server.
+**A project keeps its manifests in one file, the *lock file*,** `kinds.lock.json`, in its repository beside its documents. It is a JSON object with two fields: `lock`, the version of the file's format, which is `1`, and `kinds`, a list that holds one manifest, as a JSON object, for each kind and version. Whoever writes the file sorts the list by kind and then by version, each compared as text, so that the file changes only where a kind does. The order binds its writer alone: the check takes the list in whatever order it stands. `contracts/schemas/lock.v1.json` states the file's form. The check reads a document beside its project's lock file, so it needs neither the code nor a server.
 
 **A manifest's *digest* is the SHA-256 of its canonical form** (document §1). Like a document's, the form is of the manifest as it was worked out: no schema in it is rewritten.
 
