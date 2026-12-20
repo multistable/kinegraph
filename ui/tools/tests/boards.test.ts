@@ -167,10 +167,12 @@ function times(title: string, line: number, count: number): string[] {
  * case, `unset` and a colour's name as a string, take a size of the scale before a line height with
  * or without spaces and before `!important`, and hide a colour in a comment, and a face's design
  * token after one in SVG's attribute. An HTML element has SVG's attributes of colour. One block,
- * and one element's `style`, start a line of their own.
+ * and one element's `style`, start a line of their own. Four more boards declare again a face's and
+ * a size's design token of the stylesheet, in a `<style>` and in an element's `style`, and read it.
  *
  * Expected behavior:
- * - each is refused at its line, by `board-colour`, `board-face` or `board-size`, each colour once;
+ * - each is refused at its line, by `board-colour`, `board-face` or `board-size`, each colour once,
+ *   and so is each design token that a board declares again;
  * - the text `#ffb23d`, the design tokens, the CSS-wide keywords alone, the names of parts,
  *   `transparent`, `currentcolor`, `unset`, the string, the sizes of the scale, the comments and
  *   the HTML element's attributes are not.
@@ -215,6 +217,19 @@ test("a colour, a face or a size of a board's own is refused", () => {
     ].join("\n"),
   );
 
+  const again = [
+    board('.note{--font-text:"Comic Sans MS",cursive;font-family:var(--font-text)}', ""),
+    board(".note{--mark-small:9px;font-size:var(--mark-small)}", ""),
+    board("", '<i style="--font-text:serif;font:400 12px var(--font-text)">i</i>'),
+    board("", '<i style="--mark-small:9px;font-size:var(--mark-small)">i</i>'),
+  ];
+
+  expect(again.map((one) => where(one))).toEqual([
+    ["board-face:7"],
+    ["board-size:7"],
+    ["board-face:10"],
+    ["board-size:10"],
+  ]);
   expect(where(source)).toEqual([
     ...[7, 8, 9].map((line) => `board-colour:${line}`),
     ...times("board-face", 10, 5),

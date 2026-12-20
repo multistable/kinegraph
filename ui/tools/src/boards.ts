@@ -334,12 +334,12 @@ function declarationFaults(
   const face = property === "font-family" ? top : font?.face;
   const size = property === "font-size" ? top : font?.size;
   const wide = top.length === 1 && WIDE.has(keyword(top[0]) ?? "");
-  if (face !== undefined && !wide && !token(face, drawn, "--font-")) {
+  if (face !== undefined && !wide && !token(face, drawn, own, "--font-")) {
     const says = `\`${property}\` names a face of the board's own, ${value}`;
     faults.push({ title: "board-face", line, says });
   }
   const onScale = size?.length === 1 && drawn.sizes.has(size.map(String).join(""));
-  if (size !== undefined && !wide && !onScale && !token(size, drawn, "--")) {
+  if (size !== undefined && !wide && !onScale && !token(size, drawn, own, "--")) {
     const says = `${size.map(String).join(" ")} is not on the type scale`;
     faults.push({ title: "board-size", line, says });
   }
@@ -394,12 +394,19 @@ function first(named: readonly Named[]): Named[] {
   return [...seen.values()];
 }
 
-/** Whether values are one `var()` of a design token that the stylesheet declares, so started. */
-function token(values: readonly ComponentValue[], drawn: System, start: string): boolean {
+/**
+ * Whether values are one `var()` of a design token that the stylesheet declares, so started, and
+ * that the board does not declare again: one that it declares is a value of its own.
+ */
+function token(
+  values: readonly ComponentValue[],
+  drawn: System,
+  own: ReadonlySet<string>,
+  start: string,
+): boolean {
   const [one] = values;
   const held = calls(one, "var") ? significant(one.value) : [];
   const name = held[0]?.toString() ?? "";
-  return (
-    values.length === 1 && held.length === 1 && name.startsWith(start) && drawn.declared.has(name)
-  );
+  const sheet = drawn.declared.has(name) && !own.has(name);
+  return values.length === 1 && held.length === 1 && name.startsWith(start) && sheet;
 }
