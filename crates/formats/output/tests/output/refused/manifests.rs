@@ -261,10 +261,11 @@ fn a_manifest_whose_failures_have_a_fault_is_refused() {
         "shop.busy": {"description": "The desk is closed."},
         "shop.refused": {"description": "The desk refused.", "details": {"type": "object"}}
     });
-    // One part alone; then, where a part opens and where it goes on, each kind of character that
-    // a kind's name takes and an error type does not; then a dot at the end.
+    // One part alone, of each kind of character that a part takes, so that no other character
+    // joins parts; then, where a part opens and where it goes on, each kind of character that a
+    // kind's name takes and an error type does not; then a dot at the end.
     let forms = [
-        "busy",
+        "my_shop2a",
         "Shop.busy",
         "9shop.busy",
         "_shop.busy",
