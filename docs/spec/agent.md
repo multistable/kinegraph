@@ -191,7 +191,7 @@ Never said, with what is said instead:
 
 | Not said | Said |
 |---|---|
-| tool call, function call | a use of a tool |
+| tool call, function call | a use |
 | agent loop | the agent's turns |
 | prompt, of an agent | instructions |
 | context, of a model | the transcript |
