@@ -35,15 +35,15 @@ pub enum Reason {
     ForeignOrigin,
     /// Its method and its address name no route.
     UnknownRoute,
-    /// Its principal has no role in the space, or what it names is not in the space; or, at the door, no live trigger of the space has the slug.
+    /// What it names is not there, or not there for its principal: its principal has no role in the space, or what it names is not in the space; or, at the door, no live trigger of the space has the slug.
     NotFound,
-    /// Its principal's role does not hold the permission that the call needs.
+    /// Its principal's role does not hold the permission that the request needs, or the request needs a credential for every space and its credential is for some.
     Forbidden,
     /// It names a media type that is not JSON.
     UnsupportedMediaType,
-    /// Its body is longer than the call takes.
+    /// Its body is longer than its route takes.
     TooLarge,
-    /// Its body is not JSON, is no object, lacks a member that the call needs, or holds one that the call does not take or does not take so.
+    /// Its body is not JSON, is no object, lacks a member that its route needs, or holds one that its route does not take or does not take so.
     Malformed,
     /// Its `protocol` is a version that the server does not speak.
     VersionUnspoken,
@@ -61,7 +61,7 @@ pub enum Reason {
     MethodNotAllowed,
     /// At the door: it does not prove its sender.
     SenderUnproven,
-    /// The server could not finish what was asked. It may have been done or not.
+    /// The server could not finish what was asked, which may or may not have been done, or it holds as many requests open as it may.
     Unavailable,
     /// The server met a fault of its own.
     InternalError,

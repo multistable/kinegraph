@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use access::{Role, Space, Whoami, WhoamiRole};
+use access::{Role, Space, Whoami};
 use serde_json::json;
 
 use crate::schemas::{complaints_at, complaints_of_at};
@@ -12,12 +12,12 @@ use crate::space_texts::{ADMITTED, REFUSED};
 /// Where the crate writes the schema of what `whoami` answers.
 const SCHEMA: &str = "contracts/schemas/whoami.v1.json";
 
-/// What `whoami` answers passes its schema, and the schema refuses a space that is not a name and a role that is none.
+/// What `whoami` answers passes its schema, and the schema refuses a space that is not a name, a role that is none, and `dev` written by any but the development identity, or a role by it.
 ///
-/// Scenario: the answer for a listed credential for one space, and the answer for the development identity with one space deployed, are written as JSON and validated against `contracts/schemas/whoami.v1.json`; then the first is planted with a space in upper case, a space of 64 characters, and the role `owner`.
+/// Scenario: the answers for a listed credential for one space, for one for every space, and for the development identity, each with one space, are written as JSON and validated against `contracts/schemas/whoami.v1.json`; then they are planted with a space in upper case, a space of 64 characters, the role `owner`, the role `dev` in a listed credential's space and in its `every_space`, and the role `admin` in the development identity's space.
 ///
 /// Expected behavior:
-/// - both answers pass;
+/// - the three answers pass;
 /// - each planted answer has a complaint.
 #[test]
 fn what_whoami_answers_passes_its_schema() {
@@ -26,24 +26,30 @@ fn what_whoami_answers_passes_its_schema() {
         principal: "listed:ci".to_owned(),
         roles: BTreeMap::from([(space.clone(), Role::Worker)]),
     };
-    let dev = Whoami::EverySpace {
-        principal: "dev".to_owned(),
-        role: WhoamiRole::Dev,
+    let every = Whoami::EverySpace {
+        principal: "listed:watch".to_owned(),
+        role: Role::Viewer,
+        deployed: BTreeSet::from([space.clone()]),
+    };
+    let dev = Whoami::Development {
         deployed: BTreeSet::from([space]),
     };
-    let listed = serde_json::to_value(listed).unwrap();
+    let [listed, every, dev] =
+        [listed, every, dev].map(|answer| serde_json::to_value(answer).unwrap());
 
-    assert_eq!(complaints_at(SCHEMA, &listed), Ok(Vec::new()));
-    assert_eq!(
-        complaints_at(SCHEMA, &serde_json::to_value(dev).unwrap()),
-        Ok(Vec::new())
-    );
-    for (pointer, value) in [
-        ("/spaces/0/space", json!("Team-A")),
-        ("/spaces/0/space", json!("a".repeat(64))),
-        ("/spaces/0/role", json!("owner")),
-    ] {
-        let mut planted = listed.clone();
+    for answer in [&listed, &every, &dev] {
+        assert_eq!(complaints_at(SCHEMA, answer), Ok(Vec::new()), "{answer}");
+    }
+    let planted = [
+        (&listed, "/spaces/0/space", json!("Team-A")),
+        (&listed, "/spaces/0/space", json!("a".repeat(64))),
+        (&listed, "/spaces/0/role", json!("owner")),
+        (&listed, "/spaces/0/role", json!("dev")),
+        (&every, "/every_space", json!("dev")),
+        (&dev, "/spaces/0/role", json!("admin")),
+    ];
+    for (answer, pointer, value) in planted {
+        let mut planted = answer.clone();
         *planted.pointer_mut(pointer).unwrap() = value;
         assert_ne!(complaints_at(SCHEMA, &planted), Ok(Vec::new()), "{planted}");
     }
