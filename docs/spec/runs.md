@@ -76,7 +76,7 @@ Owns, defined here:
 
 **Reads from below:** checked graphs from graphs; live revisions from releases; spaces, principals and secret names from access.
 
-Never says what the [foundations](foundations.md) list as never said, and says what they say instead.
+Never says what these pages list as never said, and says what they say instead: the [foundations](foundations.md), [machine](machine.md), [worker](worker.md), [record](record.md), [starts](starts.md) and [Temporal runner](temporal.md) pages.
 
 **Translates at:** **wait**: a kind of node, a timer, on the [kinds](kinds.md) page; runs owns no other word "wait". **result**: here what an attempt gave back; an expression's result on the [types](types.md) page is the plain word. **token**: here what the machine took in on a port; access says credential for what a caller presents. **call**: a call node runs another workflow; a worker takes a job, and is never said to be called. **runner** and **host**: a runner carries out commands; a host is a program someone runs. **program**: a host and a worker are programs that someone runs; a *program of Temporal's* is what Temporal calls a workflow, and the [Temporal runner](temporal.md) page always says it so, as it always says *Temporal namespace* whole. **live**: here of a run, one that has not ended; releases says it of a revision, the one that a new run of its workflow starts from.
 
