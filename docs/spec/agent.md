@@ -111,7 +111,7 @@ A turn that has asked the model, and that leaves no use open while the work goes
 
 **The service's answer is judged as `llm`'s table judges it** (pack §6), but where its status is 200, which is a reply. So a turn's attempt fails with `llm.rate_limited`, `llm.auth_error`, `llm.bad_request`, `llm.api_error` or `llm.unavailable` as there, with the same `details`, and the machine decides what follows, as for any turn (machine §5.3, §5.4).
 
-**What a turn settles with is a value, and has a value's bound** ([bounds](bounds.md) §1), as the result of an attempt does ([types](types.md) §2.5). It holds the state, and beside it each use's `with` and each approval's `context`. Where what a turn would settle with would not pass that bound, the turn keeps nothing and closes the firing on `failed`, with `agent.transcript_full`. Nothing here shortens a transcript.
+**What a turn settles with is a value, and has a value's bound** ([bounds](bounds.md) §1), as the result of an attempt does ([types](types.md) §2.5). It holds the state, what the turn emits, and what it asks for: each use's `with` and each approval's `context`. A turn that closes the firing settles with its closing emission and with a state that holds how many turns have asked the model and what those turns used, and no transcript and no use, since nothing reads the state of a closed firing again. Where what a turn would settle with would not pass that bound, whether or not the turn would close the firing, it closes the firing on `failed` instead, with `agent.transcript_full`, and settles as any turn that closes the firing does. Nothing here shortens a transcript.
 
 ## 4. A use that a person allows
 
