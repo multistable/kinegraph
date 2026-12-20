@@ -72,7 +72,7 @@ SPDX-License-Identifier = "Apache-2.0"
 
 # The design system's files that are kept byte for byte, or carry no comment: its table of
 # design tokens, its pairs of contrast, the design tokens that the generator writes alone, the
-# list of the kit's parts, and each canvas as it was signed off.
+# page's stylesheet and the list of the kit's parts, and each canvas as it was signed off.
 [[annotations]]
 path = [
     "ui/design-system/canvas/kit/tokens.css",
@@ -82,6 +82,7 @@ path = [
     "ui/design-system/fonts/SOURCE-COMMIT.txt",
     "ui/design-system/foundations/contrast.json",
     "ui/design-system/foundations/tokens.json",
+    "ui/design-system/page/kinegraph.css",
     "ui/design-system/page/parts.json",
 ]
 SPDX-FileCopyrightText = "The kinegraph Authors"

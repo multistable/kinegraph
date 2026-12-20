@@ -161,7 +161,6 @@ function besidePage(font: Font): string {
  */
 export function pageCss(table: Table, kit: string): string {
   const head = [
-    "/* SPDX-License-Identifier: Apache-2.0 */",
     "/* kinegraph: the page's stylesheet, which the kit's parts are drawn with. It is the canvas's",
     "   stylesheet but for this head and the faces' sources, the files of `../fonts/`, each beside",
     "   its licence. Written from foundations/tokens.json and components/kit.css: do not edit. */",
