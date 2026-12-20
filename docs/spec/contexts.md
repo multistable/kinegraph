@@ -52,7 +52,7 @@ A boundary stands where a word changes its meaning. Each row is a word that more
 | answer | written by a test's author; given back by work; given by a person | **stand-in**, **result**, and the **answer** to an approval |
 | call | a graph that runs another; a worker asked to work | a **call** runs another workflow; a worker takes a **job** |
 | host | a program that someone runs; what carries out the machine's commands | a **host** is a program; what carries out commands is a **runner** |
-| port | a node's named output; a trait that an adapter implements | both stay: the first is the engine's word, the second the code's. A context's hub says which it means where both stand |
+| port | a node's named output; a trait that an adapter implements | both stay: the first is the engine's word, the second the code's. A context's page says which it means where both stand |
 
 Each context keeps its own sense of a word it shares, and its page says where the sense changes. That one concept has one word is held by a reader, and by perch once a context has its language rule.
 
@@ -71,6 +71,8 @@ Each context keeps its own sense of a word it shares, and its page says where th
 ## Why
 
 **Why a boundary where a word changes meaning.** Two parts that use one word in one sense are one model, however they are split; a split there makes each part say less and the two talk more. Where a word's sense changes, one model would have to hold two meanings under one name, and a reader cannot tell which. The alternative, a part for each folder of code or each team, was rejected: it makes boundaries that the language crosses.
+
+**Why a word has one meaning inside a context, and not one across the specification.** Inside a context, a word for two concepts would make its one model hold two meanings under one name. Across contexts, a word that two of them need in their own senses, such as event or key, is the plain word in each, and one meaning for all would leave one context with the plain word and give each other context a stranger one for its own concept. Each context's page says where a word it shares changes meaning, under "Translates at", and §3 shows every change in one table, so a reader who crosses a boundary knows which words to read again. The alternative, one meaning for each word of the whole specification, was rejected for that cost.
 
 **Why six, and not more.** Each of the five in §4 was weighed as a context and uses the words of one that exists. A context is earned by a language of its own, never made by splitting one.
 

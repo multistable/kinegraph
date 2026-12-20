@@ -43,6 +43,8 @@ The test of a context is its words. Read its page's `## Language`:
 - **The change needs words of two contexts:** it goes in the higher one, which may use the lower. If it needs a higher context's words in a lower one, the design is upside down: see [talking across contexts](references/talking-across-contexts.md).
 - **No context owns the word:** stop. Either a context's page gains the word, in a change that its owner reads, or the concept belongs to no context and goes in a lower row. A new context is earned only by a language of its own, and the map changes in a pull request of its own.
 
+Reuse comes first: a page gains a word only where none that it owns or reads from below names the concept. The new word's line says which owned word it is not. A second word for a concept that has one is a fault, even where a page lists both. Held by a reader.
+
 [Placement](references/placement.md) walks examples of each case.
 
 ## 3. The layer
