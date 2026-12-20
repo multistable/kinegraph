@@ -149,7 +149,7 @@ A timer that fires for a firing that is closed changes nothing.
 
 ### 5.7 A call and its run
 
-An `emitted` for a call's port is judged by law 5 like any emission. One that is taken is a token on that port, with a tag of its own at the root (foundations §2.1). One that is refused because the port is at its cap asks `stop_emitting`, and the called run then takes `emitting_stopped`: its later emits of that name are handed to no one.
+An `emitted` for a call's port is judged by law 5 like any emission. One that is taken is a token on that port, with the tag that the foundations give it (§2.1). One that is refused because the port is at its cap asks `stop_emitting`, and the called run then takes `emitting_stopped`: its later emits of that name are handed to no one.
 
 `called_run_ended` closes the call: on `completed`, with the called run's output, where that run ended as `completed`; and on `failed` in every other case, with an error whose type says which (kinds §5). When a call's firing is cancelled, or the run ends while the called run is live, the step asks `stop_run`.
 
