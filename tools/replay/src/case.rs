@@ -3,7 +3,7 @@
 //!
 //! A line is one object of ASCII JSON, and holds these members and no other:
 //!
-//! - `id`: `<set>/<call>/<digest>`, the digest ten lowercase hexadecimal digits, which the recorder takes from the question; this program holds their form alone;
+//! - `id`: `<set>/<call>/<digest>`, the digest ten lowercase hexadecimal digits, which the export takes from the question; this program holds their form alone;
 //! - `call`: what was asked, which names its slot in its set;
 //! - `in`: the question's arguments, by name;
 //! - `out`: the answer, `{"returned": …}` with `left` after it where the call changed an argument, or `{"refused": {"error": …}}` with a `note` after it, which no comparison reads, in that order, as the export writes them;
@@ -126,7 +126,7 @@ pub(crate) fn read(line: &str) -> Result<Case, NotACase> {
 fn set_of_id(id: &str, call: &str) -> Result<usize, NotACase> {
     let wrong = || {
         NotACase(format!(
-            "its id `{id}` is not `<set>/{call}/<digest>`, the digest {DIGEST} hexadecimal digits"
+            "its id `{id}` is not `<set>/{call}/<digest>`, the digest {DIGEST} lowercase hexadecimal digits"
         ))
     };
     let (number, rest) = id.split_once('/').ok_or_else(wrong)?;
