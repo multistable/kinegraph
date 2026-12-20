@@ -36,25 +36,116 @@ access
 
 ## 3. Where a word changes its meaning
 
-A boundary stands where a word changes its meaning. Each row is a word that more than one part of the engine could use, and what each says.
+A boundary stands where a word changes its meaning. Inside a context, a word that the context owns has one meaning; a word that it reads from another context, and a plain word, are not bound by this. An owned word keeps a second sense inside its context only where its rows here say so, as the rows for port and for process do.
 
-| Word | Where its meaning changes | What is said |
+Each word whose change of meaning a context's page states under "Translates at" has its rows here, one for each sense that the page names. The other rows are shared words met so far, and a word joins when a context's page names it under "Translates at". The table is no list of every word that two parts use. Each row is one meaning of a word in one part, or the word that the part says where another might use the shared one.
+
+| Word | Part | What it means there |
 |---|---|---|
-| run | the real execution; what a test pretends | a **run** is real; a test performs a **rehearsal** |
-| event | what an outside system sends; what the machine takes; what changed in a run, as a reader is told it | an outside system's **event** comes in a **delivery**; the machine takes an **occurrence**; a reader that keeps up with a run is answered with an **update** |
-| delivery | a message handed to a waiting node; something that arrives from outside | a node receives a **message**; intake records a **delivery** |
-| provider | an outside system whose catalogue defines kinds; an identity provider; a model's vendor | a **provider** defines kinds; access says **identity provider** in full; a node that asks a model says **model** |
-| connection | an account at an outside system; a link to a database | a node names a **connection**; a database is a **store** |
-| node | a step written in a graph; where work happens; what differs between two revisions | a **node** is the written thing; work is a **firing**; a **change** names a node |
-| version | of a kind; of a workflow's document; of the engine's rules | **version**, **revision**, **edition** |
-| token | what moves through a graph; what a caller presents to prove who it is | runs says **token**; access says **credential** |
-| failure | of a text, a test, a deployment, a delivery, an attempt | **finding**, **difference**, **refusal**, **rejected delivery**, **failed attempt** |
-| answer | written by a test's author; given back by work; given by a person | **stand-in**, **result**, and the **answer** to an approval |
-| call | a graph that runs another; a worker asked to work | a **call** runs another workflow; a worker takes a **job** |
-| host | a program that someone runs; what carries out the machine's commands | a **host** is a program; what carries out commands is a **runner** |
-| port | a node's named output; a trait that an adapter implements | both stay: the first is the engine's word, the second the code's. A context's hub says which it means where both stand |
+| answer | runs | what a person gives an approval |
+| answer | runs | not said of what an attempt's work gives back: its **result** |
+| answer | rehearsals | the plain sense: what a stand-in gives in place of the world |
+| answer | the program, on the [API](api.md) and [command line](cli.md) pages | the plain sense: what a server gives back, and the member `answer` of what a server gives a `beat` and a `settle` |
+| arrival | runs | whatever reaches a run with an id of its sender's making: a message or an emission |
+| arrival | rehearsals | what a scenario has reach the run at a stated time: a message, a person's answer or a request to stop |
+| call | graphs | a node that runs another workflow, and emits what that run emits and how it ended |
+| call | runs | not said of a worker: a worker takes a **job**, and is never said to be called |
+| call | the program, on the [API](api.md) page | a named request to one context. A worker makes three |
+| change | releases | one difference that a deployment makes, or that a plan shows it would: a workflow added, retired or changed, with what differs in it. Never a change to a running run |
+| change | the repository, in [`AGENTS.md`](../../AGENTS.md) | what a pull request makes to the tree, which `cargo xtask verify` judges and a reader reads |
+| check | graphs | what turns a document into a checked graph, or refuses it |
+| check | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | a command that a change to a member owes: a section of `members.toml` |
+| code | graphs | said whole, **error code**: the fixed name of a kind of failure |
+| code | the program, on the [command line](cli.md) page | a refusal's kind: one of seven, which sets the exit class |
+| code | the program, on the [API](api.md) page | how a problem writes a reason's class: which of six kinds the reason is |
+| command | runs | something the machine asks a runner to do |
+| command | the program, on the [command line](cli.md) page | not said of one thing that the program does: a **leaf**. `command` is the name of the line's field that holds an invocation |
+| configuration | graphs | what a node gives its kind, under `with` |
+| configuration | the program, on the [settings](settings.md) page | not said of a server: its **settings** |
+| connection | access | the name of an account at an outside system, which a node names |
+| connection | the program, on the [settings](settings.md) page | not said of where a server keeps what it keeps: its **store** |
+| delivery | intake | one arrival from outside that a registration is found for and whose sender is proven. It holds an event, unless what was sent cannot be read as one |
+| delivery | runs | not said of what a node receives: a **message** |
+| delivery | rehearsals | not said of what a scenario sends: an **arrival** |
+| event | graphs | **event, of a trigger**: what is delivered to a trigger, and starts a run. graphs says what type it has, and intake delivers it |
+| event | runs | **event, of a process**: what one turn takes: the process's start, a message of its own, or one of its timers |
+| event | runs | not said of what the machine takes: an **occurrence** |
+| event | the program, on the [API](api.md) page | not said of what a reader that keeps up with a run is told, as in "event stream": an **update**, which a reader asks for |
+| failure | runs | the value that an attempt settles with where its work did not succeed: an error, and whether another attempt could help. The attempt is a **failed attempt** |
+| failure | graphs | not said of a document that is not right: the check reports **findings** |
+| failure | releases | not said of a deployment that is not made: a **refusal** |
+| failure | rehearsals | not said of a scenario: a rehearsal reports a **difference**, never a failed run |
+| failure | intake | not said of a delivery that intake takes no further: a **rejected delivery** |
+| finding | graphs | what the check reports of a document that it refuses: where, what is wrong and the mend |
+| finding | the repository, in [`AGENTS.md`](../../AGENTS.md) | the report of one fault in the tree, which `verify` makes, and so does a reader |
+| host | runs | a program that someone runs |
+| host | runs | not said of what carries out the machine's commands: a **runner** |
+| job | runs | a firing's work, one turn of a process, or a provider's upkeep, as a worker is asked to do it; or the work of a mounted process |
+| job | GitHub Actions, as [`tools/AGENTS.md`](../../tools/AGENTS.md) names it | a job of a workflow of `.github/workflows/`. CI runs one for each member |
+| key | runs | the name that a command or a start carries, so that carrying it out twice counts once |
+| key | intake | **key, of a subscription**: the name of one subscription, made from its space, kind, connection and configuration, so that upkeep that asks for it twice keeps one |
+| key | graphs | a name in a JSON object, which a path reads |
+| key | access | an identity provider's key, which signs a credential |
+| layer | the workspace, in [`crates/AGENTS.md`](../../crates/AGENTS.md) | one of a context's six folders, from `api` down to `domain` |
+| layer | the program, on the [settings](settings.md) page | one of the five places that a setting's value comes from |
+| lock file | graphs | the file in which a project keeps the manifests of its kinds, which a deployment reads |
+| lock file | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | the file that locks a member's dependencies: it is committed, and the checks run with `--locked` |
+| map | graphs | a node that emits one token for each item of a list |
+| map | the workspace, in [`crates/AGENTS.md`](../../crates/AGENTS.md) | `crates/map.toml`: the rows, the contexts and the layers, and what may import what, which the check `map` holds |
+| namespace | graphs | the part of a kind's name before its first dot, which says whose kind it is |
+| namespace | runs, on the [Temporal runner](temporal.md) page | not said alone of Temporal's: **Temporal namespace**, said whole, is the part of a Temporal server that a kinegraph server works in |
+| node | graphs | a step written in a graph: always the written thing |
+| node | runs | not said of the work at a node: a **firing** |
+| node | releases | not said of what differs between two revisions: a **change**, which names each node that differs |
+| pass | runs | a value passes a schema when every keyword of the schema is true of it |
+| pass | rehearsals | **pass, of a scenario**: its rehearsal stopped as `ended` or as `waiting`, and found no difference |
+| pass | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | what a check comes to when it judged and found no fault. A failed tool is neither a pass nor a finding |
+| port | graphs | a named output of a node: the engine's word |
+| port | the code's layers, in the [architecture](../../.agents/skills/architecture/SKILL.md) skill | a trait that the layers above call and `infrastructure` implements: the code's word. Both senses stay inside a context, since a layer of each context's code is named `ports`. A context's page says which it means where both stand |
+| process | graphs | a node that stays open while its work waits for events, such as a message of its own or a timer |
+| process | the code's layers, in the [architecture](../../.agents/skills/architecture/SKILL.md) skill | the layer `processes`: long coordination that keeps state across events. Both senses stay inside a context, since a layer of each context's code is named `processes` |
+| program | runs | a program that someone runs: a host or a worker |
+| program | runs, on the [Temporal runner](temporal.md) page | **a program of Temporal's**, always said so: what Temporal calls a workflow |
+| provider | graphs | an outside system whose catalogue defines kinds |
+| provider | access | not said alone: an **identity provider**, said in full, is an outside system that says who a principal is |
+| provider | the program, on the [pack](pack.md) page | not said of a model's vendor: **the model's service** |
+| record | runs | what a reader is shown of a run |
+| record | a read of a change, in [`REVIEW.md`](../../REVIEW.md) | the one line that a read leaves as a comment on the pull request, the newest of which `land` reads |
+| refusal | releases | a deployment that is not made, with why |
+| refusal | runs | the plain sense: the machine refuses an emission by the first refusal of law 5 that applies, and a message by its verdict. A refusal is recorded, never raised |
+| refusal | graphs | the plain sense: the check refuses a document, with findings |
+| refusal | intake | not said of a delivery that intake takes no further: a **rejected delivery** |
+| refusal | the program, on the [API](api.md) page | a request that is not done, whose body is a **problem** |
+| refusal | the program, on the [command line](cli.md) page | a line whose `ok` is `false`: the program did not do what was asked, or judged a no |
+| release | releases | the context's name alone: what is live, and how it got there. What makes a revision live is a **deployment** |
+| release | the program, on the [versions](versions.md) page | a version of kinegraph that is given out: its program, its image, its chart and its packages |
+| result | runs | what an attempt's work gave back |
+| result | graphs, on the [types](types.md) page | the plain word: what an expression gives |
+| result | the program, on the [command line](cli.md) page | `result`, the name of a field of the line and of a description, never what an attempt's work gave back |
+| run | runs | one real execution of a workflow |
+| run | rehearsals | the run that a rehearsal pretends, on the same machine: said alone on the [scenario](scenario.md) page, and **rehearsed run** where it is told from a real one |
+| run | runs, on the [Temporal runner](temporal.md) page | not said of Temporal's run: an **execution**, one stretch of a program of Temporal's |
+| run | GitHub Actions, as [`tools/AGENTS.md`](../../tools/AGENTS.md) names it | a run of CI, green only when every job succeeded |
+| run | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | one running of one command of the tool, such as `cargo xtask verify` |
+| token | runs | what the machine took in on a port |
+| token | access | not said of what a caller presents: a **credential** |
+| verdict | runs | what was decided about something that arrived: a run decides about a message, and intake about a delivery |
+| verdict | intake | a delivery's verdict: a start's, `started` or `duplicate`, or `rejected` |
+| verdict | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | what `ci-ok` says of a whole run of CI |
+| verdict | a read of a change, in [`REVIEW.md`](../../REVIEW.md) | what each finding gets: fixed, declined with its reason, or deferred with where it went |
+| version | graphs | **version, of a kind**: what follows `@` in a kind's name |
+| version | releases | not said of a workflow: a workflow has **revisions** |
+| version | runs | not said of the engine's rules: they have an **edition** |
+| version | the program, on the [versions](versions.md) page | never said alone: whose version it is, a format's, a protocol's, a kind's, the store's or the program's |
+| wait | graphs, on the [kinds](kinds.md) page | `wait`, a kind of node: a timer, which settles once |
+| wait | runs | the plain sense alone: runs owns no other word "wait" |
+| workflow | releases | what a document states, kept under a name in a space, with at most one of its revisions live at a time |
+| workflow | runs, on the [Temporal runner](temporal.md) page | not said of Temporal's workflow: **a program of Temporal's** |
+| workflow | GitHub Actions, as [`tools/AGENTS.md`](../../tools/AGENTS.md) names it | a file of `.github/workflows/` |
 
-Each context keeps its own sense of a word it shares, and its page says where the sense changes. That one concept has one word is held by a reader, and by perch once a context has its language rule.
+Temporal's own words are listed in §12 of the [Temporal runner](temporal.md) page, with how each is said; among them are Temporal namespace and worker deployment, each said whole, and update, history, queue and worker.
+
+Each context keeps its own sense of a word it shares. That one concept has one word is held by a reader, and by perch once a context has its language rule.
 
 "Law" is the specification's own word, and no context's: each context page lists the laws that it keeps.
 
@@ -71,6 +162,8 @@ Each context keeps its own sense of a word it shares, and its page says where th
 ## Why
 
 **Why a boundary where a word changes meaning.** Two parts that use one word in one sense are one model, however they are split; a split there makes each part say less and the two talk more. Where a word's sense changes, one model would have to hold two meanings under one name, and a reader cannot tell which. The alternative, a part for each folder of code or each team, was rejected: it makes boundaries that the language crosses.
+
+**Why a word that a context owns has one meaning inside it, and not one across the specification.** Inside a context, a word for two concepts would make its one model hold two meanings under one name. Across contexts, a word that two of them need in their own senses, such as event or arrival, is the natural word in each, and one meaning for all would leave one context with the natural word and give each other context a stranger one for its own concept. §3 gathers in one table what the contexts' pages name under "Translates at", with other shared words met so far, so that a reader who crosses a boundary finds them in one place. The alternative, one meaning for each word of the whole specification, was rejected for that cost.
 
 **Why six, and not more.** Each of the five in §4 was weighed as a context and uses the words of one that exists. A context is earned by a language of its own, never made by splitting one.
 

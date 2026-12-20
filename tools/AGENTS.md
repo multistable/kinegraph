@@ -50,10 +50,12 @@ Owns:
 - **rule**: a norm that code is held to. Where a tool holds one, `verify` prints its word in brackets, such as `clippy/unwrap_used`. No list holds the rules; a tool's settings, or a file of `tools/xtask/rules/`, switch one on.
 - **planted fault**: a file that breaks one rule and no other, kept to prove that the rule refuses it.
 - **pin**: an entry of `tools/xtask/tools.toml`: a tool, its version, and the SHA-256 of its archive for one kind of machine.
-- **failed tool**: a check that could not judge. It is neither a pass nor a finding.
+- **failed tool**: a check that could not judge.
 - **verdict**: what `ci-ok` says of a whole run of CI. A run in which a job judged nothing, and none failed, has none.
 
 Uses **fault** and **finding** as the root hub gives them.
+
+Says **run** of CI, as GitHub Actions does, or of one command of the tool, and **job** and **workflow** of CI alone, here and under `.github/`: never in runs' or releases' sense. Held by a reader.
 
 ## Commands
 
