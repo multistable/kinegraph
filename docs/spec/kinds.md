@@ -221,7 +221,7 @@ Beside what the document page refuses of every node (document §7), the check re
 6. an `approval` whose `window_seconds` is out of range, or whose `title` is a literal with no character;
 7. a second `on_call` trigger, or an `on_call` that states `event_schema` or `input_mapping`;
 8. a placeholder whose `input_schema` or `output_schema` is not a schema, whose `input_schema` is not the schema of an object, or whose `example_output` does not pass `output_schema`;
-9. `placeholder` as a kind that a node's configuration lists in the field that its kind's manifest marks with `node_kinds` (manifest §3): nothing does a placeholder's work, and a deployment refuses a placeholder only where it is a node (§8).
+9. `placeholder` as a kind that a node's configuration lists in the field that its kind's manifest marks with `node_kinds` (manifest §3): nothing does a placeholder's work.
 
 The foundations add what the check refuses of a map and of a collect in the graph (§2.1).
 
