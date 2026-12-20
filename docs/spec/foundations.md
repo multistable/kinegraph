@@ -104,7 +104,7 @@ The machine takes one occurrence at a time, in the order in which the runner rec
 | A run's stopping | Two requests to stop the run | The first is kept, and the second changes nothing |
 | A run's ending | A message, and the occurrence that leaves the run quiet | The message first: it is judged as any other, and the run goes on if it is admitted. The other first: the run has ended, and the message is refused |
 | A called run's ending | A message to a called run, and that run's end | The message first: it is sent. The end first: it is not, and its receipt says so |
-| A wait for a person | A person's answer, to an approval or to a held firing, and the timer that ends its window | The answer first: it counts, and the timer changes nothing. The timer first: the window has ended, and the answer changes nothing |
+| A wait for a person | A person's answer that would count if it came alone, to an approval or to a held firing, and the timer that ends its window | The answer first: it counts, and the timer changes nothing. The timer first: the window has ended, and the answer changes nothing |
 | A process's closing | A message of a process's own, and the emission that closes the process | The message first: it is admitted, and no turn takes it. The closing first: the message gets the verdict that the run has no such receive |
 
 Two occurrences that contend for nothing are *independent*.
@@ -235,7 +235,8 @@ Other words used here:
 | **job** | a firing's work, one turn of a process, work of a kind that a process asked for ([machine](machine.md) §5.11), or a provider's upkeep ([providers](providers.md) §5), as a worker is asked to do it; or the work of a mounted process, as its runner starts it. A job is tried in attempts |
 | **timer** | a time that the run waits for |
 | **held firing** | a firing whose job ran out of attempts, and which waits for a person to run it again or fail it |
-| **approval** | a wait for a person's answer. It ends with the first answer, at the end of its window, or when it is withdrawn. An approval node opens one, and a process may ask for one (machine §5.11) |
+| **approval** | a wait for a person's answer. It ends with the first answer that counts, at the end of its window, or when it is withdrawn. An approval node opens one, and a process may ask for one (machine §5.11) |
+| **question** | an approval that a process asks for with a schema for its answer (machine §5.11). A person answers it with a value that passes the schema, or declines it, and no one approves or rejects it |
 | **message** | a payload sent to one of a run's receives |
 | **message edge** | what sends a message from a port to the run that a call node started |
 | **verdict** | what was decided about something that arrived: a message, a start, or a worker's `beat` or `settle` |

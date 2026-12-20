@@ -143,9 +143,10 @@ An asked approval:
 | Field | What it is |
 |---|---|
 | `node`, `tag`, `id` | the firing that asked for it, and the id that its turn gave it |
-| `asked` | its title and its context, as the turn gave them |
-| `ended` | how it ended: `approved`, `rejected` or `timed_out`, as an approval node's ports are named (kinds §6), or `withdrawn`, where its firing closed first |
+| `asked` | its title and its context, as the turn gave them, and a question's `answer_schema` |
+| `ended` | how it ended: `approved`, `rejected` or `timed_out`, as an approval node's ports are named (kinds §6), or `withdrawn`, where its firing closed first. A question ends `provided` or `declined` where an approval that is none ends `approved` or `rejected` (machine §5.6) |
 | `resolved_by`, `comment` | where a person answered: who, and their comment |
+| `value` | where a question ended `provided`: the value that the person gave |
 | `asked_at`, `ended_at` | the instants at which it was asked for and at which it ended |
 | `changed` | the record's number at the write that last changed it |
 
@@ -236,7 +237,7 @@ Never said, with what is said instead:
 
 **Why an update says what is true now.** A reader that was away for an hour wants the run as it is, and not ten thousand changes to replay. The parts carry their own instants, so nothing about the order is lost.
 
-**Why every payload is whole.** A reader who asks what a firing was given, or what it emitted, is debugging, and a payload that was cut short answers a different question. A rule that reads the names of keys replaces a model's count of its tokens as readily as a credential, and it keeps nothing out that is not kept out already: a secret is a name from the document to where the work is done (law 17).
+**Why every payload is whole.** A reader who asks what a firing was given, or what it emitted, is debugging, and a payload that was cut short tells them something else. A rule that reads the names of keys replaces a model's count of its tokens as readily as a credential, and it keeps nothing out that is not kept out already: a secret is a name from the document to where the work is done (law 17).
 
 **Why the attempts of the newest turn alone.** A process may take turns for months. Its tokens are bounded by its ports' caps, and its attempts would be bounded by nothing.
 

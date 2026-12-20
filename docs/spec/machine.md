@@ -15,11 +15,13 @@ apply(graph, state, occurrence, now) → state, commands
 
 The function reads nothing else (law 1). One call of it is a *step*. In a step the machine takes the occurrence in, and then fires every node that has become ready, and every node that those firings make ready, until no node is ready without another occurrence (foundations, statement 6). A node whose work the machine does itself settles inside the step: a trigger, a transform, a choice, a map, a collect.
 
+Of a `message`, an `answered` and a `hold_answered`, the function gives one thing more: what the step made of the occurrence. Of a message that is its verdict (§5.8), and of an answer whether it counted (§5.3, §5.6). Where a message's payload, or the value that an answer gives a question, did not pass, it holds the violation (types §2.5). Where the occurrence is a request that the server took, the server answers the request with it ([local](local.md) §2, [temporal](temporal.md) §3). It follows from what the function reads, and from nothing else.
+
 A run keeps one *edition* from its start, and its state names it. This page states edition `1`. The [versions](versions.md) page says what makes an edition new (§2).
 
 ## 2. Occurrences
 
-Every occurrence carries an id. The id is made of parts, as a key is (§4), by whoever records the occurrence, and the table gives the parts. The first occurrence with an id is the one that counts: a later one with that id changes nothing, whatever it carries (law 4).
+Every occurrence carries an id. The id is made of parts, as a key is (§4), by whoever records the occurrence, and the table gives the parts. The first occurrence with an id is the one that counts: a later one with that id changes nothing, whatever it carries (law 4). An `answered` that changes nothing is the exception (§5.6, §5.9): it takes no id, so the next answer to that approval is no duplicate of it.
 
 An id's first part says where it is from. For an occurrence that the table names by one of the machine's own keys, it is the occurrence's kind. An emission's id and a message's id come from outside the run, and both are written with the one word `arrival` first. So a message that carries the id of an emission that was taken is its duplicate (foundations §2.5), and no id from outside the run meets one that the machine's parts make.
 
@@ -34,7 +36,7 @@ There are ten kinds:
 | `called_run_ended` | the run that a call started ended, or could not be started | the called run's key | how it ended, and the output or the error |
 | `emitting_stopped` | the run's caller said that its port for one of the run's emits is at its cap | the key of the caller's stop | the emit's name |
 | `message` | a message arrived for the run | the message's id, which its sender gave | the receive's name, or the process's firing and the message's name; the payload; and who sent it |
-| `answered` | a person answered an approval | the approval's key | the answer, who gave it and their comment |
+| `answered` | a person answered an approval | the approval's key | the answer, with its value where it gives a question one, who gave it and their comment |
 | `hold_answered` | a person answered a held firing | the key of the hold's timer | whether to run the firing again or to fail it, and who answered |
 | `stop_requested` | the run was asked to stop | the run's id and the word `stop` | who asked |
 
@@ -58,7 +60,7 @@ A command asks the runner for one thing, and carries a key (§4), so that carryi
 | `send` | a message to a called run, or to the work of a mounted process | the called run or the job that it is for; the receive's name, or the message's name; and the payload |
 | `emit_to_caller` | that an emit's payload be handed to the run's caller | the emit's name and the payload |
 | `stop_emitting` | that the emitter of a port at its cap be told so | the port |
-| `ask`, `withdraw` | an approval's request, and its end | the title, the context, and the instant at which the window ends |
+| `ask`, `withdraw` | an approval's request, and its end | the title, the context, a question's `answer_schema`, and the instant at which the window ends |
 | `finish` | the end of the run | the final status, and the output or the error |
 
 What an attempt at an effect's work is given is the node's configuration with its reads resolved, and what an attempt at a job that a process asked for is given is the configuration that §5.11 makes. A read of a secret is not resolved: its position is left empty, and the command names the secret and the position ([worker](worker.md) §2), save that a turn's command names no secret that worker §2 keeps from a turn. What a turn is given is the node's configuration too, the same at every turn, with the state that the process keeps and one event (§5.4). Where the process's manifest holds `node_kinds`, a turn is given too, for each kind that the node names in that field, the kind's `description` and its `config` (manifest §3). The work of a mounted process is given what an effect's is, with each secret as a name and a position: no runner hands a program a secret's value ([worker](worker.md) §5).
@@ -149,6 +151,8 @@ A timer that fires for a firing that is closed changes nothing.
 
 `answered` closes an approval node on `approved` or on `rejected`, with who answered, their comment and `now`. Of an approval that a process asked for, it is an event for the process's next turn, with the same. Either way it asks `cancel_timer` for the approval's window. A held firing's answer is §5.3's.
 
+A question (§5.11) has answers of its own: `provided`, with a value, and `declined`. Its event holds which, and the value. An `answered` that gives a question a value which does not pass its `answer_schema` changes nothing: the question stays open and its window runs on. The step says that the answer did not count, with the violation (§1), and whoever answered is told it ([API](api.md) §7.1). An `answered` that gives a question `approved` or `rejected`, or any other approval `provided` or `declined`, changes nothing either, as an answer to an approval that is not open does (§5.9).
+
 ### 5.7 A call and its run
 
 An `emitted` for a call's port is judged by law 5 like any emission. One that is taken is a token on that port, with the tag that the foundations give it (§2.1). One that is refused because the port is at its cap asks `stop_emitting`, and the called run then takes `emitting_stopped`: its later emits of that name are handed to no one.
@@ -183,6 +187,8 @@ A turn of a process may ask for jobs and for approvals in its result ([worker](w
 
 **An asked approval** is given its `title`, its `context` and its `window_seconds` by the turn, with what kinds §6 gives those fields of an approval node: their meaning, their bounds, and the value where one is left out. Each is a value, and nothing in it is resolved. The step asks `ask`, and `set_timer` for its window, the machine's timer `window` (§4).
 
+**A question** is an asked approval that its turn gives an `answer_schema` too. The schema is held to what a schema in a document is held to (types §2.1): it is a JSON object, and each `$ref` and `$dynamicRef` in it resolves inside it. A result with one that is not so does not pass, as one with an id that the firing's asked approvals already hold does not: the attempt fails with `result.violated`, and the violation points at the schema. What this page says of an asked approval it says of a question, which differs in its answers alone (§5.6): a person gives it a value that passes the schema, or declines it. The `ask` carries the schema, and the state keeps it while the question is open (§7), so that the step which takes an answer validates its value.
+
 **Each end is an event.** An asked job's result or its error, an answer to an asked approval (§5.6) and the end of its window (§5.5) are each an event for the process's next turn (§5.4).
 
 **The firing's close ends them.** Where a firing closes, in any way, the step asks `cancel` for each job that it asked for and that is at work, and `withdraw` for each approval that it asked for and that is open.
@@ -208,7 +214,7 @@ A run's state is one value. It holds:
 - every firing, by its key, with its phase, the ports that it made active, and its error;
 - the log of tokens, each with its id, node, port, tag and payload;
 - every id that was taken, so that a duplicate is known;
-- what is open: each job, timer, called run, approval and held firing, by its key;
+- what is open: each job, timer, called run, approval and held firing, by its key, and with an open question its `answer_schema`;
 - for each job that is open, and for the job of each held firing, the number of its newest attempt, and how many of its attempts §5.3 counts;
 - for each open firing whose work a worker does, its configuration as it was resolved when the firing started, and for each open job that a process asked for, its configuration (§5.11);
 - for each firing of a process, the ids that its turns gave the jobs and the approvals that they asked for, in the order in which they asked for them;
@@ -228,7 +234,7 @@ These add to the words of the pages that this one builds on.
 | **step**, of the machine | one call of the machine: one occurrence taken in, and everything that it makes ready fired |
 | **turn** | one piece of a process's work: the state and one event go in, and the state, emissions, timers, and the jobs and the approvals that it asks for come out |
 | **event**, of a process | what one turn takes: the process's start, a message of its own, one of its timers, or the end of a job or of an approval that it asked for |
-| **asked**, of a job or an approval | one that a turn of a process asked for (§5.11). The command `ask` opens every approval, an approval node's too, and the record's field `asked` holds what every approval asks a person: its title and its context (record §2.2, §2.7) |
+| **asked**, of a job or an approval | one that a turn of a process asked for (§5.11). The command `ask` opens every approval, an approval node's too, and the record's field `asked` holds what every approval asks a person: its title and its context, and a question's `answer_schema` (record §2.2, §2.7) |
 
 Never said, with what is said instead:
 
@@ -253,5 +259,9 @@ Never said, with what is said instead:
 **Why the record is no command.** A record is what a reader is shown of a state. A runner that wrote it only when told would have a second thing to keep in step with the state, and one that writes it from the state has none.
 
 **Why a process takes one turn at a time.** A turn reads the state that the turn before it left. Two turns at once would each read the same state and one would overwrite the other, and the process's author would have to think about an order that the machine can simply give.
+
+**Why a question is an asked approval, and no wait of its own.** It is asked, kept, timed, listed and withdrawn as an asked approval is. A second kind of wait would state each of those rules twice, and give a run a seventh kind of thing that may be open (law 9). What differs is what a person may answer, so the difference is stated of the answer alone.
+
+**Why an answer's value is validated in the step that takes it.** Whoever gave it is still there to give another, so a value that does not pass costs one more answer and no turn. And a turn then never takes a value that its own question's schema refuses. The answer that did not pass takes no id (§2): an answer's id holds the approval's key and nothing else, so the next answer would otherwise be its duplicate.
 
 **Why the work of a mounted process is a job.** It is work that a runner asks someone to do, under a key, and that ends once, which is what a job is. So the machine starts it with `run`, ends it with `cancel` and learns of its end by `attempt_settled`, and has no command and no occurrence that is for it alone. What differs is said in three places: it is tried once, all that it gives it emits outside a turn, and a message for it is sent on at once where a process that takes turns would keep it for its next one.

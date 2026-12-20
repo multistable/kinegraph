@@ -187,11 +187,12 @@ A value *passes* a schema when every keyword of the schema is true of it, the re
 | An emission that arrives as an occurrence of its own, from a mounted process or a called run | the schema of its port, and for what a mounted process closes on `failed` with, the errors that its kind states (errors §4) | The emission is refused, in its turn among the refusals of law 5. A closing emission that does not pass becomes a closing on the `failed` port, with `emission.violated` as its error |
 | A message | the schema of the receive that it names | It gets the verdict that says so, and nothing else changes |
 | A message of a process's own | the schema that the process's kind declares for it | It is refused, and the process takes no turn for it |
+| The value that a person gives a question ([machine](machine.md) §5.6) | the question's `answer_schema` | The answer is refused with the violation, and the question stays open |
 | The state that a process keeps between its turns | the schema that its kind declares for it | The turn fails as an attempt, with `result.violated` |
 
 A value that does not pass a schema, a bound ([bounds](bounds.md) §1) or a rule of what a process may ask for ([machine](machine.md) §5.11) is described by one *violation*, the same at every point of entry: a pointer to the position in the value, what the schema, the bound or the rule expected there, and the kind of value that was found ([errors](errors.md) §1). A violation never carries the value itself, and what carries the violation says the point of entry.
 
-Every schema that a document or a manifest can state belongs to one row of this table. There is no field for a schema that nothing enforces.
+Every schema that a document or a manifest can state belongs to one row of this table, and so does the one schema that a turn gives, a question's `answer_schema`. There is no field for a schema that nothing enforces.
 
 ### 2.6 Values
 
