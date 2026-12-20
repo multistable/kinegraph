@@ -93,7 +93,7 @@ A problem holds no sentence that is written for the one refusal. What differs fr
 | `start_refused` | 422 | `refused` | a start is refused (starts §2) | `step`, and `violation` where there is one |
 | `deployment_refused` | 422 | `refused` | a deployment is refused (deployments §8) | `stage` and `reasons` (§7.2) |
 | `run_live` | 409 | `refused` | it asks to delete the record of a run that is live (record §5) | |
-| `not_open` | 409 | `refused` | it answers an approval or a held firing that is not open, or with an answer that is the other's (§7.1) | |
+| `not_open` | 409 | `refused` | it answers an approval that is not open, or a firing that is not held, or with an answer that is the other's (§7.1) | |
 | `method_not_allowed` | 405 | `invalid_input` | at the door: its method is not among the trigger's (starts §4.3) | |
 | `sender_unproven` | 401 | `unauthenticated` | at the door: it does not prove its sender (starts §4.2) | `step`, the number of the step that did not hold, where the proof has steps |
 | `unavailable` | 503 | `transient` | the server could not finish what was asked. It may have been done or not, and §8 says what the same request does when it is made again | |
@@ -165,7 +165,7 @@ With no `after`, the answer is the whole record. With `after`, it is the update:
 
 **`stop`.** A stop of a run that was asked to stop already, or that has ended, changes nothing, and is answered like the first.
 
-**`answer`.** The principal is who answered. The first answer counts (kinds §6, machine §5.3). An answer for a firing that has no open approval and no held firing, or one that gives `again` or `fail` to an approval or `approve` or `reject` to a held firing, is `not_open`. The record then says how the firing closed, and who answered.
+**`answer`.** The principal is who answered. The first answer counts (kinds §6, machine §5.3). An answer for a firing that has no open approval and is not held, or one that gives `again` or `fail` to an approval or `approve` or `reject` to a held firing, is `not_open`. The record then says how the firing closed, and who answered.
 
 **`label`.** Each label of the body is put on the run, and takes the text of one of its name that the run had. No call takes a label off.
 

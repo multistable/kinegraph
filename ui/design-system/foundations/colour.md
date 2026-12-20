@@ -12,7 +12,7 @@ Colours come in three layers in `tokens.json`, by alias: a raw value (`amber-500
 
 ### DS-COLOUR-001 Amber means a person is needed
 
-Amber fills only what waits for a person (an open approval, a held step), the count of them, and the answer that moves it on: Approve, Run again. Reject is a quiet button, Fail a red one, and every other primary act an ink one.
+Amber fills only what waits for a person (an open approval, a held firing), the count of them, and the answer that moves it on: Approve, Run again. Reject is a quiet button, Fail a red one, and every other primary act an ink one.
 **Why:** one signal colour stays a signal only while nothing else uses it.
 **Held by:** a reader, until the lint `signal-in-person-parts`, which allows the signal design tokens in the parts listed here alone.
 

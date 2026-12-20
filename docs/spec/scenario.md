@@ -202,7 +202,7 @@ The words of a rehearsal are rehearsals' own: scenario, stand-in, held clock, ex
 | **due** | of an occurrence that a rehearsal owes its machine: the instant at which it is given |
 | **pass**, of a scenario | its rehearsal stopped as `ended` or as `waiting`, and found no difference. A value passes a schema, which is the types page's sense |
 
-"Answer" is said here in the plain sense too, of what a stand-in gives for an attempt, as the rehearsals page says it. The answer to an approval is runs' word, and the arrival `answer` gives one.
+"Answer" is said here in the plain sense too, of what a stand-in gives for an attempt, as the rehearsals page says it. The answer to an approval or a held firing is runs' word, and the arrival `answer` gives one.
 
 Never said, with what is said instead:
 
