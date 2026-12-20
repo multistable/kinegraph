@@ -12,6 +12,8 @@ mod differing;
 #[cfg(test)]
 mod folder;
 #[cfg(test)]
+mod holding;
+#[cfg(test)]
 mod ids;
 #[cfg(test)]
 mod listing;

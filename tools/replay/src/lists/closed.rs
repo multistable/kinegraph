@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `closed.toml`: each row of the recorded lists that a change closes, by its kind and its id, and what holds it. An entry is a table `[[closed]]` that names the kind of its rows in `kind`, their ids in `ids`, and one holder:
 //!
-//! - `file`: a file of the repository, from its root, and no link; with `section`, where the file is a page (`.md`) and a section of it holds the rows, a heading of it: a line of one to six `#` and a space, outside a fenced block of code;
-//! - `test`: a test, by its name. In Rust, a `fn` whose item carries `#[test]`, or an attribute that ends in `::test]`, on the lines above it; in Python, a `def` whose name starts with `test_`, in a file named `test_*.py`. No row is held by a TypeScript test yet: that form is added in the change whose row needs one;
+//! - `file`: a file of the repository, from its root, and no link; with `section`, where the file is a page (`.md`) and a section of it holds the rows, a heading of it: a line that opens with one to six `#` and a space, outside a fence; a fence opens at a line whose first marks, after its indentation, are three or more backticks or tildes, and closes at a line of at least as many of the same and nothing else;
+//! - `test`: a test, by its name, in Rust or in Python, as `tests` finds one: a test is found by its lines: a line `#[test]`, or one of an attribute that ends in `::test]`, with a trailing `//` comment cut, and the next line that opens with `fn`, after `pub`, `pub(…)`, `async`, `unsafe` or `const`; or a line `def test_…` in a file `test_*.py`. A comment or a string that spans lines is read as code. No row is held by a TypeScript test yet: that form is added in the change whose row needs one;
 //! - `dropped`: why the rows were dropped, for rows of explanations alone.
 //!
 //! A row is closed once, by an entry that names a row of its list.
@@ -277,7 +277,7 @@ fn lacking(holder: &Holder, repository: &Repository, tests: &BTreeSet<String>) -
     }
 }
 
-/// Returns the headings of a page, each without its `#`: a line of one to six `#` and a space, outside a block of code fenced by three or more backticks or tildes.
+/// Returns the headings of a page, each without its `#`: a line that opens with one to six `#` and a space, outside a fence; a fence opens at a line whose first marks, after its indentation, are three or more backticks or tildes, and closes at a line of at least as many of the same and nothing else.
 fn headings(text: &str) -> impl Iterator<Item = &str> {
     let mut fence: Option<(char, usize)> = None;
     text.lines().filter_map(move |line| {
@@ -301,7 +301,7 @@ fn headings(text: &str) -> impl Iterator<Item = &str> {
     })
 }
 
-/// Returns the name of each test of the repository: of each `fn` of its Rust files under a test's attribute, and of each `def test_…` of its Python files named `test_*.py`.
+/// Returns the name of each test of the repository, found by the lines of its Rust files and of its Python files named `test_*.py`: a test is found by its lines: a line `#[test]`, or one of an attribute that ends in `::test]`, with a trailing `//` comment cut, and the next line that opens with `fn`, after `pub`, `pub(…)`, `async`, `unsafe` or `const`; or a line `def test_…` in a file `test_*.py`. A comment or a string that spans lines is read as code.
 fn tests(repository: &Repository) -> BTreeSet<String> {
     let mut tests = BTreeSet::new();
     for file in &repository.files {
@@ -322,28 +322,21 @@ fn tests(repository: &Repository) -> BTreeSet<String> {
     tests
 }
 
-/// Adds to `tests` the name of each `fn` of a Rust file's `text` whose item carries `#[test]`, or an attribute that ends in `::test]`, on the lines above it, among its other attributes, its comments and blank lines.
+/// Adds to `tests` the name of each `fn` of a Rust file's `text` that a test's attribute marks: after a line `#[test]`, or one of an attribute that ends in `::test]`, a trailing `//` comment cut, the next line that opens with `fn`. In Rust that compiles nothing else can stand there, so no line between them is read.
 fn rust_tests(text: &str, tests: &mut BTreeSet<String>) {
-    let qualifiers = ["pub", "pub(crate)", "async", "unsafe", "const"];
+    let qualifiers = ["pub", "async", "unsafe", "const"];
     let mut marked = false;
-    // The brackets that an attribute of more than one line holds open.
-    let mut open = 0;
     for line in text.lines().map(str::trim) {
-        if open > 0 || line.starts_with("#[") {
-            if open == 0 {
-                marked |= line == "#[test]" || line.ends_with("::test]");
-            }
-            let count = |bracket: char| line.chars().filter(|each| *each == bracket).count();
-            open = (open + count('[')).saturating_sub(count(']'));
-            continue;
-        }
-        if line.is_empty() || line.starts_with("//") {
-            continue;
-        }
-        if marked && let Some(name) = defined(line, &qualifiers, "fn", '<') {
+        let code = line
+            .split_once("//")
+            .map_or(line, |(code, _)| code)
+            .trim_end();
+        if code == "#[test]" || (code.starts_with("#[") && code.ends_with("::test]")) {
+            marked = true;
+        } else if marked && let Some(name) = defined(line, &qualifiers, "fn", '<') {
             tests.insert(name.to_owned());
+            marked = false;
         }
-        marked = false;
     }
 }
 
@@ -358,12 +351,13 @@ fn python_tests(text: &str, tests: &mut BTreeSet<String>) {
     }
 }
 
-/// Returns the name that `line` defines after the word `keyword`, where all that stands before the word is of `qualifiers`, and the name is followed by `(` or `opens`.
+/// Returns the name that `line` defines after the word `keyword`, where all that stands before the word is of `qualifiers`, or a `pub(…)`, and the name is followed by `(` or `opens`.
 fn defined<'a>(line: &'a str, qualifiers: &[&str], keyword: &str, opens: char) -> Option<&'a str> {
     let mut rest = line;
     while let Some(after) = qualifiers
         .iter()
         .find_map(|qualifier| rest.strip_prefix(qualifier)?.strip_prefix(' '))
+        .or_else(|| Some(rest.strip_prefix("pub(")?.split_once(") ")?.1))
     {
         rest = after;
     }

@@ -5,6 +5,7 @@ use replay::{Json, Slot};
 
 use crate::cases::ADDS;
 use crate::folder::Folder;
+use crate::holding::{CODE, PAGE};
 use crate::listing::{CAPABILITIES, CAPABLE, EXPLAINED, EXPLANATIONS};
 use crate::stand_in::{answer, number};
 
@@ -65,32 +66,8 @@ name = "Roast.LIGHT"
 test = "a_roast_is_dark_or_light"
 "#;
 
-/// A page whose heading `Too cold` stands only in a fenced block of code, and whose heading `Too hot` stands after it.
-const PAGE: &str = "# Brewing\n\nHow a pot is brewed.\n\n```text\n## Too cold\n```\n\n## Too hot\n\nThe water boils.\n";
-
-/// A file of Rust code: a test, a test under an attribute of more than one line, and names that no test holds, in a plain function, in a comment and in a text.
-const CODE: &str = r##"#[test]
-fn a_roast_is_dark_or_light() {}
-
-/// Roasts a pot.
-#[roaster::test]
-#[should_panic(
-    expected = "burnt"
-)]
-
-async fn a_roast_can_burn() {}
-
-/// Roasts a pot strong.
-pub fn a_roast_is_strong() {}
-
-// #[test]
-// fn a_roast_is_mild() {}
-
-const SAID: &str = "#[test] fn a_roast_is_bitter() {}";
-"##;
-
 /// Returns a folder of the test `test` whose lists hold the invented rows, whose repository holds and tracks a page, a file of code, Python tests, a link and an ignored page, and whose `closed.toml` holds `closed`.
-fn folder(test: &str, closed: &str) -> Folder {
+pub(crate) fn folder(test: &str, closed: &str) -> Folder {
     let folder = Folder::new(test);
     folder.lines(CAPABILITIES, &CAPABLE);
     folder.lines(EXPLANATIONS, &EXPLAINED);
@@ -147,101 +124,9 @@ fn a_row_is_closed_by_what_holds_it() {
     );
 }
 
-/// Asserts that an entry that closes the code `1a2b3c4d5e` by `holder`, in the folder of the test `test`, is refused at its first line with a finding of the rule `closed` that holds `says`.
-fn refused_at_the_entry(test: &str, holder: &str, says: &str) {
-    let closed = format!("[[closed]]\nkind = \"code\"\nids = [\"1a2b3c4d5e\"]\n{holder}\n");
-    let folder = folder(test, &closed);
-    folder.judge("write", &|_, _| None);
-
-    let said = folder.check();
-
-    assert_eq!(said.exit, Some(1), "{holder}");
-    let findings = said.findings();
-    let [(rule, place, message)] = findings.as_slice() else {
-        panic!("{holder}: {findings:?}");
-    };
-    assert_eq!(
-        (rule.as_str(), place.clone()),
-        ("closed", format!("{}:1", folder.path("closed.toml"))),
-        "{holder}"
-    );
-    assert!(message.contains(says), "{holder}: {message}");
-}
-
-/// An entry whose holder the repository lacks is refused at the entry.
-///
-/// Scenario: in turn, an entry names a file that the repository lacks; a file that it ignores; a file that is a link; a heading that its page holds only in a fenced block of code; and a test that no file of code defines.
-///
-/// Expected behavior:
-/// - each run exits 1 with one finding of the rule `closed`, at the entry's first line in `closed.toml`, which says what the repository lacks, or that the file is a link.
-#[test]
-fn an_entry_whose_holder_is_not_there_is_refused() {
-    let planted = [
-        (
-            "file = \"docs/roasting.md\"",
-            "`docs/roasting.md` is no file of the repository",
-        ),
-        (
-            "file = \"docs/notes.md\"",
-            "`docs/notes.md` is no file of the repository",
-        ),
-        (
-            "file = \"docs/link.md\"",
-            "`docs/link.md` is a link, and a holder is a file of the repository itself",
-        ),
-        (
-            "file = \"docs/brewing.md\"\nsection = \"Too cold\"",
-            "`docs/brewing.md` has no heading `Too cold`",
-        ),
-        (
-            "test = \"a_roast_is_blue\"",
-            "no test of the repository is named `a_roast_is_blue`",
-        ),
-    ];
-    for (holder, says) in planted {
-        refused_at_the_entry(
-            "an_entry_whose_holder_is_not_there_is_refused",
-            holder,
-            says,
-        );
-    }
-}
-
-/// A test holds a row only where it is a test: a Rust `fn` under a test's attribute, or a Python `def test_…` in a file `test_*.py`.
-///
-/// Scenario: in turn, an entry names a plain `pub fn`; a name that stands only in a comment; one that stands only in a text; a prefix of a test's name; and a `def test_…` in a file not named `test_*.py`. Then an entry names a Python test of a class, and a Rust test under `#[roaster::test]` and an attribute of three lines.
-///
-/// Expected behavior:
-/// - each of the first five runs exits 1 with one finding of the rule `closed` at the entry, which says that no test of the repository is named so;
-/// - each of the last two exits 0 and prints no finding.
-#[test]
-fn a_test_holds_a_row_only_where_it_is_a_test() {
-    let test = "a_test_holds_a_row_only_where_it_is_a_test";
-    for name in [
-        "a_roast_is_strong",
-        "a_roast_is_mild",
-        "a_roast_is_bitter",
-        "a_roast_is_dark",
-        "test_a_roast_is_sweet",
-    ] {
-        let says = format!("no test of the repository is named `{name}`");
-        refused_at_the_entry(test, &format!("test = \"{name}\""), &says);
-    }
-    for name in ["test_a_roast_keeps_its_beans", "a_roast_can_burn"] {
-        let closed =
-            format!("[[closed]]\nkind = \"code\"\nids = [\"1a2b3c4d5e\"]\ntest = \"{name}\"\n");
-        let folder = folder(test, &closed);
-        folder.judge("write", &|_, _| None);
-
-        let said = folder.check();
-
-        assert_eq!((said.exit, said.out.as_str()), (Some(0), ""), "{name}");
-    }
-}
-
 /// An entry out of its form is refused, and nothing is written while one stands.
 ///
-/// Scenario: in turn, an entry names no kind of row; no id; two holders; none; a section without a file; a section of a file that is no page; a test by what is no name; a capability dropped; an empty text; and a member that an entry has not. `write` runs over each.
+/// Scenario: in turn, an entry names no kind of row; no id; two holders; none; a section without a file; a section of a file that is no page; a test by what is no name, with a space or with a digit first; a capability dropped; an empty text; and a member that an entry has not. `write` runs over each.
 ///
 /// Expected behavior:
 /// - each `write` exits 1, prints one finding of the rule `closed` in `closed.toml` that says what is wrong, and writes no table;
@@ -274,6 +159,10 @@ fn an_entry_out_of_its_form_is_refused() {
         (
             format!("{one}test = \"a roast\"\n"),
             "its `test` `a roast` is no name of a test",
+        ),
+        (
+            format!("{one}test = \"1roast\"\n"),
+            "its `test` `1roast` is no name of a test",
         ),
         (
             format!("{one}dropped = \"No pot boils now.\"\n"),

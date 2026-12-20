@@ -23,7 +23,7 @@ pub(crate) fn line(value: &Json) -> String {
     written
 }
 
-/// Returns the id that a question gives: `<set>/<call>/<digest>`, the digest the first hexadecimal digits of the SHA-256 of the line of `[call, in, types]`, where `types` holds the entries of the case's `types` under `/in/`, in their order.
+/// Returns the id that a question gives: `<set>/<call>/<digest>`, the digest the first hexadecimal digits of the SHA-256 of the line of `[call, in, types]`, where `types` holds the members of the case's `types` under `/in/`, in their order.
 pub(crate) fn id(set: usize, call: &str, arguments: &Json, types: &[(String, Json)]) -> String {
     let asked = Json::Array(vec![
         Json::Text(call.to_owned()),

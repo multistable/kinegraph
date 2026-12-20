@@ -43,7 +43,7 @@ pub(crate) enum Unjudged {
     Base(String),
     /// Git could not say which files the repository holds.
     Repository(String),
-    /// A list could not be written.
+    /// A list or a table could not be written, or a table taken out.
     Unwritable(String, io::Error),
 }
 
@@ -93,11 +93,11 @@ pub(crate) fn read(root: &Path) -> Result<Read, Unjudged> {
     if !vectors.exists() {
         return Ok(read);
     }
-    let entries =
+    let found =
         fs::read_dir(&vectors).map_err(|error| Unjudged::Unreadable(name(&vectors), error))?;
     let mut files = BTreeMap::new();
-    for entry in entries {
-        let path = entry
+    for each in found {
+        let path = each
             .map_err(|error| Unjudged::Unreadable(name(&vectors), error))?
             .path();
         let file = path
@@ -140,9 +140,9 @@ fn stray(root: &Path, findings: &mut Vec<Finding>) -> Result<(), Unjudged> {
         return Ok(());
     }
     let name = || lists.to_string_lossy().into_owned();
-    let entries = fs::read_dir(&lists).map_err(|error| Unjudged::Unreadable(name(), error))?;
-    for entry in entries {
-        let path = entry
+    let found = fs::read_dir(&lists).map_err(|error| Unjudged::Unreadable(name(), error))?;
+    for each in found {
+        let path = each
             .map_err(|error| Unjudged::Unreadable(name(), error))?
             .path();
         let listed = List::ALL

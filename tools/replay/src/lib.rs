@@ -39,7 +39,7 @@ const FOUND: u8 = 1;
 /// The exit of a run that could not judge.
 const UNJUDGED: u8 = 2;
 
-/// Does what `words` ask for, asking each case of the folder through `slots`: writes each finding to `out`, and to `err` what it read. Returns the exit: 0 where it found nothing, 1 where it found a fault, and 2 where it could not judge, or could not write a file of the folder, which it says on `err`.
+/// Does what `words` ask for, asking each case of the folder through `slots`: writes each finding to `out`, and to `err` what it read. Returns the exit: for `check`, 0 where it found nothing and 1 where it found a fault. `write` judges only what it writes from, the recorded lists and `closed.toml`: where one of them is out of its form it writes nothing, prints each finding of what it read, and returns 1; otherwise 0 once it has written, whatever else `check` refuses. Either returns 2 where it could not judge, or could not write a file of the folder, which it says on `err`.
 ///
 /// # Errors
 ///
