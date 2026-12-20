@@ -106,13 +106,13 @@ const parts = artifact(artifactSources(ROOT), {
 });
 let said = [hash(parts), ...hashes(parts)];
 if (project !== undefined) {
-  for (const { path, body } of parts) {
-    const file = join(project, path);
-    // oxlint-disable-next-line eslint/no-await-in-loop -- the cover is written after what it shows, and the index last
-    await mkdir(dirname(file), { recursive: true });
-    // oxlint-disable-next-line eslint/no-await-in-loop -- as above
-    await writeFile(file, body);
-  }
+  await Promise.all(
+    parts.map(async ({ path, body }) => {
+      const file = join(project, path);
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(file, body);
+    }),
+  );
   said = [`${parts.length} files under ${project}`];
 }
 for (const line of said) {

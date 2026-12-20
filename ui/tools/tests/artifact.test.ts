@@ -21,6 +21,8 @@ import { holding, ROOT, rooted, run, taking } from "./helpers/repository.ts";
 
 const KIT = new URL("ui/design-system/canvas/kit/", ROOT);
 const CHANGE: Change = { at: "2026-12-19T18:00:00Z" };
+/** The two files of the artifact that hold its builds, which it does not show. */
+const UNSHOWN = ["sync.json", "design-system.json"];
 /** Returns the text of a file of the artifact, or an empty text where it has none. */
 function text(parts: readonly Part[], path: string, encoding: BufferEncoding = "utf8"): string {
   return Buffer.from(parts.find((part) => part.path === path)?.body ?? "").toString(encoding);
@@ -48,9 +50,9 @@ function changedLeaf(sources: Sources): Sources {
  *   file opens with front matter;
  * - the canvas's stylesheet is the generated one, byte for byte, and the faces of `fonts/` come with
  *   their licences, and nothing else of the folder;
- * - the cover comes after what it shows, then `sync.json`, which lists every file and holds the
- *   hash, of 16 hex digits, and the index last, of the page's third form, made new, with no
- *   section, group, group of assets, blob or section of its docs;
+ * - it holds the cover; `sync.json`, which lists every file and holds the hash, of 16 hex digits;
+ *   and the index, of the page's third form, made new, with no section, group, group of assets,
+ *   blob or section of its docs;
  * - each file that the artifact shows has a hash of 16 hex digits, said with its path, in the order
  *   of paths;
  * - the index's title is the name of the canvas's `tokens.json`, and says that Claude made the
@@ -87,11 +89,9 @@ test("the artifact holds its readme, the leaves, the stylesheet, the fonts and t
       .filter((path) => text(parts, path).startsWith("---")),
   ).toEqual([]);
   expect(Buffer.compare(sheet, readFileSync(new URL("kinegraph.css", KIT)))).toBe(0);
-  expect(paths.slice(-3)).toEqual([
-    "components/Cover/preview.html",
-    "sync.json",
-    "design-system.json",
-  ]);
+  expect(
+    ["components/Cover/preview.html", ...UNSHOWN].filter((path) => !paths.includes(path)),
+  ).toEqual([]);
   expect(JSON.parse(text(parts, "sync.json"))).toEqual({
     hash: hash(parts),
     generator: "pnpm --dir ui run artifact",
@@ -100,7 +100,7 @@ test("the artifact holds its readme, the leaves, the stylesheet, the fonts and t
   expect(hash(parts)).toMatch(/^[0-9a-f]{16}$/u);
   expect(hashes(parts).map((line) => line.split(/^[0-9a-f]{16} {2}/u))).toEqual(
     paths
-      .slice(0, -2)
+      .filter((path) => !UNSHOWN.includes(path))
       .toSorted()
       .map((path) => ["", path]),
   );

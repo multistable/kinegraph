@@ -5,7 +5,7 @@
 // The files stand under `project/`: `README.md`, the system's one line, then the drawing leaf and how
 // a canvas links the kit; the canvas's design tokens and stylesheet, `tokens.json`, `tokens.css` and
 // `kinegraph.css`; the faces with their licences; every other leaf as a section at its path, but the
-// kit's leaf as `components/Kit/README.md`; the cover, `components/Cover/preview.html`, after them;
+// kit's leaf as `components/Kit/README.md`; the cover, `components/Cover/preview.html`;
 // `sync.json`, the hash of all of these and the list of every file; and `design-system.json`, the
 // artifact's index, with `editing: code`, so that its page is read-only and the next build replaces
 // it. What the page keeps in the index, and when the system was first made, are taken from the live
@@ -163,7 +163,7 @@ function readme(drawing: string): string {
   return `# ${TITLE}\n\n${TAGLINE}\n\n${leaf}\n${ON_A_CANVAS}`;
 }
 
-/** Returns every file of the artifact: the cover after what it shows, then `sync.json` and the index. */
+/** Returns every file of the artifact. */
 export function artifact(sources: Sources, change: Change): Part[] {
   const shownParts: Part[] = [
     { path: "README.md", body: readme(sources.drawing) },
