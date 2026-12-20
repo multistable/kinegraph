@@ -55,10 +55,20 @@ const FRONT = new RegExp(String.raw`^---\ncovers:(?: \[\]|((?:${COVERED}.+)+))\n
 const TEST = /the test "([^"]+)" in `([^`]+)`/gu;
 /** A line that opens or closes a fence of code: up to three spaces, then three backticks or tildes or more. */
 const FENCE = /^ {0,3}(`{3,}|~{3,})/u;
-/** A link's target, inline: what follows `](`, up to a space or `)`, with its parentheses paired. */
-const INLINE = /(?<=\]\()(?:[^()\s]|\([^()\s]*\))+/gu;
-/** A link's target, in a reference definition: `[label]: target`, at up to three spaces. */
-const REFERENCE = /^ {0,3}\[[^\]\n]+\]:[ \t]*<?([^\s<>]+)/dgmu;
+/** The space before a link's target: spaces and tabs, and one line break among them at most. */
+const SPACE = String.raw`[ \t]*(?:\n[ \t]*)?`;
+/**
+ * A link's target: in angle brackets, any text of one line but them; or else up to a space, with
+ * its parentheses paired, one deep.
+ */
+const TARGET = String.raw`(?:<([^<>\n]+)>|(?!<)((?:[^()\s]|\([^()\s]*\))+))`;
+/** A link's target, inline: after `](` and the space before it. */
+const INLINE = new RegExp(String.raw`(?<=\]\()${SPACE}${TARGET}`, "dgu");
+/**
+ * A link's target, in a reference definition: at up to three spaces, a label in square brackets
+ * that holds a letter or sign and no other square bracket, then `:` and the space before it.
+ */
+const REFERENCE = new RegExp(String.raw`^ {0,3}\[\s*[^\s\[\]][^\[\]]*\]:${SPACE}${TARGET}`, "dgmu");
 /** A code span: a run of backticks, then text up to a run of as many, within one paragraph. */
 const SPAN = /(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\1(?!`)/gu;
 /** A target that is an address on the web, or of another scheme. */
@@ -189,18 +199,21 @@ function outsideCode(source: string): string {
     .replaceAll(SPAN, (span) => span.replaceAll(/[^\n]/gu, " "));
 }
 
+/** Returns the target that a pattern of links found, in angle brackets or not, and where it stands. */
+function linked(found: RegExpExecArray): Link {
+  const group = found[1] === undefined ? 2 : 1;
+  return { at: found.indices?.[group]?.[0] ?? found.index, target: found[group] ?? "" };
+}
+
 /**
  * Returns each link's target of a Markdown text, inline or in a reference definition, in their
- * order, outside fences of code and code spans.
+ * order, outside fences of code and code spans. A link with no target is not among them.
  */
 export function links(source: string): Link[] {
   const prose = outsideCode(source);
-  const inline = [...prose.matchAll(INLINE)].map(({ index, 0: target }) => ({ at: index, target }));
-  const referred = [...prose.matchAll(REFERENCE)].map((found) => ({
-    at: found.indices?.[1]?.[0] ?? found.index,
-    target: found[1] ?? "",
-  }));
-  return [...inline, ...referred].toSorted((one, other) => one.at - other.at);
+  return [...prose.matchAll(INLINE), ...prose.matchAll(REFERENCE)]
+    .map((found) => linked(found))
+    .toSorted((one, other) => one.at - other.at);
 }
 
 /** Returns the file that a link's target names, or nothing where it is an anchor alone or an address. */

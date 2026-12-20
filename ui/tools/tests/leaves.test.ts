@@ -324,6 +324,76 @@ test("a link to no file is found", () => {
 });
 
 /**
+ * A link's target is read where CommonMark reads one, and nowhere else.
+ *
+ * Scenario: a page links inline to missing files after a space, on the next line, in angle
+ * brackets with a space in the name, with a pair of empty parentheses in the name, and with a colon
+ * after its anchor; it defines references to missing files whose target follows on the next line,
+ * after a tab or spaces on each side of the line break, whose label runs over two lines, whose
+ * target holds angle brackets, and at three spaces. It also holds texts that CommonMark reads as
+ * no link: an empty target, bare or in angle brackets; angle brackets that hold another or a line
+ * break; a reference at four spaces or inside a line; labels of a space alone, opening or closing
+ * with another bracket, or holding one; and a reference whose target follows a blank line.
+ *
+ * Expected behavior:
+ * - each missing file of a link is found, in its order, named as its target names it;
+ * - no text that is no link is read as one.
+ */
+test("a link's target is read where CommonMark reads one", () => {
+  const page = [
+    "[spaced]( gone-spaced.md )",
+    "[broken](",
+    "  gone-broken.md)",
+    "[angled](<gone file.md>)",
+    "[paired](gone().md) [colon](gone-colon.md#part:one)",
+    "[empty]() [empty angled](<>) [lt](<gone<lt.md>) [nl](<gone",
+    "nl.md>)",
+    "",
+    "[next]:",
+    "gone-next.md",
+    "[tabbed]:\t",
+    "\tgone-tabbed.md",
+    "[spaced ref]: ",
+    " gone-spaced-ref.md",
+    "[two",
+    "lines]: gone-label.md",
+    "[sign]: gone<1>.md",
+    "   [three]: gone-three.md",
+    "    [four]: gone-four.md",
+    "Text [mid]: gone-mid.md",
+    "[ ]: gone-space-label.md",
+    "[[b]: gone-bracket.md",
+    "[]]: gone-close.md",
+    "[a]b]: gone-after.md",
+    "[a[b]: gone-open.md",
+    "[blank]:",
+    "",
+    "gone-after-blank.md",
+  ].join("\n");
+
+  const missing = linkFaults("ui/design-system/README.md", page, small()).map((fault) =>
+    fault.replace(
+      /^ui\/design-system\/README\.md: links to ([\s\S]*), which does not exist$/u,
+      "$1",
+    ),
+  );
+
+  expect(missing).toEqual([
+    "gone-spaced.md",
+    "gone-broken.md",
+    "gone file.md",
+    "gone().md",
+    "gone-colon.md",
+    "gone-next.md",
+    "gone-tabbed.md",
+    "gone-spaced-ref.md",
+    "gone-label.md",
+    "gone<1>.md",
+    "gone-three.md",
+  ]);
+});
+
+/**
  * An ID that no leaf holds is found, once, wherever a file names it; a text that is no ID is not.
  *
  * Scenario: a board names an ID that a leaf holds, twice one that none does, one of a one-letter
