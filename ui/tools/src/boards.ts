@@ -5,31 +5,78 @@
 // A board is a canvas's `<name>.dc.html`. It links the canvas's stylesheet and the canvas's script
 // alone; every colour, face and design token that it reads is the stylesheet's, and every part `k-`
 // that it names is the kit's; every size of type is on the type scale; and a class that its own
-// `<style>` defines, past the scaffold that every board draws itself in, is an
-// addition to the system, which a post-it names. A canvas writes a board in one form, and this reads
-// that form as text.
+// `<style>` defines, past the scaffold that every board draws itself in, is an addition to the
+// system, which a post-it names. Parsers read the board, and this holds the design rules' policy
+// alone: parse5 reads the HTML as a browser does, postcss each `<style>` and `style` attribute, the
+// selector parser each selector, and the parsers of `@csstools` each value, so that a colour is
+// what CSS reads as one. CSS that a parser cannot read is refused at its line, and the rest of its
+// block is not read.
+import { color } from "@csstools/css-color-parser";
+import {
+  type ComponentValue,
+  type FunctionNode,
+  isCommentNode,
+  isFunctionNode,
+  isSimpleBlockNode,
+  isTokenNode,
+  isWhitespaceNode,
+  parseListOfComponentValues,
+} from "@csstools/css-parser-algorithms";
+import {
+  isTokenDelim,
+  isTokenIdent,
+  isTokenNumeric,
+  isTokenString,
+  isTokenURL,
+  tokenize,
+} from "@csstools/css-tokenizer";
+import { type DefaultTreeAdapterMap, html, parse as parseHtml } from "parse5";
+import { CssSyntaxError, parse as parseCss, type Root, type Rule } from "postcss";
+import selectorParser from "postcss-selector-parser";
+
 import type { Table } from "./table.ts";
 
-/** A fault of a board: the word of the design rule that it breaks, its line, and what is wrong. */
+type Element = DefaultTreeAdapterMap["element"];
+type ParentNode = DefaultTreeAdapterMap["parentNode"];
+type ChildNode = DefaultTreeAdapterMap["childNode"];
+
+/** The canvas's stylesheet, as a board links it. */
+export const SHEET = "ds/kinegraph/kinegraph.css";
+
+/** The heading of a post-it that names an addition to the system. */
+export const ADDITION = "Addition to the system";
+
+/** The mend of each fault, by its title: a design rule's word, or `refused` for unreadable CSS. */
+export const MENDS = {
+  "board-links": `link \`${SHEET}\` and \`./support.js\` alone, and nothing on the web`,
+  "board-colour": "take the colour from a design token, as `var(--…)`",
+  "board-face": "take the face from a design token, as `var(--font-…)`",
+  "board-size": "take a size of the type scale, in `ui/design-system/foundations/tokens.json`",
+  "board-token": "read a design token that `kinegraph.css` declares, or declare it on the board",
+  "board-addition": `name the class in a post-it headed "${ADDITION}"`,
+  "board-part": "name a part that `kinegraph.css` defines, or draw it as an addition",
+  refused: "write the CSS so that a parser reads it, from the line said",
+} as const;
+
+/** What a fault is titled. */
+export type Title = keyof typeof MENDS;
+
+/** A fault of a board: its title, its line, and what is wrong. */
 export interface Fault {
-  readonly rule: string;
+  readonly title: Title;
   readonly line: number;
   readonly says: string;
 }
 
 /**
- * What a board is drawn with: the design tokens that the stylesheet declares, the parts that the kit
- * defines, and the type scale.
+ * What a board is drawn with: the custom properties that the stylesheet declares, `--` and all;
+ * every class that it names, which is what the kit defines; and the type scale.
  */
 export interface System {
   readonly declared: ReadonlySet<string>;
   readonly classes: ReadonlySet<string>;
   readonly sizes: ReadonlySet<string>;
 }
-
-/** What a board links: the canvas's stylesheet, which it must, and the canvas's script. */
-export const SHEET = "ds/kinegraph/kinegraph.css";
-const LINKED = new Set([SHEET, "./support.js"]);
 
 /**
  * The scaffold: the classes that every board draws itself in, its sheet, heads, rows, notes and
@@ -49,181 +96,397 @@ export const SCAFFOLD = new Set(
  */
 const UNDEFINED_SIGNED_OFF = new Set(["k-node--pending"]);
 
-/** The heading of a post-it that names an addition to the system. */
-export const ADDITION = "Addition to the system";
+/** Where a board's addresses are resolved from, so that `support.js` and `./support.js` are one. */
+const BASE = "file:///canvas/board.dc.html";
+const SHEET_ADDRESS = new URL(SHEET, BASE).href;
+/** The addresses that a board may lead to: the canvas's stylesheet and the canvas's script. */
+const LINKED = new Set([SHEET_ADDRESS, new URL("./support.js", BASE).href]);
+/** The attributes by which an element loads or leads to an address. */
+const LEADS = new Set(["href", "src", "srcset", "poster", "data", "action", "formaction", "ping"]);
+/** SVG's attributes of colour, face and size, read as the declarations that they are. */
+const PRESENTATION = new Set(
+  ["fill", "stroke", "stop-color", "flood-color", "lighting-color", "color"].concat(
+    "font-family",
+    "font-size",
+  ),
+);
+/** The keywords that every property takes. */
+const WIDE = new Set(["inherit", "initial", "unset", "revert", "revert-layer"]);
 
-/** The mend of each design rule's fault, said after it. */
-export const MENDS: Readonly<Record<string, string>> = {
-  "board-links": `link \`${SHEET}\` and \`./support.js\` alone, and nothing on the web`,
-  "board-colour": "take the colour from a design token, as `var(--…)`",
-  "board-face": "take the face from a design token, as `var(--font-…)`",
-  "board-size": "take a size of the type scale, in `ui/design-system/foundations/tokens.json`",
-  "board-token": "read a design token that `kinegraph.css` declares, or declare it on the board",
-  "board-addition": `name the class in a post-it headed "${ADDITION}"`,
-  "board-part": "name a part that `kinegraph.css` defines, or draw it as an addition",
-};
-
-const STYLE = /<style>([\s\S]*?)<\/style>/gu;
-const ATTRIBUTE = /\sstyle="([^"]*)"/gu;
-const COMMENT = /\/\*[\s\S]*?\*\//gu;
-const BODY = /\{([^{}]*)\}/gu;
-const DECLARATION = /(-{0,2}[a-z][a-z-]*)\s*:\s*([^;]+)/gu;
-const LINK = /<(?:link|script)\b[^>]*?\b(?:href|src)="([^"]*)"/gu;
-/** An address on the web, an import, or a `url()` of anything but a part of the board itself. */
-const OUTSIDE = /https?:\/\/(?!www\.w3\.org\/)|@import\b|\burl\((?!\s*["']?#)/gu;
-const RAW_COLOUR = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/iu;
-const COLOUR_PROPERTY =
-  /^(?:color|fill|stroke|background-color|(?:border(?:-[a-z]+)?|outline|caret|accent)-color)$/u;
-const NO_COLOUR = new Set(["currentcolor", "transparent", "inherit", "none"]);
-const FACE = /(?:^inherit|var\(--font-[\w-]+\))$/u;
-const SHORTHAND_SIZE = /(\S+)\s+var\(--font-/u;
-const READ = /var\(--([\w-]+)/gu;
-const POST_IT = /<div class="postit">([\s\S]*?)<\/div>/gu;
-const QUOTED = /"[^"]*"|'[^']*'/gu;
-const SELECTOR_CLASS = /\.(-?[A-Za-z_][\w-]*)/gu;
-
-/** A declaration of a board's styles: its property, its value, and where it stands. */
+/** A declaration of a board: its property, its value, and its line. */
 interface Declaration {
   readonly property: string;
   readonly value: string;
-  readonly at: number;
+  readonly line: number;
+}
+
+/** A class that a board names, and the line where it names it. */
+interface Named {
+  readonly name: string;
+  readonly line: number;
+}
+
+/** Returns the classes that a rule's selector names, each with its line in the rule's own text. */
+function classesOf(rule: Rule): Named[] {
+  const named: Named[] = [];
+  selectorParser((selectors) => {
+    selectors.walkClasses((node) => {
+      named.push({ name: node.value, line: node.source?.start?.line ?? 1 });
+    });
+  }).processSync(rule);
+  return named;
 }
 
 /** Returns the system that the boards are drawn with, from the canvas's stylesheet and the table. */
 export function system(sheet: string, table: Table): System {
-  const declared = [...sheet.matchAll(/(?<![\w-])--([\w-]+)\s*:/gu)];
-  return {
-    declared: new Set(declared.map(([, name = ""]) => name)),
-    classes: new Set([...sheet.matchAll(/\.(k-[\w-]+)/gu)].map(([, name = ""]) => name)),
-    sizes: new Set(table.styles.map(({ fontSize }) => fontSize)),
-  };
+  const root = parseCss(sheet);
+  const declared = new Set<string>();
+  root.walkDecls(({ prop }) => {
+    if (prop.startsWith("--")) {
+      declared.add(prop);
+    }
+  });
+  const classes = new Set<string>();
+  root.walkRules((rule) => {
+    for (const { name } of classesOf(rule)) {
+      classes.add(name);
+    }
+  });
+  return { declared, classes, sizes: new Set(table.styles.map(({ fontSize }) => fontSize)) };
 }
 
-/** Returns a text with each comment blanked, so that every offset in it stays where it was. */
-function blanked(text: string): string {
-  return text.replaceAll(COMMENT, (comment) => comment.replaceAll(/[^\n]/gu, " "));
-}
-
-/** Returns each block of a board's styles, with the offset where it starts. */
-function blocks(source: string): (readonly [string, number])[] {
-  const sheets = [...source.matchAll(STYLE)].flatMap((style) =>
-    [...blanked(style[1] ?? "").matchAll(BODY)].map(
-      (rule) => [rule[1] ?? "", style.index + "<style>".length + rule.index + 1] as const,
-    ),
-  );
-  const inline = [...source.matchAll(ATTRIBUTE)].map(
-    (style) => [style[1] ?? "", style.index + style[0].indexOf('"') + 1] as const,
-  );
-  return [...sheets, ...inline];
-}
-
-/** Returns every declaration of a board: in its `<style>`, and in each `style` of an element. */
-function declarations(source: string): Declaration[] {
-  return blocks(source).flatMap(([body, start]) =>
-    [...body.matchAll(DECLARATION)].map((found) => ({
-      property: found[1] ?? "",
-      value: (found[2] ?? "").trim(),
-      at: start + found.index,
-    })),
+/** Returns every element under a node, in the order of the source, a template's content too. */
+function elements(node: ParentNode): Element[] {
+  return node.childNodes.flatMap((child) =>
+    "tagName" in child ? [child, ...elements("content" in child ? child.content : child)] : [],
   );
 }
 
-/** Returns the faults of one declaration: a colour, a face, a size or a design token not the stylesheet's. */
+/** Returns the text that a node holds. */
+function textOf(node: ChildNode): string {
+  if (node.nodeName === "#text" && "value" in node) {
+    return node.value;
+  }
+  return "childNodes" in node ? node.childNodes.map(textOf).join("") : "";
+}
+
+/** Returns the classes of an element's `class`, split on ASCII whitespace, as HTML splits them. */
+function classList(element: Element): string[] {
+  const value = element.attrs.find(
+    ({ name, prefix }) => name === "class" && prefix === undefined,
+  )?.value;
+  return (value ?? "").split(/[\t\n\f\r ]+/u).filter((name) => name !== "");
+}
+
+/** Returns the line of an element's attribute. */
+function lineOf(element: Element, name: string, prefix?: string): number {
+  const key = prefix === undefined ? name : `${prefix}:${name}`;
+  return element.sourceCodeLocation?.attrs?.[key]?.startLine ?? 1;
+}
+
+/** Returns the values of a text, as CSS reads them. */
+function valuesOf(text: string): ComponentValue[] {
+  return parseListOfComponentValues(tokenize({ css: text }));
+}
+
+/** Returns the values that are neither space nor a comment. */
+function significant(values: readonly ComponentValue[]): ComponentValue[] {
+  return values.filter((value) => !isWhitespaceNode(value) && !isCommentNode(value));
+}
+
+/** Returns the values that a function or a block holds, or none. */
+function inside(value: ComponentValue): ComponentValue[] {
+  return isFunctionNode(value) || isSimpleBlockNode(value) ? value.value : [];
+}
+
+/** Returns the keyword that a value is, in lower case, or nothing. */
+function keyword(value: ComponentValue | undefined): string | undefined {
+  return value !== undefined && isTokenNode(value) && isTokenIdent(value.value)
+    ? value.value[4].value.toLowerCase()
+    : undefined;
+}
+
+/** Whether a value is a call of the function named. */
+function calls(value: ComponentValue | undefined, name: string): value is FunctionNode {
+  return value !== undefined && isFunctionNode(value) && value.getName().toLowerCase() === name;
+}
+
+/** Returns each colour that CSS reads among values, nested ones too, but not a colour's parts. */
+function colours(values: readonly ComponentValue[]): ComponentValue[] {
+  return values.flatMap((value) => {
+    if (color(value) === false) {
+      return colours(inside(value));
+    }
+    return keyword(value) === "transparent" ? [] : [value];
+  });
+}
+
+/** Returns each `var()` among values, nested ones too. */
+function reads(values: readonly ComponentValue[]): FunctionNode[] {
+  return values.flatMap((value) => [
+    ...(calls(value, "var") ? [value] : []),
+    ...reads(inside(value)),
+  ]);
+}
+
+/** Returns each address that a `url()` among values names, quoted or not. */
+function addresses(values: readonly ComponentValue[]): string[] {
+  return values.flatMap((value) => {
+    if (isTokenNode(value) && isTokenURL(value.value)) {
+      return [value.value[4].value];
+    }
+    const [quoted] = significant(inside(value));
+    if (calls(value, "url")) {
+      return [
+        quoted !== undefined && isTokenNode(quoted) && isTokenString(quoted.value)
+          ? quoted.value[4].value
+          : "",
+      ];
+    }
+    return addresses(inside(value));
+  });
+}
+
+/** Returns each address that a `url()` among values names, but a part of the board itself. */
+function outside(values: readonly ComponentValue[]): string[] {
+  return addresses(values).filter((address) => !address.startsWith("#"));
+}
+
+/** What the parsers read of a board, and the faults that the reading finds. */
+interface Read {
+  readonly declarations: Declaration[];
+  /** The classes of its elements' `class`. */
+  readonly named: Named[];
+  /** The classes of its own `<style>`'s selectors. */
+  readonly defined: Named[];
+  /** The text after the heading of each post-it that names additions. */
+  readonly postIts: string[];
+  readonly faults: Fault[];
+}
+
+/** Reads a block of CSS that starts at a line, or says where a parser stops reading it. */
+function readCss(read: Read, text: string, start: number, walk: (root: Root) => void): void {
+  try {
+    walk(parseCss(text));
+  } catch (error) {
+    if (!(error instanceof CssSyntaxError)) {
+      throw error;
+    }
+    const says = `the board's CSS cannot be read: ${error.reason}`;
+    read.faults.push({ title: "refused", line: start + (error.line ?? 1) - 1, says });
+  }
+}
+
+/** Reads an element's attributes: what each leads to, its own `style`, and SVG's of colour. */
+function readAttributes(read: Read, element: Element): void {
+  for (const { name, prefix, value } of element.attrs) {
+    const line = lineOf(element, name, prefix);
+    if (LEADS.has(name) && !value.startsWith("#")) {
+      const address = URL.parse(value, BASE)?.href;
+      if (name === "srcset" || address === undefined || !LINKED.has(address)) {
+        read.faults.push({ title: "board-links", line, says: `the board links ${value}` });
+      }
+    }
+    if (name === "style" && prefix === undefined) {
+      readCss(read, value, line, (root) => {
+        root.walkDecls(({ prop, value: written, source }) => {
+          const at = line + (source?.start?.line ?? 1) - 1;
+          read.declarations.push({ property: prop, value: written, line: at });
+        });
+      });
+    }
+    if (PRESENTATION.has(name) && element.namespaceURI === html.NS.SVG) {
+      read.declarations.push({ property: name, value, line });
+    }
+  }
+}
+
+/** Reads a `<style>`: its declarations, its imports and addresses, and its selectors' classes. */
+function readStyle(read: Read, element: Element): void {
+  const start = element.sourceCodeLocation?.startTag?.endLine ?? 1;
+  readCss(read, element.childNodes.map((node) => textOf(node)).join(""), start, (root) => {
+    root.walk((node) => {
+      const line = start + (node.source?.start?.line ?? 1) - 1;
+      if (node.type === "decl") {
+        read.declarations.push({ property: node.prop, value: node.value, line });
+      }
+      if (node.type === "atrule" && node.name.toLowerCase() === "import") {
+        read.faults.push({ title: "board-links", line, says: `the board imports ${node.params}` });
+      } else if (node.type === "atrule") {
+        read.faults.push(
+          ...outside(valuesOf(node.params)).map((address) => reaches(line, address)),
+        );
+      }
+      if (node.type === "rule") {
+        for (const found of classesOf(node)) {
+          read.defined.push({ name: found.name, line: line + found.line - 1 });
+        }
+      }
+    });
+  });
+}
+
+/** Returns the fault of an address that a `url()` reaches. */
+function reaches(line: number, address: string): Fault {
+  return { title: "board-links", line, says: `the board reaches ${address} by \`url()\`` };
+}
+
+/** Whether an element links the canvas's stylesheet: a `<link>` whose `rel` holds `stylesheet`. */
+function linksSheet(element: Element): boolean {
+  const rel = element.attrs.find(({ name }) => name === "rel")?.value.toLowerCase() ?? "";
+  const href = element.attrs.find(({ name }) => name === "href")?.value ?? "";
+  const stylesheet = rel.split(/[\t\n\f\r ]+/u).includes("stylesheet");
+  return element.tagName === "link" && stylesheet && URL.parse(href, BASE)?.href === SHEET_ADDRESS;
+}
+
+/** Returns the text after the heading of a post-it that names additions, or nothing. */
+function additionsOf(element: Element): string | undefined {
+  const heading = element.childNodes.find((child) => "tagName" in child);
+  if (!classList(element).includes("postit") || heading === undefined) {
+    return undefined;
+  }
+  const after = element.childNodes.slice(element.childNodes.indexOf(heading) + 1);
+  return textOf(heading).trim() === ADDITION
+    ? after.map((node) => textOf(node)).join("")
+    : undefined;
+}
+
+/** Returns what the parsers read of a board, with the faults of its links and of unreadable CSS. */
+function readBoard(source: string): Read {
+  const read: Read = { declarations: [], named: [], defined: [], postIts: [], faults: [] };
+  let linked = false;
+  for (const element of elements(parseHtml(source, { sourceCodeLocationInfo: true }))) {
+    readAttributes(read, element);
+    const line = lineOf(element, "class");
+    read.named.push(...classList(element).map((name) => ({ name, line })));
+    linked ||= linksSheet(element);
+    const additions = additionsOf(element);
+    if (additions !== undefined) {
+      read.postIts.push(additions);
+    }
+    if (element.tagName === "style") {
+      readStyle(read, element);
+    }
+  }
+  if (!linked) {
+    const says = `the board does not link the canvas's stylesheet, \`${SHEET}\``;
+    read.faults.push({ title: "board-links", line: 1, says });
+  }
+  return read;
+}
+
+/** Returns the faults of one declaration: an address, a colour, a design token, a face, a size. */
 function declarationFaults(
-  { property, value }: Declaration,
+  { property: written, value, line }: Declaration,
   drawn: System,
   own: ReadonlySet<string>,
-): (readonly [string, string])[] {
-  const faults: (readonly [string, string])[] = [];
-  const plain = !value.startsWith("var(--") && !NO_COLOUR.has(value.toLowerCase());
-  if (RAW_COLOUR.test(value) || (COLOUR_PROPERTY.test(property) && plain)) {
-    faults.push(["board-colour", `\`${property}\` is a colour of the board's own, ${value}`]);
+): Fault[] {
+  const property = written.startsWith("--") ? written : written.toLowerCase();
+  const values = valuesOf(value);
+  const faults = outside(values).map((address) => reaches(line, address));
+  for (const found of colours(values)) {
+    const says = `\`${property}\` is a colour of the board's own, ${found.toString()}`;
+    faults.push({ title: "board-colour", line, says });
   }
-  if ((property === "font-family" || property === "font") && !FACE.test(value)) {
-    faults.push(["board-face", `\`${property}\` names a face of the board's own, ${value}`]);
-  }
-  const size = property === "font" ? SHORTHAND_SIZE.exec(value)?.[1] : undefined;
-  const written = property === "font-size" ? value : size?.split("/")[0];
-  if (written !== undefined && !written.startsWith("var(") && !drawn.sizes.has(written)) {
-    faults.push(["board-size", `${written} is not on the type scale`]);
-  }
-  for (const [, name = ""] of value.matchAll(READ)) {
+  for (const call of reads(values)) {
+    const name = significant(call.value)[0]?.toString() ?? "";
     if (!drawn.declared.has(name) && !own.has(name)) {
-      faults.push(["board-token", `--${name} is no design token of the stylesheet`]);
+      faults.push({
+        title: "board-token",
+        line,
+        says: `${name} is no design token of the stylesheet`,
+      });
+    }
+  }
+  const top = significant(values);
+  const font = property === "font" ? fontOf(top) : undefined;
+  const face = property === "font-family" ? top : font?.face;
+  const size = property === "font-size" ? top : font?.size;
+  const wide = top.length === 1 && WIDE.has(keyword(top[0]) ?? "");
+  if (face !== undefined && !wide && !token(face, drawn, "--font-")) {
+    const says = `\`${property}\` names a face of the board's own, ${value}`;
+    faults.push({ title: "board-face", line, says });
+  }
+  const onScale = size?.length === 1 && drawn.sizes.has(size.map(String).join(""));
+  if (size !== undefined && !wide && !onScale && !token(size, drawn, "--")) {
+    const says = `${size.map(String).join(" ")} is not on the type scale`;
+    faults.push({ title: "board-size", line, says });
+  }
+  return faults;
+}
+
+/** Returns the faults of a board's classes: an addition no post-it names, a part not the kit's. */
+function classFaults({ named, defined, postIts }: Read, drawn: System): Fault[] {
+  const faults: Fault[] = [];
+  const additions = postIts.map((text) => text.split(/[^\p{L}\p{N}_-]+/u));
+  for (const { name, line } of first(defined)) {
+    const kit = drawn.classes.has(name) || name.startsWith("k-");
+    if (!SCAFFOLD.has(name) && !kit && !additions.some((words) => words.includes(name))) {
+      const says = `the class \`${name}\` is an addition, and no post-it names it`;
+      faults.push({ title: "board-addition", line, says });
+    }
+  }
+  for (const { name, line } of first([...defined, ...named])) {
+    if (name.startsWith("k-") && !drawn.classes.has(name) && !UNDEFINED_SIGNED_OFF.has(name)) {
+      faults.push({
+        title: "board-part",
+        line,
+        says: `the class \`${name}\` is no part of the kit`,
+      });
     }
   }
   return faults;
 }
 
-/** Returns the classes that a board's own `<style>` defines, each with the offset of its first. */
-function ownClasses(source: string): Map<string, number> {
-  const found = new Map<string, number>();
-  for (const style of source.matchAll(STYLE)) {
-    const selectors = blanked(style[1] ?? "")
-      .replaceAll(BODY, (body) => " ".repeat(body.length))
-      .replaceAll(QUOTED, (quoted) => " ".repeat(quoted.length));
-    for (const named of selectors.matchAll(SELECTOR_CLASS)) {
-      const name = named[1] ?? "";
-      if (!found.has(name)) {
-        found.set(name, style.index + "<style>".length + named.index);
-      }
-    }
-  }
-  return found;
-}
-
-/** Returns each class `k-` that a board names and the kit does not define, with where it is first named. */
-function unknownParts(source: string, drawn: System): Map<string, number> {
-  const found = new Map<string, number>();
-  for (const named of source.matchAll(/\sclass="([^"]*)"/gu)) {
-    for (const name of (named[1] ?? "").split(/\s+/u)) {
-      const unknown = !drawn.classes.has(name) && !UNDEFINED_SIGNED_OFF.has(name);
-      if (name.startsWith("k-") && unknown && !found.has(name)) {
-        found.set(name, named.index);
-      }
-    }
-  }
-  return found;
-}
-
 /** Returns each fault of a board, in the order of its lines. */
 export function boardFaults(source: string, drawn: System): Fault[] {
-  const line = (at: number): number => source.slice(0, at).split("\n").length;
-  const faults: Fault[] = [];
-  const say = (rule: string, at: number, says: string): void => {
-    faults.push({ rule, line: line(at), says });
-  };
-  const links = [...source.matchAll(LINK)];
-  if (!links.some(([, target]) => target === SHEET)) {
-    say("board-links", 0, `the board does not link the canvas's stylesheet, \`${SHEET}\``);
-  }
-  for (const link of links.filter(([, target = ""]) => !LINKED.has(target))) {
-    say("board-links", link.index, `the board links ${link[1] ?? ""}`);
-  }
-  for (const outside of source.matchAll(OUTSIDE)) {
-    say("board-links", outside.index, `the board reaches outside itself, by ${outside[0]}`);
-  }
-  const found = declarations(source);
+  const read = readBoard(source);
   const own = new Set(
-    found
-      .filter(({ property }) => property.startsWith("--"))
-      .map(({ property }) => property.slice(2)),
+    read.declarations.map(({ property }) => property).filter((name) => name.startsWith("--")),
   );
-  for (const declaration of found) {
-    for (const [rule, says] of declarationFaults(declaration, drawn, own)) {
-      say(rule, declaration.at, says);
+  return [
+    ...read.faults,
+    ...read.declarations.flatMap((declaration) => declarationFaults(declaration, drawn, own)),
+    ...classFaults(read, drawn),
+  ].toSorted((one, other) => one.line - other.line);
+}
+
+/** Returns each class once, at the first line that names it. */
+function first(named: readonly Named[]): Named[] {
+  const seen = new Map<string, Named>();
+  for (const one of named.toSorted((a, b) => a.line - b.line)) {
+    if (!seen.has(one.name)) {
+      seen.set(one.name, one);
     }
   }
-  const named = [...source.matchAll(POST_IT)]
-    .map(([, text = ""]) => text)
-    .filter((text) => text.includes(ADDITION));
-  for (const [name, at] of ownClasses(source)) {
-    if (!SCAFFOLD.has(name) && !named.some((text) => text.includes(name))) {
-      say("board-addition", at, `the class \`${name}\` is an addition, and no post-it names it`);
-    }
-  }
-  for (const [name, at] of unknownParts(source, drawn)) {
-    say("board-part", at, `the class \`${name}\` is no part of the kit`);
-  }
-  return faults.toSorted((one, other) => one.line - other.line);
+  return [...seen.values()];
+}
+
+/**
+ * Returns the size and the face of a `font`: the face is its last value where that is a `var()`,
+ * and else what follows the line height or the last number; the size stands before `/`, or else
+ * before the face.
+ */
+function fontOf(top: readonly ComponentValue[]): {
+  size: ComponentValue[] | undefined;
+  face: ComponentValue[];
+} {
+  const slash = top.findIndex(
+    (value) => isTokenNode(value) && isTokenDelim(value.value) && value.value[4].value === "/",
+  );
+  const last = top.length - 1;
+  const number = top.findLastIndex((value) => isTokenNode(value) && isTokenNumeric(value.value));
+  const faceAt = calls(top[last], "var") ? last : slash >= 0 ? slash + 2 : number + 1;
+  const size = top[slash >= 0 ? slash - 1 : faceAt - 1];
+  return { size: size === undefined ? undefined : [size], face: top.slice(faceAt) };
+}
+
+/** Whether values are one `var()` of a design token that the stylesheet declares, so started. */
+function token(values: readonly ComponentValue[], drawn: System, start: string): boolean {
+  const [one] = values;
+  const held = calls(one, "var") ? significant(one.value) : [];
+  const name = held[0]?.toString() ?? "";
+  return (
+    values.length === 1 && held.length === 1 && name.startsWith(start) && drawn.declared.has(name)
+  );
 }

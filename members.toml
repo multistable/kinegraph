@@ -295,7 +295,8 @@ report = "github"
 fix = "Run `pnpm --dir ui run gen`, and commit what it writes; for a refusal, change the sources as `ui/design-system/README.md` says."
 
 # The check `boards`: every board of every canvas under `ui/design-system/canvases/`, read against
-# the design rules of `ui/design-system/canvases/drawing.md`.
+# the design rules of `ui/design-system/canvases/drawing.md`, each fault titled by its design rule's
+# word; CSS of a board that a parser cannot read is a finding `refused`, at its line.
 [member.ui.check.boards]
 run = "pnpm --dir ui run boards"
 report = "github"
