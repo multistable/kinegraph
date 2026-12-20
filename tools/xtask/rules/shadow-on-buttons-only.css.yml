@@ -1,6 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-# A shadow cast by what is not a button, against the design rule DS-SHAPE-002. A line drawn
-# inside a part, as `inset`, casts none.
+# A shadow cast by what is not a button, against the design rule DS-SHAPE-002, read from the tree:
+# a `box-shadow` or `text-shadow` whose first value is not `inset`, `none` or `initial`, or that
+# casts a second shadow not `inset` after a comma, or a `drop-shadow()`; in a rule whose selectors
+# name one that is not a button. A line drawn inside a part, as `inset`, casts none. Two facts of
+# the tree: `nthChild` counts named children, so the property is child 1 and the first value child
+# 2; and a `has` sees the anonymous `,` too, so that a list's commas are read, and left out of the
+# selectors.
 id: shadow-on-buttons-only.css
 language: css
 severity: error
@@ -9,11 +14,15 @@ message: |-
     help: draw it flat, or as a line with `inset`, as `ui/design-system/foundations/shape.md` says
 rule:
   kind: declaration
-  any:
-    - { has: { kind: property_name, regex: '^(?:box|text)-shadow$' } }
-    - { regex: 'drop-shadow\(' }
-  not: { regex: ':\s*(?:none|inset\b)' }
-  inside:
-    kind: rule_set
-    stopBy: end
-    not: { has: { kind: selectors, regex: 'button' } }
+  all:
+    - any:
+        - all:
+            - has: { kind: property_name, regex: '^(?:box|text)-shadow$' }
+            - any:
+                - has: { nthChild: 2, not: { regex: '^(?:inset|none|initial)$' } }
+                - has: { regex: '^,$', precedes: { not: { regex: '^inset$' } } }
+        - regex: 'drop-shadow\('
+    - inside:
+        kind: rule_set
+        stopBy: end
+        has: { kind: selectors, has: { not: { regex: 'button|^,$' } } }

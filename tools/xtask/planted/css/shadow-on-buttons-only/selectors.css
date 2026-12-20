@@ -1,0 +1,7 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* A planted fault. */
+/* The fault: a panel that stands proud, among buttons. */
+.k-panel,
+.k-button {
+  box-shadow: var(--raise);
+}
