@@ -8,7 +8,7 @@ use std::fs;
 use crate::tree::Tree;
 
 /// Each report: its name, the form and the other keys of its check, and the stream that it was printed on.
-const REPORTS: [(&str, &str, u8); 16] = [
+const REPORTS: [(&str, &str, u8); 19] = [
     ("clippy", "cargo\"", 1),
     ("rustdoc", "cargo\"", 1),
     ("cargo-lint", "cargo\"", 2),
@@ -26,6 +26,9 @@ const REPORTS: [(&str, &str, u8); 16] = [
     ("codegen", "diff\"", 1),
     ("tsc", "tsc\"\nat = \"ui/app\"", 1),
     ("vitest", "github\"\nkind = \"test\"", 1),
+    ("ast-grep", "github\"", 1),
+    ("boards", "github\"", 1),
+    ("generate", "github\"", 1),
     ("files", "files\"", 1),
     ("helm", "cases\"\nat = \"charts/kinegraph\"", 1),
     ("package", "cases\"\nkind = \"test\"", 1),
@@ -33,10 +36,11 @@ const REPORTS: [(&str, &str, u8); 16] = [
 
 /// What each tool prints of a fault becomes one finding, and nothing else that it prints does.
 ///
-/// Scenario: each report is printed by a check that ends badly. Among the faults are a test that fails in a helper, in a fixture, by an error that it returns, and for want of a panic; an example in the documentation; a file of tests that does not load; and files whose names hold spaces, commas and brackets. Beside them stand warnings, sums, and lines that look like a fault's.
+/// Scenario: each report is printed by a check that ends badly. Among the faults are a test that fails in a helper, in a fixture, by an error that it returns, and for want of a panic; an example in the documentation; a file of tests that does not load, and one that fails as a whole; a test whose name ends as a sheet's does; faults that a program of the repository titles by a rule's word alone; and files whose names hold spaces, commas and brackets. Beside them stand warnings, sums, and lines that look like a fault's.
 ///
 /// Expected behavior:
-/// - the run exits 1, with the findings that are written beside the report: each at the file and the line that the tool names, or at the member where it names none, and with the tool's own help as its fix where it gives any.
+/// - the run exits 1, with the findings that are written beside the report: each at the file and the line that the tool names, or at the member where it names none, and with the tool's own help as its fix where it gives any;
+/// - a fault titled by a rule's word alone is said under that word, and a test whose title ends as a sheet's name does, or that is a file's name, is said as a test.
 #[test]
 fn what_a_tool_prints_of_a_fault_becomes_a_finding() {
     for (name, form, stream) in REPORTS {

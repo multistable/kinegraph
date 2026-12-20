@@ -167,7 +167,7 @@ fn diff(stdout: &str) -> Vec<Told> {
     told
 }
 
-/// Reads the workflow command of an error. Ruff titles it `ruff (<code>)`, and says the place and the code again before the message, and its help after. Oxlint titles it `<plugin>(<rule>)`, or `oxlint` where the fault is of no rule, such as a suppression that silences nothing, and says the place again before the message. Ast-grep titles it by the rule's id, `<rule>.<language>`. Vitest titles it by the test, after the file and a space.
+/// Reads the workflow command of an error. Ruff titles it `ruff (<code>)`, and says the place and the code again before the message, and its help after. Oxlint titles it `<plugin>(<rule>)`, or `oxlint` where the fault is of no rule, such as a suppression that silences nothing, and says the place again before the message. Ast-grep titles it by the rule's id, `<rule>.<language>`, and the repository's own programs by the rule's word alone; both say its help after the message. Vitest titles it by the test, after the file and a space, or by the file alone where it failed as a whole.
 fn command(line: &str) -> Option<Told> {
     let plain = |text: &str| {
         let text = text.replace("%0A", "\n").replace("%3A", ":");
@@ -194,12 +194,15 @@ fn command(line: &str) -> Option<Told> {
             (format!("oxlint/{}/{rule}", plugin.replace('-', "_")), ": ")
         }
         (None, "oxlint") => (title, ": "),
+        // A title with no space is a rule's: ast-grep's where it ends in a language, and a word of its own where it holds no dot. Any other is a test's, since a test runner titles a file that failed as a whole by the file's name, which always holds a dot, and a rule's word never does.
         (None, title)
-            if let Some((rule, "python" | "rust" | "typescript" | "css")) =
-                title.rsplit_once('.') =>
+            if !title.contains(' ')
+                && let Some((rule, "python" | "rust" | "typescript" | "css")) =
+                    title.rsplit_once('.') =>
         {
             (format!("ast-grep/{rule}"), "")
         }
+        (None, title) if !title.contains([' ', '.']) => (title.to_owned(), ""),
         _ => return Some(Told::test(&title, at, text.lines().take(1))),
     };
     let (_, said) = text.split_once(before)?;

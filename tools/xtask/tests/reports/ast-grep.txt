@@ -1,0 +1,5 @@
+::error file=tools/xtask/planted/typescript/suppression-in-place/planted.ts,line=3,endLine=3,title=suppression-in-place.typescript::the comment loosens all that follows it%0A  help: silence the one line, by its rule and with the reason: `// oxlint-disable-next-line <plugin>/<rule> -- <reason>`
+::error file=tools/xtask/planted/rust/opening-text/part.rs,line=1,endLine=4,title=opening-text.rust::the file does not open with what it is%0A  help: say it in a `//!` comment on the second line
+::error file=tools/xtask/planted/python/skipped-test/test_planted.py,line=8,endLine=8,title=skipped-test.python::the test is skipped, or expected to fail, so it holds nothing while it still reads as held%0A  help: make it pass and take the mark or the call away, or delete the test
+Error: 3 error(s) found in code.
+Help: Scan succeeded and found error level diagnostics in the codebase.

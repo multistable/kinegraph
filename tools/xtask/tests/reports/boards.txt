@@ -1,0 +1,2 @@
+::error file=ui/design-system/canvases/small/a.dc.html,line=7,endLine=7,title=board-colour::`color` is a colour of the board's own, red%0A  help: take the colour from a design token, as `var(--…)`
+::error file=ui/design-system/canvases/small/a.dc.html,line=12,endLine=12,title=DS-BOARD-002::the class `k-wide` is no part of the kit%0A  help: name a part that `kinegraph.css` defines, or draw it as an addition

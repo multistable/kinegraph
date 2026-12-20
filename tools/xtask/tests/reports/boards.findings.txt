@@ -1,0 +1,2 @@
+[board-colour] ui/design-system/canvases/small/a.dc.html:7: `color` is a colour of the board's own, red. — fix: Take the colour from a design token, as `var(--…)`.
+[DS-BOARD-002] ui/design-system/canvases/small/a.dc.html:12: The class `k-wide` is no part of the kit. — fix: Name a part that `kinegraph.css` defines, or draw it as an addition.
