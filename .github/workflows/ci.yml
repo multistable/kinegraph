@@ -519,8 +519,10 @@ jobs:
         if: github.run_attempt == 1
         env:
           GH_TOKEN: ${{ github.token }}
-          # The slowest green run of 18 December 2026, 201 s, and a fifth.
-          BUDGET: 240
+          # The slowest of ten green runs read on 20 December 2026, 306 s, and a fifth. Five
+          # ran on `main` and five on pull requests that changed little beyond `ui/`. Every
+          # job runs on every pull request, so a change to `ui/` alone has the same budget.
+          BUDGET: 367
         run: |
           set +e
           if ! timeout 30 gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" > jobs.json; then
