@@ -161,8 +161,8 @@ test("a build keeps the live index's own fields", () => {
 });
 
 /**
- * The readme takes the drawing leaf a level down: each line that opens with `#` gains one, and a
- * `#` within a line stays.
+ * The readme takes the drawing leaf a level down, where each line that opens with `#` gains one
+ * and a `#` within a line stays, then says where a canvas finds the system's files.
  *
  * Scenario: the artifact is built with a drawing leaf whose heading is followed by a line that
  * names a colour by its hex value, then by a heading a level deeper and a line under it.
@@ -170,16 +170,21 @@ test("a build keeps the live index's own fields", () => {
  * Expected behavior:
  * - the first heading is of the second level, the deeper one of the third, and the hex value is
  *   as written;
- * - one empty line parts the leaf from how a canvas links the kit, which follows it.
+ * - one empty line parts the leaf from what follows it: where a canvas finds the system's files,
+ *   `ds/kinegraph/`, so that the link of DS-BOARD-001 finds `ds/kinegraph/kinegraph.css`.
  */
-test("the readme takes the drawing leaf a level down", () => {
+test("the readme takes the drawing leaf a level down, then says where a canvas finds the files", () => {
   const drawing =
     "---\ncovers: []\n---\n\n# Drawing\n\nInk is `#1d1d1b`.\n\n## Lines\n\nOne weight.\n";
 
   const readme = text(artifact({ ...artifactSources(ROOT), drawing }, CHANGE), "README.md");
 
   expect(readme).toContain(
-    "\n\n## Drawing\n\nInk is `#1d1d1b`.\n\n### Lines\n\nOne weight.\n\n## On a Design canvas\n",
+    [
+      "\n\n## Drawing\n\nInk is `#1d1d1b`.\n\n### Lines\n\nOne weight.\n\n## On a Design canvas\n\n",
+      "A canvas that picks this system finds its files under `ds/kinegraph/`, so that the link of ",
+      "DS-BOARD-001 above finds `ds/kinegraph/kinegraph.css`.\n",
+    ].join(""),
   );
 });
 

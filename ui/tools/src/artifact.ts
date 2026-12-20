@@ -2,8 +2,8 @@
 // The design system as the files of a claude.ai Design System artifact, built from the repository
 // so that a board drawn on claude.ai is drawn to the same design rules and kit as one in git.
 //
-// The files stand under `project/`: `README.md`, the system's one line, then the drawing leaf and how
-// a canvas links the kit; the canvas's design tokens and stylesheet, `tokens.json`, `tokens.css` and
+// The files stand under `project/`: `README.md`, the system's one line, then the drawing leaf and
+// where a canvas finds the system's files; the canvas's design tokens and stylesheet, `tokens.json`, `tokens.css` and
 // `kinegraph.css`; the faces with their licences; every other leaf as a section at its path, but the
 // kit's leaf as `components/Kit/README.md`; the cover, `components/Cover/preview.html`;
 // `sync.json`, the hash of all of these and the list of every file; and `design-system.json`, the
@@ -11,7 +11,9 @@
 // it. What the page keeps in the index, and when the system was first made, are taken from the live
 // index where one is given. Nothing here is committed, and nothing in CI publishes.
 import { createHash } from "node:crypto";
+import { dirname } from "node:path/posix";
 
+import { SHEET } from "./boards.ts";
 import { cover } from "./cover.ts";
 import { record } from "./json.ts";
 
@@ -22,7 +24,7 @@ export const TITLE = "kinegraph";
 export const TAGLINE =
   "The design tokens, the kit and the design rules of kinegraph's web page, for the boards of a canvas.";
 
-/** The name under which a canvas installs the system's files: `ds/kinegraph/`. */
+/** The name of the folder under `ds/` in which a canvas installs the system's files. */
 export const NAMESPACE = "kinegraph";
 
 /** The command that builds the artifact's files. */
@@ -77,11 +79,14 @@ export function liveIndex(value: unknown): LiveIndex | undefined {
   return fields?.v === FORM.v && fields.layout === FORM.layout ? fields : undefined;
 }
 
-/** How a canvas links the system, after the drawing leaf. */
+/**
+ * Where a canvas that picks the system finds its files, after the drawing leaf, so that the link of
+ * DS-BOARD-001 finds the sheet: the folder of the path that the check `boards` holds a link to.
+ */
 const ON_A_CANVAS = `
 ## On a Design canvas
 
-A canvas that picks this system installs its files at \`ds/${NAMESPACE}/\`. A board links \`kinegraph.css\` as DS-BOARD-001 says: \`<link rel="stylesheet" href="ds/${NAMESPACE}/kinegraph.css">\`. The sheet stands alone: the design tokens of both themes, the faces inline with their licences, the type styles and the kit's parts, the classes \`k-\`. A board's root is \`<div class="k-board" data-theme="light">\`, or \`"dark"\`.
+A canvas that picks this system finds its files under \`${dirname(SHEET)}/\`, so that the link of DS-BOARD-001 above finds \`${SHEET}\`.
 `;
 
 /** Returns a leaf as the artifact shows it: without its front matter. */
