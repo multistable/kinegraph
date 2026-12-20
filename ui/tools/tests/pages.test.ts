@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 import { leaf } from "../src/leaves.ts";
 import { kitParts, rulesPage, tokensPage } from "../src/pages.ts";
-import { palette, small, tableOf } from "./small.ts";
+import { family, palette, small, tableOf, TYPE } from "./small.ts";
 
 /** Returns the number of cells of a row of a Markdown table: its `|` that no backslash escapes, less one. */
 function cellsOf(line: string): number {
@@ -127,4 +127,44 @@ test("a text of a source stays in its cell", () => {
     page.includes(String.raw`| Raw. Black \| ink. |`),
     page.includes(String.raw`| Text on paper \| ink \\\| more. |`),
   ]).toEqual([true, true, true]);
+});
+
+/**
+ * Every name on the design tokens' page is written as code, so that a `_` in it is no emphasis.
+ *
+ * Scenario: the page is written from a table whose plain family, design token, face, font stack,
+ * font's family and file, and style's face each hold a `_`.
+ *
+ * Expected behavior:
+ * - each family's heading, and each face, stack, family, file and style's face, is code.
+ */
+test("every name on the design tokens' page is code", () => {
+  const font = { family: "Face_One", file: "fonts/Face_One.ttf", weight: "400", style: "normal" };
+  const body = { name: "body", fontSize: "14px", lineHeight: 1.4, fontWeight: 400, usage: "Text." };
+  const table = tableOf(
+    small({
+      type: {
+        ...TYPE,
+        fonts: [font],
+        families: { text_body: "'Face_One', system-ui" },
+        groups: [{ family: "text_body", styles: [body] }],
+      },
+      space_s: family(["gap_s", "4px"]),
+    }),
+  );
+
+  const page = tokensPage(table, []).split("\n\n");
+
+  expect(page.filter((block) => block.startsWith("## "))).toEqual([
+    "## `color`",
+    "## Contrast",
+    "## `type`",
+    "## `shadow`",
+    "## `spacing`",
+    "## `duration`",
+    "## `space_s`",
+  ]);
+  expect(page.join("\n")).toContain("| `text_body` | `'Face_One', system-ui` |");
+  expect(page.join("\n")).toContain("| `Face_One` | `fonts/Face_One.ttf` | 400 | normal |");
+  expect(page.join("\n")).toContain("| `k-body` | `text_body` | 14px |");
 });

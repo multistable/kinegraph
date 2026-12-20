@@ -33,9 +33,14 @@ function rows(heading: readonly string[], lines: readonly (readonly string[])[])
   );
 }
 
+/** Returns a name as code, so that none of its characters, such as `_`, is read as Markdown. */
+function code(name: string): string {
+  return `\`${name}\``;
+}
+
 /** Returns names as code, one after another. */
 function codes(names: readonly string[]): string {
-  return names.map((name) => `\`${name}\``).join(", ");
+  return names.map((name) => code(name)).join(", ");
 }
 
 /** Returns a design token's value in a theme, with the alias it is written as. */
@@ -56,7 +61,7 @@ export function tokensPage(table: Table, pairs: readonly Pair[]): string {
   const ratios = (pair: Pair): string[] =>
     measured.filter((one) => one.pair === pair).map(({ ratio }) => ratio.toFixed(2));
   const plain = table.plain.flatMap(({ name, designTokens }) => [
-    `## ${name}`,
+    `## ${code(name)}`,
     rows(
       ["Design token", "Value", "Usage"],
       designTokens.map((one) => [`\`${one.name}\``, `\`${value(one, "light")}\``, one.usage]),
@@ -65,7 +70,7 @@ export function tokensPage(table: Table, pairs: readonly Pair[]): string {
   return [
     "# Design tokens",
     "Every design token of [`tokens.json`](tokens.json), the one source of the design tokens, and the contrast in each theme of every pair that [`contrast.json`](contrast.json) lists. An alias is shown with the value that it comes to.",
-    "## color",
+    `## ${code("color")}`,
     rows(
       ["Design token", "Layer", "Light", "Dark", "Usage"],
       table.colours.map((colour) => [
@@ -86,20 +91,20 @@ export function tokensPage(table: Table, pairs: readonly Pair[]): string {
         pair.draws,
       ]),
     ),
-    "## type",
+    `## ${code("type")}`,
     rows(
       ["Face", "Font stack"],
-      table.faces.map(([face, stack]) => [`\`${face}\``, stack]),
+      table.faces.map(([face, stack]) => [code(face), code(stack)]),
     ),
     rows(
       ["Family", "File", "Weight", "Style"],
-      table.fonts.map((font) => [font.family, `\`${font.file}\``, font.weight, font.style]),
+      table.fonts.map((font) => [code(font.family), code(font.file), font.weight, font.style]),
     ),
     rows(
       ["Style", "Face", "Size", "Line height", "Weight", "Letter spacing", "Usage"],
       table.styles.map((style) => [
-        `\`k-${style.name}\``,
-        style.face,
+        code(`k-${style.name}`),
+        code(style.face),
         style.fontSize,
         String(style.lineHeight),
         String(style.fontWeight),
@@ -107,7 +112,7 @@ export function tokensPage(table: Table, pairs: readonly Pair[]): string {
         style.usage,
       ]),
     ),
-    "## shadow",
+    `## ${code("shadow")}`,
     rows(
       ["Design token", "Light", "Dark", "Usage"],
       table.shadows.map((shadow) => [

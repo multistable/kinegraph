@@ -4,7 +4,7 @@
 
 Every design token of [`tokens.json`](tokens.json), the one source of the design tokens, and the contrast in each theme of every pair that [`contrast.json`](contrast.json) lists. An alias is shown with the value that it comes to.
 
-## color
+## `color`
 
 | Design token           | Layer     | Light                                   | Dark                                    | Usage                                                                                  |
 | ---------------------- | --------- | --------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -122,46 +122,46 @@ Every design token of [`tokens.json`](tokens.json), the one source of the design
 | `rule` beside `ground`               | nothing: decoration | 2.68  | 2.49  | a divider: decor                                        |
 | `rule` beside `surface`              | nothing: decoration | 3.12  | 2.15  | a divider: decor                                        |
 
-## type
+## `type`
 
-| Face      | Font stack                                    |
-| --------- | --------------------------------------------- |
-| `display` | 'Saira Condensed', 'Arial Narrow', sans-serif |
-| `text`    | B612, system-ui, sans-serif                   |
-| `mono`    | 'Azeret Mono', ui-monospace, monospace        |
+| Face      | Font stack                                      |
+| --------- | ----------------------------------------------- |
+| `display` | `'Saira Condensed', 'Arial Narrow', sans-serif` |
+| `text`    | `B612, system-ui, sans-serif`                   |
+| `mono`    | `'Azeret Mono', ui-monospace, monospace`        |
 
-| Family          | File                                 | Weight  | Style  |
-| --------------- | ------------------------------------ | ------- | ------ |
-| Saira Condensed | `fonts/SairaCondensed-ExtraBold.ttf` | 800     | normal |
-| B612            | `fonts/B612-Regular.ttf`             | 400     | normal |
-| B612            | `fonts/B612-Bold.ttf`                | 700     | normal |
-| Azeret Mono     | `fonts/AzeretMono-Variable.ttf`      | 100 900 | normal |
+| Family            | File                                 | Weight  | Style  |
+| ----------------- | ------------------------------------ | ------- | ------ |
+| `Saira Condensed` | `fonts/SairaCondensed-ExtraBold.ttf` | 800     | normal |
+| `B612`            | `fonts/B612-Regular.ttf`             | 400     | normal |
+| `B612`            | `fonts/B612-Bold.ttf`                | 700     | normal |
+| `Azeret Mono`     | `fonts/AzeretMono-Variable.ttf`      | 100 900 | normal |
 
-| Style            | Face    | Size | Line height | Weight | Letter spacing | Usage                                                                                   |
-| ---------------- | ------- | ---- | ----------- | ------ | -------------- | --------------------------------------------------------------------------------------- |
-| `k-display-xl`   | display | 72px | 1           | 800    | 0.01em         | Upper case. The system's own title alone.                                               |
-| `k-display-l`    | display | 40px | 1           | 800    | 0.01em         | Upper case. A page's or a sheet's head.                                                 |
-| `k-display-m`    | display | 26px | 1           | 800    | 0.01em         | Upper case. An empty or refused place's heading.                                        |
-| `k-text-l`       | text    | 16px | 1.45        | 400    |                | What an approval asks; a refusal's title.                                               |
-| `k-text-m`       | text    | 14px | 1.45        | 400    |                | Sentences on a panel; a regular row.                                                    |
-| `k-text-s`       | text    | 12px | 1.45        | 400    |                | Help under a field; why an act is off.                                                  |
-| `k-button-text`  | text    | 14px | 1           | 700    | 0.08em         | Upper case. A button's word; 12px on a small button.                                    |
-| `k-caption`      | text    | 11px | 1.3         | 700    | 0.14em         | Upper case, ink-muted: the engraved names of fields, panels and columns. Never a value. |
-| `k-mono-readout` | mono    | 34px | 1.05        | 700    |                | A readout's figures on its plate.                                                       |
-| `k-mono-title`   | mono    | 26px | 1.1         | 700    |                | A run's id at the head of its page.                                                     |
-| `k-mono-m`       | mono    | 14px | 1.4         | 400    |                | Values in a form; ids in a regular row.                                                 |
-| `k-mono-node`    | mono    | 13px | 1.3         | 700    |                | A node's id.                                                                            |
-| `k-mono-s`       | mono    | 12px | 1.5         | 400    |                | Dense rows, chips, payloads, a node's state line.                                       |
-| `k-kind-line`    | mono    | 11px | 1.3         | 400    |                | A node's kind as the document writes it; a port's tab. The floor, with caption.         |
+| Style            | Face      | Size | Line height | Weight | Letter spacing | Usage                                                                                   |
+| ---------------- | --------- | ---- | ----------- | ------ | -------------- | --------------------------------------------------------------------------------------- |
+| `k-display-xl`   | `display` | 72px | 1           | 800    | 0.01em         | Upper case. The system's own title alone.                                               |
+| `k-display-l`    | `display` | 40px | 1           | 800    | 0.01em         | Upper case. A page's or a sheet's head.                                                 |
+| `k-display-m`    | `display` | 26px | 1           | 800    | 0.01em         | Upper case. An empty or refused place's heading.                                        |
+| `k-text-l`       | `text`    | 16px | 1.45        | 400    |                | What an approval asks; a refusal's title.                                               |
+| `k-text-m`       | `text`    | 14px | 1.45        | 400    |                | Sentences on a panel; a regular row.                                                    |
+| `k-text-s`       | `text`    | 12px | 1.45        | 400    |                | Help under a field; why an act is off.                                                  |
+| `k-button-text`  | `text`    | 14px | 1           | 700    | 0.08em         | Upper case. A button's word; 12px on a small button.                                    |
+| `k-caption`      | `text`    | 11px | 1.3         | 700    | 0.14em         | Upper case, ink-muted: the engraved names of fields, panels and columns. Never a value. |
+| `k-mono-readout` | `mono`    | 34px | 1.05        | 700    |                | A readout's figures on its plate.                                                       |
+| `k-mono-title`   | `mono`    | 26px | 1.1         | 700    |                | A run's id at the head of its page.                                                     |
+| `k-mono-m`       | `mono`    | 14px | 1.4         | 400    |                | Values in a form; ids in a regular row.                                                 |
+| `k-mono-node`    | `mono`    | 13px | 1.3         | 700    |                | A node's id.                                                                            |
+| `k-mono-s`       | `mono`    | 12px | 1.5         | 400    |                | Dense rows, chips, payloads, a node's state line.                                       |
+| `k-kind-line`    | `mono`    | 11px | 1.3         | 400    |                | A node's kind as the document writes it; a port's tab. The floor, with caption.         |
 
-## shadow
+## `shadow`
 
 | Design token    | Light             | Dark              | Usage                                                                            |
 | --------------- | ----------------- | ----------------- | -------------------------------------------------------------------------------- |
 | `raise`         | `0 3px 0 #111111` | `0 3px 0 #f1efe9` | A button standing proud: its edge colour, 3px down. Nothing else casts a shadow. |
 | `raise-primary` | `0 3px 0 #111111` | `0 3px 0 #72767d` | A primary button's raise; frame in dark, where its face is ink.                  |
 
-## spacing
+## `spacing`
 
 | Design token | Value  | Usage                                                       |
 | ------------ | ------ | ----------------------------------------------------------- |
@@ -174,7 +174,7 @@ Every design token of [`tokens.json`](tokens.json), the one source of the design
 | `space-48`   | `48px` | Between a page's sections; a page's side margin.            |
 | `space-64`   | `64px` | Around an empty place's words.                              |
 
-## radius
+## `radius`
 
 | Design token     | Value | Usage                                              |
 | ---------------- | ----- | -------------------------------------------------- |
@@ -182,7 +182,7 @@ Every design token of [`tokens.json`](tokens.json), the one source of the design
 | `radius-control` | `3px` | Buttons, fields, chips and the modules of a graph. |
 | `radius-panel`   | `6px` | Panels, the guard and a page's head.               |
 
-## line
+## `line`
 
 | Design token   | Value   | Usage                                                   |
 | -------------- | ------- | ------------------------------------------------------- |
@@ -193,7 +193,7 @@ Every design token of [`tokens.json`](tokens.json), the one source of the design
 | `ring-width`   | `3px`   | The focus ring's width.                                 |
 | `ring-offset`  | `2px`   | The gap between a focused part and its ring.            |
 
-## size
+## `size`
 
 | Design token      | Value  | Usage                                                            |
 | ----------------- | ------ | ---------------------------------------------------------------- |
@@ -209,7 +209,7 @@ Every design token of [`tokens.json`](tokens.json), the one source of the design
 | `mark`            | `16px` | A state's mark on a node.                                        |
 | `raise-depth`     | `3px`  | How far a button stands proud, and travels when pressed.         |
 
-## duration
+## `duration`
 
 | Design token     | Value   | Usage                                                                  |
 | ---------------- | ------- | ---------------------------------------------------------------------- |
@@ -218,7 +218,7 @@ Every design token of [`tokens.json`](tokens.json), the one source of the design
 | `motion-open`    | `120ms` | A panel or the stop's guard opens. Once.                               |
 | `motion-reduced` | `0ms`   | Every duration while the system asks for reduced motion.               |
 
-## easing
+## `easing`
 
 | Design token | Value                         | Usage                                         |
 | ------------ | ----------------------------- | --------------------------------------------- |
