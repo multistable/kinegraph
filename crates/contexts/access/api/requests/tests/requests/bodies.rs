@@ -110,11 +110,11 @@ fn a_body_is_read_to_its_calls_bound() {
 
 /// A body that nests 256 deep is read, and one that nests 257 deep is `malformed` as a whole, found as its first byte that is no space says; brackets inside a text are no nesting.
 ///
-/// Scenario: a planted call is sent an object that nests 256 deep, one that nests 257 deep, an array that nests 300 deep after the four spaces of JSON, `1` before 300 opening brackets, the same array after a form feed, which JSON does not take as a space, and an object whose one member is a text of 400 opening brackets and braces among escaped quotes.
+/// Scenario: a planted call is sent an object that nests 256 deep, one that nests 257 deep, an array that nests 300 deep after the four spaces of JSON, `1` before 300 opening brackets, the same array after a form feed and after a vertical tab, which JSON does not take as spaces, and an object whose one member is a text of 400 opening brackets and braces among escaped quotes.
 ///
 /// Expected behavior:
 /// - the first and the last pass, with one member;
-/// - the others are `malformed` at the whole body, which was expected to nest no deeper than 256, and were found an object, an array, `not JSON` and `not JSON`.
+/// - the others are `malformed` at the whole body, which was expected to nest no deeper than 256, and were found an object, an array, `not JSON`, `not JSON` and `not JSON`.
 #[test]
 fn a_body_nests_no_deeper_than_256() {
     let expected = "a JSON object that nests no deeper than 256";
@@ -130,6 +130,7 @@ fn a_body_nests_no_deeper_than_256() {
         (format!(" \n\t\r{array}"), "array"),
         (format!("1{}", "[".repeat(300)), "not JSON"),
         (format!("\u{c}{array}"), "not JSON"),
+        (format!("\u{b}{array}"), "not JSON"),
     ] {
         assert_eq!(
             malformed(&read(body.clone()).unwrap()),
@@ -197,7 +198,7 @@ impl Body for Recording {
     }
 }
 
-/// A request refused before its body is read has its body read off to its end, and never parsed: the body would be `malformed`, and the reply says the earlier step's reason.
+/// A request refused before its body is read has its body read off to its end, and its body changes nothing of the reply: the body would be `malformed`, and the reply says the earlier step's reason.
 ///
 /// Scenario: a server in production mode is sent, with a body that is not JSON and comes in three frames, a request with no credential, one to a route that is not there, one to another space, one that needs `deploy` with a viewer's credential, and one whose `Content-Type` is `text/plain`.
 ///
@@ -205,7 +206,7 @@ impl Body for Recording {
 /// - each is refused with its own step's reason: `unauthenticated`, `unknown_route`, `not_found`, `forbidden` and `unsupported_media_type`;
 /// - each body was read to its end.
 #[test]
-fn a_refused_requests_body_is_read_off_and_never_parsed() {
+fn a_refused_requests_body_is_read_off_and_changes_nothing_of_the_reply() {
     let judge = production().unwrap();
     let viewer = bearer(Role::Viewer, For::Own);
     let asked = [

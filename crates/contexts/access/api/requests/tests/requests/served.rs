@@ -201,6 +201,12 @@ impl Asked {
         }
     }
 
+    /// Returns the request asked by `method` in place of its own.
+    pub(crate) const fn by(mut self, method: &'static str) -> Self {
+        self.method = method;
+        self
+    }
+
     /// Returns the request with the header `name` of `value` added.
     pub(crate) fn with(mut self, name: &'static str, value: &str) -> Self {
         self.headers.push((name, value.to_owned()));

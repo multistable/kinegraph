@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The judge: one order for every request (API §3), over the table that the program hands it.
 //!
-//! The first four steps read the head alone, so no byte of a body is read for a request that is refused by them: its body is read off and thrown away within the listener's bounds, unparsed, and its caller reads the refusal. The fifth reads the body with the bound of the call that the request names. A request that fails two steps is refused by the earlier, and what a later step would say changes nothing of its reply (API §10, H1).
+//! The first four steps read the head alone, so no byte of a body is read for a request that is refused by them: its body is read off and thrown away within the listener's bounds, and its caller reads the refusal. A refused body stays unparsed because `read_off` hands back no byte, which a reader holds: a suite sees no more than the reply. The fifth reads the body with the bound of the call that the request names. A request that fails two steps is refused by the earlier, and what a later step would say changes nothing of its reply (API §10, H1).
 
 use access::Space;
 use hyper::body::Body;
