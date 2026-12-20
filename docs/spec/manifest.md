@@ -131,7 +131,7 @@ On one node no two ports share a name, with the case of letters ignored. The che
 
 **Kinds that the node names.** A process that takes turns may leave to each node the kinds whose jobs its turns ask for (machine §5.11), with the field `node_kinds`. It is an object with one field, required: `stated_by`, the name of a field of `config`.
 
-That field of `config` is a list of objects. The schema of its items requires `kind`, a text, and declares `with`, an object, and `connection`, a text, beside whatever else the kind gives an item. The process's own `config` lets no position of the field take an expression. On each node, each item names one kind and its version, written as a node's `kind` is, and the document names that kind (document §2). The item's `with` holds fields of that kind's configuration, and each position in it takes what that kind's `config` says of it (§2). The item's `connection` is the one that a job of that kind acts under (providers §3).
+That field of `config` is a list of objects. The schema of its items requires `kind`, a text, and declares `with`, an object, and `connection`, a text, beside whatever else the kind gives an item. The field takes no expression, and no position inside it carries `x-takes`. On each node, each item names one kind and its version, written as a node's `kind` is, and the document names that kind (document §2). The item's `with` holds fields of that kind's configuration, and each position in it takes what that kind's `config` says of it (§2). Every other position of the item takes a literal. The item's `connection` is the one that a job of that kind acts under (providers §3).
 
 ```json
 {
@@ -262,7 +262,7 @@ The check refuses a manifest in which:
 4. `x-takes` holds another value, or says `template` at a position that text does not fit;
 5. `x-stated-by` names a field that is not declared where it is looked for, in `config`, or among an item's fields inside `node_ports`; or the field is not an object there, or takes an expression;
 6. an effect holds `node_ports`; or `stated_by` names a field that `config` does not declare, that is not there a list of objects whose schema requires `name`, a text, and declares `cap`, an integer, or that takes an expression;
-7. an effect, or a process that names a runner, holds `node_kinds`; or its `stated_by` names a field that `config` does not declare, that is not there a list of objects whose schema requires `kind`, a text, and declares `with`, an object, and `connection`, a text, or that takes an expression;
+7. an effect, or a process that names a runner, holds `node_kinds`; or its `stated_by` names a field that `config` does not declare, that is not there a list of objects whose schema requires `kind`, a text, and declares `with`, an object, and `connection`, a text, or that takes an expression or holds a position that carries `x-takes`;
 8. an effect states a port other than `main`, or gives it `closes` or `cap`; a process states no port that closes, or gives a `cap` to one that does; or a port is named `error` or `failed`;
 9. an effect holds `messages`, `state` or `runner`; a process that names no runner holds no `state`; a process names a runner other than `temporal`; or a process that names one holds `state` or `retry`, or states no `timeout_seconds`;
 10. an example names a port that neither the kind nor the example's own `with` states, or does not pass the schema that it is held to;
