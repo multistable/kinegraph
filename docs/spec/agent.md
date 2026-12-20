@@ -129,7 +129,7 @@ A `say` waits for its turn as any event does (machine §5.4), and the rule below
 | was cut at `max_tokens` | the firing closes on `failed`, with `agent.reply_cut`. No use of the reply is taken up |
 | is none, because the model declined | the firing closes on `failed`, with `agent.refused` |
 | holds `give_up`, or `submit` where it is offered | the first of its uses, in the reply's order, that is a `give_up`, or a `submit` where it is offered, is judged (§5). Each `report` of the reply, where it is offered, is taken up first, in the reply's order. No other use of the reply is taken up, and where the work goes on, each has the result "not done" |
-| holds uses | each use is taken up, in the reply's order: the turn asks for its job, or first for its approval where the tool says `approve` (§4). A `report` that is offered has its result at once (§2), and so has a use of a name that the model was not offered. An `ask` that is offered asks its question, or has its result at once where it can ask none (§4) |
+| holds uses | each use is taken up, in the reply's order: the turn asks for its job, or first for its approval where the tool says `approve` (§4). A `report` that is offered has its result at once (§2), and so has a use of a name that the model was not offered. An `ask` that is offered asks a question, or has its result at once where it asks none (§4) |
 | holds no use, and the model has ended its work | the firing closes (§5) |
 | is none of these: the service ended it for a reason that no row above names, or the body that came is no reply at all | the turn's attempt fails with `llm.empty_response`, retryable. Of a body that holds no text, `llm` says the same where it states no `output_schema` (pack §6) |
 
@@ -149,7 +149,7 @@ Where the answer is `approved`, the turn asks for the use's job. Where it is `re
 
 | Field | What it holds | Where left out | Takes |
 |---|---|---|---|
-| `name` | what the model names the item by, a text of at least one character | required | a literal |
+| `name` | what the person is asked, a text of at least one character. The model names the item by it | required | a literal |
 | `description` | what the model is told that the item is for | none | a literal |
 | `schema` | the schema of the answer | required | a schema, and no expression |
 
@@ -164,7 +164,7 @@ A node that states one writes, in its `with`:
 }
 ```
 
-The model is told each item's `name`, its `description` and its `schema`. **`ask` takes a `question`, which is the `name` of an item, and a `text`, which is what the person is asked, of at least one character.** Where `question` names an item and `text` is such a text, the turn that takes the use up asks a question (machine §5.11), with the use's id as the question's: its `title` is the item's `name`, its `context` is the `text`, and its `answer_schema` is the item's `schema`. The turn gives no `window_seconds`, as for a use that a person allows. Otherwise, where `ask` is offered, the turn asks nothing for the use, and the use's result says why.
+The model is told each item's `name`, its `description` and its `schema`. **`ask` takes a `name`, which is an item's, and a `text`, which is what the person needs to know to answer, of at least one character.** Where the `name` is an item's and the `text` is such a text, the turn that takes the use up asks a question (machine §5.11), with the use's id as the question's: its `title` is the item's `name`, its `context` is the `text`, and its `answer_schema` is the item's `schema`. The turn gives no `window_seconds`, as for a use that a person allows. Otherwise, where `ask` is offered, the turn asks nothing for the use, and the use's result says why.
 
 What a person answers is the use's result. Where the answer is `provided`, the model is given its value, which passes the item's `schema`: a value that does not pass changes nothing, and no turn takes it (machine §5.6). Where the answer is `declined`, the model is given "declined", with the person's comment where there is one, and where the question's window ends, "no answer". Each is the model's to deal with, as a person's no is.
 
@@ -259,7 +259,7 @@ Never said, with what is said instead:
 
 **Why a model writes values alone.** An expression is a read of the run and of its secrets. A document's author writes it, and whoever deploys the document answers for it. A model writes what its data and its tools' results lead it to write, and nobody answers for that. So what it writes is never resolved.
 
-**Why the node states what may be asked.** A schema that a model wrote would be one that no check had read, and a model writes values alone (law A3): here, the name of an item and the words of the asking. The node's schemas are read with the document (§8), so an author decides what a person may be asked, and in what form the answer comes. An item whose `schema` is that of a text takes any words.
+**Why the node states what may be asked.** A schema that a model wrote would be one that no check had read, and a model writes values alone (law A3): here, an item's name and what the person needs to know to answer. The node's schemas are read with the document (§8), so an author decides what a person may be asked, and in what form the answer comes. An item whose `schema` is that of a text takes any words.
 
 **Why a tool's failure and a person's no go back to the model.** The model can do something about either: try another way, or say that it cannot go on. The agent's own failure is kept for what the model cannot mend, and a graph that routes `failed` routes only that.
 
