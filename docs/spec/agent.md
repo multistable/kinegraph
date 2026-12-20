@@ -94,16 +94,16 @@ An agent's turn takes one event, as any process's does (machine §5.4). It sets 
 
 **The model is asked when nothing is open.** After a turn has done what its event asks, and where the firing is open, no use is open and the turn has not asked the model, the turn asks it. So the model is asked at the start, and again once every use of its last reply has a result. Before it asks, the turn counts: where `turns` turns have asked already, the firing closes on `failed`, with `agent.turns_spent`.
 
-**How a reply is judged:**
+**How a reply is judged:** by the first row that holds of it.
 
 | The reply | What follows |
 |---|---|
-| holds uses, and neither `submit` nor `give_up` among them | each use is taken up, in the reply's order: the turn asks for its job, or first for its approval where the tool says `approve` (§4). A use of a name that is no tool has its result at once |
-| holds `submit` or `give_up` | the first of the two in the reply's order is judged (§5). No other use of the reply is taken up, and where the work goes on, each has the result "not done" |
-| holds no use, and the model has ended its work | the firing closes (§5) |
-| was cut at `max_tokens` | the firing closes on `failed`, with `agent.reply_cut` |
+| was cut at `max_tokens` | the firing closes on `failed`, with `agent.reply_cut`. No use of the reply is taken up |
 | is none, because the model declined | the firing closes on `failed`, with `agent.refused` |
-| is none of these: the service ended it for a reason that no row above names, or the body that came is no reply at all | the turn's attempt fails with `llm.empty_response`, retryable, as `llm`'s does where a reply does not hold what was asked and no `output_schema` is stated (pack §6) |
+| holds `give_up`, or `submit` where it is offered | the first of the two in the reply's order is judged (§5). No other use of the reply is taken up, and where the work goes on, each has the result "not done" |
+| holds uses | each use is taken up, in the reply's order: the turn asks for its job, or first for its approval where the tool says `approve` (§4). A use of a name that is no tool has its result at once |
+| holds no use, and the model has ended its work | the firing closes (§5) |
+| is none of these: the service ended it for a reason that no row above names, or the body that came is no reply at all | the turn's attempt fails with `llm.empty_response`, retryable. Of a body that holds no text, `llm` says the same where it states no `output_schema` (pack §6) |
 
 A turn that has asked the model, and that leaves no use open while the work goes on, sets the timer `again` with a `duration_seconds` of 0, which fires at once (worker §3), and the turn that takes it asks the model.
 
