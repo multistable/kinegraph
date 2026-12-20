@@ -5,12 +5,6 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
-/// A case of an invented question, in the recorded form: its id is the one that its question gives.
-pub(crate) const ADDS: &str = r#"{"id":"3/add/1519e2f276","call":"add","in":{"left":1,"right":2.5},"out":{"returned":3.5},"types":{},"moves":{},"test":{"name":"test_adds_two_numbers","summary":"Two numbers add up.","scenario":"One and two and a half are added.","expected":"Three and a half."}}"#;
-
-/// A case whose engine refused, with the refusal's wording beside it.
-pub(crate) const REFUSES: &str = r#"{"id":"3/add/0d6f0be849","call":"add","in":{"left":1,"right":"two"},"out":{"refused":{"error":"NoSum"},"note":"no sum of a number and a text"},"types":{},"moves":{},"test":{"name":"test_adds_two_numbers","summary":"Two numbers add up.","scenario":"One and two and a half are added.","expected":"Three and a half."}}"#;
-
 /// A folder, by its path.
 pub(crate) struct Folder(PathBuf);
 
@@ -39,7 +33,7 @@ impl Folder {
     }
 
     /// Writes a file, with the folders that it needs.
-    pub(crate) fn write(&self, name: &str, text: &str) {
+    pub(crate) fn write(&self, name: &str, text: impl AsRef<[u8]>) {
         let path = self.0.join(name);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
@@ -55,9 +49,14 @@ impl Folder {
         self.0.join(name).to_string_lossy().into_owned()
     }
 
+    /// Returns the folder's own path.
+    pub(crate) fn root(&self) -> String {
+        self.0.to_string_lossy().into_owned()
+    }
+
     /// Runs `replay check` over the folder.
     pub(crate) fn check(&self) -> Said {
-        run(&["check", &self.0.to_string_lossy()])
+        run(&["check", &self.root()])
     }
 }
 

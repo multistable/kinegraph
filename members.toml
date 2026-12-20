@@ -49,11 +49,12 @@ at = "charts/kinegraph"
 report = "cases"
 fix = "Correct the file. `charts/kinegraph/ci/check.sh` shows the whole report, and says at its head what it holds the chart to."
 
-# Its one check is the referee, `tools/replay`, which judges the folder whole and asks this
-# engine each recorded question. So whatever chooses the checks must count it as owed by
-# every change to `crates/` and to `tools/replay`, as well as to `conformance/`.
+# Its one check is the referee, `tools/replay`, which judges the folder whole. So whatever
+# chooses the checks must count it as owed by every change to `tools/replay`, as well as to
+# `conformance/`.
 [member.conformance]
 holds = "The recorded answers of the engine that kinegraph replaces, and the lists of what this engine answers alike, what it answers otherwise for a listed reason, and what is closed."
+reads = ["crates"]
 
 [member.conformance.check.replay]
 run = "cargo run --locked --quiet --package replay -- check conformance"
@@ -63,7 +64,7 @@ report = "github"
 fix = "Do as the finding says. `cargo run --package replay -- check conformance` shows the whole report."
 
 [member.crates]
-holds = "The Rust workspace: the program, the published language, and the tool that runs these checks."
+holds = "The Rust workspace: the program, the published language, and the tools that judge the repository."
 publishes = [
     "contracts",
     "Cargo.toml",
