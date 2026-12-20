@@ -133,8 +133,9 @@ test("CSS is refused at its own line, past the line of its tag", () => {
  * with quoted attributes, one of which holds a dot and one of which runs over two lines, `.chip`
  * beside `.chip-filter`, and `.stem`, which the heading of a post-it holds; it also names the kit's
  * `k-chip` and `is-focus`. Post-its headed as an addition name `.chip-filter`, `.nest_ed` under a
- * heading that is a block, and `.lamp-2` in brackets in a post-it of two classes; one headed
- * otherwise, and a note that is no post-it headed as an addition, name `.other`.
+ * heading that is a block, `.lamp-2` in brackets in a post-it of two classes, and `.spaced` in one
+ * whose heading comes after white space; one headed otherwise, and a note that is no post-it headed
+ * as an addition, name `.other`.
  *
  * Expected behavior:
  * - each class of its own that no post-it names whole after its heading is refused, at the line
@@ -163,12 +164,14 @@ test("an addition that no post-it names is refused", () => {
       ".nest_ed{gap:0}",
       ".lamp-2{gap:0}",
       ".other{gap:0}",
+      ".spaced{gap:0}",
     ].join("\n"),
     [
       `<div class="postit"><b>${ADDITION}</b>chip-filter: opens a choice</div>`,
       `<div class="postit"><div>${ADDITION}</div>nest_ed: a block <i>inside</i></div>`,
       `<div class="note postit"><b> ${ADDITION} </b>a lamp (lamp-2)</div>`,
       `<div class="postit"><b>Note</b>other</div><div class="note"><b>${ADDITION}</b>other</div>`,
+      `<div class="postit">\n  <b>${ADDITION}</b>spaced: after white space</div>`,
     ].join("\n"),
   );
 
