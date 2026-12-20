@@ -114,19 +114,19 @@ There are two ways to wait for something: a request that the server holds, which
 
 **A held request.** Two calls take `wait_seconds`, from 0 to 60, which is 0 where left out: `take` (worker §5) and `read` (§7.1). The server answers as soon as it has what was asked for, and when the time is up it answers with nothing new. It may answer so before the time is up, and the client asks again.
 
-**A stream.** One call, `follow` (§7.1), is answered with a *stream* of a run's updates. The request is judged as every request is (§3), and one that is refused is answered with a problem. One that is done is answered with status 200 and a body that stays open, of the media type `text/event-stream`, in the format of server-sent events that the HTML standard states. A reader *holds* a number: the request's `after`, and from then on the `number` of what it was last sent. A reader whose request gives no `after` holds none, and is sent the whole record at once (§7.1). The server writes three things into a stream:
+**A stream.** One call, `follow` (§7.1), is answered with a *stream* of a run's updates. The request is judged as every request is (§3), and one that is refused is answered with a problem. One that is done is answered with status 200 and a body that stays open, of the media type `text/event-stream`, in the format of server-sent events that the HTML standard states. A reader *holds* a number: the request's `after`, and from then on the `number` of what it was last sent. A reader whose request gives no `after` holds none, and is sent the whole record at once (§7.1). The server writes three things into a stream. The first two are what the format calls events, and the third is none:
 
 | What | How it is written | When |
 |---|---|---|
-| an update | an event with no name: a line `data:` with one JSON object, written as `read` writes an update (§7.1) and with no line feed in it, and an empty line | whenever the record's number is greater than the number that the reader holds |
-| a comment | a line that holds a colon alone | when the stream opens with no update to send, and then whenever 15 seconds have passed with nothing sent. A reader ignores it |
-| the end | an event that is named `end`: a line `event: end`, a line `data: {}`, and an empty line | once, where the run has ended, after what the reader lacked of its record. The server then closes the stream |
+| the record, or an update | an event with no name: a line `data:` with one JSON object, written as `read` writes it (§7.1), with neither a line feed nor a carriage return in it, and an empty line | the record at once, where the reader holds no number; an update whenever the record's number is greater than the number that the reader holds |
+| the end | an event that is named `end`: a line `event: end`, a line `data: {}`, and an empty line | once, where the record shows that the run has ended, after what the reader lacked of the record. The server then closes the stream |
+| a line that says nothing | a line that holds a colon alone, which the format reads as a comment, and a reader ignores | when the stream opens with nothing to send, and then whenever 15 seconds have passed with nothing sent |
 
 An update says what is true when it is made (record §7). So several writes of a record may come as one update, and the server keeps no update back for a reader that reads slowly: it makes the next when the last has gone.
 
-**A stream that closes with no `end` says nothing of the run.** A server may close a stream at any time, and it closes one when the credential that opened it would no longer pass (principals §2), so no stream is open for longer than a request with its credential could be made. A reader that has been sent nothing for 45 seconds takes the stream as broken. What goes wrong once a stream is open closes it, since a reply that has begun can hold no problem. In each case the reader asks again, with the number that it holds as `after`. It then has missed nothing (record §7, R3), or is answered with the problem.
+**A stream that closes with no end says nothing of the run.** A server may close a stream at any time. It closes one at the instant from which the credential that opened it would be refused as expired (principals §2.1), so no stream is open for longer than a request with its credential could be made. A credential that has no such instant closes none. A reader that has been sent nothing for 45 seconds takes the stream as broken. What goes wrong once a stream is open closes it, since a reply that has begun can hold no problem. In each case the reader asks again, with the number that it holds as `after`. It then has missed nothing (record §7, R3), or is answered with the problem.
 
-The reply carries `Cache-Control: no-store` and `X-Accel-Buffering: no`, so that what stands between the server and a reader keeps none of it, and hands each event on as it comes.
+The reply carries `Cache-Control: no-store`, so that nothing in front of the server keeps it, and `X-Accel-Buffering: no`, which tells a proxy that reads that header, as nginx does, not to hold the reply back. Whoever runs the server sees that nothing else in front of it holds back a reply of this media type: behind something that does, a reader is sent nothing, and takes each stream as broken.
 
 ## 7. The calls
 
@@ -177,7 +177,7 @@ Each item holds the run's own fields (record §2.1) without `input` and `output`
 
 With no `after`, the reply is the whole record. With `after`, it is the update: `number`, and of the rest what changed after that number alone (record §7), so `run` is left out where the run's own fields did not change, and a list may be empty. With `after` and `wait_seconds`, the server holds the request until the record's number is greater than `after` (§6). `wait_seconds` with no `after` is `malformed`.
 
-**`follow`.** The reply is a stream (§6). With no `after`, its first event holds the whole record, which is written as an update is. With `after`, it holds the update for that number, as soon as there is one. Each later event holds the update for the number of the one before it. A run that has ended is followed like any other: the reader is sent what it lacks, where it lacks something, and then the end.
+**`follow`.** The reply is a stream (§6). With no `after`, its first event holds the whole record, which is written as an update is. With `after`, it holds the update for that number, as soon as there is one. Each update that follows is for the number of the one before it. Whether a run has ended is read from its record, so the end never comes before the update that shows the ending. A run whose record shows that it has ended is followed like any other: the reader is sent what it lacks, where it lacks something, and then the end. After the end a record changes in its labels alone (R4), and a reader that wants them reads again.
 
 **`message`.** The principal is the message's sender. A run that has ended, or that was asked to stop, is answered `run_ended`, as the foundations say, and a run that is not in the space is `not_found`.
 
@@ -280,7 +280,7 @@ A client that got no reply, or `unavailable`, cannot tell whether its request wa
 
 The address says the version, `/v1`, and a request carries no other. The worker's and the provider's calls carry `protocol`, which is their pages' own.
 
-From the first release on, `/v1` changes by adding alone: a call, a member that a body may leave out, a member of a reply, a reason. A client reads past a member that it does not know, and takes a reason that it does not know by its class. Before that release, anything of it may change. The [versions](versions.md) page says what every other version promises.
+From the first release on, `/v1` changes by adding alone: a call, a member that a body may leave out, a member of a reply, a reason, a name of an event in a stream. A client reads past a member that it does not know, takes a reason that it does not know by its class, and ignores an event of a stream whose name it does not know. Before that release, anything of it may change. The [versions](versions.md) page says what every other version promises.
 
 ## 10. Laws
 
@@ -290,8 +290,9 @@ From the first release on, `/v1` changes by adding alone: a call, a member that 
 | H2 | **A refusal is a problem.** Every reply whose status is not 200, but for the two that send a browser on, is a problem whose reason is one of §4's, with that reason's status and class, and with details under that reason's keys alone | the types, which make a problem from a reason alone; and a suite over every route |
 | H3 | **Again is as §8 says.** A request that is made twice, with the first's reply lost or not, leaves what §8 says and nothing else | a suite over every call, with the first reply dropped |
 | H4 | **A list loses nothing.** An item that is in a list from its first reply to its last, whatever is written meanwhile, comes exactly once | a suite over every list, with writes between its replies |
+| H5 | **A stream closes with its credential.** Nothing is sent in a stream after the instant from which a request with its credential would be refused as expired | a suite over `follow`, with a credential of each kind that has such an instant, which comes while its stream is open |
 
-Each context keeps the four for its own calls.
+Each context keeps the first four for its own calls, and runs keeps the fifth.
 
 ## 11. Words
 
@@ -316,7 +317,7 @@ Never said, with what is said instead:
 | error type, of a refusal | reason. An error type is the [errors](errors.md) page's word, for a way in which work fails |
 | response, of what a server gives its client | reply |
 | cursor, page token | `next`, and `after` |
-| event stream, live feed | a stream of updates (§6). What the format of a stream calls an event is, to a reader, an update or the end |
+| event stream, live feed | a stream of updates (§6). What the format of a stream calls an event is, to a reader, the record, an update or the end |
 | idempotent | what a request does when it is made again (§8) |
 
 ## Why
@@ -333,11 +334,11 @@ Never said, with what is said instead:
 
 **Why the origin rule, and no check of the `Host` header.** A credential in the `Authorization` header is put there by code that holds it, and a page of another origin holds none. A session and the development identity are different: the browser, or the server, supplies them. Without the rule, any page that a person opens could act as that person, or as `dev` on their own machine. The alternative, to compare the `Host` header with the server's address, was rejected: it stops a page that reaches the server under another name, which the origin rule stops too, and it does not stop a page that asks by the right one.
 
-**Why a stream.** A reader that keeps up with a run by held requests makes one request for each update, and each is judged from the start. A stream is judged once, and then carries every update that the run has. It needs three rules that a held request does not: where a reader takes up again, what keeps a quiet connection open and its events moving, and when it ends. Each has one answer here. A reader takes up at the record's number, as `read` does, so a stream has no position of its own and a broken one loses nothing. A comment every 15 seconds is well inside the 60 seconds after which a common proxy closes a connection on which nothing is said, and the reply's two headers keep one from holding events back. And a stream ends with its run, by an event that says so, or with its credential.
+**Why a stream.** A reader that keeps up with a run by held requests makes one request for each update, and each is judged from the start. A stream is judged once, and then carries every update that the run has. It needs three rules that a held request does not: where a reader takes up again, what keeps a quiet connection open and its events moving, and when it ends. Each has one answer here. A reader takes up at the record's number, as `read` does, so a stream has no position of its own and a broken one loses nothing. A line every 15 seconds is well inside the 60 seconds after which a common proxy closes a connection on which nothing is said, and a header of the reply tells one common proxy not to hold events back. And a stream closes after the end, which is an event that says that its run has ended, or when its credential would no longer pass.
 
-**Why server-sent events, by a `POST`.** The format is a standard, which a browser reads, and which any client reads that takes a reply's body as it comes, on the connection that every other call uses. It goes one way, which is all that is needed: what a reader asks of a run, it asks by a call. A socket would be a second protocol through every proxy, for a second direction that nothing uses. The call is a `POST` with a body, as every call is, so it is judged in §3's order, and by the origin rule as that rule stands. A browser's own reader of the format asks by `GET` alone and can send neither a body nor a header, so a page reads the stream from the reply's body, as it reads any reply.
+**Why server-sent events, by a `POST`.** The format is a standard, which a browser reads, and which any client reads that takes a reply's body as it comes, over HTTP and at the address of every other call. It goes one way, which is all that is needed: what a reader asks of a run, it asks by a call. A socket would be a second protocol through every proxy, for a second direction that nothing uses. The call is a `POST` with a body, as every call is, so it is judged in §3's order, and by the origin rule as that rule stands. A browser's own reader of the format asks by `GET` alone, with no body and no header of the page's own, so a page reads the stream from the reply's body, as it reads any reply.
 
-**Why a held request stays.** A worker's `take` is one. And a script that waits for one run to end asks once, and reads one JSON object.
+**Why a held request stays.** A worker's `take` is one. And a client that wants the next change of one run asks once, and reads one JSON object.
 
 **Why the address alone says the version.** A client and a server that told each other their versions would need a rule for every pair. A version that only gains things needs one rule, which is §9's.
 

@@ -8,7 +8,7 @@ Most of what guards a server is stated on the page of what is guarded, and §1 s
 
 | What is guarded | By | Stated by |
 |---|---|---|
-| who may ask | a credential, judged at every request, a role in a space, and a permission | [principals](principals.md) §2, §3, §4 |
+| who may ask | a credential, judged at every request, a role in a space, and a permission. A stream closes when its credential would be refused as expired | [principals](principals.md) §2, §3, §4, [API](api.md) §6 and H5 |
 | one space from another | a request for a space that is not its principal's is answered as it would be were the space empty | principals §4, [API](api.md) §3 |
 | a person's session | a cookie that no script reads and that is sent over TLS alone, and the origin rule | principals §2.2, API §3 |
 | the door | the sender is proven before the body is read, and a signed request has an age | [starts](starts.md) §4.2, §4.3 |
