@@ -351,59 +351,69 @@ test("the program refuses words of none of its three forms, and writes nothing",
 });
 
 /**
+ * Files that hold no index, by path, each given to the program as the live index: what each holds,
+ * and how the program says it: an earlier build's `sync.json`, a list, a text, an index of another
+ * `v`, and one of no `layout`.
+ */
+const NO_INDEX: [string, string, string][] = [
+  [
+    "out/project/sync.json",
+    JSON.stringify({
+      hash: "0123456789abcdef",
+      generator: "pnpm --dir ui run artifact",
+      files: [],
+    }),
+    "an object whose `v` is missing and whose `layout` is missing",
+  ],
+  ["list.json", "[1]", "a list"],
+  ["text.json", '"x"', 'the value "x"'],
+  [
+    "old.json",
+    '{ "v": 2, "layout": "files" }',
+    'an object whose `v` is 2 and whose `layout` is "files"',
+  ],
+  ["bare.json", '{ "v": 3 }', "an object whose `v` is 3 and whose `layout` is missing"],
+];
+
+/**
  * The program refuses a file given as the live index that holds no index, and a folder that holds
  * an earlier build, and writes nothing.
  *
  * Scenario: in a small repository that holds an earlier build's `sync.json` in `out/project/`, the
- * program runs with a folder and, as the live index, that `sync.json`; then a file that holds a
- * list; then one that holds a text; then with `out` as the folder.
+ * program runs with a folder of its own and each file of `NO_INDEX` as the live index; then with
+ * `out` as the folder.
  *
  * Expected behavior:
- * - each of the first three exits 1, prints nothing, names the file, says what it holds, and asks
- *   for the live `project/design-system.json`, and none writes its folder;
- * - the last exits 1, prints nothing, names `out/project/`, says why and what to give, and
- *   `out/project/` holds its `sync.json` alone, as before.
+ * - each run with a file exits 1, prints nothing, names the file, says what it holds, and asks for
+ *   the live `project/design-system.json`, and none writes its folder;
+ * - the run with `out` exits 1, prints nothing, names `out/project/`, says why and what to give,
+ *   and `out/project/` holds its `sync.json` alone, as before.
  */
 test("the program refuses a file that is no index, or a used folder, and writes nothing", () => {
-  const sync = { hash: "0123456789abcdef", generator: "pnpm --dir ui run artifact", files: [] };
   const root = holding({
     ...DESIGNED,
-    "out/project/sync.json": JSON.stringify(sync),
-    "list.json": "[1]",
-    "text.json": '"x"',
+    ...Object.fromEntries(NO_INDEX.map(([path, body]) => [path, body])),
   });
   taking(root, "artifact.ts");
   const at = (path: string): string => join(realpathSync(root), path);
 
   const ran = [
-    run(root, "artifact.ts", "d", "--index", "out/project/sync.json"),
-    run(root, "artifact.ts", "e", "--index", "list.json"),
-    run(root, "artifact.ts", "f", "--index", "text.json"),
+    ...NO_INDEX.map(([path], n) => run(root, "artifact.ts", `f${n}`, "--index", path)),
     run(root, "artifact.ts", "out"),
   ];
 
   expect(ran.map(([status, lines, said]) => [status, lines, refusal(said)])).toEqual([
-    [
+    ...NO_INDEX.map(([path, , holds]) => [
       1,
       [],
-      `${at("out/project/sync.json")} holds no index of the artifact, but an object whose \`v\` is missing and whose \`layout\` is missing: give the live \`project/design-system.json\``,
-    ],
-    [
-      1,
-      [],
-      `${at("list.json")} holds no index of the artifact, but a list: give the live \`project/design-system.json\``,
-    ],
-    [
-      1,
-      [],
-      `${at("text.json")} holds no index of the artifact, but the value "x": give the live \`project/design-system.json\``,
-    ],
+      `${at(path)} holds no index of the artifact, but ${holds}: give the live \`project/design-system.json\``,
+    ]),
     [
       1,
       [],
       `${at("out/project")} exists, and a file of an earlier build would stand beside the new ones: give a folder that holds no \`project/\`, or remove it`,
     ],
   ]);
-  expect(["d", "e", "f"].filter((folder) => existsSync(join(root, folder)))).toEqual([]);
+  expect(NO_INDEX.filter((_, n) => existsSync(join(root, `f${n}`)))).toEqual([]);
   expect(readdirSync(join(root, "out/project"))).toEqual(["sync.json"]);
 });
