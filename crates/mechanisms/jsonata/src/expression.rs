@@ -24,8 +24,8 @@ pub struct Expression {
 impl Expression {
     /// Parses `text`, and refuses it where it holds more than [`MOST_CHARACTERS`] code
     /// points, where `JSONata` reads no expression in it, where its tree is deeper than
-    /// [`MOST_DEPTH`], or where it writes a function, calls one in part, or names one that
-    /// it may not.
+    /// [`MOST_DEPTH`], or where it writes what it may not: a function, a call of one in
+    /// part, the name of a function that it may not name, or `??` or `?:`.
     ///
     /// # Errors
     ///

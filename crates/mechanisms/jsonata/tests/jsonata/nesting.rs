@@ -25,6 +25,7 @@ fn nested_too_far(refusal: Option<Refusal>) -> bool {
             | Refusal::WritesFunction
             | Refusal::AppliesInPart
             | Refusal::NamesFunction { name: _ }
+            | Refusal::WritesOperator { operator: _ }
             | Refusal::NoPath,
         )
         | None => false,

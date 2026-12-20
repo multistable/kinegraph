@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What an expression may not do: make a function, or name one of `JSONata`'s functions
-//! that evaluates a text, reads the clock or draws at random. So the same reads give the
-//! same value, wherever and whenever an expression is evaluated.
+//! What an expression may not write. A function, or the name of one of `JSONata`'s
+//! functions that evaluates a text, reads the clock or draws at random: so the same reads
+//! give the same value, wherever and whenever an expression is evaluated. And `??` and
+//! `?:`: `JSONata`'s grammar reads the right side of each as all that follows it, and binds
+//! each above `and` and `or`, where `jsonata-core` binds each below them and groups a chain
+//! of them from the left, so one text would give two values.
 
 use jsonata_core::ast::{AstNode, BinaryOp, Stage};
 
@@ -33,6 +36,13 @@ pub(crate) fn refused(tree: &AstNode) -> Option<Refusal> {
 
 /// Returns why `tree` itself is refused, apart from the trees that it holds, where it is.
 fn refusal(tree: &AstNode) -> Option<Refusal> {
+    if let AstNode::Binary { op, lhs: _, rhs: _ } = tree
+        && let Some(operator) = unwritten(*op)
+    {
+        return Some(Refusal::WritesOperator {
+            operator: operator.to_owned(),
+        });
+    }
     if matches!(
         tree,
         AstNode::Lambda {
@@ -102,5 +112,36 @@ fn never(name: &str) -> bool {
 fn named(name: &str) -> Refusal {
     Refusal::NamesFunction {
         name: format!("${name}"),
+    }
+}
+
+/// Returns how `op` is written, where an expression may not write it.
+fn unwritten(op: BinaryOp) -> Option<&'static str> {
+    match op {
+        BinaryOp::Coalesce => Some("??"),
+        BinaryOp::Default => Some("?:"),
+        BinaryOp::Add
+        | BinaryOp::Subtract
+        | BinaryOp::Multiply
+        | BinaryOp::Divide
+        | BinaryOp::Modulo
+        | BinaryOp::Equal
+        | BinaryOp::NotEqual
+        | BinaryOp::LessThan
+        | BinaryOp::LessThanOrEqual
+        | BinaryOp::GreaterThan
+        | BinaryOp::GreaterThanOrEqual
+        | BinaryOp::And
+        | BinaryOp::Or
+        | BinaryOp::Concatenate
+        | BinaryOp::Range
+        | BinaryOp::In
+        | BinaryOp::ColonEqual
+        | BinaryOp::FocusBind
+        | BinaryOp::IndexBind
+        | BinaryOp::Map
+        | BinaryOp::Filter
+        | BinaryOp::KeepArray
+        | BinaryOp::ChainPipe => None,
     }
 }

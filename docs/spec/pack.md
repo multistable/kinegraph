@@ -16,7 +16,7 @@ Each takes `retry` and `timeout_seconds`, as every effect does (document §2). T
 
 **One limit of time.** The worker gives a request until the attempt's deadline (worker §4) and no longer. At the deadline the worker abandons the request and settles nothing: the engine ends the attempt as `attempt.timed_out`, as it ends any attempt (worker §4). No field of these kinds states another limit.
 
-**A secret is read where it is used.** A bearer's token, a signing secret and the key for a model are each written as the read of a secret, alone at its position (document §4). So the worker's library fills it, the machine never has it (L17), and what the node gives back is withheld (worker §2).
+**A secret is read where it is used.** A bearer's token, a signing secret and the key for a model each take a secret alone (manifest §2), so each is written as the read of a secret, alone at its position (document §4). So the worker's library fills it, the machine never has it (L17), and what the node gives back is withheld (worker §2).
 
 ## 2. Where a request may go
 
@@ -88,7 +88,7 @@ What is sent is as §3 says, and both of the worker's headers are added, since t
 
 **`bearer`** holds `token`, the read of a secret. It adds the header `Authorization`, with the word `Bearer`, a space and the secret's value.
 
-**`hmac`** holds `secret`, the read of a secret, and five fields with the meanings and the values where left out that the starts page gives them: `algorithm`, `header_name`, `signature_format`, `signed_payload_format` and `timestamp_header`. It has no tolerance, since it checks nothing. `token` and `secret` each take an expression, and each of the five other fields takes a literal (manifest §2).
+**`hmac`** holds `secret`, the read of a secret, and five fields with the meanings and the values where left out that the starts page gives them: `algorithm`, `header_name`, `signature_format`, `signed_payload_format` and `timestamp_header`. It has no tolerance, since it checks nothing. `token` and `secret` each take a secret alone, and each of the five other fields takes a literal (manifest §2).
 
 - *The instant of signing* is the worker's clock at the sending, in whole seconds.
 - *The signed bytes* are made as the door makes them, from the body exactly as it is sent, and from no bytes where there is no body.
@@ -103,7 +103,7 @@ A node of this kind asks one question of a model through Anthropic's Messages AP
 | Field | What it holds | Where left out | Takes |
 |---|---|---|---|
 | `model` | the model's name, as its service writes it | required | a literal |
-| `api_key` | the key for the model's service: the read of a secret | required | an expression |
+| `api_key` | the key for the model's service: the read of a secret | required | a secret alone |
 | `prompt` | what is asked, of at least one character once its reads are resolved | required | a template |
 | `system_prompt` | what the model is told before the question | none | a template |
 | `max_tokens` | the most that the reply may hold, from 1 to 64,000 | 1,024 | a literal |
@@ -141,14 +141,14 @@ An attempt that is made again asks again, and the service counts the question ag
 The manifests of the three refuse most of what can be written wrongly, as any manifest does (manifest §2). Beside that, the check refuses a node of these kinds in which:
 
 1. `url` is a literal whose scheme is neither `http` nor `https`, or that holds user information;
-2. `auth` holds anything but exactly one of `bearer` and `hmac`, or its secret, or `api_key`, is anything but the read of a secret;
+2. `auth` holds anything but exactly one of `bearer` and `hmac`;
 3. `signed_payload_format` is `slack_v0` and `timestamp_header` is left out;
 4. `signed_payload_format` is `stripe_v1` and `signature_format` is not `github_v1`: no receiver could find the instant of signing;
 5. `output_schema` is not the schema of an object.
 
 The fourth is refused of a trigger at the door too (starts §5).
 
-The check refuses the same of a node's item that names one of the three (manifest §3). A job of one of them that a process asked for ends with `config.violated` (machine §5.11) where its turn's `with` gives a position that the second keeps for the read of a secret: those positions are the item's to fill.
+The check refuses the same of a node's item that names one of the three (manifest §3).
 
 ## 8. Laws
 

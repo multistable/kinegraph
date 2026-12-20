@@ -86,7 +86,7 @@ Six of the seven codes are the API's six classes by the same names (API §4), an
 
 ## 5. The reasons
 
-**A server's problem is carried whole.** Where a leaf asks a server and is answered with a problem (API §4), the line is a refusal whose `code` is the problem's `code`, whose `reason` is its `reason`, whose `message` is its `title`, whose `details` are its `details`, and whose `fix` is its `fix`. So what an agent learns of a reason from the API holds of the command line, and `GET /v1/reasons` lists them (API §4). Details that would pass the bound of a line are cut (§10).
+**A server's problem is carried whole.** Where a leaf asks a server and is answered with a problem (API §4), the line is a refusal whose `code` is the problem's `code`, whose `reason` is its `reason`, whose `message` is its `title`, whose `details` are its `details`, and whose `fix` is its `fix`. So what an agent learns of a reason from the API holds of the command line, and `GET /v1/reasons` lists them (API §4). Details that would be past the bound of a line are cut (§10).
 
 **The program's own reasons** are those that no server gives as a problem's:
 
@@ -107,7 +107,7 @@ Six of the seven codes are the API's six classes by the same names (API §4), an
 | `store_refused` | `refused` | a server does not start on its store, or `migrate` does not move it, for the reason that `why` names (below) | `why`, and the keys that the table below gives beside it |
 | `store_unreachable` | `transient` | the store that the settings name does not answer, or a `postgres` database answers that it cannot serve the server for now, since it is starting or stopping (`sqlstate` `57P03`) or has as many connections as it takes (`53300`) | `why`, and `sqlstate` where the database gave one |
 | `listen_refused` | `refused` | a server cannot listen where its `listen` setting says ([settings](settings.md) §2): another program listens there, the system does not permit it, or no interface of this machine has the address | `listen`, as the settings give it, and `why`, which is `in_use`, `not_permitted` or `not_assigned` |
-| `server_unreachable` | `transient` | no reply came within the time of §6, the connection failed, or something in front of the server answered `502`, `503` or `504` with no problem | `server`, and `why` |
+| `server_unreachable` | `transient` | no reply came within the time of §6, the connection failed, or something in front of the server answered `429`, `502`, `503` or `504` with no problem | `server`, and `why` |
 | `server_unverified` | `refused` | the server's certificate is not verified (§6) | `server` |
 | `reply_unread` | `generic` | the server's reply is neither what the call answers nor a problem, and none that `server_unreachable` names | `status` |
 | `document_refused` | `invalid_input` | the check refuses a document that `check` is given ([document](document.md) §7), or the lock file beside it (below). A deployment's refusal says the same of a document by the same name ([deployments](deployments.md) §8) | `count`, how many findings there are, and `findings`, as many as fit (§10), in the check's order ([types](types.md) §3) |
@@ -160,7 +160,7 @@ Where the address is `https://`, the program verifies the server's certificate a
 
 ## 7. What `describe` returns
 
-`kinegraph describe` returns the *description* of the program: one object under `program`. `kinegraph describe <path>` returns the leaf whose path is `<path>`, under `leaf`. Every positional word after `describe` is a word of the path, and its `args` holds the path as `path`. A path that names no leaf is refused as `unknown_leaf`.
+`kinegraph describe` returns the *description* of the program: one object under `program`. A server answers the same object at `GET /v1/describe`, and asks no credential for it (API §2). `kinegraph describe <path>` returns the leaf whose path is `<path>`, under `leaf`. Every positional word after `describe` is a word of the path, and its `args` holds the path as `path`. A path that names no leaf is refused as `unknown_leaf`.
 
 The program, under `program`:
 
@@ -222,7 +222,7 @@ The *tree* is the leaves of a build, in their order. It grows with what the prog
 1. The line holds exactly one line feed, its last byte.
 2. Inside a text, `"`, `\` and the characters U+0000 to U+001F are escaped as JSON asks. So are those that could end a line for some reader or steer a terminal, each as `\u` and four lower-case hexadecimal digits: U+007F to U+009F, U+2028, U+2029, and the bidirectional controls U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069.
 3. A text that the caller gave is carried no longer than its first 128 characters, and one that was cut is followed by `…`. This holds in `command`, in `args` and in the details of the program's own reasons.
-4. **A refusal's line is 4,096 bytes at most, and a result's line 8,192.** A list in a refusal's `details` holds as many items as fit, and a count beside it says how many there are. Where a server's problem would pass the bound, its `details` are given in part, and `details_cut` says so (§2).
+4. **A refusal's line is 4,096 bytes at most, and a result's line 8,192.** A list in a refusal's `details` holds as many items as fit, and a count beside it says how many there are. Where a server's problem would be past the bound, its `details` are given in part, and `details_cut` says so (§2).
 5. **A result that would be longer is given in part, or in a file.** The leaf gives a part that fits, such as counts and the first items, with `result_cut` (§2), and its next actions ask for the rest. Where the invocation gives `--out` and a path, the leaf writes its whole result to that file as one JSON value, and its line's `result` holds instead `out`, the path as the system resolves it, with `bytes` and `sha256`: the file, not the result, which the description's schema states (§7). A leaf's description says whether it takes `--out`.
 6. No next action holds a word as the caller wrote it. What it names is what the program or a server found: a run's id, a leaf's path, a file as the system resolves it, and the server and the space as §6 says. Where a next action would need a value that only the caller has, such as a payload, it is left out.
 7. A line nests no deeper than anything that is read ([bounds](bounds.md) §1).
