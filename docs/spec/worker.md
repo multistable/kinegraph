@@ -1,6 +1,6 @@
 # The worker protocol
 
-How the work that the machine asks for reaches the code that does it, and how the answer comes back. This page builds on [the machine](machine.md), which asks for work with `run` and takes its answer as `attempt_settled`, and on [the manifest](manifest.md), which says what a kind's work takes and gives. It uses their words and those of the [foundations](foundations.md). A kind's author rarely reads this page: the library that a kind's code is written with speaks the protocol. Its reader is whoever writes such a library, or a runner.
+How the work that the machine asks for reaches the code that does it, and how its result or its failure comes back. This page builds on [the machine](machine.md), which asks for work with `run` and takes its result or its failure as `attempt_settled`, and on [the manifest](manifest.md), which says what a kind's work takes and gives. It uses their words and those of the [foundations](foundations.md). A kind's author rarely reads this page: the library that a kind's code is written with speaks the protocol. Its reader is whoever writes such a library, or a runner.
 
 ## 1. A worker and a job
 

@@ -36,7 +36,7 @@ access
 
 ## 3. Where a word changes its meaning
 
-A boundary stands where a word changes its meaning. Each row is one meaning of a word that more than one part uses, the repository's own parts among them, or the word that one part says where another might use the shared one. A word with one meaning everywhere is stated on its own page or hub alone.
+A boundary stands where a word changes its meaning. Each word whose change of meaning a context's page states under "Translates at" has its rows here, one for each sense that the page names. The other rows are shared words met so far, and a word joins when a page names it. Each row is one meaning of a word in one part, or the word that the part says where another might use the shared one.
 
 | Word | Part | What it means there |
 |---|---|---|
@@ -62,13 +62,13 @@ A boundary stands where a word changes its meaning. Each row is one meaning of a
 | configuration | the program, on the [settings](settings.md) page | not said of a server: its **settings** |
 | connection | access | the name of an account at an outside system, which a node names |
 | connection | the program, on the [settings](settings.md) page | not said of where a server keeps what it keeps: its **store** |
-| delivery | intake | one arrival from outside that a registration is found for and whose sender is proven. It holds an event |
+| delivery | intake | one arrival from outside that a registration is found for and whose sender is proven. It holds an event, unless what was sent cannot be read as one |
 | delivery | runs | not said of what a node receives: a **message** |
 | delivery | rehearsals | not said of what a scenario sends: an **arrival** |
 | event | graphs | **event, of a trigger**: what is delivered to a trigger, and starts a run. graphs says what type it has, and intake delivers it |
 | event | runs | **event, of a process**: what one turn takes: the process's start, a message of its own, or one of its timers |
 | event | runs | not said of what the machine takes: an **occurrence** |
-| event | runs, on the [record](record.md) page | not said of what a reader that keeps up with a run is told: an **update** |
+| event | the program, on the [API](api.md) page | not said of what a reader that keeps up with a run is told, as in "event stream": an **update**, which a reader asks for |
 | failure | runs | the value that an attempt settles with where its work did not succeed: an error, and whether another attempt could help. The attempt is a **failed attempt** |
 | failure | graphs | not said of a document that is not right: the check reports **findings** |
 | failure | releases | not said of a deployment that is not made: a **refusal** |
@@ -81,7 +81,7 @@ A boundary stands where a word changes its meaning. Each row is one meaning of a
 | job | runs | a firing's work, one turn of a process, or a provider's upkeep, as a worker is asked to do it; or the work of a mounted process |
 | job | GitHub Actions, as [`tools/AGENTS.md`](../../tools/AGENTS.md) names it | a job of a workflow of `.github/workflows/`. CI runs one for each member |
 | key | runs | the name that a command or a start carries, so that carrying it out twice counts once |
-| key | intake | a subscription's key: the name of one subscription, made from its space, kind, connection and configuration, so that upkeep that asks for it twice keeps one |
+| key | intake | **key, of a subscription**: the name of one subscription, made from its space, kind, connection and configuration, so that upkeep that asks for it twice keeps one |
 | key | graphs | a name in a JSON object, which a path reads |
 | key | access | an identity provider's key, which signs a credential |
 | layer | the workspace, in [`crates/AGENTS.md`](../../crates/AGENTS.md) | one of a context's six folders, from `api` down to `domain` |
@@ -139,7 +139,7 @@ A boundary stands where a word changes its meaning. Each row is one meaning of a
 | workflow | runs, on the [Temporal runner](temporal.md) page | not said of Temporal's workflow: **a program of Temporal's** |
 | workflow | GitHub Actions, as [`tools/AGENTS.md`](../../tools/AGENTS.md) names it | a file of `.github/workflows/` |
 
-The [Temporal runner](temporal.md) page says Temporal's own words, each marked as Temporal's, and lists them in its §12: Temporal namespace and worker deployment, always said whole, and update, history, queue and worker.
+Temporal's own words are listed in §12 of the [Temporal runner](temporal.md) page, with how each is said; among them are Temporal namespace and worker deployment, each said whole, and update, history, queue and worker.
 
 Each context keeps its own sense of a word it shares, and its page says where the sense changes. That one concept has one word is held by a reader, and by perch once a context has its language rule.
 
@@ -159,7 +159,7 @@ Each context keeps its own sense of a word it shares, and its page says where th
 
 **Why a boundary where a word changes meaning.** Two parts that use one word in one sense are one model, however they are split; a split there makes each part say less and the two talk more. Where a word's sense changes, one model would have to hold two meanings under one name, and a reader cannot tell which. The alternative, a part for each folder of code or each team, was rejected: it makes boundaries that the language crosses.
 
-**Why a word has one meaning inside a context, and not one across the specification.** Inside a context, a word for two concepts would make its one model hold two meanings under one name. Across contexts, a word that two of them need in their own senses, such as event or refusal, is the plain word in each, and one meaning for all would leave one context with the plain word and give each other context a stranger one for its own concept. Each context's page says where a word it shares changes meaning, under "Translates at", and §3 shows every change in one table, so a reader who crosses a boundary knows which words to read again. The alternative, one meaning for each word of the whole specification, was rejected for that cost.
+**Why a word has one meaning inside a context, and not one across the specification.** Inside a context, a word for two concepts would make its one model hold two meanings under one name. Across contexts, a word that two of them need in their own senses, such as event or refusal, is the plain word in each, and one meaning for all would leave one context with the plain word and give each other context a stranger one for its own concept. Each context's page says where a word it shares changes meaning, under "Translates at", and §3 gathers those words in one table, so a reader who crosses a boundary knows which words to read again. The alternative, one meaning for each word of the whole specification, was rejected for that cost.
 
 **Why six, and not more.** Each of the five in §4 was weighed as a context and uses the words of one that exists. A context is earned by a language of its own, never made by splitting one.
 

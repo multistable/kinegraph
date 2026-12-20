@@ -180,7 +180,7 @@ A law is a sentence that must be true of every run. The machine is not built yet
 
 ## 5. Words
 
-A word has one meaning inside a context, save the two that the rows for port in §3 of the [contexts](contexts.md) page name. Where contexts share a word, each keeps its own meaning, and that table shows where it changes. The page that owns a word says more about it, and never something else.
+A word has one meaning inside a context, save the two that the rows for port in §3 of the [contexts](contexts.md) page name. Where contexts share a word, each keeps its own meaning, and each context's page says where it changes, under "Translates at", which that table gathers. The page that owns a word says more about it, and never something else.
 
 The model's words:
 
