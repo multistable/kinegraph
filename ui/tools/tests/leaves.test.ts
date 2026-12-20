@@ -2,13 +2,13 @@
 // The leaves: how one is read, and each fault of a leaf or an ID that the checks find.
 import { expect, test } from "vitest";
 
-import { idFaults, leaf, leafFaults, type Look } from "../src/leaves.ts";
+import { idFaults, leaf, leafFaults, type Repository } from "../src/leaves.ts";
 
 const TESTS = "ui/tools/tests/colour.test.ts";
 const PATH = "ui/design-system/foundations/colour.md";
 
 /** Returns what the checks see of a small repository: test files, covered files and a leaf. */
-function small(): Look {
+function small(): Repository {
   const files = new Map([
     [
       TESTS,

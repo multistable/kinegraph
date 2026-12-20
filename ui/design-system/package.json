@@ -1,0 +1,11 @@
+{
+  "name": "kinegraph-design-system",
+  "private": true,
+  "description": "The design system of kinegraph's web page, as the page's packages read it: the page's stylesheet and the list of the kit's parts, which `pnpm --dir ui run gen` writes.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./page.css": "./page/kinegraph.css",
+    "./parts.json": "./page/parts.json"
+  }
+}

@@ -15,7 +15,8 @@
   "scripts": {
     "gen": "pnpm --dir tools run gen",
     "boards": "pnpm --dir tools run boards",
-    "artifact": "pnpm --dir tools run artifact"
+    "artifact": "pnpm --dir tools run artifact",
+    "handbook": "pnpm --dir packages/kit run handbook"
   },
   "devDependencies": {
     "oxlint": "1.96.0",

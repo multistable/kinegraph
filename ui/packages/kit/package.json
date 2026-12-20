@@ -1,0 +1,31 @@
+{
+  "name": "kinegraph-kit",
+  "private": true,
+  "description": "The kit of kinegraph's web page in React: each part as the signed-off boards draw it, and the handbook, the page that shows every part.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./state": "./src/state/index.ts"
+  },
+  "scripts": {
+    "handbook": "vite",
+    "typecheck": "tsc",
+    "test": "vitest run --dir tests --testTimeout=4000"
+  },
+  "dependencies": {
+    "kinegraph-design-system": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

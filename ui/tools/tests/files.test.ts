@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { format, resolveConfig } from "prettier";
 import { expect, test } from "vitest";
 
 import {
@@ -15,7 +16,7 @@ import {
   generate,
   GENERATED,
   leaves,
-  look,
+  repository,
   textOf,
 } from "../src/files.ts";
 import { idFaults, leafFaults } from "../src/leaves.ts";
@@ -38,8 +39,8 @@ function under(folder: string): string[] {
  * Scenario: every generated file is written again from the committed sources.
  *
  * Expected behavior:
- * - the sources are taken, and the canvas's design tokens and stylesheet and the three pages are
- *   written;
+ * - the sources are taken, and the canvas's design tokens and stylesheet, the three pages, and the
+ *   page's stylesheet and list of the kit's parts are written;
  * - each is the committed file, byte for byte.
  */
 test("the committed generated files are what their sources write", () => {
@@ -65,6 +66,39 @@ test("the generated sheet is the signed-off one, byte for byte", () => {
   expect(sheet === signedOff).toBe(true);
 });
 
+/** Returns a stylesheet from its first font face on, each face's source said alike, as Prettier lays it out. */
+async function butTheFaces(sheet: string): Promise<string> {
+  const faces = sheet.slice(sheet.indexOf("@font-face"));
+  const alike = faces.replaceAll(/src: url\([^)]*\) format\([^)]*\);/gu, "src: local(face);");
+  const options = await resolveConfig(new URL(GENERATED.pageSheet, ROOT));
+  return format(alike, { ...options, parser: "css" });
+}
+
+/**
+ * The page's stylesheet is the canvas's, but for its head and the faces' sources, which are the
+ * design system's font files.
+ *
+ * Scenario: the committed page's stylesheet and the canvas's, each from its first font face on, are
+ * laid out alike with each face's source said alike; then the page's sources are read.
+ *
+ * Expected behavior:
+ * - the two are equal;
+ * - the page names four faces, each a file of the design system's `fonts/` that exists.
+ */
+test("the page's sheet is the canvas's, but for the faces' sources", async () => {
+  const page = readFileSync(new URL(GENERATED.pageSheet, ROOT), "utf8");
+  const canvas = readFileSync(new URL(GENERATED.sheet, ROOT), "utf8");
+  const files = [...page.matchAll(/src: url\("\.\.\/(fonts\/[^"]+)"\)/gu)].map(([, file]) => file);
+
+  expect(await butTheFaces(page)).toBe(await butTheFaces(canvas));
+  expect(files.map((file) => textOf(ROOT, `${DESIGN}/${file}`) !== undefined)).toEqual([
+    true,
+    true,
+    true,
+    true,
+  ]);
+});
+
 /**
  * The checks look at the repository as it is: a path that it holds, as it spells it, exists, and its
  * text is read; one that it does not hold is neither, nor one outside it, nor one spelt in another
@@ -82,7 +116,7 @@ test("the generated sheet is the signed-off one, byte for byte", () => {
  * - none of the others exists, or has a text, or names anything.
  */
 test("the checks look at the repository as it is", () => {
-  const seen = look(ROOT);
+  const seen = repository(ROOT);
   const others = [
     `${DESIGN}/gone.md`,
     `../${basename(fileURLToPath(ROOT))}/ui/AGENTS.md`,
@@ -123,7 +157,7 @@ test("every leaf is whole", () => {
   const read = leaves(ROOT);
 
   expect([read.length, read.flatMap(({ rules }) => rules).length]).toEqual([12, 46]);
-  expect(leafFaults(read, look(ROOT))).toEqual([]);
+  expect(leafFaults(read, repository(ROOT))).toEqual([]);
 });
 
 /**
