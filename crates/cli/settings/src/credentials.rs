@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The listed credentials, as the file writes them (settings §3), and what a start refuses of them (principals §6).
+
+use std::str::FromStr as _;
+
+use access::{Role, Space};
+use principals::{ListedCredential, Scope};
+
+use crate::table::CREDENTIALS;
+use crate::{Layer, Refusal};
+
+/// The keys of a credential's table, each once.
+const KEYS: [&str; 4] = ["name", "role", "space", "sha256"];
+
+/// What a credential's `name` takes.
+const NAME: &str = "a space's name is written: lower-case letters and digits, in groups joined by one `-` or `_`, of 63 characters at most";
+
+/// What a credential's `role` takes.
+const ROLE: &str = "one of `viewer`, `operator`, `admin` and `worker`";
+
+/// What a credential's `space` takes.
+const SPACE: &str = "a space's name, or `\"*\"` for every space";
+
+/// What a credential's `sha256` takes.
+const SHA256: &str =
+    "the SHA-256 of the credential as it is presented, in 64 lower-case hexadecimal digits";
+
+/// Returns the credentials that `value` lists, in its order, or none where any of them is refused, with each refusal in `refusals`.
+pub(crate) fn read(
+    value: &toml::Value,
+    refusals: &mut Vec<Refusal>,
+) -> Option<Vec<ListedCredential>> {
+    let before = refusals.len();
+    let Some(items) = value.as_array() else {
+        let change =
+            "Write `access.credentials` as a list of tables, each under `[[access.credentials]]`.";
+        refusals.push(refused(change.to_owned()));
+        return None;
+    };
+    let read: Vec<(usize, ListedCredential)> = (1..)
+        .zip(items)
+        .filter_map(|(at, item)| Some((at, credential(at, item, refusals)?)))
+        .collect();
+    twice(&read, refusals);
+    (refusals.len() == before).then(|| read.into_iter().map(|(_, credential)| credential).collect())
+}
+
+/// Returns credential `at`, counted from 1, as `item` writes it, or none where any of its keys is refused, with each refusal in `refusals`.
+fn credential(
+    at: usize,
+    item: &toml::Value,
+    refusals: &mut Vec<Refusal>,
+) -> Option<ListedCredential> {
+    let Some(table) = item.as_table() else {
+        let change =
+            format!("Write credential {at} as a table of `name`, `role`, `space` and `sha256`.");
+        refusals.push(refused(change));
+        return None;
+    };
+    for key in table.keys().filter(|key| !KEYS.contains(&key.as_str())) {
+        let change = format!(
+            "Remove `{key}` from credential {at}: a credential has the keys `name`, `role`, `space` and `sha256` alone."
+        );
+        refusals.push(refused(change));
+    }
+    let item = Item { at, table };
+    let name = item.key("name", name, NAME, refusals);
+    let role = item.key("role", |role| Role::from_str(role).ok(), ROLE, refusals);
+    let scope = item.key("space", scope, SPACE, refusals);
+    let sha256 = item.key("sha256", sha256, SHA256, refusals);
+    Some(ListedCredential {
+        name: name?,
+        role: role?,
+        scope: scope?,
+        sha256: sha256?,
+    })
+}
+
+/// One credential's table, and where it is among them.
+struct Item<'i> {
+    /// Where it is, counted from 1.
+    at: usize,
+    /// Its table.
+    table: &'i toml::Table,
+}
+
+impl Item<'_> {
+    /// Returns what `read` reads of the text of the key `key`, which takes what `takes` says, or none where it is missing or `read` reads nothing of it, with a refusal in `refusals`.
+    fn key<T>(
+        &self,
+        key: &str,
+        read: impl Fn(&str) -> Option<T>,
+        takes: &str,
+        refusals: &mut Vec<Refusal>,
+    ) -> Option<T> {
+        let Self { at, table } = self;
+        let value = table.get(key);
+        let read = value.and_then(toml::Value::as_str).and_then(read);
+        if read.is_none() {
+            let change = match value {
+                None => format!("Give credential {at} its `{key}`: {takes}."),
+                Some(_) => format!("Write the `{key}` of credential {at} as {takes}."),
+            };
+            refusals.push(refused(change));
+        }
+        read
+    }
+}
+
+/// Returns `name` where it is written as a space's name is.
+fn name(name: &str) -> Option<String> {
+    Space::from_str(name).ok().map(|_| name.to_owned())
+}
+
+/// Returns the spaces that `space` names: one space, or every space for `*`.
+fn scope(space: &str) -> Option<Scope> {
+    if space == "*" {
+        return Some(Scope::Every);
+    }
+    Space::from_str(space).ok().map(Scope::One)
+}
+
+/// Returns the SHA-256 that `text` writes in 64 lower-case hexadecimal digits.
+fn sha256(text: &str) -> Option<[u8; 32]> {
+    let digits = |byte: &u8| byte.is_ascii_digit() || (b'a'..=b'f').contains(byte);
+    if text.len() != 64 || !text.as_bytes().iter().all(digits) {
+        return None;
+    }
+    let nibble = |byte: u8| {
+        char::from(byte)
+            .to_digit(16)
+            .and_then(|nibble| u8::try_from(nibble).ok())
+    };
+    let (pairs, _) = text.as_bytes().as_chunks::<2>();
+    let bytes: Option<Vec<u8>> = (pairs.iter())
+        .map(|&[high, low]| Some((nibble(high)? << 4) | nibble(low)?))
+        .collect();
+    bytes?.try_into().ok()
+}
+
+/// Refuses each credential of `read` that has the name or the SHA-256 of one before it (principals §6): a name is its principal's, and a SHA-256 finds one credential alone.
+fn twice(read: &[(usize, ListedCredential)], refusals: &mut Vec<Refusal>) {
+    for (seen, (at, credential)) in read.iter().enumerate() {
+        let before = || read.iter().take(seen);
+        if let Some((first, _)) = before().find(|(_, other)| other.name == credential.name) {
+            let name = &credential.name;
+            let change = format!(
+                "Give credential {at} a name of its own: credential {first} is named `{name}` too."
+            );
+            refusals.push(refused(change));
+        }
+        if let Some((first, _)) = before().find(|(_, other)| other.sha256 == credential.sha256) {
+            let change = format!(
+                "List each credential once: credentials {first} and {at} have one SHA-256."
+            );
+            refusals.push(refused(change));
+        }
+    }
+}
+
+/// Returns the refusal of `access.credentials`, which the file alone writes, that needs `change`.
+fn refused(change: String) -> Refusal {
+    Refusal::new(CREDENTIALS.name, Layer::File, change)
+}

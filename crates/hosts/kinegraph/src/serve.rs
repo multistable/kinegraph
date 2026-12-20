@@ -14,12 +14,13 @@ use std::task::Poll;
 use std::time::Duration;
 
 use listen::{Bounds, Phases, Stop};
+use settings::Settings;
 use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
 use tokio::signal::unix::{Signal, SignalKind, signal};
 
 use crate::describe;
-use crate::route::Routes;
+use crate::route::{Routes, gate};
 
 /// The bounds that the server holds its callers to, each chosen so:
 ///
@@ -85,12 +86,13 @@ impl fmt::Display for Unserved {
 }
 
 impl Listening {
-    /// Listens on `address`, and takes the signals that stop the server.
+    /// Listens where `settings` say, and takes the signals that stop the server.
     ///
     /// # Errors
     ///
     /// [`Unserved`] where it does not come to listen.
-    pub(crate) fn start(address: SocketAddr) -> Result<Self, Unserved> {
+    pub(crate) fn start(settings: &Settings) -> Result<Self, Unserved> {
+        let address = settings.listen();
         let phases = Phases::new();
         let described = describe::line().map_err(|error| Unserved::Unrun(error.into()))?;
         let runtime = tokio::runtime::Builder::new_current_thread()
@@ -107,7 +109,7 @@ impl Listening {
                 }
             })?;
         let address = listener.local_addr().map_err(Unserved::Unrun)?;
-        let routes = Routes::new(described, phases.clone(), address);
+        let routes = Routes::new(described, phases.clone(), gate(settings, address.port()));
         let signals = {
             let _entered = runtime.enter();
             let interrupt = signal(SignalKind::interrupt()).map_err(Unserved::Unrun)?;

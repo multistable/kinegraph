@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The settings that a start reads, each with its name, its variable and its option (settings §2).
+
+/// One setting: its name, and where beside the file it may be given.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Setting {
+    /// Its name: its key in the file, after its tables' keys and a dot.
+    pub(crate) name: &'static str,
+    /// Its variable, where it has one. A list and a table have none: they are written in the file alone.
+    pub(crate) variable: Option<&'static str>,
+    /// Its option, where it has one.
+    pub(crate) option: Option<&'static str>,
+}
+
+/// `mode`: how the server runs.
+pub(crate) const MODE: Setting = Setting {
+    name: "mode",
+    variable: Some("KINEGRAPH_MODE"),
+    option: Some("--mode"),
+};
+
+/// `listen`: where the server listens.
+pub(crate) const LISTEN: Setting = Setting {
+    name: "listen",
+    variable: Some("KINEGRAPH_LISTEN"),
+    option: Some("--listen"),
+};
+
+/// `address`: the server's own address.
+pub(crate) const ADDRESS: Setting = Setting {
+    name: "address",
+    variable: Some("KINEGRAPH_ADDRESS"),
+    option: None,
+};
+
+/// `access.credentials`: the listed credentials.
+pub(crate) const CREDENTIALS: Setting = Setting {
+    name: "access.credentials",
+    variable: None,
+    option: None,
+};
+
+/// Every setting that a start reads, in the order of settings §2.
+pub(crate) const SETTINGS: [&Setting; 4] = [&MODE, &LISTEN, &ADDRESS, &CREDENTIALS];
+
+#[cfg(test)]
+#[path = "../../../formats/access/tests/access/tables.rs"]
+mod tables;
+
+#[cfg(test)]
+mod tests {
+    use super::tables::{quoted, table};
+    use super::{SETTINGS, Setting};
+
+    /// The page that states the settings, as the repository holds it.
+    const PAGE: &str = include_str!("../../../../docs/spec/settings.md");
+
+    /// Each setting that is read has the name, the variable and the option that the page's table gives it.
+    ///
+    /// Scenario: the table of settings §2 is read, and the row of each setting of the table here is looked up by its name.
+    ///
+    /// Expected behavior:
+    /// - each has the page's variable and option, or none where the page's cell names none.
+    #[test]
+    fn each_setting_is_named_as_the_page_names_it() {
+        let rows = table(PAGE, "| Setting | Takes |").unwrap();
+        let paged = |name: &str| {
+            let row = rows
+                .iter()
+                .find(|row| quoted(&row[1]).first().map(String::as_str) == Some(name))
+                .unwrap();
+            let named = |cell: &String| quoted(cell).into_iter().next();
+            (named(&row[5]), named(&row[6]))
+        };
+
+        for setting in SETTINGS {
+            let Setting {
+                name,
+                variable,
+                option,
+            } = setting;
+            let held = (variable.map(str::to_owned), option.map(str::to_owned));
+            assert_eq!(held, paged(name), "{name}");
+        }
+    }
+}

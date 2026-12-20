@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: Apache-2.0
+//! What a start refuses that rests on more than one setting (settings §4.1, principals §6.1), and a start that finds several faults.
+
+use kinegraph_settings::{Layer, Mode};
+
+use crate::given::{named, refused, settings};
+
+/// One listed credential, as the file writes it.
+const CREDENTIAL: &str = r#"
+[[access.credentials]]
+name = "ci"
+role = "operator"
+space = "north"
+sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+"#;
+
+/// A server in development listens on `127.0.0.1` or `::1` alone: on any other address, another machine would be given the development identity.
+///
+/// Scenario: a server in development is given `listen` on `127.0.0.1` and `[::1]`; then on `0.0.0.0` by its option, `[::]` by its variable, and `127.0.0.2` by the file, beside a `mode` of `development` that the file gives.
+///
+/// Expected behavior:
+/// - the first two are read;
+/// - each of the others is refused, as `listen` from the layer that gave it, with the change that it needs.
+#[test]
+fn a_server_in_development_listens_on_this_machine_alone() {
+    let change = "Listen on `127.0.0.1` or `::1`, or run in `production`: in development a server gives the development identity, which has every permission, to every request that presents no credential, and another machine reaches this address.";
+
+    for listen in ["127.0.0.1:5463", "[::1]:5463"] {
+        let settings = settings(None, &[("--listen", listen)], &[]).unwrap();
+
+        assert_eq!(settings.listen(), listen.parse().unwrap());
+    }
+    assert_eq!(
+        refused(settings(None, &[("--listen", "0.0.0.0:5463")], &[])),
+        [("listen".to_owned(), Layer::Option, change.to_owned())]
+    );
+    assert_eq!(
+        named(settings(None, &[], &[("KINEGRAPH_LISTEN", "[::]:5463")])),
+        [("listen".to_owned(), Layer::Variable)]
+    );
+    let file = "mode = \"development\"\nlisten = \"127.0.0.2:5463\"";
+    assert_eq!(
+        named(settings(Some(file), &[], &[])),
+        [("listen".to_owned(), Layer::File)]
+    );
+}
+
+/// A server in production that lists no credential does not start: it would believe no one. The refusal names `mode`, the given setting that makes the rule apply, from the layer that gave it.
+///
+/// Scenario: a start is given `production` by its option, by its variable, and by the file, each with no credential; then by its option, with a file that lists one credential.
+///
+/// Expected behavior:
+/// - the first three are each refused as `mode`, from the layer that gave it, with the change that lists a credential;
+/// - the last is read, in production.
+#[test]
+fn a_server_in_production_with_no_credential_does_not_start() {
+    let change = "List a credential in `access.credentials`: in production a server believes the credentials that its settings list and no other, so with none it would refuse every request.";
+    let production = [("--mode", "production")];
+
+    let option = settings(None, &production, &[]);
+    let variable = settings(None, &[], &[("KINEGRAPH_MODE", "production")]);
+    let file = settings(Some("mode = \"production\""), &[], &[]);
+    let listed = settings(Some(CREDENTIAL), &production, &[]).unwrap();
+
+    assert_eq!(
+        refused(option),
+        [("mode".to_owned(), Layer::Option, change.to_owned())]
+    );
+    assert_eq!(named(variable), [("mode".to_owned(), Layer::Variable)]);
+    assert_eq!(named(file), [("mode".to_owned(), Layer::File)]);
+    assert_eq!(listed.mode(), Mode::Production);
+}
+
+/// A start that finds several faults says every one of them, and not the first alone: those of the file's keys, then each setting's in the order of settings §2, then those of the rules.
+///
+/// Scenario: a start is given a file with a key that no setting names and a credential with a role that is none of the four, `KINEGRAPH_ADDRESS` with a path, and `--listen` with no port; then a start in production, by its option, with no credential and `--listen` on `0.0.0.0`; then one with `--mode develop`, which is no mode, and `--listen` on `0.0.0.0`.
+///
+/// Expected behavior:
+/// - the first is refused four times: the key, `listen` from the option, `address` from the variable, and the credential;
+/// - the second is refused once, as `mode`: in production `0.0.0.0` is no fault;
+/// - the third is refused once, as `mode`: a rule that rests on a setting that was refused is not judged.
+#[test]
+fn settings_with_several_faults_are_refused_with_every_one() {
+    let file = format!("store = 1\n{}", CREDENTIAL.replace("operator", "boss"));
+    let several = settings(
+        Some(&file),
+        &[("--listen", "127.0.0.1")],
+        &[("KINEGRAPH_ADDRESS", "https://kinegraph.example.com/")],
+    );
+    let production = settings(
+        None,
+        &[("--mode", "production"), ("--listen", "0.0.0.0:5463")],
+        &[],
+    );
+    let unknown = settings(
+        None,
+        &[("--mode", "develop"), ("--listen", "0.0.0.0:5463")],
+        &[],
+    );
+
+    assert_eq!(
+        named(several),
+        [
+            ("store", Layer::File),
+            ("listen", Layer::Option),
+            ("address", Layer::Variable),
+            ("access.credentials", Layer::File),
+        ]
+        .map(|(setting, layer)| (setting.to_owned(), layer))
+    );
+    assert_eq!(named(production), [("mode".to_owned(), Layer::Option)]);
+    assert_eq!(named(unknown), [("mode".to_owned(), Layer::Option)]);
+}

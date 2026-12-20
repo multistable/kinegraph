@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-settings"
+description = "A server's settings: each read from its five layers, the file read strictly, and every refusal said."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# `toml` reads the file that `--config` names, its keys in the order they are
+# written, so that its refusals come in that order too.
+[dependencies]
+access.workspace = true
+principals.workspace = true
+toml = { version = "1.2.2", default-features = false, features = ["parse", "preserve_order", "serde", "std"] }
+
+[dev-dependencies]
+sha2 = { version = "0.11.3", default-features = false }
