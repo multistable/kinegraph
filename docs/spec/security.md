@@ -17,7 +17,7 @@ Most of what guards a server is stated on the page of what is guarded, and §1 s
 | what a worker is shown | what its jobs hold, and nothing else | principals §3, worker §2 |
 | where a kind of kinegraph's own sends a request | to public addresses alone | [pack](pack.md) §2 |
 | who did what | each act that changed something is kept | principals §5 |
-| what a refusal tells | a violation never carries the value, and at the API a request with no good credential learns nothing of any space | [types](types.md) §2.5, API §3 |
+| what a refusal tells | a violation never carries the value, and a request with no good credential learns nothing of any space but, at the door, whether a slug is live and which methods its trigger takes | [types](types.md) §2.5, API §3, starts §4.3 |
 | how long a run's content is kept | a time for each space, and a delete | [record](record.md) §5 |
 
 ## 2. How a server is reached
