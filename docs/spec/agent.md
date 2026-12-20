@@ -135,7 +135,7 @@ A turn that has asked the model, and that leaves no use open while the work goes
 
 **The service's answer is judged as `llm`'s table judges it** (pack §6), but where its status is 200, which is a reply. So a turn's attempt fails with `llm.rate_limited`, `llm.auth_error`, `llm.bad_request`, `llm.api_error` or `llm.unavailable` as there, with the same `details`, and the machine decides what follows, as for any turn (machine §5.3, §5.4).
 
-**What a turn settles with is a value, and has a value's bound** ([bounds](bounds.md) §1), as the result of an attempt does ([types](types.md) §2.5). It holds the state, what the turn emits, and what it asks for: each use's `with` and each approval's `context`. A turn that closes the firing settles with its closing emission and with a state that holds how many turns have asked the model and what those turns used, and no transcript and no use, since nothing reads the state of a closed firing again. Where what a turn would settle with would not pass that bound, whether or not the turn would close the firing, it closes the firing on `failed` instead, with `agent.transcript_full`, and settles as any turn that closes the firing does. Nothing here shortens a transcript.
+**What a turn settles with is a value, and has a value's bound** ([bounds](bounds.md) §1), as the result of an attempt does ([types](types.md) §2.5). It holds the state, what the turn emits, and what it asks for: each use's `with` and each approval's `context`. A turn that closes the firing settles with what its reports emit (§2), then its closing emission, and with a state that holds how many turns have asked the model and what those turns used, and no transcript and no use, since nothing reads the state of a closed firing again. Where what a turn would settle with would not pass that bound, whether or not the turn would close the firing, it closes the firing on `failed` instead, with `agent.transcript_full`, and settles with that closing emission and such a state alone, so no report of its reply is emitted. Nothing here shortens a transcript.
 
 ## 4. A use that a person allows
 
@@ -198,7 +198,7 @@ No law has its holder yet, and the change that builds a holder names it in this 
 | A2 | **A settled turn asks no second time.** A run that goes on after its engine stopped asks the model for no turn that had settled | the same cases, which count how often the service that each case holds is asked |
 | A3 | **A model writes values alone.** Nothing that a model writes is resolved: not as the read of a secret, of the input or of a step, and not as a template | cases whose model writes what a document would read |
 | A4 | **No more than `turns`.** No firing asks its model in more than `turns` turns, whatever the replies hold | a property over generated replies |
-| A5 | **An outcome's port takes what passes it.** No turn emits on an outcome's port a value that does not pass the outcome's `data_schema`, and no firing emits on one more often than its `cap`, whatever the replies hold | a property of what each turn settles with, over generated replies and generated outcomes |
+| A5 | **An outcome's port takes what passes it.** No turn emits on an outcome's port a value whose `data` does not pass the outcome's `data_schema`, and the turns of one firing emit on one no more often than its `cap`, whatever the replies hold | a property of what each turn settles with, over generated replies and generated outcomes |
 | A6 | **A `say` is kept at most once.** Each `say` that a turn took stands at most once in the transcript, however often a turn or an attempt is tried and wherever the engine stops. An asking that follows gives it after the results of the uses that were open when it was taken, and each `say` after those that arrived before it | the cases of A1, with messages sent at every step |
 
 ## 10. Words
@@ -235,7 +235,7 @@ Never said, with what is said instead:
 
 **Why a tool's failure and a person's no go back to the model.** The model can do something about either: try another way, or say that it cannot go on. The agent's own failure is kept for what the model cannot mend, and a graph that routes `failed` routes only that.
 
-**Why a `say` waits for the uses that are open.** A model that was asked while a tool was at work would answer without what the tool gives, and the model's service takes the results of a reply's uses before anything else. So a `say` joins the next asking, after those results, and none is lost for coming early.
+**Why a `say` waits for the uses that are open.** A model that was asked while a tool was at work would answer without what the tool gives, and the model's service takes the results of a reply's uses before anything else. So a `say` joins the next asking, after those results, and none is lost for coming while a use is open.
 
 **Why the kind checks what it reports.** An emission that did not pass its port would fail its turn's attempt (types §2.5), and the next attempt would ask the model again for a reply that it had already given. Checked by the kind, a report that does not pass is the model's to mend, as a `submit` is.
 
