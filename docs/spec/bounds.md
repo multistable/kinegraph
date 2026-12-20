@@ -37,6 +37,7 @@ A run's output is a value too. One that passes the bound cannot be worked out, a
 | the items that a map takes, and how many are at work at one time | [kinds](kinds.md) §3 |
 | how long a wait and an approval may last | kinds §4, §6 |
 | how often a worker beats, when an attempt is lost, and how long a worker's request for jobs waits | worker §4, §5 |
+| the id that a turn gives a job or an approval that it asks for | worker §3 |
 | a request's body, a list's page, and how long a request waits | API §1, §5, §6 |
 | what `http_request` reads of a reply, and what `llm` asks for | [pack](pack.md) §3, §6 |
 | how long a record is kept | [record](record.md) §5 |
