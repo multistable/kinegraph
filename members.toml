@@ -284,11 +284,12 @@ reads = ["typescript"]
 prepare = "pnpm --dir ui install --frozen-lockfile"
 
 # The design system's generated files, from its sources: the canvas's design tokens and
-# stylesheet, and three pages, of the design tokens, of the kit's classes and of the design
-# rules. A stale file is a finding, and so is each reason that nothing is written, at the file
-# that holds it: a table, contrast pairs, a kit or a folder of leaves that does not exist; a
-# table that is refused, or a font or licence that it names and that is missing; contrast pairs
-# that are refused; and a kit that a parser cannot read, at its line.
+# stylesheet, the page's stylesheet and the list of the kit's parts, and three pages, of the
+# design tokens, of the kit's classes and of the design rules. A stale file is a finding, and so
+# is each reason that nothing is written, at the file that holds it: a table, contrast pairs, a
+# kit or a folder of leaves that does not exist; a table that is refused, or a font or licence
+# that it names and that is missing; contrast pairs that are refused; and a kit that a parser
+# cannot read, at its line.
 [member.ui.check.design-system]
 run = "pnpm --dir ui run gen --check"
 report = "github"

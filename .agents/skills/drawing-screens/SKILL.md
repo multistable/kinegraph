@@ -30,7 +30,7 @@ Run `pnpm --dir ui run boards` from the repository's root. It reads the boards o
 
 1. No screen is built before its canvas is signed off, as `ui/AGENTS.md` says.
 2. Read the board's source, its post-its among it, and not a picture of it.
-3. Build with the kit's parts, the components of `ui/packages/kit/`, which the handbook shows (`pnpm --dir ui run handbook`); a screen gives each state its look. An addition joins the kit only through `ui/design-system/components/kit.css`, and the canvas's stylesheet is held to the signed-off one, byte for byte, by the test "the generated sheet is the signed-off one, byte for byte" in `ui/tools/tests/files.test.ts`: a change to the kit comes with a canvas that shows it, signed off.
+3. Build with the kit's parts; those in React are the components of `ui/packages/kit/`, which the handbook shows (`pnpm --dir ui run handbook`). A screen gives each state its look. An addition joins the kit only through `ui/design-system/components/kit.css`, and the canvas's stylesheet is held to the signed-off one, byte for byte, by the test "the generated sheet is the signed-off one, byte for byte" in `ui/tools/tests/files.test.ts`: a change to the kit comes with a canvas that shows it, signed off.
 
 ## Build the artifact again
 
