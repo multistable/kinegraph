@@ -6,7 +6,7 @@ Every way in which the work of a run fails has a name, its *error type*. The eng
 
 ## 1. An error, a failure and a violation
 
-**An error** is an exact object ([types](types.md) §2.1) of two keys, `type` and `message`, and of a third, `details`, where its error type states any. Only the two errors that a provider's worker gives of an upkeep may hold `details` that nothing states (§3.4).
+**An error** is an exact object ([types](types.md) §2.1) of two keys, `type` and `message`, and of a third, `details`, where its error type states any. The errors that a provider's worker gives of an upkeep are the one exception, and §3.4 states it.
 
 | Key | What it holds |
 |---|---|
@@ -56,7 +56,7 @@ Each of these is the error of a firing that failed, or of one that closed on `fa
 | `attempt.crashed` | the kind's code ended in an error that it did not give as a failure, and its library caught it | | allowed |
 | `closing.missing` | the work of a mounted process ended while its firing was open (machine §5.3) | | not allowed |
 | `result.violated` | a result did not pass a schema (worker §3) | the violation, with `at` counted from the result | allowed |
-| `failure.violated` | a failure did not pass (§4, §3.4): it was not in the form of a failure (§1), or it named an error type that the kind does not state and that no library or provider makes, or it held details that do not pass what is stated for its error type | the violation, with `at` counted from the failure | as the failure said |
+| `failure.violated` | a failure did not pass. One that arrived for a firing's attempt (§4) was not in the form of a failure (§1), or named an error type that the kind does not state and that no library or provider makes, or held details that do not pass what is stated for its error type. One that a provider's worker gave of an upkeep was not in the form that §3.4 gives | the violation, with `at` counted from the failure | as the failure said |
 | `secret.not_found` | the library found no secret of a name that the configuration reads | `name`, the secret's | not allowed |
 | `connection.not_found` | the provider knows no connection of the name that the node gives ([providers](providers.md) §3) | `name`, the connection's | not allowed |
 | `config.violated` | the node's configuration does not pass its kind's schema: as the engine found with its reads resolved, when the firing started, or as the library found with its secrets in | the violation | not allowed |
@@ -92,7 +92,7 @@ A run that ends as `failed` has one of these as its error ([record](record.md) �
 |---|---|
 | `subscription.no_result` | an upkeep's result held nothing for a subscription that its job asked for (providers §5) |
 
-An upkeep's job is of no kind (providers §5), so no manifest states what its work fails with. Two errors of an upkeep come from the provider's worker: the failure that the worker settles an attempt at the job with, and the `error` that the job's result gives for a subscription. Both are held to the form alone, whatever error type they name: an error type written as §2 says, a `message`, and for the failure the two keys of §1; and where either holds `details`, they are an object of any keys. An attempt at the job is tried as a firing's work is, and fails with an error of §3.1 where the same happened to it.
+An upkeep's job is of no kind (providers §5), so no manifest states what its work fails with. Some errors of an upkeep come from the provider's worker: the failure that the worker settles an attempt at the job with, and each `error` that the job's result gives for a subscription. Each is held to this form alone, whatever error type it names: an exact object of `type` and `message` and, for the failure, of the two keys of a failure, each as §1 gives it, and of `details` or none, an object of any keys. No statement of an error type binds it, a row of §3 no more than a manifest. An attempt at the job is tried as a firing's work is, and fails with an error of §3.1 where the same happened to it.
 
 ## 4. What a kind states
 
@@ -122,7 +122,7 @@ Neither law has its holder yet, and the change that builds a holder names it in 
 | | Law | Its holder, to come |
 |---|---|---|
 | X1 | **Every error of a run has a stated error type.** An error of a run, of a firing or of an item that the engine, a library, a provider or a runner makes has one of §3, made where its row says. One that a kind's code makes has one that the kind's manifest states | the types: §3 is one closed set of cases, written out for every client; a test for each row; and, for a kind's own, the validation of §4, under a suite over generated manifests |
-| X2 | **Details are what the error type states.** Every error, but for the two errors that a provider's worker gives of an upkeep (§3.4), holds the `details` that its error type states and no others, and none where it states none | a suite of properties over each error type of §3 and over generated manifests |
+| X2 | **Details are what the error type states.** Every error, but for those that a provider's worker gives of an upkeep (§3.4), holds the `details` that its error type states and no others, and none where it states none | a suite of properties over each error type of §3 and over generated manifests |
 
 ## 7. Words
 
@@ -130,7 +130,7 @@ Neither law has its holder yet, and the change that builds a holder names it in 
 |---|---|
 | **error** | what says that something failed: an error type, a message and, where it holds any, its details |
 | **error type** | the fixed name of a way of failing. An error holds it under the key `type` |
-| **details** | what an error holds beside its error type and its message, by keys that the error type states, or by any keys in the two errors that a provider's worker gives of an upkeep (§3.4) |
+| **details** | what an error holds beside its error type and its message, by keys that the error type states. §3.4 states the one exception |
 
 *Error type* is [graphs](graphs.md)' word, said whole, since a type alone is what a value may be (types §2.1). A *failure* is [runs](runs.md)' word for the value that an attempt settles with where its work did not succeed, and a *violation* is the [types](types.md) page's for what describes a value that does not pass. This page states the form of both (§1).
 

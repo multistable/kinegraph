@@ -135,7 +135,7 @@ This object is the job's `given`. `deployment` is the deployment's number (deplo
 | `subscribed` | wanted key of a subscription: the `key`, and either the subscription's `id`, a text, or an `error` ([errors](errors.md) §3.4) |
 | `removed` | unwanted subscription: its `id`, and an `error` where it could not be removed |
 
-A result that does not hold the two lists in this form does not pass, and its attempt is a failed one, as any attempt is whose result does not pass (worker §3). The job's failure, and each `error` of its result, are held to the form of an error and to no stated error type ([errors](errors.md) §3.4).
+A result that does not hold the two lists in this form does not pass, and its attempt is a failed one, as any attempt is whose result does not pass (worker §3). The failure that the provider's worker settles an attempt at the job with, and each `error` of its result, are held as [errors](errors.md) §3.4 says.
 
 **A result is applied to a subscription as it then is,** which a deployment may have changed since the job was asked. When the job settles with a result:
 
