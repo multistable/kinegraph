@@ -35,7 +35,7 @@ A violation never carries the value. It does not say where the value entered: wh
 
 **An error type is two or more parts joined by dots.** Each part is a lower-case letter and then lower-case letters, digits and `_`: `attempt.lost`, `shop.busy`.
 
-**A kind's own error type opens with the kind's namespace** ([document](document.md) §2), so a kind `shop.refund@1` states `shop.busy` and never `billing.busy`. A kind with no namespace is kinegraph's own, and the page that states the kind states its error types ([pack](pack.md)).
+**A kind's own error type opens with the kind's namespace** ([document](document.md) §2), so a kind `shop.refund@1` states `shop.busy` and never `billing.busy`. A kind with no namespace is kinegraph's own, and the page that states the kind states its error types ([pack](pack.md), [agent](agent.md)).
 
 **No kind states an error type of §3.** The engine, a library, a provider and a runner make those, each where its row says.
 
