@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// The leaves: how one is read, and each fault of a leaf, a link or an ID that the checks find.
+// The leaves: how one is read, and each fault of a leaf or an ID that the checks find.
 import { expect, test } from "vitest";
 
-import { idFaults, leaf, leafFaults, linkFaults, links, type Look } from "../src/leaves.ts";
+import { idFaults, leaf, leafFaults, type Look } from "../src/leaves.ts";
 
 const TESTS = "ui/tools/tests/colour.test.ts";
 const PATH = "ui/design-system/foundations/colour.md";
@@ -15,7 +15,6 @@ function small(): Look {
     ["a", ""],
     ["ui/design-system/foundations/tokens.json", "{}"],
     ["ui/design-system/foundations/contrast.json", "{}"],
-    ["ui/design-system/foundations/a(1).md", ""],
     [PATH, ""],
   ]);
   return { exists: (path) => files.has(path), read: (path) => files.get(path) };
@@ -269,151 +268,6 @@ test("a planted leaf fault is found", () => {
 
   expect(found).toEqual(planted.map(([, faults]) => faults));
   expect(twice).toEqual([`${other}: DS-COLOUR-001 is another design rule's ID`]);
-});
-
-/**
- * A link that leads to no file of the repository is found, inline or in a reference definition; an
- * outside address, an anchor, a link that leads to a file, and a link in code are not.
- *
- * Scenario: a page in `ui/design-system/` links to files that exist, written in brackets, with a
- * title, with an anchor, and with parentheses in the name; to files that do not, one of a
- * one-character name and one whose name opens with `:`; to an anchor of its own; and to outside
- * addresses, one of a one-letter scheme. It defines references to a file that exists, and to two
- * that do not, one in angle brackets and one at an indent; holds links to missing files in a code
- * span, in one of two backticks, in one that holds spaces, and in a fence of code, on its opening
- * line and inside it, after a blank line too; and holds lone backticks, each parted from the next by
- * a blank line, empty or of spaces or of a tab, and a link to a missing file between each two. A
- * page with no link is read too, and where each target stands is read, after a code span and a
- * space, and none where a link has no target.
- *
- * Expected behavior:
- * - the eight links to missing files outside code alone are found, in their order, since a code
- *   span ends with its paragraph;
- * - the page with no link has no fault;
- * - each target is read where it stands.
- */
-test("a link to no file is found", () => {
-  const page = [
-    "[tokens](foundations/tokens.json)",
-    "[gone](foundations/gone.md#why)",
-    "[here](#why)",
-    "[WCAG](https://www.w3.org/TR/WCAG22/)",
-    "([in brackets](foundations/tokens.json))",
-    '[titled](foundations/tokens.json "the tokens")',
-    "[anchored](foundations/tokens.json#color)",
-    "",
-    "[angled]: <foundations/gone-angled.md>",
-    "",
-    "[short](b)",
-    "[colon](:gone)",
-    "[one letter](a:b)",
-    "[paired](foundations/a(1).md)",
-    "In code: `[a](code.md)`, ``[b](code.md)``, `a [c](code.md) b`.",
-    "A lone ` here.",
-    "",
-    "[lone](gone-lone.md), and ` there.",
-    "  ",
-    "[spaces](gone-spaces.md), and ` there.",
-    "\t",
-    "[tab](gone-tab.md), and ` there.",
-    "",
-    "[ref]: foundations/tokens.json",
-    "  [gone ref]: foundations/gone-ref.md",
-    "",
-    "```[c](opening.md)",
-    "[d](fenced.md)",
-    "",
-    "[e](fenced.md)",
-    "```",
-  ].join("\n");
-
-  expect(linkFaults("ui/design-system/README.md", page, small())).toEqual([
-    "ui/design-system/README.md: links to foundations/gone.md, which does not exist",
-    "ui/design-system/README.md: links to foundations/gone-angled.md, which does not exist",
-    "ui/design-system/README.md: links to b, which does not exist",
-    "ui/design-system/README.md: links to :gone, which does not exist",
-    "ui/design-system/README.md: links to gone-lone.md, which does not exist",
-    "ui/design-system/README.md: links to gone-spaces.md, which does not exist",
-    "ui/design-system/README.md: links to gone-tab.md, which does not exist",
-    "ui/design-system/README.md: links to foundations/gone-ref.md, which does not exist",
-  ]);
-  expect(links("  [r]: <x.md>\n[s](y.md) `a` [t]( z.md ) [e]() [f](<>)")).toEqual([
-    { at: 8, target: "x.md" },
-    { at: 18, target: "y.md" },
-    { at: 33, target: "z.md" },
-  ]);
-  expect(linkFaults("ui/design-system/README.md", "no link", small())).toEqual([]);
-});
-
-/**
- * A link's target is read where CommonMark reads one, and nowhere else.
- *
- * Scenario: a page links inline to missing files after a space, on the next line, in angle
- * brackets with a space in the name or of one character, with a pair of empty parentheses in the name, and with a colon
- * after its anchor; it defines references to missing files whose target follows on the next line,
- * after a tab or spaces on each side of the line break, whose label runs over two lines, whose
- * target holds angle brackets, and at three spaces. It also holds texts that CommonMark reads as
- * no link: an empty target, bare or in angle brackets; angle brackets that hold another or a line
- * break; a reference at four spaces or inside a line; labels of a space alone, opening or closing
- * with another bracket, or holding one; and a reference whose target follows a blank line.
- *
- * Expected behavior:
- * - each missing file of a link is found, in its order, named as its target names it;
- * - no text that is no link is read as one.
- */
-test("a link's target is read where CommonMark reads one", () => {
-  const page = [
-    "[spaced]( gone-spaced.md )",
-    "[broken](",
-    "  gone-broken.md)",
-    "[angled](<gone file.md>) [one](<g>)",
-    "[paired](gone().md) [colon](gone-colon.md#part:one)",
-    "[empty]() [empty angled](<>) [lt](<gone<lt.md>) [nl](<gone",
-    "nl.md>)",
-    "",
-    "[next]:",
-    "gone-next.md",
-    "[tabbed]:\t",
-    "\tgone-tabbed.md",
-    "[spaced ref]: ",
-    " gone-spaced-ref.md",
-    "[two",
-    "lines]: gone-label.md",
-    "[sign]: gone<1>.md",
-    "   [three]: gone-three.md",
-    "    [four]: gone-four.md",
-    "Text [mid]: gone-mid.md",
-    "[ ]: gone-space-label.md",
-    "[[b]: gone-bracket.md",
-    "[]]: gone-close.md",
-    "[a]b]: gone-after.md",
-    "[a[b]: gone-open.md",
-    "[blank]:",
-    "",
-    "gone-after-blank.md",
-  ].join("\n");
-
-  const missing = linkFaults("ui/design-system/README.md", page, small()).map((fault) =>
-    fault.replace(
-      /^ui\/design-system\/README\.md: links to ([\s\S]*), which does not exist$/u,
-      "$1",
-    ),
-  );
-
-  expect(missing).toEqual([
-    "gone-spaced.md",
-    "gone-broken.md",
-    "gone file.md",
-    "g",
-    "gone().md",
-    "gone-colon.md",
-    "gone-next.md",
-    "gone-tabbed.md",
-    "gone-spaced-ref.md",
-    "gone-label.md",
-    "gone<1>.md",
-    "gone-three.md",
-  ]);
 });
 
 /**

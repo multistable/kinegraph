@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // The design system as the repository holds it: its generated files current, the canvas's
-// stylesheet the one signed off, and its leaves, links and IDs whole.
+// stylesheet the one signed off, and its leaves and IDs whole.
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
 import { DESIGN, generate, GENERATED, leaves, look, textOf } from "../src/files.ts";
-import { idFaults, leafFaults, linkFaults } from "../src/leaves.ts";
+import { idFaults, leafFaults } from "../src/leaves.ts";
 
 const ROOT = new URL("../../../", import.meta.url);
 const outcome = await generate(ROOT);
@@ -107,32 +107,6 @@ test("every leaf is whole", () => {
 
   expect([read.length, read.flatMap(({ rules }) => rules).length]).toEqual([10, 40]);
   expect(leafFaults(read, look(ROOT))).toEqual([]);
-});
-
-/**
- * Every link of the design system's pages, and of the UI's hub, leads to a file.
- *
- * Scenario: every Markdown file under `ui/design-system/`, and `ui/AGENTS.md`, is read for links.
- *
- * Expected behavior:
- * - the README, the index and the sign-off record are among them;
- * - no link leads to a file that does not exist.
- */
-test("every link leads to a file", () => {
-  const pages = [...under(`${DESIGN}/`).filter((path) => path.endsWith(".md")), "ui/AGENTS.md"];
-
-  const faults = pages.flatMap((path) =>
-    linkFaults(path, readFileSync(new URL(path, ROOT), "utf8"), look(ROOT)),
-  );
-
-  expect(pages).toEqual(
-    expect.arrayContaining([
-      `${DESIGN}/README.md`,
-      GENERATED.rulesPage,
-      `${DESIGN}/canvases/system/sign-off.md`,
-    ]),
-  );
-  expect(faults).toEqual([]);
 });
 
 /**
