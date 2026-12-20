@@ -272,45 +272,80 @@ const DESIGNED = Object.fromEntries(
   ].map(([path = "", body = ""]) => [`ui/design-system/${path}`, body]),
 );
 
+/** Returns a small repository that holds the design system and the files given, with the program. */
+function programmed(files: Readonly<Record<string, string>>): string {
+  const root = holding({ ...DESIGNED, ...files });
+  taking(root, "artifact.ts");
+  return root;
+}
+
 /**
- * The program prints the hashes with `--hash`, and writes the files into the folder given.
+ * The program prints the hashes with `--hash`.
  *
- * Scenario: in a small repository, the program runs with `--hash`; with a folder, given from the
- * repository's root, which exists and holds a file but no `project/`; and with a folder and a
- * live index.
+ * Scenario: in a small repository, the program runs with `--hash`.
  *
  * Expected behavior:
- * - with `--hash` it exits 0, and prints the hash, then each file's hash and path;
- * - with a folder it exits 0, says how many files it wrote under the folder's `project`, read from
- *   the repository's root, and writes each as the artifact holds it, but the artifact's index,
- *   which holds the time of the build; with a live index, the artifact's index keeps the first
- *   build and dates this one to the second.
+ * - it exits 0, and prints the hash, then each file's hash and path.
  */
-test("the program prints the hashes, or writes the files", () => {
-  const first = { v: 3, layout: "files", createdOnFiles: { v: 1, at: "2026-12-01T09:00:00Z" } };
-  const root = holding({ ...DESIGNED, "live.json": JSON.stringify(first), "a/notes.md": "kept" });
-  taking(root, "artifact.ts");
+test("the program prints the hashes", () => {
+  const root = programmed({});
   const files = artifact(artifactSources(rooted(root)), CHANGE);
 
-  const ran = [
-    run(root, "artifact.ts", "--hash"),
-    run(root, "artifact.ts", "a"),
-    run(root, "artifact.ts", "b", "--index", "live.json"),
-  ];
+  const [status, lines] = run(root, "artifact.ts", "--hash");
+
+  expect([status, lines]).toEqual([0, [hash(files), ...hashes(files)]]);
+});
+
+/**
+ * The program writes the files into the folder given.
+ *
+ * Scenario: in a small repository, the program runs with a folder, given from the repository's
+ * root, which exists and holds a file but no `project/`.
+ *
+ * Expected behavior:
+ * - it exits 0, and says how many files it wrote under the folder's `project`, read from the
+ *   repository's root;
+ * - it writes each as the artifact holds it, but the artifact's index, which holds the time of the
+ *   build.
+ */
+test("the program writes the files into the folder given", () => {
+  const root = programmed({ "a/notes.md": "kept" });
+  const files = artifact(artifactSources(rooted(root)), CHANGE);
+
+  const [status, lines] = run(root, "artifact.ts", "a");
 
   const project = join(realpathSync(root), "a", "project");
-  const index = readFileSync(join(root, "b", "project", "design-system.json"), "utf8");
-  expect(ran.map(([status, lines]) => [status, lines])).toEqual([
-    [0, [hash(files), ...hashes(files)]],
-    [0, [`${files.length} files under ${project}`]],
-    [0, [`${files.length} files under ${join(realpathSync(root), "b", "project")}`]],
-  ]);
+  expect([status, lines]).toEqual([0, [`${files.length} files under ${project}`]]);
   expect(
     files
       .filter(({ path }) => path !== "design-system.json")
       .filter(({ path, body }) => !readFileSync(join(project, path)).equals(Buffer.from(body)))
       .map(({ path }) => path),
   ).toEqual([]);
+});
+
+/**
+ * With a live index, the artifact's index that the program writes keeps the first build, and dates
+ * this one.
+ *
+ * Scenario: in a small repository that holds a live index of a first build, the program runs with
+ * a folder and that index.
+ *
+ * Expected behavior:
+ * - it exits 0, and says how many files it wrote under the folder's `project`, read from the
+ *   repository's root;
+ * - the artifact's index keeps the first build, and dates this one to the second.
+ */
+test("with a live index, the program keeps the first build and dates this one", () => {
+  const first = { v: 3, layout: "files", createdOnFiles: { v: 1, at: "2026-12-01T09:00:00Z" } };
+  const root = programmed({ "live.json": JSON.stringify(first) });
+  const files = artifact(artifactSources(rooted(root)), CHANGE);
+
+  const [status, lines] = run(root, "artifact.ts", "b", "--index", "live.json");
+
+  const project = join(realpathSync(root), "b", "project");
+  const index = readFileSync(join(project, "design-system.json"), "utf8");
+  expect([status, lines]).toEqual([0, [`${files.length} files under ${project}`]]);
   expect(index).toContain('"createdOnFiles": {\n    "v": 1,\n    "at": "2026-12-01T09:00:00Z"');
   expect(index).toMatch(/"lastChange": \{\n {4}"by": "Claude",\n {4}"at": "[\d-]{10}T[\d:]{8}Z"/u);
 });
@@ -333,27 +368,34 @@ const UNTAKEN: [string[], string][] = [
  * The program takes its words in three forms alone, `--hash`, `<folder>` and
  * `<folder> --index <file>`, and refuses any others, writing nothing.
  *
- * Scenario: in a small repository that holds a file `live.json`, the program runs with no word;
- * with an empty word, or `-h`, as the first; with `--index`, alone or with a file; with `--hash`
- * and a word after it, or `--index` and a file; with a folder and `--index` alone; with a folder,
- * an option of another name and the file; and with a folder, `--index`, the file and a word after
- * them.
+ * Scenario: in a small repository that holds a file `live.json`, the program runs once with the
+ * words of a case of `UNTAKEN`: no word; an empty word, or `-h`, as the first; `--index`, alone or
+ * with a file; `--hash` and a word after it, or `--index` and a file; a folder and `--index` alone;
+ * a folder, an option of another name and the file; or a folder, `--index`, the file and a word
+ * after them.
  *
  * Expected behavior:
- * - each exits 1, says what it takes, and prints nothing;
- * - none writes a `project/` under its first word, or under the root where that word is empty or
+ * - it exits 1, says what it takes, and prints nothing;
+ * - it writes no `project/` under its first word, or under the root where that word is empty or
  *   there is none.
  */
-test("the program refuses words of none of its three forms, and writes nothing", () => {
-  const root = holding({ ...DESIGNED, "live.json": "{}" });
-  taking(root, "artifact.ts");
+test.each(UNTAKEN)(
+  "the program refuses words of none of its three forms, and writes nothing: %j",
+  (words, folder) => {
+    const root = programmed({ "live.json": "{}" });
 
-  const ran = UNTAKEN.map(([words]) => run(root, "artifact.ts", ...words));
+    const [status, lines, said] = run(root, "artifact.ts", ...words);
 
-  expect(ran.map(([status, lines, said]) => [status, lines, said.includes(USAGE)])).toEqual(
-    UNTAKEN.map(() => [1, [], true]),
-  );
-  expect(UNTAKEN.filter(([, folder]) => existsSync(join(root, folder, "project")))).toEqual([]);
+    expect([status, lines, said.includes(USAGE)]).toEqual([1, [], true]);
+    expect(existsSync(join(root, folder, "project"))).toBe(false);
+  },
+);
+
+/** An earlier build's `sync.json`. */
+const SYNC = JSON.stringify({
+  hash: "0123456789abcdef",
+  generator: "pnpm --dir ui run artifact",
+  files: [],
 });
 
 /**
@@ -362,15 +404,7 @@ test("the program refuses words of none of its three forms, and writes nothing",
  * `v`, and one of no `layout`.
  */
 const NO_INDEX: [string, string, string][] = [
-  [
-    "out/project/sync.json",
-    JSON.stringify({
-      hash: "0123456789abcdef",
-      generator: "pnpm --dir ui run artifact",
-      files: [],
-    }),
-    "an object whose `v` is missing and whose `layout` is missing",
-  ],
+  ["out/project/sync.json", SYNC, "an object whose `v` is missing and whose `layout` is missing"],
   ["list.json", "[1]", "a list"],
   ["text.json", '"x"', 'the value "x"'],
   [
@@ -382,50 +416,61 @@ const NO_INDEX: [string, string, string][] = [
 ];
 
 /**
- * The program refuses a file given as the live index that holds no index, and a folder whose
- * `project/` exists, and writes nothing.
+ * The program refuses a file given as the live index that holds no index, and writes nothing.
  *
- * Scenario: in a small repository that holds an earlier build's `sync.json` in `out/project/`, and
- * an empty `empty/project/`, the program runs with a folder of its own and each file of `NO_INDEX`
- * as the live index; then with `out` as the folder; then with `empty`.
+ * Scenario: in a small repository that holds a file of `NO_INDEX`, the program runs with a folder
+ * of its own and that file as the live index.
  *
  * Expected behavior:
- * - each run with a file exits 1, prints nothing, names the file, says what it holds, and asks for
- *   the live `project/design-system.json`, and none writes its folder;
- * - the runs with `out` and `empty` each exit 1, print nothing, name the folder's `project`, say
- *   why and what to give; `out/project/` holds its `sync.json` alone, as before, and
- *   `empty/project/` stays empty.
+ * - it exits 1, prints nothing, names the file, says what it holds, and asks for the live
+ *   `project/design-system.json`;
+ * - it does not write its folder.
  */
-test("the program refuses a file that is no index, or a used folder, and writes nothing", () => {
-  const root = holding({
-    ...DESIGNED,
-    ...Object.fromEntries(NO_INDEX.map(([path, body]) => [path, body])),
-  });
-  mkdirSync(join(root, "empty/project"), { recursive: true });
-  taking(root, "artifact.ts");
-  const at = (path: string): string => join(realpathSync(root), path);
+test.each(NO_INDEX)(
+  "the program refuses a file that is no index, and writes nothing: %s",
+  (path, body, holds) => {
+    const root = programmed({ [path]: body });
 
-  const ran = [
-    ...NO_INDEX.map(([path], n) => run(root, "artifact.ts", `f${n}`, "--index", path)),
-    run(root, "artifact.ts", "out"),
-    run(root, "artifact.ts", "empty"),
-  ];
+    const [status, lines, said] = run(root, "artifact.ts", "f", "--index", path);
 
-  expect(ran.map(([status, lines, said]) => [status, lines, refusal(said)])).toEqual([
-    ...NO_INDEX.map(([path, , holds]) => [
+    expect([status, lines, refusal(said)]).toEqual([
       1,
       [],
-      `${at(path)} holds no index of the artifact, but ${holds}: give the live \`project/design-system.json\``,
-    ]),
-    ...["out", "empty"].map((folder) => [
-      1,
-      [],
-      `${at(`${folder}/project`)} exists, and this program writes only into a \`project/\` that it makes, so that no file of an earlier build stands beside the new ones: give a folder that holds no \`project/\`, or remove it`,
-    ]),
-  ]);
-  expect(NO_INDEX.filter((_, n) => existsSync(join(root, `f${n}`)))).toEqual([]);
-  expect(["out", "empty"].map((folder) => readdirSync(join(root, folder, "project")))).toEqual([
-    ["sync.json"],
+      `${join(realpathSync(root), path)} holds no index of the artifact, but ${holds}: give the live \`project/design-system.json\``,
+    ]);
+    expect(existsSync(join(root, "f"))).toBe(false);
+  },
+);
+
+/** Folders whose `project/` exists, each with what it holds: an earlier build's `sync.json`, or none. */
+const USED: [string, string[]][] = [
+  ["out", ["sync.json"]],
+  ["empty", []],
+];
+
+/**
+ * The program refuses a folder whose `project/` exists, and writes nothing.
+ *
+ * Scenario: in a small repository where the folder of a case of `USED` holds a `project/` with the
+ * files of the case, the program runs with that folder.
+ *
+ * Expected behavior:
+ * - it exits 1, prints nothing, names the folder's `project`, says why and what to give;
+ * - the folder's `project/` holds what it held, as before: `out/project/` its `sync.json` alone,
+ *   and `empty/project/` nothing.
+ */
+test.each(USED)("the program refuses a used folder, and writes nothing: %s", (folder, held) => {
+  const root = programmed(
+    Object.fromEntries(held.map((name) => [`${folder}/project/${name}`, SYNC])),
+  );
+  mkdirSync(join(root, folder, "project"), { recursive: true });
+
+  const [status, lines, said] = run(root, "artifact.ts", folder);
+
+  expect([status, lines, refusal(said)]).toEqual([
+    1,
     [],
+    `${join(realpathSync(root), folder, "project")} exists, and this program writes only into a \`project/\` that it makes, so that no file of an earlier build stands beside the new ones: give a folder that holds no \`project/\`, or remove it`,
   ]);
+  expect(readdirSync(join(root, folder, "project"))).toEqual(held);
 });
