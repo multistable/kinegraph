@@ -11,14 +11,15 @@
 // It takes no other word: given one, or a word after `--check`, it writes nothing, says what it
 // takes, and exits 1.
 //
-// A table of design tokens, its contrast pairs or a kit that does not exist is said so. A table
-// that is refused is said, reason by reason: each field that its schema refuses; once the schema
-// takes the table, each disagreement between its fields; and once none remains, each font or
-// licence file that it names and that is missing, then each contrast pair that is refused.
-// Nothing is written, and it exits 1. With
-// `--check`, a stale file and a reason are each a line in the form that GitHub reads,
-// `::error file=<path>,line=1,…,title=<what>::<what is wrong>`, so that `cargo xtask verify` reads
-// them as findings.
+// A table of design tokens, its contrast pairs, a kit or a folder of leaves that does not exist is
+// said so. A table that is refused is said, reason by reason: each field that its schema refuses;
+// once the schema takes the table, each disagreement between its fields; and once none remains,
+// each font or licence file that it names and that is missing, then each contrast pair that is
+// refused. Nothing is written, and it exits 1. With `--check`, a stale file and a reason are each a
+// line in the form that GitHub reads, `::error file=<path>,line=1,…,title=<what>::<what is wrong>`,
+// at the file that holds it: a missing source at its own path, the table's reasons and its missing
+// files at the table, and the pairs' reasons at `contrast.json`. `cargo xtask verify` reads them as
+// findings.
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 
@@ -26,9 +27,6 @@ import { COMMAND, generate } from "./src/files.ts";
 
 /** The repository's root, from which every path here is named. */
 const ROOT = new URL("../../", import.meta.url);
-
-/** The table of design tokens, which a refusal names. */
-const TABLE = "ui/design-system/foundations/tokens.json";
 
 /** Returns a finding in the form that GitHub reads, at the first line of a file. */
 function finding(path: string, title: string, says: string, help: string): string {
@@ -60,15 +58,10 @@ if (!check && words.length > 0) {
 const outcome = await generate(ROOT);
 const said =
   outcome.kind === "refused"
-    ? outcome.faults.map((fault) =>
+    ? outcome.faults.map(({ path, says }) =>
         check
-          ? finding(
-              TABLE,
-              "refused",
-              fault,
-              "change the sources as the design system's README says",
-            )
-          : `refused: ${fault}`,
+          ? finding(path, "refused", says, "change the sources as the design system's README says")
+          : `refused: ${says}`,
       )
     : (await Promise.all(outcome.files.map(({ path, text }) => renew(check, path, text)))).flat();
 if (outcome.kind === "refused") {

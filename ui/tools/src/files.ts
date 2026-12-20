@@ -42,10 +42,16 @@ export interface Written {
   readonly text: string;
 }
 
+/** A reason why the generated files cannot be written, and the file that holds it. */
+export interface Fault {
+  readonly path: string;
+  readonly says: string;
+}
+
 /** The generated files, or each reason why they cannot be written. */
 export type Outcome =
   | { readonly kind: "written"; readonly files: readonly Written[] }
-  | { readonly kind: "refused"; readonly faults: readonly string[] };
+  | { readonly kind: "refused"; readonly faults: readonly Fault[] };
 
 /** Returns a file's text, by its path from the root given, or nothing where it does not exist. */
 export function textOf(root: URL, path: string): string | undefined {
@@ -113,22 +119,34 @@ export async function generate(root: URL): Promise<Outcome> {
     (path) => !existsSync(new URL(path, root)),
   );
   if (absent.length > 0) {
-    return { kind: "refused", faults: absent.map((path) => `${path} does not exist`) };
+    return {
+      kind: "refused",
+      faults: absent.map((path) => ({ path, says: `${path} does not exist` })),
+    };
   }
   const source = readFileSync(new URL(TABLE_FILE, root), "utf8");
   const taken = read(source);
   if (taken.kind === "refused") {
-    return taken;
+    return { kind: "refused", faults: taken.faults.map((says) => ({ path: TABLE_FILE, says })) };
   }
   const { table } = taken;
   const needed = table.fonts.flatMap(({ file, family }) => [file, `fonts/${licenceFile(family)}`]);
   const missing = needed.filter((path) => !existsSync(new URL(`${DESIGN}/${path}`, root)));
   if (missing.length > 0) {
-    return { kind: "refused", faults: missing.map((path) => `${DESIGN}/${path} does not exist`) };
+    return {
+      kind: "refused",
+      faults: missing.map((path) => ({
+        path: TABLE_FILE,
+        says: `${DESIGN}/${path} does not exist`,
+      })),
+    };
   }
   const listed = pairs(readFileSync(new URL(CONTRAST_FILE, root), "utf8"), table);
   if (listed.kind === "refused") {
-    return listed;
+    return {
+      kind: "refused",
+      faults: listed.faults.map((says) => ({ path: CONTRAST_FILE, says })),
+    };
   }
   const kit = readFileSync(new URL(KIT_FILE, root), "utf8");
   const sheet = kinegraphCss({

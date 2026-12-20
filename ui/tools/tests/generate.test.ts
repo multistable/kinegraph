@@ -196,9 +196,9 @@ function writtenWith(files: Readonly<Record<string, string>>): Promise<Outcome> 
   return generate(pathToFileURL(`${repository(table([FONT]), files)}/`));
 }
 
-/** Returns the reasons of a refusal, and none where the files are written. */
-function faultsOf(outcome: Outcome): readonly string[] {
-  return outcome.kind === "refused" ? outcome.faults : [];
+/** Returns the reasons of a refusal, each with the file that holds it, and none where the files are written. */
+function faultsOf(outcome: Outcome): (readonly [string, string])[] {
+  return outcome.kind === "refused" ? outcome.faults.map((fault) => [fault.path, fault.says]) : [];
 }
 
 /** Returns the length of each line of prose of the index of design rules, written with the files given. */
@@ -257,32 +257,39 @@ test("a table whose font has no file is refused", async () => {
 
   expect(outcomes.map((outcome) => faultsOf(outcome))).toEqual([
     [
-      "ui/design-system/fonts/Face.ttf does not exist",
-      "ui/design-system/fonts/OFL-Face.txt does not exist",
+      [TABLE, "ui/design-system/fonts/Face.ttf does not exist"],
+      [TABLE, "ui/design-system/fonts/OFL-Face.txt does not exist"],
     ],
-    ["ui/design-system/fonts/OFL-Face.txt does not exist"],
-    ["ui/design-system/fonts/Face.ttf does not exist"],
+    [[TABLE, "ui/design-system/fonts/OFL-Face.txt does not exist"]],
+    [[TABLE, "ui/design-system/fonts/Face.ttf does not exist"]],
     [],
   ]);
   expect(outcomes.map(({ kind }) => kind)).toEqual(["refused", "refused", "refused", "written"]);
 });
 
 /**
- * Contrast pairs that name a colour that the table lacks are refused, and no file is written.
+ * Contrast pairs that name a colour that the table lacks are refused at `contrast.json`, and no file
+ * is written.
  *
- * Scenario: a small repository's contrast pairs hold a text pair in a colour that its table lacks.
+ * Scenario: a small repository's contrast pairs hold a text pair in a colour that its table lacks;
+ * the files are written from it, then the check runs.
  *
  * Expected behavior:
- * - the generated files are refused, with one reason, which names the entry and the colour.
+ * - the generated files are refused, with one reason, which names the entry and the colour, at
+ *   `contrast.json`;
+ * - the check exits 1, with one finding `refused` at `contrast.json`.
  */
 test("contrast pairs of no colour of the table are refused", async () => {
   const listed = JSON.stringify({ text: [{ text: "paper", beside: "black" }] });
+  const root = repository(table(), { [CONTRAST]: listed });
 
-  const outcome = await generate(pathToFileURL(`${repository(table(), { [CONTRAST]: listed })}/`));
+  const outcome = await generate(pathToFileURL(`${root}/`));
+  const [checked, found] = run(root, "--check");
 
   expect(faultsOf(outcome)).toEqual([
-    "contrast.json: `text[0]` names `paper`, which is no colour of the table",
+    [CONTRAST, "contrast.json: `text[0]` names `paper`, which is no colour of the table"],
   ]);
+  expect([checked, found.map((line) => where(line))]).toEqual([1, [at(CONTRAST, "refused")]]);
 });
 
 /**
@@ -318,11 +325,9 @@ test("a repository with no table, no pairs, no kit or no folder of leaves is ref
     ),
   );
 
-  expect(said).toEqual([
-    [TABLE, CONTRAST, KIT, ...folders].map((path) => `${path} does not exist`),
-    [`${TABLE} does not exist`],
-    [`${CONTRAST} does not exist`],
-    [`${KIT} does not exist`],
-    [`${DESIGN}/words does not exist`],
-  ]);
+  expect(said).toEqual(
+    [[TABLE, CONTRAST, KIT, ...folders], [TABLE], [CONTRAST], [KIT], [`${DESIGN}/words`]].map(
+      (paths) => paths.map((path) => [path, `${path} does not exist`]),
+    ),
+  );
 });
