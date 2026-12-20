@@ -16,7 +16,7 @@ const KIT = readFileSync(new URL("components/kit.css", DESIGN), "utf8");
 
 /**
  * A selector of a part for a person: one that waits for a person, the count of them (a lit
- * readout), the act that moves it on, or the diamond of the mark of an approval or a held step.
+ * readout), the act that moves it on, or the diamond of the mark of an approval or a held firing.
  */
 const PERSON = /person|k-readout--lit|k-mark \.d\b/u;
 const COMMENT = /\/\*[\s\S]*?\*\//gu;
