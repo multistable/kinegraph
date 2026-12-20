@@ -43,8 +43,9 @@ No hub and no skill of this one loads by itself. Every path in a hub or a skill 
 - [`ui/`](ui/AGENTS.md): the web page that the program serves, and its design system.
 - `packaging/`: what packs the built program as a wheel and an image.
 - `charts/`: the Helm chart. It and `packaging/` have no hub.
-- [`tools/`](tools/AGENTS.md): what judges the repository. No member: its crate stands in the Rust workspace.
+- [`tools/`](tools/AGENTS.md): what judges the repository. No member: its crates stand in the Rust workspace.
 - `contracts/`: what `crates/` publishes for the others, generated and committed.
+- [`conformance/`](conformance/AGENTS.md): the recorded answers of the engine that kinegraph replaces, and the differences from them, listed with their reasons.
 
 ## Language
 
@@ -65,6 +66,4 @@ cargo xtask verify --member python  # one member's checks
 
 ## Pointers
 
-- [`CONTRIBUTING.md`](CONTRIBUTING.md): how a change is made, and the trailers a commit may end with
 - [`GOVERNANCE.md`](GOVERNANCE.md): who decides, and who merges
-- [`members.toml`](members.toml): each member, and each check that a change to it owes

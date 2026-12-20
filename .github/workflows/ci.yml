@@ -97,7 +97,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the toolchain that rust-toolchain.toml names
-        if: matrix.member == 'crates'
+        if: matrix.member == 'crates' || matrix.member == 'conformance'
         run: rustup toolchain install
       - name: Take the repository's own tool, and the tools that it pins
         uses: $/.github/actions/tools

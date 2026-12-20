@@ -101,6 +101,21 @@ fn each_fault_alone_gives_its_own_refusal() {
     }
 }
 
+/// A call in a space is named by `POST` alone: by another method, its address names no route.
+///
+/// Scenario: the request with no fault is asked by `GET`, `PUT`, `PATCH` and `DELETE`.
+///
+/// Expected behavior:
+/// - each is a problem of `unknown_route`, since its method and its address name no call (API §3, step 2).
+#[test]
+fn a_call_in_a_space_by_another_method_names_no_route() {
+    for method in ["GET", "PUT", "PATCH", "DELETE"] {
+        let replied = in_production(&asked(&[]).by(method)).unwrap();
+
+        assert_eq!(problem_of(&replied), Some(Reason::UnknownRoute), "{method}");
+    }
+}
+
 /// A request with several faults is refused by the earliest, with the very reply of that fault alone, and the reply is a problem.
 ///
 /// Scenario: a request is asked for each of the 120 sets of two faults or more: every pair, and every larger set.

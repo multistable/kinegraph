@@ -14,7 +14,7 @@ impl OwnAddresses {
         Self(addresses)
     }
 
-    /// Returns those of a server in development mode that listens on `address` and that its settings say no address of: `http://localhost`, and of `http://127.0.0.1` and `http://[::1]` the one at which it listens, each with its port (API §3).
+    /// Returns those of a server in development mode that listens on `address` and that its settings say no address of: `http://localhost`, and of `http://127.0.0.1` and `http://[::1]` the one at which it listens, each with its port where that is not the scheme's own (API §3).
     ///
     /// # Examples
     ///
