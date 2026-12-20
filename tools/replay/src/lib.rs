@@ -18,7 +18,7 @@ mod slots;
 use std::io::{self, Write};
 use std::path::Path;
 
-pub use case::Kind;
+pub use case::Type;
 pub use json::Json;
 pub use slots::{Answer, Returned, Slot, Slots, engine};
 
@@ -39,11 +39,11 @@ const FOUND: u8 = 1;
 /// The exit of a run that could not judge.
 const UNJUDGED: u8 = 2;
 
-/// Does what `words` ask for, asking each case of the folder through `slots`: writes each finding to `out`, and to `err` what it read. Returns the exit: 0 where it found nothing, 1 where it found a fault, and 2 where it could not judge.
+/// Does what `words` ask for, asking each case of the folder through `slots`: writes each finding to `out`, and to `err` what it read. Returns the exit: 0 where it found nothing, 1 where it found a fault, and 2 where it could not judge, or could not write `passed.txt`, which it says on `err`.
 ///
 /// # Errors
 ///
-/// Where `out` or `err` cannot be written.
+/// Where `out` or `err` cannot be written; never for a file of the folder.
 pub fn run(
     words: &[String],
     slots: Slots<'_>,
@@ -135,7 +135,13 @@ fn write(
         )?;
         return Ok(FOUND);
     }
-    let (ids, new) = passed::write(root, judged)?;
+    let (ids, new) = match passed::write(root, judged) {
+        Ok(written) => written,
+        Err(unjudged) => {
+            writeln!(err, "replay: {unjudged}")?;
+            return Ok(UNJUDGED);
+        }
+    };
     tables::write(root, &held.listed, &closed::held(&held.closures))?;
     writeln!(
         err,
@@ -153,12 +159,10 @@ fn check(
     out: &mut impl Write,
     err: &mut impl Write,
 ) -> io::Result<u8> {
-    let known = git::at_base(root, passed::NAME)
-        .map_err(Unjudged::Base)
-        .and_then(|base| {
-            let repository = git::repository(root).map_err(Unjudged::Repository)?;
-            Ok((base, repository))
-        });
+    let known = git::at_base(root, passed::NAME).and_then(|base| {
+        let repository = git::repository(root).map_err(Unjudged::Repository)?;
+        Ok((base, repository))
+    });
     let (base, repository) = match known {
         Ok(known) => known,
         Err(unjudged) => {

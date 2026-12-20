@@ -145,6 +145,18 @@ impl Json {
         }
     }
 
+    /// Returns what JSON writes the value as, in words: `null`, or a boolean, a number, a text, an array or an object.
+    pub(crate) fn written_as(&self) -> &'static str {
+        match self {
+            Self::Null => "null",
+            Self::Bool(_) => "a boolean",
+            Self::Number(_) => "a number",
+            Self::Text(_) => "a text",
+            Self::Array(_) => "an array",
+            Self::Object(_) => "an object",
+        }
+    }
+
     /// Returns the value at `pointer`, an RFC 6901 pointer from this one; none where nothing stands there.
     pub(crate) fn at(&self, pointer: &str) -> Option<&Self> {
         steps(pointer)?

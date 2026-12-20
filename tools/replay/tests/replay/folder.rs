@@ -38,16 +38,26 @@ impl Folder {
 
     /// Commits all that the folder holds, and makes that commit its base, `origin/main`.
     pub(crate) fn based(&self) {
-        self.git(&["add", "--all"]);
-        self.git(&["commit", "--quiet", "--allow-empty", "--message", "base"]);
+        self.commit("base");
         self.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
     }
 
-    /// Runs git with `words` in the folder, reading no settings but the repository's.
-    fn git(&self, words: &[&str]) {
+    /// Commits all that the folder holds, with the message `message`.
+    pub(crate) fn commit(&self, message: &str) {
+        self.git(&["add", "--all"]);
+        self.git(&["commit", "--quiet", "--allow-empty", "--message", message]);
+    }
+
+    /// Runs git with `words` in the folder, reading no settings and no repository but its own, and returns what it printed.
+    pub(crate) fn git(&self, words: &[&str]) -> String {
         let ended = Command::new("git")
             .args(words)
             .current_dir(&self.0)
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_INDEX_FILE")
+            .env_remove("GIT_WORK_TREE")
+            .env_remove("GIT_PREFIX")
+            .env_remove("GIT_COMMON_DIR")
             .env("GIT_CEILING_DIRECTORIES", env!("CARGO_TARGET_TMPDIR"))
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
@@ -66,6 +76,7 @@ impl Folder {
             "git {words:?}: {}",
             String::from_utf8_lossy(&ended.stderr)
         );
+        String::from_utf8(ended.stdout).unwrap()
     }
 
     /// Writes a file, with the folders that it needs.

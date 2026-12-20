@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! How a case is judged once its slot is filled: what a slot answers is compared with what was recorded, as the line writes it, apart from what a run makes.
 
-use replay::{Answer, Json, Kind, Returned, Slot};
+use replay::{Answer, Json, Returned, Slot, Type};
 
-use crate::cases::{ADDS, DRAWN, DRAWN_IN_A_SET, PICKED, REFUSES, STAMPED};
+use crate::cases::{
+    ADDS, BOTH, DRAWN, DRAWN_IN_A_SET, KEYED, PICKED, REFUSES, STAMPED, TIMED_KEY, TWINS,
+};
 use crate::folder::{Folder, Said};
 use crate::stand_in::{FIXED, answer, number, object, returned, text, typed};
 
@@ -38,13 +40,9 @@ pub(crate) fn assert_equal(test: &str, file: &str, case: &str, slot: Slot) {
     );
 }
 
-/// Returns the answer of the case that stamps `dawn`, with `label` and the instant `at`.
-fn stamped(label: &str, at: Json) -> Json {
-    object(&[
-        ("label", text(label)),
-        ("at", at),
-        ("duration_ms", number("7")),
-    ])
+/// Returns the answer of the case that stamps `dawn`, with `label`, the instant `at` and the span `span`.
+fn stamped(label: &str, at: Json, span: Json) -> Json {
+    object(&[("label", text(label)), ("at", at), ("duration_ms", span)])
 }
 
 /// Returns the answer of the case that makes a child of the question's id, the child being `id`.
@@ -94,17 +92,21 @@ fn a_slot_that_answers_as_recorded_makes_its_case_equal() {
 
 /// A slot that answers otherwise makes its case unequal, at the first place where the answers differ: a number keeps its text, and an answer its form.
 ///
-/// Scenario: a stand-in slot answers the case that adds 1 and 2.5 with 3.50, with the text `3.5`, with a refusal, and with 3.5 and an argument it changed.
+/// Scenario: a stand-in slot answers the case that adds 1 and 2.5 with 3.50, with the text `3.5`, with a refusal, with 3.5 typed as a whole number past 2 to the 53rd, and with 3.5 and an argument it changed.
 ///
 /// Expected behavior:
 /// - each answer is a finding of the rule `unequal`, and the run exits 1;
-/// - the finding names where the answer first differs: `/out/returned` for the number, the text and the refusal, which holds nothing there, and `/out/left` for what was left.
+/// - the finding names where the answer first differs: `/out/returned` for the number, the text, the refusal, which holds nothing there, and the type, and `/out/left` for what was left.
 #[test]
 fn a_slot_that_answers_otherwise_makes_its_case_unequal() {
-    let planted: [(Slot, &str); 4] = [
+    let planted: [(Slot, &str); 5] = [
         (|_| answer(number("3.50")), "/out/returned"),
         (|_| answer(text("3.5")), "/out/returned"),
         (|_| Answer::Refused("NoSum".to_owned()), "/out/returned"),
+        (
+            |_| typed(number("3.5"), "/out/returned", Type::Integer),
+            "/out/returned",
+        ),
         (
             |_| {
                 let left = vec![("left".to_owned(), number("2"))];
@@ -150,42 +152,75 @@ fn a_refusal_is_compared_by_its_error_alone() {
     assert_eq!(unequal_at(&said).as_deref(), Some("/out/refused/error"));
 }
 
-/// What a run clocked is compared nowhere: neither the places that the case marks as a time or a duration, nor those that the slot says its engine clocked, whatever they hold.
+/// What a run clocked is compared nowhere, where the recording marks it: the answer holds there what JSON writes as the recorded value was, and nothing else of it is read.
 ///
-/// Scenario: the case that stamps `dawn` with an instant and a span of its run is answered with another instant and span; then with `null` for the instant and an instant for the label, which the slot says it clocked; then with another label.
+/// Scenario: the case that stamps `dawn`, whose recording marks its instant and its span, is answered with another instant and span; then with an instant spelled otherwise and a longer span; then with an object for the instant; then with a text for the span; then with another label. Last, the case keyed by an instant of its run is answered keyed by another instant.
 ///
 /// Expected behavior:
 /// - the first two answers make the case equal;
-/// - the third is unequal at `/out/returned/label`.
+/// - the object is unequal at `/out/returned/at`, and the text at `/out/returned/duration_ms`;
+/// - the other label is unequal at `/out/returned/label`;
+/// - the other key is unequal at the recorded key's place: no recorded case holds an instant in a member's name, so a name is compared as it is written.
 #[test]
 fn what_a_run_clocked_is_compared_nowhere() {
     let test = "what_a_run_clocked_is_compared_nowhere";
     assert_equal(test, "7-runs.jsonl", STAMPED, |_| {
-        answer(stamped("dawn", text("2026-12-20T10:00:00+00:00")))
+        answer(stamped(
+            "dawn",
+            text("2026-12-20T10:00:00+00:00"),
+            number("7"),
+        ))
     });
     assert_equal(test, "7-runs.jsonl", STAMPED, |_| {
-        let clocked = vec!["/out/returned/label".to_owned()];
-        let value = stamped("2026-12-20T10:00:01Z", Json::Null);
-        Answer::Returned(Returned {
-            clocked,
-            ..returned(value)
-        })
+        answer(stamped(
+            "dawn",
+            text("2026-12-20T10:00:01.5Z"),
+            number("1.25e+3"),
+        ))
     });
 
-    let said = judged(test, "7-runs.jsonl", STAMPED, |_| {
-        answer(stamped("dusk", text("2026-12-20T10:00:00+00:00")))
+    let unequal: [(Slot, &str); 3] = [
+        (
+            |_| answer(stamped("dawn", object(&[]), number("7"))),
+            "/out/returned/at",
+        ),
+        (
+            |_| {
+                let at = text("2026-12-20T10:00:00+00:00");
+                answer(stamped("dawn", at, text("never")))
+            },
+            "/out/returned/duration_ms",
+        ),
+        (
+            |_| {
+                let at = text("2026-12-20T10:00:00+00:00");
+                answer(stamped("dusk", at, number("7")))
+            },
+            "/out/returned/label",
+        ),
+    ];
+    for (slot, at) in unequal {
+        let said = judged(test, "7-runs.jsonl", STAMPED, slot);
+        assert_eq!(unequal_at(&said).as_deref(), Some(at), "{}", said.out);
+    }
+    let keyed = judged(test, "7-runs.jsonl", TIMED_KEY, |_| {
+        answer(object(&[("2026-12-20T10:00:00+00:00", text("fired"))]))
     });
 
-    assert_eq!(unequal_at(&said).as_deref(), Some("/out/returned/label"));
+    assert_eq!(
+        unequal_at(&keyed).as_deref(),
+        Some("/out/returned/2000-01-01T00:00:00+00:00")
+    );
 }
 
 /// An id that a run drew is numbered after the question's own, in the order met, whether it is written as a version-4 UUID or stands where the slot says its engine drew one.
 ///
-/// Scenario: the case whose answer holds the question's id and a drawn one is answered with a fresh UUID, with a number at a place where the slot says it drew one, and with the question's id in the drawn one's place; the case of a set of members with drawn ids is answered in another order, with fresh UUIDs.
+/// Scenario: the case whose answer holds the question's id and a drawn one is answered with a fresh UUID, with a number at a place where the slot says it drew one, and with the question's id in the drawn one's place; the case of a set of members with drawn ids is answered in another order, with fresh UUIDs; the case keyed by a drawn id is answered keyed by a fresh one; the case of two drawn ids outside a set is answered with one fresh id twice.
 ///
 /// Expected behavior:
-/// - the fresh UUID, the number drawn and the set in another order make their cases equal;
-/// - the question's id in the drawn one's place is unequal at `/out/returned/child`.
+/// - the fresh UUID, the number drawn, the set in another order and the fresh key make their cases equal;
+/// - the question's id in the drawn one's place is unequal at `/out/returned/child`;
+/// - the one id twice is unequal at `/out/returned/1`, where the second id was numbered apart.
 #[test]
 fn an_id_that_a_run_drew_is_numbered_in_the_order_met() {
     let test = "an_id_that_a_run_drew_is_numbered_in_the_order_met";
@@ -203,27 +238,42 @@ fn an_id_that_a_run_drew_is_numbered_in_the_order_met() {
         let member = |id: &str, name: &str| object(&[("id", text(id)), ("name", text(name))]);
         let beta = member("0f0e0d0c-0b0a-4908-8706-050403020100", "beta");
         let alpha = member("a1b2c3d4-e5f6-4a7b-9c8d-0e1f2a3b4c5d", "alpha");
-        typed(Json::Array(vec![beta, alpha]), "/out/returned", Kind::Set)
+        typed(Json::Array(vec![beta, alpha]), "/out/returned", Type::Set)
+    });
+    assert_equal(test, "9-records.jsonl", KEYED, |_| {
+        answer(object(&[(
+            "5b0e2a9c-7f41-4c3d-9e8a-1d2c3b4a5f60",
+            text("fired"),
+        )]))
     });
 
     let said = judged(test, "9-records.jsonl", DRAWN, |_| {
         answer(child(text(FIXED)))
     });
+    let twice = judged(test, "9-records.jsonl", TWINS, |_| {
+        let id = text("5b0e2a9c-7f41-4c3d-9e8a-1d2c3b4a5f60");
+        answer(Json::Array(vec![id.clone(), id]))
+    });
 
     assert_eq!(unequal_at(&said).as_deref(), Some("/out/returned/child"));
+    assert_eq!(unequal_at(&twice).as_deref(), Some("/out/returned/1"));
 }
 
-/// The ids that the question holds are compared as they are written: only an id that the run drew is numbered.
+/// The ids that the question holds are compared as they are written, and rank the members of a set: only an id that the run drew is numbered, or taken out of a member's line.
 ///
-/// Scenario: the case that picks the left of the question's two ids is answered with the left one, then with the right one.
+/// Scenario: the case that picks the left of the question's two ids is answered with the left one, then with the right one; the case of a set of the question's two ids is answered with them in the other order.
 ///
 /// Expected behavior:
-/// - the left one makes the case equal;
+/// - the left one, and the set in the other order, make their cases equal;
 /// - the right one is unequal at `/out/returned`.
 #[test]
 fn the_question_s_own_ids_are_compared_as_written() {
     let test = "the_question_s_own_ids_are_compared_as_written";
     assert_equal(test, "9-records.jsonl", PICKED, |_| answer(text(FIXED)));
+    assert_equal(test, "9-records.jsonl", BOTH, |_| {
+        let both = vec![text(FIXED), text("00000000-0000-4000-8000-000000000002")];
+        typed(Json::Array(both), "/out/returned", Type::Set)
+    });
 
     let said = judged(test, "9-records.jsonl", PICKED, |_| {
         answer(text("00000000-0000-4000-8000-000000000002"))

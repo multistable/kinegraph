@@ -42,6 +42,8 @@ pub(crate) enum Unjudged {
     Base(String),
     /// Git could not say which files the repository holds.
     Repository(String),
+    /// A list could not be written.
+    Unwritable(String, io::Error),
 }
 
 impl std::fmt::Display for Unjudged {
@@ -56,6 +58,7 @@ impl std::fmt::Display for Unjudged {
                     "the files that the repository holds are not known: {said}"
                 )
             }
+            Self::Unwritable(path, error) => write!(f, "`{path}` could not be written: {error}"),
         }
     }
 }

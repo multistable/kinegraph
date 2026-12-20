@@ -3,7 +3,7 @@
 //!
 //! A line is one object of ASCII JSON, and holds these members and no other:
 //!
-//! - `id`: `<set>/<call>/<digest>`, the digest ten lowercase hexadecimal digits that the question gives (`line.rs`), so that a line edited by hand is never read as a recording;
+//! - `id`: `<set>/<call>/<digest>`, the digest ten lowercase hexadecimal digits that the question gives (`line.rs`), so that a line whose question was changed by hand is refused; its answer, `moves` and `test` are not covered;
 //! - `call`: what was asked, which names its slot in its set;
 //! - `in`: the question's arguments, by name;
 //! - `out`: the answer, `{"returned": …}` with `left` after it where the call changed an argument, or `{"refused": {"error": …}}` with a `note` after it, which no comparison reads, in that order, as the export writes them;
@@ -31,7 +31,7 @@ pub(crate) const SETS: [&str; 10] = [
 
 /// What JSON cannot say of a value, as a case's `types` names it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
+pub enum Type {
     /// A whole number past 2 to the 53rd, with all its digits written.
     Integer,
     /// Not a number, written as `null`.
@@ -56,36 +56,40 @@ pub enum Kind {
     Pairs,
 }
 
-impl Kind {
-    /// Each kind, with the word that a case writes for it.
-    const WORDS: [(Self, &'static str); 11] = [
-        (Self::Integer, "integer"),
-        (Self::Nan, "nan"),
-        (Self::Inf, "inf"),
-        (Self::NegativeInf, "-inf"),
-        (Self::DateTime, "date-time"),
-        (Self::Date, "date"),
-        (Self::Set, "set"),
-        (Self::Duration, "duration"),
-        (Self::Bytes, "bytes"),
-        (Self::Base64, "base64"),
-        (Self::Pairs, "pairs"),
-    ];
-
-    /// Returns the word that a case writes for the kind.
+impl Type {
+    /// Returns the word that a case writes for the type.
     pub(crate) fn word(self) -> &'static str {
-        Self::WORDS
-            .iter()
-            .find(|(kind, _)| *kind == self)
-            .map_or("", |(_, word)| word)
+        match self {
+            Self::Integer => "integer",
+            Self::Nan => "nan",
+            Self::Inf => "inf",
+            Self::NegativeInf => "-inf",
+            Self::DateTime => "date-time",
+            Self::Date => "date",
+            Self::Set => "set",
+            Self::Duration => "duration",
+            Self::Bytes => "bytes",
+            Self::Base64 => "base64",
+            Self::Pairs => "pairs",
+        }
     }
 
-    /// Returns the kind that `word` names.
+    /// Returns the type that `word` names.
     fn of(word: &str) -> Option<Self> {
-        Self::WORDS
-            .iter()
-            .find(|(_, written)| *written == word)
-            .map(|(kind, _)| *kind)
+        Some(match word {
+            "integer" => Self::Integer,
+            "nan" => Self::Nan,
+            "inf" => Self::Inf,
+            "-inf" => Self::NegativeInf,
+            "date-time" => Self::DateTime,
+            "date" => Self::Date,
+            "set" => Self::Set,
+            "duration" => Self::Duration,
+            "bytes" => Self::Bytes,
+            "base64" => Self::Base64,
+            "pairs" => Self::Pairs,
+            _ => return None,
+        })
     }
 }
 
@@ -125,7 +129,7 @@ pub(crate) struct Case {
     /// The answer, as `out` holds it.
     pub(crate) out: Json,
     /// What JSON cannot say of a value, by place, in the order of `types`.
-    pub(crate) kinds: Vec<(String, Kind)>,
+    pub(crate) types: Vec<(String, Type)>,
     /// The places whose value the run made, by place.
     pub(crate) moves: Vec<(String, Moving)>,
     /// Whether it may never leave the repository it was recorded in.
@@ -179,8 +183,8 @@ pub(crate) fn read(line: &str) -> Result<Case, NotACase> {
     }
     let out = member("out")?;
     held_to_its_form(out)?;
-    let types = member("types")?;
-    let kinds = places(types, "types", Kind::of)?;
+    let written = member("types")?;
+    let types = places(written, "types", Type::of)?;
     let moves = places(member("moves")?, "moves", Moving::of)?;
     test(member("test")?)?;
     if value
@@ -191,7 +195,7 @@ pub(crate) fn read(line: &str) -> Result<Case, NotACase> {
             "its `company` is not `true`, which is the one value it may hold".to_owned(),
         );
     }
-    let asked: Vec<(String, Json)> = types
+    let asked: Vec<(String, Json)> = written
         .members()
         .unwrap_or_default()
         .iter()
@@ -209,7 +213,7 @@ pub(crate) fn read(line: &str) -> Result<Case, NotACase> {
         call: call.to_owned(),
         arguments: arguments.clone(),
         out: out.clone(),
-        kinds,
+        types,
         moves,
         company: value.get("company").is_some(),
     })
@@ -219,7 +223,7 @@ pub(crate) fn read(line: &str) -> Result<Case, NotACase> {
 fn set_of_id(id: &str, call: &str) -> Result<usize, NotACase> {
     let wrong = || {
         NotACase(format!(
-            "its id `{id}` is not `<set>/{call}/<digest>`, the digest {DIGEST} hexadecimal digits"
+            "its id `{id}` is not `<set>/{call}/<digest>`, the digest {DIGEST} lowercase hexadecimal digits"
         ))
     };
     let (number, rest) = id.split_once('/').ok_or_else(wrong)?;

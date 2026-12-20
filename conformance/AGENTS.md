@@ -7,7 +7,7 @@
 - **A case is never written or changed by hand:** its id is the one that its question gives, so a question changed after it was recorded is refused. A change that adds or replaces vector files says that they are the export of the recorded answers. The id: held by `the_id_is_the_one_that_the_question_gives` and `a_question_changed_by_hand_is_refused_by_its_id`. The rest, a case's set among it, since the digest does not cover the set: held by a reader.
 - **The folder holds its three lists,** `passed.txt`, `differences.toml` and `closed.toml`, even where they are empty. Held by `a_folder_that_lacks_a_list_is_refused`.
 - **A case is open until its slot is filled,** and an open case is judged neither way. A slot is filled by an arm of `engine` in `tools/replay/src/slots.rs`, in the change that makes this engine answer its call. Held by `cases_of_the_recorded_form_are_read_and_open`.
-- **A case is equal where its slot's answer is the recorded one, as the line writes it:** a number keeps its text, an object its keys' order, a refusal is its error and never its wording, and what JSON cannot say is compared too. A set and pairs stand in no order. An instant or a span that a run clocked is compared nowhere, and an id that a run drew is numbered as `tools/replay/src/settle.rs` says. Held by the tests of `tools/replay/tests/replay/comparing.rs` and `tools/replay/tests/replay/orders.rs`.
+- **A case is equal where its slot's answer is the recorded one, as the line writes it:** a number keeps its text, an object its keys' order, a refusal is its error and never its wording, and what JSON cannot say is compared too. A set and pairs stand in no order. The recording alone says what is not compared: an instant or a span that it marks as the run's own is read nowhere, though the answer must hold there what JSON writes as the recorded one was; an id that a run drew is numbered, and the members of a set are ranked, as `tools/replay/src/settle.rs` says. Held by the tests of `tools/replay/tests/replay/comparing.rs` and `tools/replay/tests/replay/orders.rs`.
 - **`passed.txt` only grows:** it holds each equal case, in order, once, and an id leaves it only with its case. Held by the tests of `tools/replay/tests/replay/passing.rs`.
 - **An unequal case is named in `differences.toml`, with the reason,** and an entry explains at least one unequal case and names no equal one. Held by the tests of `tools/replay/tests/replay/differing.rs`.
 - **Every line of a recorded list is a row of its kinds, or a finding at its line,** in the form that the head of `tools/replay/src/rows.rs` gives, in order, each id once. A row whose name is an address or a title in the repository it was recorded in holds no name. Held by the tests of `tools/replay/tests/replay/listing.rs`.
@@ -29,12 +29,13 @@
 Owns:
 
 - **case**: one question that the engine which kinegraph replaces was asked, with what it answered: a line of a vector file. Its id is `<set>/<call>/<digest>`, the digest made from the question alone.
-- **set**: the cases of one kind of question, from 1, documents, to 10, answers, a vector file each.
+- **set**: the cases of one sort of question, from 1, documents, to 10, answers, a vector file each.
 - **call**: what the engine that kinegraph replaces was asked, by name: a case's member `call`, and the middle of its id. Not graphs' call, a node that runs another workflow.
 - **slot**: what asks this engine the cases of one call of one set. Not graphs' slot, a path between `{{` and `}}` in a template.
 - **row**: one thing that the engine which kinegraph replaces can do, or that explains it: a line of a recorded list. Its key is its kind and its id.
 - **open**: not yet held: of a case whose slot is not filled, or of a row that `closed.toml` does not close.
 - **equal**: of a case that this engine answers as recorded; **unequal**, of one that it answers otherwise.
+- **type**: what JSON cannot say of a value, as a case's `types` names it at its place. Not graphs' type, of what a value may be in a document.
 
 Uses **finding** as the root hub gives it, and **difference** as `docs/spec/rehearsals.md` does: an entry of `differences.toml` lists one that is meant.
 

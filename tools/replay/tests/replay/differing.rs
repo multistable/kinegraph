@@ -15,21 +15,25 @@ fn otherwise(_: &Json) -> Answer {
     answer(number("3.50"))
 }
 
-/// A case answered otherwise holds once an entry names it with its reason.
+/// A case answered otherwise is a finding until an entry names it with its reason, and then holds.
 ///
-/// Scenario: a slot answers the case that adds 1 and 2.5 with 3.50; `differences.toml` names the case, and says why.
+/// Scenario: a slot answers the case that adds 1 and 2.5 with 3.50 while `differences.toml` is empty; then `differences.toml` names the case, and says why.
 ///
 /// Expected behavior:
-/// - the run exits 0 and prints no finding;
-/// - it says that the case is unequal.
+/// - with the empty list, the run exits 1 with one finding of the rule `unequal`, at the case's line;
+/// - with the entry, the run exits 0 and prints no finding, and says that the case is unequal.
 #[test]
 fn a_difference_with_its_reason_holds() {
     let folder = Folder::new("a_difference_with_its_reason_holds");
     folder.vectors("3-expressions.jsonl", &[ADDS]);
-    folder.write("differences.toml", format!("[[difference]]\ncases = [\"{ADDS_ID}\"]\nwhy = \"This engine writes the digits it was given.\"\n"));
 
+    let unexplained = folder.judge("check", &|_, _| Some(otherwise as Slot));
+    folder.write("differences.toml", format!("[[difference]]\ncases = [\"{ADDS_ID}\"]\nwhy = \"This engine writes the digits it was given.\"\n"));
     let said = folder.judge("check", &|_, _| Some(otherwise as Slot));
 
+    let line = format!("{}:1", folder.path("vectors/3-expressions.jsonl"));
+    assert_eq!(unexplained.exit, Some(1));
+    assert_eq!(unexplained.places(), [("unequal".to_owned(), line)]);
     assert_eq!((said.exit, said.out.as_str()), (Some(0), ""));
     assert!(
         said.err.ends_with("1 cases: 0 equal, 1 unequal, 0 open\n"),

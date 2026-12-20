@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What stands in for an engine in a slot: answers made by hand.
 
-use replay::{Answer, Json, Kind, Returned};
+use replay::{Answer, Json, Returned, Type};
 
 /// The fixed id that the invented questions hold.
 pub(crate) const FIXED: &str = "00000000-0000-4000-8000-000000000001";
@@ -32,7 +32,6 @@ pub(crate) fn returned(value: Json) -> Returned {
         value,
         left: Vec::new(),
         types: Vec::new(),
-        clocked: Vec::new(),
         drawn: Vec::new(),
     }
 }
@@ -42,10 +41,10 @@ pub(crate) fn answer(value: Json) -> Answer {
     Answer::Returned(returned(value))
 }
 
-/// Returns an answer of `value`, whose value at the case's place `at` is of `kind`.
-pub(crate) fn typed(value: Json, at: &str, kind: Kind) -> Answer {
+/// Returns an answer of `value`, whose value at the case's place `at` is of `value_type`.
+pub(crate) fn typed(value: Json, at: &str, value_type: Type) -> Answer {
     Answer::Returned(Returned {
-        types: vec![(at.to_owned(), kind)],
+        types: vec![(at.to_owned(), value_type)],
         ..returned(value)
     })
 }
