@@ -120,7 +120,7 @@ pub struct MalformedDetails {
     pub at: String,
     /// What the route takes there.
     pub expected: String,
-    /// The kind of value that is there, or `missing` where a member that the route needs, or the whole body, is not there.
+    /// The kind of value that is there; `missing` where a member that the route needs, or the whole body, is not there; or `not JSON` where the body is not JSON.
     pub found: String,
 }
 

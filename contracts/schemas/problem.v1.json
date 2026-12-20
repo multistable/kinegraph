@@ -772,7 +772,7 @@
         },
         "found": {
           "type": "string",
-          "description": "The kind of value that is there, or `missing` where a member that the route needs, or the whole body, is not there."
+          "description": "The kind of value that is there; `missing` where a member that the route needs, or the whole body, is not there; or `not JSON` where the body is not JSON."
         }
       },
       "required": [
