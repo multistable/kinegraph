@@ -1,0 +1,8 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* A planted fault. */
+/* The fault: a block of keyframes, which an animation may loop. */
+@keyframes k-blink {
+  to {
+    opacity: 0;
+  }
+}
