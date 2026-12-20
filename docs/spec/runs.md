@@ -51,7 +51,7 @@ Owns, defined here:
 | Word | Meaning |
 |---|---|
 | **result** | what an attempt's work gave back |
-| **failure** | what an attempt's work settles with where it failed |
+| **failure** | the value that an attempt settles with where its work did not succeed: an error, and whether another attempt could help |
 | **answer** | what a person gives an approval or a held firing |
 | **host** | a program that someone runs |
 | **worker** | a program that takes jobs and does their work |

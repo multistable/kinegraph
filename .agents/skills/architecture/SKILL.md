@@ -29,7 +29,7 @@ Ask, in this order:
 1. **Does it decide something that a word of a context names?** It goes in `contexts`, in that context. Most code does.
 2. **Does it know no word of kinegraph, and would be the same in another program?** A language, an evaluator, a parser of a standard: `mechanisms`. Plumbing with no policy: `utils`.
 3. **Is it what another program reads of ours?** `formats`, in the crate of the context that owns the words.
-4. **Does it only wire the others together?** `hosts`, or `cli` for a command.
+4. **Does it only wire the others together?** `hosts`, or `cli` for a leaf.
 
 Two rows import less than the order allows: a pack imports `sdk` and `formats` alone, and a mechanism imports `utils` alone. Held by the check `map`.
 

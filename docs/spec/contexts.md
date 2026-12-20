@@ -67,7 +67,8 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | delivery | intake | one arrival from outside that a registration is found for and whose sender is proven. It holds an event, unless what was sent cannot be read as one |
 | delivery | runs | not said of what a node receives: a **message** |
 | delivery | rehearsals | not said of what a scenario sends: an **arrival** |
-| duplicate | runs | an arrival whose id was taken before; `duplicate` is also the verdict of a start whose key names a run |
+| duplicate | runs | an arrival whose id was taken before |
+| duplicate | runs | the verdict of a start whose key names a run |
 | duplicate | intake | a delivery whose key names a run that an earlier start made |
 | event | graphs | **event, of a trigger**: what is delivered to a trigger, and starts a run. graphs says what type it has, and intake delivers it |
 | event | runs | **event, of a process**: what one turn takes: the process's start, a message of its own, or one of its timers |
@@ -116,7 +117,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | record | runs | what a reader is shown of a run |
 | record | a read of a change, in [`REVIEW.md`](../../REVIEW.md) | the one line that a read leaves as a comment on the pull request, the newest of which `land` reads |
 | refusal | releases | a deployment that is not made, with why |
-| refusal | runs | the plain sense: the machine refuses an emission by the first refusal of law 5 that applies, and a message by its verdict, which is recorded, never raised |
+| refusal | runs | the plain sense: the machine refuses an emission by the first refusal of law 5 that applies, and a message by its verdict, which is never raised, and which the record keeps unless the run has ended (foundations §2.5) |
 | refusal | graphs | the plain sense: the check refuses a document, with findings |
 | refusal | intake | not said of a delivery that intake takes no further: a **rejected delivery** |
 | refusal | the program, on the [API](api.md) page | a request that is not done, whose body is a **problem** |
