@@ -98,7 +98,7 @@ fn a_pattern_is_refused_one_code_point_past_its_bound() {
 /// Expected behavior:
 /// - each is refused as unread, with words of the crate's own.
 #[test]
-fn a_pattern_that_the_regex_crate_does_not_build_is_refused() {
+fn a_pattern_that_the_regex_crate_does_not_read_is_refused() {
     for text in ["(?<=a)b", r"(a)\1", "(a"] {
         let Some(Refusal::Unread { message }) = Pattern::new(text).err() else {
             panic!("{text} is not refused as unread");
@@ -108,7 +108,7 @@ fn a_pattern_that_the_regex_crate_does_not_build_is_refused() {
     }
 }
 
-/// A pattern that builds within its bound is built, and one that builds past it is refused as large, however few code points it holds. The two below stand on each side of the bound as the `regex` crate counts what it builds today: where a release of the crate moves them, this test fails, and the bound is to be looked at again.
+/// A pattern that builds within its bound is built, and one that builds past it is refused as large, however few code points it holds. The two below stand on each side of the bound as the `regex` crate counts what it builds today: where a release of the crate moves them, this check fails, and the bound is to be looked at again.
 ///
 /// Scenario: `\w{200}c` and `\w{300}c`, each of fewer than ten code points.
 ///
