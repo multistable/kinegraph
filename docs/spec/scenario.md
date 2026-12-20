@@ -47,7 +47,7 @@ For a document whose node `pick` is a `shop.pick@1` and whose node `refund` is a
 }
 ```
 
-**The document is checked first, beside its project's lock file** (manifest §5), and a rehearsal runs the checked graph with the manifests that it names. A rehearsal needs nothing else: no code, no worker and no server.
+**The document is checked first, beside its project's lock file** (manifest §5), and a rehearsal runs the checked graph with the manifests of the kinds that it names. A rehearsal needs nothing else: no code, no worker and no server.
 
 **The run that is rehearsed** has the id `rehearsal`, the revision that its document and those manifests make (deployments §1), the depth 0 and no caller. Where a record names who acted, by starting the run, by sending a message or by answering, a rehearsal's names `rehearsal`. So what an expression reads of `run`, of `space` and of `now` is the same each time the scenario is rehearsed.
 
