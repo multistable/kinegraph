@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Writes the design system's generated files from its sources: the canvas's design tokens and
-// stylesheet, in `ui/design-system/canvas/kit/`, and three pages.
+// stylesheet, in `ui/design-system/canvas/kit/`, three pages, and the page's stylesheet and list of
+// the kit's parts, in `ui/design-system/page/`.
 //
 // Run from the repository's root:
 //

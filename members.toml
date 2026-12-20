@@ -278,17 +278,18 @@ report = "github"
 fix = "Make the code do what the test expects, or change the test where what it expects is wrong. `pnpm --dir typescript/kinegraph run test` shows the whole report."
 
 [member.ui]
-holds = "The pnpm workspace of the web page: `app`, the page that the program serves, and `tools`, which writes and checks its design system."
+holds = "The pnpm workspace of the web page: `app`, the page that the program serves; `tools`, which writes and checks its design system; the design system as the page's packages read it; and `packages/kit`, the kit's parts in React with their handbook."
 publishes = ["ui/bundle"]
 reads = ["typescript"]
 prepare = "pnpm --dir ui install --frozen-lockfile"
 
 # The design system's generated files, from its sources: the canvas's design tokens and
-# stylesheet, and three pages, of the design tokens, of the kit's classes and of the design
-# rules. A stale file is a finding, and so is each reason that nothing is written, at the file
-# that holds it: a table, contrast pairs, a kit or a folder of leaves that does not exist; a
-# table that is refused, or a font or licence that it names and that is missing; contrast pairs
-# that are refused; and a kit that a parser cannot read, at its line.
+# stylesheet, the page's stylesheet and the list of the kit's parts, and three pages, of the
+# design tokens, of the kit's classes and of the design rules. A stale file is a finding, and so
+# is each reason that nothing is written, at the file that holds it: a table, contrast pairs, a
+# kit or a folder of leaves that does not exist; a table that is refused, or a font or licence
+# that it names and that is missing; contrast pairs that are refused; and a kit that a parser
+# cannot read, at its line.
 [member.ui.check.design-system]
 run = "pnpm --dir ui run gen --check"
 report = "github"
@@ -325,6 +326,12 @@ run = "pnpm --dir ui/tools run typecheck"
 at = "ui/tools"
 report = "tsc"
 fix = "Change the code so that its types agree. `pnpm --dir ui/tools run typecheck` shows the whole report."
+
+[member.ui.check.tsc-kit]
+run = "pnpm --dir ui/packages/kit run typecheck"
+at = "ui/packages/kit"
+report = "tsc"
+fix = "Change the code so that its types agree. `pnpm --dir ui/packages/kit run typecheck` shows the whole report."
 
 [member.ui.check.rules]
 run = "ast-grep scan --format github ui"

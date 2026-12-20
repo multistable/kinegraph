@@ -11,6 +11,7 @@ What kinegraph's web page is drawn to: one table of design tokens, the leaves, w
 | a space, a radius, a line, a shadow, a density or a target             | [`foundations/shape.md`](foundations/shape.md)                                                          |
 | a duration, or what moves                                              | [`foundations/motion.md`](foundations/motion.md)                                                        |
 | a part of the kit                                                      | [`components/kit.md`](components/kit.md), then [`components/parts.md`](components/parts.md)             |
+| a part of the kit in React, or the handbook                            | the part's leaf, then [`ui/packages/kit/`](../packages/kit/)                                            |
 | how a graph is drawn                                                   | [`patterns/graph.md`](patterns/graph.md)                                                                |
 | how a run's or a firing's state is drawn                               | [`patterns/state.md`](patterns/state.md)                                                                |
 | a place that is empty, being read, or out of reach                     | [`patterns/conditions.md`](patterns/conditions.md)                                                      |
@@ -26,6 +27,7 @@ What kinegraph's web page is drawn to: one table of design tokens, the leaves, w
 - `components/`: `kit.css`, the kit's parts; their leaf; and `parts.md`, written from `kit.css` and `tokens.json`.
 - `patterns/`: the leaves of the graph, the states, the conditions and the keys.
 - `words/`: the leaf of what a screen says.
+- `page/`: the page's stylesheet, `kinegraph.css`, the canvas's but with the faces by their files of `fonts/`, and `parts.json`, the kit's classes by heading, as `components/parts.md` shows them; `pnpm --dir ui run gen` writes both, and `package.json` gives them to the page's packages, as `./page.css` and `./parts.json`.
 - `canvas/kit/`: the canvas's design tokens and stylesheet, which `pnpm --dir ui run gen` writes. `kinegraph.css` is written from four sources, `tokens.json`, `components/kit.css`, the faces in `fonts/` and their licences; it is the one stylesheet that a board links, and stands alone: the design tokens for each theme, the fonts inline with their licences, the type styles and the kit. `tokens.css` and `tokens.json` are the design tokens alone.
 - `canvases/`: `drawing.md`, the leaf of how a board is drawn; `departures.md`, the leaf of where the signed-off canvas departs from the design rules; and in `canvases/<name>/`, a canvas as it was signed off, whose boards link `ds/kinegraph/kinegraph.css` alone, and its sign-off record.
 - `design-rules.md`: every design rule by its ID, written from the leaves.
