@@ -105,13 +105,14 @@ fn other_names_and_functions_are_parsed() {
     }
 }
 
-/// The first refusal is the one that a text is given: one too long before one unread, one unread before one too deep, and one too deep before one that writes or names a function.
+/// The first refusal is the one that a text is given: one too long before one unread, one unread before one too deep, and one too deep before what the text may not write, of which the first is the one that a walk from the root down and from left to right meets.
 ///
-/// Scenario: a text one past its length that names `$now`; an unread text that names `$now`; around lists as deep as make the whole 64 deep, and a level deeper, a sum with a call of `$now` and a function written with `function`.
+/// Scenario: a text one past its length that names `$now`; an unread text that names `$now`; around lists as deep as make the whole 64 deep, and a level deeper, a sum with a call of `$now` and a function written with `function`; then a function whose body writes `??`, `$now()` on either side of `??`, and a list of `$now()` and of `a ?? b`.
 ///
 /// Expected behavior:
 /// - the first is refused as too long, and the second as unread;
-/// - each around the first lists is refused for the function, and each around the second as deep.
+/// - each around the first lists is refused for the function, and each around the second as deep;
+/// - the function is refused as one written, each `??` that `$now()` stands beside as the operator, and the list for `$now`.
 #[test]
 fn a_text_is_given_the_first_of_its_refusals() {
     let long = format!("$now() + {}", "1".repeat(MOST_CHARACTERS));
@@ -131,4 +132,14 @@ fn a_text_is_given_the_first_of_its_refusals() {
         assert_eq!(refusal(&at_bound), at, "{form}");
         assert_eq!(refusal(&past), Some(Refusal::Deep), "{form}");
     }
+    let coalesces = Refusal::WritesOperator {
+        operator: "??".to_owned(),
+    };
+    assert_eq!(
+        refusal("function($x) { $x ?? 1 }"),
+        Some(Refusal::WritesFunction)
+    );
+    assert_eq!(refusal("a ?? $now()"), Some(coalesces.clone()));
+    assert_eq!(refusal("$now() ?? a"), Some(coalesces));
+    assert_eq!(refusal("[$now(), a ?? b]"), Some(names("$now")));
 }
