@@ -141,6 +141,7 @@ test("every link leads to a file", () => {
  * Scenario: every text file under `ui/design-system/`, the boards among them, is read for IDs.
  *
  * Expected behavior:
+ * - the README, a leaf and every board of the system canvas are among them;
  * - no file names an ID that no leaf holds.
  */
 test("every ID that the design system names is a design rule's", () => {
@@ -151,5 +152,9 @@ test("every ID that the design system names is a design rule's", () => {
     idFaults(path, readFileSync(new URL(path, ROOT), "utf8"), known),
   );
 
+  expect(files).toEqual(
+    expect.arrayContaining([`${DESIGN}/README.md`, `${DESIGN}/foundations/colour.md`]),
+  );
+  expect(files.filter((path) => path.startsWith(`${DESIGN}/canvases/system/S`))).toHaveLength(18);
   expect(faults).toEqual([]);
 });
