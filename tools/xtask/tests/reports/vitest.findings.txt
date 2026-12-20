@@ -3,3 +3,4 @@
 [test] typescript/kinegraph/tests/planted.test.ts:10: The test `tests/planted.test.ts > a planted one, with a comma: and a colon` failed: AssertionError: expected [ 1, 2 ] to deeply equal [ 1, 3 ]. — fix: See `test`.
 [test] typescript/kinegraph/tests/planted.test.ts:18: The test `tests/planted.test.ts > planted throw` failed: Error: no such thing. — fix: See `test`.
 [test] typescript/kinegraph/tests/planted.test.ts:22: The test `tests/planted.test.ts > reads kinegraph.css` failed: AssertionError: expected 'none' to be 'block' // Object.is equality. — fix: See `test`.
+[test] typescript/kinegraph/tests/unhandled.test.ts:6: The test `Unhandled error` failed: Error: rejected after the test. — fix: See `test`.

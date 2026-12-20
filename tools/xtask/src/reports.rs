@@ -167,7 +167,7 @@ fn diff(stdout: &str) -> Vec<Told> {
     told
 }
 
-/// Reads the workflow command of an error. Ruff titles it `ruff (<code>)`, and says the place and the code again before the message, and its help after. Oxlint titles it `<plugin>(<rule>)`, or `oxlint` where the fault is of no rule, such as a suppression that silences nothing, and says the place again before the message, which is read after the first `: `, so that a path that held one would leave the rest of the place in the message. Ast-grep titles it by the rule's id, `<rule>.<language>`, and the repository's own programs by the rule's word alone; both say its help after the message. Vitest titles it by the test, after the file and a space, or by the file alone where it failed as a whole.
+/// Reads the workflow command of an error. Ruff titles it `ruff (<code>)`, and says the place and the code again before the message, and its help after. Oxlint titles it `<plugin>(<rule>)`, or `oxlint` where the fault is of no rule, such as a suppression that silences nothing, and says the place again before the message, which is read after the first `: `, so that a path that held one would leave the rest of the place in the message. Ast-grep titles it by the rule's id, `<rule>.<language>`, and the repository's own programs by the rule's word alone; both say its help after the message. Vitest titles it by the test, after the file and a space, by the file alone where it failed as a whole, and `Unhandled error` where no test caught the error.
 fn command(line: &str) -> Option<Told> {
     // What GitHub's form escapes, in a message and in a property. The percent sign comes last, so that what it gives is not read again.
     let plain = |text: &str| {
@@ -198,7 +198,7 @@ fn command(line: &str) -> Option<Told> {
             ": ".to_owned(),
         ),
         (None, "oxlint") => (title, ": ".to_owned()),
-        // A title that holds no space and ends in one of ast-grep's languages is that tool's rule, and one that holds no dot is a rule's word of its own. Any other is a test's: vitest titles a file that failed as a whole by the file's name, which holds a dot, and a test by that name, ` > ` and the test's own, which may end as a sheet's name does.
+        // A title that holds no space and ends in one of ast-grep's languages is that tool's rule, and one that holds no space and no dot is a rule's word of its own. Any other is a test's: vitest titles a file that failed as a whole by the file's name, a test by that name, ` > ` and the test's own, which may end as a sheet's name does, and an error that no test caught `Unhandled error`.
         (None, title)
             if !title.contains(' ')
                 && let Some((rule, "python" | "rust" | "typescript" | "css")) =
@@ -206,7 +206,7 @@ fn command(line: &str) -> Option<Told> {
         {
             (format!("ast-grep/{rule}"), String::new())
         }
-        (None, title) if !title.contains('.') => (title.to_owned(), String::new()),
+        (None, title) if !title.contains([' ', '.']) => (title.to_owned(), String::new()),
         _ => return Some(Told::test(&title, at, text.lines().take(1))),
     };
     let (_, said) = text.split_once(before.as_str())?;
