@@ -103,7 +103,6 @@ fn a_predicate_without_a_required_field_is_refused() {
 /// - each of the manifests and the lock file is refused.
 #[test]
 fn a_manifest_without_a_required_field_is_refused() {
-    // Touched so that the semantic run asks the rule, as now worded, of this test. Dropped before landing.
     let head = |key: &'static str| (key, "", key);
     let mut shapes = Vec::new();
     for base in [effect(), process()] {
