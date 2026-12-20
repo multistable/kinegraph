@@ -3,21 +3,27 @@
 // index that keeps the page's own fields, the hash by which a published copy is told stale, and
 // the program that prints the hashes or writes the files.
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import { expect, test } from "vitest";
 
 import { artifact, type Change, hash, hashes, type Part, type Sources } from "../src/artifact.ts";
-import { artifactSources } from "../src/files.ts";
+import { artifactSources, DESIGN, GENERATED } from "../src/files.ts";
 import { holding, ROOT, rooted, run, taking } from "./helpers/repository.ts";
 
-const KIT = new URL("ui/design-system/canvas/kit/", ROOT);
+/** The generated files of `canvas/kit/`, by their paths from the root. */
+const KIT = Object.values(GENERATED).filter((path) => path.startsWith(`${DESIGN}/canvas/kit/`));
 const CHANGE: Change = { at: "2026-12-19T18:00:00Z" };
 /** The two files of the artifact that hold its builds, which it does not show. */
 const UNSHOWN = ["sync.json", "design-system.json"];
+/** Returns the bytes of a file of the artifact, or none where it has no such file. */
+function bytes(parts: readonly Part[], path: string): Buffer {
+  return Buffer.from(parts.find((part) => part.path === path)?.body ?? "");
+}
+
 /** Returns the text of a file of the artifact, or an empty text where it has none. */
-function text(parts: readonly Part[], path: string, encoding: BufferEncoding = "utf8"): string {
-  return Buffer.from(parts.find((part) => part.path === path)?.body ?? "").toString(encoding);
+function text(parts: readonly Part[], path: string): string {
+  return bytes(parts, path).toString("utf8");
 }
 
 /** Returns the sources with the first leaf's text changed by one character. */
@@ -40,8 +46,9 @@ function changedLeaf(sources: Sources): Sources {
  * - every other leaf of the repository is a section at its path, `canvases/departures.md` among
  *   them, but the kit's, which is a part's guide; no generated page is among them, and no Markdown
  *   file opens with front matter;
- * - the canvas's stylesheet is the generated one, byte for byte, and the faces of `fonts/` come with
- *   their licences, and nothing else of the folder;
+ * - each generated file of `canvas/kit/`, the canvas's design tokens and stylesheet, is the
+ *   repository's, byte for byte, and the faces of `fonts/` come with their licences, and nothing
+ *   else of the folder;
  * - it holds the cover; `sync.json`, which lists every file and holds the hash, of 16 hex digits;
  *   and the index, of the page's third form, made new, with no section, group, group of assets,
  *   blob or section of its docs;
@@ -50,11 +57,9 @@ function changedLeaf(sources: Sources): Sources {
  * - the index's title is the name of the canvas's `tokens.json`, and says that Claude made the
  *   change, through Claude Code, and never through CI.
  */
-test("the artifact holds its readme, the leaves, the stylesheet, the fonts and the cover", () => {
+test("the artifact holds its readme, the leaves, the canvas's files, the fonts and the cover", () => {
   const parts = artifact(artifactSources(ROOT), CHANGE);
   const paths = parts.map(({ path }) => path);
-
-  const sheet = Buffer.from(text(parts, "kinegraph.css", "latin1"), "latin1");
 
   expect(text(parts, "README.md")).toMatch(
     /^# kinegraph\n\nThe design tokens[^\n]*\n\n## Drawing a board\n/u,
@@ -80,7 +85,9 @@ test("the artifact holds its readme, the leaves, the stylesheet, the fonts and t
       .filter((path) => path.endsWith(".md"))
       .filter((path) => text(parts, path).startsWith("---")),
   ).toEqual([]);
-  expect(Buffer.compare(sheet, readFileSync(new URL("kinegraph.css", KIT)))).toBe(0);
+  expect(
+    KIT.filter((path) => !bytes(parts, basename(path)).equals(readFileSync(new URL(path, ROOT)))),
+  ).toEqual([]);
   expect(
     ["components/Cover/preview.html", ...UNSHOWN].filter((path) => !paths.includes(path)),
   ).toEqual([]);
