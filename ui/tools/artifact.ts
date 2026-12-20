@@ -100,20 +100,20 @@ if (words === undefined) {
   );
 }
 const project = words.form === "--hash" ? undefined : unused(words.folder);
-const parts = artifact(artifactSources(ROOT), {
+const files = artifact(artifactSources(ROOT), {
   at: new Date().toISOString().replace(/\.\d+Z$/u, "Z"),
   live: words.form === "<folder> --index <file>" ? liveIn(words.file) : undefined,
 });
-let said = [hash(parts), ...hashes(parts)];
+let said = [hash(files), ...hashes(files)];
 if (project !== undefined) {
   await Promise.all(
-    parts.map(async ({ path, body }) => {
+    files.map(async ({ path, body }) => {
       const file = join(project, path);
       await mkdir(dirname(file), { recursive: true });
       await writeFile(file, body);
     }),
   );
-  said = [`${parts.length} files under ${project}`];
+  said = [`${files.length} files under ${project}`];
 }
 for (const line of said) {
   // oxlint-disable-next-line eslint/no-console -- this is a program, and the line is what it says

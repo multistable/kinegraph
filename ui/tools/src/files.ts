@@ -14,7 +14,7 @@ import { basename, isAbsolute, normalize } from "node:path/posix";
 
 import { format, resolveConfig } from "prettier";
 
-import type { Part, Sources } from "./artifact.ts";
+import type { ArtifactSources } from "./artifact.ts";
 import { system, type System } from "./boards.ts";
 import { pairs } from "./contrast.ts";
 import { leaf, LEAF_FOLDERS, type Leaf, type Look } from "./leaves.ts";
@@ -167,7 +167,7 @@ const DRAWING = `${DESIGN}/canvases/drawing.md`;
  * leaf; each other leaf, by its path in the design system's folder; and the generated files of
  * `canvas/kit/` by their names, then each face and licence of `fonts/` by its path there.
  */
-export function artifactSources(root: URL): Sources {
+export function artifactSources(root: URL): ArtifactSources {
   const within = (path: string): string => path.slice(DESIGN.length + 1);
   const kit = Object.values(GENERATED)
     .filter((path) => path.startsWith(`${DESIGN}/canvas/kit/`))
@@ -180,10 +180,7 @@ export function artifactSources(root: URL): Sources {
     drawing: readFileSync(new URL(DRAWING, root), "utf8"),
     leaves: leafPaths(root)
       .filter((path) => path !== DRAWING)
-      .map((path): Part => ({
-        path: within(path),
-        body: readFileSync(new URL(path, root), "utf8"),
-      })),
+      .map((path) => ({ path: within(path), text: readFileSync(new URL(path, root), "utf8") })),
     copied: [...kit, ...fonts],
   };
 }

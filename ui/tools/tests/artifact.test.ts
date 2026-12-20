@@ -7,7 +7,14 @@ import { basename, join } from "node:path";
 
 import { expect, test } from "vitest";
 
-import { artifact, type Change, hash, hashes, type Part, type Sources } from "../src/artifact.ts";
+import {
+  artifact,
+  type Change,
+  hash,
+  hashes,
+  type ArtifactFile,
+  type ArtifactSources,
+} from "../src/artifact.ts";
 import { artifactSources, DESIGN, GENERATED } from "../src/files.ts";
 import { holding, ROOT, rooted, run, taking } from "./helpers/repository.ts";
 
@@ -17,21 +24,21 @@ const CHANGE: Change = { at: "2026-12-19T18:00:00Z" };
 /** The two files of the artifact that hold its builds, which it does not show. */
 const UNSHOWN = ["sync.json", "design-system.json"];
 /** Returns the bytes of a file of the artifact, or none where it has no such file. */
-function bytes(parts: readonly Part[], path: string): Buffer {
-  return Buffer.from(parts.find((part) => part.path === path)?.body ?? "");
+function bytes(files: readonly ArtifactFile[], path: string): Buffer {
+  return Buffer.from(files.find((file) => file.path === path)?.body ?? "");
 }
 
 /** Returns the text of a file of the artifact, or an empty text where it has none. */
-function text(parts: readonly Part[], path: string): string {
-  return bytes(parts, path).toString("utf8");
+function text(files: readonly ArtifactFile[], path: string): string {
+  return bytes(files, path).toString("utf8");
 }
 
 /** Returns the sources with the first leaf's text changed by one character. */
-function changedLeaf(sources: Sources): Sources {
+function changedLeaf(sources: ArtifactSources): ArtifactSources {
   const [first, ...others] = sources.leaves;
   return {
     ...sources,
-    leaves: [{ path: first?.path ?? "", body: `${String(first?.body)}.` }, ...others],
+    leaves: [{ path: first?.path ?? "", text: `${first?.text ?? ""}.` }, ...others],
   };
 }
 
@@ -58,10 +65,10 @@ function changedLeaf(sources: Sources): Sources {
  *   change, through Claude Code, and never through CI.
  */
 test("the artifact holds its readme, the leaves, the canvas's files, the fonts and the cover", () => {
-  const parts = artifact(artifactSources(ROOT), CHANGE);
-  const paths = parts.map(({ path }) => path);
+  const files = artifact(artifactSources(ROOT), CHANGE);
+  const paths = files.map(({ path }) => path);
 
-  expect(text(parts, "README.md")).toMatch(
+  expect(text(files, "README.md")).toMatch(
     /^# kinegraph\n\nThe design tokens[^\n]*\n\n## Drawing a board\n/u,
   );
   expect(paths.filter((path) => path.endsWith(".md"))).toEqual([
@@ -83,28 +90,28 @@ test("the artifact holds its readme, the leaves, the canvas's files, the fonts a
   expect(
     paths
       .filter((path) => path.endsWith(".md"))
-      .filter((path) => text(parts, path).startsWith("---")),
+      .filter((path) => text(files, path).startsWith("---")),
   ).toEqual([]);
   expect(
-    KIT.filter((path) => !bytes(parts, basename(path)).equals(readFileSync(new URL(path, ROOT)))),
+    KIT.filter((path) => !bytes(files, basename(path)).equals(readFileSync(new URL(path, ROOT)))),
   ).toEqual([]);
   expect(
     ["components/Cover/preview.html", ...UNSHOWN].filter((path) => !paths.includes(path)),
   ).toEqual([]);
-  expect(JSON.parse(text(parts, "sync.json"))).toEqual({
-    hash: hash(parts),
+  expect(JSON.parse(text(files, "sync.json"))).toEqual({
+    hash: hash(files),
     generator: "pnpm --dir ui run artifact",
     files: paths.toSorted(),
   });
-  expect(hash(parts)).toMatch(/^[0-9a-f]{16}$/u);
-  expect(hashes(parts).map((line) => line.split(/^[0-9a-f]{16} {2}/u))).toEqual(
+  expect(hash(files)).toMatch(/^[0-9a-f]{16}$/u);
+  expect(hashes(files).map((line) => line.split(/^[0-9a-f]{16} {2}/u))).toEqual(
     paths
       .filter((path) => !UNSHOWN.includes(path))
       .toSorted()
       .map((path) => ["", path]),
   );
-  expect(JSON.parse(text(parts, "tokens.json"))).toMatchObject({ name: "kinegraph" });
-  expect(JSON.parse(text(parts, "design-system.json"))).toEqual({
+  expect(JSON.parse(text(files, "tokens.json"))).toMatchObject({ name: "kinegraph" });
+  expect(JSON.parse(text(files, "design-system.json"))).toEqual({
     v: 3,
     layout: "files",
     createdOnFiles: { v: 1, at: CHANGE.at },
@@ -146,7 +153,7 @@ test("a build keeps the live index's own fields", () => {
     sections: { colour: { order: 1 } },
     blobs: { cover: "blob-1" },
     docs: { readme: "project/README.md", sections: ["project/foundations/colour.md"] },
-    groups: [{ id: "parts", title: "Parts" }],
+    groups: [{ id: "files", title: "Parts" }],
     assetGroups: { marks: { title: "Marks" } },
   };
 
@@ -177,7 +184,7 @@ test("a build keeps the live index's own fields", () => {
  * Expected behavior:
  * - the first heading is of the second level, the deeper one of the third, and the hex value is
  *   as written;
- * - one empty line parts the leaf from what follows it: where a canvas finds the system's files,
+ * - one empty line files the leaf from what follows it: where a canvas finds the system's files,
  *   `ds/kinegraph/`, so that the link of DS-BOARD-001 finds `ds/kinegraph/kinegraph.css`.
  */
 test("the readme takes the drawing leaf a level down, then says where a canvas finds the files", () => {
@@ -199,7 +206,7 @@ test("the readme takes the drawing leaf a level down, then says where a canvas f
  * Pairs of files that differ only in where a path, a body and the next file would run together: a
  * file moved; a path and a body; and a body and the next file.
  */
-const APART: [Part[], Part[]][] = [
+const APART: [ArtifactFile[], ArtifactFile[]][] = [
   [[{ path: "a", body: "x" }], [{ path: "b", body: "x" }]],
   [[{ path: "a", body: "bc" }], [{ path: "ab", body: "c" }]],
   [
@@ -280,7 +287,7 @@ test("the program prints the hashes, or writes the files", () => {
   const first = { v: 3, layout: "files", createdOnFiles: { v: 1, at: "2026-12-01T09:00:00Z" } };
   const root = holding({ ...DESIGNED, "live.json": JSON.stringify(first) });
   taking(root, "artifact.ts");
-  const parts = artifact(artifactSources(rooted(root)), CHANGE);
+  const files = artifact(artifactSources(rooted(root)), CHANGE);
 
   const ran = [
     run(root, "artifact.ts", "--hash"),
@@ -291,12 +298,12 @@ test("the program prints the hashes, or writes the files", () => {
   const project = join(realpathSync(root), "a", "project");
   const index = readFileSync(join(root, "b", "project", "design-system.json"), "utf8");
   expect(ran.map(([status, lines]) => [status, lines])).toEqual([
-    [0, [hash(parts), ...hashes(parts)]],
-    [0, [`${parts.length} files under ${project}`]],
-    [0, [`${parts.length} files under ${join(realpathSync(root), "b", "project")}`]],
+    [0, [hash(files), ...hashes(files)]],
+    [0, [`${files.length} files under ${project}`]],
+    [0, [`${files.length} files under ${join(realpathSync(root), "b", "project")}`]],
   ]);
   expect(
-    parts
+    files
       .filter(({ path }) => path !== "design-system.json")
       .filter(({ path, body }) => !readFileSync(join(project, path)).equals(Buffer.from(body)))
       .map(({ path }) => path),

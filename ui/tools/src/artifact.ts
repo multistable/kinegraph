@@ -40,22 +40,22 @@ const CHANGED = { by: "Claude", via: "Claude Code" } as const;
 const UNHASHED = new Set(["sync.json", "design-system.json"]);
 
 /** A file of the artifact: its path under `project/`, and its text or its bytes. */
-export interface Part {
+export interface ArtifactFile {
   readonly path: string;
   readonly body: string | Uint8Array;
 }
 
 /** What the artifact is built from: the drawing leaf, the other leaves, and the files copied whole. */
-export interface Sources {
+export interface ArtifactSources {
   /** The text of `canvases/drawing.md`. */
   readonly drawing: string;
-  /** Each other leaf, by its path in `ui/design-system/`. */
-  readonly leaves: readonly Part[];
+  /** Each other leaf, by its path in `ui/design-system/`, and its text. */
+  readonly leaves: readonly { readonly path: string; readonly text: string }[];
   /**
    * The canvas's design tokens and stylesheet, and the faces of `fonts/` with their licences, by
    * their paths in the artifact.
    */
-  readonly copied: readonly Part[];
+  readonly copied: readonly ArtifactFile[];
 }
 
 /** The live index: the artifact's index as its page holds it, an object of named fields. */
@@ -103,16 +103,16 @@ function placed(path: string): string {
  * Returns what the artifact shows, every file but the two that hold builds, in the order of paths
  * by their code units, as `sync.json` lists them, which no machine's language changes.
  */
-function shownInOrder(parts: readonly Part[]): Part[] {
-  return parts
+function shownInOrder(files: readonly ArtifactFile[]): ArtifactFile[] {
+  return files
     .filter(({ path }) => !UNHASHED.has(path))
     .toSorted((one, other) => Number(one.path > other.path) - Number(one.path < other.path));
 }
 
 /** Returns the hash of what the artifact shows: each file's path and body, in the order of paths. */
-export function hash(parts: readonly Part[]): string {
+export function hash(files: readonly ArtifactFile[]): string {
   const digest = createHash("sha256");
-  for (const { path, body } of shownInOrder(parts)) {
+  for (const { path, body } of shownInOrder(files)) {
     digest.update(`${path}\0`);
     digest.update(body);
     digest.update("\0");
@@ -121,8 +121,8 @@ export function hash(parts: readonly Part[]): string {
 }
 
 /** Returns the hash of each file that the artifact shows, by its path, so that a stale one is seen. */
-export function hashes(parts: readonly Part[]): string[] {
-  return shownInOrder(parts).map(
+export function hashes(files: readonly ArtifactFile[]): string[] {
+  return shownInOrder(files).map(
     ({ path, body }) => `${createHash("sha256").update(body).digest("hex").slice(0, 16)}  ${path}`,
   );
 }
@@ -164,20 +164,17 @@ function readme(drawing: string): string {
 }
 
 /** Returns every file of the artifact. */
-export function artifact(sources: Sources, change: Change): Part[] {
-  const shownParts: Part[] = [
+export function artifact(sources: ArtifactSources, change: Change): ArtifactFile[] {
+  const shownFiles: ArtifactFile[] = [
     { path: "README.md", body: readme(sources.drawing) },
     ...sources.copied,
-    ...sources.leaves.map(({ path, body }) => ({
-      path: placed(path),
-      body: typeof body === "string" ? shown(body) : body,
-    })),
+    ...sources.leaves.map(({ path, text }) => ({ path: placed(path), body: shown(text) })),
     { path: "components/Cover/preview.html", body: cover(TITLE, TAGLINE) },
   ];
-  const files = [...shownParts.map(({ path }) => path), ...UNHASHED].toSorted();
-  const sync = { hash: hash(shownParts), generator: BUILDER, files };
+  const files = [...shownFiles.map(({ path }) => path), ...UNHASHED].toSorted();
+  const sync = { hash: hash(shownFiles), generator: BUILDER, files };
   return [
-    ...shownParts,
+    ...shownFiles,
     { path: "sync.json", body: `${JSON.stringify(sync, null, 2)}\n` },
     { path: "design-system.json", body: index(change) },
   ];
