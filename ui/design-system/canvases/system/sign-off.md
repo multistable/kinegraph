@@ -32,3 +32,7 @@ The screen's own words, which the board `S13-Words`, titled "sheet 13", put for 
 ## Older than the repository's layout
 
 The Overview board (`S00-Overview`) says that the design rules go into `rules/<area>.md`. The board is older than the repository's layout, and is kept as signed off: the leaves stand in `foundations/`, `components/`, `patterns/` and `words/`, as [`README.md`](../../README.md) maps them.
+
+## Older than the stream
+
+The boards `S01-Rules` and `S05-Motion` name one held read, answered within 60 s, as the way a run page keeps up with its record. Both are older than the stream of a run's updates, and are kept as signed off: [DS-MOTION-002](../../foundations/motion.md) states the rule as it stands. The maintainer approved this note on 2026-12-20: "approved".
