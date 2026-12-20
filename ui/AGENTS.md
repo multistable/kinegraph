@@ -41,6 +41,10 @@ Owns:
 - **stylesheet**, or **sheet**: a CSS file, such as `kinegraph.css`, which a board links.
 - **sign-off**: the maintainer's yes to a canvas. Its **sign-off record** stands beside the canvas, with the date and the maintainer's words.
 - **sample titles**: the titles of refusals that a board shows. The server serves the real ones.
+- **cover**, of the Design System artifact: `components/Cover/preview.html`, the card that the artifact's page shows above the system.
+- **hash**, of the artifact: the first 16 hex digits of a SHA-256 over the path and the body of each file that it shows, all but `sync.json` and its index; `sync.json` holds the hash of its build.
+- **index**: of the design rules, `design-rules.md`; of the artifact, its `project/design-system.json`, which its page reads.
+- **live**, of the artifact's index: the one that its page holds now, whose own fields a build keeps.
 
 Never says:
 

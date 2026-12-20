@@ -30,7 +30,7 @@ What kinegraph's web page is drawn to: one table of design tokens, the leaves, w
 - `canvases/`: `drawing.md`, the leaf of how a board is drawn; `departures.md`, the leaf of where the signed-off canvas departs from the design rules; and in `canvases/<name>/`, a canvas as it was signed off, whose boards link `ds/kinegraph/kinegraph.css` alone, and its sign-off record.
 - `design-rules.md`: every design rule by its ID, written from the leaves.
 
-The Design System artifact on claude.ai is built from this folder, as the skill `drawing-screens` says: its readme is `canvases/drawing.md`, each other leaf is a section, `canvases/departures.md` among them, and it carries the canvas's design tokens and stylesheet and the faces with their licences.
+The Design System artifact on claude.ai is built from this folder, as the skill `drawing-screens` says: its readme is `canvases/drawing.md`, each other leaf stands at its path, `canvases/departures.md` among them, but the kit's at `components/Kit/README.md`, and it carries the canvas's design tokens and stylesheet and the faces with their licences.
 
 ## How a change is made
 
