@@ -3,7 +3,23 @@
 import { expect, test } from "vitest";
 
 import { leaf } from "../src/leaves.ts";
-import { kitParts, rulesPage } from "../src/pages.ts";
+import { kitParts, rulesPage, tokensPage } from "../src/pages.ts";
+import { palette, small, tableOf } from "./small.ts";
+
+/** Returns the number of cells of a row of a Markdown table: its `|` that no backslash escapes, less one. */
+function cellsOf(line: string): number {
+  return (line.match(/(?<!\\)(?:\\\\)*\|/gu) ?? []).length - 1;
+}
+
+/** Returns, for each table of a page, whether every row has as many cells as its heading. */
+function whole(page: string): boolean[] {
+  return page
+    .split("\n\n")
+    .filter((block) => block.startsWith("|"))
+    .map((table) =>
+      table.split("\n").every((line, _, all) => cellsOf(line) === cellsOf(all[0] ?? "")),
+    );
+}
 
 /**
  * The kit's parts are read under their headings, each class under the first part that names it. A
@@ -78,4 +94,37 @@ test("a design rule enters the index, escaped", () => {
   expect(page).toContain(
     "| DS-COLOUR-002 | Paper | [foundations/colour.md](foundations/colour.md) |  |",
   );
+});
+
+/**
+ * A text of a source stays in its cell, whatever it holds: a line break is a space, as Markdown
+ * reads one inside a paragraph, and a `|` is escaped unless a backslash escapes it already.
+ *
+ * Scenario: the design tokens' page is written from a table whose colours' usages hold a line break
+ * and an escaped `|`, and from a pair whose text holds a line break of a carriage return, a `|`, and
+ * a `|` after an escaped backslash.
+ *
+ * Expected behavior:
+ * - every row of every table of the page has as many cells as its heading;
+ * - each text is written on its row, its breaks as spaces and each `|` escaped once.
+ */
+test("a text of a source stays in its cell", () => {
+  const table = tableOf(
+    small(
+      palette(
+        ["white", "#ffffff", "Raw. White,\nas paper."],
+        ["black", "#000000", String.raw`Raw. Black \| ink.`],
+      ),
+    ),
+  );
+  const draws = String.raw`Text` + "\r\n" + String.raw`on paper | ink \\| more.`;
+
+  const page = tokensPage(table, [{ front: "black", beside: "white", need: 4.5, draws }]);
+
+  expect(whole(page)).toEqual([true, true, true, true, true, true, true, true]);
+  expect([
+    page.includes("| Raw. White, as paper. |"),
+    page.includes(String.raw`| Raw. Black \| ink. |`),
+    page.includes(String.raw`| Text on paper \| ink \\\| more. |`),
+  ]).toEqual([true, true, true]);
 });

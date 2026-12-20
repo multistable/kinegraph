@@ -11,9 +11,19 @@ import type { Leaf } from "./leaves.ts";
 import { parts } from "./sheet.ts";
 import { alias, type DesignToken, layer, type Table, value } from "./table.ts";
 
-/** Returns a row of a Markdown table, each `|` of a cell escaped. */
+/**
+ * Returns a cell's text, which a source holds as Markdown, as it stays in one cell of one row: each
+ * line break a space, as Markdown reads a break inside a paragraph, and each `|` escaped that no
+ * backslash escapes already. A `|` after a run of backslashes is escaped by the run when it is odd:
+ * `\|` stays as it is, and `\\|`, whose two backslashes are one backslash, takes a third.
+ */
+function cell(text: string): string {
+  return text.replaceAll(/\r\n?|\n/gu, " ").replaceAll(/(?<!\\)((?:\\\\)*)\|/gu, String.raw`$1\|`);
+}
+
+/** Returns a row of a Markdown table, each cell held in it. */
 function row(cells: readonly string[]): string {
-  return `| ${cells.map((cell) => cell.replaceAll("|", String.raw`\|`)).join(" | ")} |`;
+  return `| ${cells.map((one) => cell(one)).join(" | ")} |`;
 }
 
 /** Returns a Markdown table: its heading row, then a row for each line. */
