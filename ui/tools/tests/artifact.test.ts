@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The Design System artifact's files: what they hold, how a leaf is shown there, the index that
-// keeps the page's own fields, the hash by which a published copy is told stale, the cover, and
-// the program that prints the hashes or writes the files.
+// keeps the page's own fields, the hash by which a published copy is told stale, and the program
+// that prints the hashes or writes the files.
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 
@@ -15,17 +15,12 @@ import {
   type Part,
   shown,
   type Sources,
-  TAGLINE,
-  TITLE,
 } from "../src/artifact.ts";
-import { cover } from "../src/cover.ts";
 import { artifactSources } from "../src/files.ts";
 import { holding, ROOT, rooted, run, taking } from "./helpers/repository.ts";
 
 const KIT = new URL("ui/design-system/canvas/kit/", ROOT);
 const CHANGE: Change = { at: "2026-12-19T18:00:00Z" };
-const COVER = cover(TITLE, TAGLINE);
-
 /** Returns the text of a file of the artifact, or an empty text where it has none. */
 function text(parts: readonly Part[], path: string, encoding: BufferEncoding = "utf8"): string {
   return Buffer.from(parts.find((part) => part.path === path)?.body ?? "").toString(encoding);
@@ -210,62 +205,6 @@ test("the hash changes with what the artifact shows, and not with when it is bui
   expect(hash(later)).toBe(hash(built));
   expect(text(later, "design-system.json")).not.toBe(text(built, "design-system.json"));
   expect(hash(artifact(changed, CHANGE))).not.toBe(hash(built));
-});
-
-/**
- * The cover names only design tokens that `tokens.css` declares, and classes that it defines.
- *
- * Scenario: the cover's first line, the variables that it reads and the classes that it names are
- * read, against `tokens.css` and the cover's own styles.
- *
- * Expected behavior:
- * - its first line tells the page its height;
- * - it sets no theme, which the page sets;
- * - no variable that it reads is undeclared, and no class that it names is undefined.
- */
-test("the cover names only design tokens and classes that are defined", () => {
-  const declared = new Set(
-    [...readFileSync(new URL("tokens.css", KIT), "utf8").matchAll(/(--[\w-]+)\s*:/gu)].map(
-      ([, name]) => name,
-    ),
-  );
-  const styles = COVER.slice(COVER.indexOf("<style>"));
-  const defined = new Set([...styles.matchAll(/\.([a-z][\w-]*)/gu)].map(([, name]) => name));
-
-  const read = [...COVER.matchAll(/var\((--[\w-]+)\)/gu)].map(([, name]) => name);
-  const named = [...COVER.matchAll(/class="([^"]*)"/gu)].flatMap(([, names = ""]) =>
-    names.split(" "),
-  );
-
-  expect(COVER.split("\n", 1)).toEqual(["<!-- @dsCard height=288 -->"]);
-  expect(COVER).not.toMatch(/data-theme/u);
-  expect(read.filter((name) => !declared.has(name))).toEqual([]);
-  expect(named.filter((name) => !defined.has(name))).toEqual([]);
-});
-
-/**
- * Every fill, stroke and radius of the cover's drawing is a class bound to a design token.
- *
- * Scenario: the cover's drawing is read for fills, strokes and radii written on an element, and its
- * styles for each that is not a design token.
- *
- * Expected behavior:
- * - no element writes a fill, a stroke or a radius;
- * - every fill, stroke and radius of its styles reads a design token, or is none.
- */
-test("every fill, stroke and radius of the cover is a class", () => {
-  const written = [...COVER.matchAll(/\s(?:fill|stroke|stroke-width|rx|ry)="/gu)].map(
-    ([found]) => found,
-  );
-  const styled = [
-    ...COVER.matchAll(/(?:^|[\s;{])(fill|stroke|stroke-width|rx)\s*:\s*([^;}]+)/gu),
-  ].map(([, property, value = ""]) => `${property}: ${value.trim()}`);
-
-  expect(written).toEqual([]);
-  expect(styled.filter((declaration) => !/: (?:var\(--[\w-]+\)|none)$/u.test(declaration))).toEqual(
-    [],
-  );
-  expect(styled).toHaveLength(12);
 });
 
 /** What the program says when it is given words that it does not take. */
