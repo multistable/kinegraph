@@ -24,6 +24,8 @@ allow = [
 include-dev = true
 # So the list stays the list of what is in fact carried.
 unused-allowed-license = "deny"
+# ar_archive_writer, a build dependency of psm, under stacker.
+exceptions = [{ allow = ["Apache-2.0 WITH LLVM-exception"], crate = "ar_archive_writer" }]
 
 [bans]
 multiple-versions = "allow"
