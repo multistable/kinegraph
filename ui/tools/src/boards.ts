@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// The board lint: whether a board of a canvas is drawn on the system, as the leaf
+// What the check `boards` holds: whether a board of a canvas is drawn on the system, as the leaf
 // `ui/design-system/canvases/drawing.md` says.
 //
 // A board is a canvas's `<name>.dc.html`. It links the canvas's stylesheet and the canvas's script
 // alone; every colour, face and design token that it reads is the stylesheet's, and every part `k-`
 // that it names is the kit's; every size of type is on the type scale; and a class that its own
-// `<style>` defines, past the frame that every board shares, is an
+// `<style>` defines, past the scaffold that every board draws itself in, is an
 // addition to the system, which a post-it names. A canvas writes a board in one form, and this reads
 // that form as text.
 import type { Table } from "./table.ts";
@@ -31,8 +31,11 @@ export interface System {
 export const SHEET = "ds/kinegraph/kinegraph.css";
 const LINKED = new Set([SHEET, "./support.js"]);
 
-/** The classes of the frame that every board draws itself in: its sheet, rows, notes and post-its. */
-export const FRAME = new Set(
+/**
+ * The scaffold: the classes that every board draws itself in, its sheet, heads, rows, notes and
+ * post-its.
+ */
+export const SCAFFOLD = new Set(
   [
     ["sheet", "head", "head-l", "head-sq", "head-sub", "refs", "note", "prose", "specimen-band"],
     ["grid", "row", "col", "cell", "line", "moved", "moved-col", "now", "arrow", "postit"],
@@ -215,7 +218,7 @@ export function boardFaults(source: string, drawn: System): Fault[] {
     .map(([, text = ""]) => text)
     .filter((text) => text.includes(ADDITION));
   for (const [name, at] of ownClasses(source)) {
-    if (!FRAME.has(name) && !named.some((text) => text.includes(name))) {
+    if (!SCAFFOLD.has(name) && !named.some((text) => text.includes(name))) {
       say("board-addition", at, `the class \`${name}\` is an addition, and no post-it names it`);
     }
   }

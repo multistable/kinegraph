@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Type under 11 px, the floor of the design rule DS-TYPE-001, in any sheet. A board is held by the
-# board lint, which reads its sizes against the whole type scale.
+# check `boards`, which reads its sizes against the whole type scale.
 id: type-floor.css
 language: css
 severity: error

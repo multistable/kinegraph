@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// The board lint: the signed-off boards pass it, each fault planted in a small board is refused
+// The check `boards`: the signed-off boards pass it, each fault planted in a small board is refused
 // at its line, by its design rule, a repository with no table or no stylesheet is refused, and the
 // program says each fault and how it exits.
 import { spawnSync } from "node:child_process";
@@ -83,7 +83,8 @@ function where(faults: readonly Fault[]): string[] {
 /**
  * Every board of every canvas is drawn on the system.
  *
- * Scenario: the board lint reads each committed board against the canvas's stylesheet and the type scale.
+ * Scenario: the check `boards` reads each committed board against the canvas's stylesheet and the
+ * type scale.
  *
  * Expected behavior:
  * - the canvas `system` has its 18 boards;
@@ -251,12 +252,12 @@ test("a design token that the stylesheet does not declare is refused", () => {
 });
 
 /**
- * A class of a board's own, past its frame, is an addition that a post-it must name.
+ * A class of a board's own, past its scaffold, is an addition that a post-it must name.
  *
- * Scenario: a board defines the frame's `.note`, and classes of its own: `.chip-filter`, `.bar-shell`,
- * one inside `@media`, one of a capital letter alone over three lines and again with `:hover`, one
- * opening with `_` and one with `-`, and two among the frame's classes with quoted attributes, one
- * of which holds a dot; a post-it headed as an addition names `.chip-filter` alone.
+ * Scenario: a board defines the scaffold's `.note`, and classes of its own: `.chip-filter`,
+ * `.bar-shell`, one inside `@media`, one of a capital letter alone over three lines and again with
+ * `:hover`, one opening with `_` and one with `-`, and two among the scaffold's classes with quoted
+ * attributes, one of which holds a dot; a post-it headed as an addition names `.chip-filter` alone.
  *
  * Expected behavior:
  * - each class of its own but `.chip-filter` is refused, at the line that first defines it;
@@ -308,7 +309,7 @@ test("a part that the kit does not define is refused", () => {
 /** The tools of the repository, whose program and code a small repository takes. */
 const TOOLS = fileURLToPath(new URL("../", import.meta.url));
 
-/** Runs the board lint in a small repository whose one board is given: how it exits, and its lines. */
+/** Runs the check `boards` in a small repository of one board: how it exits, and its lines. */
 function lint(text: string): [number | null, string[]] {
   const root = fileURLToPath(
     holding({
@@ -317,27 +318,27 @@ function lint(text: string): [number | null, string[]] {
       "ui/design-system/canvases/small/a.dc.html": text,
     }),
   );
-  cpSync(join(TOOLS, "lint-boards.ts"), join(root, "ui/tools/lint-boards.ts"));
+  cpSync(join(TOOLS, "boards.ts"), join(root, "ui/tools/boards.ts"));
   cpSync(join(TOOLS, "src"), join(root, "ui/tools/src"), { recursive: true });
   symlinkSync(join(TOOLS, "node_modules"), join(root, "ui/tools/node_modules"));
-  const ran = spawnSync(process.execPath, [join(root, "ui/tools/lint-boards.ts")], {
+  const ran = spawnSync(process.execPath, [join(root, "ui/tools/boards.ts")], {
     encoding: "utf8",
   });
   return [ran.status, ran.stdout.split("\n").filter((line) => line !== "")];
 }
 
 /**
- * The board lint prints each fault in the form that GitHub reads, with its mend, and exits 1; with
- * none, it prints nothing and exits 0.
+ * The check `boards` prints each fault in the form that GitHub reads, with its mend, and exits 1;
+ * with none, it prints nothing and exits 0.
  *
- * Scenario: the lint runs in a small repository whose one board writes a colour of its own, then
+ * Scenario: the check runs in a small repository whose one board writes a colour of its own, then
  * in one whose board reads a design token.
  *
  * Expected behavior:
  * - the first exits 1, with one line: the fault at its line, by `board-colour`, with its mend;
  * - the second exits 0, and prints nothing.
  */
-test("the board lint prints each fault with its mend, and exits 1 while one remains", () => {
+test("the check `boards` prints each fault with its mend, and exits 1 while one remains", () => {
   const faulty = lint(board(".note{color:red}", ""));
   const clean = lint(board(".note{color:var(--ink)}", ""));
 

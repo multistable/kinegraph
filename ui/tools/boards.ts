@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// The board lint, over every board of every canvas under `ui/design-system/canvases/`.
+// What the check `boards` runs: every board of every canvas under `ui/design-system/canvases/`,
+// read against the design rules of `ui/design-system/canvases/drawing.md`.
 //
 // Run from the repository's root as `pnpm --dir ui run boards`. It prints each fault in the form
 // that GitHub reads, `::error file=<path>,line=<n>,…,title=<design rule>::<what is wrong>`, with

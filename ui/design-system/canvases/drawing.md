@@ -1,14 +1,14 @@
 ---
 covers:
   - ui/tools/src/boards.ts
-  - ui/tools/lint-boards.ts
+  - ui/tools/boards.ts
 ---
 
 # Drawing a board
 
-Holds how a board of a canvas is drawn: a design canvas, on claude.ai or under `ui/design-system/canvases/<name>/`, whose boards draw with the canvas's stylesheet alone. The board lint, `pnpm --dir ui run boards`, reads every board of every canvas here, and `cargo xtask verify` runs it as the check `boards`.
+Holds how a board of a canvas is drawn: a design canvas, on claude.ai or under `ui/design-system/canvases/<name>/`, whose boards draw with the canvas's stylesheet alone. The check `boards` reads every board of every canvas here: `cargo xtask verify` runs it as `pnpm --dir ui run boards`.
 
-A board draws itself in a frame that every board shares, whose classes (`sheet`, `head`, `note`, `postit` and the others) `ui/tools/src/boards.ts` lists. What it draws in the frame is the kit's parts, with invented data.
+A board draws itself in a scaffold that every board shares, whose classes (`sheet`, `head`, `note`, `postit` and the others) `ui/tools/src/boards.ts` lists. What it draws in the scaffold is the kit's parts, with invented data.
 
 ### DS-BOARD-001 A board links the canvas's stylesheet alone
 
@@ -30,7 +30,7 @@ Every `var(--…)` that a board reads is declared by `kinegraph.css`, or by the 
 
 ### DS-BOARD-004 An addition carries its post-it
 
-A class that the board's own `<style>` defines, past the frame, is an addition to the system. A post-it headed "Addition to the system" names it and says what it is for, so that the canvas's sign-off decides whether it joins the kit. What a board draws from design tokens in an element's own `style` is an addition too, with its post-it.
+A class that the board's own `<style>` defines, past the scaffold, is an addition to the system. A post-it headed "Addition to the system" names it and says what it is for, so that the canvas's sign-off decides whether it joins the kit. What a board draws from design tokens in an element's own `style` is an addition too, with its post-it.
 **Why:** a board that adds to the system says so, or the addition is built as if the kit held it.
 **Held by:** the test "an addition that no post-it names is refused" in `ui/tools/tests/boards.test.ts`; an addition drawn in an element's own `style`, a reader.
 

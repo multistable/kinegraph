@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "gen": "node generate.ts",
-    "boards": "node lint-boards.ts",
+    "boards": "node boards.ts",
     "typecheck": "tsc",
     "test": "vitest run --dir tests --testTimeout=4000"
   },

@@ -33,7 +33,7 @@ The screen's own words, which the board `S13-Words`, titled "sheet 13", put for 
 
 The Overview board (`S00-Overview`) says that the design rules go into `rules/<area>.md`. The board is older than the repository's layout, and is kept as signed off: the leaves stand in `foundations/`, `components/`, `patterns/`, `words/` and `canvases/`, as [`README.md`](../../README.md) maps them.
 
-## Departures of the signed-off kit from its own rules
+## Departures of the signed-off kit from its own design rules
 
 DS-SHAPE-001 takes each space from the 8 px unit, in steps of 4 to 64 px, and each line from 1, 1.5 and 2 px, with 4 px for a port that closes its node. The kit as signed off writes the lengths below in pixels, of space (`padding`, `margin`, `gap`) and of line (a border's width, a stroke), rather than by a design token: each is off the scale, or on it and written raw. They are written here, and not mended: neither `kit.css` nor the design rule changes without a new sign-off. A position and a size are no space and no line of the design rule, and are not listed.
 
@@ -91,4 +91,4 @@ DS-SHAPE-001 takes each space from the 8 px unit, in steps of 4 to 64 px, and ea
 - `.k-region`: `stroke-width: 1.5`, on the scale, and written raw.
 - `.k-guard-tab`: `stroke-width: 1.5`, on the scale, and written raw.
 
-One class departs from DS-BOARD-006: six boards (`S05-Motion`, `S06-Nodes`, `S07-Edges`, `S12-Keyboard`, `S14-RunLight` and `S15-RunDark`) name `k-node--pending`, and the kit defines it nowhere, since pending is drawn as the bare node. The board lint lets this one class through.
+One class departs from DS-BOARD-006: six boards (`S05-Motion`, `S06-Nodes`, `S07-Edges`, `S12-Keyboard`, `S14-RunLight` and `S15-RunDark`) name `k-node--pending`, and the kit defines it nowhere, since pending is drawn as the bare node. The check `boards` lets this one class through.
