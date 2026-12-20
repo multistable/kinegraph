@@ -31,6 +31,6 @@ mod value;
 pub use bounds::{MOST_CHARACTERS, MOST_DEPTH};
 pub use expression::Expression;
 pub use failure::{Failure, Refusal, Unread};
-pub use functions::{Function, Json, Missing, Parameter, Passed};
+pub use functions::{Function, Missing, Parameter, Passed, Type};
 pub use gives::{Gives, Read};
 pub use path::{Path, Step};

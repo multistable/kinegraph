@@ -47,6 +47,11 @@ pub enum Gives {
     /// An ordering: a boolean, and no value where an operand gives none. Its operands are
     /// two numbers or two texts.
     Ordering(Box<[Gives; 2]>),
+    /// A test of membership, `in`: a boolean, always, which is false where either side
+    /// gives no value. Its left operand is a value that is neither a list nor an object,
+    /// since `JSONata` compares a list or an object there by what it is and not by its
+    /// value; its right operand may be anything.
+    Membership(Box<[Gives; 2]>),
     /// Arithmetic: a number, and no value where an operand gives none. Its operands are
     /// numbers: two, or one after `-`.
     Arithmetic(Vec<Gives>),
@@ -85,7 +90,7 @@ impl Gives {
         match self {
             Self::Read(read) => reads.push(read),
             Self::Literal(_) | Self::Function => {}
-            Self::Boolean(operands) | Self::Ordering(operands) => {
+            Self::Boolean(operands) | Self::Ordering(operands) | Self::Membership(operands) => {
                 for operand in &**operands {
                     operand.gather(reads);
                 }
@@ -249,9 +254,9 @@ impl Walk {
             | BinaryOp::LessThanOrEqual
             | BinaryOp::GreaterThan
             | BinaryOp::GreaterThanOrEqual => Gives::Ordering(Box::new([lhs, rhs])),
+            BinaryOp::In => Gives::Membership(Box::new([lhs, rhs])),
             BinaryOp::Concatenate => Gives::Joining(vec![lhs, rhs]),
             BinaryOp::Range
-            | BinaryOp::In
             | BinaryOp::ColonEqual
             | BinaryOp::Coalesce
             | BinaryOp::Default
@@ -422,6 +427,7 @@ fn items(input: &Gives) -> Option<Vec<Step>> {
         Gives::Literal(_)
         | Gives::Boolean(_)
         | Gives::Ordering(_)
+        | Gives::Membership(_)
         | Gives::Arithmetic(_)
         | Gives::Joining(_)
         | Gives::Object(_)

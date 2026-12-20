@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What an expression gives, by the form of its tree, and what it reads.
 
-use kinegraph_jsonata::{Expression, Gives, Json, Missing, Read, Step};
+use kinegraph_jsonata::{Expression, Gives, Missing, Read, Step, Type};
 use serde_json::json;
 
 /// Returns what `text` gives.
@@ -59,9 +59,9 @@ fn a_path_of_keys_and_indexes_is_a_read_of_them() {
     }
 }
 
-/// Each operator gives by its row: a test of equality, `and` and `or` a boolean, an ordering a boolean, arithmetic a number, and a joining text, each with its operands.
+/// Each operator gives by its row: a test of equality, `and` and `or` a boolean, an ordering a boolean, a test of membership a boolean, arithmetic a number, and a joining text, each with its operands.
 ///
-/// Scenario: `order.total = 1`, `a != b`, `a and b`, `a or b`, `order.total > 10`, `a + b`, `-a` and `a & "x"`.
+/// Scenario: `order.total = 1`, `a != b`, `a and b`, `a or b`, `order.total > 10`, `order.sku in ["a", "b"]`, `a + b`, `-a` and `a & "x"`.
 ///
 /// Expected behavior:
 /// - each gives the case of its row, with the reads and literals that it is worked out from.
@@ -92,6 +92,13 @@ fn each_operator_gives_by_its_row() {
             Gives::Ordering(Box::new([
                 whole(&["order", "total"]),
                 Gives::Literal(json!(10)),
+            ])),
+        ),
+        (
+            "order.sku in [\"a\", \"b\"]",
+            Gives::Membership(Box::new([
+                whole(&["order", "sku"]),
+                Gives::List(vec![Gives::Literal(json!("a")), Gives::Literal(json!("b"))]),
             ])),
         ),
         (
@@ -156,7 +163,7 @@ fn a_call_gives_what_its_function_gives() {
         };
         assert_eq!(
             (function.name, function.gives, function.missing),
-            ("string", Json::Text, Missing::WhereAnArgumentMayBe),
+            ("string", Type::Text, Missing::WhereAnArgumentMayBe),
             "{text}"
         );
         assert_eq!(arguments, vec![whole(&["order", "total"])], "{text}");
@@ -171,6 +178,30 @@ fn a_call_gives_what_its_function_gives() {
     assert_eq!(*read, whole(&["order", "lines"]));
     assert_eq!(function.name, "string");
     assert_eq!(*arguments, vec![inside(&["order", "lines"], &[])]);
+}
+
+/// A parameter that takes a list of a type is given a read as it is written, so that the check can take a read that steps through a list by a key as the list of what the items give.
+///
+/// Scenario: `$sum(order.lines.price)`.
+///
+/// Expected behavior:
+/// - it is a call of `$sum`, whose one parameter takes a list of numbers, with the read of `order.lines.price` as its argument.
+#[test]
+fn a_parameter_that_takes_a_list_is_given_the_read_as_it_is_written() {
+    let Gives::Call(function, arguments) = gives("$sum(order.lines.price)") else {
+        panic!("the sum is no call");
+    };
+
+    assert_eq!(function.name, "sum");
+    assert_eq!(
+        function
+            .parameters
+            .iter()
+            .map(|parameter| parameter.takes)
+            .collect::<Vec<_>>(),
+        [Type::List(&Type::Number)]
+    );
+    assert_eq!(arguments, vec![whole(&["order", "lines", "price"])]);
 }
 
 /// A name that the expression binds is no call of `JSONata`'s function of that name, and a function named and not called gives a function.

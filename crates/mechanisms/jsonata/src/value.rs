@@ -179,4 +179,17 @@ mod tests {
             Some(json!(false))
         );
     }
+
+    /// `JSONata` compares a list or an object on the left of `in` by what it is, not by its value, so an object is not in a list that holds one equal to it. The check refuses such a text before it runs, since the left side of `in` takes a value that is neither a list nor an object: this asks the crate directly, past the check, and holds its value of today.
+    ///
+    /// Scenario: `{"p": 1} in [{"p": 1}]`, parsed and evaluated by the crate.
+    ///
+    /// Expected behavior:
+    /// - it gives false.
+    #[test]
+    fn the_crate_compares_an_object_in_a_list_by_what_it_is() {
+        let tree = jsonata_core::parser::parse("{\"p\": 1} in [{\"p\": 1}]").unwrap();
+
+        assert_eq!(evaluate(&tree, &json!({})), Ok(Some(json!(false))));
+    }
 }

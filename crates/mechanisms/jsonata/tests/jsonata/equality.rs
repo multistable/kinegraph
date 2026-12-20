@@ -98,3 +98,23 @@ fn no_value_changes_its_type_for_either_operator() {
         );
     }
 }
+
+/// A test of membership compares by the one equality, where its left side is a value that is neither a list nor an object, which is all that the check lets it take; and it is false where either side is missing.
+///
+/// Scenario: a number written as `1` in a list of `1.0`; `true` in a list of `1`; `null` in a list of null; a missing key in a list, and a number in a missing key.
+///
+/// Expected behavior:
+/// - the number is in the list, and `true` is not;
+/// - null is in the list of null;
+/// - each test with a missing side is false.
+#[test]
+fn a_test_of_membership_compares_by_the_one_equality() {
+    let data = json!({"one": 1, "ones": [1.0], "unit": [1], "nulls": [null]});
+    let membership = |text: &str| Expression::parse(text).unwrap().evaluate(&data).unwrap();
+
+    assert_eq!(membership("one in ones"), Some(json!(true)));
+    assert_eq!(membership("true in unit"), Some(json!(false)));
+    assert_eq!(membership("null in nulls"), Some(json!(true)));
+    assert_eq!(membership("gone in unit"), Some(json!(false)));
+    assert_eq!(membership("one in gone"), Some(json!(false)));
+}
