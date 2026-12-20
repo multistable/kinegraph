@@ -33,7 +33,7 @@ use crate::route::{Routes, gate};
 pub(crate) const BOUNDS: Bounds = Bounds {
     head: 16_384,
     head_time: Duration::from_secs(10),
-    body: 2_097_152,
+    body: requests::BODY,
     body_time: Duration::from_secs(10),
     connections: 128,
     drain_time: Duration::from_secs(10),

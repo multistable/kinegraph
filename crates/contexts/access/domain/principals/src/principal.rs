@@ -23,14 +23,14 @@ pub enum Standing {
     Listed {
         /// The role that the credential gives.
         role: Role,
-        /// Where it gives it.
-        scope: Scope,
+        /// The spaces that it is for.
+        spaces: Spaces,
     },
 }
 
-/// The spaces that a credential is for.
+/// The spaces that a credential is for: a credential for one space, or for every space.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Scope {
+pub enum Spaces {
     /// One space.
     One(Space),
     /// Every space.
@@ -64,12 +64,12 @@ impl Principal {
         }
     }
 
-    /// Returns the principal of the listed credential named `name`, which gives `role` in `scope`.
+    /// Returns the principal of the listed credential named `name`, which gives `role` in `spaces`.
     #[must_use]
-    pub fn listed(name: &str, role: Role, scope: Scope) -> Self {
+    pub fn listed(name: &str, role: Role, spaces: Spaces) -> Self {
         Self {
             name: format!("listed:{name}"),
-            standing: Standing::Listed { role, scope },
+            standing: Standing::Listed { role, spaces },
         }
     }
 
@@ -93,10 +93,10 @@ impl Principal {
     pub fn in_space(&self, space: &Space, permission: Permission) -> Result<(), Denied> {
         match &self.standing {
             Standing::Development => Ok(()),
-            Standing::Listed { role, scope } => {
-                let in_it = match scope {
-                    Scope::One(own) => own == space,
-                    Scope::Every => true,
+            Standing::Listed { role, spaces } => {
+                let in_it = match spaces {
+                    Spaces::One(own) => own == space,
+                    Spaces::Every => true,
                 };
                 if !in_it {
                     Err(Denied::NotFound)
@@ -122,18 +122,18 @@ impl Principal {
             Standing::Development => Ok(()),
             Standing::Listed {
                 role,
-                scope: Scope::Every,
+                spaces: Spaces::Every,
             } if holds(*role, permission) => Ok(()),
             Standing::Listed {
                 role,
-                scope: Scope::Every,
+                spaces: Spaces::Every,
             } => Err(Denied::Forbidden {
                 permission,
                 role: Some(*role),
             }),
             Standing::Listed {
                 role: _,
-                scope: Scope::One(_),
+                spaces: Spaces::One(_),
             } => Err(Denied::Forbidden {
                 permission,
                 role: None,

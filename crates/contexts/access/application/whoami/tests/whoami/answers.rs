@@ -7,10 +7,10 @@ use std::pin::pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Context, Poll, Waker};
 
-use access::{Role, Space, Whoami, WhoamiRole};
+use access::{Role, Space, Whoami};
 use deployed_spaces::{DeployedSpaces, Unavailable};
 use kinegraph_whoami::whoami;
-use principals::{Principal, Scope};
+use principals::{Principal, Spaces};
 
 /// An adapter that answers with what it was given, and counts how often it is asked.
 struct Answering {
@@ -60,7 +60,7 @@ fn space(name: &str) -> Option<Space> {
 #[test]
 fn a_credential_for_one_space_is_answered_with_it() {
     let deployed = Answering::new(Ok(BTreeSet::from([space("south").unwrap()])));
-    let principal = Principal::listed("ci", Role::Operator, Scope::One(space("north").unwrap()));
+    let principal = Principal::listed("ci", Role::Operator, Spaces::One(space("north").unwrap()));
 
     assert_eq!(
         at_once(whoami(&principal, &deployed)).unwrap(),
@@ -72,34 +72,34 @@ fn a_credential_for_one_space_is_answered_with_it() {
     assert_eq!(deployed.asked.load(Ordering::Relaxed), 0);
 }
 
-/// A credential for every space is answered with its role, in every space and in each space in which something was deployed; the development identity is answered so, with `dev` for its role.
+/// A credential for every space is answered with its role, in every space and in each space in which something was deployed; the development identity is answered so, by its own case, which writes `dev` for its role.
 ///
 /// Scenario: `whoami` is asked for a viewer's credential for every space and for the development identity, with a port that knows deployments in `north` and `south`.
 ///
 /// Expected behavior:
 /// - the viewer: `every_space` viewer, and the two spaces as viewer;
-/// - the development identity: `dev`, `every_space` dev, and the two spaces as dev.
+/// - the development identity: its own case, with the two spaces.
 #[test]
 fn a_credential_for_every_space_is_answered_with_what_was_deployed() {
     let deployed = Answering::new(Ok(BTreeSet::from([
         space("south").unwrap(),
         space("north").unwrap(),
     ])));
-    let answered = |principal: &Principal, role| Whoami::EverySpace {
-        principal: principal.name().to_owned(),
-        role,
-        deployed: BTreeSet::from([space("north").unwrap(), space("south").unwrap()]),
-    };
-    let viewer = Principal::listed("watch", Role::Viewer, Scope::Every);
+    let both = BTreeSet::from([space("north").unwrap(), space("south").unwrap()]);
+    let viewer = Principal::listed("watch", Role::Viewer, Spaces::Every);
     let dev = Principal::development();
 
     assert_eq!(
         at_once(whoami(&viewer, &deployed)).unwrap(),
-        Ok(answered(&viewer, WhoamiRole::Role(Role::Viewer)))
+        Ok(Whoami::EverySpace {
+            principal: "listed:watch".to_owned(),
+            role: Role::Viewer,
+            deployed: both.clone(),
+        })
     );
     assert_eq!(
         at_once(whoami(&dev, &deployed)).unwrap(),
-        Ok(answered(&dev, WhoamiRole::Dev))
+        Ok(Whoami::Development { deployed: both })
     );
     assert_eq!(dev.name(), "dev");
 }
@@ -113,7 +113,7 @@ fn a_credential_for_every_space_is_answered_with_what_was_deployed() {
 #[test]
 fn a_port_that_does_not_answer_leaves_whoami_unanswered() {
     let deployed = Answering::new(Err(Unavailable));
-    let admin = Principal::listed("root", Role::Admin, Scope::Every);
+    let admin = Principal::listed("root", Role::Admin, Spaces::Every);
 
     assert_eq!(
         at_once(whoami(&admin, &deployed)).unwrap(),

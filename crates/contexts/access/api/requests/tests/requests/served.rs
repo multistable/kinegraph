@@ -3,20 +3,22 @@
 
 use std::collections::BTreeSet;
 use std::future::{Future, ready};
+use std::net::{Ipv4Addr, SocketAddr};
 use std::time::Duration;
 
 use access::{Permission, Role, Space};
 use deployed_spaces::{DeployedSpaces, Unavailable};
 use http_body_util::{BodyExt as _, Full};
 use hyper::Request;
-use hyper::body::Bytes;
+use hyper::body::{Body, Bytes};
 use hyper::header::{CONTENT_TYPE, HeaderMap, HeaderValue, WWW_AUTHENTICATE};
 use kinegraph_requests::{
-    Judge, Judged, Method, Route, Row, Table, WHOAMI, answer_whoami, json, problem,
+    Admitted, InSpace, Judge, Judged, Method, Outside, Row, Table, WHOAMI, answer_whoami, json,
+    problem,
 };
 use listen::Bounds;
 use output::{Context, Reason};
-use principals::{Gate, Listed, ListedCredential, Mode, OwnAddresses, Scope};
+use principals::{Gate, Listed, ListedCredential, Mode, OwnAddresses, Spaces};
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 
@@ -42,16 +44,17 @@ pub(crate) const OWN: &str = "north";
 /// Another space.
 pub(crate) const OTHER: &str = "south";
 
-/// What the suites' program answers a call by.
+/// What the suites' program answers a call outside every space by. A call in a space is answered by the permission that it needs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Planted {
-    /// A call of runs in a space, which needs this permission.
-    InSpace(Permission),
-    /// The server's metrics, outside every space, which need `read`.
+    /// The server's metrics, which need `read`.
     Metrics,
     /// access's own call.
     Whoami,
 }
+
+/// The judge of the suites' table.
+pub(crate) type Judging = Judge<Permission, Planted>;
 
 /// Returns the name of the planted call that needs `permission`.
 pub(crate) const fn call(permission: Permission) -> &'static str {
@@ -76,38 +79,33 @@ pub(crate) fn address(space: &str, permission: Permission) -> String {
 }
 
 /// Returns the table: a call in a space for each permission, the metrics, and `whoami`.
-pub(crate) fn table() -> Table<Planted> {
-    Permission::ALL
-        .iter()
-        .map(|&permission| {
-            let route = Route::InSpace {
-                context: Context::Runs,
-                call: call(permission),
-                permission,
-            };
-            (
-                Row {
-                    route,
-                    body: PLANTED,
-                },
-                Planted::InSpace(permission),
-            )
-        })
-        .chain([
-            (
-                Row {
-                    route: Route::Outside {
-                        method: Method::Get,
-                        path: "/metrics",
-                        permission: Some(Permission::Read),
-                    },
-                    body: PLANTED,
-                },
-                Planted::Metrics,
-            ),
-            (WHOAMI, Planted::Whoami),
-        ])
-        .collect()
+pub(crate) fn table() -> Table<Permission, Planted> {
+    let in_space = Permission::ALL.iter().map(|&permission| {
+        let route = InSpace {
+            context: Context::Runs,
+            call: call(permission),
+            permission,
+        };
+        (
+            Row {
+                route,
+                body: PLANTED,
+            },
+            permission,
+        )
+    });
+    let metrics = Row {
+        route: Outside {
+            method: Method::Get,
+            path: "/metrics",
+            permission: Some(Permission::Read),
+        },
+        body: PLANTED,
+    };
+    Table::new(
+        in_space,
+        [(metrics, Planted::Metrics), (WHOAMI, Planted::Whoami)],
+    )
 }
 
 /// Where a listed credential gives its role.
@@ -119,49 +117,47 @@ pub(crate) enum For {
     Every,
 }
 
-/// Returns the listed credential of `role` for `scope`: 43 characters of the listed form, which say whose it is.
-pub(crate) fn credential(role: Role, scope: For) -> String {
-    let scope = match scope {
-        For::Own => OWN,
-        For::Every => "every",
-    };
-    format!("{:_<43}", format!("{}-{scope}", role.name()))
+/// Returns the listed credential of `role` for `spaces`, of the listed form, which says whose it is: 43 characters for [`OWN`], and 64 for every space, whose first 43 are no credential.
+pub(crate) fn credential(role: Role, spaces: For) -> String {
+    match spaces {
+        For::Own => format!("{:_<43}", format!("{}-{OWN}", role.name())),
+        For::Every => format!("{:_<64}", format!("{}-every", role.name())),
+    }
 }
 
-/// Returns the `Authorization` header that presents the listed credential of `role` for `scope`.
-pub(crate) fn bearer(role: Role, scope: For) -> String {
-    format!("Bearer {}", credential(role, scope))
+/// Returns the `Authorization` header that presents the listed credential of `role` for `spaces`.
+pub(crate) fn bearer(role: Role, spaces: For) -> String {
+    format!("Bearer {}", credential(role, spaces))
 }
 
 /// Returns the judge of [`table`] in `mode`, which lists a credential of each role for [`OWN`] and for every space.
-pub(crate) fn judge(mode: Mode) -> Option<Judge<Planted>> {
+pub(crate) fn judge(mode: Mode) -> Option<Judging> {
     let own: Space = OWN.parse().ok()?;
-    let listed = Role::ALL
-        .iter()
-        .flat_map(|&role| {
-            [
-                (For::Own, Scope::One(own.clone())),
-                (For::Every, Scope::Every),
-            ]
-            .map(|(scope, given)| ListedCredential {
-                name: credential(role, scope).trim_end_matches('_').to_owned(),
-                role,
-                scope: given,
-                sha256: Sha256::digest(credential(role, scope).as_bytes()).into(),
-            })
+    let listed = Role::ALL.iter().flat_map(|&role| {
+        [
+            (For::Own, Spaces::One(own.clone())),
+            (For::Every, Spaces::Every),
+        ]
+        .map(|(given, spaces)| ListedCredential {
+            name: credential(role, given).trim_end_matches('_').to_owned(),
+            role,
+            spaces,
+            sha256: Sha256::digest(credential(role, given).as_bytes()).into(),
         })
-        .collect::<Listed>();
+    });
+    let listed = Listed::new(listed).ok()?;
     Some(Judge::new(table(), Gate { listed, mode }, BOUNDS))
 }
 
 /// Returns the judge of a server in production mode.
-pub(crate) fn production() -> Option<Judge<Planted>> {
+pub(crate) fn production() -> Option<Judging> {
     judge(Mode::Production)
 }
 
-/// Returns the judge of a server in development mode on [`PORT`], which its settings say no address of.
-pub(crate) fn development() -> Option<Judge<Planted>> {
-    judge(Mode::Development(OwnAddresses::local(PORT)))
+/// Returns the judge of a server in development mode on `127.0.0.1` and [`PORT`], which its settings say no address of.
+pub(crate) fn development() -> Option<Judging> {
+    let address = SocketAddr::from((Ipv4Addr::LOCALHOST, PORT));
+    judge(Mode::Development(OwnAddresses::local(address)))
 }
 
 /// An adapter of the port that answers with what it was given.
@@ -246,12 +242,16 @@ impl Replied {
 }
 
 /// Returns the reply to `asked`, judged by `judge` and answered as the suites' program answers it, with `deployed` for `whoami`; or none where the request is cut off.
-pub(crate) fn served(
-    judge: &Judge<Planted>,
+pub(crate) fn served(judge: &Judging, deployed: &Deployed, asked: &Asked) -> Option<Replied> {
+    served_with(judge, deployed, asked.request()?)
+}
+
+/// Returns the reply to `request`, judged by `judge` and answered as the suites' program answers it, with `deployed` for `whoami`; or none where the request is cut off.
+pub(crate) fn served_with<B: Body>(
+    judge: &Judging,
     deployed: &Deployed,
-    asked: &Asked,
+    request: Request<B>,
 ) -> Option<Replied> {
-    let request = asked.request()?;
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_time()
         .build()
@@ -260,14 +260,30 @@ pub(crate) fn served(
         let (head, body) = request.into_parts();
         let reply = match judge.judge(&head, body).await.ok()? {
             Judged::Refused(refusal) => problem(refusal),
-            Judged::Admitted(admitted) => match admitted.call {
-                Planted::Whoami => answer_whoami(&admitted, deployed).await,
-                Planted::InSpace(_) | Planted::Metrics => json(&json!({
-                    "principal": admitted.principal.name(),
-                    "space": admitted.space.as_ref().map(Space::as_str),
-                    "members": admitted.body.len(),
-                })),
-            },
+            Judged::Admitted(Admitted::Outside {
+                call: Planted::Whoami,
+                principal,
+                body,
+            }) => answer_whoami(&principal, &body, deployed).await,
+            Judged::Admitted(Admitted::Outside {
+                call: Planted::Metrics,
+                principal,
+                body,
+            }) => json(&json!({
+                "principal": principal.name(),
+                "space": null,
+                "members": body.len(),
+            })),
+            Judged::Admitted(Admitted::InSpace {
+                call: _,
+                principal,
+                space,
+                body,
+            }) => json(&json!({
+                "principal": principal.name(),
+                "space": space.as_str(),
+                "members": body.len(),
+            })),
         };
         let (parts, body) = reply.into_parts();
         let body = body.collect().await.ok()?.to_bytes().to_vec();

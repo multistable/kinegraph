@@ -535,7 +535,7 @@
         {
           "type": "string",
           "const": "not_found",
-          "description": "The client named something that is not there for it."
+          "description": "The client named something that is not there, or not there for it."
         },
         {
           "type": "string",
@@ -648,7 +648,7 @@
       "properties": {
         "permission": {
           "$ref": "#/$defs/Permission",
-          "description": "The permission that the call needs."
+          "description": "The permission that the request needs."
         },
         "role": {
           "description": "The principal's role in the space. Where a route names no space, it is there only where the credential is for every space.",
@@ -750,7 +750,7 @@
       "properties": {
         "limit_bytes": {
           "type": "integer",
-          "description": "The most bytes that the call takes in a body.",
+          "description": "The most bytes that the route takes in a body.",
           "minimum": 0
         }
       },
@@ -768,11 +768,11 @@
         },
         "expected": {
           "type": "string",
-          "description": "What the call takes there."
+          "description": "What the route takes there."
         },
         "found": {
           "type": "string",
-          "description": "The kind of value that is there, or `missing` where a member that the call needs, or the whole body, is not there."
+          "description": "The kind of value that is there; `missing` where a member that the route needs, or the whole body, is not there; or `not JSON` where the body is not JSON."
         }
       },
       "required": [

@@ -63,7 +63,7 @@ The runner makes each step in one transaction of the store. In it, the runner ma
 | `ask`, `withdraw` | nothing: the record's write for the step says that the approval is open, and then that it is not (record §2.6), and the window is a timer of the machine's |
 | `finish` | the run's end (§5). Where the run was called, it records `called_run_ended` for the caller |
 
-**A start is one transaction too.** The server judges a start (starts §2). In one transaction it finds that the start's key, where it has one, names no run, writes the start, and records `started` for the new run. Two starts with one key that arrive at one instant meet there, and one of them is written (starts §3). The run's first step follows as any step does.
+**A start is one transaction too.** The server judges a start (starts §2). In one transaction it finds that the start's key, where it has one, names no run, writes the start, records `started` for the new run, and writes the run's record as it stands before the first step, with the status `pending`, as the Temporal runner does (Temporal runner §2). Two starts with one key that arrive at one instant meet there, and one of them is written (starts §3). The run's first step follows as any step does.
 
 **What a step records for another run is taken there.** A command for a called run, or for a caller, writes an occurrence for that run in this step's transaction, and that run takes it in a step of its own. So neither run waits inside a step of the other.
 
@@ -110,7 +110,7 @@ Nothing ends a run from outside under this runner, so no run here is `terminated
 
 ## 8. Laws
 
-Each law names what holds it. L2 and L13 of the [foundations](foundations.md) hold this runner as they hold the Temporal one.
+Each law names what holds it. L2 and L13 of the [foundations](foundations.md) hold this runner as they hold the Temporal one, and the runners' shared suite holds it to L13 and R2 as it holds every runner. The laws below are this runner's alone: this runner's suite holds them, and they are no part of the shared suite.
 
 | # | Law | Held by |
 |---|---|---|

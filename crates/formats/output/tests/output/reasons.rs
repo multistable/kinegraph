@@ -26,10 +26,21 @@ fn tabled(page: &str) -> Option<Vec<Stated>> {
                 quoted(name).first()?.clone(),
                 status.parse().ok()?,
                 quoted(class).first()?.clone(),
-                quoted(details),
+                quoted(details)
+                    .into_iter()
+                    .filter(|key| named(key))
+                    .collect(),
             ))
         })
         .collect()
+}
+
+/// Says whether a quoted text of the details' cell is a key: a member's name, such as `limit_bytes`, and not a value that the cell quotes, such as `not JSON`.
+fn named(quoted: &str) -> bool {
+    !quoted.is_empty()
+        && quoted
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte == b'_')
 }
 
 /// Returns the reasons as the type states them, in its order.

@@ -250,4 +250,4 @@ Never said, with what is said instead:
 
 **Why a trigger of a provider's kind has no filter of its own.** What a node writes under `with` is the outside system's own way to say which events it wants, and the system filters at the source. An event that arrives starts a run, and a workflow that wants fewer chooses in its first node. A run that started and ended there is also the record that the event came.
 
-**Why a manifest from a catalogue may hold no example.** An example that a provider made up to pass the check would teach a reader something false. The schemas are what the catalogue states, and a scenario says what a rehearsal answers.
+**Why a manifest from a catalogue may hold no example.** An example that a provider made up would teach a reader something false. The schemas are what the catalogue states, and a scenario says what a rehearsal answers.

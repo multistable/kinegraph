@@ -41,7 +41,7 @@ Owns, each word with the page that defines it:
 | **called run** | [kinds](kinds.md) |
 | **start** | [starts](starts.md) |
 | **label** | [starts](starts.md) |
-| **window** | [kinds](kinds.md) |
+| **window** | [kinds](kinds.md), and [document](document.md) §2 for a held firing's |
 | **record** | [record](record.md) |
 | **number**, of a record | [record](record.md) |
 | **part**, of a record | [record](record.md) |

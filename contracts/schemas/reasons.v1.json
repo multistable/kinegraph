@@ -70,7 +70,7 @@
         {
           "type": "string",
           "const": "not_found",
-          "description": "The client named something that is not there for it."
+          "description": "The client named something that is not there, or not there for it."
         },
         {
           "type": "string",

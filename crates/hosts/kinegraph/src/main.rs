@@ -8,6 +8,9 @@ mod deployed;
 mod describe;
 mod route;
 mod serve;
+#[cfg(test)]
+#[path = "../../../formats/access/tests/access/tables.rs"]
+mod tables;
 
 use std::io::Write as _;
 use std::path::Path;
