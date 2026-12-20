@@ -1,6 +1,7 @@
 ---
 covers:
   - ui/tools/src/boards.ts
+  - ui/tools/src/values.ts
   - ui/tools/boards.ts
 ---
 
