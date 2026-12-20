@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 
 import { format, resolveConfig } from "prettier";
 
+import { system, type System } from "./boards.ts";
 import { pairs } from "./contrast.ts";
 import { leaf, LEAF_FOLDERS, type Leaf, type Look } from "./leaves.ts";
 import { classesPage, kitHeadings, rulesPage, tokensPage } from "./pages.ts";
@@ -56,6 +57,11 @@ export type Outcome =
   | { readonly kind: "written"; readonly files: readonly Written[] }
   | { readonly kind: "refused"; readonly faults: readonly Fault[] };
 
+/** What the boards are drawn with, or each reason why it cannot be read. */
+export type Drawn =
+  | { readonly kind: "drawn"; readonly system: System }
+  | { readonly kind: "refused"; readonly faults: readonly string[] };
+
 /** Returns a file's text, by its path from the root given, or nothing where it does not exist. */
 export function textOf(root: URL, path: string): string | undefined {
   const at = new URL(path, root);
@@ -71,22 +77,32 @@ function listing(folder: URL): string[] {
  * Returns what the checks look at, in the repository whose root is given. A path exists only below
  * the root, and only as the repository spells it: each of its parts is found in its folder's
  * listing, case and all, so that a laptop's file system, which may ignore case, and CI's agree.
+ * A folder's names are its listing, and none where it does not exist so.
  */
 export function look(root: URL): Look {
-  const exists = (path: string): boolean => {
+  /** Returns where a path is, with its closing `/`, or nothing where it does not exist. */
+  const place = (path: string): URL | undefined => {
     const parts = normalize(path)
       .split("/")
       .filter((part) => part !== "");
     let folder = root;
     for (const part of parts) {
       if (!listing(folder).includes(part)) {
-        return false;
+        return undefined;
       }
       folder = new URL(`${encodeURIComponent(part)}/`, folder);
     }
-    return !isAbsolute(path);
+    return isAbsolute(path) ? undefined : folder;
   };
-  return { exists, read: (path) => (exists(path) ? textOf(root, path) : undefined) };
+  const exists = (path: string): boolean => place(path) !== undefined;
+  return {
+    exists,
+    read: (path) => (exists(path) ? textOf(root, path) : undefined),
+    names: (folder) => {
+      const found = place(folder);
+      return found === undefined ? [] : listing(found);
+    },
+  };
 }
 
 /** Returns the leaves, folder by folder and by name, leaving out the generated pages. */
@@ -100,6 +116,43 @@ export function leaves(root: URL): Leaf[] {
       .filter((path) => !generated.has(path))
       .map((path) => leaf(path, readFileSync(new URL(path, root), "utf8"))),
   );
+}
+
+/**
+ * Returns every board of every canvas, by its path, as the repository holds it. Each name is
+ * escaped in the file's address, so that a `%`, `#` or `?` in it is read as a letter.
+ */
+export function boards(root: URL): Written[] {
+  const canvases = new URL(`${DESIGN}/canvases/`, root);
+  return readdirSync(canvases, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .flatMap(({ name }) => {
+      const canvas = new URL(`${encodeURIComponent(name)}/`, canvases);
+      return readdirSync(canvas)
+        .filter((file) => file.endsWith(".dc.html"))
+        .toSorted()
+        .map((file) => ({
+          path: `${DESIGN}/canvases/${name}/${file}`,
+          text: readFileSync(new URL(encodeURIComponent(file), canvas), "utf8"),
+        }));
+    });
+}
+
+/**
+ * Returns what the boards are drawn with, or each reason why it cannot be read: the table or the
+ * canvas's stylesheet that does not exist, else each reason that the table is refused.
+ */
+export function drawnWith(root: URL): Drawn {
+  const absent = [TABLE_FILE, GENERATED.sheet].filter((path) => !existsSync(new URL(path, root)));
+  if (absent.length > 0) {
+    return { kind: "refused", faults: absent.map((path) => `\`${path}\` does not exist`) };
+  }
+  const taken = read(readFileSync(new URL(TABLE_FILE, root), "utf8"));
+  if (taken.kind === "refused") {
+    return taken;
+  }
+  const sheet = readFileSync(new URL(GENERATED.sheet, root), "utf8");
+  return { kind: "drawn", system: system(sheet, taken.table) };
 }
 
 /** Returns a page under the comment that names its sources, as Prettier lays it out. */
@@ -124,7 +177,7 @@ export async function generate(root: URL): Promise<Outcome> {
   if (absent.length > 0) {
     return {
       kind: "refused",
-      faults: absent.map((path) => ({ path, says: `${path} does not exist` })),
+      faults: absent.map((path) => ({ path, says: `\`${path}\` does not exist` })),
     };
   }
   const source = readFileSync(new URL(TABLE_FILE, root), "utf8");
@@ -140,7 +193,7 @@ export async function generate(root: URL): Promise<Outcome> {
       kind: "refused",
       faults: missing.map((path) => ({
         path: TABLE_FILE,
-        says: `${DESIGN}/${path} does not exist`,
+        says: `\`${DESIGN}/${path}\` does not exist`,
       })),
     };
   }

@@ -1,0 +1,6 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* A planted fault. */
+.k-lamp {
+  /* The fault: an animation that loops, its `none` a fill mode after the first value. */
+  animation: k-blink 1s infinite none;
+}

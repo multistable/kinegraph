@@ -1,0 +1,24 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* No fault: a panel that casts no shadow, and a custom property that holds one. */
+.k-panel {
+  box-shadow: none;
+}
+/* prettier-ignore */
+.k-card {
+  box-shadow:none;
+  --panel-box-shadow: var(--raise);
+}
+/* No fault: buttons that stand proud, a list of them. */
+.k-button,
+.k-button--quiet {
+  box-shadow: var(--raise);
+}
+/* No fault: lines drawn inside, a colour's commas among them, and a shadow put back to none. */
+.k-well {
+  box-shadow:
+    inset 0 0 0 1px var(--ink),
+    inset 0 1px rgb(0, 0, 0);
+}
+.k-plate {
+  box-shadow: initial;
+}

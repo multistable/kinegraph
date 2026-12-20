@@ -1,0 +1,2 @@
+[stale] ui/design-system/canvas/kit/tokens.css:1: The file is not what its sources write. — fix: Run `pnpm --dir ui run gen`, and commit what it writes.
+[refused] ui/design-system/foundations/tokens.json:1: `ui/design-system/fonts/SairaCondensed-ExtraBold.ttf` does not exist. — fix: Change the sources as the design system's README says.

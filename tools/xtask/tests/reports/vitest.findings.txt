@@ -1,3 +1,5 @@
+[test] typescript/kinegraph/tests/broken.test.ts:5: The test `tests/broken.test.ts` failed: Error: the table is missing. — fix: See `test`.
 [test] typescript/kinegraph/tests/planted.test.ts:3: The test `tests/planted.test.ts > planted in a helper (twice)` failed: AssertionError: expected 1 to be 2 // Object.is equality. — fix: See `test`.
 [test] typescript/kinegraph/tests/planted.test.ts:6: The test `tests/planted.test.ts > a planted one, with a comma: and a colon` failed: AssertionError: expected [ 1, 2 ] to deeply equal [ 1, 3 ]. — fix: See `test`.
 [test] typescript/kinegraph/tests/planted.test.ts:12: The test `tests/planted.test.ts > planted throw` failed: Error: no such thing. — fix: See `test`.
+[test] typescript/kinegraph/tests/planted.test.ts:15: The test `tests/planted.test.ts > reads kinegraph.css` failed: AssertionError: expected 'none' to be 'block' // Object.is equality. — fix: See `test`.

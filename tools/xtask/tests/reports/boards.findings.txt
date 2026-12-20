@@ -1,0 +1,4 @@
+[board-face] ui/design-system/canvases/a, b: c/100%.dc.html:7: `font-family` names a face of the board's own, "%0A", "%25", "100%", serif. — fix: Take the face from a design token, as `var(--font-…)`.
+[board-colour] ui/design-system/canvases/small/a.dc.html:7: `color` is a colour of the board's own, red. — fix: Take the colour from a design token, as `var(--…)`.
+[board-face] ui/design-system/canvases/small/a.dc.html:11: `font-family` names a face of the board's own, Inter, serif. — fix: Take the face from a design token, as `var(--font-…)`.
+[board-part] ui/design-system/canvases/small/a.dc.html:12: The class `k-wide` is no part of the kit. — fix: Name a part that `kinegraph.css` defines, or draw it as an addition.

@@ -5,6 +5,7 @@
 | Before you                                                               | Open                                                         |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------ |
 | change a colour, a face, a length, a part of the kit, a leaf or a canvas | `ui/design-system/README.md`                                 |
+| draw a board, or check one                                               | `ui/design-system/canvases/drawing.md`                       |
 | change the page                                                          | `typescript/AGENTS.md`, then `[member.ui]` of `members.toml` |
 | change what writes or checks the design system                           | `ui/tools/src/files.ts`                                      |
 
@@ -20,7 +21,7 @@
 ## Map
 
 - `ui/app/`: the page, built into `ui/bundle/`.
-- `ui/tools/generate.ts`: writes the design system's generated files; its modules are in `ui/tools/src/`, and their tests in `ui/tools/tests/`.
+- `ui/tools/generate.ts`: writes the design system's generated files, and `ui/tools/boards.ts` checks the boards; their modules are in `ui/tools/src/`, and their tests in `ui/tools/tests/`.
 - [`ui/design-system/`](design-system/README.md): the design tokens, the leaves, the kit and the canvases.
 
 ## Language
@@ -29,10 +30,14 @@ Owns:
 
 - **design token**: a named value of `tokens.json`, such as a colour, a length or a duration.
 - **design rule**: a norm of the design system, `DS-<AREA>-NNN`, written in its leaf.
-- **leaf**: a Markdown file of the design system that holds design rules, and opens with the code that it covers.
-- **kit**: the parts that the page and the boards are drawn with: the classes `k-` of `components/kit.css`.
+- **lint**: a rule of ast-grep, a file of `tools/xtask/rules/`, named as a design rule's holder: the lint `<word>`. What the check `boards` runs has no name of its own.
+- **leaf**: a Markdown file of the design system that opens with the code that it covers.
+- **kit**: the parts that the page and the boards are drawn with: the classes `k-` of `components/kit.css`, with the states and the pieces that they take, which are the sheet's other classes.
 - **canvas**: a Design canvas project, `canvas.json` and its boards, under `ui/design-system/canvases/<name>/`.
 - **board**: one page of a canvas, a `.dc.html` file.
+- **scaffold**: the classes that every board draws itself in: its sheet, heads, rows, notes and post-its, which `ui/tools/src/boards.ts` lists. No screen takes them.
+- **post-it**: a note on a board, an element of class `postit`, headed by its first child element. One headed "Addition to the system" names each addition by its class.
+- **addition**, to the system: what a board draws that the kit does not hold, as a class of its own `<style>` past the scaffold or in an element's own `style`. A post-it names it by its class's whole name, which no letter, digit, `-` or `_` touches, and the canvas's sign-off decides whether it joins the kit.
 - **stylesheet**, or **sheet**: a CSS file, such as `kinegraph.css`, which a board links.
 - **sign-off**: the maintainer's yes to a canvas. Its **sign-off record** stands beside the canvas, with the date and the maintainer's words.
 - **sample titles**: the titles of refusals that a board shows. The server serves the real ones.
@@ -55,5 +60,6 @@ cargo xtask verify --member ui  # every check of the member
 pnpm --dir ui install --frozen-lockfile  # once, and when the lock file changes
 pnpm --dir ui run gen  # writes the design system's generated files again
 pnpm --dir ui run gen --check  # names each stale file, a table, its contrast pairs, a kit or a folder of leaves that does not exist, each field the schema refuses, once it takes the table each disagreement between fields, once none remains each file it names that is missing, then each contrast pair it refuses, then a kit it cannot read, at its line; writes nothing
+pnpm --dir ui run boards  # what the check `boards` runs, over every board of every canvas
 pnpm --dir ui/tools run test tests/files.test.ts  # one file's tests
 ```

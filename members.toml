@@ -294,6 +294,14 @@ run = "pnpm --dir ui run gen --check"
 report = "github"
 fix = "Run `pnpm --dir ui run gen`, and commit what it writes; for a refusal, change the sources as `ui/design-system/README.md` says."
 
+# The check `boards`: every board of every canvas under `ui/design-system/canvases/`, read against
+# the design rules of `ui/design-system/canvases/drawing.md`, each fault titled as its design rule's
+# holder line names it; CSS of a board that a parser cannot read is a finding `refused`, at its line.
+[member.ui.check.boards]
+run = "pnpm --dir ui run boards"
+report = "github"
+fix = "Draw the board as `ui/design-system/canvases/drawing.md` says."
+
 [member.ui.check.layout]
 run = "ui/node_modules/.bin/prettier --list-different ui"
 report = "files"

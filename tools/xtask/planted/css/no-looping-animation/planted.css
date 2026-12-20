@@ -1,0 +1,6 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* A planted fault. */
+.k-lamp {
+  /* The fault: a transition of a time of its own. */
+  transition: opacity 200ms linear;
+}

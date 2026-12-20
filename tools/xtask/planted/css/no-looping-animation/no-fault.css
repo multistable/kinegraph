@@ -1,0 +1,20 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* No fault: custom properties whose names hold the words, which move nothing. */
+.k-lamp {
+  --slow-animation: var(--motion-slow);
+  --card-transition: 200ms;
+}
+/* No fault: no animation, no time, and the time of a duration design token. */
+.k-tab {
+  animation: none;
+  animation-name: none;
+  transition-duration: 0s;
+  transition:
+    opacity 0ms,
+    color 0s;
+  transition: opacity var(--motion-state);
+}
+/* prettier-ignore */
+.k-fade {
+  transition: opacity .0s, color 0.0s;
+}

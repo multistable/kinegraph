@@ -56,7 +56,7 @@ function listed(table: Table, field: "text" | "marks", entries: unknown, faults:
     const beside = text(pair?.["beside"]);
     const need = pair?.["need"];
     const draws = text(pair?.["draws"]) ?? "text";
-    const where = `contrast.json: \`${field}[${at}]\``;
+    const where = `\`contrast.json\`: \`${field}[${at}]\``;
     if (front === undefined || beside === undefined) {
       faults.push(`${where} lacks its \`${key}\` or its \`beside\``);
       return [];
@@ -77,7 +77,7 @@ export function pairs(source: string, table: Table): Listed {
   try {
     parsed = JSON.parse(source);
   } catch {
-    return { kind: "refused", faults: ["contrast.json is not JSON"] };
+    return { kind: "refused", faults: ["`contrast.json` is not JSON"] };
   }
   const fields = record(parsed);
   const faults: string[] = [];

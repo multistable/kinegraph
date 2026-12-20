@@ -1,0 +1,6 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* A planted fault. */
+.k-panel {
+  /* The fault: a line inside the panel with `inset` written last; a line opens with `inset`. */
+  box-shadow: 0 0 0 1px var(--ink) inset;
+}

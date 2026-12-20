@@ -1,0 +1,7 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* A planted fault. */
+/* prettier-ignore */
+.k-lamp {
+  /* The fault: a transition of a time of its own, a fraction with no units digit. */
+  transition: opacity .2s linear;
+}

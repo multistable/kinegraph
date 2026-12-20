@@ -9,7 +9,7 @@ Holds how a workflow's graph is drawn: nodes, ports, joins, guards, edges, messa
 
 ### DS-GRAPH-001 A node's silhouette says how its work goes
 
-A node is a square-cornered module. One that settles once is plain. One that stays open (a process, a call, an approval) has a double bar on its left. A trigger has a filled notch; a receive a hollow notch, and no in-edge. A map is stacked; a collect has a bracket on its left; a choice shows its ports as tabs; a placeholder is hatched.
+A node is a square-cornered module. One that settles once is plain. One that stays open (a process, a call, an approval node) has a double bar on its left. A trigger has a filled notch; a receive a hollow notch, and no in-edge. A map is stacked; a collect has a bracket on its left; a choice shows its ports as tabs; a placeholder is hatched.
 **Why:** the foundations' one distinction, settles once or stays open, seen before any word is read.
 **Held by:** a reader, until the screenshot test `node-silhouettes`, of every family in both themes.
 

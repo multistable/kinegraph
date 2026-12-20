@@ -192,7 +192,7 @@ export function kitHeadings(kit: string): KitHeadings {
       return {
         kind: "refused",
         line,
-        says: `kit.css cannot be read at line ${line}: ${error.reason}`,
+        says: `\`kit.css\` cannot be read at line ${line}: ${error.reason}`,
       };
     }
     throw error;

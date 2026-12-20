@@ -147,14 +147,14 @@ test("a kit that a parser cannot read is refused at its line", () => {
     kitHeadings("/* SPDX */\n.k-open { gap: 0;\n\n.k-a { gap: 0; }\n"),
     kitHeadings("\n/* SPDX */\n\n.k-b { gap: 0;\n"),
   ]).toEqual([
-    { kind: "refused", line: 7, says: "kit.css cannot be read at line 7: Unclosed block" },
+    { kind: "refused", line: 7, says: "`kit.css` cannot be read at line 7: Unclosed block" },
     {
       kind: "refused",
       line: 7,
-      says: "kit.css cannot be read at line 7: Expected a pseudo-class or pseudo-element.",
+      says: "`kit.css` cannot be read at line 7: Expected a pseudo-class or pseudo-element.",
     },
     { kind: "taken", headings: [["base", ["k-a"]]] },
-    { kind: "refused", line: 4, says: "kit.css cannot be read at line 4: Unclosed block" },
+    { kind: "refused", line: 4, says: "`kit.css` cannot be read at line 4: Unclosed block" },
   ]);
 });
 

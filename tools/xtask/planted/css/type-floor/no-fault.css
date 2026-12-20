@@ -1,0 +1,15 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* No fault: a custom property whose name ends in the words, which sizes no text. */
+.k-note {
+  --note-font-size: 10px;
+}
+/* No fault: sizes on the floor or above it, before a line's height under it, written either way. */
+.k-caption {
+  font: 400 12px / 10px var(--font-text);
+  font: 400 12px/10px var(--font-text);
+  font: 700 11px/1.3 var(--font-text);
+}
+/* No fault: a size of 0, which shows no text, as a row that drops the space between its parts. */
+.k-row {
+  font-size: 0;
+}
