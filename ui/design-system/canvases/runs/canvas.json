@@ -1,0 +1,58 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-20T16:30:00Z"
+  },
+  "title": "kinegraph screens: runs, the list",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "R01-Runs.dc.html": {
+      "x": 0,
+      "y": 220,
+      "w": 1440,
+      "h": 1400,
+      "title": "01 · Runs, light"
+    },
+    "R02-States.dc.html": {
+      "x": 1560,
+      "y": 220,
+      "w": 1440,
+      "h": 10620,
+      "title": "02 · Every state"
+    },
+    "R03-RunsDark.dc.html": {
+      "x": 3120,
+      "y": 220,
+      "w": 1440,
+      "h": 1400,
+      "title": "03 · Runs, dark"
+    },
+    "R04-RunsNarrow.dc.html": {
+      "x": 4680,
+      "y": 220,
+      "w": 390,
+      "h": 2730,
+      "title": "04 · Runs, 390 px"
+    }
+  },
+  "order": [
+    "R01-Runs.dc.html",
+    "R02-States.dc.html",
+    "R03-RunsDark.dc.html",
+    "R04-RunsNarrow.dc.html"
+  ],
+  "notes": {
+    "t-runs": {
+      "x": 0,
+      "y": 0,
+      "text": "kinegraph screens: runs, the list",
+      "kind": "title1",
+      "maxW": 5190
+    }
+  },
+  "designSystems": []
+}
