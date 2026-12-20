@@ -16,7 +16,7 @@ import {
   generate,
   GENERATED,
   leaves,
-  look,
+  repository,
   textOf,
 } from "../src/files.ts";
 import { idFaults, leafFaults } from "../src/leaves.ts";
@@ -116,7 +116,7 @@ test("the page's sheet is the canvas's, but for the faces' sources", async () =>
  * - none of the others exists, or has a text, or names anything.
  */
 test("the checks look at the repository as it is", () => {
-  const seen = look(ROOT);
+  const seen = repository(ROOT);
   const others = [
     `${DESIGN}/gone.md`,
     `../${basename(fileURLToPath(ROOT))}/ui/AGENTS.md`,
@@ -157,7 +157,7 @@ test("every leaf is whole", () => {
   const read = leaves(ROOT);
 
   expect([read.length, read.flatMap(({ rules }) => rules).length]).toEqual([12, 46]);
-  expect(leafFaults(read, look(ROOT))).toEqual([]);
+  expect(leafFaults(read, repository(ROOT))).toEqual([]);
 });
 
 /**

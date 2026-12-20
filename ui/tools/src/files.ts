@@ -18,7 +18,7 @@ import { format, resolveConfig } from "prettier";
 import type { ArtifactSources } from "./artifact.ts";
 import { system, type System } from "./boards.ts";
 import { pairs } from "./contrast.ts";
-import { leaf, LEAF_FOLDERS, type Leaf, type Look } from "./leaves.ts";
+import { leaf, LEAF_FOLDERS, type Leaf, type Repository } from "./leaves.ts";
 import { classesPage, kitHeadings, partsList, rulesPage, tokensPage } from "./pages.ts";
 import { kinegraphCss, licenceFile, pageCss, tokensCss, tokensJson } from "./sheet.ts";
 import { read } from "./table.ts";
@@ -77,12 +77,12 @@ function listing(folder: URL): string[] {
 }
 
 /**
- * Returns what the checks look at, in the repository whose root is given. A path exists only below
+ * Returns the repository whose root is given, as the checks read it. A path exists only below
  * the root, and only as the repository spells it: each of its parts is found in its folder's
  * listing, case and all, so that a laptop's file system, which may ignore case, and CI's agree.
  * A folder's names are its listing, and none where it does not exist so.
  */
-export function look(root: URL): Look {
+export function repository(root: URL): Repository {
   /** Returns where a path is, with its closing `/`, or nothing where it does not exist. */
   const place = (path: string): URL | undefined => {
     const parts = normalize(path)
