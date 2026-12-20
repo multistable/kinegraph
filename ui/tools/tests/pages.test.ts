@@ -22,19 +22,25 @@ function whole(page: string): boolean[] {
 }
 
 /**
- * The kit's classes are read under its headings, as a CSS parser reads the sheet: each class under
- * the first heading whose rules name it, once, whole; a comment names none.
+ * The kit's classes are read under its headings, as a CSS parser reads what the sheet copies: each
+ * class under the first heading whose rules name it, once, whole; a comment names none.
  *
  * Scenario: a kit with a head, a class before any heading, and headings, one of whose rules names a
- * class of another again, is read. The head holds a rule after its comment, then a line of spaces
- * and a note of one line, as a heading is written. Among its lines are notes: one after a rule, one on its
- * own line with no empty line before it, one of two lines after an empty line, which names a class,
- * and one after an empty line inside a rule. A rule stands inside `@media`, and another inside a
- * rule. There are a heading with a space after it, a heading of one character, and classes of a
- * digit, of one character, of a capital, of `_` and of an escaped `/`, beside one `k-` alone.
+ * class of another again, is read, and then the same kit after a byte-order mark. The head holds a
+ * rule after its comment, then a line of spaces and a note of one line, as a heading is written.
+ * Among its lines are notes: one after a rule, one on its own line with no empty line before it,
+ * one of two lines after an empty line, which names a class, and one after an empty line inside a
+ * rule. A rule stands inside `@media`, and another inside a rule. There are a heading with a space
+ * after it, a heading of one character, and classes of a digit, of one character, of a capital, of
+ * `_` and of an escaped `/`, beside one `k-` alone. A second kit opens its parts with a heading,
+ * straight after the head, and is read with and without a byte-order mark; a third has no empty
+ * line, and so no head.
  *
  * Expected behavior:
  * - the head names no heading and no class, as the sheet copies nothing of it;
+ * - a byte-order mark changes nothing;
+ * - a heading straight after the head is a heading, after the empty line that ends the head; a
+ *   kit's first comment, with no empty line in the kit, is none;
  * - what comes before the first heading stands under `base`;
  * - a comment at the sheet's top level, of one line, after an empty line, is a heading, read
  *   without the spaces around it; no note is;
@@ -73,7 +79,23 @@ test("the kit's classes are read under its headings", () => {
     ".k-x { gap: 0; }",
   ].join("\n");
 
-  expect(kitHeadings(kit)).toEqual({
+  const first = "/* The head. */\n\n/* first */\n.k-first { gap: 0; }\n";
+
+  const read = [kit, `\uFEFF${kit}`].map((text) => kitHeadings(text));
+  const opened = [first, `\uFEFF${first}`].map((text) => kitHeadings(text));
+  const headless = kitHeadings("/* no head */\n.k-a { gap: 0; }\n");
+
+  const opening = {
+    kind: "taken",
+    headings: [
+      ["base", []],
+      ["first", ["k-first"]],
+    ],
+  };
+  expect(opened).toEqual([opening, opening]);
+  expect(headless).toEqual({ kind: "taken", headings: [["base", ["k-a"]]] });
+  expect(read[1]).toEqual(read[0]);
+  expect(read[0]).toEqual({
     kind: "taken",
     headings: [
       ["base", ["k-board"]],
@@ -102,15 +124,18 @@ test("the kit's classes are read under its headings", () => {
 });
 
 /**
- * A kit that the CSS parser or the selector parser cannot read is refused at its line of the file,
- * the head counted.
+ * A kit that the CSS parser or the selector parser cannot read, in what the sheet copies, is
+ * refused at its line of the file, the head counted; the head, which the sheet does not copy, is
+ * not read.
  *
  * Scenario: two kits, each with a head of two lines, are read: one leaves a block open, and one
- * holds a selector that the CSS parser takes and the selector parser does not.
+ * holds a selector that the CSS parser takes and the selector parser does not. A third leaves a
+ * block open in its head.
  *
  * Expected behavior:
  * - the first is refused at the line where the open block starts, with the CSS parser's reason;
- * - the second is refused at the line of the rule, with the selector parser's reason.
+ * - the second is refused at the line of the rule, with the selector parser's reason;
+ * - the third is taken, with the classes of its parts.
  */
 test("a kit that a parser cannot read is refused at its line", () => {
   const head = "/* SPDX */\n/* The head. */\n\n.k-a { gap: 0; }\n\n/* x */\n";
@@ -118,6 +143,7 @@ test("a kit that a parser cannot read is refused at its line", () => {
   expect([
     kitHeadings(`${head}.k-b { gap: 0;\n`),
     kitHeadings(`${head}.k-c:: { gap: 0; }\n`),
+    kitHeadings("/* SPDX */\n.k-open { gap: 0;\n\n.k-a { gap: 0; }\n"),
   ]).toEqual([
     { kind: "refused", line: 7, says: "kit.css cannot be read at line 7: Unclosed block" },
     {
@@ -125,6 +151,7 @@ test("a kit that a parser cannot read is refused at its line", () => {
       line: 7,
       says: "kit.css cannot be read at line 7: Expected a pseudo-class or pseudo-element.",
     },
+    { kind: "taken", headings: [["base", ["k-a"]]] },
   ]);
 });
 

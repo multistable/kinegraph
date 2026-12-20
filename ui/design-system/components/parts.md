@@ -2,7 +2,7 @@
 
 # The kit's classes
 
-Each heading of [`kit.css`](kit.css), and the classes that its rules are the first to name; the type styles come from [`tokens.json`](../foundations/tokens.json). [`kit.md`](kit.md) holds the design rules that the kit's parts keep.
+Each heading of [`kit.css`](kit.css) after its head, and the classes that its rules are the first to name; the type styles come from [`tokens.json`](../foundations/tokens.json). [`kit.md`](kit.md) holds the design rules that the kit's parts keep.
 
 | Heading                                                      | Classes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

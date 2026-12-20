@@ -151,23 +151,24 @@ export type KitHeadings =
 
 /**
  * Returns each heading of `components/kit.css`, with the classes `k-` and `is-` that the rules
- * under it are the first to name, as a CSS parser reads the whole file. It reads the span that the
- * sheet copies, the kit's parts as `parts` gives them, and passes over what comes before. A heading
- * is written as each of the kit's is: a comment at the sheet's top level, of one line, after an
- * empty line. A class is one that a rule's selector names, wherever the rule stands; a comment
- * names none. What comes before the first heading stands under `base`. A file that the CSS parser
- * or the selector parser cannot read is refused at its line.
+ * under it are the first to name, as a CSS parser reads what the sheet copies: the kit's parts, as
+ * `parts` gives them, and not the head before them. A heading is written as each of the kit's is:
+ * a comment at the sheet's top level, of one line, after an empty line, as the parts' first node
+ * stands after the one that ends the head. A class is one that a rule's selector names, wherever
+ * the rule stands; a comment names none. What comes before the first heading stands under `base`.
+ * What the CSS parser or the selector parser cannot read in the parts is refused at its line of
+ * the file.
  */
 export function kitHeadings(kit: string): KitHeadings {
   const found: [string, string[]][] = [["base", []]];
   const named = new Set<string>();
-  const copied = kit.length - parts(kit).length;
+  const copied = parts(kit);
+  const head = kit.slice(0, kit.length - copied.length);
   try {
-    parse(kit).walk((node) => {
-      if ((node.source?.start?.offset ?? 0) < copied) {
-        return;
-      }
-      const afterEmptyLine = (node.raws.before ?? "").split("\n").length > 2;
+    const root = parse(copied);
+    root.walk((node) => {
+      const opens = node === root.first && head !== "" ? "\n\n" : "";
+      const afterEmptyLine = `${opens}${node.raws.before ?? ""}`.split("\n").length > 2;
       if (
         node.type === "comment" &&
         node.parent?.type === "root" &&
@@ -187,7 +188,7 @@ export function kitHeadings(kit: string): KitHeadings {
     });
   } catch (error) {
     if (error instanceof CssSyntaxError) {
-      const line = error.line ?? 1;
+      const line = head.split("\n").length - 1 + (error.line ?? 1);
       return {
         kind: "refused",
         line,
@@ -203,7 +204,7 @@ export function kitHeadings(kit: string): KitHeadings {
 export function classesPage(table: Table, headings: readonly [string, string[]][]): string {
   return [
     "# The kit's classes",
-    "Each heading of [`kit.css`](kit.css), and the classes that its rules are the first to name; the type styles come from [`tokens.json`](../foundations/tokens.json). [`kit.md`](kit.md) holds the design rules that the kit's parts keep.",
+    "Each heading of [`kit.css`](kit.css) after its head, and the classes that its rules are the first to name; the type styles come from [`tokens.json`](../foundations/tokens.json). [`kit.md`](kit.md) holds the design rules that the kit's parts keep.",
     rows(
       ["Heading", "Classes"],
       [
