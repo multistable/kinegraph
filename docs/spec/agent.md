@@ -72,7 +72,7 @@ A *tool* is a kind that the node lists in `tools`, so that its model may ask for
 
 **What the model is told of a tool** is its name for the model, its kind's `description`, and the schema of what the model writes for it: the kind's `config` without the fields that the item's `with` states. A turn is given each tool's `description` and `config` (worker §2). A field that the node states is the node's, and the model is not shown it.
 
-**A use** is one time that the model asks for a tool's work, or for `submit` or `give_up` (below). Each use of a tool that is taken up becomes a job of the tool's kind, which a turn asks for (machine §5.11): the turn that takes it up, or, where a person must allow it, the turn that takes the answer (§4). The job's id is the one that the model's service gave the use, and what the model wrote for it is the job's `with`. So a use is done once, however often its turn is tried, and what the model wrote is a value that is never resolved: a model reads no secret, and nothing of the run but what it was given. A field that the model writes and the node states ends the job as machine §5.11 says, as does one that the kind does not take.
+**A use** is one time that the model asks for a tool's work, or for `submit` or `give_up` (below). Each use of a tool that is taken up becomes a job of the tool's kind where no person must allow it, or once a person allowed it, and a turn asks for that job (machine §5.11): the turn that takes the use up, or the turn that takes the answer (§4). The job's id is the one that the model's service gave the use, and what the model wrote for it is the job's `with`. A turn that did not settle asked for nothing (machine §5.4), and the job's id is the use's, so a use that is done is done once, however often its turn is tried. What the model wrote is a value that is never resolved: a model reads no secret, and nothing of the run but what it was given. A field that the model writes and the node states ends the job as machine §5.11 says, as does one that the kind does not take.
 
 **What a use gives goes back to the model.** The payload that the job gives for `main` is the use's result. A job that ends with an error gives the model the error, with its `type`, its `message` and its `details` ([errors](errors.md) §1), so a use whose configuration did not pass is given the violation. A use of a name that is no tool of the node is asked for nothing, and its result says so. A tool's failure is the model's to deal with, and it never fails the agent.
 
@@ -168,7 +168,7 @@ No law has its holder yet, and the change that builds a holder names it in this 
 
 | | Law | Its holder, to come |
 |---|---|---|
-| A1 | **A use is done once.** However often a turn or an attempt is tried, and wherever the engine stops, each use that a settled turn took up is one job, and no use of a turn that did not settle is a job at all | cases under both runners that stop the engine at every step, and count the jobs at a worker that each case holds |
+| A1 | **A use is done at most once.** However often a turn or an attempt is tried, and wherever the engine stops, each use of a tool that a settled turn took up is at most one job, and exactly one where no person must allow it or a person allowed it; no use of a turn that did not settle is a job at all | cases under both runners that stop the engine at every step, and count the jobs at a worker that each case holds |
 | A2 | **A settled turn asks no second time.** A run that goes on after its engine stopped asks the model for no turn that had settled | the same cases, which count how often the service that each case holds is asked |
 | A3 | **A model writes values alone.** Nothing that a model writes is resolved: not as the read of a secret, of the input or of a step, and not as a template | cases whose model writes what a document would read |
 | A4 | **No more than `turns`.** No firing asks its model in more than `turns` turns, whatever the replies hold | a property over generated replies |
@@ -196,7 +196,7 @@ Never said, with what is said instead:
 
 ## Why
 
-**Why the engine asks the model, turn after turn.** An agent whose whole work was one job would be one attempt. Lost with its worker, it would be done again from the start, with every tool that it had used. Nothing of it would be in a record until it ended, and no person could allow one of its uses. Turn after turn, each reply is kept once, each use is a job with a key, and a record shows the work as it goes.
+**Why the engine asks the model, turn after turn.** An agent whose whole work was one job would be one attempt. Lost with its worker, it would be done again from the start, with every tool that it had used. Nothing of it would be in a record until it ended, and no person could allow one of its uses. Turn after turn, each reply is kept once, each use that is done is a job with a key, and a record shows the work as it goes.
 
 **Why a tool is a kind.** A tool that was described apart from a kind would be a second description to keep true, with its own schema, its own worker and its own way to fail. A kind has each of those once. And whatever a workflow does as a node, an agent then does as a use: with the same key, the same attempts, the same place in a record, and the same check before anything runs.
 
