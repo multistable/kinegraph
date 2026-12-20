@@ -12,14 +12,14 @@ use crate::tree::inside;
 /// `$millis` read the clock, and `$random` and `$shuffle` draw at random.
 const NEVER_NAMED: [&str; 5] = ["eval", "now", "millis", "random", "shuffle"];
 
-/// The function that an expression names only as a call that writes one argument between
-/// its parentheses and is not on the right of `~>`, which gives it one more: with a second
-/// argument, a picture, it takes from the clock each part of a date that the picture
-/// leaves out.
+/// The function that an expression names only as a call that writes one argument alone
+/// between its parentheses, and that is never the function that `~>` calls, which gives
+/// it one more: with a second argument, a picture, it takes from the clock each part of a
+/// date above the largest that the picture gives.
 const ONE_ARGUMENT: &str = "toMillis";
 
-/// Returns why `tree` is refused, where it is: the first thing that it may not do, in the
-/// order that the text writes it.
+/// Returns why `tree` is refused, where it is: the first thing that it may not write that
+/// a walk finds, from the root of the tree down, and from left to right.
 pub(crate) fn refused(tree: &AstNode) -> Option<Refusal> {
     let mut trees = vec![tree];
     while let Some(tree) = trees.pop() {

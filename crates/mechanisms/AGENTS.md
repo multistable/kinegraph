@@ -8,17 +8,22 @@
 - **A text past a bound is refused before anything of it is evaluated:** an expression of more than 8,192 code points, or whose tree is more than 64 deep. Held by `a_text_is_refused_one_code_point_past_its_bound`, `an_expression_is_refused_one_level_past_its_bound` and `a_text_nested_as_far_as_its_length_allows_is_refused`.
 - **`jsonata-core`'s parser reads no text nested more than 1,000 levels,** as it counts them, each parenthesis, `.` and `[` among them: such a text is unread, with the code `U1002`, whatever its depth. Held by `a_text_nested_past_the_parser_s_limit_is_unread`.
 - **A predicate past its bound is never built:** one more than 64 deep is refused as it is built, and so is a pattern of more than 8,192 code points, one that builds to more than 10,485,760 bytes as the `regex` crate counts what it builds of a pattern, or one that the crate does not read. Held by `a_predicate_is_refused_one_level_past_its_bound`, `a_pattern_is_refused_one_code_point_past_its_bound`, `a_pattern_is_refused_where_it_builds_past_its_bound` and `a_pattern_that_the_regex_crate_does_not_build_is_refused`.
-- **Values are equal in one way, and none changes its type to be compared:** `true` equals no number, `"1"` equals no number, and `1` equals `1.0`. Held by `values_made_equal_are_equal_by_every_test_that_compares`, `a_value_changed_at_one_position_is_equal_by_no_test` and `no_value_changes_its_type_to_be_compared`.
+- **Values are equal in one way, and none changes its type to be compared,** by a predicate's tests and by `=` and `!=` in an expression: `true` equals no number, `"1"` equals no number, and `1` equals `1.0`. Held by `values_made_equal_are_equal_by_every_test_that_compares`, `a_value_changed_at_one_position_is_equal_by_no_test`, `no_value_changes_its_type_to_be_compared`, `values_made_equal_are_equal_by_both_operators`, `a_value_changed_at_one_position_is_unequal_by_both_operators` and `no_value_changes_its_type_for_either_operator`.
 - **A predicate compares a missing subject as null,** and its tests of presence tell the two apart. Held by `a_missing_subject_is_compared_as_null_and_is_not_there`.
+- **An expression does with a missing operand as `JSONata` does:** `=` and `!=` are false, an ordering and arithmetic give no value, and a joining takes it as empty text. Held by `equality_and_difference_are_false_where_an_operand_is_missing` and `an_ordering_and_arithmetic_give_no_value_and_a_joining_takes_empty_text`.
 - **A predicate's subject is the caller's:** the caller chooses its type and reads its value, and a predicate imports no language that writes one. Held by a reader.
 - **Depth is counted on the expression as `JSONata`'s grammar reads it,** as the head of `crates/mechanisms/jsonata/src/bounds.rs` says, and on no program's tree. Held by `each_form_stands_above_its_operand_as_the_grammar_reads_it`, `a_path_counts_one_where_its_steps_are_names_alone`, `a_binding_and_the_name_of_a_called_function_are_each_an_operand`, `a_chain_whose_right_side_is_all_that_follows_is_grouped_from_the_right` and `a_chain_of_one_operator_is_grouped_as_the_grammar_groups_it`.
+- **An expression writes no function, and names none that evaluates a text, reads the clock or draws at random:** `function`, `λ` and `?` for an argument are refused, and so is any name of `$eval`, `$now`, `$millis`, `$random` or `$shuffle`; `$toMillis` is called with one argument alone, and is never the function that `~>` calls. Held by `an_expression_that_writes_a_function_is_refused`, `an_expression_that_applies_a_function_in_part_is_refused`, `an_expression_that_names_a_function_that_is_never_named_is_refused`, `to_millis_is_called_with_one_argument_alone` and `a_text_is_given_the_first_of_its_refusals`.
+- **A date and a time that state no offset are read in UTC,** whatever the zone of the machine. Held by `a_date_and_a_time_are_read_alike_in_each_zone`.
+- **A transform is a function until `~>` applies it:** alone it fails as a function, and applied it gives the changed copy. Held by `a_transform_that_is_not_applied_fails_as_a_function` and `a_transform_applied_with_the_chain_operator_gives_the_changed_value`.
+- **What an expression gives is one case of a closed set, worked out from its tree before it is evaluated:** each case says where it gives no value and what it takes of each operand, and a call's case takes both from its function's row in `crates/mechanisms/jsonata/src/functions.rs`, which follows `jsonata-core`'s signatures. Held by `each_operator_gives_by_its_row`, `a_call_gives_what_its_function_gives`, `a_built_object_and_a_built_list_give_what_they_are_built_of`, `a_bound_name_is_no_call_and_a_named_function_gives_a_function`, `each_function_is_found_by_its_name`, `a_path_of_keys_and_indexes_is_a_read_of_them` and `an_expression_reads_what_it_is_worked_out_from`.
 - **A path is read as `JSONata` reads it, from an object:** a negative index counts from the end, an index into a value that is no list reads it as a list of one, and equal paths read the same value. Held by `an_index_counts_from_the_start_or_from_the_end`, `an_index_into_a_value_that_is_no_list_reads_it_as_a_list_of_one` and `equal_paths_hash_alike_and_other_paths_are_unequal`.
-- **What is missing is `None`, and never null,** in every value that a mechanism gives, and inside one it is left out. Held by `a_missing_value_is_none_and_a_null_is_null` and `what_is_missing_inside_a_value_is_left_out`.
+- **What is missing is `None`, and never null,** in every value that a mechanism gives, and inside one it is left out. Held by `a_missing_value_is_none_and_a_null_is_null`, `what_is_missing_inside_a_value_is_left_out` and `a_built_object_or_list_leaves_out_what_is_missing`.
 - **Change this file in the change that adds a mechanism, or a word to its language.**
 
 ## Map
 
-- `crates/mechanisms/jsonata`: `JSONata` and the paths that it writes: the bounds of a text, which expressions are paths and what each reads, and the evaluation of a path over JSON.
+- `crates/mechanisms/jsonata`: `JSONata` and the paths that it writes: the bounds of a text and what an expression may not write, what an expression gives and reads, which expressions are paths, and the evaluation of each over JSON.
 - `crates/mechanisms/predicate`: predicates: tests of subjects joined by `and`, `or` and `not`, the one equality of values, and patterns as the `regex` crate reads them.
 
 ## Language
@@ -28,13 +33,16 @@ Owns, each in its language's own sense, `JSONata`'s or the predicates':
 - **expression**: a text that `JSONata` reads, parsed into a tree within the bounds.
 - **path**: an expression that is one key or more, each with indexes or none. `$` at its start names the whole of what it reads from, and adds no step.
 - **step**, of a path: one key or one index.
+- **read**, of an expression: a place that it reads from: keys and indexes from the whole of the value, or from within each item that keys and indexes reach.
+- **gives**: what an expression gives, as one case of a closed set worked out from its tree before it is evaluated.
+- **function**: one of `JSONata`'s functions that an expression may call, with what each of its parameters takes, what it gives, and where it gives no value.
 - **depth**: how many levels a tree counts, from the whole expression, which is 1, down to its deepest operand. Of a predicate: a test is 1 deep, and what joins others is one deeper than the deepest of them.
 - **missing**: no value at all, which `JSONata` calls undefined.
 - **predicate**: as the document page states one (§8): tests of subjects, joined by `and`, `or` and `not`, which gives a boolean.
 - **subject**: what a test tests (document §8). Here it is of a type that the caller chooses, whose value the caller reads.
 - **test**, of a subject: one of the nineteen operators that test a subject, with what stands beside it, such as `equals 1`. Not a test of the code.
 - **pattern**: a regular expression as the `regex` crate reads one, found anywhere in a text.
-- **refusal**: why a text, a predicate or a pattern is refused, before anything of it is evaluated: it is long, deep, unread, or no path, or it is a pattern that builds past its bound.
+- **refusal**: why a text, a predicate or a pattern is refused, before anything of it is evaluated: it is long, deep, unread, writes a function, calls one in part, names one that it may not, or is no path, or it is a pattern that builds past its bound.
 - **failure**: why an evaluation gives no value: `JSONata` stopped, or the value holds what JSON cannot hold, a function or a number that is not finite.
 
 Never says:

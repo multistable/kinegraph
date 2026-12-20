@@ -29,8 +29,7 @@ impl Expression {
     ///
     /// # Errors
     ///
-    /// Returns the [`Refusal`] of the first of those that it finds, in that order, and of
-    /// the first function in the order that the text writes it.
+    /// Returns the [`Refusal`] of the first of those that it finds, in that order.
     pub fn parse(text: &str) -> Result<Self, Refusal> {
         let characters = text.chars().count();
         if characters > MOST_CHARACTERS {
