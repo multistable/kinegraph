@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: Apache-2.0
+# The differences on purpose: each case that this engine answers otherwise than the engine
+# that it replaces, and why. `conformance/AGENTS.md` says what the list is for.

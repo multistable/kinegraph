@@ -86,7 +86,7 @@ A run's status is `pending`, `running`, or one of three final ones that the mach
 4. `failed`, where the run would complete and its output cannot be worked out;
 5. `completed` otherwise.
 
-The machine writes those. A run that it ends as `failed` has the error `run.stalled`, `run.unanswered_failure` or `run.no_output`, by which of the three applied ([errors](errors.md) §3.3). Three endings are written from outside it, by whoever observes them, and a run's record says who wrote its status: `terminated` and `timed_out`, where a run was ended from outside it; and `failed`, where the engine itself could not go on: its runner writes that, with the error `engine.failed`.
+The machine writes those. A run that it ends as `failed` has the error `run.stalled`, `run.unanswered_failure` or `run.no_output`, by which of the three applied ([errors](errors.md) §3.3). Three endings are written from outside it, by whoever observes them, and a run's record says who wrote its status: `terminated` and `timed_out`, where a run was ended from outside it; and `failed`, which the run's runner writes: with the error `engine.failed` where the engine itself could not go on, and with `engine.lost` where the Temporal runner finds that Temporal no longer has the run ([Temporal runner](temporal.md) §8).
 
 When a run ends as `failed` or `cancelled`, each firing that is still pending is settled as skipped, and each that is still running as failed, with the error `run.ended` (errors §3.1). A run that ends as `completed` has none left (law 10).
 
