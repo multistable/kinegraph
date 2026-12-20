@@ -44,11 +44,14 @@ function changedLeaf(sources: Sources): Sources {
  * Expected behavior:
  * - the readme opens with the system's name and its one line, then the drawing leaf;
  * - every other leaf of the repository is a section at its path, `canvases/departures.md` among
- *   them, but the kit's, which is a part's guide; no generated page is among them;
+ *   them, but the kit's, which is a part's guide; no generated page is among them, and no Markdown
+ *   file opens with front matter;
  * - the canvas's stylesheet is the generated one, byte for byte, and the fonts come with their licences;
  * - the cover comes after what it shows, then `sync.json`, which lists every file and holds the
- *   hash, of 16 hex digits, and the index last, of the page's third form, made new, with no group
- *   and no group of assets;
+ *   hash, of 16 hex digits, and the index last, of the page's third form, made new, with no
+ *   section, group, group of assets, blob or section of its docs;
+ * - each file that the artifact shows has a hash of 16 hex digits, said with its path, in the order
+ *   of paths;
  * - the index says that Claude made the change, through Claude Code, and never through CI.
  */
 test("the artifact holds its readme, the leaves, the stylesheet, the fonts and the cover", () => {
@@ -69,6 +72,11 @@ test("the artifact holds its readme, the leaves, the stylesheet, the fonts and t
     "canvases/departures.md",
   ]);
   expect(paths).toEqual(expect.arrayContaining(["fonts/B612-Regular.ttf", "fonts/OFL-B612.txt"]));
+  expect(
+    paths
+      .filter((path) => path.endsWith(".md"))
+      .filter((path) => text(parts, path).startsWith("---")),
+  ).toEqual([]);
   expect(Buffer.compare(sheet, readFileSync(new URL("kinegraph.css", KIT)))).toBe(0);
   expect(paths.slice(-3)).toEqual([
     "components/Cover/preview.html",
@@ -81,17 +89,31 @@ test("the artifact holds its readme, the leaves, the stylesheet, the fonts and t
     files: paths.toSorted(),
   });
   expect(hash(parts)).toMatch(/^[0-9a-f]{16}$/u);
-  expect(JSON.parse(text(parts, "design-system.json"))).toMatchObject({
+  expect(hashes(parts).map((line) => line.split(/^[0-9a-f]{16} {2}/u))).toEqual(
+    paths
+      .slice(0, -2)
+      .toSorted()
+      .map((path) => ["", path]),
+  );
+  expect(JSON.parse(text(parts, "design-system.json"))).toEqual({
     v: 3,
+    layout: "files",
     createdOnFiles: { v: 1, at: CHANGE.at },
     editing: "code",
     title: "kinegraph",
     namespace: "kinegraph",
     libraries: [],
+    sections: {},
     groups: [],
     assetGroups: {},
+    blobs: {},
     docs: { readme: "project/README.md", sections: [] },
-    lastChange: { by: "Claude", at: CHANGE.at, via: "Claude Code" },
+    lastChange: {
+      by: "Claude",
+      at: CHANGE.at,
+      via: "Claude Code",
+      note: "Built from ui/design-system/ of kinegraph's repository.",
+    },
   });
 });
 
@@ -174,24 +196,45 @@ test("a leaf is shown without its front matter, and a link into the repository a
  * names a colour by its hex value.
  *
  * Expected behavior:
- * - the heading is of the second level, and the hex value is as written.
+ * - the heading is of the second level, and the hex value is as written;
+ * - one empty line parts the leaf from how a canvas links the kit, which follows it.
  */
 test("the readme takes the drawing leaf a level down", () => {
   const drawing = "---\ncovers: []\n---\n\n# Drawing\n\nInk is `#1d1d1b`.\n";
 
   const readme = text(artifact({ ...artifactSources(ROOT), drawing }, CHANGE), "README.md");
 
-  expect(readme).toContain("\n\n## Drawing\n\nInk is `#1d1d1b`.\n");
+  expect(readme).toContain("\n\n## Drawing\n\nInk is `#1d1d1b`.\n\n## On a Design canvas\n");
 });
+
+/**
+ * Pairs of files that differ only in where a path, a body and the next file would run together: a
+ * file moved; a path and a body; and a body and the next file.
+ */
+const APART: [Part[], Part[]][] = [
+  [[{ path: "a", body: "x" }], [{ path: "b", body: "x" }]],
+  [[{ path: "a", body: "bc" }], [{ path: "ab", body: "c" }]],
+  [
+    [{ path: "a", body: "xb\u0000y" }],
+    [
+      { path: "a", body: "x" },
+      { path: "b", body: "y" },
+    ],
+  ],
+];
 
 /**
  * The hash changes with what the artifact shows, and not with when it is built.
  *
- * Scenario: the artifact is built twice at different times, and once with a leaf changed.
+ * Scenario: the artifact is built twice at different times, and once with a leaf changed; then
+ * files are hashed in two orders, at two paths, and where a path and a body, or a body and the
+ * next file, would run together.
  *
  * Expected behavior:
  * - the two builds of the same sources have one hash, though their indexes differ;
- * - the build with the leaf changed has another.
+ * - the build with the leaf changed has another;
+ * - the same files in another order have one hash, and a file moved, or a path, a body and the
+ *   next file read together in another way, has another.
  */
 test("the hash changes with what the artifact shows, and not with when it is built", () => {
   const sources = artifactSources(ROOT);
@@ -203,6 +246,8 @@ test("the hash changes with what the artifact shows, and not with when it is bui
   expect(hash(later)).toBe(hash(built));
   expect(text(later, "design-system.json")).not.toBe(text(built, "design-system.json"));
   expect(hash(artifact(changed, CHANGE))).not.toBe(hash(built));
+  expect(hash(built.toReversed())).toBe(hash(built));
+  expect(APART.map(([one, other]) => hash(one) === hash(other))).toEqual([false, false, false]);
 });
 
 /** What the program says when it is given words that it does not take. */
@@ -231,7 +276,7 @@ const DESIGNED = Object.fromEntries(
  *
  * Scenario: in a small repository, the program runs with `--hash`; with a folder, given from the
  * repository's root; with a folder and a live index; with no word; with `--hash` and a word after
- * it; and with a folder, a live index and a word after them.
+ * it; with a folder and `--index` alone; and with a folder, a live index and a word after them.
  *
  * Expected behavior:
  * - with `--hash` it exits 0, and prints the hash, then each file's hash and path;
@@ -239,8 +284,8 @@ const DESIGNED = Object.fromEntries(
  *   the repository's root, and writes each as the artifact holds it, but the index, which holds
  *   the time of the build; with a live index, the index keeps the first build and dates this one
  *   to the second;
- * - with no word, or a word too many, it exits 1, says what it takes, prints nothing, and writes
- *   nothing.
+ * - with no word, a word too many, or `--index` with no file, it exits 1, says what it takes,
+ *   prints nothing, and writes nothing.
  */
 test("the program prints the hashes, or writes the files, and refuses other words", () => {
   const first = { createdOnFiles: { v: 1, at: "2026-12-01T09:00:00Z" } };
@@ -254,6 +299,7 @@ test("the program prints the hashes, or writes the files, and refuses other word
     run(root, "artifact.ts", "b", "--index", "live.json"),
     run(root, "artifact.ts"),
     run(root, "artifact.ts", "--hash", "x"),
+    run(root, "artifact.ts", "c", "--index"),
     run(root, "artifact.ts", "c", "--index", "live.json", "x"),
   ];
 
@@ -263,6 +309,7 @@ test("the program prints the hashes, or writes the files, and refuses other word
     [0, [hash(parts), ...hashes(parts)], false],
     [0, [`${parts.length} files under ${project}`], false],
     [0, [`${parts.length} files under ${join(realpathSync(root), "b", "project")}`], false],
+    [1, [], true],
     [1, [], true],
     [1, [], true],
     [1, [], true],

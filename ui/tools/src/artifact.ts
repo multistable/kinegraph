@@ -84,11 +84,14 @@ function placed(path: string): string {
   return path === "components/kit.md" ? "components/Kit/README.md" : path;
 }
 
-/** Returns what the artifact shows, in the order of paths: every file but the two that hold builds. */
+/**
+ * Returns what the artifact shows, every file but the two that hold builds, in the order of paths
+ * by their code units, as `sync.json` lists them, which no machine's language changes.
+ */
 function shownInOrder(parts: readonly Part[]): Part[] {
   return parts
     .filter(({ path }) => !UNHASHED.has(path))
-    .toSorted((one, other) => one.path.localeCompare(other.path));
+    .toSorted((one, other) => Number(one.path > other.path) - Number(one.path < other.path));
 }
 
 /** Returns the hash of what the artifact shows: each file's path and body, in the order of paths. */

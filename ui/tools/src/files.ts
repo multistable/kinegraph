@@ -174,7 +174,6 @@ export function artifactSources(root: URL): Sources {
     .map((path) => ({ path: basename(path), body: readFileSync(new URL(path, root)) }));
   const fonts = readdirSync(new URL(`${DESIGN}/fonts/`, root))
     .filter((name) => /\.ttf$|^OFL-/u.test(name))
-    .toSorted()
     .map((name) => `${DESIGN}/fonts/${name}`)
     .map((path) => ({ path: within(path), body: readFileSync(new URL(path, root)) }));
   return {
