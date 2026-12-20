@@ -16,6 +16,13 @@ pub enum Refusal {
     Deep,
     /// `JSONata` reads no expression in the text.
     Unread(Unread),
+    /// The expression writes an operator that it may not: `??` or `?:`, which
+    /// `jsonata-core` groups otherwise than `JSONata`'s grammar does, so that one text
+    /// would give two values.
+    WritesOperator {
+        /// The operator, as it is written.
+        operator: String,
+    },
     /// The text is an expression, and no path: a path is one key or more, each with
     /// indexes or none, and nothing else.
     NoPath,

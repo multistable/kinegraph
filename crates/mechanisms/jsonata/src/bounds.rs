@@ -13,18 +13,17 @@
 //! `(a + b)` in `(a + b).c`; and what stands between the brackets of a path's step, so
 //! that `items[0].id` is 2. Parentheses around one expression add nothing, so `(a).b` is
 //! a path of names. A chain of one operator is grouped as the grammar groups it:
-//! `a & b & c` from the left, so it is 3, and `$a := $b := c`, `a ?? b ?? c` and
-//! `a ?: b ?: c` from the right.
+//! `a & b & c` from the left, so it is 3, and `$a := $b := c` from the right. A binding
+//! with `@` that stands on no step of a path binds nothing, and adds nothing, so `[1]@$v`
+//! is 2.
 //!
 //! The count is taken on the tree that `jsonata-core` gives, which its parser has passed
 //! over once: where that pass has put a step in parentheses, or moved a binding onto a
-//! step, the count reads them back as the text wrote them. Its parser groups a chain of
-//! `??` and `?:` from the left, and the count groups it again from the right, as the
-//! grammar reads the right side of each as all that follows it.
+//! step, the count reads them back as the text wrote them.
 
 use std::iter;
 
-use jsonata_core::ast::{AstNode, BinaryOp, PathStep, Stage};
+use jsonata_core::ast::{AstNode, PathStep, Stage};
 
 /// The most code points that a text may hold.
 pub const MOST_CHARACTERS: usize = 8_192;
@@ -59,7 +58,6 @@ pub(crate) fn depth(node: &AstNode, room: usize) -> usize {
         },
         AstNode::FunctionApplication(node) => depth(node, room),
         AstNode::Path { steps } => path(room, steps),
-        AstNode::Binary { op, lhs, rhs } if coalescing(*op) => rightward(room, lhs, rhs),
         AstNode::Binary { op: _, lhs, rhs } => above(room, [&**lhs, &**rhs]),
         AstNode::Unary { op: _, operand } => above(room, [&**operand]),
         AstNode::Function {
@@ -120,36 +118,6 @@ fn above<'a>(room: usize, operands: impl IntoIterator<Item = &'a AstNode>) -> us
         .map(|node| depth(node, left))
         .max()
         .unwrap_or(0)
-}
-
-/// Returns whether `op` is `??` or `?:`, whose right side the grammar reads as all that
-/// follows it.
-fn coalescing(op: BinaryOp) -> bool {
-    matches!(op, BinaryOp::Coalesce | BinaryOp::Default)
-}
-
-/// Returns how deep is the chain of `??` and `?:` whose last operator joins `lhs` and
-/// `rhs`, grouped from the right, whatever way the tree groups it: so `a ?? b ?? c` is
-/// `a ?? (b ?? c)`, and the last two operands stand under every operator of the chain. As
-/// [`depth`], it never counts more than one past `room`.
-fn rightward(room: usize, lhs: &AstNode, rhs: &AstNode) -> usize {
-    let mut others = Vec::new();
-    let mut first = lhs;
-    while let AstNode::Binary { op, lhs, rhs } = first
-        && coalescing(*op)
-    {
-        others.push(&**rhs);
-        first = lhs;
-    }
-    others.push(first);
-    let Some(under_all) = room.checked_sub(others.len()) else {
-        return room + 1;
-    };
-    let mut deep = depth(rhs, under_all);
-    for (left, operand) in iter::zip(under_all.., others) {
-        deep = 1 + depth(operand, left).max(deep);
-    }
-    deep
 }
 
 /// How deep a call is, at the least: what names its function is an operand of it.

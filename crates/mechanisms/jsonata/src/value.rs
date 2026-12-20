@@ -85,7 +85,7 @@ mod tests {
     use std::rc::Rc;
 
     use jsonata_core::value::{JMap, JValue};
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     use super::{evaluate, json};
     use crate::Expression;
@@ -150,5 +150,33 @@ mod tests {
 
         assert_eq!(code.as_deref(), Some("T2002"));
         assert!(message.starts_with("T2002"), "{message}");
+    }
+
+    /// `jsonata-core` reads `??` and `?:` otherwise than `JSONata`'s grammar, which is why an expression may not write them: this asks the crate directly, past the refusal, and holds its values of today. A release of the crate that gives `JSONata`'s values, which stand beside each line below, is the day the two may be admitted, and this test then fails.
+    ///
+    /// Scenario: `a ?? b ?: c` over three objects in which `a` is there and falsy, and `a or b ?? c` over an object that holds `c` alone, each parsed and evaluated by the crate.
+    ///
+    /// Expected behavior:
+    /// - `a ?? b ?: c` gives `"C"` over each, where `JSONata` gives `a`;
+    /// - `a or b ?? c` gives false, where `JSONata` gives true.
+    #[test]
+    fn the_crate_reads_either_operator_otherwise_than_the_grammar() {
+        let evaluated = |text: &str, data: Value| {
+            evaluate(&jsonata_core::parser::parse(text).unwrap(), &data).unwrap()
+        };
+
+        // `JSONata`: false, 0 and "".
+        for data in [
+            json!({"a": false, "b": true, "c": "C"}),
+            json!({"a": 0, "b": "B", "c": "C"}),
+            json!({"a": "", "b": 0, "c": "C"}),
+        ] {
+            assert_eq!(evaluated("a ?? b ?: c", data), Some(json!("C")));
+        }
+        // `JSONata`: true.
+        assert_eq!(
+            evaluated("a or b ?? c", json!({"c": true})),
+            Some(json!(false))
+        );
     }
 }

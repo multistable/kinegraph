@@ -68,7 +68,7 @@ const PATHS: [(&str, usize); 19] = [
 ];
 
 /// Texts in which a binding, or the name of a called function, is an operand, each with how deep it is.
-const OPERANDS: [(&str, usize); 10] = [
+const OPERANDS: [(&str, usize); 11] = [
     ("a@$x.b", 3),
     ("a#$i.b", 3),
     ("a[0]#$i", 3),
@@ -79,15 +79,8 @@ const OPERANDS: [(&str, usize); 10] = [
     ("($string)()", 2),
     ("$string(a)", 2),
     ("()", 1),
-];
-
-/// Chains that the grammar groups from the right, each with how deep it is: the right side of `??`, `?:` and `:=` is all that follows the operator.
-const RIGHTWARD: [(&str, usize); 5] = [
-    ("a ?? b ?? (c & d & e)", 5),
-    ("a ?: b ?: (c & d & e)", 5),
-    ("a ?? b ?: (c & d & e)", 5),
-    ("$a := $b := (c & d & e)", 5),
-    ("(a ?? b) ?? (c & d & e)", 4),
+    // A binding with `@` that stands on no step of a path binds nothing, and adds nothing.
+    ("[1]@$v", 2),
 ];
 
 /// Each form stands as many levels above its operand as the grammar says: one for an operator, a call, a built list or object, a condition, a sort, a transform, a template, a block of more than one expression and a step's brackets; none for parentheses around one expression.
@@ -134,7 +127,7 @@ fn a_path_counts_one_where_its_steps_are_names_alone() {
     }
 }
 
-/// A binding with `@` or `#` is an operator with one side, the step that it stands on, and what names a called function is an operand of the call, so that `$f()` is 2 and an empty block is 1.
+/// A binding with `@` or `#` is an operator with one side, the step that it stands on, and what names a called function is an operand of the call, so that `$f()` is 2 and an empty block is 1; a binding with `@` that stands on no step of a path binds nothing, and adds nothing.
 ///
 /// Scenario: each text within as many lists as make the whole 64 deep, and within one list more.
 ///
@@ -156,35 +149,14 @@ fn a_binding_and_the_name_of_a_called_function_are_each_an_operand() {
     }
 }
 
-/// A chain of `??`, of `?:` or of `:=` is grouped from the right, as the grammar reads the right side of each as all that follows it, however the parser of `jsonata-core` groups it; and parentheses group it as they are written.
+/// A chain of one operator is grouped as the grammar groups it: `&` from the left, so that `a & b & c` is 3, and `:=` from the right, so that `$a := $b := (c & d & e)` is 5.
 ///
-/// Scenario: each chain within as many lists as make the whole 64 deep, and within one list more.
-///
-/// Expected behavior:
-/// - each chain within the first is parsed;
-/// - each within the second is refused as deep.
-#[test]
-fn a_chain_whose_right_side_is_all_that_follows_is_grouped_from_the_right() {
-    for (text, deep) in RIGHTWARD {
-        let at = within("[", text, "]", MOST_DEPTH - deep);
-        let past = within("[", text, "]", MOST_DEPTH + 1 - deep);
-
-        assert_eq!(Expression::parse(&at).err(), None, "{text}");
-        assert_eq!(
-            Expression::parse(&past).err(),
-            Some(Refusal::Deep),
-            "{text}"
-        );
-    }
-}
-
-/// A chain of one operator is grouped as the grammar groups it: `&` from the left, so that `a & b & c` is 3, and `:=` from the right.
-///
-/// Scenario: within 61 lists, `a & b & c` and `a & b & c & d`; then lists at the right end of `a & b & ◊` and of `$a := $b := ◊`, as deep as make the whole 64 deep where `&` is grouped from the left and `:=` from the right, and a level deeper.
+/// Scenario: within 61 lists, `a & b & c` and `a & b & c & d`; then lists at the right end of `a & b & ◊` and of `$a := $b := ◊`, as deep as make the whole 64 deep where `&` is grouped from the left and `:=` from the right, and a level deeper; then `$a := $b := (c & d & e)` within 59 lists and within 60.
 ///
 /// Expected behavior:
 /// - `a & b & c` within 61 lists is parsed, and `a & b & c & d` is refused as deep;
-/// - each chain around the first lists is parsed, and each around the second is refused as deep.
+/// - each chain around the first lists is parsed, and each around the second is refused as deep;
+/// - the last chain within 59 lists is parsed, and within 60 is refused as deep.
 #[test]
 fn a_chain_of_one_operator_is_grouped_as_the_grammar_groups_it() {
     let texts = [
@@ -194,6 +166,8 @@ fn a_chain_of_one_operator_is_grouped_as_the_grammar_groups_it() {
         format!("a & b & {}", lists(MOST_DEPTH)),
         format!("$a := $b := {}", lists(MOST_DEPTH - 2)),
         format!("$a := $b := {}", lists(MOST_DEPTH - 1)),
+        within("[", "$a := $b := (c & d & e)", "]", MOST_DEPTH - 5),
+        within("[", "$a := $b := (c & d & e)", "]", MOST_DEPTH - 4),
     ];
 
     let refused: Vec<_> = texts
@@ -204,6 +178,15 @@ fn a_chain_of_one_operator_is_grouped_as_the_grammar_groups_it() {
     let deep = Some(Refusal::Deep);
     assert_eq!(
         refused,
-        [None, deep.clone(), None, deep.clone(), None, deep]
+        [
+            None,
+            deep.clone(),
+            None,
+            deep.clone(),
+            None,
+            deep.clone(),
+            None,
+            deep
+        ]
     );
 }

@@ -8,6 +8,8 @@ mod depth;
 #[cfg(test)]
 mod nesting;
 #[cfg(test)]
+mod operators;
+#[cfg(test)]
 mod paths;
 #[cfg(test)]
 mod reading;
