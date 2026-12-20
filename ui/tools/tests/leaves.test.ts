@@ -267,12 +267,14 @@ test("a planted leaf fault is found", () => {
  * one-character name and one whose name opens with `:`; to an anchor of its own; and to outside
  * addresses, one of a one-letter scheme. It defines references to a file that exists, and to two
  * that do not, one in angle brackets and one at an indent; holds links to missing files in a code
- * span, in one of two backticks, and in a fence of code, on its opening line and inside it, after a
- * blank line too; and holds a lone backtick, a blank line, and a link to a missing file before
- * another lone one. A page with no link is read too, and where each target stands is read.
+ * span, in one of two backticks, in one that holds spaces, and in a fence of code, on its opening
+ * line and inside it, after a blank line too; and holds lone backticks, each parted from the next by
+ * a blank line, empty or of spaces or of a tab, and a link to a missing file between each two. A
+ * page with no link is read too, and where each target stands is read, after a code span and a
+ * space, and none where a link has no target.
  *
  * Expected behavior:
- * - the six links to missing files outside code alone are found, in their order, since a code
+ * - the eight links to missing files outside code alone are found, in their order, since a code
  *   span ends with its paragraph;
  * - the page with no link has no fault;
  * - each target is read where it stands.
@@ -293,10 +295,14 @@ test("a link to no file is found", () => {
     "[colon](:gone)",
     "[one letter](a:b)",
     "[paired](foundations/a(1).md)",
-    "In code: `[a](code.md)`, ``[b](code.md)``.",
+    "In code: `[a](code.md)`, ``[b](code.md)``, `a [c](code.md) b`.",
     "A lone ` here.",
     "",
     "[lone](gone-lone.md), and ` there.",
+    "  ",
+    "[spaces](gone-spaces.md), and ` there.",
+    "\t",
+    "[tab](gone-tab.md), and ` there.",
     "",
     "[ref]: foundations/tokens.json",
     "  [gone ref]: foundations/gone-ref.md",
@@ -314,11 +320,14 @@ test("a link to no file is found", () => {
     "ui/design-system/README.md: links to b, which does not exist",
     "ui/design-system/README.md: links to :gone, which does not exist",
     "ui/design-system/README.md: links to gone-lone.md, which does not exist",
+    "ui/design-system/README.md: links to gone-spaces.md, which does not exist",
+    "ui/design-system/README.md: links to gone-tab.md, which does not exist",
     "ui/design-system/README.md: links to foundations/gone-ref.md, which does not exist",
   ]);
-  expect(links("  [r]: <x.md>\n[s](y.md)")).toEqual([
+  expect(links("  [r]: <x.md>\n[s](y.md) `a` [t]( z.md ) [e]() [f](<>)")).toEqual([
     { at: 8, target: "x.md" },
     { at: 18, target: "y.md" },
+    { at: 33, target: "z.md" },
   ]);
   expect(linkFaults("ui/design-system/README.md", "no link", small())).toEqual([]);
 });

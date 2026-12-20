@@ -100,9 +100,9 @@ test("a design rule enters the index, escaped", () => {
  * A text of a source stays in its cell, whatever it holds: a line break is a space, as Markdown
  * reads one inside a paragraph, and a `|` is escaped unless a backslash escapes it already.
  *
- * Scenario: the design tokens' page is written from a table whose colours' usages hold a line break
- * and an escaped `|`, and from a pair whose text holds a line break of a carriage return, a `|`, and
- * a `|` after an escaped backslash.
+ * Scenario: the design tokens' page is written from a table whose colours' usages hold a carriage
+ * return alone and a line feed, and an escaped `|`, and from a pair whose text holds a carriage
+ * return and line feed, a `|`, and a `|` after an escaped backslash.
  *
  * Expected behavior:
  * - every row of every table of the page has as many cells as its heading;
@@ -112,7 +112,7 @@ test("a text of a source stays in its cell", () => {
   const table = tableOf(
     small(
       palette(
-        ["white", "#ffffff", "Raw. White,\nas paper."],
+        ["white", "#ffffff", "Raw. White,\ras\npaper."],
         ["black", "#000000", String.raw`Raw. Black \| ink.`],
       ),
     ),
