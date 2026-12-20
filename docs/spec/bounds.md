@@ -37,6 +37,7 @@ A run's output is a value too. One that passes the bound cannot be worked out, a
 | the items that a map takes, and how many are at work at one time | [kinds](kinds.md) §3 |
 | how long a wait and an approval may last | kinds §4, §6 |
 | how often a worker beats, when an attempt is lost, and how long a worker's request for jobs waits | worker §4, §5 |
+| the id that a turn gives a job or an approval that it asks for | worker §3 |
 | a request's body, a list's page, and how long a request waits | API §1, §5, §6 |
 | what `http_request` reads of a reply, and what `llm` asks for | [pack](pack.md) §3, §6 |
 | how long a record is kept | [record](record.md) §5 |
@@ -50,10 +51,11 @@ A run's output is a value too. One that passes the bound cannot be worked out, a
 - **The nodes and the edges of a document.** The body of a deployment bounds a space's documents and manifests together (API §1).
 - **A run's state, the time that a run lasts, and the events that one open firing takes in** (§1, foundations §2.6).
 - **The runs of a space, and the jobs that are open at one time.** A map's `max_concurrent` bounds the jobs of that one map (kinds §3).
+- **The jobs and the approvals that one process asks for**, in all and at one time (machine §5.11).
 - **Requests in a span of time.** The engine counts none, and refuses none for their number.
 - **The work of one expression.** The length of its text bounds what it says and not what it builds: a few characters write a long list. An expression that builds more than a value may hold fails where its result enters (§1), and nothing stops it sooner.
 
-Whoever runs a server bounds its requests in front of it, where they need to. Whoever deploys a workflow answers for what its expressions and its maps cost the server.
+Whoever runs a server bounds its requests in front of it, where they need to. Whoever deploys a workflow answers for what its expressions, its maps and what its processes ask for cost the server.
 
 ## 5. Under the Temporal runner
 

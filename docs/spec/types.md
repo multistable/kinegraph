@@ -180,15 +180,16 @@ A value *passes* a schema when every keyword of the schema is true of it, the re
 | A run's input | the workflow's input schema | The start is refused, and no run exists. A call that started it closes on its `failed` port |
 | A trigger's event | the schema that the trigger declares | The delivery is refused, and starts nothing |
 | A node's configuration, after its reads are resolved | the schema of its kind's configuration | The firing fails before any work is asked for, with `config.violated` |
-| The result of an attempt | the schema of the port that it names, and for a turn the schema of each port that it emits on. What a turn gives on `failed` is held to the errors that its kind states ([errors](errors.md) §4) | The attempt fails with `result.violated`, and the node's rule for retries decides what follows, as for any failed attempt |
-| The failure of a firing's attempt | what is stated for its error type: by the kind's manifest, or, for an error that a library or a provider makes, by its row ([errors](errors.md) §3.1, §4) | The attempt fails with `failure.violated` instead |
+| The configuration of a job that a process asked for | the schema of its kind's configuration | The job ends before any work is asked for, with `config.violated`, and its end is an event for the process's next turn ([machine](machine.md) §5.11) |
+| The result of an attempt | the schema of the port that it names, for a turn the schema of each port that it emits on, and for a job that a process asked for the schema of its kind's `main`. What a turn gives on `failed` is held to the errors that its kind states ([errors](errors.md) §4) | The attempt fails with `result.violated`, and the node's rule for retries, or that of an asked job's kind, decides what follows, as for any failed attempt |
+| The failure of a firing's attempt, or of an asked job's | what is stated for its error type: by the kind's manifest, or, for an error that a library or a provider makes, by its row ([errors](errors.md) §3.1, §4) | The attempt fails with `failure.violated` instead |
 | What the engine itself works out for a port, as a transform's result | the schema of the port | The firing fails, with `emission.violated` |
 | An emission that arrives as an occurrence of its own, from a mounted process or a called run | the schema of its port, and for what a mounted process closes on `failed` with, the errors that its kind states (errors §4) | The emission is refused, in its turn among the refusals of law 5. A closing emission that does not pass becomes a closing on the `failed` port, with `emission.violated` as its error |
 | A message | the schema of the receive that it names | It gets the verdict that says so, and nothing else changes |
 | A message of a process's own | the schema that the process's kind declares for it | It is refused, and the process takes no turn for it |
 | The state that a process keeps between its turns | the schema that its kind declares for it | The turn fails as an attempt, with `result.violated` |
 
-A value that does not pass is described by one *violation*, the same at every point of entry: a pointer to the position in the value, what the schema expected there, and the kind of value that was found ([errors](errors.md) §1). A violation never carries the value itself, and what carries the violation says the point of entry.
+A value that does not pass a schema, a bound ([bounds](bounds.md) §1) or a rule of what a process may ask for ([machine](machine.md) §5.11) is described by one *violation*, the same at every point of entry: a pointer to the position in the value, what the schema, the bound or the rule expected there, and the kind of value that was found ([errors](errors.md) §1). A violation never carries the value itself, and what carries the violation says the point of entry.
 
 Every schema that a document or a manifest can state belongs to one row of this table. There is no field for a schema that nothing enforces.
 
@@ -269,7 +270,7 @@ These add to the words of the foundations. The page that owns a word says more a
 | **validate** | to try a value against a schema, in a run. Before a run, the check is of a document |
 | **pass** | a value passes a schema when every keyword of the schema is true of it |
 | **point of entry** | one of the points of §2.5, where a value is validated |
-| **violation** | the one description of a value that does not pass |
+| **violation** | the one description of a value that does not pass a schema, a bound or a rule of what a process may ask for |
 | **interface** | what a workflow takes and gives, worked out from its checked graph |
 | **kind** | a named sort of node, with a version |
 | **manifest** | what a kind states of itself: its configuration and its ports, as schemas |

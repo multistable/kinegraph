@@ -93,7 +93,7 @@ A problem holds no sentence that is written for the one refusal. What differs fr
 | `start_refused` | 422 | `refused` | a start is refused (starts §2) | `step`, and `violation` where there is one |
 | `deployment_refused` | 422 | `refused` | a deployment is refused (deployments §8) | `stage` and `reasons` (§7.2) |
 | `run_live` | 409 | `refused` | it asks to delete the record of a run that is live (record §5) | |
-| `not_open` | 409 | `refused` | it answers a firing that has no open approval and is not held, or gives an approval `again` or `fail`, or a held firing `approve` or `reject` (§7.1) | |
+| `not_open` | 409 | `refused` | it names no open approval and no held firing, or gives an approval `again` or `fail`, or a held firing `approve` or `reject` (§7.1) | |
 | `method_not_allowed` | 405 | `invalid_input` | at the door: its method is not among the trigger's (starts §4.3) | |
 | `sender_unproven` | 401 | `unauthenticated` | at the door: it does not prove its sender (starts §4.2) | `step`, the number of the step that did not hold, where the proof has steps |
 | `unavailable` | 503 | `transient` | the server could not finish what was asked. It may have been done or not, and §8 says what the same request does when it is made again | |
@@ -126,7 +126,7 @@ In the tables, a member with `?` may be left out, and the permission is the one 
 | `read` | `read` | `run`; `after?`, a record's number; `wait_seconds?` | the record, or an update (below) |
 | `message` | `message` | `run`; `id`, the message's id, a text of at least one character; `receive`, a receive's name, or `node`, `tag` and `name`, a process's firing and the message's name; `payload` | `verdict`, by the name that the foundations give it (§2.5), and `violation` beside `violated` |
 | `stop` | `stop` | `run` | `status`, the run's status as it then stands |
-| `answer` | `answer` | `run`; `node` and `tag`, the firing; `answer`, which is `approve` or `reject` of an approval, and `again` or `fail` of a held firing; `comment?`, with an approval's answer alone | an empty object |
+| `answer` | `answer` | `run`; `node` and `tag`, the firing; `id?`, the id that the firing's turn gave an approval that it asked for, left out for an approval node's own; `answer`, which is `approve` or `reject` of an approval, and `again` or `fail` of a held firing; `comment?`, with an approval's answer alone | an empty object |
 | `label` | `label` | `run`; `labels`, an object of names with their texts | `labels`, all that the run then has |
 | `delete` | `delete` | `run` | an empty object |
 | `take` | `work` | `protocol`; `name` and `build`, the worker's; `kinds?` and `namespaces?`, lists of which at least one holds something; `max_jobs`, from 1 to 100; `wait_seconds?` | `jobs`, a list of what a worker is handed (worker §2), which may be empty |
@@ -149,7 +149,7 @@ In the tables, a member with `?` may be left out, and the permission is the one 
 | `started_from?`, `started_before?` | that started at the first instant or after it, and before the second |
 | `open?` | that wait for something of that kind (record §2.6) |
 
-Each item holds the run's own fields (record §2.1) without `input` and `output`. Beside an open `approval` it holds `asked`, and beside an open `held_firing` the `failure` of the firing's last attempt, as the record has them (record §2.2, §2.3). So what waits for a person in a space is read with one request.
+Each item holds the run's own fields (record §2.1) without `input` and `output`. Beside an open `approval` it holds `asked`, and beside an open `held_firing` the `failure` of the firing's last attempt, as the record has them (record §2.2, §2.3, §2.7). So what waits for a person in a space is read with one request.
 
 **`read`.** A record and an update are written alike:
 
@@ -157,7 +157,7 @@ Each item holds the run's own fields (record §2.1) without `input` and `output`
 |---|---|
 | `number` | the record's number |
 | `run` | the run's own fields (record §2.1), with their `changed` |
-| `firings`, `tokens`, `messages`, `receipts` | the record's other parts (record §2.2 to §2.5), each kind as a list |
+| `firings`, `tokens`, `messages`, `receipts`, `asked_jobs`, `asked_approvals` | the record's other parts (record §2.2 to §2.5, §2.7), each kind as a list |
 
 With no `after`, the reply is the whole record. With `after`, it is the update: `number`, and of the rest what changed after that number alone (record §7), so `run` is left out where the run's own fields did not change, and a list may be empty. With `after` and `wait_seconds`, the server holds the request until the record's number is greater than `after` (§6). `wait_seconds` with no `after` is `malformed`.
 
@@ -165,7 +165,7 @@ With no `after`, the reply is the whole record. With `after`, it is the update: 
 
 **`stop`.** A stop of a run that was asked to stop already, or that has ended, changes nothing, and is answered like the first.
 
-**`answer`.** The principal is who answered. The first answer counts (kinds §6, machine §5.3). An answer for a firing that has no open approval and is not held, or one that gives `again` or `fail` to an approval or `approve` or `reject` to a held firing, is `not_open`. The record then says how the firing closed, and who answered.
+**`answer`.** The principal is who answered. The first answer counts (kinds §6, machine §5.3). An answer that names no open approval and no held firing, or one that gives `again` or `fail` to an approval or `approve` or `reject` to a held firing, is `not_open`. The record then says how the approval ended, or how the held firing went on, and who answered.
 
 **`label`.** Each label of the body is put on the run, and takes the text of one of its name that the run had. No call takes a label off.
 

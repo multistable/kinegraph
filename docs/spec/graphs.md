@@ -40,6 +40,7 @@ Owns, each word with the page that defines it:
 | **source** | [document](document.md) |
 | **slot** | [document](document.md) |
 | **subject** | [document](document.md) |
+| **names**, of a document and a kind | [document](document.md) |
 | **shape** | [manifest](manifest.md) |
 | **version**, of a kind | [document](document.md) |
 | **effect** | [manifest](manifest.md) |
@@ -53,6 +54,7 @@ Owns, each word with the page that defines it:
 | **receive** | [foundations](foundations.md) |
 | **process** | [foundations](foundations.md) |
 | **call** | [foundations](foundations.md) |
+| **approval node** | [foundations](foundations.md) |
 | **destination** | [types](types.md) |
 | **path** | [types](types.md) |
 | **position** | [types](types.md) |

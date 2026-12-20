@@ -97,7 +97,7 @@ fn a_predicate_without_a_required_field_is_refused() {
 
 /// A manifest's schema refuses a manifest of each shape, and a lock file, that leaves out a field that its page requires.
 ///
-/// Scenario: manifests of each shape that pass, one with an example and one whose nodes state its ports, and a lock file, are given, one at a time, without each field that they require.
+/// Scenario: manifests of each shape that pass, one with an example, one whose nodes state its ports and one whose nodes name kinds, and a lock file, are given, one at a time, without each field that they require.
 ///
 /// Expected behavior:
 /// - each of the manifests and the lock file is refused.
@@ -105,27 +105,18 @@ fn a_predicate_without_a_required_field_is_refused() {
 fn a_manifest_without_a_required_field_is_refused() {
     let head = |key: &'static str| (key, "", key);
     let mut shapes = Vec::new();
-    for key in [
-        "manifest",
-        "kind",
-        "version",
-        "shape",
-        "description",
-        "config",
-        "ports",
-    ] {
-        shapes.push((effect(), head(key)));
-    }
-    for key in [
-        "manifest",
-        "kind",
-        "version",
-        "shape",
-        "description",
-        "config",
-        "ports",
-    ] {
-        shapes.push((process(), head(key)));
+    for base in [effect(), process()] {
+        for key in [
+            "manifest",
+            "kind",
+            "version",
+            "shape",
+            "description",
+            "config",
+            "ports",
+        ] {
+            shapes.push((base.clone(), head(key)));
+        }
     }
     for key in [
         "manifest",
@@ -167,6 +158,14 @@ fn a_manifest_without_a_required_field_is_refused() {
     for key in ["stated_by", "schema"] {
         shapes.push((stated.clone(), (key, "/node_ports", key)));
     }
+    let named = planted(
+        process(),
+        "",
+        "node_kinds",
+        json!({"stated_by": "remedies"}),
+    )
+    .unwrap_or(Value::Null);
+    shapes.push((named, ("stated_by", "/node_kinds", "stated_by")));
     let lock = json!({"lock": 1, "kinds": [effect()]});
 
     for (base, case) in shapes {

@@ -88,11 +88,11 @@ A *connection* is the name of an account at an outside system (access). A node n
 |---|---|---|
 | `connection` | the connection's name: a text of 1 to 128 characters, written as a literal and compared exactly as written | where the kind's manifest takes one |
 
-A manifest of any shape may hold `connection`, which is `required` or `optional`. Left out, a node of the kind names none. The check holds a node to it: a connection where the kind takes one, and one where the kind requires it.
+A manifest of any shape may hold `connection`, which is `required` or `optional`. Left out, a node of the kind names none. The check holds a node to it: a connection where the kind takes one, and one where the kind requires it. A node's item for a kind that it names in a field marked with `node_kinds` (manifest §3) names a connection in the same way, for the jobs of that kind that its process asks for, and the check holds the item to that kind's manifest.
 
 **kinegraph keeps the name and nothing more.** It holds no credential of an outside system, runs no sign-in and has no list of accounts. The provider resolves the name where its work runs, for the space that the work is of, as a worker's library resolves a secret's (worker §2).
 
-A job carries its node's connection in a field of its own, `connection`, beside `given`, and leaves the field out where the node names none. Where a connection is optional and a node names none, the provider chooses one for the space. Where the provider knows no connection of the name, the attempt fails with the error `connection.not_found` ([errors](errors.md) §3.1), and no further attempt is made.
+A job carries its node's connection in a field of its own, `connection`, beside `given`, and leaves the field out where the node names none. An asked job carries its item's in the same way (machine §5.11). Where a connection is optional and none is named, the provider chooses one for the space. Where the provider knows no connection of the name, the attempt fails with the error `connection.not_found` ([errors](errors.md) §3.1), and no further attempt is made.
 
 ## 4. Work by namespace
 

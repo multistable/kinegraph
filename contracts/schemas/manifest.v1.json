@@ -120,6 +120,10 @@
           "description": "The ports that each node of the kind states for itself (manifest §3).",
           "$ref": "#/$defs/NodePorts"
         },
+        "node_kinds": {
+          "description": "The kinds that each node of the kind names, whose jobs the process's turns may ask for (manifest §3).",
+          "$ref": "#/$defs/NodeKinds"
+        },
         "messages": {
           "type": "object",
           "additionalProperties": {
@@ -481,6 +485,20 @@
         "schema"
       ],
       "description": "The ports that a process leaves to each of its nodes (manifest §3)."
+    },
+    "NodeKinds": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "stated_by": {
+          "type": "string",
+          "description": "The field of `config` whose items each name one kind."
+        }
+      },
+      "required": [
+        "stated_by"
+      ],
+      "description": "The kinds that a process that takes turns leaves to each of its nodes (manifest §3)."
     },
     "Runner": {
       "oneOf": [

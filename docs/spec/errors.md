@@ -21,12 +21,12 @@ Every way in which the work of a run fails has a name, its *error type*. The eng
 | `retryable` | false where another attempt could not help |
 | `retry_after_seconds` | how long to wait before another attempt, where what failed said so. It is left out otherwise |
 
-**A violation** describes a value that does not pass a schema (types §2.5) or a bound ([bounds](bounds.md) §1). It is an exact object of three keys:
+**A violation** describes a value that does not pass a schema (types §2.5), a bound ([bounds](bounds.md) §1), or a rule of what a process may ask for ([machine](machine.md) §5.11). It is an exact object of three keys:
 
 | Key | What it holds |
 |---|---|
 | `at` | a JSON Pointer (RFC 6901) to the position in the value. It is empty where the whole value is meant, as for a bound |
-| `expected` | what the schema or the bound expected there, as text |
+| `expected` | what the schema, the bound or the rule expected there, as text |
 | `found` | the kind of value that was found there, as text, or `missing` where a required key, or the whole value, is not there |
 
 A violation never carries the value. It does not say where the value entered: what carries it says that. An error says it by its error type, and the error's `details` are then the violation. A refusal says it by its reason ([API](api.md) §4), and a message by its verdict ([foundations](foundations.md) §2.5).
@@ -45,7 +45,7 @@ The four tables below name every error that the engine or a runner makes, and ev
 
 ### 3.1 Of a firing
 
-Each of these is the error of a firing that failed, or of one that closed on `failed`, and an attempt at an upkeep's job fails with some of them too (§3.4). Where it settled an attempt, the last column says whether the node's rule for retries may ask for another ([machine](machine.md) §5.3): whatever makes the error gives its failure that `retryable`. Where the column is empty, the error settles no attempt.
+Each of these is the error of a firing that failed, or of one that closed on `failed`. A job that a process asked for ends with some of them too (machine §5.11), and an attempt at an upkeep's job fails with some (§3.4). Where it settled an attempt, the last column says whether the rule for retries may ask for another (machine §5.3): whatever makes the error gives its failure that `retryable`. Where the column is empty, the error settles no attempt.
 
 | `type` | Made where | `details` | Another attempt |
 |---|---|---|---|
@@ -55,11 +55,11 @@ Each of these is the error of a firing that failed, or of one that closed on `fa
 | `attempt.no_runner` | the kind is mounted under a runner that is not the server's ([manifest](manifest.md) §1) | | not allowed |
 | `attempt.crashed` | the kind's code ended in an error that it did not give as a failure, and its library caught it | | allowed |
 | `closing.missing` | the work of a mounted process ended while its firing was open (machine §5.3) | | not allowed |
-| `result.violated` | a result did not pass a schema (worker §3) | the violation, with `at` counted from the result | allowed |
-| `failure.violated` | a failure did not pass. One that arrived for a firing's attempt (§4) was not in the form of a failure (§1), or named an error type that the kind does not state and that no library or provider makes, or held details that do not pass what is stated for its error type. One that a provider's worker gave of an upkeep was not in the form that §3.4 gives | the violation, with `at` counted from the failure | as the failure said |
+| `result.violated` | a result did not pass a schema (worker §3), or a turn's result asked for what machine §5.11 does not let it | the violation, with `at` counted from the result | allowed |
+| `failure.violated` | a failure did not pass. One that arrived for a firing's attempt or an asked job's (§4) was not in the form of a failure (§1), or named an error type that the kind does not state and that no library or provider makes, or held details that do not pass what is stated for its error type. One that a provider's worker gave of an upkeep was not in the form that §3.4 gives | the violation, with `at` counted from the failure | as the failure said |
 | `secret.not_found` | the library found no secret of a name that the configuration reads | `name`, the secret's | not allowed |
 | `connection.not_found` | the provider knows no connection of the name that the node gives ([providers](providers.md) §3) | `name`, the connection's | not allowed |
-| `config.violated` | the node's configuration does not pass its kind's schema: as the engine found with its reads resolved, when the firing started, or as the library found with its secrets in | the violation | not allowed |
+| `config.violated` | the node's configuration does not pass its kind's schema: as the engine found with its reads resolved, when the firing started, or as the library found with its secrets in. Of a job that a process asked for, its configuration does not pass its kind's schema, or the turn's `with` gives a field that the node's item gives (machine §5.11), or a position that the pack keeps for the read of a secret ([pack](pack.md) §7) | the violation | not allowed |
 | `expression.failed` | an expression of the node failed as it ran (types §2.4), or a guard gave no boolean | `position`, a JSON Pointer into the document to the expression | |
 | `emission.violated` | a value that the engine worked out for a port, or an emission that arrives as an occurrence of its own and closes a firing, does not pass what types §2.5 holds it to: the port's schema, a value's bound, and on `failed` the errors that the kind states (§4) | the violation | |
 | `collect.tolerance_exceeded` | more items failed than the collect tolerates ([kinds](kinds.md) §3) | `failure_count` and `count`, as the collect emits them | |
@@ -103,7 +103,7 @@ An upkeep's job is of no kind (providers §5), so no manifest states what its wo
 | `description` | what went wrong where the kind fails so, for whoever reads the error | required |
 | `details` | the schema of the error's `details`, which is an object's. Left out, the error has no `details` | |
 
-**The engine validates the failure that arrives for a firing's attempt, from a worker or from a mounted program,** as it validates a result (types §2.5). A failure passes where its error type is one that the kind's manifest states, with the details that the manifest states for it. It passes also where its error type is one of the four of §3.1 that a worker's library, the library of a mounted process or a provider makes, `attempt.crashed`, `secret.not_found`, `connection.not_found` and `config.violated`, with the details that its row states. A failure that passes settles the attempt as it said. Any other does not pass: a worker's is answered `violated` (worker §3), and the attempt fails with `failure.violated`, keeping what the failure said of another attempt.
+**The engine validates the failure that arrives for a firing's attempt or an asked job's (machine §5.11), from a worker or from a mounted program,** as it validates a result (types §2.5). A failure passes where its error type is one that the kind's manifest states, with the details that the manifest states for it. It passes also where its error type is one of the four of §3.1 that a worker's library, the library of a mounted process or a provider makes, `attempt.crashed`, `secret.not_found`, `connection.not_found` and `config.violated`, with the details that its row states. A failure that passes settles the attempt as it said. Any other does not pass: a worker's is answered `violated` (worker §3), and the attempt fails with `failure.violated`, keeping what the failure said of another attempt.
 
 **The error that a process closes on `failed` with is one of its kind's too.** Where the kind's code gives the payload of `failed`, the payload is held to the errors that the kind states, and not to all that the port may emit (§5). In a turn's result it is validated with the result, and one that does not pass fails the attempt with `result.violated`. As an emission of a mounted program it arrives as an occurrence of its own, and one that does not pass becomes a closing on `failed` with `emission.violated` (types §2.5).
 

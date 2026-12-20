@@ -26,7 +26,7 @@ What kinegraph's engine is, said once: the model in nine statements, the rules t
 
 ### 2.1 Tags and regions
 
-A node's work settles once or stays open. A firing that *settles once* does its work and is over, with what it emitted. A firing that *stays open* emits when something happens to it, and is over after its *closing* emission. A process, a call to another workflow and an approval stay open. Every other node settles once.
+A node's work settles once or stays open. A firing that *settles once* does its work and is over, with what it emitted. A firing that *stays open* emits when something happens to it, and is over after its *closing* emission. A process, a call to another workflow and an approval node stay open. Every other node settles once.
 
 A token carries its firing's tag, except where a tag is made. Three things make a tag, a new one for each token:
 
@@ -34,7 +34,7 @@ A token carries its firing's tag, except where a tag is made. Three things make 
 - a node that stays open and fires under the root tag, for each of its emissions but its closing one;
 - a receive, for each message that it admits.
 
-A closing emission makes no tag, wherever its node stands: it comes once for each firing, so it carries its firing's tag and opens no region. So a node that follows a process, a call or an approval of the root region on a port that closes is in the root region too, unless a port that makes tags also reaches it. Such a node is in that port's region. Under each of its tags it reads the in-edge from the port that closes by that node's one firing, as the rules below say of the root region, so it waits until that firing has closed (§2.3) and never fires for the closing emission alone.
+A closing emission makes no tag, wherever its node stands: it comes once for each firing, so it carries its firing's tag and opens no region. So a node that follows a process, a call or an approval node of the root region on a port that closes is in the root region too, unless a port that makes tags also reaches it. Such a node is in that port's region. Under each of its tags it reads the in-edge from the port that closes by that node's one firing, as the rules below say of the root region, so it waits until that firing has closed (§2.3) and never fires for the closing emission alone.
 
 A port whose tokens make tags opens a *region*: the nodes that those tokens reach, each of which fires at most once for each of them. A map's region ends at its collect, which fires once, under the root tag, when the region's work has settled or the collect stops waiting for it (§2.4). No other region ends: it runs to the end of the graph. Every node that is in no region is in the *root region*, and fires at most once, under the root tag. A map, a collect and a receive are always in the root region. Where its map did not succeed, a collect is skipped. Every in-edge of a collect leaves one map's port or a node of that map's region. The check refuses a collect that is fed from anywhere else, since it would have no one list of items to gather.
 
@@ -225,16 +225,17 @@ The kinds of node that the rules name:
 | **receive** | a mailbox for messages, which a workflow offers by name |
 | **process** | a node that stays open while its work waits for events, such as a message of its own or a timer. Its work takes each in one turn, or is mounted ([manifest](manifest.md) §1) |
 | **call** | a node that runs another workflow, and emits what that run emits and how it ended |
-| **approval** | a node that waits for a person's answer |
+| **approval node** | a node that opens an approval, and closes on the answer or on the end of its window |
 
 Other words used here:
 
 | Word | Meaning |
 |---|---|
 | **attempt** | one try at a job |
-| **job** | a firing's work, one turn of a process, or a provider's upkeep ([providers](providers.md) §5), as a worker is asked to do it; or the work of a mounted process, as its runner starts it. A job is tried in attempts |
+| **job** | a firing's work, one turn of a process, work of a kind that a process asked for ([machine](machine.md) §5.11), or a provider's upkeep ([providers](providers.md) §5), as a worker is asked to do it; or the work of a mounted process, as its runner starts it. A job is tried in attempts |
 | **timer** | a time that the run waits for |
-| **held firing** | a firing whose attempts ran out and which waits for a person to run it again or fail it |
+| **held firing** | a firing whose job ran out of attempts, and which waits for a person to run it again or fail it |
+| **approval** | a wait for a person's answer. It ends with the first answer, at the end of its window, or when it is withdrawn. An approval node opens one, and a process may ask for one (machine §5.11) |
 | **message** | a payload sent to one of a run's receives |
 | **message edge** | what sends a message from a port to the run that a call node started |
 | **verdict** | what was decided about something that arrived: a message, a start, or a worker's `beat` or `settle` |

@@ -47,7 +47,7 @@ For a document whose node `pick` is a `shop.pick@1` and whose node `refund` is a
 }
 ```
 
-**The document is checked first, beside its project's lock file** (manifest §5), and a rehearsal runs the checked graph with the manifests that it names. A rehearsal needs nothing else: no code, no worker and no server.
+**The document is checked first, beside its project's lock file** (manifest §5), and a rehearsal runs the checked graph with the manifests of the kinds that it names. A rehearsal needs nothing else: no code, no worker and no server.
 
 **The run that is rehearsed** has the id `rehearsal`, the revision that its document and those manifests make (deployments §1), the depth 0 and no caller. Where a record names who acted, by starting the run, by sending a message or by answering, a rehearsal's names `rehearsal`. So what an expression reads of `run`, of `space` and of `now` is the same each time the scenario is rehearsed.
 
@@ -64,7 +64,7 @@ A rehearsal does none of a kind's work. Where the machine asks for work, the reh
 | a process | what the firing emits, and when | the first example of the kind's manifest is its one emission, as the firing starts |
 | a call | what the called run emits, and how it ends | the rehearsal stops there (§6) |
 
-An approval's answer is an arrival (§3). The machine does every other node's work itself, and such a node takes no stand-in.
+An approval node's approval is answered by an arrival (§3). The machine does every other node's work itself, and such a node takes no stand-in.
 
 **An effect's stand-in** is one answer, or the field `attempts` with a list of at least one. An answer is an object with exactly one of two fields:
 
@@ -85,15 +85,15 @@ A stand-in may give, by its `type`, one of the errors that the engine, the worke
 | `payload` | what it emits there. Left out, it is an empty object | |
 | `after_seconds` | how long after the firing started, 0 or more. Left out, it is 0 | |
 
-For a process, `port` is one of the node's ports, `failed` among them, where the payload is an error (document §4). For a call it is `completed`, where the payload is the called run's output; `failed`, where the payload is the called run's error, and that run is taken to have ended as `failed`; or the name of an emit that the call has a port for. An emission on a port that closes ends the firing (machine §5.4, §5.7), and a stand-in that has none leaves its firing open.
+For a process, `port` is one of the node's ports, `failed` among them, where the payload is an error (errors §1). For a call it is `completed`, where the payload is the called run's output; `failed`, where the payload is the called run's error, and that run is taken to have ended as `failed`; or the name of an emit that the call has a port for. An emission on a port that closes ends the firing (machine §5.4, §5.7), and a stand-in that has none leaves its firing open.
 
 A rehearsal starts no run for a call, so it shows none of the four ways in which a call fails before its run exists (kinds §5).
 
-**A stand-in's payload is held to its port.** A scenario is refused where an `output`, or a `payload`, does not pass the schema of the port that it is for, as the check works that schema out for the node (types §2.2). A call's ports are the exception. What `completed` and an emit's port give is stated by the callee (types §2.7), and a rehearsal has the caller's document alone: a payload there is held to nothing, and one on `failed` to the form of an error (document §4).
+**A stand-in's payload is held to its port.** A scenario is refused where an `output`, or a `payload`, does not pass the schema of the port that it is for, as the check works that schema out for the node (types §2.2). A call's ports are the exception. What `completed` and an emit's port give is stated by the callee (types §2.7), and a rehearsal has the caller's document alone: a payload there is held to nothing, and one on `failed` to the form of an error (errors §1).
 
 ## 3. Arrivals
 
-`arrivals` is a list. Each entry is an object with `after_seconds`, counted from the run's start and 0 where left out, and exactly one of three fields. Each of the three is named after a call of the API, and holds what that call takes, without `run` (api §7.1):
+`arrivals` is a list. Each entry is an object with `after_seconds`, counted from the run's start and 0 where left out, and exactly one of three fields. Each of the three is named after a call of the API, and holds what that call takes (api §7.1), without `run`, and without what names an approval that a process asked for, since a rehearsal takes no turn (§4):
 
 | Field | What reaches the run | It holds |
 |---|---|---|
@@ -105,7 +105,7 @@ A `tag` is written as a record writes one (record §2.2), and is the root tag wh
 
 The rehearsal gives the machine the occurrence that the call would record: `message`, `answered` or `hold_answered`, or `stop_requested`. The run judges it as it judges any, and the rehearsal's result says what the call would have been answered (§6). So an arrival may be one that the run refuses: a message that does not pass its receive's schema, a second message with one id, an answer to an approval that is not open.
 
-An approval that no arrival answers waits until its window ends, and closes on `timed_out`. A message for a process gets its verdict as any does (machine §5.8), and one that is admitted is taken by no turn (§4).
+An approval that no arrival answers waits until its window ends, and its node closes on `timed_out`. A message for a process gets its verdict as any does (machine §5.8), and one that is admitted is taken by no turn (§4).
 
 ## 4. The clock, and the order
 

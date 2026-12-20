@@ -75,6 +75,12 @@ fn an_effect_with_a_fault_is_refused() {
             json!("temporal"),
         ),
         (
+            "an effect that leaves kinds to its nodes",
+            "",
+            "node_kinds",
+            json!({"stated_by": "remedies"}),
+        ),
+        (
             "an effect that states another port",
             "/ports",
             "done",
@@ -194,6 +200,12 @@ fn a_process_with_a_fault_is_refused() {
             "node_ports",
             json!({"stated_by": "ports", "schema": {}, "note": "x"}),
         ),
+        (
+            "node kinds with a field that they do not take",
+            "",
+            "node_kinds",
+            json!({"stated_by": "remedies", "schema": {}}),
+        ),
         ("an attempt's time of 0", "", "timeout_seconds", json!(0)),
     ];
 
@@ -228,6 +240,12 @@ fn a_trigger_with_a_fault_is_refused() {
             "",
             "ports",
             json!({"main": {"schema": {}}}),
+        ),
+        (
+            "a trigger that leaves kinds to its nodes",
+            "",
+            "node_kinds",
+            json!({"stated_by": "remedies"}),
         ),
         (
             "a kind of 129 characters after its namespace",

@@ -71,7 +71,7 @@ A workflow is stated by one file, its *document*. The file is JSON in UTF-8, and
 
 Everything that a kind defines stands under `with`, and the kind's manifest says what `with` takes (types §2.7). So a field of a kind is never taken for one of the fields above, and a new field here breaks no kind.
 
-**A kind is named `name@version`.** The name may open with a *namespace*, which is a lower-case letter and then lower-case letters, digits and `_`, with a dot after it. A name with no namespace is one of kinegraph's own, and has no dot. After the namespace the name is 1 to 128 of letters, digits, `_`, `.` and `-`. The version is 1 to 64 of the same characters. Both are compared exactly as written. The check takes a document together with the manifests of the kinds that it names, and refuses a `kind` that it has no manifest for.
+**A kind is named `name@version`.** The name may open with a *namespace*, which is a lower-case letter and then lower-case letters, digits and `_`, with a dot after it. A name with no namespace is one of kinegraph's own, and has no dot. After the namespace the name is 1 to 128 of letters, digits, `_`, `.` and `-`. The version is 1 to 64 of the same characters. Both are compared exactly as written. A document *names* the kind of each of its nodes, and each kind that a node's configuration lists in the field that the node's kind's manifest marks with `node_kinds` (manifest §3). The check takes a document together with the manifests of the kinds that it names, and refuses one that names a kind which it has no manifest for.
 
 **`retry`** holds any of six fields. Each that is left out takes what the kind's manifest says, and where the manifest says nothing, the value here:
 
@@ -232,6 +232,7 @@ These add to the words of the foundations and of the types page.
 | **source** | where a path starts: the input, a node, the time, the run, its space, a secret, an event |
 | **slot** | a path between `{{` and `}}` in a template. The value at the path is printed there |
 | **subject** | the path that a predicate tests |
+| **names**, of a document and a kind | a document names the kind of each of its nodes, and each kind that a node's configuration lists in the field that the node's kind's manifest marks with `node_kinds` (§2) |
 
 Never said, with what is said instead:
 

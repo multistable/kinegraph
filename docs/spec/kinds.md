@@ -14,7 +14,7 @@ The kinds that shape a graph and that start a run. An author's own kinds are eff
 | `emit` | an emission to the run's caller | settles once |
 | `receive` | a receive | has no firing |
 | `call` | a call | stays open |
-| `approval` | an approval | stays open |
+| `approval` | an approval node | stays open |
 | `on_start`, `on_call` | a trigger | settles once |
 | `placeholder` | a node whose kind is not written yet | settles once, in attempts |
 
@@ -174,14 +174,14 @@ When the caller's run ends, the called run is asked to stop.
 | `context` | what a person needs to know to answer | a template | |
 | `window_seconds` | how long the approval waits for an answer, from 60 to 2,592,000. It is 259,200, three days, where left out | a literal | |
 
-An approval has three ports, and each closes:
+An approval node has three ports, and each closes:
 
 | Port | What it emits |
 |---|---|
 | `approved`, `rejected` | an object with `resolved_by`, who answered; `comment`, their words or null; and `resolved_at`, an instant |
 | `timed_out` | an object with `expired_at`, an instant |
 
-An approval asks no work of anything outside the engine, so nothing of it can fail, and it has no `failed` port. The first answer counts. Where none comes within the window, the approval closes on `timed_out`. Where the run ends first, the approval is withdrawn, and no answer to it is taken.
+An approval node asks no work of anything outside the engine, so nothing of it can fail, and it has no `failed` port. The first answer counts. Where none comes within the window, the node closes on `timed_out`. Where the run ends first, the approval is withdrawn, and no answer to it is taken.
 
 ## 7. Triggers
 
@@ -220,7 +220,8 @@ Beside what the document page refuses of every node (document §7), the check re
 5. two emits, or two receives, that share a name, and an emit named `completed` or `failed`;
 6. an `approval` whose `window_seconds` is out of range, or whose `title` is a literal with no character;
 7. a second `on_call` trigger, or an `on_call` that states `event_schema` or `input_mapping`;
-8. a placeholder whose `input_schema` or `output_schema` is not a schema, whose `input_schema` is not the schema of an object, or whose `example_output` does not pass `output_schema`.
+8. a placeholder whose `input_schema` or `output_schema` is not a schema, whose `input_schema` is not the schema of an object, or whose `example_output` does not pass `output_schema`;
+9. `placeholder` as a kind that a node's configuration lists in the field that its kind's manifest marks with `node_kinds` (manifest §3): nothing does a placeholder's work.
 
 The foundations add what the check refuses of a map and of a collect in the graph (§2.1).
 
@@ -253,7 +254,7 @@ Never said, with what is said instead:
 
 **Why an emit succeeds where nothing was delivered.** A workflow is written once and run both ways, called and started. An emit that failed with no caller would make every such workflow fail when started by its name.
 
-**Why an approval's wait is `window_seconds`.** `timeout_seconds` is how long one attempt may take (document §2), and an approval makes no attempt. One name for two lengths of time would have each read as the other.
+**Why an approval's window is `window_seconds`.** `timeout_seconds` is how long one attempt may take (document §2), and an approval makes no attempt. One name for two lengths of time would have each read as the other.
 
 **Why a placeholder is a node.** A graph is most often drawn before every kind in it is written. With the node in the graph, its edges, the reads of what it gives and everything after it are checked and rehearsed now, and what the kind has to take and give is written where the kind's author will read it. A note beside the document would be held to nothing.
 
