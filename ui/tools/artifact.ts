@@ -8,8 +8,9 @@
 //   each file by its path. A published copy whose `project/sync.json` holds another hash is stale;
 // - `pnpm --dir ui run artifact <folder>` writes each file under `<folder>/project/`, as a publish of
 //   the artifact takes them, and prints how many. A first word that is empty or opens with `-` is
-//   no folder: a folder so named is given with `./` before it. A `<folder>/project/` that exists
-//   is refused, since an earlier build's files would stand beside the new ones;
+//   no folder: a folder so named is given with `./` before it. A `<folder>/project` that exists is
+//   refused: the program writes only into a `project/` that it makes, so that no file of an
+//   earlier build stands beside the new ones;
 // - `pnpm --dir ui run artifact <folder> --index <file>` does the same, and keeps the own fields of
 //   the live index, the artifact's `project/design-system.json` as its page holds it, read just
 //   before.
@@ -87,7 +88,7 @@ function unused(folder: string): string {
   const project = join(given(folder), "project");
   if (existsSync(project)) {
     throw new Error(
-      `${project} exists, and a file of an earlier build would stand beside the new ones: give a folder that holds no \`project/\`, or remove it`,
+      `${project} exists, and this program writes only into a \`project/\` that it makes, so that no file of an earlier build stands beside the new ones: give a folder that holds no \`project/\`, or remove it`,
     );
   }
   return project;

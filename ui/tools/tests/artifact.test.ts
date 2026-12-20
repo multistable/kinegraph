@@ -2,7 +2,7 @@
 // The Design System artifact's files: what they hold, the readme that takes the drawing leaf, the
 // artifact's index, which keeps its page's own fields, the hash by which a published copy is told
 // stale, and the program that prints the hashes or writes the files.
-import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { expect, test } from "vitest";
@@ -276,7 +276,8 @@ const DESIGNED = Object.fromEntries(
  * The program prints the hashes with `--hash`, and writes the files into the folder given.
  *
  * Scenario: in a small repository, the program runs with `--hash`; with a folder, given from the
- * repository's root; and with a folder and a live index.
+ * repository's root, which exists and holds a file but no `project/`; and with a folder and a
+ * live index.
  *
  * Expected behavior:
  * - with `--hash` it exits 0, and prints the hash, then each file's hash and path;
@@ -287,7 +288,7 @@ const DESIGNED = Object.fromEntries(
  */
 test("the program prints the hashes, or writes the files", () => {
   const first = { v: 3, layout: "files", createdOnFiles: { v: 1, at: "2026-12-01T09:00:00Z" } };
-  const root = holding({ ...DESIGNED, "live.json": JSON.stringify(first) });
+  const root = holding({ ...DESIGNED, "live.json": JSON.stringify(first), "a/notes.md": "kept" });
   taking(root, "artifact.ts");
   const files = artifact(artifactSources(rooted(root)), CHANGE);
 
@@ -381,30 +382,33 @@ const NO_INDEX: [string, string, string][] = [
 ];
 
 /**
- * The program refuses a file given as the live index that holds no index, and a folder that holds
- * an earlier build, and writes nothing.
+ * The program refuses a file given as the live index that holds no index, and a folder whose
+ * `project/` exists, and writes nothing.
  *
- * Scenario: in a small repository that holds an earlier build's `sync.json` in `out/project/`, the
- * program runs with a folder of its own and each file of `NO_INDEX` as the live index; then with
- * `out` as the folder.
+ * Scenario: in a small repository that holds an earlier build's `sync.json` in `out/project/`, and
+ * an empty `empty/project/`, the program runs with a folder of its own and each file of `NO_INDEX`
+ * as the live index; then with `out` as the folder; then with `empty`.
  *
  * Expected behavior:
  * - each run with a file exits 1, prints nothing, names the file, says what it holds, and asks for
  *   the live `project/design-system.json`, and none writes its folder;
- * - the run with `out` exits 1, prints nothing, names `out/project/`, says why and what to give,
- *   and `out/project/` holds its `sync.json` alone, as before.
+ * - the runs with `out` and `empty` each exit 1, print nothing, name the folder's `project`, say
+ *   why and what to give; `out/project/` holds its `sync.json` alone, as before, and
+ *   `empty/project/` stays empty.
  */
 test("the program refuses a file that is no index, or a used folder, and writes nothing", () => {
   const root = holding({
     ...DESIGNED,
     ...Object.fromEntries(NO_INDEX.map(([path, body]) => [path, body])),
   });
+  mkdirSync(join(root, "empty/project"), { recursive: true });
   taking(root, "artifact.ts");
   const at = (path: string): string => join(realpathSync(root), path);
 
   const ran = [
     ...NO_INDEX.map(([path], n) => run(root, "artifact.ts", `f${n}`, "--index", path)),
     run(root, "artifact.ts", "out"),
+    run(root, "artifact.ts", "empty"),
   ];
 
   expect(ran.map(([status, lines, said]) => [status, lines, refusal(said)])).toEqual([
@@ -413,12 +417,15 @@ test("the program refuses a file that is no index, or a used folder, and writes 
       [],
       `${at(path)} holds no index of the artifact, but ${holds}: give the live \`project/design-system.json\``,
     ]),
-    [
+    ...["out", "empty"].map((folder) => [
       1,
       [],
-      `${at("out/project")} exists, and a file of an earlier build would stand beside the new ones: give a folder that holds no \`project/\`, or remove it`,
-    ],
+      `${at(`${folder}/project`)} exists, and this program writes only into a \`project/\` that it makes, so that no file of an earlier build stands beside the new ones: give a folder that holds no \`project/\`, or remove it`,
+    ]),
   ]);
   expect(NO_INDEX.filter((_, n) => existsSync(join(root, `f${n}`)))).toEqual([]);
-  expect(readdirSync(join(root, "out/project"))).toEqual(["sync.json"]);
+  expect(["out", "empty"].map((folder) => readdirSync(join(root, folder, "project")))).toEqual([
+    ["sync.json"],
+    [],
+  ]);
 });
