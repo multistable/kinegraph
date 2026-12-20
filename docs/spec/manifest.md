@@ -46,6 +46,9 @@ A kind has one *manifest* for each of its versions. A manifest is a JSON object 
       "schema": {"type": "object", "properties": {"refund_id": {"type": "string"}}, "required": ["refund_id"]}
     }
   },
+  "failures": {
+    "shop.busy": {"description": "The payment desk is closed, and opens again."}
+  },
   "retry": {"attempts": 3},
   "examples": [
     {"with": {"order_id": "o1", "cents": 500}, "port": "main", "output": {"refund_id": "r1"}}

@@ -133,7 +133,8 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | run | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | one running of one command of the tool, such as `cargo xtask verify` |
 | token | runs | what the machine took in on a port |
 | token | access | not said of what a caller presents: a **credential** |
-| type | graphs | said whole, **error type**: the fixed name of a way of failing |
+| type | graphs | what a value may be |
+| type | graphs | said whole, **error type**: the fixed name of a way of failing. Both senses stay inside graphs, since a type alone is never an error's |
 | verdict | runs | what was decided about something that arrived: a message, a start, or a worker's `beat` or `settle` |
 | verdict | intake | a delivery's verdict: a start's, `started` or `duplicate`, or `rejected` |
 | verdict | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | what `ci-ok` says of a whole run of CI |
