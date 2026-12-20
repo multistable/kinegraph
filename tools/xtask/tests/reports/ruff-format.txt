@@ -1,0 +1,1 @@
+::error title=ruff (unformatted),file={root}/python/kinegraph/src/kinegraph/laid.py,line=4,endLine=5::kinegraph/src/kinegraph/laid.py:4:17: unformatted: File would be reformatted

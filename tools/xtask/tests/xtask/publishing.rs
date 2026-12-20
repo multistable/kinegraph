@@ -205,7 +205,7 @@ fn uncommented(text: &str) -> String {
 /// Scenario: `release-pr.yml` is read, and compared with `release-pr.txt`.
 ///
 /// Expected behavior:
-/// - its whole text, but for its comment lines and its actions' pins, is the text that `release-pr.txt` holds: its trigger, a push to `main`; its job's condition, the App's client id set; its own token's `contents: read`; the App's token narrowed to contents and pull requests; and release-please's inputs, its own release on GitHub off. It holds how the bot is run: its trigger, its condition, its tokens and its inputs; what the bot writes, from its config, is proved by the bot's own pull request, with `ci-ok` on it.
+/// - its whole text, but for its comment lines and its actions' pins, is the text that `release-pr.txt` holds: its trigger, a push to `main`; its job's condition, the App's client id set; its job's environment, `release-pr`; its own token's `contents: read`; the App's token narrowed to contents and pull requests; and release-please's inputs, its own release on GitHub off. It holds how the bot is run: its trigger, its condition, its environment, its tokens and its inputs; what the bot writes, from its config, is proved by the bot's own pull request, with `ci-ok` on it.
 #[test]
 fn the_release_pull_request_is_opened_as_held() {
     let workflow = held("workflows/release-pr.yml");
