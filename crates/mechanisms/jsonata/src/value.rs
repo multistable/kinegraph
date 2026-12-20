@@ -12,9 +12,10 @@ use crate::failure::Failure;
 const EXACT: f64 = 9_007_199_254_740_992.0;
 
 /// Returns the value of `tree` over `data`, by `JSONata`'s evaluator that walks the tree,
-/// or `None` where it is missing.
-pub(crate) fn evaluate(tree: &AstNode, data: &Value) -> Result<Option<Value>, Failure> {
-    let data = JValue::from(data.clone());
+/// or `None` where it is missing. It takes `data` whole, since the evaluator reads a value
+/// of its own.
+pub(crate) fn evaluate(tree: &AstNode, data: Value) -> Result<Option<Value>, Failure> {
+    let data = JValue::from(data);
     let value = Evaluator::new()
         .evaluate(tree, &data)
         .map_err(|error| Failure::Stopped {
@@ -79,7 +80,8 @@ pub(crate) fn whole(number: f64) -> Option<i64> {
 }
 
 /// What no path gives, and an expression may: a value that JSON cannot hold, a stop of
-/// the evaluator, and what is missing inside a list or an object.
+/// the evaluator, and what is missing inside a list or an object; and what the crate gives
+/// where it is asked past the refusal of `??` and `?:`.
 #[cfg(test)]
 mod tests {
     use std::rc::Rc;
@@ -143,13 +145,45 @@ mod tests {
     fn a_stop_of_the_evaluator_gives_its_code_and_its_words() {
         let expression = Expression::parse("1 + \"a\"").unwrap();
 
-        let Err(Failure::Stopped { code, message }) = evaluate(expression.tree(), &json!(null))
+        let Err(Failure::Stopped { code, message }) = evaluate(expression.tree(), json!(null))
         else {
             panic!("the evaluation did not stop");
         };
 
         assert_eq!(code.as_deref(), Some("T2002"));
         assert!(message.starts_with("T2002"), "{message}");
+    }
+
+    /// A condition in parentheses gives what either operator gives, alone, where the crate and `JSONata` read the operator alike: `($exists(a) ? a : b)` for `a ?? b`, and `(a ? a : b)` for `a ?: b`. This asks the crate directly, past the refusal.
+    ///
+    /// Scenario: each operator and its condition, over objects in which `a` is null, is not there, is false, is 0 and is an empty list, each with a `b`.
+    ///
+    /// Expected behavior:
+    /// - each operator and its condition give the same, over each object.
+    #[test]
+    fn a_condition_in_parentheses_gives_what_either_operator_gives() {
+        let evaluated = |text: &str, data: &Value| {
+            evaluate(&jsonata_core::parser::parse(text).unwrap(), data.clone()).unwrap()
+        };
+
+        for data in [
+            json!({"a": null, "b": "B"}),
+            json!({"b": "B"}),
+            json!({"a": false, "b": "B"}),
+            json!({"a": 0, "b": "B"}),
+            json!({"a": [], "b": "B"}),
+        ] {
+            for (operator, condition) in [
+                ("a ?? b", "($exists(a) ? a : b)"),
+                ("a ?: b", "(a ? a : b)"),
+            ] {
+                assert_eq!(
+                    evaluated(operator, &data),
+                    evaluated(condition, &data),
+                    "{operator} over {data}"
+                );
+            }
+        }
     }
 
     /// `jsonata-core` reads `??` and `?:` otherwise than `JSONata`'s grammar, which is why an expression may not write them: this asks the crate directly, past the refusal, and holds its values of today. A release of the crate that gives `JSONata`'s values, which stand beside each line below, is the day the two may be admitted, and this test then fails.
@@ -162,7 +196,7 @@ mod tests {
     #[test]
     fn the_crate_reads_either_operator_otherwise_than_the_grammar() {
         let evaluated = |text: &str, data: Value| {
-            evaluate(&jsonata_core::parser::parse(text).unwrap(), &data).unwrap()
+            evaluate(&jsonata_core::parser::parse(text).unwrap(), data).unwrap()
         };
 
         // `JSONata`: false, 0 and "".

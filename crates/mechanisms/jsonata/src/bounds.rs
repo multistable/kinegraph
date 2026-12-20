@@ -26,6 +26,8 @@ use std::iter;
 
 use jsonata_core::ast::{AstNode, PathStep, Stage};
 
+use crate::tree::brackets;
+
 /// The most code points that a text may hold.
 pub const MOST_CHARACTERS: usize = 8_192;
 
@@ -129,8 +131,9 @@ const NAMED: usize = 2;
 struct Written<'a> {
     /// What the step is.
     node: &'a AstNode,
-    /// What it holds between brackets, and how it keeps or counts its items.
-    stages: &'a [Stage],
+    /// What it holds between brackets, and how it keeps or counts its items: its own, and
+    /// those written after the parentheses around a path that it ends.
+    stages: Vec<&'a Stage>,
 }
 
 /// Returns how deep the path of `steps` is. A step alone, with nothing between brackets,
@@ -158,19 +161,22 @@ fn path(room: usize, steps: &[PathStep]) -> usize {
 }
 
 /// Puts the steps of `steps` in `written` as the text writes them. A step that is a path
-/// in parentheses, with nothing between brackets after it, is the steps of that path,
-/// whatever binding it carries.
+/// in parentheses is the steps of that path, whatever binding it carries, and the stages
+/// written after the parentheses are the last step's, so that `(a[0])[1]` is `a[0][1]`.
 fn unfold<'a>(steps: &'a [PathStep], written: &mut Vec<Written<'a>>) {
     for step in steps {
         let node = bare(&step.node);
         if let AstNode::Path { steps: inner } = node
-            && step.stages.is_empty()
+            && !inner.is_empty()
         {
             unfold(inner, written);
+            if let Some(last) = written.last_mut() {
+                last.stages.extend(&step.stages);
+            }
         } else {
             written.push(Written {
                 node,
-                stages: &step.stages,
+                stages: step.stages.iter().collect(),
             });
         }
     }
@@ -193,10 +199,7 @@ fn bare(node: &AstNode) -> &AstNode {
 impl Written<'_> {
     /// Returns what stands between the step's brackets.
     fn brackets(&self) -> impl Iterator<Item = &AstNode> {
-        self.stages.iter().filter_map(|stage| match stage {
-            Stage::Filter(inside) => Some(&**inside),
-            Stage::KeepArray | Stage::Index(_) => None,
-        })
+        brackets(self.stages.iter().copied())
     }
 }
 
