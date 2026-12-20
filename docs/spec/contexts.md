@@ -135,6 +135,8 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | run | runs, on the [Temporal runner](temporal.md) page | not said of Temporal's run: an **execution**, one stretch of a program of Temporal's |
 | run | GitHub Actions, as [`tools/AGENTS.md`](../../tools/AGENTS.md) names it | a run of CI, green only when every job succeeded |
 | run | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | one running of one command of the tool, such as `cargo xtask verify` |
+| script | the program, on the [agent](agent.md) page | a file of replies that stand where a model's service is, on a server in `development` |
+| script | the [command line](cli.md), [principals](principals.md) and [security](security.md) pages | the plain sense: a program that someone wrote to run other programs, or one that a page runs in a browser |
 | token | runs | what the machine took in on a port |
 | token | access | not said of what a caller presents: a **credential** |
 | tool | the program, on the [agent](agent.md) page | a kind that an agent's node names, so that its model may ask for work of that kind |

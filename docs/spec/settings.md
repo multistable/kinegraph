@@ -1,6 +1,6 @@
 # Settings
 
-What a server is told when it starts: its mode, where it listens and where it is reached, where its store is, which runner carries its runs, whom it believes, and how long it keeps a record. This page builds on [principals](principals.md), which says what an identity provider and a listed credential are; on the [API](api.md), which says what the server's own address is for; on the [record](record.md); and on the [Temporal runner](temporal.md). It uses their words and those of the [foundations](foundations.md). Its reader is whoever runs a server.
+What a server is told when it starts: its mode, where it listens and where it is reached, where its store is, which runner carries its runs, whom it believes, how long it keeps a record, and, in development, the script that answers for its agents' models. This page builds on [principals](principals.md), which says what an identity provider and a listed credential are; on the [API](api.md), which says what the server's own address is for; on the [record](record.md); and on the [Temporal runner](temporal.md). It uses their words and those of the [foundations](foundations.md). Its reader is whoever runs a server.
 
 ## 1. How a start reads them
 
@@ -51,6 +51,7 @@ A cell that says *none* means that the setting has no value until one is given. 
 | `access.credentials` | a list of tables (§3) | empty | | | | The listed credentials (principals §2.3) |
 | `record.keep_days` | an integer of 1 or more | `90` | | `KINEGRAPH_RECORD_KEEP_DAYS` | | How many days the record of a run that has ended is kept (record §5) |
 | `record.keep_days_by_space` | a table from a space's name to an integer of 1 or more | empty | | | | The same for one space, in place of `record.keep_days` |
+| `agent.script` | a path | none | | `KINEGRAPH_AGENT_SCRIPT` | | The script that stands where the model's service is, for the agent nodes whose ids it holds ([agent](agent.md) §3). The server reads it as it starts |
 
 ## 3. Whom a server believes
 
@@ -80,7 +81,8 @@ A server does not start where its settings do not pass. The strict reading refus
 5. a key of `runner.temporal.queues` that is no namespace, and a queue's name that holds `{` or `}` other than in `{space}`;
 6. a `client_secret_file` or `scopes` on an identity provider that is not the one for people;
 7. a key of `record.keep_days_by_space` that is no space's name (principals §1);
-8. a file that a setting names and that the server cannot read, but for the file of a `sqlite` store where it is missing, which whatever makes the store makes (`store.data`).
+8. a file that a setting names and that the server cannot read, but for the file of a `sqlite` store where it is missing, which whatever makes the store makes (`store.data`);
+9. a server in `production` that is given `agent.script`, and a file of that setting that holds no script (agent §3).
 
 A setting is *given* where a file, a variable or an option says it. A default refuses nothing by being there.
 
@@ -171,6 +173,8 @@ Never said, with what is said instead:
 **Why development listens on this machine alone.** The development identity has every permission in every space, and a server gives it to whoever asks without a credential. On an address that another machine reaches, that is everyone.
 
 **Why production states its store.** A server that chose where its store is has a store that the person who runs it did not put there, and may not find again.
+
+**Why production takes no script.** A scripted reply is what its author wrote, and no model's work, and a run's record does not mark it. So a server that people rely on starts with none.
 
 **Why a queue's name may hold the space.** Nothing creates a space (principals §1), so no setting could list them. One line with `{space}` gives every space a queue of its own, the ones that come later too.
 
