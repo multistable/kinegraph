@@ -176,10 +176,11 @@ test("a leaf at its limits is read", () => {
  * Each fault of a leaf is found: its size, its covers, its headings, its IDs and what holds its
  * design rules.
  *
- * Scenario: the leaf is planted with one fault at a time.
+ * Scenario: the leaf is planted with one fault at a time; then a second leaf holds the first's ID.
  *
  * Expected behavior:
- * - each planted leaf has exactly the faults that name what is wrong.
+ * - each planted leaf has exactly the faults that name what is wrong;
+ * - the second leaf's ID is another design rule's, across the two leaves.
  */
 test("a planted leaf fault is found", () => {
   const leafWith = (rules: readonly string[]): string => written(COVERS, rules);
@@ -232,8 +233,11 @@ test("a planted leaf fault is found", () => {
   ];
 
   const found = planted.map(([source]) => faultsOf(source));
+  const other = "ui/design-system/foundations/type.md";
+  const twice = leafFaults([leaf(PATH, leafWith(RULE)), leaf(other, leafWith(RULE))], small());
 
   expect(found).toEqual(planted.map(([, faults]) => faults));
+  expect(twice).toEqual([`${other}: DS-COLOUR-001 is another design rule's ID`]);
 });
 
 /**
