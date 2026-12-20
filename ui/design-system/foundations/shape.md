@@ -17,7 +17,7 @@ Space comes from an 8 px unit, in steps of 4, 8, 12, 16, 24, 32, 48 and 64. Radi
 
 A button stands 3 px proud and sinks on press. Nothing else casts a shadow.
 **Why:** depth says "this can be pressed", and nothing else.
-**Held by:** the lint `shadow-on-buttons-only`, over every sheet: nothing but a button casts a shadow; how far a button stands, a reader.
+**Held by:** the lint `shadow-on-buttons-only`, over every sheet: no `box-shadow` or `text-shadow` but `none`, `initial` or one inset in every shadow, and no `drop-shadow()`, in a rule of which a selector names no button; the rest, and how far a button stands, a reader.
 
 ### DS-SHAPE-003 Two densities, and the least target
 
