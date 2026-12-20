@@ -88,7 +88,7 @@ A server does not start where its settings do not pass. The strict reading refus
 9. a server in `production` that is given `agent.script`, and a file of that setting that holds no script (agent §3);
 10. a `held`, given or by default, that with the 128 connections of API §6 is more than the files that the system lets the server open, once the server has raised its own limit of open files as far as the system lets it.
 
-A setting is *given* where a file, a variable or an option says it. A default refuses nothing by being there, but for `held`'s (10).
+A setting is *given* where a file, a variable or an option says it. A default refuses nothing by being there, but for `held`'s (10). That check counts the connections alone: the files that the server opens for itself, its store's among them, stand beside them, and a start does not count those.
 
 Each refusal names the setting, the layer that its value came from, which is one of `default`, `mode`, `file`, `variable` and `option`, and the change that it needs. A start says every refusal that it finds, and not the first alone.
 
@@ -182,4 +182,4 @@ Never said, with what is said instead:
 
 **Why a queue's name may hold the space.** Nothing creates a space (principals §1), so no setting could list them. One line with `{space}` gives every space a queue of its own, the ones that come later too.
 
-**Why a default refuses nothing.** A person who changes the store's kind did not write the other kind's defaults, and should not have to unsay them.
+**Why a default refuses nothing, but for `held`'s.** A person who changes the store's kind did not write the other kind's defaults, and should not have to unsay them. Whether `held`'s default can be held is the system's to say and not the person's, so a start judges it where it runs.

@@ -87,6 +87,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | finding | the repository, in [`AGENTS.md`](../../AGENTS.md) | the report of one fault in the tree, which `verify` makes, and so does a reader |
 | held | runs | of a firing whose job ran out of attempts, and which waits for a person: a **held firing** |
 | held | the program, on the [API](api.md) page | of a request or a stream that a server keeps open, which the setting `held` bounds (§6) |
+| held | rehearsals | of a rehearsal's time, which no clock moves: the **held clock** |
 | host | runs | a program that someone runs |
 | host | runs | not said of what carries out the machine's commands: a **runner** |
 | job | runs | a firing's work, one turn of a process, work of a kind that a process asked for, or a provider's upkeep, as a worker is asked to do it; or the work of a mounted process |
