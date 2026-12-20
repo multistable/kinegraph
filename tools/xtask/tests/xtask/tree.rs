@@ -57,7 +57,11 @@ impl Tree {
             fs::copy(here.join(file), to).unwrap();
         }
         let tools = tree.0.join("target/tools");
-        if !tools.is_symlink() {
+        // A link that an earlier copy made may lead into a checkout that is gone.
+        if !tools.exists() {
+            if tools.is_symlink() {
+                fs::remove_file(&tools).unwrap();
+            }
             fs::create_dir_all(tree.0.join("target")).unwrap();
             std::os::unix::fs::symlink(here.join("target/tools"), tools).unwrap();
         }
@@ -110,4 +114,25 @@ impl Tree {
             err,
         }
     }
+}
+
+/// A copy whose link to the pinned tools leads nowhere is linked to them again.
+///
+/// Scenario: a copy is made; its link is pointed at a folder that does not exist, as a checkout that is removed leaves it; then the copy is made again.
+///
+/// Expected behavior:
+/// - the copy's link leads to this repository's pinned tools.
+#[test]
+fn a_link_to_the_tools_that_leads_nowhere_is_made_again() {
+    let tools = Tree::copy("relinked").0.join("target/tools");
+    fs::remove_file(&tools).unwrap();
+    std::os::unix::fs::symlink(tools.with_file_name("gone"), &tools).unwrap();
+
+    let tree = Tree::copy("relinked");
+
+    let pinned = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/tools");
+    assert_eq!(
+        fs::canonicalize(tree.0.join("target/tools")).unwrap(),
+        fs::canonicalize(pinned).unwrap()
+    );
 }
