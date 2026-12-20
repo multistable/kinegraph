@@ -4,7 +4,6 @@
 // word that it does not take; the refusal of a table whose font has no file, of contrast pairs
 // that name no colour of the table, and of a repository with no table, no contrast pairs, no kit
 // or no folder of leaves; and how a page is laid out.
-import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -107,18 +106,12 @@ test("a stale file is a finding, and the check exits 1 until the files are writt
 test("a word that the program does not take is refused, and nothing is written", () => {
   const root = repository(table());
 
-  const ran = [["--chekc"], ["--check", "x"]].map((words) =>
-    spawnSync(process.execPath, [join(root, "ui/tools/generate.ts"), ...words], {
-      encoding: "utf8",
-    }),
-  );
+  const ran = [["--chekc"], ["--check", "x"]].map((words) => run(root, PROGRAM, ...words));
 
-  expect(ran.map(({ status, stdout, stderr }) => [status, stdout, stderr.includes(USAGE)])).toEqual(
-    [
-      [1, "", true],
-      [1, "", true],
-    ],
-  );
+  expect(ran.map(([status, lines, said]) => [status, lines, said.includes(USAGE)])).toEqual([
+    [1, [], true],
+    [1, [], true],
+  ]);
   expect(existsSync(join(root, "ui/design-system/canvas"))).toBe(false);
 });
 

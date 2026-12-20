@@ -265,7 +265,8 @@ function lint(text: string): [number | null, string[]] {
     [SMALL]: text,
   });
   taking(root, "boards.ts");
-  return run(root, "boards.ts");
+  const [status, lines] = run(root, "boards.ts");
+  return [status, lines];
 }
 
 /**

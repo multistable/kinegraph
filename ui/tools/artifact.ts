@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Builds the files of the claude.ai Design System artifact from the repository.
 //
-// Run from the repository's root:
+// Run from the repository's root, from which a folder or a file given relative is read:
 //
 // - `pnpm --dir ui run artifact <folder> [--index <file>]` writes each file under
 //   `<folder>/project/`, as a publish of the artifact takes them, and prints how many. `--index`
@@ -11,6 +11,7 @@
 import { readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { artifact, hash, hashes } from "./src/artifact.ts";
 import { artifactSources } from "./src/files.ts";
@@ -18,9 +19,12 @@ import { artifactSources } from "./src/files.ts";
 /** The repository's root, from which every source is read. */
 const ROOT = new URL("../../", import.meta.url);
 
-/** Returns a path that the person gave, from the folder where they ran the command. */
+/**
+ * Returns a path that the person gave, from the repository's root. pnpm tells a program where it
+ * was called from, but `pnpm --dir ui run` calls pnpm again in `ui/`, which tells it `ui/`.
+ */
 function given(path: string): string {
-  return resolve(process.env.INIT_CWD ?? ".", path);
+  return resolve(fileURLToPath(ROOT), path);
 }
 
 const [first, option, live, ...rest] = process.argv.slice(2);

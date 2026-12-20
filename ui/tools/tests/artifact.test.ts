@@ -2,13 +2,10 @@
 // The Design System artifact's files: what they hold, how a leaf is shown there, the index that
 // keeps the page's own fields, the hash by which a published copy is told stale, the cover, and
 // the program that prints the hashes or writes the files.
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
-import { afterAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 
 import {
   artifact,
@@ -23,8 +20,8 @@ import {
 } from "../src/artifact.ts";
 import { cover } from "../src/cover.ts";
 import { artifactSources } from "../src/files.ts";
+import { holding, ROOT, rooted, run, taking } from "./helpers/repository.ts";
 
-const ROOT = new URL("../../../", import.meta.url);
 const KIT = new URL("ui/design-system/canvas/kit/", ROOT);
 const CHANGE: Change = { at: "2026-12-19T18:00:00Z" };
 const COVER = cover(TITLE, TAGLINE);
@@ -273,73 +270,73 @@ test("every fill, stroke and radius of the cover is a class", () => {
 
 /** What the program says when it is given words that it does not take. */
 const USAGE = "give the folder to write the files in, with `--index <file>` or not; or `--hash`";
-const made: string[] = [];
-
-afterAll(() => {
-  for (const folder of made) {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
 
 /**
- * Runs the program from the folder given, with the words given: how it exits, its lines, and
- * whether it said its usage. A path that it is given is read from that folder too.
+ * A small repository's design system, by path: a leaf in each folder of leaves, the canvas's design
+ * tokens and stylesheet, and a face with its licence.
  */
-function run(folder: string, ...words: string[]): [number | null, string[], boolean] {
-  const program = fileURLToPath(new URL("ui/tools/artifact.ts", ROOT));
-  const ran = spawnSync(process.execPath, [program, ...words], {
-    cwd: folder,
-    env: { ...process.env, INIT_CWD: folder },
-    encoding: "utf8",
-  });
-  return [
-    ran.status,
-    ran.stdout.split("\n").filter((line) => line !== ""),
-    ran.stderr.includes(USAGE),
-  ];
-}
+const DESIGNED = Object.fromEntries(
+  [
+    ...["canvases/drawing.md", "foundations/a.md", "components/kit.md", "patterns/a.md"]
+      .concat("words/a.md")
+      .map((path) => [path, `---\ncovers: []\n---\n\n# ${path}\n`]),
+    ["canvas/kit/kinegraph.css", ".k-a { gap: 0; }\n"],
+    ["canvas/kit/tokens.json", "{}\n"],
+    ["canvas/kit/tokens.css", ":root { --ink: #000000; }\n"],
+    ["fonts/A-Regular.ttf", "a face"],
+    ["fonts/OFL-A.txt", "its licence"],
+  ].map(([path = "", body = ""]) => [`ui/design-system/${path}`, body]),
+);
 
 /**
  * The program prints the hashes with `--hash`, writes the files into the folder given, and refuses
  * any other words, writing nothing.
  *
- * Scenario: the program runs with `--hash`; with a folder; with a folder and a live index; with no
- * word; with `--hash` and a word after it; and with a folder, a live index and a word after them.
+ * Scenario: in a small repository, the program runs with `--hash`; with a folder, given from the
+ * repository's root; with a folder and a live index; with no word; with `--hash` and a word after
+ * it; and with a folder, a live index and a word after them.
  *
  * Expected behavior:
  * - with `--hash` it exits 0, and prints the hash, then each file's hash and path;
- * - with a folder it exits 0, says how many files it wrote under the folder's `project`, and
- *   writes them; with a live index, the index keeps the first build and dates this one to the
- *   second;
- * - with no word, or a word too many, it exits 1, says what it takes, and prints nothing.
+ * - with a folder it exits 0, says how many files it wrote under the folder's `project`, read from
+ *   the repository's root, and writes each as the artifact holds it, but the index, which holds
+ *   the time of the build; with a live index, the index keeps the first build and dates this one
+ *   to the second;
+ * - with no word, or a word too many, it exits 1, says what it takes, prints nothing, and writes
+ *   nothing.
  */
 test("the program prints the hashes, or writes the files, and refuses other words", () => {
-  const folder = mkdtempSync(join(tmpdir(), "kinegraph-artifact-"));
-  made.push(folder);
-  const live = join(folder, "live.json");
-  writeFileSync(live, JSON.stringify({ createdOnFiles: { v: 1, at: "2026-12-01T09:00:00Z" } }));
-  const parts = artifact(artifactSources(ROOT), CHANGE);
+  const first = { createdOnFiles: { v: 1, at: "2026-12-01T09:00:00Z" } };
+  const root = holding({ ...DESIGNED, "live.json": JSON.stringify(first) });
+  taking(root, "artifact.ts");
+  const parts = artifact(artifactSources(rooted(root)), CHANGE);
 
-  const said = [run(folder, "--hash"), run(folder, join(folder, "a"))];
-  const indexed = run(folder, join(folder, "b"), "--index", live);
-  const refused = [
-    run(folder),
-    run(folder, "--hash", "x"),
-    run(folder, join(folder, "c"), "--index", live, "x"),
+  const ran = [
+    run(root, "artifact.ts", "--hash"),
+    run(root, "artifact.ts", "a"),
+    run(root, "artifact.ts", "b", "--index", "live.json"),
+    run(root, "artifact.ts"),
+    run(root, "artifact.ts", "--hash", "x"),
+    run(root, "artifact.ts", "c", "--index", "live.json", "x"),
   ];
 
-  const index = readFileSync(join(folder, "b", "project", "design-system.json"), "utf8");
-  expect(said).toEqual([
+  const project = join(realpathSync(root), "a", "project");
+  const index = readFileSync(join(root, "b", "project", "design-system.json"), "utf8");
+  expect(ran.map(([status, lines, said]) => [status, lines, said.includes(USAGE)])).toEqual([
     [0, [hash(parts), ...hashes(parts)], false],
-    [0, [`${parts.length} files under ${join(folder, "a", "project")}`], false],
+    [0, [`${parts.length} files under ${project}`], false],
+    [0, [`${parts.length} files under ${join(realpathSync(root), "b", "project")}`], false],
+    [1, [], true],
+    [1, [], true],
+    [1, [], true],
   ]);
-  expect([indexed[0], existsSync(join(folder, "a", "project", "sync.json"))]).toEqual([0, true]);
+  expect(
+    parts
+      .filter(({ path }) => path !== "design-system.json")
+      .filter(({ path, body }) => !readFileSync(join(project, path)).equals(Buffer.from(body)))
+      .map(({ path }) => path),
+  ).toEqual([]);
   expect(index).toContain('"createdOnFiles": {\n    "v": 1,\n    "at": "2026-12-01T09:00:00Z"');
   expect(index).toMatch(/"lastChange": \{\n {4}"by": "Claude",\n {4}"at": "[\d-]{10}T[\d:]{8}Z"/u);
-  expect(refused).toEqual([
-    [1, [], true],
-    [1, [], true],
-    [1, [], true],
-  ]);
-  expect(existsSync(join(folder, "c"))).toBe(false);
+  expect(existsSync(join(root, "c"))).toBe(false);
 });
