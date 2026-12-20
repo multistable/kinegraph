@@ -76,7 +76,7 @@ No key is made at random. Each is made of parts, in this order, and is written a
 | a job | the run's id, the firing, and for a process that takes turns the turn's number, from 1 |
 | a job that a process asked for | the run's id, the firing, the word `asked`, and the id that its turn gave it |
 | an attempt, which is the key of `run` | the job's key and the attempt's number, from 1, which never repeats for a job |
-| a timer | the run's id, the firing, the timer's name, and its number among the timers of that name that the firing has set, from 1 |
+| a timer | the run's id, the firing, the timer's name, and its number among the timers of that name that the firing has set, from 1. The window of an approval that a process asked for has, in place of the number, the id that its turn gave the approval |
 | a called run | the run's id and the call's firing |
 | an approval | the firing of an approval node; and of an approval that a process asked for, the firing and the id that its turn gave it |
 | a message that a message edge sends | the run's id, the message edge's id and the tag |
