@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Writes the design system's three generated pages: the design tokens (`foundations/tokens.md`),
 // the kit's classes by heading (`components/parts.md`) and the index of design rules
-// (`design-rules.md`).
+// (`design-rules.md`); and the list of the kit's parts that the page's packages read
+// (`page/parts.json`), the same headings and classes as `components/parts.md`.
 //
 // Each is written from its sources alone; `files.ts` heads it with a comment that says so, so that
 // a reader changes the source and not the page.
@@ -200,6 +201,14 @@ export function kitHeadings(kit: string): KitHeadings {
   return { kind: "taken", headings: found };
 }
 
+/** Returns the type styles' classes, then each heading of the kit with the classes that it names. */
+function classHeadings(
+  table: Table,
+  headings: readonly [string, string[]][],
+): (readonly [string, readonly string[]])[] {
+  return [["type styles", table.styles.map(({ name }) => `k-${name}`)], ...headings];
+}
+
 /** Returns `components/parts.md`: the type styles, then each heading of the kit and its classes. */
 export function classesPage(table: Table, headings: readonly [string, string[]][]): string {
   return [
@@ -207,12 +216,25 @@ export function classesPage(table: Table, headings: readonly [string, string[]][
     "Each heading of [`kit.css`](kit.css) after its head, and the classes that its rules are the first to name; the type styles come from [`tokens.json`](../foundations/tokens.json). [`kit.md`](kit.md) holds the design rules that the kit's parts keep.",
     rows(
       ["Heading", "Classes"],
-      [
-        ["type styles", codes(table.styles.map(({ name }) => `k-${name}`))],
-        ...headings.map(([heading, classes]) => [heading, codes(classes)]),
-      ],
+      classHeadings(table, headings).map(([heading, classes]) => [heading, codes(classes)]),
     ),
   ].join("\n\n");
+}
+
+/**
+ * Returns the list of the kit's parts, as JSON: what `components/parts.md` shows, the type styles,
+ * then each heading of the kit, each with its classes, under a comment that names its sources.
+ */
+export function partsList(
+  table: Table,
+  headings: readonly [string, string[]][],
+  comment: string,
+): string {
+  const listed = classHeadings(table, headings).map(([heading, classes]) => ({
+    heading,
+    classes,
+  }));
+  return JSON.stringify({ $comment: comment, headings: listed });
 }
 
 /**

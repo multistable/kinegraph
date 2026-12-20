@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: Apache-2.0
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "jsx": "react-jsx",
+    // The handbook runs under Vite, which takes a stylesheet as a module.
+    "types": ["node", "vite/client"],
+    // The tests read the list of the kit's parts, which the design system gives as JSON.
+    "resolveJsonModule": true
+  },
+  "include": ["src", "tests"]
+}
