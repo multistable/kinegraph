@@ -77,22 +77,32 @@ function listing(folder: URL): string[] {
  * Returns what the checks look at, in the repository whose root is given. A path exists only below
  * the root, and only as the repository spells it: each of its parts is found in its folder's
  * listing, case and all, so that a laptop's file system, which may ignore case, and CI's agree.
+ * A folder's names are its listing, and none where it does not exist so.
  */
 export function look(root: URL): Look {
-  const exists = (path: string): boolean => {
+  /** Returns where a path is, with its closing `/`, or nothing where it does not exist. */
+  const place = (path: string): URL | undefined => {
     const parts = normalize(path)
       .split("/")
       .filter((part) => part !== "");
     let folder = root;
     for (const part of parts) {
       if (!listing(folder).includes(part)) {
-        return false;
+        return undefined;
       }
       folder = new URL(`${encodeURIComponent(part)}/`, folder);
     }
-    return !isAbsolute(path);
+    return isAbsolute(path) ? undefined : folder;
   };
-  return { exists, read: (path) => (exists(path) ? textOf(root, path) : undefined) };
+  const exists = (path: string): boolean => place(path) !== undefined;
+  return {
+    exists,
+    read: (path) => (exists(path) ? textOf(root, path) : undefined),
+    names: (folder) => {
+      const found = place(folder);
+      return found === undefined ? [] : listing(found);
+    },
+  };
 }
 
 /** Returns the leaves, folder by folder and by name, leaving out the generated pages. */

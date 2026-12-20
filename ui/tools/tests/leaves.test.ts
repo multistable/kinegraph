@@ -25,8 +25,18 @@ function small(): Look {
     ["ui/design-system/foundations/contrast.json", "{}"],
     [PATH, ""],
     ["tools/xtask/rules/ink-floor.css.yml", "id: ink-floor.css"],
+    ["tools/xtask/rules/closed-set.python.yml", "id: closed-set.python"],
+    ["tools/xtask/rules/ink-pale.yml", "id: ink-pale"],
+    ["tools/xtask/rules/ink-dim..yml", "id: ink-dim"],
   ]);
-  return { exists: (path) => files.has(path), read: (path) => files.get(path) };
+  return {
+    exists: (path) => files.has(path),
+    read: (path) => files.get(path),
+    names: (folder) =>
+      [...files.keys()]
+        .filter((path) => path.startsWith(`${folder}/`))
+        .map((path) => path.slice(folder.length + 1)),
+  };
 }
 
 /** Returns a leaf's text, with the lines given in place of its covers and its design rules. */
@@ -202,25 +212,41 @@ test("a leaf at its limits is read", () => {
 });
 
 /**
- * A lint that is a rule of ast-grep holds a design rule, and a lint to come needs none yet.
+ * A lint that is a rule of ast-grep, in any language, holds a design rule, and a lint to come needs
+ * none yet.
  *
- * Scenario: one design rule is held by the lint `ink-floor`, whose rule exists; another by a
- * reader, until the lint `ink-ceiling`, which has none.
+ * Scenario: one design rule is held by the lint `ink-floor`, whose rule is of CSS; another by the
+ * lint `closed-set`, whose rule is of Python; a third by a reader, until the lint `ink-ceiling`,
+ * which has none. Then a design rule is held by the lint `ink-pale`, whose file names no language,
+ * and by the lint `ink-dim`, whose file names an empty one.
  *
  * Expected behavior:
- * - the leaf has no fault.
+ * - the leaf has no fault;
+ * - neither `ink-pale` nor `ink-dim` is a rule.
  */
 test("a lint that is a rule holds a design rule", () => {
   const held = [...RULE.slice(0, 4), "**Held by:** the lint `ink-floor`."];
+  const other = [
+    "### DS-COLOUR-003 Ink is closed",
+    "**Why:** one set.",
+    "**Held by:** the lint `closed-set`.",
+  ];
   const coming = [
     "### DS-COLOUR-002 Ink is one",
     "**Why:** one ink.",
     "**Held by:** a reader, until the lint `ink-ceiling`.",
   ];
 
-  const read = leaf(PATH, written(COVERS, [...held, ...coming]));
+  const read = leaf(PATH, written(COVERS, [...held, ...other, ...coming]));
+  const named = (word: string): string[] =>
+    faultsOf(written(COVERS, [...RULE.slice(0, 4), `**Held by:** the lint \`${word}\`.`]));
 
   expect(leafFaults([read], small())).toEqual([]);
+  expect([named("ink-pale"), named("ink-dim")]).toEqual(
+    ["ink-pale", "ink-dim"].map((word) => [
+      `DS-COLOUR-001 names the lint \`${word}\`, which no rule is`,
+    ]),
+  );
 });
 
 /**

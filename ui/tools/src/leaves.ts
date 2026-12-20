@@ -6,7 +6,8 @@
 // (`covers:`), between two lines `---`, then its title, then its design rules: each
 // `### DS-<AREA>-NNN <title>`, the rule, a `**Why:**` line and a `**Held by:**` line. What holds a
 // design rule is a test, named as `the test "<title>" in \`<file>\`` and standing at the top level
-// of its file, a lint of ast-grep, named as ``the lint `<word>` ``, or "a reader". The laws: an ID
+// of its file, a lint of ast-grep, named as ``the lint `<word>` `` and written as a rule
+// `<word>.<language>.yml` of `tools/xtask/rules/`, of any language, or "a reader". The laws: an ID
 // is a design rule's alone, every `###` heading is a design rule's, every test and lint that a leaf
 // names as a holder exists (a lint named after "until" is one to come), and a design rule's heading
 // and its `**Held by:**` line hold no `](`: the index copies both as they are written, and a link
@@ -39,10 +40,11 @@ export interface Leaf {
   readonly strays: readonly string[];
 }
 
-/** What the checks look at: whether a path exists, and a file's text. */
+/** What the checks look at: whether a path exists, a file's text, and the names in a folder. */
 export interface Look {
   readonly exists: (path: string) => boolean;
   readonly read: (path: string) => string | undefined;
+  readonly names: (folder: string) => readonly string[];
 }
 
 /** A design rule's ID: `DS-`, its area in capitals, and three digits. */
@@ -57,6 +59,8 @@ const COVERED = "\n  - ";
 const FRONT = new RegExp(String.raw`^---\ncovers:(?: \[\]|((?:${COVERED}.+)+))\n---\n`, "u");
 const TEST = /the test "([^"]+)" in `([^`]+)`/gu;
 const LINT = /(?<!until )the lint `([a-z-]+)`/gu;
+/** The folder of the rules of ast-grep, each a lint's in a language: `<word>.<language>.yml`. */
+const RULES = "tools/xtask/rules";
 /** A line that opens or closes a fence of code: up to three spaces, then three backticks or tildes or more. */
 const FENCE = /^ {0,3}(`{3,}|~{3,})/u;
 /** Returns the paths that a leaf covers, or nothing where it does not open with them. */
@@ -119,6 +123,12 @@ function holdsTest(text: string | undefined, title: string): boolean {
   return text?.split("\n").some((line) => line.startsWith(`test("${title}",`)) === true;
 }
 
+/** Whether a file's name is a rule of the lint given, in a language: `<word>.<language>.yml`. */
+function isRuleOf(name: string, word: string): boolean {
+  const parts = name.split(".");
+  return parts.length === 3 && parts[0] === word && parts[1] !== "" && parts[2] === "yml";
+}
+
 /** Returns a line for each fault of what holds a design rule. */
 function heldByFaults(where: string, rule: Rule, look: Look): string[] {
   if (rule.why === undefined || rule.heldBy === undefined) {
@@ -139,7 +149,7 @@ function heldByFaults(where: string, rule: Rule, look: Look): string[] {
       .filter(({ title, file }) => !holdsTest(look.read(file), title))
       .map(({ title, file }) => `${where}: ${rule.id} names "${title}", no test of ${file}`),
     ...lints
-      .filter((word) => !look.exists(`tools/xtask/rules/${word}.css.yml`))
+      .filter((word) => !look.names(RULES).some((name) => isRuleOf(name, word)))
       .map((word) => `${where}: ${rule.id} names the lint \`${word}\`, which no rule is`),
   ];
 }
