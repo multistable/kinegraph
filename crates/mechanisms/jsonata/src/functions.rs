@@ -311,7 +311,7 @@ static FUNCTIONS: &[Function] = &[
 mod tests {
     use serde_json::{Value, json};
 
-    use super::{FUNCTIONS, Passed, function};
+    use super::{FUNCTIONS, Passed, Type, function};
     use crate::Expression;
 
     /// Each function of the table is found by its name, which only holds where the table is sorted.
@@ -413,5 +413,40 @@ mod tests {
 
         assert_eq!(otherwise, Vec::new());
         assert_eq!(all("v.$formatBase(2)"), all("$formatBase(2)"));
+    }
+
+    /// A parameter that takes a list takes one of its items alone, which the function reads as a list of one: a call given the item gives what the call given a list of that item gives.
+    ///
+    /// Scenario: for each function of the table whose first parameter takes a list, the first item of a list that the parameter takes, read from an object alone and within a list of one, with the arguments that the function needs after it.
+    ///
+    /// Expected behavior:
+    /// - the two calls give the same, for each function.
+    #[test]
+    fn a_parameter_that_takes_a_list_takes_one_item_as_a_list_of_one() {
+        let mut otherwise = Vec::new();
+        let mut asked = Vec::new();
+        for row in FUNCTIONS {
+            if !row
+                .parameters
+                .first()
+                .is_some_and(|first| matches!(first.takes, Type::List(_)))
+            {
+                continue;
+            }
+            let (list, rest) = call(row.name);
+            let item = list[0].clone();
+            let after = if rest.is_empty() { "" } else { ", " };
+            let expression = Expression::parse(&format!("${}(v{after}{rest})", row.name)).unwrap();
+            let alone = expression.evaluate(&json!({"v": item}));
+            let within = expression.evaluate(&json!({"v": [item]}));
+
+            asked.push(row.name);
+            if alone != within {
+                otherwise.push((row.name, alone, within));
+            }
+        }
+
+        assert_eq!(otherwise, Vec::new());
+        assert_eq!(asked.len(), 14, "{asked:?}");
     }
 }
