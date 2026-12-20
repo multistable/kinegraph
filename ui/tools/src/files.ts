@@ -68,8 +68,8 @@ function listing(folder: URL): string[] {
 }
 
 /**
- * Returns what the checks look at, in the repository whose root is given. A path exists only inside
- * the repository, and only as the repository spells it: each of its parts is found in its folder's
+ * Returns what the checks look at, in the repository whose root is given. A path exists only below
+ * the root, and only as the repository spells it: each of its parts is found in its folder's
  * listing, case and all, so that a laptop's file system, which may ignore case, and CI's agree.
  */
 export function look(root: URL): Look {
