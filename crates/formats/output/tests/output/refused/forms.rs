@@ -265,7 +265,7 @@ fn a_manifest_head_of_another_form_is_refused() {
 
 /// A manifest's schema refuses a field of an effect or a process that holds a value of a form the manifest page does not give it.
 ///
-/// Scenario: an effect and a process that pass are planted, one at a time, with a number where a retry, a list or a name is, an example of another form, and a word where a port's `closes` is.
+/// Scenario: an effect and a process that pass are planted, one at a time, with a number where a retry, a list or a name is, an example of another form, a word where a port's `closes` is, and a list where the nodes' kinds are an object.
 ///
 /// Expected behavior:
 /// - each of the manifests is refused.

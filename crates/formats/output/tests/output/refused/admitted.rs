@@ -235,9 +235,9 @@ fn a_number_at_each_end_of_its_bound_passes() {
     assert_eq!(refused(File::Document, &document(), &cases), Ok(Vec::new()));
 }
 
-/// A manifest's schema takes every value of a closed set, and a value at each end of each bound, that the manifest page gives.
+/// A manifest's schema takes every value of a closed set, and a value at each end of each bound, that the manifest page gives, and a process's `node_kinds`.
 ///
-/// Scenario: manifests that pass, of each shape, are given one at a time each value of a closed set or a value at the very end of a bound.
+/// Scenario: manifests that pass, of each shape, are given one at a time each value of a closed set or a value at the very end of a bound, and a process is given `node_kinds`.
 ///
 /// Expected behavior:
 /// - every one of the manifests passes.
