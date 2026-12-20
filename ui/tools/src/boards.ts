@@ -23,6 +23,7 @@ import {
   parseListOfComponentValues,
 } from "@csstools/css-parser-algorithms";
 import {
+  isTokenComma,
   isTokenDelim,
   isTokenIdent,
   isTokenNumeric,
@@ -469,9 +470,9 @@ function first(named: readonly Named[]): Named[] {
 }
 
 /**
- * Returns the size and the face of a `font`: the face is its last value where that is a `var()`,
- * and else what follows the line height or the last number; the size stands before `/`, or else
- * before the face.
+ * Returns the size and the face of a `font`. The size stands before `/`, or else it is the last
+ * value, but the last of all, that is a number, a length or a function, but a `var()` that a comma
+ * follows, which is a face of a list. The face is all that follows the line height, or the size.
  */
 function fontOf(top: readonly ComponentValue[]): {
   size: ComponentValue[] | undefined;
@@ -480,11 +481,18 @@ function fontOf(top: readonly ComponentValue[]): {
   const slash = top.findIndex(
     (value) => isTokenNode(value) && isTokenDelim(value.value) && value.value[4].value === "/",
   );
-  const last = top.length - 1;
-  const number = top.findLastIndex((value) => isTokenNode(value) && isTokenNumeric(value.value));
-  const faceAt = calls(top[last], "var") ? last : slash >= 0 ? slash + 2 : number + 1;
-  const size = top[slash >= 0 ? slash - 1 : faceAt - 1];
-  return { size: size === undefined ? undefined : [size], face: top.slice(faceAt) };
+  const listed = (at: number): boolean => {
+    const next = top[at + 1];
+    return next !== undefined && isTokenNode(next) && isTokenComma(next.value);
+  };
+  const sized = (value: ComponentValue, at: number): boolean =>
+    at < top.length - 1 &&
+    ((isTokenNode(value) && isTokenNumeric(value.value)) ||
+      (isFunctionNode(value) && !(calls(value, "var") && listed(at))));
+  const sizeAt = slash >= 0 ? slash - 1 : top.findLastIndex(sized);
+  const size = top[sizeAt];
+  const face = top.slice(slash >= 0 ? slash + 2 : sizeAt + 1);
+  return { size: size === undefined ? undefined : [size], face };
 }
 
 /** Whether values are one `var()` of a design token that the stylesheet declares, so started. */
