@@ -26,7 +26,7 @@ fn gate(own: OwnAddresses) -> Gate {
 
 /// A request with no credential is the development identity where it has no `Origin` header, or the server's own, in any case of letters.
 ///
-/// Scenario: a server in development mode on port 5463 that its settings say no address of takes requests with no credential: with no `Origin`, and with each of its two own origins, one in capitals.
+/// Scenario: a server in development mode on port 5463 that its settings say no address of takes requests with no credential: with no `Origin`, and with each of its three own origins, one of them also in capitals.
 ///
 /// Expected behavior:
 /// - each is `dev`.
@@ -38,6 +38,7 @@ fn a_request_with_no_credential_is_dev_from_the_servers_own_origin() {
         None,
         Some("http://127.0.0.1:5463"),
         Some("http://localhost:5463"),
+        Some("http://[::1]:5463"),
         Some("HTTP://LOCALHOST:5463"),
     ] {
         assert_eq!(

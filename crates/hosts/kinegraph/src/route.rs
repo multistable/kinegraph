@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The server's routes: those that ask no credential (API §2), which the host answers itself, and every other, which access's judge judges in API §3's order before its call answers it.
 //!
-//! The open routes take `GET`, and `HEAD`, whose answer the listener sends without its body: `/livez`, whether the server lives; `/readyz`, whether to send it calls; `/v1/describe`, what the program says of itself; `/v1/reasons` and `/v1/reasons/{reason}`, why a request can be refused; and the files of the web page, its index at `/`. Every other request is the judge's, over the table of the calls that the program serves, and is refused with a problem (API §4) where it fails a step.
+//! The open routes take `GET` alone: `/livez`, whether the server lives; `/readyz`, whether to send it calls; `/v1/describe`, what the program says of itself; `/v1/reasons` and `/v1/reasons/{reason}`, why a request can be refused; and the files of the web page, its index at `/`. Every other request is the judge's, `HEAD` among them, which names no call: it is judged over the table of the calls that the program serves, and refused with a problem (API §4) where it fails a step.
 
 use http_body_util::Full;
 use hyper::body::{Bytes, Incoming};
@@ -16,7 +16,7 @@ use ui_files::File;
 use crate::deployed::NothingDeployed;
 use crate::serve::BOUNDS;
 
-/// What a request of `GET` or `HEAD` names among the routes that ask no credential.
+/// What a request of `GET` names among the routes that ask no credential.
 #[derive(Clone, Copy)]
 enum Open {
     /// Whether the server lives.
@@ -36,7 +36,7 @@ enum Open {
 impl Open {
     /// Returns the open route that a request of `method` on `path` names, or none where it names none and is the judge's.
     fn of(method: &Method, path: &str) -> Option<Self> {
-        if method != Method::GET && method != Method::HEAD {
+        if method != Method::GET {
             return None;
         }
         match path {
@@ -75,7 +75,7 @@ pub(crate) struct Routes {
 impl Routes {
     /// Returns the routes of a server in `phases` that listens on `port`, which answers `described` where it is asked what the program says of itself.
     ///
-    /// It runs in development mode, which lists no credential: a request with none is the development identity where it comes from no page or from the server's own address, `http://127.0.0.1` or `http://localhost` with `port`.
+    /// It runs in development mode, which lists no credential: a request with none is the development identity where it comes from no page or from the server's own address, `http://127.0.0.1`, `http://localhost` or `http://[::1]` with `port`.
     pub(crate) fn new(described: String, phases: Phases, port: u16) -> Self {
         let table: Table<Call> = [(WHOAMI, Call::Whoami)].into_iter().collect();
         let gate = Gate {

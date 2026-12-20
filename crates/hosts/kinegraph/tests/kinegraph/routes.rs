@@ -54,24 +54,20 @@ fn each_route_gives_what_it_is_asked_for() {
     assert_eq!(reasons["items"][6]["reason"], "forbidden");
 }
 
-/// `HEAD` is answered as `GET` is, with no body.
+/// `HEAD` names no call, on an open route too: it is judged, and answered `unknown_route` with no body, as the listener sends no body for it.
 ///
-/// Scenario: a running server is asked for `/v1/describe` with `GET`, and then with `HEAD`.
+/// Scenario: a running server in development mode is asked for `/v1/describe` with `HEAD`.
 ///
 /// Expected behavior:
-/// - both are answered 200, and give the same type and the same length;
-/// - the second has no body.
+/// - it is answered 404, as a problem, with no body.
 #[test]
-fn head_is_answered_with_no_body() {
+fn head_names_no_call() {
     let (_running, address) = Running::ready();
 
-    let [get, head] = ["GET", "HEAD"].map(|method| call(address, method, "/v1/describe", b""));
+    let head = call(address, "HEAD", "/v1/describe", b"");
 
-    assert_eq!((get.status, head.status), (200, 200));
-    for name in ["content-type", "content-length"] {
-        assert_eq!(get.header(name), head.header(name), "{name}");
-        assert_ne!(head.header(name), "", "{name}");
-    }
+    assert_eq!(head.status, 404);
+    assert_eq!(head.header("content-type"), "application/problem+json");
     assert_eq!(head.body, b"");
 }
 

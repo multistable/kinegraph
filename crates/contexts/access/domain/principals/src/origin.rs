@@ -12,7 +12,7 @@ impl OwnAddresses {
         Self(addresses)
     }
 
-    /// Returns those of a server in development mode that its settings say no address of: `http://127.0.0.1` and `http://localhost`, each with the port that it listens on (API §3).
+    /// Returns those of a server in development mode that its settings say no address of: `http://127.0.0.1`, `http://localhost` and `http://[::1]`, each with the port that it listens on (API §3).
     ///
     /// # Examples
     ///
@@ -32,7 +32,7 @@ impl OwnAddresses {
             format!(":{port}")
         };
         Self(
-            ["127.0.0.1", "localhost"]
+            ["127.0.0.1", "localhost", "[::1]"]
                 .iter()
                 .map(|host| format!("http://{host}{port}"))
                 .collect(),
