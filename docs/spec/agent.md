@@ -12,6 +12,7 @@ One kind whose work is a model's. A node of the kind `agent` gives a model its w
 | `data` | a value that the model is given to work on | none | an expression |
 | `tools` | the tools that the model may use (§2) | none | as a field that its kind's manifest marks with `node_kinds` takes (manifest §3) |
 | `output_schema` | the schema of an object, which the result must then be | the result is text alone | a schema, and no expression |
+| `outcomes` | the ports that the node states for itself, each for something that the model may report while the work goes on (§2) | none | as the field that its kind's manifest names in `node_ports` takes (manifest §3) |
 | `turns` | the most turns in which the model is asked (§6), from 1 to 200 | 25 | a literal |
 | `window_seconds` | the agent's window (§6), in seconds, within the bounds of an approval's window (kinds §6) | 86,400, one day | a literal |
 | `max_tokens` | the most that the model may give back in one reply, from 1 to 64,000 | 4,096 | a literal |
@@ -56,7 +57,7 @@ The model's service is the one that `llm` asks, and `model` has no value where i
 
 The model may read an order and refund one. The node gives each refund its order, and the model writes the rest of what a refund takes (§2). A person allows each refund first (§4).
 
-The kind states one port, `done`, which closes, and its shape gives it `failed` (manifest §3). §5 says what each emits.
+The kind states one port, `done`, which closes, and its shape gives it `failed` (manifest §3). §5 says what each emits. A node's outcomes are further ports, and none of them closes (§2).
 
 ## 2. Tools
 
@@ -72,15 +73,35 @@ A *tool* is a kind that the node lists in `tools`, so that its model may ask for
 
 **What the model is told of a tool** is its name for the model, its kind's `description`, and the schema of what the model writes for it: the kind's `config` without the fields that the item's `with` states, and without the positions that the pack keeps for the read of a secret ([pack](pack.md) §7). A turn is given each tool's `description` and `config` (worker §2). A field that the node states is the node's, and the model is not shown it.
 
-**A use** is one time that the model asks for work by a name. The names that it is offered are each tool's name for the model, `give_up`, and `submit` where the node states `output_schema` (below), and a use may also be by a name that the model was not offered. Each use of a tool that is taken up becomes a job of the tool's kind where no person must allow it, or once a person allowed it, unless its firing closes first, and a turn asks for that job (machine §5.11): the turn that takes the use up, or the turn that takes the answer (§4). The job's id is the one that the model's service gave the use, and what the model wrote for it is the job's `with`. A turn that did not settle asked for nothing (machine §5.4), and the job's id is the use's, so a use that is done is done once, however often its turn is tried. What the model wrote is a value that is never resolved: a model reads no secret, and nothing of the run but what it was given. A field that the model writes and the node states ends the job as machine §5.11 says, as does one that the kind does not take.
+**A use** is one time that the model asks for work by a name. The names that it is offered are each tool's name for the model, `give_up`, `submit` where the node states `output_schema`, and `report` where it states an outcome (below), and a use may also be by a name that the model was not offered. Each use of a tool that is taken up becomes a job of the tool's kind where no person must allow it, or once a person allowed it, unless its firing closes first, and a turn asks for that job (machine §5.11): the turn that takes the use up, or the turn that takes the answer (§4). The job's id is the one that the model's service gave the use, and what the model wrote for it is the job's `with`. A turn that did not settle asked for nothing (machine §5.4), and the job's id is the use's, so a use that is done is done once, however often its turn is tried. What the model wrote is a value that is never resolved: a model reads no secret, and nothing of the run but what it was given. A field that the model writes and the node states ends the job as machine §5.11 says, as does one that the kind does not take.
 
 **What a use gives goes back to the model.** The payload that the job gives for `main` is the use's result. A job that ends with an error gives the model the error, with its `type`, its `message` and its `details` ([errors](errors.md) §1), so a use whose configuration did not pass is given the violation. A use of a name that the model was not offered is asked for nothing, and where the reply's uses are taken up (§3), its result says so. A tool's failure is the model's to deal with, and it never fails the agent.
 
-**Two names more are the kind's own.** The model uses each as it uses a tool, and neither is a tool and neither is a job. `submit` is offered where the node states `output_schema`, and takes one value of that schema. `give_up` is always offered, and takes a `reason`, which is one of `refused`, `missing_input` and `cannot_proceed`, and a `message`. Each ends the work where its value passes (§5).
+**Three names more are the kind's own.** The model uses each as it uses a tool, and none is a tool and none is a job. `submit` is offered where the node states `output_schema`, and takes one value of that schema. `give_up` is always offered, and takes a `reason`, which is one of `refused`, `missing_input` and `cannot_proceed`, and a `message`. Each of those two ends the work where its value passes (§5). `report` is offered where the node states at least one outcome, and ends nothing.
+
+**An outcome** is a port that the node states in `outcomes`, for something that the model may report while the work goes on. `outcomes` is the field that the kind's manifest names in `node_ports`, so each item states one port by its `name`, with the `cap` that manifest §3 gives an item, and the port emits an object with one key, `data`. The kind gives an item two fields more:
+
+| Field | What it holds | Where left out | Takes |
+|---|---|---|---|
+| `description` | what the model is told that the outcome is for | none | a literal |
+| `data_schema` | the schema of `data` (manifest §3) | `data` is `unknown` | a schema, and no expression |
+
+A node that states one writes, in its `with`:
+
+```json
+{
+  "outcomes": [
+    {"name": "refunded", "description": "A refund was made for the order.", "cap": 1,
+     "data_schema": {"type": "object", "properties": {"cents": {"type": "integer"}}, "required": ["cents"]}}
+  ]
+}
+```
+
+The model is told each outcome's `name`, its `description` and its `data_schema`. **`report` takes an `outcome`, which is the name of one, and its `data`.** Where the name is an outcome of the node, `data` passes the outcome's `data_schema`, and the firing has reported that outcome fewer times than its `cap`, the turn that takes the use up emits an object with that `data` on the outcome's port, and the use's result says so. Otherwise the turn emits nothing, and the violation is the use's result, as it is for a `submit` that does not pass (§5). So a turn emits on an outcome's port only what passes it, and never past its cap.
 
 ## 3. Turns
 
-A turn asks the model at most once. A turn that asks gives the model `instructions`, then `data`, written as JSON, and then the *transcript*: what the model has given back and what it was given in return, in order. The transcript is what the process keeps as its state, with the uses that are open, how many turns have asked the model, and what those turns used.
+A turn asks the model at most once. A turn that asks gives the model `instructions`, then `data`, written as JSON, and then the *transcript*: what the model has given back, what it was given in return, and what was said to it meanwhile (below), in order. The transcript is what the process keeps as its state, with the uses that are open, how many turns have asked the model, what those turns used, and how often each outcome was reported.
 
 An agent's turn takes one event, as any process's does (machine §5.4). It sets two timers of its own, `window` and `again`:
 
@@ -89,12 +110,15 @@ An agent's turn takes one event, as any process's does (machine §5.4). It sets 
 | the firing's start | sets the timer `window`, for `window_seconds` |
 | a job that it asked for has ended | keeps what the job gave, or its error, as the use's result |
 | an approval that it asked for has ended | asks for the use's job where the answer is `approved`. Otherwise keeps "not allowed" as the use's result, with the person's comment where there is one |
+| the message `say` | keeps its `text` in the transcript, as what the model is given next |
 | the timer `again` | nothing |
 | the timer `window` | closes the firing on `failed`, with `agent.window_ended` |
 
-The kind takes no message, since its manifest states no `messages`. So no turn takes one, and a message for its firing gets its verdict as one does for any process that takes no message of its name (foundations §2.5, machine §5.8).
+**The kind takes one message, `say`:** a text that is given to the model while the agent works. Its manifest states it in `messages`, as an object with one key, `text`, a text of at least one character. It is sent, and gets its verdict, as any message of a process's own does (foundations §2.5, machine §5.8): one that comes before the firing starts or after it closes gets `no_receive`. The model is given the `text`, and not who sent it, which a record keeps.
 
-**The model is asked when nothing is open.** After a turn has done what its event asks, and where the firing is open, no use is open and the turn has not asked the model, the turn asks it. So the model is asked at the start, and again once every use of its last reply has a result. Before it asks, the turn counts: where `turns` turns have asked already, the firing closes on `failed`, with `agent.turns_spent`.
+A `say` waits for its turn as any event does (machine §5.4), and the rule below says when the model hears of it: the turn that takes it asks the model where no use is open, and otherwise the model is asked once the last open use has its result. Either way, the model is then given the results of its uses first, and after them each `say` that a turn took since it was last asked, in the order in which they arrived. So several are given in one asking. A `say` ends nothing and answers nothing: one that arrives while a use waits for its person (§4) waits as well. One that is admitted while the turn that closes the firing is at work is taken by no turn (machine §5.4), so whoever sends a `say` cannot take it as read.
+
+**The model is asked when nothing is open.** After a turn has done what its event asks, and where the firing is open, no use is open and the turn has not asked the model, the turn asks it. So the model is asked at the start, again once every use of its last reply has a result, and where a turn takes a `say` while no use is open. Before it asks, the turn counts: where `turns` turns have asked already, the firing closes on `failed`, with `agent.turns_spent`.
 
 **How a reply is judged:** by the first row that holds of it.
 
@@ -102,8 +126,8 @@ The kind takes no message, since its manifest states no `messages`. So no turn t
 |---|---|
 | was cut at `max_tokens` | the firing closes on `failed`, with `agent.reply_cut`. No use of the reply is taken up |
 | is none, because the model declined | the firing closes on `failed`, with `agent.refused` |
-| holds `give_up`, or `submit` where it is offered | the first of its uses, in the reply's order, that is a `give_up`, or a `submit` where it is offered, is judged (§5). No other use of the reply is taken up, and where the work goes on, each has the result "not done" |
-| holds uses | each use is taken up, in the reply's order: the turn asks for its job, or first for its approval where the tool says `approve` (§4). A use of a name that the model was not offered has its result at once |
+| holds `give_up`, or `submit` where it is offered | the first of its uses, in the reply's order, that is a `give_up`, or a `submit` where it is offered, is judged (§5). Each `report` of the reply is taken up first, in the reply's order. No other use of the reply is taken up, and where the work goes on, each has the result "not done" |
+| holds uses | each use is taken up, in the reply's order: the turn asks for its job, or first for its approval where the tool says `approve` (§4). A `report` has its result at once (§2), and so has a use of a name that the model was not offered |
 | holds no use, and the model has ended its work | the firing closes (§5) |
 | is none of these: the service ended it for a reason that no row above names, or the body that came is no reply at all | the turn's attempt fails with `llm.empty_response`, retryable. Of a body that holds no text, `llm` says the same where it states no `output_schema` (pack §6) |
 
@@ -147,7 +171,7 @@ The error's `message` is the model's own where the model gave up. The six `llm` 
 
 ## 6. What bounds an agent
 
-- **`turns`** bounds how many turns ask the model, and each attempt of such a turn may ask it (machine §5.4). A turn that only keeps a use's result asks nothing and counts for nothing here.
+- **`turns`** bounds how many turns ask the model, and each attempt of such a turn may ask it (machine §5.4). A turn that asks nothing, because it only keeps a use's result or a `say`, counts for nothing here.
 - **The agent's window** is the time that `window_seconds` states, counted from when the agent's first turn settles. The turn that takes its end closes the firing. The time that the uses take and the time that people take to allow them count in it.
 - **A turn is tried as any turn is,** by the node's `retry` and `timeout_seconds` (document §2). The kind's manifest states `"timeout_seconds": 300`, since one reply may take minutes.
 - **Nothing bounds what an agent uses of its model in all.** `turns` and `max_tokens` bound each part of it, and `usage` says what the turns that settled used.
@@ -162,7 +186,7 @@ The kind's manifest refuses most of what can be written wrongly, as any manifest
 
 1. `api_key` is anything but the read of a secret;
 2. `output_schema` is not the schema of an object;
-3. a tool's name for the model (§2) is longer than 64 characters, is another tool's of the node, or is `submit` or `give_up`.
+3. a tool's name for the model (§2) is longer than 64 characters, is another tool's of the node, or is `submit`, `give_up` or `report`.
 
 ## 9. Laws
 
@@ -174,6 +198,8 @@ No law has its holder yet, and the change that builds a holder names it in this 
 | A2 | **A settled turn asks no second time.** A run that goes on after its engine stopped asks the model for no turn that had settled | the same cases, which count how often the service that each case holds is asked |
 | A3 | **A model writes values alone.** Nothing that a model writes is resolved: not as the read of a secret, of the input or of a step, and not as a template | cases whose model writes what a document would read |
 | A4 | **No more than `turns`.** No firing asks its model in more than `turns` turns, whatever the replies hold | a property over generated replies |
+| A5 | **An outcome's port takes what passes it.** No turn emits on an outcome's port a value that does not pass the outcome's `data_schema`, and no firing emits on one more often than its `cap`, whatever the replies hold | a property over generated replies and generated outcomes |
+| A6 | **A `say` is given once.** Each `say` that a turn took is given to the model once, after the results of the uses that were open when it arrived and in the order of arrival, however often a turn or an attempt is tried and wherever the engine stops | the cases of A1, with messages sent at every step |
 
 ## 10. Words
 
@@ -183,8 +209,9 @@ These are the agent page's own words, and no context's ([contexts](contexts.md) 
 |---|---|
 | **agent** | a process whose work is a model's: the model is asked, turn after turn, until it gives a result or gives up |
 | **tool** | a kind that an agent's node names, so that its model may ask for work of that kind |
-| **use**, by a model | one time that the model asks for work by a name. The names that it is offered are each tool's name for the model, `give_up`, and `submit` where the node states `output_schema`; a use may also be by a name that the model was not offered |
-| **transcript** | what the model has given back and what it was given in return, in order |
+| **use**, by a model | one time that the model asks for work by a name. The names that it is offered are each tool's name for the model, `give_up`, `submit` where the node states `output_schema`, and `report` where it states an outcome; a use may also be by a name that the model was not offered |
+| **outcome** | a port that an agent's node states, for something that its model may report while the work goes on |
+| **transcript** | what the model has given back, what it was given in return, and what was said to it meanwhile, in order |
 | **window**, of an agent | the time that `window_seconds` states, counted from when the agent's first turn settles. The turn that takes its end closes the firing |
 
 Never said, with what is said instead:
@@ -207,6 +234,12 @@ Never said, with what is said instead:
 **Why a model writes values alone.** An expression is a read of the run and of its secrets. A document's author writes it, and whoever deploys the document answers for it. A model writes what its data and its tools' results lead it to write, and nobody answers for that. So what it writes is never resolved.
 
 **Why a tool's failure and a person's no go back to the model.** The model can do something about either: try another way, or say that it cannot go on. The agent's own failure is kept for what the model cannot mend, and a graph that routes `failed` routes only that.
+
+**Why a `say` waits for the uses that are open.** A model that was asked while a tool was at work would answer without what the tool gives, and the model's service takes the results of a reply's uses before anything else. So a `say` joins the next asking, after those results, and none is lost for coming early.
+
+**Why the kind checks what it reports.** An emission that did not pass its port would fail its turn's attempt (types §2.5), and the next attempt would ask the model again for a reply that it had already given. Checked by the kind, a report that does not pass is the model's to mend, as a `submit` is.
+
+**Why a report is taken up beside a `submit`.** A model may say what it did and end its work in one reply. Were the report dropped with the reply's other uses, a graph that routes the outcome would never hear of it, and nothing would say so.
 
 **Why declining is an error type and not a port.** A graph that had to wire a port for each way in which an agent ends without a result would wire one for each error type. It wires one, `failed`, and a node after it reads the error's `type`.
 
