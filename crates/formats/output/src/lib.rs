@@ -1,12 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the program says of itself, and the schemas by which other languages read the published language.
 //!
-//! [`Description`] is what `kinegraph describe` prints. Its type, and those of each context's crate in `crates/formats`, are the source: the files that [`generated`] lists are written from them, and every other language's types are written from those files.
+//! [`Description`] is what `kinegraph describe` prints. [`Problem`] is the body of every reply that refuses, made from a [`Refusal`], and [`Reasons`] is what the server answers of the reasons that a refusal names. These types, and those of each context's crate in `crates/formats`, are the source: the files that [`generated`] lists are written from them, and every other language's types are written from those files.
 
+mod class;
 mod context;
 mod description;
 mod generated;
+mod problem;
+mod reason;
+mod reasons;
+mod refusal;
 
+pub use class::Class;
 pub use context::Context;
 pub use description::Description;
 pub use generated::{Generated, generated};
+pub use problem::Problem;
+pub use reason::Reason;
+pub use reasons::{ReasonItem, Reasons};
+pub use refusal::{
+    CredentialRefusedDetails, ForbiddenDetails, MalformedDetails, Refusal, SenderUnprovenDetails,
+    TooLargeDetails, VersionUnspokenDetails,
+};

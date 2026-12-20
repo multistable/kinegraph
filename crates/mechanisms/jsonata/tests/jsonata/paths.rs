@@ -55,7 +55,7 @@ fn a_path_from_the_whole_is_the_path_without_it() {
 
 /// Two paths are equal where they read the same keys and indexes, and equal paths hash alike; paths that read others are unequal.
 ///
-/// Scenario: `$.order.lines[0]` and `order.lines[0]`; then `order.lines[0]` beside `order.lines[1]`, `order.line[0]`, `order.lines` and `lines[0]`.
+/// Scenario: `$.order.lines[0]` and `order.lines[0]`; then `order.lines[0]` beside `orders.lines[0]`, `order.line[0]` and `order.lines[1]`, each of which differs from it at one step alone, and beside `order.lines` and `lines[0]`.
 ///
 /// Expected behavior:
 /// - the first two are equal, and hash alike;
@@ -68,7 +68,13 @@ fn equal_paths_hash_alike_and_other_paths_are_unequal() {
 
     assert_eq!(with, without);
     assert_eq!(state.hash_one(&with), state.hash_one(&without));
-    for other in ["order.lines[1]", "order.line[0]", "order.lines", "lines[0]"] {
+    for other in [
+        "orders.lines[0]",
+        "order.line[0]",
+        "order.lines[1]",
+        "order.lines",
+        "lines[0]",
+    ] {
         assert_ne!(without, Path::parse(other).unwrap(), "{other}");
     }
 }

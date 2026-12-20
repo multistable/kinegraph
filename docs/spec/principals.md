@@ -123,7 +123,7 @@ The [settings](settings.md) page says how an identity provider and a listed cred
 3. name an identity provider with no `audience`, with `keys` at an address that is neither `https` nor on the server's own machine, or with a `prefix` that is not written as §2.1 says;
 4. name two identity providers with one `issuer` or one `prefix`, give one the prefix `listed` or `dev`, list two credentials under one name, or list one credential twice;
 5. give a role that is not one of the four, a space whose name §1 does not admit, or a listed credential a name that is not written as a space's name is;
-6. list a credential whose SHA-256 is not 64 hexadecimal digits.
+6. list a credential whose SHA-256 is not 64 lower-case hexadecimal digits.
 
 ## 7. Laws
 

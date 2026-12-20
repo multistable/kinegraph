@@ -492,6 +492,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-access"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "kinegraph-deployed-spaces"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+]
+
+[[package]]
 name = "kinegraph-graphs"
 version = "0.1.0-alpha.0"
 dependencies = [
@@ -522,6 +538,7 @@ name = "kinegraph-output"
 version = "0.1.0-alpha.0"
 dependencies = [
  "jsonschema",
+ "kinegraph-access",
  "kinegraph-graphs",
  "schemars",
  "serde",
