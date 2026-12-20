@@ -196,7 +196,7 @@ fn command(line: &str) -> Option<Told> {
             (format!("oxlint/{}/{rule}", plugin.replace('-', "_")), ": ")
         }
         (None, "oxlint") => (title, ": "),
-        // A title with no space is a rule's: ast-grep's where it ends in a language, and a word of its own where it holds no dot. Any other is a test's, since a test runner titles a file that failed as a whole by the file's name, which always holds a dot, and a rule's word never does.
+        // A title that holds no space and ends in one of ast-grep's languages is that tool's rule, and one that holds no dot is a rule's word of its own. Any other is a test's: vitest titles a file that failed as a whole by the file's name, which holds a dot, and a test by that name, ` > ` and the test's own, which may end as a sheet's name does.
         (None, title)
             if !title.contains(' ')
                 && let Some((rule, "python" | "rust" | "typescript" | "css")) =
@@ -204,7 +204,7 @@ fn command(line: &str) -> Option<Told> {
         {
             (format!("ast-grep/{rule}"), "")
         }
-        (None, title) if !title.contains([' ', '.']) => (title.to_owned(), ""),
+        (None, title) if !title.contains('.') => (title.to_owned(), ""),
         _ => return Some(Told::test(&title, at, text.lines().take(1))),
     };
     let (_, said) = text.split_once(before)?;
