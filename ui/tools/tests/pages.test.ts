@@ -26,16 +26,17 @@ function whole(page: string): boolean[] {
  * the first heading whose rules name it, once, whole; a comment names none.
  *
  * Scenario: a kit with a head comment, a class before any heading, and headings, one of whose rules
- * names a class of another again, is read. Among its lines are a commented-out rule, a comment after
- * a rule and one inside a rule that each name a class, a comment of two lines that names one, a
- * heading with a space after it, an empty comment, a heading of one character, and classes of a
- * digit, of one character, of a capital, of `_` and of an escaped `/`, beside one `k-` alone.
+ * names a class of another again, is read. Among its lines are notes: one after a rule, one on its
+ * own line with no empty line before it, one of two lines after an empty line, which names a class,
+ * and one after an empty line inside a rule. There are a heading with a space after it, a heading of
+ * one character, and classes of a digit, of one character, of a capital, of `_` and of an escaped
+ * `/`, beside one `k-` alone.
  *
  * Expected behavior:
  * - the head comment names no heading and no class;
  * - what comes before the first heading stands under `base`;
- * - every comment of some text at the sheet's top level is a heading, read without the spaces
- *   around it, and an empty one is none;
+ * - a comment at the sheet's top level, of one line, after an empty line, is a heading, read
+ *   without the spaces around it; no note is;
  * - a class is listed exactly when a rule names it, whole and unescaped, under the first heading
  *   whose rules name it.
  */
@@ -44,26 +45,46 @@ test("the kit's classes are read under its headings", () => {
     "/* The head: .k-head names no class. */",
     "",
     ".k-board { margin: 0; }",
+    "",
     "/* chip: a state */ ",
     ".k-chip, .k-chip.is-focus { gap: 4px; }",
-    "/* .k-old { gap: 0; } */",
-    ".k-node .k-chip { gap: 2px; } /* .k-ghost */",
-    ".k-a1 { /* .k-inner */ gap: 1px; }",
-    "/*  */",
+    ".k-stop { gap: 0; } /* for the dial */",
+    ".k-stop-guard { gap: 0; }",
+    "/* a note on its own line */",
+    ".k-node .k-chip { gap: 2px; }",
+    "",
     "/* two lines,",
     "   .k-ghost too */",
+    ".k-a1 {",
+    "",
+    "  /* inside */",
+    "  gap: 1px;",
+    "}",
     ".k-a, .k- { gap: 0; }",
     String.raw`.k-node--upstream_failed, .k-Tab, .k-w-1\/2 { gap: 0; }`,
+    "",
     "/* x */",
     ".k-x { gap: 0; }",
   ].join("\n");
 
   expect(kitHeadings(kit)).toEqual([
     ["base", ["k-board"]],
-    ["chip: a state", ["k-chip", "is-focus"]],
-    [".k-old { gap: 0; }", ["k-node"]],
-    [".k-ghost", ["k-a1"]],
-    ["two lines,\n   .k-ghost too", ["k-a", "k-", "k-node--upstream_failed", "k-Tab", "k-w-1/2"]],
+    [
+      "chip: a state",
+      [
+        "k-chip",
+        "is-focus",
+        "k-stop",
+        "k-stop-guard",
+        "k-node",
+        "k-a1",
+        "k-a",
+        "k-",
+        "k-node--upstream_failed",
+        "k-Tab",
+        "k-w-1/2",
+      ],
+    ],
     ["x", ["k-x"]],
   ]);
 });

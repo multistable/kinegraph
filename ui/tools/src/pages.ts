@@ -143,15 +143,22 @@ function classesOf(selector: string): string[] {
 
 /**
  * Returns each heading of `components/kit.css`, after its head, with the classes `k-` and `is-` that
- * the rules under it are the first to name, as a CSS parser reads the sheet: a heading is a comment
- * of some text at the sheet's top level, and a class is one that a rule's selector names, wherever
- * the rule stands. A comment names no class. What comes before the first heading stands under `base`.
+ * the rules under it are the first to name, as a CSS parser reads the sheet. A heading is written
+ * as each of the kit's is: a comment at the sheet's top level, of one line, after an empty line. A
+ * class is one that a rule's selector names, wherever the rule stands; a comment names none. What
+ * comes before the first heading stands under `base`.
  */
 export function kitHeadings(kit: string): [string, string[]][] {
   const found: [string, string[]][] = [["base", []]];
   const named = new Set<string>();
   parse(parts(kit)).walk((node) => {
-    if (node.type === "comment" && node.parent?.type === "root" && node.text !== "") {
+    const afterEmptyLine = (node.raws.before ?? "").split("\n").length > 2;
+    if (
+      node.type === "comment" &&
+      node.parent?.type === "root" &&
+      !node.text.includes("\n") &&
+      afterEmptyLine
+    ) {
       found.push([node.text, []]);
     }
     if (node.type === "rule") {
