@@ -40,7 +40,7 @@ A run's output is a value too. One that passes the bound cannot be worked out, a
 | the id that a turn gives a job or an approval that it asks for | worker §3 |
 | a request's body, a list's page, and how long a request waits | API §1, §5, §6 |
 | what `http_request` reads of a reply, and what `llm` asks for | [pack](pack.md) §3, §6 |
-| how often an agent asks its model, what one asking may give back, and how long its firing stays open | [agent](agents.md) §1 |
+| how often an agent asks its model, what one asking may give back, and how long its firing stays open | [agent](agent.md) §1 |
 | how long a record is kept | [record](record.md) §5 |
 | the store's connections, and how long one is waited for | [settings](settings.md) §2 |
 | the occurrences of one execution of a program of Temporal's, and how long it lasts | [Temporal runner](temporal.md) §7 |

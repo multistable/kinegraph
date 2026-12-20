@@ -42,7 +42,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 
 | Word | Part | What it means there |
 |---|---|---|
-| agent | the program, on the [agent](agents.md) page | a process whose work is a model's: the kind `agent`, and a node of it |
+| agent | the program, on the [agent](agent.md) page | a process whose work is a model's: the kind `agent`, and a node of it |
 | agent | the repository, in [`AGENTS.md`](../../AGENTS.md), and the program, on the [command line](cli.md) and [API](api.md) pages | the plain sense: a program that a model drives, such as one that reads the program's line or a server's problem, or one that works in this repository |
 | answer | runs | what a person gives an approval or a held firing |
 | answer | runs | not said of what an attempt's work gives back: its **result** |
@@ -137,7 +137,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | run | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | one running of one command of the tool, such as `cargo xtask verify` |
 | token | runs | what the machine took in on a port |
 | token | access | not said of what a caller presents: a **credential** |
-| tool | the program, on the [agent](agents.md) page | a kind that an agent's node names, so that its model may ask for work of that kind |
+| tool | the program, on the [agent](agent.md) page | a kind that an agent's node names, so that its model may ask for work of that kind |
 | tool | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | a program that judges the repository: the tool behind `cargo xtask`, and each pinned tool |
 | type | graphs | what a value may be |
 | type | graphs | said whole, **error type**: the fixed name of a way of failing. Both senses stay inside graphs, since a type alone is never an error's |
@@ -152,7 +152,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | wait | graphs, on the [kinds](kinds.md) page | `wait`, a kind of node: a timer, which settles once |
 | wait | runs | the plain sense alone: runs owns no other word "wait" |
 | window | runs | how long an approval waits for its answer, which the [kinds](kinds.md) page states |
-| window | the program, on the [agent](agents.md) page | **window, of an agent**: how long an agent's firing may stay open, which `window_seconds` states |
+| window | the program, on the [agent](agent.md) page | **window, of an agent**: how long an agent's firing may stay open, which `window_seconds` states |
 | workflow | releases | what a document states, kept under a name in a space, with at most one of its revisions live at a time |
 | workflow | runs, on the [Temporal runner](temporal.md) page | not said of Temporal's workflow: **a program of Temporal's** |
 | workflow | GitHub Actions, as [`tools/AGENTS.md`](../../tools/AGENTS.md) names it | a file of `.github/workflows/` |
@@ -161,7 +161,7 @@ Temporal's own words are listed in §12 of the [Temporal runner](temporal.md) pa
 
 Each context keeps its own sense of a word it shares. That one concept has one word is held by a reader, and by perch once a context has its language rule.
 
-"Law" is the specification's own word, and no context's: each context page lists the laws that it keeps. The program's own words, and its own senses of call and refusal (the rows above), are stated in the Words sections of its pages: the [API](api.md), [command line](cli.md), [settings](settings.md), [versions](versions.md), [bounds](bounds.md), [security](security.md), [pack](pack.md) and [agent](agents.md) pages.
+"Law" is the specification's own word, and no context's: each context page lists the laws that it keeps. The program's own words, and its own senses of call and refusal (the rows above), are stated in the Words sections of its pages: the [API](api.md), [command line](cli.md), [settings](settings.md), [versions](versions.md), [bounds](bounds.md), [security](security.md), [pack](pack.md) and [agent](agent.md) pages.
 
 Each page that keeps a table headed `| Not said | Said |` is a context's own page, one of the program's pages named above, or a page that a context's page names under "Never says". That is held by the check `words`.
 
