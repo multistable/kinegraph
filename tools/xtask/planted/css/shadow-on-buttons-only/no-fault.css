@@ -1,0 +1,10 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* No fault: a panel that casts no shadow, and a custom property that holds one. */
+.k-panel {
+  box-shadow: none;
+}
+/* prettier-ignore */
+.k-card {
+  box-shadow:none;
+  --panel-box-shadow: var(--raise);
+}

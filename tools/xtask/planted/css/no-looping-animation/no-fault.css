@@ -1,0 +1,6 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* No fault: custom properties whose names hold the words, which move nothing. */
+.k-lamp {
+  --slow-animation: var(--motion-slow);
+  --card-transition: 200ms;
+}

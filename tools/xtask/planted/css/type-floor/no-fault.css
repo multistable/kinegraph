@@ -1,0 +1,5 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* No fault: a custom property whose name ends in the words, which sizes no text. */
+.k-note {
+  --note-font-size: 10px;
+}
