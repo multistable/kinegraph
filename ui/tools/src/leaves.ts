@@ -7,8 +7,8 @@
 // `**Why:**` line and a `**Held by:**` line. What holds a design rule is a test, named as `the test
 // "<title>" in \`<file>\`` and standing at the top level of its file, or "a reader". The laws: an
 // ID is a design rule's alone, every `###` heading is a design rule's, every test that a leaf names
-// exists, and a design rule's heading and its `**Held by:**` line hold no link, since the index
-// copies both as they are written.
+// exists, and a design rule's heading and its `**Held by:**` line hold no `](`: the index copies
+// both as they are written, and a link written so would lead elsewhere from there.
 
 /** The most lines a leaf holds, so that it is read whole before a change. */
 export const LINE_CAP = 80;
@@ -135,7 +135,7 @@ function heldByFaults(where: string, rule: Rule, look: Look): string[] {
     .map(({ title, file }) => `${where}: ${rule.id} names "${title}", no test of ${file}`);
 }
 
-/** Returns a line for each fault of the leaves: their size, covers, headings, IDs, holders and links. */
+/** Returns a line for each fault of the leaves: their size, covers, headings, IDs, holders and `](`. */
 export function leafFaults(leaves: readonly Leaf[], look: Look): string[] {
   const faults: string[] = [];
   const seen = new Set<string>();
