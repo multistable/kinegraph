@@ -148,6 +148,8 @@ The manifests of the three refuse most of what can be written wrongly, as any ma
 
 The fourth is refused of a trigger at the door too (starts §5).
 
+The check refuses the same of a node's item that names one of the three (manifest §3). A job of one of them that a process asked for ends with `config.violated` (machine §5.11) where its turn's `with` gives a position that the second keeps for the read of a secret: those positions are the item's to fill.
+
 ## 8. Laws
 
 | | Law | Held by |
