@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: Apache-2.0
+//! access's own call: `POST /v1/access/whoami`, which needs no permission and takes nothing (API §7.4).
+//!
+//! It names no space, so nothing is judged of it after its credential and its body.
+
+use deployed_spaces::{DeployedSpaces, Unavailable};
+use http_body_util::Full;
+use hyper::Response;
+use hyper::body::Bytes;
+use output::{MalformedDetails, Refusal};
+
+use crate::body::{kind, pointer};
+use crate::{Admitted, Method, Route, Row, json, problem};
+
+/// The row of `whoami`.
+pub const WHOAMI: Row = Row {
+    route: Route::Outside {
+        method: Method::Post,
+        path: "/v1/access/whoami",
+        permission: None,
+    },
+    body: Row::BODY,
+};
+
+/// Returns the reply to an admitted `whoami`: the principal, and its role in each space that its credential is for, asking `deployed` for the spaces in which something was deployed where the credential is for every space.
+///
+/// A body that holds a member is `malformed`, at its first member, and one that the port cannot answer is `unavailable`.
+pub async fn answer_whoami<T>(
+    admitted: &Admitted<T>,
+    deployed: &impl DeployedSpaces,
+) -> Response<Full<Bytes>> {
+    if let Some((member, value)) = admitted.body.iter().next() {
+        return problem(Refusal::Malformed(MalformedDetails {
+            at: pointer(member),
+            expected: "no member".to_owned(),
+            found: kind(value).to_owned(),
+        }));
+    }
+    match whoami::whoami(&admitted.principal, deployed).await {
+        Ok(answer) => json(&answer),
+        Err(Unavailable) => problem(Refusal::Unavailable),
+    }
+}
