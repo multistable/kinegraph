@@ -146,8 +146,14 @@ impl Folder {
 
 /// Runs the built program with `words`.
 pub(crate) fn run(words: &[&str]) -> Said {
+    run_with(words, &[])
+}
+
+/// Runs the built program with `words`, and with each of `variables` set as whoever runs it might set it.
+pub(crate) fn run_with(words: &[&str], variables: &[(&str, &str)]) -> Said {
     let output = Command::new(env!("CARGO_BIN_EXE_replay"))
         .args(words)
+        .envs(variables.iter().copied())
         .output()
         .unwrap();
     Said {

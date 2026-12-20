@@ -4,7 +4,7 @@
 use replay::{Answer, Json, Slot, Slots};
 
 use crate::cases::{ADDS, LEFT, REFUSES};
-use crate::folder::Folder;
+use crate::folder::{Folder, run_with};
 use crate::stand_in::{answer, number, text};
 
 /// The id of the case that adds 1 and 2.5.
@@ -125,10 +125,10 @@ fn each_line_of_passed_names_a_case_that_passes() {
 
 /// `passed.txt` only grows: an id that it held at the merge-base with `origin/main` may leave it only with its case, and one that `origin/main` gained since is not owed.
 ///
-/// Scenario: at the base, both cases of `add` stand in `vectors/` and in `passed.txt`; on a branch, one id is taken out of `passed.txt` while its case stays, and committed; then the id and its case are taken out together. In a second folder, after the branch was cut, `origin/main` gains a commit whose `passed.txt` lists the case that left an argument changed, which the branch holds open.
+/// Scenario: at the base, both cases of `add` stand in `vectors/` and in `passed.txt`; on a branch, one id is taken out of `passed.txt` while its case stays, and committed, and the program checks the folder also with `GIT_DIR` naming another repository's, as a hook of git's own would; then the id and its case are taken out together. In a second folder, after the branch was cut, `origin/main` gains a commit whose `passed.txt` lists the case that left an argument changed, which the branch holds open.
 ///
 /// Expected behavior:
-/// - the first is a finding of the rule `passed` at line 1 of `passed.txt`, which names the id and `origin/main`'s commit, the merge-base;
+/// - the first is a finding of the rule `passed` at line 1 of `passed.txt`, which names the id and `origin/main`'s commit, the merge-base, and so is the program's with another repository's `GIT_DIR`: it reads the repository that holds the folder;
 /// - the second is no finding: the run exits 0 and says on standard error that the id left with its case;
 /// - the branch that lacks the id `origin/main` gained is no finding: the run exits 0.
 #[test]
@@ -156,6 +156,10 @@ fn passed_only_grows() {
     ahead.git(&["checkout", "--quiet", "change"]);
 
     let shrunk = folder.judge("check", &|_, _| Some(adds as Slot));
+    let elsewhere = run_with(
+        &["check", &folder.root()],
+        &[("GIT_DIR", &ahead.path(".git"))],
+    );
     folder.vectors("3-expressions.jsonl", &[REFUSES]);
     let left = folder.judge("check", &|_, _| Some(adds as Slot));
     let behind = ahead.judge("check", &|set, _| (set == 3).then_some(adds as Slot));
@@ -171,6 +175,16 @@ fn passed_only_grows() {
     );
     assert!(message.contains(ADDS_ID), "{message}");
     assert!(message.contains(base.trim()), "{message}");
+    let found = elsewhere
+        .findings()
+        .into_iter()
+        .find(|(_, _, message)| message.contains("merge-base"));
+    assert!(
+        found.is_some_and(|(_, _, message)| message.contains(base.trim())),
+        "{}{}",
+        elsewhere.out,
+        elsewhere.err
+    );
     assert_eq!((behind.exit, behind.out.as_str()), (Some(0), ""));
     assert_eq!((left.exit, left.out.as_str()), (Some(0), ""));
     assert!(

@@ -117,7 +117,7 @@ fn shrunk(
     left
 }
 
-/// Writes the list: each id that it holds of a case in the folder, with each case that is answered as recorded, in order. Returns how many it holds, and how many of them are new.
+/// Writes the list: each id that it holds of a case in the folder, with each case that is answered as recorded, in order. Returns how many it holds, and how many of them are new. The list is written beside the old one and put in its place, so that one that cannot be written is left as it was.
 ///
 /// # Errors
 ///
@@ -143,7 +143,15 @@ pub(crate) fn write(
         text.push('\n');
         text
     });
-    fs::write(&path, written)
-        .map_err(|error| Unjudged::Unwritable(path.to_string_lossy().into_owned(), error))?;
+    let beside = root.join(format!("{NAME}.new"));
+    let put = fs::write(&beside, written).and_then(|()| fs::rename(&beside, &path));
+    if let Err(error) = put {
+        // What stands beside it is this run's own: none is left to be taken for a file of the folder.
+        let _ = fs::remove_file(&beside);
+        return Err(Unjudged::Unwritable(
+            path.to_string_lossy().into_owned(),
+            error,
+        ));
+    }
     Ok((ids.len(), ids.len() - held.len()))
 }

@@ -154,13 +154,13 @@ fn a_refusal_is_compared_by_its_error_alone() {
 
 /// What a run clocked is compared nowhere, where the recording marks it: the answer holds there what JSON writes as the recorded value was, and nothing else of it is read.
 ///
-/// Scenario: the case that stamps `dawn`, whose recording marks its instant and its span, is answered with another instant and span; then with an instant spelled otherwise and a longer span; then with an object for the instant; then with a text for the span; then with another label. Last, the case keyed by an instant of its run is answered keyed by another instant.
+/// Scenario: the case that stamps `dawn`, whose recording marks its instant and its span, is answered with another instant and span; then with an instant spelled otherwise and a longer span; then with an object for the instant; then with a text for the span; then with another label. Last, the case keyed by an instant of its run is answered keyed by another instant, then keyed by the recorded instant with `misfired` in place of `fired`.
 ///
 /// Expected behavior:
 /// - the first two answers make the case equal;
 /// - the object is unequal at `/out/returned/at`, and the text at `/out/returned/duration_ms`;
 /// - the other label is unequal at `/out/returned/label`;
-/// - the other key is unequal at the recorded key's place: no recorded case holds an instant in a member's name, so a name is compared as it is written.
+/// - the other key is unequal at the recorded key's place, and the same key with another value at that place too: a mark whose last step is an instant names the name, which is compared as it is written, with what it holds.
 #[test]
 fn what_a_run_clocked_is_compared_nowhere() {
     let test = "what_a_run_clocked_is_compared_nowhere";
@@ -203,14 +203,19 @@ fn what_a_run_clocked_is_compared_nowhere() {
         let said = judged(test, "7-runs.jsonl", STAMPED, slot);
         assert_eq!(unequal_at(&said).as_deref(), Some(at), "{}", said.out);
     }
-    let keyed = judged(test, "7-runs.jsonl", TIMED_KEY, |_| {
-        answer(object(&[("2026-12-20T10:00:00+00:00", text("fired"))]))
-    });
-
-    assert_eq!(
-        unequal_at(&keyed).as_deref(),
-        Some("/out/returned/2000-01-01T00:00:00+00:00")
-    );
+    let keyed: [Slot; 2] = [
+        |_| answer(object(&[("2026-12-20T10:00:00+00:00", text("fired"))])),
+        |_| answer(object(&[("2000-01-01T00:00:00+00:00", text("misfired"))])),
+    ];
+    for slot in keyed {
+        let said = judged(test, "7-runs.jsonl", TIMED_KEY, slot);
+        assert_eq!(
+            unequal_at(&said).as_deref(),
+            Some("/out/returned/2000-01-01T00:00:00+00:00"),
+            "{}",
+            said.out
+        );
+    }
 }
 
 /// An id that a run drew is numbered after the question's own, in the order met, whether it is written as a version-4 UUID or stands where the slot says its engine drew one.

@@ -46,16 +46,15 @@ fn a_planted_schema_is_stale() {
     assert!(file.stale(None));
 }
 
-/// Every committed schema is what its type says now, and each lies under `contracts/schemas/`.
+/// Every committed file is what its type says now, and each lies under `contracts/`.
 ///
 /// Scenario: each file that the crate generates is compared with the one at its path in the repository.
 ///
 /// Expected behavior:
-/// - there are four: the schemas of `describe`, of a document, of a manifest and of a lock file;
-/// - each path is under `contracts/schemas/`;
+/// - there are eight: the schemas of `describe`, of a document, of a manifest, of a lock file, of a problem, of the list of reasons and of what `whoami` answers, each under `contracts/schemas/`, and the list of reasons itself;
 /// - no committed file is stale.
 #[test]
-fn every_committed_schema_is_what_its_type_says() {
+fn every_committed_file_is_what_its_type_says() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let files = generated();
 
@@ -67,6 +66,10 @@ fn every_committed_schema_is_what_its_type_says() {
             "contracts/schemas/document.v1.json",
             "contracts/schemas/manifest.v1.json",
             "contracts/schemas/lock.v1.json",
+            "contracts/schemas/problem.v1.json",
+            "contracts/schemas/reasons.v1.json",
+            "contracts/schemas/whoami.v1.json",
+            "contracts/reasons.json",
         ]
     );
     for file in files {

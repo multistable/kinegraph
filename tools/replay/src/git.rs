@@ -29,9 +29,7 @@ pub(crate) fn at_base(root: &Path, name: &str) -> Result<AtBase, Unjudged> {
     .map_err(Unjudged::Base)?;
     let commit = commit.trim().to_owned();
     let path = format!("{commit}:./{name}");
-    let held = Command::new("git")
-        .arg("-C")
-        .arg(root)
+    let held = command(root)
         .args(["rev-parse", "--verify", "--quiet", &path])
         .output()
         .map_err(|error| Unjudged::Base(format!("git could not be run: {error}")))?;
@@ -47,15 +45,29 @@ pub(crate) fn at_base(root: &Path, name: &str) -> Result<AtBase, Unjudged> {
     })
 }
 
+/// Returns git, to be run in the repository that holds `root`: none of the variables by which whoever runs the referee, such as a hook of git's own, names another repository, its index or its work tree is handed to it.
+fn command(root: &Path) -> Command {
+    let mut git = Command::new("git");
+    git.arg("-C").arg(root);
+    for named in [
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_PREFIX",
+        "GIT_COMMON_DIR",
+    ] {
+        git.env_remove(named);
+    }
+    git
+}
+
 /// Returns what git printed of `words`, run in `root`.
 ///
 /// # Errors
 ///
 /// Where git cannot be run, or fails: what it said, or `silent` where it said nothing.
 fn git(root: &Path, words: &[&str], silent: &str) -> Result<String, String> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(root)
+    let output = command(root)
         .args(words)
         .output()
         .map_err(|error| format!("git could not be run: {error}"))?;

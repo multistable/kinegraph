@@ -53,7 +53,7 @@ pub(crate) fn verdict(case: &Case, slots: Slots<'_>) -> Verdict {
 
 /// Returns where `answered` first differs from `recorded`; none where they are the same.
 ///
-/// The recording alone says what is not compared: its places of an instant or a span that the run clocked hold `null` on both sides, and the answer must hold there what JSON writes as the recorded value was, a text where an instant was and a number where a span was.
+/// The recording alone says what is not compared: its places of an instant or a span that the run clocked hold `null` on both sides, and the answer must hold there what JSON writes as the recorded value was, a text where an instant was and a number where a span was. Each of those places is judged before the rest of the answer, in the order of its pointer.
 fn difference(recorded: &Settled, mut answered: Settled) -> Option<Unlike> {
     let marked = &recorded.unread;
     for (at, value) in marked {
