@@ -51,7 +51,7 @@ pub enum Refusal {
     VersionUnspoken(VersionUnspokenDetails),
     /// It asks to delete the record of a run that is live.
     RunLive,
-    /// It names no open approval or held firing, or gives what it names an answer that is not one of its own.
+    /// It names no open approval and no held firing, or gives what it names an answer that is not one of its own.
     NotOpen,
     /// At the door: its method is not among the trigger's.
     MethodNotAllowed,

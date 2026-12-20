@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a request that asks who its principal is answers: `whoami` (principals §3, API §7.4).
 //!
-//! A credential for some spaces is answered with its role in each. A credential for every space is answered with its role, and with each space in which something was deployed. The development identity is answered as a credential for every space is, and writes `dev` where a role goes, since it has every permission and no role does. It alone writes `dev`.
+//! A credential for some spaces is answered with its role in each. A credential for every space is answered with its role, and with each space in which something was deployed. The development identity is answered as a credential for every space is, and writes `dev` where a role goes, since it has every permission and no role does. `dev` stands where a role goes in its reply alone.
 //!
 //! The three cases write the same members: `principal`, `spaces` and, for every space, `every_space`. The schema states each case's own.
 
@@ -42,9 +42,10 @@ pub enum Whoami {
 /// What `whoami` answers: the principal, and its role in each space that its credential is for.
 #[derive(Serialize, JsonSchema)]
 #[serde(untagged)]
-#[schemars(rename = "Whoami", deny_unknown_fields)]
+#[schemars(rename = "Whoami")]
 enum Written<'a> {
     /// A credential for some spaces: its role in each, and no `every_space`.
+    #[schemars(extend("not" = {"required": ["every_space"]}))]
     Spaces {
         /// The principal's name.
         principal: &'a str,
@@ -73,7 +74,6 @@ enum Written<'a> {
 
 /// A space, and the role that a credential gives in it.
 #[derive(Serialize, JsonSchema)]
-#[schemars(deny_unknown_fields)]
 struct RoleInSpace<'a> {
     /// The space.
     space: &'a Space,
@@ -83,7 +83,6 @@ struct RoleInSpace<'a> {
 
 /// A space, and `dev` where a role goes.
 #[derive(Serialize, JsonSchema)]
-#[schemars(deny_unknown_fields)]
 struct DevInSpace<'a> {
     /// The space.
     space: &'a Space,

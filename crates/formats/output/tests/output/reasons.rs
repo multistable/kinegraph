@@ -28,20 +28,15 @@ fn tabled(page: &str) -> Option<Vec<Stated>> {
                 quoted(class).first()?.clone(),
                 quoted(details)
                     .into_iter()
-                    .filter(|key| named(key))
+                    .filter(|quoted| !VALUES.contains(&quoted.as_str()))
                     .collect(),
             ))
         })
         .collect()
 }
 
-/// Says whether a quoted text of the details' cell is a key: a member's name, such as `limit_bytes`, and not a value that the cell quotes, such as `not JSON`.
-fn named(quoted: &str) -> bool {
-    !quoted.is_empty()
-        && quoted
-            .bytes()
-            .all(|byte| byte.is_ascii_lowercase() || byte == b'_')
-}
+/// The texts that a cell of details quotes as values, and not as keys: what `found` says where a body is not JSON. A text that the page quotes and that is neither a key nor named here fails the comparison until it is named.
+const VALUES: [&str; 1] = ["not JSON"];
 
 /// Returns the reasons as the type states them, in its order.
 fn typed() -> Vec<Stated> {
@@ -73,7 +68,7 @@ fn the_reasons_are_the_apis_table() {
     assert_eq!(typed(), tabled);
 }
 
-/// A row that the type does not state is found: another status, another class, a key of details more, and a reason more.
+/// A row that the type does not state is found: another status, another class, a key of details more, one with a digit among them, and a reason more.
 ///
 /// Scenario: the page's table is planted with one change at a time, and compared with the type.
 ///
@@ -88,6 +83,10 @@ fn a_planted_table_of_reasons_differs() {
             "| `run_live` | 409 | `transient` |",
         ),
         ("`limit_bytes` |", "`limit_bytes` and `kind` |"),
+        (
+            "`check`, the check's name",
+            "`check` and `sha256`, the check's name",
+        ),
         (
             "| `internal_error` |",
             "| `gone` | 410 | `not_found` | it is gone | |\n| `internal_error` |",
