@@ -25,14 +25,14 @@ use crate::route::Routes;
 ///
 /// - `head`, 16 KiB: twice the least that the listener takes. A browser sends 1 or 2 KiB, and the rest is room for what a proxy on the way adds.
 /// - `head_time`, 10 s: a head takes milliseconds. A browser also opens connections ahead of need and sends nothing on them, and this is what frees their slots.
-/// - `body`, 64 KiB: no route takes a body. This much is read off so that a caller who sent one by mistake reads its refusal, and not a reset.
+/// - `body`, 2 MiB: the most that a call takes (API §1). This much is read off a refused call, or one of a route that takes no body, so that its caller reads the answer, and not a reset.
 /// - `body_time`, 10 s: as for a head.
 /// - `connections`, 128: each call takes one, and a page needs three or four. It stays below 256, the number of files that macOS lets a program open by default.
 /// - `drain_time`, 10 s: as long as a head may take, so that a caller taken at the last moment has the time that any other has.
 pub(crate) const BOUNDS: Bounds = Bounds {
     head: 16_384,
     head_time: Duration::from_secs(10),
-    body: 65_536,
+    body: 2_097_152,
     body_time: Duration::from_secs(10),
     connections: 128,
     drain_time: Duration::from_secs(10),
@@ -93,7 +93,6 @@ impl Listening {
     pub(crate) fn start(address: SocketAddr) -> Result<Self, Unserved> {
         let phases = Phases::new();
         let described = describe::line().map_err(|error| Unserved::Unrun(error.into()))?;
-        let routes = Routes::new(described, phases.clone());
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -108,6 +107,7 @@ impl Listening {
                 }
             })?;
         let address = listener.local_addr().map_err(Unserved::Unrun)?;
+        let routes = Routes::new(described, phases.clone(), address.port());
         let signals = {
             let _entered = runtime.enter();
             let interrupt = signal(SignalKind::interrupt()).map_err(Unserved::Unrun)?;
