@@ -93,7 +93,7 @@ A rehearsal starts no run for a call, so it shows none of the four ways in which
 
 ## 3. Arrivals
 
-`arrivals` is a list. Each entry is an object with `after_seconds`, counted from the run's start and 0 where left out, and exactly one of three fields. Each of the three is named after a call of the API, and holds what that call takes (api §7.1), without `run`, and without what names an approval that a process asked for, since a rehearsal takes no turn (§4):
+`arrivals` is a list. Each entry is an object with `after_seconds`, counted from the run's start and 0 where left out, and exactly one of three fields. Each of the three is named after a call of the API, and holds what that call takes (api §7.1), without `run`. It holds nothing of an approval that a process asked for either, since a rehearsal takes no turn (§4): no `id` that names one, and neither a question's two answers nor its `value`:
 
 | Field | What reaches the run | It holds |
 |---|---|---|

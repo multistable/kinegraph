@@ -236,6 +236,7 @@ Other words used here:
 | **timer** | a time that the run waits for |
 | **held firing** | a firing whose job ran out of attempts, and which waits for a person to run it again or fail it |
 | **approval** | a wait for a person's answer. It ends with the first answer, at the end of its window, or when it is withdrawn. An approval node opens one, and a process may ask for one (machine §5.11) |
+| **question** | an approval that a process asks for with a schema for its answer (machine §5.11). A person answers it with a value that passes the schema, or declines it, and no one approves or rejects it |
 | **message** | a payload sent to one of a run's receives |
 | **message edge** | what sends a message from a port to the run that a call node started |
 | **verdict** | what was decided about something that arrived: a message, a start, or a worker's `beat` or `settle` |

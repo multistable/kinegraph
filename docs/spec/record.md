@@ -143,9 +143,10 @@ An asked approval:
 | Field | What it is |
 |---|---|
 | `node`, `tag`, `id` | the firing that asked for it, and the id that its turn gave it |
-| `asked` | its title and its context, as the turn gave them |
-| `ended` | how it ended: `approved`, `rejected` or `timed_out`, as an approval node's ports are named (kinds §6), or `withdrawn`, where its firing closed first |
+| `asked` | its title and its context, as the turn gave them, and a question's `answer_schema` |
+| `ended` | how it ended: `approved`, `rejected` or `timed_out`, as an approval node's ports are named (kinds §6), or `withdrawn`, where its firing closed first. A question ends `provided` or `declined` where an approval that is none ends `approved` or `rejected` (machine §5.6) |
 | `resolved_by`, `comment` | where a person answered: who, and their comment |
+| `value` | where a question ended `provided`: the value that the person gave |
 | `asked_at`, `ended_at` | the instants at which it was asked for and at which it ended |
 | `changed` | the record's number at the write that last changed it |
 

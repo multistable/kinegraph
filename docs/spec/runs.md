@@ -32,6 +32,7 @@ Owns, each word with the page that defines it:
 | **verdict** | [foundations](foundations.md) |
 | **receipt** | [foundations](foundations.md) |
 | **approval** | [foundations](foundations.md) |
+| **question** | [foundations](foundations.md) |
 | **input** | [document](document.md) |
 | **validate** | [types](types.md) |
 | **pass** | [types](types.md) |

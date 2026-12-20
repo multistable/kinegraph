@@ -51,7 +51,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | arrival | runs | whatever reaches a run with an id of its sender's making: a message or an emission |
 | arrival | rehearsals | what a scenario has reach the run at a stated time: a message, a person's answer or a request to stop |
 | asked | runs | **asked**, of a job or an approval: one that a turn of a process asked for |
-| asked | runs | the record's field `asked`: what an approval asks a person, its title and its context, of an approval node's approval and of an asked approval alike. Both senses stay inside runs, since the record and `find` name the field so. A page of runs says which it means where both stand |
+| asked | runs | the record's field `asked`: what an approval asks a person, its title and its context, and a question's `answer_schema`, of an approval node's approval and of an asked approval alike. Both senses stay inside runs, since the record and `find` name the field so. A page of runs says which it means where both stand |
 | call | graphs | a node that runs another workflow, and emits what that run emits and how it ended |
 | call | runs | not said of a worker: a worker takes a **job**, and is never said to be called |
 | call | the program, on the [API](api.md) page | a named request to one context. A worker makes three |

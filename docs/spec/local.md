@@ -44,7 +44,7 @@ An occurrence that arrives twice has one id, and the machine takes the first (L4
 
 **What is recorded is taken.** An occurrence that the store holds for a live run is taken, however the server ends meanwhile (§6).
 
-**What the server answers.** A `message` and an `answer` (API §7.1) are answered with what the machine made of them. The server records the occurrence, and answers once its step is made: with the message's verdict, or with whether the answer counted. For a run that has ended it answers as the API page says: `run_ended` for a message, and `not_open` for an answer. A `stop` waits for no step: the server records the occurrence, and answers with the status of the run's record.
+**What the server answers.** A `message` and an `answer` (API §7.1) are answered with what the machine made of them. The server records the occurrence, and answers once its step is made: with the message's verdict, or with whether the answer counted, and with the violation where a question's value did not pass (machine §5.6). For a run that has ended it answers as the API page says: `run_ended` for a message, and `not_open` for an answer. A `stop` waits for no step: the server records the occurrence, and answers with the status of the run's record.
 
 ## 3. A step is one transaction
 
