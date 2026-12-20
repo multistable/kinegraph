@@ -153,7 +153,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | wait | graphs, on the [kinds](kinds.md) page | `wait`, a kind of node: a timer, which settles once |
 | wait | runs | the plain sense alone: runs owns no other word "wait" |
 | window | runs | how long an approval waits for its answer, which the [kinds](kinds.md) page states |
-| window | the program, on the [agent](agent.md) page | **window, of an agent**: how long an agent's work goes on after its first turn, which `window_seconds` states. The turn that takes its end closes the firing |
+| window | the program, on the [agent](agent.md) page | **window, of an agent**: the time that `window_seconds` states, counted from the agent's first turn. The turn that takes its end closes the firing |
 | workflow | releases | what a document states, kept under a name in a space, with at most one of its revisions live at a time |
 | workflow | runs, on the [Temporal runner](temporal.md) page | not said of Temporal's workflow: **a program of Temporal's** |
 | workflow | GitHub Actions, as [`tools/AGENTS.md`](../../tools/AGENTS.md) names it | a file of `.github/workflows/` |
