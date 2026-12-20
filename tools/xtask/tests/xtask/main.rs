@@ -375,7 +375,7 @@ fn findings_are_sorted_and_a_person_is_shown_the_first() {
 
 /// `explain` prints a rule of ours from its file, points to a tool's own page for a tool's rule, and refuses one that nothing names.
 ///
-/// Scenario: a rule of ours in two languages, a rule of ruff's and one of clippy's, as findings name them; then a word that no one has, and a title that a member's check gives, `board-colour`.
+/// Scenario: a rule of ours in two languages, a rule of ruff's and one of clippy's, as findings name them; then a word that no one has, and `board-colour`, a title that the check `boards` of `ui` gives in this repository. The test's tree holds no member, and knows `board-colour` no better than the other word.
 ///
 /// Expected behavior:
 /// - ours prints each file's opening comment and message, with its help;
