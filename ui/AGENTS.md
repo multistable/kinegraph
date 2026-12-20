@@ -31,7 +31,7 @@ Owns:
 - **design token**: a named value of `tokens.json`, such as a colour, a length or a duration.
 - **design rule**: a norm of the design system, `DS-<AREA>-NNN`, written in its leaf.
 - **lint**: a rule of ast-grep, a file of `tools/xtask/rules/`, named as a design rule's holder: the lint `<word>`. What the check `boards` runs has no name of its own.
-- **leaf**: a Markdown file of the design system that holds design rules, and opens with the code that it covers.
+- **leaf**: a Markdown file of the design system that opens with the code that it covers.
 - **kit**: the parts that the page and the boards are drawn with: the classes `k-` of `components/kit.css`.
 - **canvas**: a Design canvas project, `canvas.json` and its boards, under `ui/design-system/canvases/<name>/`.
 - **board**: one page of a canvas, a `.dc.html` file.

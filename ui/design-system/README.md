@@ -1,6 +1,6 @@
 # The design system
 
-What kinegraph's web page is drawn to: one table of design tokens, the leaves that hold the design rules, the kit that the page and the boards are drawn with, and the canvases that were signed off. [`ui/AGENTS.md`](../AGENTS.md) holds its words.
+What kinegraph's web page is drawn to: one table of design tokens, the leaves, where the design rules are written, the kit that the page and the boards are drawn with, and the canvases that were signed off. [`ui/AGENTS.md`](../AGENTS.md) holds its words.
 
 ## You are changing X: read Y
 
