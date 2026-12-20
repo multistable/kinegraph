@@ -14,12 +14,13 @@
 //! path of names. A chain of one operator is grouped as the grammar groups it: `a & b & c`
 //! from the left, so it is 3, and `$a := $b := c` from the right. A binding with `@` or
 //! `#` adds nothing: a step that carries one is counted as the step alone, and one with
-//! `@` that stands on no step of a path binds nothing. So `a.b@$x.c` is 1, `[1]@$v` is 2,
-//! and `[1]#$i`, a path whose one step is a list, is 3.
+//! `@` that stands on no step of a path binds nothing. So a text with a binding is as deep
+//! as the same text with the binding taken out.
 //!
 //! The count is taken on the tree that `jsonata-core` gives, which its parser has passed
-//! over once: where that pass has put a step in parentheses, or moved a binding onto a
-//! step, the count reads them back as the text wrote them.
+//! over once: where that pass has put a step in parentheses, made a path of a step that
+//! carries `#`, or moved a binding onto a step, the count reads them back as the text
+//! wrote them.
 
 use std::iter;
 
@@ -124,25 +125,21 @@ fn above<'a>(room: usize, operands: impl IntoIterator<Item = &'a AstNode>) -> us
 const NAMED: usize = 2;
 
 /// One step of a path as the text writes it: what it is, with parentheses around one
-/// expression taken away, whether a binding stands on it, and its stages.
+/// expression taken away, and its stages. A binding on it adds nothing.
 struct Written<'a> {
     /// What the step is.
     node: &'a AstNode,
-    /// Whether a binding, with `@` or `#`, stands on it. A binding adds nothing, but a
-    /// step alone that carries one is a path.
-    bound: bool,
     /// What it holds between brackets, and how it keeps or counts its items.
     stages: &'a [Stage],
 }
 
-/// Returns how deep the path of `steps` is. A step alone, with nothing between brackets
-/// and no binding on it, is no path, and is as deep as the step is.
+/// Returns how deep the path of `steps` is. A step alone, with nothing between brackets,
+/// is no path, and is as deep as the step is, whatever binding it carries.
 fn path(room: usize, steps: &[PathStep]) -> usize {
     let mut written = Vec::new();
     unfold(steps, &mut written);
     if let [alone] = written.as_slice()
         && alone.brackets().next().is_none()
-        && !alone.bound
     {
         return step(room, alone).unwrap_or(1);
     }
@@ -173,21 +170,10 @@ fn unfold<'a>(steps: &'a [PathStep], written: &mut Vec<Written<'a>>) {
         } else {
             written.push(Written {
                 node,
-                bound: bound(step),
                 stages: &step.stages,
             });
         }
     }
-}
-
-/// Returns whether a binding, with `@` or `#`, stands on `step`.
-fn bound(step: &PathStep) -> bool {
-    step.focus.is_some()
-        || step.index_var.is_some()
-        || step
-            .stages
-            .iter()
-            .any(|stage| matches!(stage, Stage::Index(_)))
 }
 
 /// Returns `node` with the parentheses around one expression taken away, and the

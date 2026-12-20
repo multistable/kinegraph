@@ -67,21 +67,27 @@ const PATHS: [(&str, usize); 19] = [
     ("(a[0]).b", 2),
 ];
 
-/// Texts with a binding, which adds nothing, or with a called function, whose name is an operand, each with how deep it is.
-const OPERANDS: [(&str, usize); 12] = [
-    ("a@$x.b", 1),
-    ("a#$i.b", 1),
-    ("a.b@$x.c", 1),
-    ("a[0]#$i", 2),
-    ("[1]#$i", 3),
+/// Texts with a called function, whose name is an operand, each with how deep it is.
+const OPERANDS: [(&str, usize); 6] = [
     ("$f()", 2),
     ("$f(1)", 2),
     ("$string()", 2),
     ("($string)()", 2),
     ("$string(a)", 2),
     ("()", 1),
-    // A binding with `@` that stands on no step of a path binds nothing, and adds nothing.
-    ("[1]@$v", 2),
+];
+
+/// Texts with a binding, each beside itself with the binding taken out, and how deep both are.
+const BINDINGS: [(&str, &str, usize); 9] = [
+    ("a@$x.b", "a.b", 1),
+    ("a#$i.b", "a.b", 1),
+    ("a.b@$x.c", "a.b.c", 1),
+    ("(a.b)@$x.c", "(a.b).c", 1),
+    ("a[0]#$i", "a[0]", 2),
+    ("[1]#$i", "[1]", 2),
+    ("[1]@$v", "[1]", 2),
+    ("(a + b)#$i", "a + b", 2),
+    ("(a + b)@$x", "a + b", 2),
 ];
 
 /// Each form stands as many levels above its operand as the grammar says: one for an operator, a call, a built list or object, a condition, a sort, a transform, a template, a block of more than one expression and a step's brackets; none for parentheses around one expression.
@@ -128,7 +134,7 @@ fn a_path_counts_one_where_its_steps_are_names_alone() {
     }
 }
 
-/// A binding with `@` or `#` adds nothing: a step that carries one is counted as the step alone, so that `a.b@$x.c` is 1 and `[1]#$i`, a path whose one step is a list, is 3; and one with `@` that stands on no step of a path binds nothing, so that `[1]@$v` is the list alone. What names a called function is an operand of the call, so that `$f()` is 2, and an empty block is 1.
+/// What names a called function is an operand of the call, so that `$f()` is 2, and an empty block is 1.
 ///
 /// Scenario: each text within as many lists as make the whole 64 deep, and within one list more.
 ///
@@ -136,7 +142,7 @@ fn a_path_counts_one_where_its_steps_are_names_alone() {
 /// - each text within the first is parsed;
 /// - each within the second is refused as deep.
 #[test]
-fn a_binding_adds_nothing_and_the_name_of_a_called_function_is_an_operand() {
+fn the_name_of_a_called_function_is_an_operand() {
     for (text, deep) in OPERANDS {
         let at = within("[", text, "]", MOST_DEPTH - deep);
         let past = within("[", text, "]", MOST_DEPTH + 1 - deep);
@@ -147,6 +153,30 @@ fn a_binding_adds_nothing_and_the_name_of_a_called_function_is_an_operand() {
             Some(Refusal::Deep),
             "{text}"
         );
+    }
+}
+
+/// A binding with `@` or `#` adds nothing: a text with a binding is as deep as the same text with the binding taken out, whatever the parser makes of the step that carries it.
+///
+/// Scenario: each text with a binding, and the same text without it, within as many lists as make the whole 64 deep where it is as deep as the table says, and within one list more.
+///
+/// Expected behavior:
+/// - each text, with the binding and without it, is parsed within the first;
+/// - each is refused as deep within the second, so the two are equally deep.
+#[test]
+fn a_binding_adds_nothing() {
+    for (with, without, deep) in BINDINGS {
+        for text in [with, without] {
+            let at = within("[", text, "]", MOST_DEPTH - deep);
+            let past = within("[", text, "]", MOST_DEPTH + 1 - deep);
+
+            assert_eq!(Expression::parse(&at).err(), None, "{text}");
+            assert_eq!(
+                Expression::parse(&past).err(),
+                Some(Refusal::Deep),
+                "{text}"
+            );
+        }
     }
 }
 
