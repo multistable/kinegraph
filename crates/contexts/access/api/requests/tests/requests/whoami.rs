@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: Apache-2.0
+//! access's own call, `POST /v1/access/whoami`: no permission, no body, and the principal's role in each space that its credential is for (API §7.4).
+
+use std::collections::BTreeSet;
+
+use access::{Role, Space};
+use deployed_spaces::Unavailable;
+use output::Reason;
+use serde_json::json;
+
+use crate::served::{
+    Asked, Deployed, For, Replied, bearer, development, problem_of, production, served,
+};
+
+/// Returns the spaces of `names`, or none where one is no space's name.
+fn spaces(names: &[&str]) -> Option<BTreeSet<Space>> {
+    names.iter().map(|name| name.parse().ok()).collect()
+}
+
+/// Returns the reply to `whoami`, sent with `header` where there is one and `body`, by a server in production mode whose deployments are `deployed`.
+fn whoami(header: Option<&str>, body: &str, deployed: &Deployed) -> Option<Replied> {
+    let asked = Asked::post("/v1/access/whoami").body(body);
+    let asked = match header {
+        Some(header) => asked.with("authorization", header),
+        None => asked,
+    };
+    served(&production()?, deployed, &asked)
+}
+
+/// Each kind of principal is answered with its name and its role in each space that its credential is for.
+///
+/// Scenario: with deployments in `north` and `south`, `whoami` is asked by the operator's credential for `north`, by the worker's for every space, and, in development mode, with no credential.
+///
+/// Expected behavior:
+/// - the operator: `north` as operator, and no `every_space`;
+/// - the worker: `every_space` worker, and both spaces as worker;
+/// - the development identity: `dev`, `every_space` dev, and both spaces as dev.
+#[test]
+fn whoami_answers_each_kind_of_principal() {
+    let deployed = Deployed(Ok(spaces(&["south", "north"]).unwrap()));
+    let both =
+        |role: &str| json!([{"space": "north", "role": role}, {"space": "south", "role": role}]);
+
+    let operator = whoami(Some(&bearer(Role::Operator, For::Own)), "", &deployed).unwrap();
+    assert_eq!(
+        operator.json().unwrap(),
+        json!({"principal": "listed:operator-north", "spaces": [{"space": "north", "role": "operator"}]})
+    );
+
+    let worker = whoami(Some(&bearer(Role::Worker, For::Every)), "{}", &deployed).unwrap();
+    assert_eq!(
+        worker.json().unwrap(),
+        json!({"principal": "listed:worker-every", "spaces": both("worker"), "every_space": "worker"})
+    );
+
+    let dev = served(
+        &development().unwrap(),
+        &deployed,
+        &Asked::post("/v1/access/whoami"),
+    )
+    .unwrap();
+    assert_eq!(
+        dev.json().unwrap(),
+        json!({"principal": "dev", "spaces": both("dev"), "every_space": "dev"})
+    );
+}
+
+/// `whoami` takes nothing: a body with a member is `malformed` at it; and it is asked with `POST` alone.
+///
+/// Scenario: `whoami` is asked with a body `{"space": 1}`, and with `GET`.
+///
+/// Expected behavior:
+/// - the first is `malformed` at `/space`, which expected no member and found a number;
+/// - the second is `unknown_route`.
+#[test]
+fn whoami_takes_nothing_and_is_asked_with_post() {
+    let deployed = Deployed(Ok(BTreeSet::new()));
+    let admin = bearer(Role::Admin, For::Every);
+
+    let member = whoami(Some(&admin), r#"{"space": 1}"#, &deployed).unwrap();
+    assert_eq!(problem_of(&member), Some(Reason::Malformed));
+    assert_eq!(
+        member.json().unwrap()["details"],
+        json!({"at": "/space", "expected": "no member", "found": "number"})
+    );
+
+    let got = served(
+        &production().unwrap(),
+        &deployed,
+        &Asked::get("/v1/access/whoami").with("authorization", &admin),
+    )
+    .unwrap();
+    assert_eq!(problem_of(&got), Some(Reason::UnknownRoute));
+}
+
+/// A credential for every space is answered `unavailable` where the deployments cannot be read; one for one space is answered without them.
+///
+/// Scenario: with a port that does not answer, `whoami` is asked by the admin's credential for every space and by the admin's for `north`.
+///
+/// Expected behavior:
+/// - the first is `unavailable`;
+/// - the second is answered with `north`.
+#[test]
+fn whoami_is_unavailable_where_the_deployments_cannot_be_read() {
+    let deployed = Deployed(Err(Unavailable));
+
+    let every = whoami(Some(&bearer(Role::Admin, For::Every)), "", &deployed).unwrap();
+    assert_eq!(problem_of(&every), Some(Reason::Unavailable));
+
+    let one = whoami(Some(&bearer(Role::Admin, For::Own)), "", &deployed).unwrap();
+    assert_eq!(one.status, 200);
+}

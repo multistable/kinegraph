@@ -4,8 +4,8 @@
 use replay::{Answer, Json, Returned, Slot, Type};
 
 use crate::cases::{
-    BIG, CLOCKED_BESIDE, DATED, DRAWN_PAIRS, LEFT, NAMED_BEFORE, NESTED, PAIRED, PAIRS, SET,
-    SET_OF_A_SET, SPANNED, STAMPED, TIMED_BESIDE, TIMED_SET,
+    BIG, CLAIMED, CLOCKED_BESIDE, DATED, DRAWN_PAIRS, LEFT, NAMED_BEFORE, NESTED, ONE_KEY_TWICE,
+    PAIRED, PAIRS, SET, SET_OF_A_SET, SPANNED, STAMPED, TIMED_BESIDE, TIMED_SET,
 };
 use crate::comparing::{assert_equal, judged, unequal_at};
 use crate::stand_in::{answer, number, object, returned, text, typed};
@@ -174,12 +174,51 @@ fn named(both: [&str; 2]) -> Answer {
     typed(answer, "/out/returned/both", Type::Set)
 }
 
-/// The ids that a run drew are numbered once the sets are in order: the members of each set are met in the order in which they stand, a set within a set too, and a place where the slot says its engine drew an id moves with its member.
+/// Members that differ in the question's ids are ranked by them before what the run clocked is read.
 ///
-/// Scenario: the pairs that map `a` to `x` and `b` to a drawn id are answered with `b` first, mapped to the number 17 at a place where the slot says it drew an id; the set of one set, whose members hold drawn ids after `x:` and `y:`, is answered with the inner members in the other order, with fresh ids.
+/// Scenario: the set of two members, each an instant of the run beside one of the question's two ids, recorded with instants that rank the first id first, is answered with instants of this run that rank it last, the members in each order.
 ///
 /// Expected behavior:
-/// - both answers make their cases equal.
+/// - each answer makes its case equal: the question's ids give the members their places, and the run's instants give none.
+#[test]
+fn the_question_s_ids_rank_members_before_the_run_s_instants() {
+    let test = "the_question_s_ids_rank_members_before_the_run_s_instants";
+    let claimed: [Slot; 2] = [
+        |_| claimed([OF_THE_LEFT, OF_THE_RIGHT]),
+        |_| claimed([OF_THE_RIGHT, OF_THE_LEFT]),
+    ];
+    for slot in claimed {
+        assert_equal(test, "7-runs.jsonl", CLAIMED, slot);
+    }
+}
+
+/// The member of `CLAIMED` that holds the question's first id, at an instant of this run after the other's.
+const OF_THE_LEFT: [&str; 2] = [
+    "2026-12-20T10:00:05+00:00",
+    "00000000-0000-4000-8000-000000000001",
+];
+
+/// The member of `CLAIMED` that holds the question's second id, at an instant of this run before the other's.
+const OF_THE_RIGHT: [&str; 2] = [
+    "2026-12-20T10:00:04+00:00",
+    "00000000-0000-4000-8000-000000000002",
+];
+
+/// Returns the set of `CLAIMED` as this run answers it, its members `[at, of]` in the order of `members`.
+fn claimed(members: [[&str; 2]; 2]) -> Answer {
+    let set = members
+        .iter()
+        .map(|[at, of]| object(&[("at", text(at)), ("of", text(of))]))
+        .collect();
+    typed(Json::Array(set), "/out/returned", Type::Set)
+}
+
+/// The ids that a run drew are numbered once the sets are in order: the members of each set are met in the order in which they stand, a set within a set too, and a place where the slot says its engine drew an id moves with its member, and ranks it as a drawn id written as a version-4 UUID does.
+///
+/// Scenario: the pairs that map `a` to `x` and `b` to a drawn id are answered with `b` first, mapped to the number 17 at a place where the slot says it drew an id; the set of one set, whose members hold drawn ids after `x:` and `y:`, is answered with the inner members in the other order, with fresh ids; the set of `a` with a drawn id and `a` with `zz` is answered with 17 at a place where the slot says it drew an id, in each order.
+///
+/// Expected behavior:
+/// - each answer makes its case equal.
 #[test]
 fn ids_are_numbered_once_the_sets_are_in_order() {
     let test = "ids_are_numbered_once_the_sets_are_in_order";
@@ -207,6 +246,38 @@ fn ids_are_numbered_once_the_sets_are_in_order() {
             ..returned(Json::Array(vec![inner]))
         })
     });
+    let twice: [Slot; 2] = [
+        |_| {
+            keyed_twice(
+                [
+                    Json::Array(vec![text("a"), number("17")]),
+                    texts(&["a", "zz"]),
+                ],
+                0,
+            )
+        },
+        |_| {
+            keyed_twice(
+                [
+                    texts(&["a", "zz"]),
+                    Json::Array(vec![text("a"), number("17")]),
+                ],
+                1,
+            )
+        },
+    ];
+    for slot in twice {
+        assert_equal(test, "9-records.jsonl", ONE_KEY_TWICE, slot);
+    }
+}
+
+/// Returns an answer of the set `members`, where the slot says that its engine drew the second of the member at `drawn`.
+fn keyed_twice(members: [Json; 2], drawn: usize) -> Answer {
+    Answer::Returned(Returned {
+        types: vec![("/out/returned".to_owned(), Type::Set)],
+        drawn: vec![format!("/out/returned/{drawn}/1")],
+        ..returned(Json::Array(Vec::from(members)))
+    })
 }
 
 /// An object's keys are compared in their order: the same members in another order are unequal at the object.
