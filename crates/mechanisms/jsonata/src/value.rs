@@ -156,10 +156,11 @@ mod tests {
 
     /// A condition in parentheses gives what either operator gives, alone, where the crate and `JSONata` read the operator alike: `($exists(a) ? a : b)` for `a ?? b`, and `(a ? a : b)` for `a ?: b`. This asks the crate directly, past the refusal.
     ///
-    /// Scenario: each operator and its condition, over objects in which `a` is null, is not there, is false, is 0 and is an empty list, each with a `b`.
+    /// Scenario: each operator and its condition, over objects in which `a` is null, is not there, is false, is 0, is an empty list and is a text, each with a `b`.
     ///
     /// Expected behavior:
-    /// - each operator and its condition give the same, over each object.
+    /// - each operator and its condition give the same, over each object;
+    /// - where `a` is a text, each gives it.
     #[test]
     fn a_condition_in_parentheses_gives_what_either_operator_gives() {
         let evaluated = |text: &str, data: &Value| {
@@ -172,6 +173,7 @@ mod tests {
             json!({"a": false, "b": "B"}),
             json!({"a": 0, "b": "B"}),
             json!({"a": [], "b": "B"}),
+            json!({"a": "A", "b": "B"}),
         ] {
             for (operator, condition) in [
                 ("a ?? b", "($exists(a) ? a : b)"),
@@ -183,6 +185,10 @@ mod tests {
                     "{operator} over {data}"
                 );
             }
+        }
+        let truthy = json!({"a": "A", "b": "B"});
+        for text in ["a ?? b", "($exists(a) ? a : b)", "a ?: b", "(a ? a : b)"] {
+            assert_eq!(evaluated(text, &truthy), Some(json!("A")), "{text}");
         }
     }
 
