@@ -9,6 +9,7 @@
 // before the table is read, and the fonts and their licences once it is taken; so is each reason
 // that the contrast pairs are refused, read once the fonts are there.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { isAbsolute, normalize } from "node:path/posix";
 import { fileURLToPath } from "node:url";
 
 import { format, resolveConfig } from "prettier";
@@ -52,12 +53,31 @@ export function textOf(root: URL, path: string): string | undefined {
   return existsSync(at) ? readFileSync(at, "utf8") : undefined;
 }
 
-/** Returns what the checks look at, in the repository whose root is given. */
+/** Returns the names in a folder, given with its closing `/`, or none where it is no folder. */
+function listing(folder: URL): string[] {
+  return existsSync(folder) ? readdirSync(folder) : [];
+}
+
+/**
+ * Returns what the checks look at, in the repository whose root is given. A path exists only inside
+ * the repository, and only as the repository spells it: each of its parts is found in its folder's
+ * listing, case and all, so that a laptop's file system, which may ignore case, and CI's agree.
+ */
 export function look(root: URL): Look {
-  return {
-    exists: (path) => existsSync(new URL(path, root)),
-    read: (path) => textOf(root, path),
+  const exists = (path: string): boolean => {
+    const parts = normalize(path)
+      .split("/")
+      .filter((part) => part !== "");
+    let folder = root;
+    for (const part of parts) {
+      if (!listing(folder).includes(part)) {
+        return false;
+      }
+      folder = new URL(`${encodeURIComponent(part)}/`, folder);
+    }
+    return !isAbsolute(path);
   };
+  return { exists, read: (path) => (exists(path) ? textOf(root, path) : undefined) };
 }
 
 /** Returns the leaves, folder by folder and by name, leaving out the generated pages. */
