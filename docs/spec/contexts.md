@@ -43,7 +43,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | Word | Part | What it means there |
 |---|---|---|
 | agent | the program, on the [agent](agent.md) page | a process whose work is a model's: the kind `agent`, and a node of it |
-| agent | the repository, in [`AGENTS.md`](../../AGENTS.md), and the program, on the [command line](cli.md) and [API](api.md) pages | the plain sense: a program that a model drives, such as one that reads the program's line or a server's problem, or one that works in this repository |
+| agent | the repository, in [`AGENTS.md`](../../AGENTS.md), and the [command line](cli.md), [API](api.md), [document](document.md) and [types](types.md) pages | the plain sense: a program that a model drives, such as one that reads the program's line or a server's problem, or one that works in this repository |
 | answer | runs | what a person gives an approval or a held firing |
 | answer | runs | not said of what an attempt's work gives back: its **result** |
 | answer | rehearsals | the plain sense: what a stand-in gives in place of the world |
@@ -139,6 +139,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | token | access | not said of what a caller presents: a **credential** |
 | tool | the program, on the [agent](agent.md) page | a kind that an agent's node names, so that its model may ask for work of that kind |
 | tool | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | a program that judges the repository: the tool behind `cargo xtask`, and each pinned tool |
+| tool | the [API](api.md), [bounds](bounds.md), [security](security.md), [scenario](scenario.md) and [Temporal runner](temporal.md) pages | the plain sense: a program that someone uses for a task, such as one that reads a problem, one that finds a file, or one of Temporal's own |
 | type | graphs | what a value may be |
 | type | graphs | said whole, **error type**: the fixed name of a way of failing. Both senses stay inside graphs, since a type alone is never an error's |
 | verdict | runs | what was decided about something that arrived: a message, a start, or a worker's `beat` or `settle` |
