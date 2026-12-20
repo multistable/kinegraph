@@ -61,26 +61,33 @@ fn this_repository_passes_the_check_words() {
     );
 }
 
-/// A page of the specification that keeps a table of what is not said is refused, unless it is a context's own page, one of the program's pages that the contexts' page names on its line on the program's own words, or a page that a context's page names under "Never says"; a line said otherwise names no page, and nor does a link to a heading of the page that holds it.
-///
-/// Scenario: a map of two contexts. The page of one keeps a table, names a page of one under "Never says", and links a fourth before and after that part. The page of the other links the fourth on a line that holds "Never says" after its start, and after a heading that ends the part under "Never says". A contexts' page names a page of one on its line on the program's own words, and links the fourth on another line. The fourth keeps one too, its header with a space after it; a file outside the specification keeps one. Then the first context's page names the fourth under "Never says"; then that part opens "never says", in lower case; then the contexts' line opens "the program's own words", in lower case; then the contexts' page keeps a table, and links a heading of its own on that line; then the map is taken away.
-///
-/// Expected behavior:
-/// - it exits 1, and names the fourth page at its table's line, and nothing else: a link outside those lines names no page, a line that opens otherwise starts no part, a heading ends one, and a file outside the specification is passed over;
-/// - once the context's page names it under "Never says", it exits 0 and prints nothing;
-/// - with that part opening in lower case, it exits 1, and names both pages that the part links;
-/// - with the contexts' line in lower case, it exits 1, and names the program's page;
-/// - with the contexts' page keeping a table, it exits 1, and names that page;
-/// - without the map it exits 2, and says what to do.
-#[test]
-fn an_unnamed_page_of_what_is_not_said_is_refused() {
-    let tree = Tree::new("words-pages", "");
-    let table = "| Not said | Said |\n|---|---|\n| warp | engine |\n";
-    let refused = |at: &str| {
-        format!(
-            "[ERROR] {at}: It keeps a table headed `| Not said | Said |`, but it is not a context's own page, one of the program's pages that `docs/spec/contexts.md` names, or a page that a context's page names under \"Never says\"\n"
-        )
-    };
+/// A table of what is not said, as a page of a test's tree keeps it.
+const TABLE: &str = "| Not said | Said |\n|---|---|\n| warp | engine |\n";
+
+/// Returns what `words` says of the page at `at`, the line of its table's header, which may keep no table.
+fn refused(at: &str) -> String {
+    format!(
+        "[ERROR] {at}: It keeps a table headed `| Not said | Said |`, but it is not a context's own page, one of the program's pages that `docs/spec/contexts.md` names, or a page that a context's page names under \"Never says\"\n"
+    )
+}
+
+/// Returns the first context's page: it keeps a table, its part that opens `opening` links `named`, and it links the fourth page before and after that part.
+fn alpha(opening: &str, named: &str) -> String {
+    format!(
+        "# Alpha\n\n**Owns:** a word of [the fourth](fourth.md).\n\n{opening} what these pages list as never said: {named}.\n\n{TABLE}\n**Translates at:** [the fourth](fourth.md).\n"
+    )
+}
+
+/// Returns the contexts' page: it links the fourth page on one line, and on a line that opens `opening` links the program's page and says `also`.
+fn contexts(opening: &str, also: &str) -> String {
+    format!(
+        "| word | [the fourth](fourth.md) |\n\n{opening} are on the [program](program.md) page{also}.\n"
+    )
+}
+
+/// Returns a repository of the test `name`, with a map of two contexts. The first context's page is `alpha`'s, naming the page `one` under "Never says". The second's links the fourth page on a line that holds "Never says" after its start, and after a heading that ends its part under "Never says". The contexts' page is `contexts`' for the program's own words. The pages `one`, `program` and `fourth` each keep a table, the fourth's header with a space after it, and a file outside the specification keeps one.
+fn pages(name: &str) -> Tree {
+    let tree = Tree::new(name, "");
     tree.write(
         "tools/xtask/words.toml",
         "[[phrase]]\nsaid = \"warp drive\"\ninstead = \"engine\"\n",
@@ -89,32 +96,35 @@ fn an_unnamed_page_of_what_is_not_said_is_refused() {
         "crates/map.toml",
         "rows = []\ncontexts = [\"alpha\", \"beta\"]\nlayers = []\nui = []\nstrangers = []\n[imports-alone]\n[imported-only-by]\n",
     );
-    let alpha = |opening: &str, named: &str| {
-        format!(
-            "# Alpha\n\n**Owns:** a word of [the fourth](fourth.md).\n\n{opening} what these pages list as never said: {named}.\n\n{table}\n**Translates at:** [the fourth](fourth.md).\n"
-        )
-    };
-    let contexts = |opening: &str, also: &str| {
-        format!(
-            "| word | [the fourth](fourth.md) |\n\n{opening} are on the [program](program.md) page{also}.\n"
-        )
-    };
-    let both = "[one](one.md) and [the fourth](fourth.md)";
     tree.write("docs/spec/alpha.md", &alpha("Never says", "[one](one.md)"));
     tree.write(
         "docs/spec/beta.md",
         "# Beta\n\nIts part \"Never says\" is below [the fourth](fourth.md).\n\nNever says what no page lists.\n\n## Laws\n\nThe [fourth](fourth.md) page.\n",
     );
-    tree.write("docs/spec/one.md", table);
+    tree.write("docs/spec/one.md", TABLE);
     tree.write(
         "docs/spec/contexts.md",
         &contexts("The program's own words", ""),
     );
-    tree.write("docs/spec/program.md", table);
-    let spaced = table.replace("Said |\n|---", "Said | \n|---");
+    tree.write("docs/spec/program.md", TABLE);
+    let spaced = TABLE.replace("Said |\n|---", "Said | \n|---");
     tree.write("docs/spec/fourth.md", &format!("# Fourth\n\n{spaced}"));
-    tree.write("notes.md", table);
+    tree.write("notes.md", TABLE);
     tree.run("git init --quiet");
+    tree
+}
+
+/// A page of the specification that keeps a table of what is not said is refused, unless it is a context's own page, one of the program's pages that the contexts' page names on its line on the program's own words, or a page that a context's page names under "Never says".
+///
+/// Scenario: the repository of `pages`; then the first context's page names the fourth under "Never says"; then the map is taken away.
+///
+/// Expected behavior:
+/// - it exits 1, and names the fourth page at its table's line, and nothing else: a link outside those lines names no page, a line that opens otherwise starts no part, a heading ends one, a header with a space after it is a header, and a file outside the specification is passed over;
+/// - once the context's page names it under "Never says", it exits 0 and prints nothing;
+/// - without the map it exits 2, and says what to do.
+#[test]
+fn an_unnamed_page_of_what_is_not_said_is_refused() {
+    let tree = pages("words-pages");
 
     let said = tree.xtask("words");
     let fourth = refused("docs/spec/fourth.md:3");
@@ -125,6 +135,7 @@ fn an_unnamed_page_of_what_is_not_said_is_refused() {
         said.err
     );
 
+    let both = "[one](one.md) and [the fourth](fourth.md)";
     tree.write("docs/spec/alpha.md", &alpha("Never says", both));
     let said = tree.xtask("words");
     assert_eq!(
@@ -134,9 +145,28 @@ fn an_unnamed_page_of_what_is_not_said_is_refused() {
         said.err
     );
 
+    tree.run("rm crates/map.toml");
+    let said = tree.xtask("words");
+    assert_eq!(said.exit, Some(2));
+    assert!(said.err.contains("fix: "), "{}", said.err);
+}
+
+/// A line names pages only as it is written, and only by a link with a path: a context's "Never says" and the contexts' line on the program's own words name none where they open in lower case, and a link to a heading of the page that holds it names no page.
+///
+/// Scenario: the repository of `pages`, the first context's page naming the fourth under "Never says"; then that part opens "never says", in lower case; then, with it put back, the contexts' line opens "the program's own words", in lower case; then the contexts' page keeps a table, and links a heading of its own on its line on the program's own words.
+///
+/// Expected behavior:
+/// - with the part in lower case, it exits 1, and names both pages that the part links;
+/// - with the line in lower case, it exits 1, and names the program's page;
+/// - with the contexts' page keeping a table, it exits 1, and names that page.
+#[test]
+fn a_line_names_pages_only_as_written_and_by_a_path() {
+    let tree = pages("words-lines");
+    let both = "[one](one.md) and [the fourth](fourth.md)";
+
     tree.write("docs/spec/alpha.md", &alpha("never says", both));
     let said = tree.xtask("words");
-    let linked = fourth + &refused("docs/spec/one.md:1");
+    let linked = refused("docs/spec/fourth.md:3") + &refused("docs/spec/one.md:1");
     assert_eq!(
         (said.exit, said.out.as_str()),
         (Some(1), linked.as_str()),
@@ -159,7 +189,7 @@ fn an_unnamed_page_of_what_is_not_said_is_refused() {
     );
 
     let own = contexts("The program's own words", ", and [below](#not-said)");
-    tree.write("docs/spec/contexts.md", &format!("{own}\n{table}"));
+    tree.write("docs/spec/contexts.md", &format!("{own}\n{TABLE}"));
     let said = tree.xtask("words");
     let page = refused("docs/spec/contexts.md:5");
     assert_eq!(
@@ -168,9 +198,4 @@ fn an_unnamed_page_of_what_is_not_said_is_refused() {
         "{}",
         said.err
     );
-
-    tree.run("rm crates/map.toml");
-    let said = tree.xtask("words");
-    assert_eq!(said.exit, Some(2));
-    assert!(said.err.contains("fix: "), "{}", said.err);
 }
