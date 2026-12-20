@@ -11,7 +11,6 @@
 // then a kit that a parser cannot read, at its line.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { isAbsolute, normalize } from "node:path/posix";
-import { fileURLToPath } from "node:url";
 
 import { format, resolveConfig } from "prettier";
 
@@ -189,12 +188,14 @@ export function artifactSources(root: URL): Sources {
   };
 }
 
-/** Returns a page under the comment that names its sources, as Prettier lays it out. */
+/**
+ * Returns a page under the comment that names its sources, as Prettier lays it out: with the options
+ * that its configuration gives the page's file, and the parser that the page's path names.
+ */
 async function laidOut(root: URL, path: string, sources: string, page: string): Promise<string> {
   const head = `<!-- Written from ${sources} by \`${COMMAND}\`, never by hand. -->`;
-  const filepath = fileURLToPath(new URL(path, root));
-  const options = await resolveConfig(filepath);
-  return format(`${head}\n\n${page}`, { ...options, filepath });
+  const options = await resolveConfig(new URL(path, root));
+  return format(`${head}\n\n${page}`, { ...options, filepath: path });
 }
 
 /** The table of design tokens, the pairs whose contrast is held, and the kit's parts. */
