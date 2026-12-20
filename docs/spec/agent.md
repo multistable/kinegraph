@@ -97,7 +97,7 @@ A node that states one writes, in its `with`:
 }
 ```
 
-The model is told each outcome's `name`, its `description` and its `data_schema`. **`report` takes an `outcome`, which is the name of one, and its `data`.** Where the name is an outcome of the node, the use holds `data`, which passes the outcome's `data_schema`, and the firing has emitted on the outcome's port fewer times than its `cap`, the reply's earlier reports counted, the turn that takes the use up emits an object with that `data` on the outcome's port, and the use's result says so. Otherwise, where `report` is offered, the turn emits nothing for the use, and the use's result says why: for a `data` that does not pass, it is the violation, as it is for a `submit` that does not pass (§5). So a turn emits on an outcome's port only what passes it, and never past its cap.
+The model is told each outcome's `name`, its `description` and its `data_schema`. **`report` takes an `outcome`, which is the name of one, and its `data`.** Where the name is an outcome of the node, the use holds `data`, which passes the outcome's `data_schema`, and the firing has emitted on the outcome's port fewer times than its `cap`, this turn's own emissions counted, the turn that takes the use up emits an object with that `data` on the outcome's port, and the use's result says so. Otherwise, where `report` is offered, the turn emits nothing for the use, and the use's result says why: for a `data` that does not pass, it is the violation, as it is for a `submit` that does not pass (§5). So a turn emits on an outcome's port only what passes it, and never past its cap.
 
 ## 3. Turns
 
