@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-predicate"
+description = "Predicates: trees of tests of subjects, joined by and, or and not, held to their bounds as they are built, and evaluated over the values that a caller reads for each subject."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# regex reads a pattern, with the syntax it reads by default: Unicode classes, and the
+# engines that make a search fast.
+[dependencies]
+regex = { version = "1.13.2", default-features = false, features = ["perf", "std", "unicode"] }
+serde_json.workspace = true
+
+# proptest generates the values that the properties are tested over.
+[dev-dependencies]
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }

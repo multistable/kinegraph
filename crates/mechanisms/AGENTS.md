@@ -6,6 +6,10 @@
 - **A mechanism imports `utils` alone,** and no other mechanism. Held by the check `map`.
 - **A text is parsed once, and the tree that the parse gave is the one evaluated,** by the evaluator of `jsonata-core` that walks a tree, never by the form that it compiles a tree to. Held by a reader.
 - **A text past a bound is refused before anything of it is evaluated:** an expression of more than 8,192 code points, or whose tree is more than 64 deep. Held by `a_text_is_refused_one_code_point_past_its_bound`, `an_expression_is_refused_one_level_past_its_bound` and `a_text_nested_as_far_as_its_length_allows_is_refused_as_deep`.
+- **A predicate past its bound is never built:** one more than 64 deep, or a pattern of more than 8,192 code points or that the `regex` crate does not build, is refused as it is built. Held by `a_predicate_is_refused_one_level_past_its_bound`, `a_pattern_is_refused_one_code_point_past_its_bound` and `a_pattern_that_the_regex_crate_does_not_build_is_refused`.
+- **Values are equal in one way, and none changes its type to be compared:** `true` equals no number, `"1"` equals no number, and `1` equals `1.0`. Held by `values_made_equal_are_equal_by_every_test_that_compares`, `a_value_changed_at_one_position_is_equal_by_no_test` and `no_value_changes_its_type_to_be_compared`.
+- **A predicate compares a missing subject as null,** and its tests of presence tell the two apart. Held by `a_missing_subject_is_compared_as_null_and_is_not_there`.
+- **A predicate's subject is the caller's:** the caller chooses its type and reads its value, and a predicate imports no language that writes one. Held by a reader.
 - **Depth is counted on the expression as `JSONata`'s grammar reads it,** as the head of `crates/mechanisms/jsonata/src/bounds.rs` says, and on no program's tree. Held by `each_form_stands_above_its_operand_as_the_grammar_reads_it`, `a_path_counts_one_where_its_steps_are_names_alone` and `a_chain_of_one_operator_is_grouped_as_the_grammar_groups_it`.
 - **A path is read as `JSONata` reads it:** a negative index counts from the end, and an index into a value that is no list reads it as a list of one. Held by `an_index_counts_from_the_start_or_from_the_end` and `an_index_into_a_value_that_is_no_list_reads_it_as_a_list_of_one`.
 - **What is missing is `None`, and never null,** in every value that a mechanism gives, and inside one it is left out. Held by `a_missing_value_is_none_and_a_null_is_null` and `what_is_missing_inside_a_value_is_left_out`.
@@ -14,17 +18,22 @@
 ## Map
 
 - `crates/mechanisms/jsonata`: `JSONata` and the paths that it writes: the bounds of a text, which expressions are paths and what each reads, and the evaluation of a path over JSON.
+- `crates/mechanisms/predicate`: predicates: tests of subjects joined by `and`, `or` and `not`, the one equality of values, and patterns as the `regex` crate reads them.
 
 ## Language
 
-Owns, each in `JSONata`'s own sense:
+Owns, each in its language's own sense, `JSONata`'s or the predicates':
 
 - **expression**: a text that `JSONata` reads, parsed into a tree within the bounds.
 - **path**: an expression that is one key or more, each with indexes or none. `$` at its start names the whole of what it reads from, and adds no step.
 - **step**, of a path: one key or one index.
 - **depth**: how many levels a tree counts, from the whole expression, which is 1, down to its deepest operand.
 - **missing**: no value at all, which `JSONata` calls undefined.
-- **refusal**: why a text is refused, before anything of it is evaluated: it is long, deep, unread, or no path.
+- **predicate**: tests of subjects, joined by `and`, `or` and `not`, which gives a boolean.
+- **subject**: what a test of a predicate tests, of a type that the caller chooses, whose value the caller reads.
+- **test**, of a subject: one of the nineteen operators that test a subject, such as `equals` or `matches`.
+- **pattern**: a regular expression as the `regex` crate reads one, found anywhere in a text.
+- **refusal**: why a text, a predicate or a pattern is refused, before anything of it is evaluated: it is long, deep, unread, or no path.
 - **failure**: why an evaluation gives no value: `JSONata` stopped, or the value holds what JSON cannot hold, a function or a number that is not finite.
 
 Never says:
@@ -35,5 +44,6 @@ Never says:
 ## Commands
 
 ```sh
-cargo test --package kinegraph-jsonata  # the crate's tests
+cargo test --package kinegraph-jsonata  # the tests of JSONata and its paths
+cargo test --package kinegraph-predicate  # the tests of predicates
 ```
