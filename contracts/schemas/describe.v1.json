@@ -9,6 +9,10 @@
       "type": "string",
       "description": "The program's version."
     },
+    "licence": {
+      "type": "string",
+      "description": "The program's licence, as an SPDX licence expression."
+    },
     "contexts": {
       "type": "array",
       "items": {
@@ -20,6 +24,7 @@
   "required": [
     "name",
     "version",
+    "licence",
     "contexts"
   ],
   "description": "What the program says of itself.",
