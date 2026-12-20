@@ -85,5 +85,5 @@ pub(crate) fn run(rule: &str, out: &mut impl Write, err: &mut impl Write) -> io:
         writeln!(out, "{told}")?;
         return Ok(0);
     }
-    writeln!(err, "xtask: `{rule}` is no rule of `{RULES}` and of no tool's — fix: Give the rule as a finding names it, such as `ruff/T201` or `closed-set`.").map(|()| UNJUDGED)
+    writeln!(err, "xtask: `{rule}` is no rule of `{RULES}` and of no tool that `explain` knows — fix: If a check of `members.toml` printed it, the finding's fix is its mend, and the check's `run` names the program that printed it; otherwise give the rule as a finding names it, such as `ruff/T201` or `closed-set`.").map(|()| UNJUDGED)
 }

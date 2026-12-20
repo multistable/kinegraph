@@ -375,12 +375,12 @@ fn findings_are_sorted_and_a_person_is_shown_the_first() {
 
 /// `explain` prints a rule of ours from its file, points to a tool's own page for a tool's rule, and refuses one that nothing names.
 ///
-/// Scenario: a rule of ours in two languages, a rule of ruff's and one of clippy's, as findings name them, and a word that is no rule.
+/// Scenario: a rule of ours in two languages, a rule of ruff's and one of clippy's, as findings name them; then a word that no one has, and `board-colour`, a title that the check `boards` of `ui` gives in this repository. The test's tree holds no member, and knows `board-colour` no better than the other word.
 ///
 /// Expected behavior:
 /// - ours prints each file's opening comment and message, with its help;
 /// - ruff's and clippy's print where the tool explains them;
-/// - the word exits 2, with what to give.
+/// - each of the last two exits 2 and prints nothing, and says why and where its finding's mend and its program are.
 #[test]
 fn a_rule_is_explained_by_its_own_words() {
     let tree = Tree::new("explain", "");
@@ -418,15 +418,16 @@ fn a_rule_is_explained_by_its_own_words() {
             "https://rust-lang.github.io/rust-clippy/stable/index.html#unwrap_used\n".to_owned()
         )
     );
-    let refused = tree.xtask("explain no-rule");
-    assert_eq!((refused.exit, refused.out.as_str()), (Some(2), ""));
-    assert!(
-        refused
-            .err
-            .contains("`no-rule` is no rule of `tools/xtask/rules` and of no tool's — fix: "),
-        "{}",
-        refused.err
-    );
+    for word in ["no-rule", "board-colour"] {
+        let refused = tree.xtask(&format!("explain {word}"));
+        let why = format!(
+            "xtask: `{word}` is no rule of `tools/xtask/rules` and of no tool that `explain` knows — fix: If a check of `members.toml` printed it, the finding's fix is its mend, and the check's `run` names the program that printed it; otherwise give the rule as a finding names it, such as `ruff/T201` or `closed-set`.\n"
+        );
+        assert_eq!(
+            (refused.exit, refused.out, refused.err),
+            (Some(2), String::new(), why)
+        );
+    }
 }
 
 /// Each member's packages are made ready in turn, never two at once, before any check runs.

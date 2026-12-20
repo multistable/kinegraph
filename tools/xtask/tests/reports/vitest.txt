@@ -1,8 +1,31 @@
+
+ RUN  v5.1.2 {root}/typescript/kinegraph
+
+ ✓ tests/describe.test.ts (1 test) 2ms
  ❯ tests/broken.test.ts (0 test)
+ ✓ tests/unhandled.test.ts (1 test) 2ms
  ❯ tests/planted.test.ts (4 tests | 4 failed) 5ms
-::error file={root}/typescript/kinegraph/tests/planted.test.ts,title=tests/planted.test.ts > a planted one%2C with a comma%3A and a colon,line=6,column=18::AssertionError: expected [ 1, 2 ] to deeply equal [ 1, 3 ]%0A%0A- Expected%0A+ Received%0A%0A  [%0A    1,%0A-   3,%0A+   2,%0A  ]%0A%0A ❯ tests/planted.test.ts:6:18%0A%0A
-::error file={root}/typescript/kinegraph/tests/planted.test.ts,title=tests/planted.test.ts > planted in a helper (twice),line=3,column=13::AssertionError: expected 1 to be 2 // Object.is equality%0A%0A- Expected%0A+ Received%0A%0A- 2%0A+ 1%0A%0A ❯ held tests/planted.test.ts:3:13%0A ❯ tests/planted.test.ts:9:3%0A%0A
-::error file={root}/typescript/kinegraph/tests/planted.test.ts,title=tests/planted.test.ts > planted throw,line=12,column=9::Error: no such thing%0A ❯ tests/planted.test.ts:12:9%0A%0A
-::error file={root}/typescript/kinegraph/tests/broken.test.ts,title=tests/broken.test.ts,line=5,column=7::Error: the table is missing%0A ❯ tests/broken.test.ts:5:7%0A%0A
-::error file={root}/typescript/kinegraph/tests/planted.test.ts,title=tests/planted.test.ts > reads kinegraph.css,line=15,column=20::AssertionError: expected 'none' to be 'block' // Object.is equality%0A%0A ❯ tests/planted.test.ts:15:20%0A%0A
-[ELIFECYCLE] Test failed. See above for more details.
+   × a planted one, with a comma: and a colon 3ms
+   × planted in a helper (twice) 0ms
+   × planted throw 0ms
+   × reads kinegraph.css 1ms
+ ✓ tests/generate.test.ts (2 tests) 148ms
+
+ Test Files  2 failed | 3 passed (5)
+      Tests  4 failed | 4 passed (8)
+     Errors  1 error
+   Start at  10:47:23
+   Duration  344ms (tests 48%, import 26%, transform 22%, worker 3%)
+
+
+::error file={root}/typescript/kinegraph/tests/unhandled.test.ts,title=Unhandled error,line=6,column=23::Error: rejected after the test%0A ❯ tests/unhandled.test.ts:6:23%0A%0AThis error originated in "tests/unhandled.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.%0A
+
+::error file={root}/typescript/kinegraph/tests/broken.test.ts,title=tests/broken.test.ts,line=3,column=7::Error: the table is missing%0A ❯ tests/broken.test.ts:3:7%0A%0A
+
+::error file={root}/typescript/kinegraph/tests/planted.test.ts,title=tests/planted.test.ts > a planted one%2C with a comma%3A and a colon,line=10,column=18::AssertionError: expected [ 1, 2 ] to deeply equal [ 1, 3 ]%0A%0A- Expected%0A+ Received%0A%0A  [%0A    1,%0A-   3,%0A+   2,%0A  ]%0A%0A ❯ tests/planted.test.ts:10:18%0A%0A
+
+::error file={root}/typescript/kinegraph/tests/planted.test.ts,title=tests/planted.test.ts > planted in a helper (twice),line=6,column=17::AssertionError: expected 1 to be 2 // Object.is equality%0A%0A- Expected%0A+ Received%0A%0A- 2%0A+ 1%0A%0A ❯ held tests/planted.test.ts:6:17%0A ❯ tests/planted.test.ts:14:3%0A%0A
+
+::error file={root}/typescript/kinegraph/tests/planted.test.ts,title=tests/planted.test.ts > planted throw,line=18,column=9::Error: no such thing%0A ❯ tests/planted.test.ts:18:9%0A%0A
+
+::error file={root}/typescript/kinegraph/tests/planted.test.ts,title=tests/planted.test.ts > reads kinegraph.css,line=22,column=18::AssertionError: expected 'none' to be 'block' // Object.is equality%0A%0AExpected: "block"%0AReceived: "none"%0A%0A ❯ tests/planted.test.ts:22:18%0A%0A
