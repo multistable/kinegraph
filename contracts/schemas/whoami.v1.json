@@ -1,0 +1,83 @@
+{
+  "type": "object",
+  "properties": {
+    "principal": {
+      "type": "string",
+      "description": "The principal's name."
+    },
+    "spaces": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/RoleInSpace"
+      },
+      "description": "Each space that the credential is for, with the role that it gives there. For a credential for every space, each space in which something was deployed, with that role."
+    },
+    "every_space": {
+      "description": "The role that the credential gives in every space, where it is for every space.",
+      "$ref": "#/$defs/WhoamiRole"
+    }
+  },
+  "required": [
+    "principal",
+    "spaces"
+  ],
+  "description": "What `whoami` answers: the principal, and its role in each space that its credential is for.",
+  "title": "Whoami",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "RoleInSpace": {
+      "type": "object",
+      "properties": {
+        "space": {
+          "$ref": "#/$defs/Space",
+          "description": "The space."
+        },
+        "role": {
+          "$ref": "#/$defs/WhoamiRole",
+          "description": "The role that the credential gives there."
+        }
+      },
+      "required": [
+        "space",
+        "role"
+      ],
+      "description": "A space, and the role that a credential gives in it."
+    },
+    "Space": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$",
+      "description": "The name of a space: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most (principals §1)."
+    },
+    "WhoamiRole": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "viewer",
+          "description": "The role `viewer`."
+        },
+        {
+          "type": "string",
+          "const": "operator",
+          "description": "The role `operator`."
+        },
+        {
+          "type": "string",
+          "const": "admin",
+          "description": "The role `admin`."
+        },
+        {
+          "type": "string",
+          "const": "worker",
+          "description": "The role `worker`."
+        },
+        {
+          "type": "string",
+          "const": "dev",
+          "description": "The development identity, which has every permission in every space."
+        }
+      ],
+      "description": "A role, or the development identity, as `whoami` writes it where a role goes."
+    }
+  }
+}

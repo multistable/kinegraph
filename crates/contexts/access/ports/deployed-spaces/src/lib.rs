@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The spaces in which something was deployed: what access asks of whoever knows them, to answer `whoami` for a credential for every space (principals §3, API §7.4).
+//!
+//! access keeps no list of spaces (principals §1), and what was deployed is releases' to know, above it on the map. So access asks through this port, and a host hands it the adapter. Each adapter passes [`suite`]: it names each space in which something was deployed, and no other.
+
+use std::collections::BTreeSet;
+use std::future::Future;
+
+use access::Space;
+
+/// What says in which spaces something was deployed.
+pub trait DeployedSpaces {
+    /// Returns each space in which something was deployed, or [`Unavailable`] where what keeps the deployments did not answer.
+    fn spaces(&self) -> impl Future<Output = Result<BTreeSet<Space>, Unavailable>> + Send;
+}
+
+/// What keeps the deployments did not answer, so the spaces are not known.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Unavailable;
+
+/// A clause of the port that an adapter breaks.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Broken {
+    /// It answered [`Unavailable`], though what it reads answers.
+    Unavailable,
+    /// It named other spaces than those in which something was deployed.
+    Named {
+        /// The spaces that it named.
+        named: BTreeSet<Space>,
+        /// The spaces in which something was deployed.
+        deployed: BTreeSet<Space>,
+    },
+}
+
+/// Holds an adapter to the port, and returns the clause that it breaks, if any.
+///
+/// The caller deploys something in each space of `deployed` through what the adapter reads, and in no other, and then calls this. An adapter passes where it names those spaces and no other.
+///
+/// # Errors
+///
+/// Returns [`Broken`] where the adapter answers [`Unavailable`], or names other spaces.
+pub async fn suite(
+    adapter: &impl DeployedSpaces,
+    deployed: &BTreeSet<Space>,
+) -> Result<(), Broken> {
+    let named = adapter
+        .spaces()
+        .await
+        .map_err(|Unavailable| Broken::Unavailable)?;
+    if named == *deployed {
+        Ok(())
+    } else {
+        Err(Broken::Named {
+            named,
+            deployed: deployed.clone(),
+        })
+    }
+}

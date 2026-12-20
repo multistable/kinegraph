@@ -5,6 +5,8 @@
 [workspace]
 resolver = "3"
 members = [
+    "crates/contexts/access/ports/deployed-spaces",
+    "crates/formats/access",
     "crates/formats/graphs",
     "crates/formats/output",
     "crates/hosts/kinegraph",
@@ -33,6 +35,7 @@ publish = false
 # whole workspace and not for a build of one crate, and the two would then write
 # two different schemas.
 [workspace.dependencies]
+access = { package = "kinegraph-access", path = "crates/formats/access" }
 graphs = { package = "kinegraph-graphs", path = "crates/formats/graphs" }
 listen = { package = "kinegraph-listen", path = "crates/utils/listen" }
 output = { package = "kinegraph-output", path = "crates/formats/output" }

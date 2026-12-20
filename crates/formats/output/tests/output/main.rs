@@ -6,8 +6,11 @@ extern crate graphs as kinegraph_graphs;
 mod contexts;
 mod files;
 mod pages;
+mod problems;
+mod reasons;
 mod refused;
 mod schemas;
 #[path = "../../../graphs/tests/graphs/values.rs"]
 mod values;
+mod whoami;
 mod written;

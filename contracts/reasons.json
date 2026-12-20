@@ -1,0 +1,187 @@
+{
+  "items": [
+    {
+      "reason": "unauthenticated",
+      "status": 401,
+      "code": "unauthenticated",
+      "title": "The request presents no credential, and is to present one.",
+      "details": [],
+      "fix": "Send the header Authorization, with the word Bearer, a space and a credential."
+    },
+    {
+      "reason": "credential_refused",
+      "status": 401,
+      "code": "unauthenticated",
+      "title": "The request's credential fails a check.",
+      "details": [
+        "check"
+      ],
+      "fix": "Present a credential that passes the check that the details name; whoever gave the credential can give a new one."
+    },
+    {
+      "reason": "keys_unavailable",
+      "status": 503,
+      "code": "transient",
+      "title": "The server cannot read the identity provider's keys, so it cannot check the credential.",
+      "details": [],
+      "fix": "Make the same request again later."
+    },
+    {
+      "reason": "foreign_origin",
+      "status": 403,
+      "code": "refused",
+      "title": "The request's origin is not the server's own address, and its principal does not come from its Authorization header.",
+      "details": [],
+      "fix": "Make the request from a page at the server's own address, or present a credential in the Authorization header."
+    },
+    {
+      "reason": "unknown_route",
+      "status": 404,
+      "code": "not_found",
+      "title": "The request's method and address name no route.",
+      "details": [],
+      "fix": "Ask by a method and an address that the API names."
+    },
+    {
+      "reason": "not_found",
+      "status": 404,
+      "code": "not_found",
+      "title": "What the request names is not there for its principal.",
+      "details": [],
+      "fix": "Name a space in which the principal has a role, and something that is there."
+    },
+    {
+      "reason": "forbidden",
+      "status": 403,
+      "code": "refused",
+      "title": "The principal's role does not hold the permission that the call needs.",
+      "details": [
+        "permission",
+        "role"
+      ],
+      "fix": "Make the call with a credential whose role holds the permission that the details name."
+    },
+    {
+      "reason": "unsupported_media_type",
+      "status": 415,
+      "code": "invalid_input",
+      "title": "The request names a media type that is not JSON.",
+      "details": [],
+      "fix": "Send the body as application/json, or name no media type."
+    },
+    {
+      "reason": "too_large",
+      "status": 413,
+      "code": "invalid_input",
+      "title": "The request's body is longer than the call takes.",
+      "details": [
+        "limit_bytes"
+      ],
+      "fix": "Send a body of no more bytes than the details give."
+    },
+    {
+      "reason": "malformed",
+      "status": 400,
+      "code": "invalid_input",
+      "title": "The request's body is not a JSON object that holds what the call takes and nothing else.",
+      "details": [
+        "at",
+        "expected",
+        "found"
+      ],
+      "fix": "Mend the body at the position that the details name, to what they say the call takes there."
+    },
+    {
+      "reason": "version_unspoken",
+      "status": 400,
+      "code": "invalid_input",
+      "title": "The request's protocol is a version that the server does not speak.",
+      "details": [
+        "speaks"
+      ],
+      "fix": "Speak one of the versions that the details list."
+    },
+    {
+      "reason": "start_refused",
+      "status": 422,
+      "code": "refused",
+      "title": "The start is refused, and no run was made.",
+      "details": [
+        "step",
+        "violation"
+      ],
+      "fix": "Mend the start at the step that the details name."
+    },
+    {
+      "reason": "deployment_refused",
+      "status": 422,
+      "code": "refused",
+      "title": "The deployment is refused, and was not made.",
+      "details": [
+        "stage",
+        "reasons"
+      ],
+      "fix": "Mend what each of the details' reasons names, and deploy again."
+    },
+    {
+      "reason": "run_live",
+      "status": 409,
+      "code": "refused",
+      "title": "The run is live, so its record cannot be deleted.",
+      "details": [],
+      "fix": "Wait for the run to end, or ask it to stop, and then delete its record."
+    },
+    {
+      "reason": "not_open",
+      "status": 409,
+      "code": "refused",
+      "title": "The request names no open approval or held firing, or gives what it names an answer that is not one of its own.",
+      "details": [],
+      "fix": "Read the run again, and answer what is open with one of its own answers."
+    },
+    {
+      "reason": "answer_refused",
+      "status": 422,
+      "code": "refused",
+      "title": "The value given to the question does not pass the question's answer schema.",
+      "details": [
+        "violation"
+      ],
+      "fix": "Give a value that passes the question's answer schema, mended where the violation points."
+    },
+    {
+      "reason": "method_not_allowed",
+      "status": 405,
+      "code": "invalid_input",
+      "title": "The trigger takes no request of this method.",
+      "details": [],
+      "fix": "Send the request by a method that the Allow header lists."
+    },
+    {
+      "reason": "sender_unproven",
+      "status": 401,
+      "code": "unauthenticated",
+      "title": "The request does not prove its sender as its trigger asks.",
+      "details": [
+        "step"
+      ],
+      "fix": "Prove the sender as the trigger asks, from the step that the details name where they name one."
+    },
+    {
+      "reason": "unavailable",
+      "status": 503,
+      "code": "transient",
+      "title": "The server could not finish what was asked, which may or may not have been done.",
+      "details": [],
+      "fix": "Make the same request again; the API says what it does when it is made again."
+    },
+    {
+      "reason": "internal_error",
+      "status": 500,
+      "code": "generic",
+      "title": "The server met a fault of its own.",
+      "details": [],
+      "fix": "Tell whoever runs the server, with the time of the request."
+    }
+  ]
+}

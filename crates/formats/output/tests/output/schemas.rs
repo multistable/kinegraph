@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The schemas of the three files that the crate generates, as a reader in another language takes them.
+//! The schemas that the crate generates, as a reader in another language takes them: those of the three files by [`File`], and any other by its path.
 
 use kinegraph_output::generated;
 use serde_json::{Value, json};
@@ -73,6 +73,19 @@ impl File {
         });
         complaints(&alone, value)
     }
+}
+
+/// Returns the complaints of the schema that the crate generates at `path` about a value, none where it passes, or why the schema cannot be read.
+pub(crate) fn complaints_at(path: &str, value: &Value) -> Result<Vec<String>, String> {
+    let text = generated()
+        .into_iter()
+        .find(|file| file.path == path)
+        .map(|file| file.text)
+        .ok_or_else(|| format!("the crate generates no {path}"))?;
+    complaints(
+        &serde_json::from_str(&text).map_err(|error| error.to_string())?,
+        value,
+    )
 }
 
 /// Returns the complaints of a schema about a value, none where it passes, or why the schema cannot be read.
