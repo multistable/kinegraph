@@ -4,7 +4,7 @@
 
 - **access uses no other context:** it is at the bottom of the map. Held by the check `map`.
 - **access keeps no list of spaces.** A space is there for every principal that has a role in it (principals §1), and what was deployed in one is releases' to know: access asks it through the port of `ports/deployed-spaces`, whose adapter a host hands it. Held by a reader.
-- **Every adapter of a port passes the port's suite,** in the adapter's own tests. Held by a reader.
+- **Every adapter of a port passes the port's suite,** in the adapter's own tests, and one whose source can fail to answer also holds there what it answers then, since only it can make its source stop. Held by a reader.
 - **The names that a reply or a refusal writes,** a space's, a role's, a permission's and a check's, are the types of `crates/formats/access`, and stand nowhere else. Held by a reader.
 - **Change this file in the change that adds a crate to the context, or a rule of its own.**
 
@@ -14,6 +14,6 @@
 
 ## Language
 
-Owns, as its page defines them: **space**, **principal**, **credential**, **identity provider**, **role**, **permission**, **act**, **secret name** and **connection**; and, as its contract defines them, **signed credential**, **session**, **listed credential** and **development identity**. A credential's **check** is one of those of principals §2.1 and §2.3, which a refusal names.
+Owns, as its page defines them: **space**, **principal**, **credential**, **identity provider**, **role**, **permission**, **act**, **secret name** and **connection**; and, as its contract defines them, **signed credential**, **session**, **listed credential**, **development identity** and a credential's **check**.
 
 Reads from below: nothing. What it never says, and what it says at a boundary instead, are its page's.

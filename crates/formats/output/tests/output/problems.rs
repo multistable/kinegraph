@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a problem writes, against its reason and against the schema that the crate writes for it.
 
+use std::num::NonZeroU8;
+
 use access::{Check, Permission, Role};
 use kinegraph_output::{
     CredentialRefusedDetails, ForbiddenDetails, MalformedDetails, Problem, Reason, Refusal,
@@ -50,7 +52,9 @@ fn refusal(reason: Reason) -> Option<Refusal> {
         Reason::RunLive => Refusal::RunLive,
         Reason::NotOpen => Refusal::NotOpen,
         Reason::MethodNotAllowed => Refusal::MethodNotAllowed,
-        Reason::SenderUnproven => Refusal::SenderUnproven(SenderUnprovenDetails { step: Some(7) }),
+        Reason::SenderUnproven => Refusal::SenderUnproven(SenderUnprovenDetails {
+            step: NonZeroU8::new(7),
+        }),
         Reason::Unavailable => Refusal::Unavailable,
         Reason::InternalError => Refusal::InternalError,
         Reason::StartRefused | Reason::DeploymentRefused | Reason::AnswerRefused => return None,
@@ -203,6 +207,37 @@ fn a_problem_that_breaks_its_reason_fails_the_schema() {
 
     for problem in planted {
         assert_ne!(complaints_at(SCHEMA, &problem), Ok(Vec::new()), "{problem}");
+    }
+}
+
+/// A problem of a reason that the schema does not know is still held to the form of its members: the address, the status and the reason's name.
+///
+/// Scenario: a problem of the reason `gone`, which no clause of the schema names and which passes it, is planted with one fault at a time: an address of another form, a status of 200 and of 600, and a name with a capital.
+///
+/// Expected behavior:
+/// - each planted problem has a complaint, which only the member's own form can give.
+#[test]
+fn a_problem_of_a_later_reason_keeps_the_form_of_its_members() {
+    let later = json!({
+        "type": "/v1/reasons/gone",
+        "status": 410,
+        "title": "It is gone.",
+        "code": "not_found",
+        "reason": "gone",
+        "details": {},
+        "fix": "Ask for another.",
+    });
+    assert_eq!(complaints_at(SCHEMA, &later), Ok(Vec::new()));
+
+    for (member, value) in [
+        ("type", json!("/v2/reasons/gone")),
+        ("status", json!(200)),
+        ("status", json!(600)),
+        ("reason", json!("Gone")),
+    ] {
+        let mut planted = later.clone();
+        planted[member] = value;
+        assert_ne!(complaints_at(SCHEMA, &planted), Ok(Vec::new()), "{planted}");
     }
 }
 

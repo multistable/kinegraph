@@ -4,31 +4,10 @@
 use kinegraph_access::{Check, NotARole, Permission, Role};
 use serde::Serialize;
 
+use crate::tables::{quoted, table};
+
 /// The page that states the names, as the repository holds it.
 const PRINCIPALS: &str = include_str!("../../../../../docs/spec/principals.md");
-
-/// Returns the words that a text writes in backticks, in its order.
-fn quoted(text: &str) -> Vec<String> {
-    text.split('`')
-        .skip(1)
-        .step_by(2)
-        .map(str::to_owned)
-        .collect()
-}
-
-/// Returns the cells of each row of the table whose header opens with `header`, the header's own first, or none where the page has no such table.
-fn table(page: &str, header: &str) -> Option<Vec<Vec<String>>> {
-    let start = page.find(header)?;
-    let rows = page
-        .get(start..)?
-        .lines()
-        .take_while(|line| line.starts_with('|'));
-    Some(
-        rows.filter(|line| !line.starts_with("|---") && !line.starts_with("|:"))
-            .map(|line| line.split('|').map(|cell| cell.trim().to_owned()).collect())
-            .collect(),
-    )
-}
 
 /// Returns the names of a closed set, as its type writes them, or none where one is not written as a text.
 fn written<T: Serialize>(all: &[T]) -> Option<Vec<String>> {

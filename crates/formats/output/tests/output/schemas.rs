@@ -41,13 +41,7 @@ impl File {
 
     /// Returns the file's generated schema, or why it cannot be read.
     fn schema(self) -> Result<Value, String> {
-        let path = self.path();
-        let text = generated()
-            .into_iter()
-            .find(|file| file.path == path)
-            .map(|file| file.text)
-            .ok_or_else(|| format!("the crate generates no {path}"))?;
-        serde_json::from_str(&text).map_err(|error| error.to_string())
+        schema_at(self.path())
     }
 
     /// Returns the complaints of the file's generated schema about a value, none where it passes, or why the schema cannot be read.
@@ -61,31 +55,42 @@ impl File {
         definition: &str,
         value: &Value,
     ) -> Result<Vec<String>, String> {
-        let schema = self.schema()?;
-        let defs = schema
-            .get("$defs")
-            .filter(|defs| defs.get(definition).is_some())
-            .ok_or_else(|| format!("the schema defines no {definition}"))?;
-        let alone = json!({
-            "$schema": schema.get("$schema"),
-            "$defs": defs,
-            "$ref": format!("#/$defs/{definition}"),
-        });
-        complaints(&alone, value)
+        complaints_of_at(self.path(), definition, value)
     }
 }
 
-/// Returns the complaints of the schema that the crate generates at `path` about a value, none where it passes, or why the schema cannot be read.
-pub(crate) fn complaints_at(path: &str, value: &Value) -> Result<Vec<String>, String> {
+/// Returns the schema that the crate generates at `path`, or why it cannot be read.
+fn schema_at(path: &str) -> Result<Value, String> {
     let text = generated()
         .into_iter()
         .find(|file| file.path == path)
         .map(|file| file.text)
         .ok_or_else(|| format!("the crate generates no {path}"))?;
-    complaints(
-        &serde_json::from_str(&text).map_err(|error| error.to_string())?,
-        value,
-    )
+    serde_json::from_str(&text).map_err(|error| error.to_string())
+}
+
+/// Returns the complaints of the schema that the crate generates at `path` about a value, none where it passes, or why the schema cannot be read.
+pub(crate) fn complaints_at(path: &str, value: &Value) -> Result<Vec<String>, String> {
+    complaints(&schema_at(path)?, value)
+}
+
+/// Returns the complaints of one definition under `$defs` of the schema that the crate generates at `path`, read alone as a reader in another language may read it, about a value; or why it cannot be read.
+pub(crate) fn complaints_of_at(
+    path: &str,
+    definition: &str,
+    value: &Value,
+) -> Result<Vec<String>, String> {
+    let schema = schema_at(path)?;
+    let defs = schema
+        .get("$defs")
+        .filter(|defs| defs.get(definition).is_some())
+        .ok_or_else(|| format!("the schema defines no {definition}"))?;
+    let alone = json!({
+        "$schema": schema.get("$schema"),
+        "$defs": defs,
+        "$ref": format!("#/$defs/{definition}"),
+    });
+    complaints(&alone, value)
 }
 
 /// Returns the complaints of a schema about a value, none where it passes, or why the schema cannot be read.

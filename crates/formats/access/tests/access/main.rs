@@ -3,4 +3,6 @@
 
 mod names;
 mod space;
+mod space_texts;
+mod tables;
 mod written;

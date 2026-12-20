@@ -3,6 +3,7 @@
 
 extern crate graphs as kinegraph_graphs;
 
+mod classes;
 mod contexts;
 mod files;
 mod pages;
@@ -10,6 +11,10 @@ mod problems;
 mod reasons;
 mod refused;
 mod schemas;
+#[path = "../../../access/tests/access/space_texts.rs"]
+mod space_texts;
+#[path = "../../../access/tests/access/tables.rs"]
+mod tables;
 #[path = "../../../graphs/tests/graphs/values.rs"]
 mod values;
 mod whoami;

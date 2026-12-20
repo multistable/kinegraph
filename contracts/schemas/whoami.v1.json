@@ -21,7 +21,7 @@
     "principal",
     "spaces"
   ],
-  "description": "What `whoami` answers: the principal, and its role in each space that its credential is for.",
+  "description": "What `whoami` answers: the principal, and its role in each space that its credential is for.\n\nIt is how both cases of [`Whoami`] are written.",
   "title": "Whoami",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
@@ -50,34 +50,42 @@
       "description": "The name of a space: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most (principals §1)."
     },
     "WhoamiRole": {
-      "oneOf": [
+      "description": "A role, or the development identity, as `whoami` writes it where a role goes.",
+      "anyOf": [
         {
-          "type": "string",
-          "const": "viewer",
-          "description": "The role `viewer`."
-        },
-        {
-          "type": "string",
-          "const": "operator",
-          "description": "The role `operator`."
-        },
-        {
-          "type": "string",
-          "const": "admin",
-          "description": "The role `admin`."
-        },
-        {
-          "type": "string",
-          "const": "worker",
-          "description": "The role `worker`."
+          "$ref": "#/$defs/Role"
         },
         {
           "type": "string",
           "const": "dev",
           "description": "The development identity, which has every permission in every space."
         }
+      ]
+    },
+    "Role": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "viewer",
+          "description": "Watches: reads what the space keeps, and asks what a deployment would change."
+        },
+        {
+          "type": "string",
+          "const": "operator",
+          "description": "Also acts on runs: starts, messages, stops, answers and labels them."
+        },
+        {
+          "type": "string",
+          "const": "admin",
+          "description": "Also changes what is live, and deletes the records of runs that have ended."
+        },
+        {
+          "type": "string",
+          "const": "worker",
+          "description": "Does a space's work: takes jobs and hands in a provider's events, and reads nothing."
+        }
       ],
-      "description": "A role, or the development identity, as `whoami` writes it where a role goes."
+      "description": "A named set of permissions. A credential gives at most one in a space (principals §3)."
     }
   }
 }

@@ -13,7 +13,7 @@ use crate::{Class, Reason};
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Reasons {
     /// Each reason, in the order of the API's table.
-    pub items: Vec<ReasonItem>,
+    items: Vec<ReasonItem>,
 }
 
 impl Reasons {
@@ -25,13 +25,19 @@ impl Reasons {
     /// use kinegraph_output::{Reason, Reasons};
     ///
     /// let reasons = Reasons::all();
-    /// assert_eq!(reasons.items.len(), Reason::ALL.len());
+    /// assert_eq!(reasons.items().len(), Reason::ALL.len());
     /// ```
     #[must_use]
     pub fn all() -> Self {
         Self {
             items: Reason::ALL.into_iter().map(ReasonItem::from).collect(),
         }
+    }
+
+    /// Returns each reason's item, in the order of the API's table.
+    #[must_use]
+    pub fn items(&self) -> &[ReasonItem] {
+        &self.items
     }
 }
 
@@ -40,18 +46,26 @@ impl Reasons {
 pub struct ReasonItem {
     /// The reason's name.
     #[schemars(with = "String", pattern(REASON_PATTERN))]
-    pub reason: Reason,
+    reason: Reason,
     /// The status of a reply that refuses for it.
     #[schemars(range(min = 400, max = 599))]
-    pub status: u16,
+    status: u16,
     /// Its class.
-    pub code: Class,
+    code: Class,
     /// Its sentence.
-    pub title: &'static str,
+    title: &'static str,
     /// The keys that a problem of it may hold in its details.
-    pub details: &'static [&'static str],
+    details: &'static [&'static str],
     /// What the client does next.
-    pub fix: &'static str,
+    fix: &'static str,
+}
+
+impl ReasonItem {
+    /// Returns the reason that the item is of: everything else that it says is the reason's own.
+    #[must_use]
+    pub const fn reason(self) -> Reason {
+        self.reason
+    }
 }
 
 impl From<Reason> for ReasonItem {

@@ -5,6 +5,7 @@ use kinegraph_output::{Reason, Reasons, generated};
 use serde_json::{Value, json};
 
 use crate::schemas::complaints_at;
+use crate::tables::{quoted, table};
 
 /// The page that states the reasons, as the repository holds it.
 const API: &str = include_str!("../../../../../docs/spec/api.md");
@@ -12,25 +13,12 @@ const API: &str = include_str!("../../../../../docs/spec/api.md");
 /// A reason as one side states it: its name, status, class and the keys of its details.
 type Stated = (String, u16, String, Vec<String>);
 
-/// Returns the words that a text writes in backticks, in its order.
-fn quoted(text: &str) -> Vec<String> {
-    text.split('`')
-        .skip(1)
-        .step_by(2)
-        .map(str::to_owned)
-        .collect()
-}
-
 /// Returns the rows of the table of reasons that `page` holds, each as the reason it states, or none where a row has another form.
 fn tabled(page: &str) -> Option<Vec<Stated>> {
-    let header = "| Reason | Status | Class |";
-    let table = page.split_once(header)?.1;
-    table
-        .lines()
-        .skip(2)
-        .take_while(|line| line.starts_with('|'))
-        .map(|line| {
-            let cells: Vec<&str> = line.split('|').map(str::trim).collect();
+    let rows = table(page, "| Reason | Status | Class |")?;
+    rows.iter()
+        .skip(1)
+        .map(|cells| {
             let [_, name, status, class, _, details, _] = cells.as_slice() else {
                 return None;
             };
@@ -145,6 +133,31 @@ fn every_reason_has_two_sentences_of_its_own() {
         assert!(!fixes.contains(&reason.fix()), "{}", reason.name());
         titles.push(reason.title());
         fixes.push(reason.fix());
+    }
+}
+
+/// An item of the list that breaks the form of its reason's name or of a status fails the list's schema.
+///
+/// Scenario: the list is written as JSON, and its first item is planted with one fault at a time: a name with a capital, a name with a hyphen, a status of 200 and a status of 600.
+///
+/// Expected behavior:
+/// - the list passes as written;
+/// - each planted list has a complaint.
+#[test]
+fn a_planted_list_of_reasons_fails_its_schema() {
+    let schema = "contracts/schemas/reasons.v1.json";
+    let written = serde_json::to_value(Reasons::all()).unwrap();
+    assert_eq!(complaints_at(schema, &written), Ok(Vec::new()));
+
+    for (member, value) in [
+        ("reason", json!("Unauthenticated")),
+        ("reason", json!("unknown-route")),
+        ("status", json!(200)),
+        ("status", json!(600)),
+    ] {
+        let mut planted = written.clone();
+        planted["items"][0][member] = value;
+        assert_ne!(complaints_at(schema, &planted), Ok(Vec::new()), "{planted}");
     }
 }
 
