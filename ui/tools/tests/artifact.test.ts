@@ -43,7 +43,8 @@ function changedLeaf(sources: Sources): Sources {
  *
  * Expected behavior:
  * - the readme opens with the system's name and its one line, then the drawing leaf;
- * - the leaves are sections, the kit's leaf a part's guide, and no generated page is among them;
+ * - every other leaf of the repository is a section at its path, `canvases/departures.md` among
+ *   them, but the kit's, which is a part's guide; no generated page is among them;
  * - the canvas's stylesheet is the generated one, byte for byte, and the fonts come with their licences;
  * - the cover comes after what it shows, then `sync.json`, which lists every file and holds the
  *   hash, of 16 hex digits, and the index last, of the page's third form, made new, with no group
@@ -59,19 +60,15 @@ test("the artifact holds its readme, the leaves, the stylesheet, the fonts and t
   expect(text(parts, "README.md")).toMatch(
     /^# kinegraph\n\nThe design tokens[^\n]*\n\n## Drawing a board\n/u,
   );
-  expect(paths).toEqual(
-    expect.arrayContaining([
-      "foundations/colour.md",
-      "patterns/graph.md",
-      "words/words.md",
-      "components/Kit/README.md",
-      "fonts/B612-Regular.ttf",
-      "fonts/OFL-B612.txt",
-    ]),
-  );
-  expect(
-    paths.filter((path) => /tokens\.md|parts\.md|design-rules\.md|drawing\.md/u.test(path)),
-  ).toEqual([]);
+  expect(paths.filter((path) => path.endsWith(".md"))).toEqual([
+    "README.md",
+    ...["colour", "motion", "shape", "type"].map((name) => `foundations/${name}.md`),
+    "components/Kit/README.md",
+    ...["conditions", "graph", "keys", "state"].map((name) => `patterns/${name}.md`),
+    "words/words.md",
+    "canvases/departures.md",
+  ]);
+  expect(paths).toEqual(expect.arrayContaining(["fonts/B612-Regular.ttf", "fonts/OFL-B612.txt"]));
   expect(Buffer.compare(sheet, readFileSync(new URL("kinegraph.css", KIT)))).toBe(0);
   expect(paths.slice(-3)).toEqual([
     "components/Cover/preview.html",

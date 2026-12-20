@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // The design system as the files of a claude.ai Design System artifact, built from the repository
-// so that a session drawing a board on claude.ai reads the same design rules and kit as one in git.
+// so that a board drawn on claude.ai is drawn to the same design rules and kit as one in git.
 //
 // The files stand under `project/`: `README.md`, the system's one line, then the drawing leaf and how
-// a canvas links the kit; the canvas kit, `kinegraph.css`, `tokens.json` and `tokens.css`; the fonts
-// with their licences; the leaves as the artifact's sections, the kit's leaf as
-// `components/Kit/README.md`; the cover, `components/Cover/preview.html`, last; `sync.json`, the
-// hash of all of these and the list of every file; and `design-system.json`, the artifact's index,
-// with `editing: code`, so that its page is read-only and the next build replaces it. What the page
-// keeps in the index, and when the system was first made, are taken from the live index where one
-// is given. Nothing here is committed, and nothing in CI publishes.
+// a canvas links the kit; the canvas's design tokens and stylesheet, `tokens.json`, `tokens.css` and
+// `kinegraph.css`; the faces with their licences; every other leaf as a section at its path, but the
+// kit's leaf as `components/Kit/README.md`; the cover, `components/Cover/preview.html`, after them;
+// `sync.json`, the hash of all of these and the list of every file; and `design-system.json`, the
+// artifact's index, with `editing: code`, so that its page is read-only and the next build replaces
+// it. What the page keeps in the index, and when the system was first made, are taken from the live
+// index where one is given. Nothing here is committed, and nothing in CI publishes.
 import { createHash } from "node:crypto";
 
 import { cover } from "./cover.ts";
@@ -47,7 +47,7 @@ export interface Part {
 export interface Sources {
   /** The text of `canvases/drawing.md`. */
   readonly drawing: string;
-  /** Each leaf of `foundations/`, `patterns/` and `words/`, and `components/kit.md`, by its path in `ui/design-system/`. */
+  /** Each other leaf, by its path in `ui/design-system/`. */
   readonly leaves: readonly Part[];
   /**
    * The canvas's design tokens and stylesheet, and the fonts with their licences, by their paths in

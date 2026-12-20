@@ -10,7 +10,7 @@
 // taken; so is each reason that the contrast pairs are refused, read once the fonts are there, and
 // then a kit that a parser cannot read, at its line.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { isAbsolute, normalize } from "node:path/posix";
+import { basename, isAbsolute, normalize } from "node:path/posix";
 
 import { format, resolveConfig } from "prettier";
 
@@ -105,17 +105,21 @@ export function look(root: URL): Look {
   };
 }
 
-/** Returns the leaves, folder by folder and by name, leaving out the generated pages. */
-export function leaves(root: URL): Leaf[] {
+/** Returns the path of each leaf, folder by folder and by name, leaving out the generated pages. */
+function leafPaths(root: URL): string[] {
   const generated = new Set<string>(Object.values(GENERATED));
   return LEAF_FOLDERS.flatMap((folder) =>
     readdirSync(new URL(`${DESIGN}/${folder}/`, root))
       .filter((name) => name.endsWith(".md"))
       .toSorted()
       .map((name) => `${DESIGN}/${folder}/${name}`)
-      .filter((path) => !generated.has(path))
-      .map((path) => leaf(path, readFileSync(new URL(path, root), "utf8"))),
+      .filter((path) => !generated.has(path)),
   );
+}
+
+/** Returns the leaves, folder by folder and by name, leaving out the generated pages. */
+export function leaves(root: URL): Leaf[] {
+  return leafPaths(root).map((path) => leaf(path, readFileSync(new URL(path, root), "utf8")));
 }
 
 /**
@@ -155,35 +159,32 @@ export function drawnWith(root: URL): Drawn {
   return { kind: "drawn", system: system(sheet, taken.table) };
 }
 
-/** Returns what the Design System artifact is built from, as the repository holds it. */
+/** The leaf of how a board is drawn, which the Design System artifact takes as its readme. */
+const DRAWING = `${DESIGN}/canvases/drawing.md`;
+
+/**
+ * Returns what the Design System artifact is built from, as the repository holds it: the drawing
+ * leaf; each other leaf, by its path in the design system's folder; and the generated files of
+ * `canvas/kit/` by their names, then each face and licence of `fonts/` by its path there.
+ */
 export function artifactSources(root: URL): Sources {
-  const design = new URL(`${DESIGN}/`, root);
-  const generated = new Set<string>(Object.values(GENERATED));
-  const named = (folder: string, test: (name: string) => boolean): string[] =>
-    readdirSync(new URL(`${folder}/`, design))
-      .filter((name) => test(name))
-      .toSorted()
-      .map((name) => `${folder}/${name}`);
-  const leafPaths = [
-    ...["foundations", "patterns", "words"].flatMap((folder) =>
-      named(folder, (name) => name.endsWith(".md")),
-    ),
-    "components/kit.md",
-  ].filter((path) => !generated.has(`${DESIGN}/${path}`));
-  const kit = ["kinegraph.css", "tokens.json", "tokens.css"].map((name) => ({
-    path: name,
-    body: readFileSync(new URL(`canvas/kit/${name}`, design)),
-  }));
-  const fonts = named("fonts", (name) => /\.ttf$|^OFL-/u.test(name)).map((path) => ({
-    path,
-    body: readFileSync(new URL(path, design)),
-  }));
+  const within = (path: string): string => path.slice(DESIGN.length + 1);
+  const kit = Object.values(GENERATED)
+    .filter((path) => path.startsWith(`${DESIGN}/canvas/kit/`))
+    .map((path) => ({ path: basename(path), body: readFileSync(new URL(path, root)) }));
+  const fonts = readdirSync(new URL(`${DESIGN}/fonts/`, root))
+    .filter((name) => /\.ttf$|^OFL-/u.test(name))
+    .toSorted()
+    .map((name) => `${DESIGN}/fonts/${name}`)
+    .map((path) => ({ path: within(path), body: readFileSync(new URL(path, root)) }));
   return {
-    drawing: readFileSync(new URL("canvases/drawing.md", design), "utf8"),
-    leaves: leafPaths.map((path): Part => ({
-      path,
-      body: readFileSync(new URL(path, design), "utf8"),
-    })),
+    drawing: readFileSync(new URL(DRAWING, root), "utf8"),
+    leaves: leafPaths(root)
+      .filter((path) => path !== DRAWING)
+      .map((path): Part => ({
+        path: within(path),
+        body: readFileSync(new URL(path, root), "utf8"),
+      })),
     copied: [...kit, ...fonts],
   };
 }
