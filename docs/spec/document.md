@@ -232,6 +232,7 @@ These add to the words of the foundations and of the types page.
 | **source** | where a path starts: the input, a node, the time, the run, its space, a secret, an event |
 | **slot** | a path between `{{` and `}}` in a template. The value at the path is printed there |
 | **subject** | the path that a predicate tests |
+| **names**, of a document and a kind | a document names the kind of each of its nodes, and each kind that a node's configuration lists in the field that the node's kind's manifest marks with `node_kinds` (§2) |
 
 Never said, with what is said instead:
 

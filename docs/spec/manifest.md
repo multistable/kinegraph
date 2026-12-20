@@ -231,7 +231,7 @@ The check validates each example against the manifest that holds it: `with` agai
 
 **A manifest's *digest* is the SHA-256 of its canonical form** (document §1). Like a document's, the form is of the manifest as it was worked out: no schema in it is rewritten.
 
-**A deployment carries the manifests that its documents name.** A revision of a workflow is its document together with those manifests, each by its digest. A run keeps its revision, and so the manifests that it started with. A change to a manifest alone makes a new revision of each workflow that names the kind.
+**A deployment carries the manifests of the kinds that its documents name.** A revision of a workflow is its document together with those manifests, each by its digest. A run keeps its revision, and so the manifests that it started with. A change to a manifest alone makes a new revision of each workflow that names the kind.
 
 So a manifest has one home, the repository, and a change to it is seen where a change to the code is seen. No server keeps a list of kinds.
 
@@ -282,7 +282,7 @@ These add to the words of the three pages that this one builds on.
 | **mounted**, of a process | its work is one program of a runner's own, started for each firing, which takes no turn |
 | **example** | a configuration, a port and what the port gave, held in a manifest |
 | **lock file** | the file in which a project keeps the manifests of its kinds |
-| **revision** | a workflow's document together with the manifests that it names, as one deployment made them live |
+| **revision** | a workflow's document together with the manifests of the kinds that it names, as one deployment made them live |
 
 Never said, with what is said instead:
 
