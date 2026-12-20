@@ -1,18 +1,40 @@
 // SPDX-License-Identifier: Apache-2.0
 // The design system as the repository holds it: its generated files current, the canvas's
-// stylesheet the one signed off, and its leaves and IDs whole.
-import { readdirSync, readFileSync } from "node:fs";
-import { basename, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+// stylesheet the one signed off, and its leaves and IDs whole; and what the boards are drawn with,
+// refused in a repository with no table or no stylesheet.
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, relative } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { expect, test } from "vitest";
+import { afterAll, expect, test } from "vitest";
 
-import { DESIGN, generate, GENERATED, leaves, look, textOf } from "../src/files.ts";
+import { DESIGN, drawnWith, generate, GENERATED, leaves, look, textOf } from "../src/files.ts";
 import { idFaults, leafFaults } from "../src/leaves.ts";
+import { read as readTable } from "../src/table.ts";
 
 const ROOT = new URL("../../../", import.meta.url);
+const TABLE = "ui/design-system/foundations/tokens.json";
 const outcome = await generate(ROOT);
 const written = outcome.kind === "written" ? outcome.files : [];
+const made: string[] = [];
+
+afterAll(() => {
+  for (const root of made) {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+/** Returns the root of a small repository that holds the files given, and nothing else. */
+function holding(files: Readonly<Record<string, string>>): URL {
+  const root = mkdtempSync(join(tmpdir(), "kinegraph-files-"));
+  made.push(root);
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  }
+  return pathToFileURL(`${root}/`);
+}
 
 /** Returns the path, from the repository's root, of every file under a folder of it. */
 function under(folder: string): string[] {
@@ -131,4 +153,30 @@ test("every ID that the design system names is a design rule's", () => {
   );
   expect(files.filter((path) => path.startsWith(`${DESIGN}/canvases/system/S`))).toHaveLength(18);
   expect(faults).toEqual([]);
+});
+
+/**
+ * A repository with no table or no stylesheet is refused, and says each that does not exist.
+ *
+ * Scenario: the system is read in a small repository with neither, with the stylesheet alone, with
+ * the table alone, and with both, the table one that is refused.
+ *
+ * Expected behavior:
+ * - with both missing, it is refused with a reason for each, the table's first;
+ * - with one missing, it is refused with that one's reason alone;
+ * - with both, it is refused with each reason that the table is refused.
+ */
+test("a repository with no table or no stylesheet is refused, and says each that does not exist", () => {
+  const roots = [holding({}), holding({ [GENERATED.sheet]: "" }), holding({ [TABLE]: "{}" })];
+
+  const said = roots.map((root) => drawnWith(root));
+  const refused = drawnWith(holding({ [TABLE]: "{}", [GENERATED.sheet]: "" }));
+
+  expect(said).toEqual([
+    { kind: "refused", faults: [`${TABLE} does not exist`, `${GENERATED.sheet} does not exist`] },
+    { kind: "refused", faults: [`${TABLE} does not exist`] },
+    { kind: "refused", faults: [`${GENERATED.sheet} does not exist`] },
+  ]);
+  expect(refused.kind).toBe("refused");
+  expect(refused).toEqual(readTable("{}"));
 });

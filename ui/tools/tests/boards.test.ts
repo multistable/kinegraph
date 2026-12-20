@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The check `boards`: the signed-off boards pass it, each fault planted in a small board is refused
-// at its line, by its design rule, CSS that a parser cannot read is refused at its line, a
-// repository with no table or no stylesheet is refused, and the program says each fault and how it
-// exits.
+// at its line, by its design rule, CSS that a parser cannot read is refused at its line, and the
+// program says each fault and how it exits.
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
@@ -21,7 +20,6 @@ import { afterAll, expect, test } from "vitest";
 
 import { ADDITION, boardFaults, type Fault, MENDS, type System } from "../src/boards.ts";
 import { boards, type Drawn, drawnWith, GENERATED } from "../src/files.ts";
-import { read } from "../src/table.ts";
 
 const ROOT = new URL("../../../", import.meta.url);
 const TABLE = "ui/design-system/foundations/tokens.json";
@@ -100,32 +98,6 @@ test("every committed board is drawn on the system", () => {
 
   expect(found.filter(({ path }) => path.includes("/canvases/system/"))).toHaveLength(18);
   expect(faults).toEqual([]);
-});
-
-/**
- * A repository with no table or no stylesheet is refused, and says each that does not exist.
- *
- * Scenario: the system is read in a small repository with neither, with the stylesheet alone, with
- * the table alone, and with both, the table one that is refused.
- *
- * Expected behavior:
- * - with both missing, it is refused with a reason for each, the table's first;
- * - with one missing, it is refused with that one's reason alone;
- * - with both, it is refused with each reason that the table is refused.
- */
-test("a repository with no table or no stylesheet is refused, and says each that does not exist", () => {
-  const roots = [holding({}), holding({ [GENERATED.sheet]: "" }), holding({ [TABLE]: "{}" })];
-
-  const said = roots.map((root) => drawnWith(root));
-  const refused = drawnWith(holding({ [TABLE]: "{}", [GENERATED.sheet]: "" }));
-
-  expect(said).toEqual([
-    { kind: "refused", faults: [`${TABLE} does not exist`, `${GENERATED.sheet} does not exist`] },
-    { kind: "refused", faults: [`${TABLE} does not exist`] },
-    { kind: "refused", faults: [`${GENERATED.sheet} does not exist`] },
-  ]);
-  expect(refused.kind).toBe("refused");
-  expect(refused).toEqual(read("{}"));
 });
 
 /**
