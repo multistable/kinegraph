@@ -113,4 +113,4 @@ A second file of settings for the same tool is a second set of rules.
 
 ## One word for one thing
 
-A word that a hub owns, under its `## Language`, is used in that sense in names, comments and messages, and nothing else is called by it. Held by a reader.
+A context's words belong under `## Language` on its page of `docs/spec/`; any other part's under its hub's, or on the page or guide that §3 of [`docs/spec/contexts.md`](../../../docs/spec/contexts.md) names for that part. Inside a context, a word that the context owns has one meaning; a word that it reads from another context, and a plain word, are not bound by this. An owned word keeps a second sense inside its context only where its rows in §3 say so, as the rows for port and for process do. Inside the context or the part that owns a word, it is used in that sense in names, comments and messages, and nothing else is called by it, save where its rows in §3 say so. Where contexts share a word, each keeps its own sense, and §3 gathers what the contexts' pages name under "Translates at", with other shared words met so far. Held by a reader.

@@ -95,7 +95,7 @@ Never says, with what it says instead (each row from the page on which it stands
 | cardinality | a port emits once, or up to its cap |
 | closed and open, of an object | exact and loose |
 
-**Translates at:** **finding**: the tool's own word, in the root hub, is a report of a fault in the tree; here it is what the check says of a document. **port**: here a node's named output; in the code's layers, a trait that an adapter implements. **event**: intake delivers an event; graphs says only what type it has.
+**Translates at:** **finding**: the tool's own word, in the root hub, is a report of a fault in the tree; here it is what the check says of a document. **port**: here a node's named output; in the code's layers, a trait that an adapter implements. **process**: here a node that stays open while its work waits for events; in the code's layers, the layer `processes`, of long coordination that keeps state across events. **event**: intake delivers an event; graphs says only what type it has.
 
 ## Laws
 

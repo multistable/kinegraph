@@ -28,7 +28,7 @@ intake and rehearsals stand on one line of the map: neither uses the other. A re
 
 ## A word on both sides
 
-Where a word stands in two contexts, each keeps its own sense, and each context's page says where the sense changes under "Translates at". At the boundary, the code translates: a value of one context's word becomes a value of the other's, in the higher context. One concept with two words, or one word for two concepts in one context, is held by a reader.
+Where a word stands in two contexts, each keeps its own sense, and §3 of the [contexts page](../../../../docs/spec/contexts.md) gathers what the contexts' pages name under "Translates at", with other shared words met so far. At the boundary, the code translates: a value of one context's word becomes a value of the other's, in the higher context. Inside a context, a word that the context owns has one meaning; a word that it reads from another context, and a plain word, are not bound by this. An owned word keeps a second sense inside its context only where its rows in §3 say so, as the rows for port and for process do. One concept with two words, or a second sense of an owned word that §3 does not name, is held by a reader.
 
 ## No shared kernel
 
