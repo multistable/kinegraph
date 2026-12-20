@@ -3,7 +3,9 @@
 //!
 //! A credential for one space is answered with that space and its role there. A credential for every space, and the development identity with it, is answered with its role in every space, and with each space in which something was deployed, which the port [`DeployedSpaces`] says; the development identity's role is written `dev`. Only such a credential asks the port.
 
-use access::{RoleInSpace, Whoami, WhoamiRole};
+use std::collections::BTreeMap;
+
+use access::{Whoami, WhoamiRole};
 use deployed_spaces::{DeployedSpaces, Unavailable};
 use principals::{Principal, Scope, Standing};
 
@@ -21,28 +23,20 @@ pub async fn whoami(
         Standing::Listed {
             role,
             scope: Scope::Every,
-        } => WhoamiRole::from(*role),
+        } => WhoamiRole::Role(*role),
         Standing::Listed {
             role,
             scope: Scope::One(space),
         } => {
-            return Ok(Whoami {
+            return Ok(Whoami::Spaces {
                 principal: principal.name().to_owned(),
-                spaces: vec![RoleInSpace {
-                    space: space.clone(),
-                    role: WhoamiRole::from(*role),
-                }],
-                every_space: None,
+                roles: BTreeMap::from([(space.clone(), *role)]),
             });
         }
     };
-    let spaces = deployed.spaces().await?;
-    Ok(Whoami {
+    Ok(Whoami::EverySpace {
         principal: principal.name().to_owned(),
-        spaces: spaces
-            .into_iter()
-            .map(|space| RoleInSpace { space, role })
-            .collect(),
-        every_space: Some(role),
+        role,
+        deployed: deployed.spaces().await?,
     })
 }

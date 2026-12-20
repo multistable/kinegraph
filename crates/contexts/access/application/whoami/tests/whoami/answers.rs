@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `whoami` answers a principal with its name and its role in each space that its credential is for.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::future::{Future, ready};
 use std::pin::pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Context, Poll, Waker};
 
-use access::{Role, RoleInSpace, Space, Whoami, WhoamiRole};
+use access::{Role, Space, Whoami, WhoamiRole};
 use deployed_spaces::{DeployedSpaces, Unavailable};
 use kinegraph_whoami::whoami;
 use principals::{Principal, Scope};
@@ -64,13 +64,9 @@ fn a_credential_for_one_space_is_answered_with_it() {
 
     assert_eq!(
         at_once(whoami(&principal, &deployed)).unwrap(),
-        Ok(Whoami {
+        Ok(Whoami::Spaces {
             principal: "listed:ci".to_owned(),
-            spaces: vec![RoleInSpace {
-                space: space("north").unwrap(),
-                role: WhoamiRole::Operator
-            }],
-            every_space: None,
+            roles: BTreeMap::from([(space("north").unwrap(), Role::Operator)]),
         })
     );
     assert_eq!(deployed.asked.load(Ordering::Relaxed), 0);
@@ -89,26 +85,17 @@ fn a_credential_for_every_space_is_answered_with_what_was_deployed() {
         space("south").unwrap(),
         space("north").unwrap(),
     ])));
-    let answered = |principal: &Principal, role| Whoami {
+    let answered = |principal: &Principal, role| Whoami::EverySpace {
         principal: principal.name().to_owned(),
-        spaces: vec![
-            RoleInSpace {
-                space: space("north").unwrap(),
-                role,
-            },
-            RoleInSpace {
-                space: space("south").unwrap(),
-                role,
-            },
-        ],
-        every_space: Some(role),
+        role,
+        deployed: BTreeSet::from([space("north").unwrap(), space("south").unwrap()]),
     };
     let viewer = Principal::listed("watch", Role::Viewer, Scope::Every);
     let dev = Principal::development();
 
     assert_eq!(
         at_once(whoami(&viewer, &deployed)).unwrap(),
-        Ok(answered(&viewer, WhoamiRole::Viewer))
+        Ok(answered(&viewer, WhoamiRole::Role(Role::Viewer)))
     );
     assert_eq!(
         at_once(whoami(&dev, &deployed)).unwrap(),

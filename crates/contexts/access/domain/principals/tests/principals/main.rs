@@ -5,3 +5,5 @@ mod credentials;
 mod in_space;
 mod origin;
 mod roles;
+#[path = "../../../../../../formats/access/tests/access/tables.rs"]
+mod tables;

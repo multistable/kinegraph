@@ -107,7 +107,7 @@ impl Listening {
                 }
             })?;
         let address = listener.local_addr().map_err(Unserved::Unrun)?;
-        let routes = Routes::new(described, phases.clone(), address.port());
+        let routes = Routes::new(described, phases.clone(), address);
         let signals = {
             let _entered = runtime.enter();
             let interrupt = signal(SignalKind::interrupt()).map_err(Unserved::Unrun)?;

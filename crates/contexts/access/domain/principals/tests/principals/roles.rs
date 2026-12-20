@@ -4,31 +4,25 @@
 use access::{Permission, Role};
 use kinegraph_principals::holds;
 
+use crate::tables::{quoted, table};
+
 /// The page that states the table, as the repository holds it.
 const PRINCIPALS: &str = include_str!("../../../../../../../docs/spec/principals.md");
 
 /// Returns, for each permission of the page's table of §3 in its order, the roles whose column says `yes`, or none where the page has no such table.
-fn table(page: &str) -> Option<Vec<(String, Vec<String>)>> {
-    let start = page.find("| Permission | Lets a principal |")?;
-    let mut rows = page
-        .get(start..)?
-        .lines()
-        .take_while(|line| line.starts_with('|'))
-        .map(|line| line.split('|').map(str::trim).collect::<Vec<_>>());
+fn given(page: &str) -> Option<Vec<(String, Vec<String>)>> {
+    let mut rows = table(page, "| Permission | Lets a principal |")?.into_iter();
     let header = rows.next()?;
     let roles = header.get(3..header.len().checked_sub(1)?)?.to_vec();
-    rows.skip(1)
-        .map(|row| {
-            let permission = row.get(1)?.trim_matches('`').to_owned();
-            let given = roles
-                .iter()
-                .zip(row.get(3..)?)
-                .filter(|&(_, cell)| *cell == "yes")
-                .map(|(role, _)| (*role).to_owned())
-                .collect();
-            Some((permission, given))
-        })
-        .collect()
+    rows.map(|row| {
+        let permission = quoted(row.get(1)?).into_iter().next()?;
+        let given = (roles.iter().zip(row.get(3..)?))
+            .filter(|&(_, cell)| cell == "yes")
+            .map(|(role, _)| role.clone())
+            .collect();
+        Some((permission, given))
+    })
+    .collect()
 }
 
 /// Each role holds the permissions that the page's table gives it, and no other.
@@ -51,5 +45,5 @@ fn each_role_holds_what_the_pages_table_gives_it() {
         })
         .collect();
 
-    assert_eq!(held, table(PRINCIPALS).unwrap());
+    assert_eq!(held, given(PRINCIPALS).unwrap());
 }

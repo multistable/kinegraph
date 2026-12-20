@@ -71,19 +71,24 @@ fn head_names_no_call() {
     assert_eq!(head.body, b"");
 }
 
-/// Every request but those of the open routes is judged, and one that names no call is `unknown_route`, as a problem, which a caller that sent a body reads; a reason that is not one is `not_found`.
+/// Every request but those of the open routes is judged, and one that names no call is `unknown_route`, as a problem, which a caller that sent a body reads; an address under `/v1/reasons/` that names no reason names no call either.
 ///
-/// Scenario: a running server in development mode is sent `GET` on paths that no route has, then `POST` with a body of 2,097,152 bytes, the most that a call takes, on such a path and on `/v1/describe`, then `GET` on `/v1/reasons/nothing`.
+/// Scenario: a running server in development mode is sent `GET` on paths that no route has, then `POST` with a body of 2,097,152 bytes, the most that a call takes, on such a path and on `/v1/describe`.
 ///
 /// Expected behavior:
-/// - each call on no route, and the `POST` on an open route, is answered 404 `unknown_route`;
-/// - the reason that is not one is answered 404 `not_found`.
+/// - each call on no route, `/v1/reasons/nothing` among them, and the `POST` on an open route, is answered 404 `unknown_route`.
 #[test]
 fn what_no_route_takes_is_refused() {
     let (_running, address) = Running::ready();
     let body = vec![b'a'; 2_097_152];
 
-    for path in ["/v1", "/livez/", "/v1/describe/x", "//index.html"] {
+    for path in [
+        "/v1",
+        "/livez/",
+        "/v1/describe/x",
+        "//index.html",
+        "/v1/reasons/nothing",
+    ] {
         let answer = call(address, "GET", path, b"");
         assert_eq!(
             (answer.status, answer.reason()),
@@ -99,11 +104,6 @@ fn what_no_route_takes_is_refused() {
             "{path}"
         );
     }
-    let nothing = call(address, "GET", "/v1/reasons/nothing", b"");
-    assert_eq!(
-        (nothing.status, nothing.reason()),
-        (404, "not_found".to_owned())
-    );
 }
 
 /// A server in development mode answers `whoami` as the development identity to a caller with no credential and no page, or its own page, and refuses one from another page.
