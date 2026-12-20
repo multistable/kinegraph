@@ -85,11 +85,11 @@ A stand-in may give, by its `type`, one of the errors that the engine, the worke
 | `payload` | what it emits there. Left out, it is an empty object | |
 | `after_seconds` | how long after the firing started, 0 or more. Left out, it is 0 | |
 
-For a process, `port` is one of the node's ports, `failed` among them, where the payload is an error (document §4). For a call it is `completed`, where the payload is the called run's output; `failed`, where the payload is the called run's error, and that run is taken to have ended as `failed`; or the name of an emit that the call has a port for. An emission on a port that closes ends the firing (machine §5.4, §5.7), and a stand-in that has none leaves its firing open.
+For a process, `port` is one of the node's ports, `failed` among them, where the payload is an error (errors §1). For a call it is `completed`, where the payload is the called run's output; `failed`, where the payload is the called run's error, and that run is taken to have ended as `failed`; or the name of an emit that the call has a port for. An emission on a port that closes ends the firing (machine §5.4, §5.7), and a stand-in that has none leaves its firing open.
 
 A rehearsal starts no run for a call, so it shows none of the four ways in which a call fails before its run exists (kinds §5).
 
-**A stand-in's payload is held to its port.** A scenario is refused where an `output`, or a `payload`, does not pass the schema of the port that it is for, as the check works that schema out for the node (types §2.2). A call's ports are the exception. What `completed` and an emit's port give is stated by the callee (types §2.7), and a rehearsal has the caller's document alone: a payload there is held to nothing, and one on `failed` to the form of an error (document §4).
+**A stand-in's payload is held to its port.** A scenario is refused where an `output`, or a `payload`, does not pass the schema of the port that it is for, as the check works that schema out for the node (types §2.2). A call's ports are the exception. What `completed` and an emit's port give is stated by the callee (types §2.7), and a rehearsal has the caller's document alone: a payload there is held to nothing, and one on `failed` to the form of an error (errors §1).
 
 ## 3. Arrivals
 

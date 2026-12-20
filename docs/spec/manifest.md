@@ -86,7 +86,7 @@ The keyword covers its position and every position inside it. A position inside 
 | `closes` | `true`, where an emission on the port is its firing's closing emission | a process's port alone |
 | `cap` | the most emissions that one firing makes on the port, an integer of 1 or more. Left out, the port emits once | a process's port that does not close |
 
-**An effect states one port, `main`.** Its shape gives it a second, `error`, which has the type of an error (document §4). **A process states each port that it emits on, but for those that it leaves to its nodes (below), and at least one that closes.** An emission on a port that closes ends the firing (foundations §2.1), so such a port emits once. Its shape gives it one more port that closes, `failed`, on which it closes where its work fails (foundations §2.3), also with the type of an error. A manifest states no port named `error` or `failed`.
+**An effect states one port, `main`.** Its shape gives it a second, `error`, which has the type of an error (errors §1). **A process states each port that it emits on, but for those that it leaves to its nodes (below), and at least one that closes.** An emission on a port that closes ends the firing (foundations §2.1), so such a port emits once. Its shape gives it one more port that closes, `failed`, on which it closes where its work fails (foundations §2.3), also with the type of an error. A manifest states no port named `error` or `failed`.
 
 **A kind states its own failures.** `failures` gives each error type that the kind's code fails with a `description` and, where such an error holds any, the schema of its `details` ([errors](errors.md) §4). A process states there the errors that it closes on `failed` with, too.
 
