@@ -212,7 +212,6 @@ These add to the words of the pages that this one builds on.
 | **step**, of the machine | one call of the machine: one occurrence taken in, and everything that it makes ready fired |
 | **turn** | one piece of a process's work: the state and one event go in, and the state, emissions and timers come out |
 | **event**, of a process | what one turn takes: the process's start, a message of its own, or one of its timers |
-| **result**, **failure** | what an attempt gave, or the error that it ended with |
 
 Never said, with what is said instead:
 

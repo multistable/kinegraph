@@ -120,4 +120,4 @@ Each law names what holds it.
 
 **Why the metrics ask a credential.** They say which spaces a server has and how much each does, which no principal of one space may learn of another (principals §4).
 
-**Why a delete does not reach into Temporal.** Temporal forgets a program that has ended when its own time is up, and that time is set once, for the namespace. A second way to forget would have to find every program that a run ever had, and would be one more thing that can half happen.
+**Why a delete does not reach into Temporal.** Temporal forgets a program that has ended when its own time is up, and that time is set once, for the Temporal namespace. A second way to forget would have to find every program that a run ever had, and would be one more thing that can half happen.

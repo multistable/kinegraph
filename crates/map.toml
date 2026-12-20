@@ -42,7 +42,7 @@ infrastructure = ["hosts"]
 says = "The programs: each composes, and holds no logic."
 
 [row.cli]
-says = "The program's commands, and the typed client of its HTTP API."
+says = "The program's leaves, and the typed client of its HTTP API."
 
 [row.packs]
 says = "Sets of kinds, built on `sdk` and `formats` alone, as anyone's pack is."

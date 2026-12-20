@@ -67,6 +67,9 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | delivery | intake | one arrival from outside that a registration is found for and whose sender is proven. It holds an event, unless what was sent cannot be read as one |
 | delivery | runs | not said of what a node receives: a **message** |
 | delivery | rehearsals | not said of what a scenario sends: an **arrival** |
+| duplicate | runs | an arrival whose id was taken before |
+| duplicate | runs | the verdict of a start whose key names a run |
+| duplicate | intake | a delivery whose key names a run that an earlier start made |
 | event | graphs | **event, of a trigger**: what is delivered to a trigger, and starts a run. graphs says what type it has, and intake delivers it |
 | event | runs | **event, of a process**: what one turn takes: the process's start, a message of its own, or one of its timers |
 | event | runs | not said of what the machine takes: an **occurrence** |
@@ -88,6 +91,8 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | key | access | an identity provider's key, which signs a credential |
 | layer | the workspace, in [`crates/AGENTS.md`](../../crates/AGENTS.md) | one of a context's six folders, from `api` down to `domain` |
 | layer | the program, on the [settings](settings.md) page | one of the five places that a setting's value comes from |
+| live | releases | of a revision: the one that a new run of its workflow starts from |
+| live | runs | of a run: one that has not ended |
 | lock file | graphs | the file in which a project keeps the manifests of its kinds, which a deployment reads |
 | lock file | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | the file that locks a member's dependencies: it is committed, and the checks run with `--locked` |
 | map | graphs | a node that emits one token for each item of a list |
@@ -106,13 +111,13 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | process | the code's layers, in the [architecture](../../.agents/skills/architecture/SKILL.md) skill | the layer `processes`: long coordination that keeps state across events. Both senses stay inside a context, since a layer of each context's code is named `processes` |
 | program | runs | a program that someone runs: a host or a worker |
 | program | runs, on the [Temporal runner](temporal.md) page | **a program of Temporal's**, always said so: what Temporal calls a workflow |
-| provider | graphs | an outside system whose catalogue defines kinds |
+| provider | graphs | code whose kinds an outside system's catalogue defines, which serves that system and runs outside the server |
 | provider | access | not said alone: an **identity provider**, said in full, is an outside system that says who a principal is |
 | provider | the program, on the [pack](pack.md) page | not said of a model's vendor: **the model's service** |
 | record | runs | what a reader is shown of a run |
 | record | a read of a change, in [`REVIEW.md`](../../REVIEW.md) | the one line that a read leaves as a comment on the pull request, the newest of which `land` reads |
 | refusal | releases | a deployment that is not made, with why |
-| refusal | runs | the plain sense: the machine refuses an emission by the first refusal of law 5 that applies, and a message by its verdict. A refusal is recorded, never raised |
+| refusal | runs | the plain sense: the machine refuses an emission by the first refusal of law 5 that applies, and a message by its verdict, which is never raised, and which the record keeps unless the run has ended (foundations §2.5) |
 | refusal | graphs | the plain sense: the check refuses a document, with findings |
 | refusal | intake | not said of a delivery that intake takes no further: a **rejected delivery** |
 | refusal | the program, on the [API](api.md) page | a request that is not done, whose body is a **problem** |

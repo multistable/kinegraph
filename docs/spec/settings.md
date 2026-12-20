@@ -44,8 +44,8 @@ A cell that says *none* means that the setting has no value until one is given. 
 | `runner.temporal.ca` | a path | none | | `KINEGRAPH_RUNNER_TEMPORAL_CA` | | A file of certificates, in PEM, against which Temporal's certificate is verified, in place of the system's own |
 | `runner.temporal.api_key_file` | a path | none | | `KINEGRAPH_RUNNER_TEMPORAL_API_KEY_FILE` | | The file that holds the API key that proves the server to Temporal: one line of text, which the server sends with each request. A server with none presents nothing. No certificate of the server's own is presented |
 | `runner.temporal.queue` | a text | `kinegraph` | | `KINEGRAPH_RUNNER_TEMPORAL_QUEUE` | | The server's queue (Temporal runner §2) |
-| `runner.temporal.worker_deployment` | a text | the server's queue's name | | `KINEGRAPH_RUNNER_TEMPORAL_WORKER_DEPLOYMENT` | | The worker deployment that the server's workers tell Temporal (Temporal runner §7) |
-| `runner.temporal.build` | a text | the program's version | | `KINEGRAPH_RUNNER_TEMPORAL_BUILD` | | The build that the server's workers tell Temporal (Temporal runner §7, versions §4) |
+| `runner.temporal.worker_deployment` | a text | the server's queue's name | | `KINEGRAPH_RUNNER_TEMPORAL_WORKER_DEPLOYMENT` | | The worker deployment that the server's workers of Temporal's tell Temporal (Temporal runner §7) |
+| `runner.temporal.build` | a text | the program's version | | `KINEGRAPH_RUNNER_TEMPORAL_BUILD` | | The build that the server's workers of Temporal's tell Temporal (Temporal runner §7, versions §4) |
 | `runner.temporal.queues` | a table from a namespace of kinds (document §2) to a queue's name | empty | | | | The queue of each namespace's jobs (Temporal runner §5). `{space}` in a name stands for the job's space. A namespace that the table leaves out has the queue of its own name |
 | `access.identity_providers` | a list of at most eight tables (§3) | empty | | | | The identity providers that the server trusts (principals §2.1), and which of them is the one for people (principals §2.2) |
 | `access.credentials` | a list of tables (§3) | empty | | | | The listed credentials (principals §2.3) |
@@ -64,7 +64,7 @@ A cell that says *none* means that the setting has no value until one is given. 
 | `space` | a space's name; or `"*"`, which is every space; or a table with the one key `claim`, the name of the claim that holds the space |
 | `role` | one of the four roles; or a table with `claim`, a claim's name, and `gives`, a list of tables that each hold a `value` and a `role`, read in their order |
 | `people` | `true`, on the one for people. Left out, it is `false` |
-| `client_secret_file` | a path, on the one for people alone: the file that holds the client's secret, where the provider asks for one |
+| `client_secret_file` | a path, on the one for people alone: the file that holds the client's secret, where the identity provider asks for one |
 | `scopes` | a list of texts, on the one for people alone: the scopes to ask for beside `openid` |
 
 **A listed credential** is one table of `access.credentials`, with four keys: `name`, a text; `role`, one of the four roles; `space`, a space's name, or `"*"` for every space; and `sha256`, the SHA-256 of the credential as it is presented, in 64 hexadecimal digits.

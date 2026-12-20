@@ -25,7 +25,7 @@ A record is not what a run goes on from. A run goes on from the occurrences that
 | `status` | `pending`, `running`, or how the run ended (§3) |
 | `written_by` | who wrote the status: `machine` or `runner` (§3) |
 | `error` | where the run ended as `failed`: an error's `type`, `message` and `details` (document §4) |
-| `trigger` | the id of the trigger that the run started from. Its firing's emission is the run's event |
+| `trigger` | the id of the trigger that the run started from. Its firing's emission is the run's event of a trigger |
 | `started_by` | the name of the principal that started the run, for a start by name. A run that a request at the door, a provider's event or a call started has none |
 | `caller` | where the run was called: the caller's run, node, tag and depth |
 | `key` | the start's key, where it had one |

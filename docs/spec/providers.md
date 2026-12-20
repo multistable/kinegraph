@@ -1,6 +1,6 @@
 # Providers
 
-How a workflow acts at an outside system, and how it starts from what happens there. A *provider* is an outside system whose catalogue defines kinds ([graphs](graphs.md)): its actions are effects, and its events are triggers. Whoever runs kinegraph serves a provider with code of their own, which runs outside the server. This page says what that code is asked and what it may ask: the manifest of an event's kind, the connection that a node names, the work that a worker takes by namespace, the upkeep of subscriptions, and the delivery that a provider hands in. It builds on [the document](document.md), [the manifest](manifest.md), [the worker protocol](worker.md), [starts](starts.md) and [deployments](deployments.md), and uses their words and those of [intake](intake.md) and [access](access.md).
+How a workflow acts at an outside system, and how it starts from what happens there. A *provider* is code whose kinds an outside system's catalogue defines, which serves that system and runs outside the server ([graphs](graphs.md)): the system's actions are effects, and its events are triggers. Whoever runs kinegraph runs the provider. This page says what a provider is asked and what it may ask: the manifest of an event's kind, the connection that a node names, the work that a worker takes by namespace, the upkeep of subscriptions, and the delivery that a provider hands in. It builds on [the document](document.md), [the manifest](manifest.md), [the worker protocol](worker.md), [starts](starts.md) and [deployments](deployments.md), and uses their words and those of [intake](intake.md) and [access](access.md).
 
 ## 1. A provider and its kinds
 
@@ -14,9 +14,9 @@ A provider is known by a namespace (document §2), and every kind of that namesp
 
 **An event is a trigger,** and its kind has a manifest of a third shape (§2).
 
-**A provider's manifests come from the catalogue,** where an author's come from code. They stand in the lock file as any manifest does, a deployment carries them, and a revision keeps them (manifest §5). So the check reads a provider's kinds beside the document and asks no provider, and a change to one is seen where a change to the code is seen.
+**A provider's manifests come from the outside system's catalogue,** where an author's come from code. They stand in the lock file as any manifest does, a deployment carries them, and a revision keeps them (manifest §5). So the check reads a provider's kinds beside the document and asks no provider, and a change to one is seen where a change to the code is seen.
 
-What a provider's code does is four things, and each has its own road:
+What a provider does is four things, and each has its own road:
 
 | It | When | Stated in |
 |---|---|---|
@@ -27,7 +27,7 @@ What a provider's code does is four things, and each has its own road:
 
 A library for writing a provider gives its author these as five functions: `describe`, `act`, `ensure`, `remove` and `receive`. A provider of actions alone has the first two.
 
-The server runs no provider's code, takes no request of an outside system for a provider, and keeps no credential of one.
+The server runs no provider, takes no request of an outside system for a provider, and keeps no credential of an outside system (§3).
 
 ## 2. The manifest of an event's kind
 
@@ -90,7 +90,7 @@ A *connection* is the name of an account at an outside system (access). A node n
 
 A manifest of any shape may hold `connection`, which is `required` or `optional`. Left out, a node of the kind names none. The check holds a node to it: a connection where the kind takes one, and one where the kind requires it.
 
-**kinegraph keeps the name and nothing more.** It holds no credential of an outside system, runs no sign-in and has no list of accounts. The provider's code resolves the name where its work runs, for the space that the work is of, as a worker's library resolves a secret's (worker §2).
+**kinegraph keeps the name and nothing more.** It holds no credential of an outside system, runs no sign-in and has no list of accounts. The provider resolves the name where its work runs, for the space that the work is of, as a worker's library resolves a secret's (worker §2).
 
 A job carries its node's connection in a field of its own, `connection`, beside `given`, and leaves the field out where the node names none. Where a connection is optional and a node names none, the provider chooses one for the space. Where the provider knows no connection of the name, the attempt fails with an error of type `connection.not_found`, and no further attempt is made.
 
@@ -115,7 +115,7 @@ A subscription is in one of four states:
 | `failed` | the last upkeep did not make it, with the error |
 | `removing` | it is no longer wanted, it has an id, and its provider has not yet said that it is gone |
 
-A subscription keeps its id from the first answer that gives one until its provider answers that it is gone, whatever its state becomes meanwhile. One that is no longer wanted and has no id is forgotten at once. One that is wanted again while it is `removing` is `pending`, and keeps its id.
+A subscription keeps its id from the first result that gives one until its provider answers that it is gone, whatever its state becomes meanwhile. One that is no longer wanted and has no id is forgotten at once. One that is wanted again while it is `removing` is `pending`, and keeps its id.
 
 **Upkeep follows every deployment.** After each deployment of a space that is made, the one that changed nothing too (deployments §5), intake asks runs for one job of each namespace that has a subscription in the space. The job states the whole of what is wanted, not what changed:
 
@@ -137,14 +137,14 @@ This object is the job's `given`. `deployment` is the deployment's number (deplo
 
 A result that does not hold the two lists in this form does not pass, and its attempt is a failed one, as any attempt is whose result does not pass (worker §3).
 
-**An answer is applied to a subscription as it then is,** which a deployment may have changed since the job was asked. When the job settles with a result:
+**A result is applied to a subscription as it then is,** which a deployment may have changed since the job was asked. When the job settles with a result:
 
-- A key of a subscription that the job asked for, and that is still wanted, is `listening` under the `id` that was answered for it, or `failed` with its `error`. One that the result does not name is `failed`, and its error says that the provider gave no answer for it.
+- A key of a subscription that the job asked for, and that is still wanted, is `listening` under the `id` that was answered for it, or `failed` with its `error`. One that the result does not name is `failed`, and its error says that the result held nothing for it.
 - An `id` that is answered for a key of a subscription that is no longer wanted is kept, and its subscription is `removing`, so that the next upkeep asks for its removal.
 - A subscription whose removal is answered without an error is forgotten. Where it is wanted again, it loses its id and stays `pending`, and the next upkeep asks for it anew.
 - Any other removal that the job asked for changes nothing: its subscription stays as it is. What a result names that the job did not ask is ignored.
 
-When the job's last attempt fails, each key of a subscription that the job asked for, and that is still wanted, is `failed` with that attempt's error, and nothing else changes. A subscription that came to be wanted after the job was asked stays `pending` either way. Each subscription says the number of the deployment whose upkeep last settled it, so a reader can tell an answer to its own deployment from an earlier one.
+When the job's last attempt fails, each key of a subscription that the job asked for, and that is still wanted, is `failed` with that attempt's error, and nothing else changes. A subscription that came to be wanted after the job was asked stays `pending` either way. Each subscription says the number of the deployment whose upkeep last settled it, so a reader can tell a result for its own deployment from one for an earlier one.
 
 **One upkeep of a namespace is in flight in a space at a time.** Where a deployment is made while one is in flight, its own is asked when that one ends, and states what is wanted and unwanted then. Where several were made meanwhile, the newest alone is asked: each states the whole.
 
@@ -154,7 +154,7 @@ When the job's last attempt fails, each key of a subscription that the job asked
 
 ## 6. What a provider hands in
 
-An outside system sends its events to the provider, at an address that the provider's own code serves. That code proves the request as the system has it proven, by a signature or otherwise, reads it into events, and hands each to intake with one call, `deliver`. Like the worker's three (worker §3), the call names the space and carries the protocol's version, and its caller presents a credential, which access holds to the space. The [API](api.md) page says how the call is written (§7.3).
+An outside system sends its events to the provider, at an address that the provider serves. The provider proves the request as the system has it proven, by a signature or otherwise, reads it into events, and hands each to intake with one call, `deliver`. Like the worker's three (worker §3), the call names the space and carries the protocol's version, and its caller presents a credential, which access holds to the space. The [API](api.md) page says how the call is written (§7.3).
 
 | Field | What it holds |
 |---|---|
@@ -226,7 +226,7 @@ Never said, with what is said instead:
 
 ## Why
 
-**Why a provider's code runs outside the server.** Inside it, an outside system's code and its credentials would be the engine's, and a new system would need a release of kinegraph. An adopter that already speaks to a system, with one writer of what is set there, would find a second writer in the engine undoing the first.
+**Why a provider runs outside the server.** Inside it, a provider and the credentials it holds for its outside system would be the engine's, and a new system would need a release of kinegraph. An adopter that already speaks to a system, with one writer of what is set there, would find a second writer in the engine undoing the first.
 
 **Why a provider's actions and events are kinds, and not one general kind with the action as a field.** The type of the arguments would then depend on the values of other fields. That needs a second rule for types, a second part of the lock file, and a second thing for a deployment to carry. As kinds, a provider's actions are checked, locked, compared and deployed by the rules that every kind has.
 
@@ -242,7 +242,7 @@ Never said, with what is said instead:
 
 **Why a deployment does not wait for a subscription.** A deployment covers a space. Were it to wait, one outside system's failure would hold every other workflow's change, and a deployment could no longer be judged without asking anyone.
 
-**Why an id that is answered for a key of a subscription no longer wanted is kept.** The provider has set something at the outside system by then. Were the answer dropped, nothing would ever ask for its removal.
+**Why an id that is answered for a key of a subscription no longer wanted is kept.** The provider has set something at the outside system by then. Were that result dropped, nothing would ever ask for its removal.
 
 **Why a failed upkeep leaves a subscription its id.** The outside system may well still send, and what it sends must still find its triggers. The state says that the last upkeep could not confirm the subscription, and the id is what a delivery is found by.
 
