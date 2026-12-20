@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // The program that writes the generated files, run in a small repository of the test's own: what
 // it says and how it exits when a file is stale, when the table is refused and when it is given a
-// word that it does not take, and the refusal of a table whose font has no file and of a repository
-// with no table, no contrast pairs or no kit.
+// word that it does not take; the refusal of a table whose font has no file and of a repository
+// with no table, no contrast pairs or no kit; and how a page is laid out.
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
@@ -199,6 +199,41 @@ function writtenWith(files: Readonly<Record<string, string>>): Promise<Outcome> 
 function faultsOf(outcome: Outcome): readonly string[] {
   return outcome.kind === "refused" ? outcome.faults : [];
 }
+
+/** Returns the length of each line of prose of the index of design rules, written with the files given. */
+async function prose(files: Readonly<Record<string, string>>): Promise<number[]> {
+  const outcome = await generate(pathToFileURL(`${repository(table(), files)}/`));
+  const written = outcome.kind === "written" ? outcome.files : [];
+  return (written.find(({ path }) => path === GENERATED.rulesPage)?.text ?? "")
+    .split("\n")
+    .filter((line) => line !== "" && !line.startsWith("<!--") && !line.startsWith("|"))
+    .map((line) => line.length);
+}
+
+/**
+ * A page is laid out as the repository's options for Prettier say, as the check `layout` lays out
+ * every other file.
+ *
+ * Scenario: the files are written from two small repositories: one with no options for Prettier,
+ * and one whose options wrap prose at 40 characters.
+ *
+ * Expected behavior:
+ * - with no options, the index of design rules says what it is on one line, of more than 40
+ *   characters;
+ * - with the options, every line of its prose is of 40 characters or fewer.
+ */
+test("a page is laid out as the repository's options for Prettier say", async () => {
+  const [plain, wrapped] = await Promise.all([
+    prose({}),
+    prose({ ".prettierrc.yaml": "proseWrap: always\nprintWidth: 40\n" }),
+  ]);
+
+  expect([plain.some((length) => length > 40), wrapped.length > plain.length]).toEqual([
+    true,
+    true,
+  ]);
+  expect(wrapped.filter((length) => length > 40)).toEqual([]);
+});
 
 /**
  * A table whose font has no file, or no licence, is refused, and one whose font has both is written.

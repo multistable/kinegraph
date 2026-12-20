@@ -4,10 +4,12 @@
 //
 // Each is written from its sources alone; `files.ts` heads it with a comment that says so, so that
 // a reader changes the source and not the page.
+import { relative } from "node:path/posix";
+
 import { measure, type Pair } from "./contrast.ts";
 import type { Leaf } from "./leaves.ts";
 import { parts } from "./sheet.ts";
-import { type DesignToken, layer, type Table, value } from "./table.ts";
+import { alias, type DesignToken, layer, type Table, value } from "./table.ts";
 
 /** Returns a row of a Markdown table, each `|` of a cell escaped. */
 function row(cells: readonly string[]): string {
@@ -26,11 +28,6 @@ function codes(names: readonly string[]): string {
   return names.map((name) => `\`${name}\``).join(", ");
 }
 
-/** Returns a path from the repository's root as a path from the design system's folder. */
-function inDesign(path: string): string {
-  return path.replace(/^ui\/design-system\//u, "");
-}
-
 /** Returns a design token's value in a theme, with the alias it is written as. */
 function shown(
   colours: readonly DesignToken[],
@@ -38,10 +35,7 @@ function shown(
   theme: "light" | "dark",
 ): string {
   const written = value(colour, theme);
-  if (!written.startsWith("{")) {
-    return `\`${written}\``;
-  }
-  const name = written.slice(1, -1);
+  const name = alias(written);
   const named = colours.find((other) => other.name === name);
   return named === undefined ? `\`${written}\`` : `\`${written}\` ${shown(colours, named, theme)}`;
 }
@@ -129,7 +123,7 @@ export function kitParts(kit: string): [string, string[]][] {
     if (heading !== undefined) {
       found.push([heading, []]);
     }
-    for (const [, name = ""] of line.matchAll(/\.((?:k|is)-[a-z0-9-]+)/gu)) {
+    for (const [name] of line.matchAll(/(?<=\.)(?:k|is)-[a-z0-9-]+/gu)) {
       if (!named.has(name)) {
         named.add(name);
         found.at(-1)?.[1].push(name);
@@ -154,8 +148,11 @@ export function partsPage(table: Table, kit: string): string {
   ].join("\n\n");
 }
 
-/** Returns `design-rules.md`: every design rule by its ID, its leaf and what holds it. */
-export function rulesPage(leaves: readonly Leaf[]): string {
+/**
+ * Returns `design-rules.md`, which stands in the folder given: every design rule by its ID, its
+ * leaf, linked from that folder, and what holds it.
+ */
+export function rulesPage(leaves: readonly Leaf[], folder: string): string {
   return [
     "# Design rules",
     "Every design rule of the design system, by its ID: its leaf, which holds its words and its reason, and what holds it. A design rule is written once, in its leaf.",
@@ -165,7 +162,7 @@ export function rulesPage(leaves: readonly Leaf[]): string {
         rules.map((rule) => [
           rule.id,
           rule.title,
-          `[${inDesign(path)}](${inDesign(path)})`,
+          `[${relative(folder, path)}](${relative(folder, path)})`,
           rule.heldBy ?? "",
         ]),
       ),

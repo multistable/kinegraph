@@ -116,7 +116,7 @@ export async function generate(root: URL): Promise<Outcome> {
   const pages = [
     [GENERATED.tokensPage, "`tokens.json` and `contrast.json`", tokensPage(table, listed)],
     [GENERATED.partsPage, "`kit.css` and `tokens.json`", partsPage(table, kit)],
-    [GENERATED.rulesPage, "the leaves", rulesPage(leaves(root))],
+    [GENERATED.rulesPage, "the leaves", rulesPage(leaves(root), DESIGN)],
   ] as const;
   return {
     kind: "written",

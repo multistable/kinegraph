@@ -2,53 +2,88 @@
 // The leaves: how one is read, and each fault of a leaf, a link or an ID that the checks find.
 import { expect, test } from "vitest";
 
-import { idFaults, leaf, leafFaults, LINE_CAP, linkFaults, type Look } from "../src/leaves.ts";
+import { idFaults, leaf, leafFaults, linkFaults, type Look } from "../src/leaves.ts";
 
 const TESTS = "ui/tools/tests/colour.test.ts";
+const PATH = "ui/design-system/foundations/colour.md";
 
-/** Returns what the checks see of a small repository: a test file, a covered file and a leaf. */
+/** Returns what the checks see of a small repository: test files, covered files and a leaf. */
 function small(): Look {
   const files = new Map([
-    [TESTS, 'test("ink holds", () => {});'],
+    [TESTS, 'test("ink holds", () => {});\n// ink is dark'],
+    ["f", 'test("x", () => {});'],
+    ["a", ""],
     ["ui/design-system/foundations/tokens.json", "{}"],
-    ["ui/design-system/foundations/colour.md", ""],
+    ["ui/design-system/foundations/contrast.json", "{}"],
+    [PATH, ""],
   ]);
   return { exists: (path) => files.has(path), read: (path) => files.get(path) };
 }
 
-/** Returns a leaf's text, with the lines given in place of its covers and its one design rule. */
-function written(covers: string, rule: readonly string[]): string {
-  return ["---", covers, "---", "", "# Colour", "", "Holds the colours.", "", ...rule, ""].join(
+/** Returns a leaf's text, with the lines given in place of its covers and its design rules. */
+function written(covers: string, rules: readonly string[]): string {
+  return ["---", covers, "---", "", "# Colour", "", "Holds the colours.", "", ...rules, ""].join(
     "\n",
   );
 }
 
-const COVERS = "covers:\n  - ui/design-system/foundations/tokens.json";
+/** Returns the faults of one leaf, each without the leaf's path. */
+function faultsOf(source: string): string[] {
+  return leafFaults([leaf(PATH, source)], small()).map((fault) => fault.replace(`${PATH}: `, ""));
+}
+
+const COVERS = [
+  "covers:",
+  "  - ui/design-system/foundations/tokens.json",
+  "  - ui/design-system/foundations/contrast.json",
+].join("\n");
+const WHY = "**Why:** text is read.";
 const RULE = [
   "### DS-COLOUR-001 Ink is dark",
   "",
   "Ink is the darkest colour.",
-  "**Why:** text is read.",
+  WHY,
   `**Held by:** the test "ink holds" in \`${TESTS}\`.`,
 ];
+const SECOND = [
+  "### DS-COLOUR-002 Paper is light",
+  "**Why:** text stands on it.",
+  "**Held by:** a reader.",
+];
+const OPENS =
+  "opens with no `covers:`, as `covers: []` or as a line `  - <path>` for each path that it covers";
+const LACKS = "DS-COLOUR-001 lacks its **Why:** or its **Held by:** line";
+const NO_TEST = 'DS-COLOUR-001 names no test, and does not say "a reader"';
+
+/** Returns a leaf of the lines given, at the limits: one covered path and a rule of one letter. */
+function atLimits(lines: number): string {
+  const filler = Array.from({ length: lines - 12 }, () => "-");
+  return written("covers:\n  - a", [
+    "### DS-A-001 x",
+    ...filler,
+    "**Why:** a.",
+    '**Held by:** the test "x" in `f`.',
+  ]);
+}
 
 /**
- * A leaf is read: what it covers, its title and each design rule with its reason and its holder.
+ * A leaf is read: what it covers, its size and each design rule with its reason and its holder.
  *
- * Scenario: a leaf with one covered file and one design rule is read.
+ * Scenario: a leaf with two covered files and two design rules is read; the second rule's reason
+ * stands right under its heading, and the first holds a heading of the fourth level.
  *
  * Expected behavior:
- * - its covers, title and line count are read;
- * - its design rule's ID, area, title, reason and holder are read;
+ * - its covers and its line count are read, and a heading of the fourth level is no stray;
+ * - each design rule's ID, area, title, reason and holder are read, and stop at the next heading;
  * - it has no fault.
  */
 test("a leaf is read whole", () => {
-  const read = leaf("ui/design-system/foundations/colour.md", written(COVERS, RULE));
+  const read = leaf(PATH, written(COVERS, [...RULE, "#### An example", "", ...SECOND]));
 
-  expect([read.covers, read.title, read.lines]).toEqual([
-    ["ui/design-system/foundations/tokens.json"],
-    "Colour",
-    14,
+  expect([read.covers, read.lines, read.strays]).toEqual([
+    ["ui/design-system/foundations/tokens.json", "ui/design-system/foundations/contrast.json"],
+    20,
+    [],
   ]);
   expect(read.rules).toEqual([
     {
@@ -58,58 +93,115 @@ test("a leaf is read whole", () => {
       why: "text is read.",
       heldBy: `the test "ink holds" in \`${TESTS}\`.`,
     },
+    {
+      id: "DS-COLOUR-002",
+      area: "COLOUR",
+      title: "Paper is light",
+      why: "text stands on it.",
+      heldBy: "a reader.",
+    },
   ]);
   expect(leafFaults([read], small())).toEqual([]);
 });
 
 /**
- * Each fault of a leaf is found: its size, its covers, its IDs and what holds its design rules.
+ * A leaf at each limit is read, and has no fault.
+ *
+ * Scenario: a leaf of 80 lines covers a path of one character, and holds one design rule whose
+ * area and title are each of one letter, held by a test of a one-letter title in a file of a
+ * one-letter name.
+ *
+ * Expected behavior:
+ * - its 80 lines, its covered path and its design rule are read;
+ * - it has no fault.
+ */
+test("a leaf at its limits is read", () => {
+  const read = leaf(PATH, atLimits(80));
+
+  expect([
+    read.lines,
+    read.covers,
+    read.rules.map(({ id, area, title }) => [id, area, title]),
+  ]).toEqual([80, ["a"], [["DS-A-001", "A", "x"]]]);
+  expect(leafFaults([read], small())).toEqual([]);
+});
+
+/**
+ * Each fault of a leaf is found: its size, its covers, its headings, its IDs and what holds its
+ * design rules.
  *
  * Scenario: the leaf is planted with one fault at a time.
  *
  * Expected behavior:
- * - each planted leaf has a fault, and the fault names what is wrong.
+ * - each planted leaf has exactly the faults that name what is wrong.
  */
 test("a planted leaf fault is found", () => {
-  const path = "ui/design-system/foundations/colour.md";
-  const other = ["### DS-TYPE-001 Text is B612", "**Why:** one face.", "**Held by:** a reader."];
-  const planted: [string, string, string][] = [
+  const leafWith = (rules: readonly string[]): string => written(COVERS, rules);
+  const heldBy = (holder: string): string[] => [...RULE.slice(0, 4), `**Held by:** ${holder}`];
+  const stray = (heading: string): [string, string[]] => [
+    leafWith([heading, ...RULE]),
+    [`\`${heading}\` heads no design rule, as \`### DS-<AREA>-NNN <title>\``],
+  ];
+  const planted: [string, string[]][] = [
+    [atLimits(81), ["81 lines, over the 80 that a leaf holds"]],
+    [written("title: Colour", RULE), [OPENS]],
+    [written("covers:", RULE), [OPENS]],
+    [leafWith(RULE).replace("\n---\n\n# Colour", "\n\n# Colour"), [OPENS]],
+    [written("covers:\n  - ", RULE), [OPENS]],
+    [`x\n${leafWith(RULE)}`, [OPENS]],
     [
-      "lines, over the",
-      COVERS,
-      [...Array.from({ length: LINE_CAP }, () => ""), ...RULE].join("\n"),
+      written("covers:\n  - ui/design-system/foundations/gone.json", RULE),
+      ["covers ui/design-system/foundations/gone.json, which does not exist"],
     ],
-    ["opens with no `covers:`", "title: Colour", RULE.join("\n")],
     [
-      "which does not exist",
-      "covers:\n  - ui/design-system/foundations/gone.json",
-      RULE.join("\n"),
+      leafWith([...RULE, "### DS-TYPE-001 Text is B612", WHY, "**Held by:** a reader."]),
+      ["holds design rules of more than one area"],
     ],
-    ["more than one area", COVERS, [...RULE, ...other].join("\n")],
-    ["another design rule's ID", COVERS, [...RULE, ...RULE].join("\n")],
-    ["lacks its **Why:**", COVERS, RULE.slice(0, 3).join("\n")],
-    ["no test of", COVERS, RULE.join("\n").replace("ink holds", "ink is dark")],
-    ["names no test", COVERS, RULE.join("\n").replace(/the test .*/u, "care.")],
+    [leafWith([...RULE, ...RULE]), ["DS-COLOUR-001 is another design rule's ID"]],
+    [leafWith(RULE.filter((line) => line !== WHY)), [LACKS]],
+    [leafWith(RULE.slice(0, 4)), [LACKS]],
+    [leafWith([...RULE.filter((line) => line !== WHY), ...SECOND]), [LACKS]],
+    [
+      leafWith(heldBy(`the test "ink holds not" in \`${TESTS}\`.`)),
+      [`DS-COLOUR-001 names "ink holds not", no test of ${TESTS}`],
+    ],
+    [
+      leafWith(heldBy(`the test "ink is dark" in \`${TESTS}\`.`)),
+      [`DS-COLOUR-001 names "ink is dark", no test of ${TESTS}`],
+    ],
+    [
+      leafWith(heldBy('the test "ink holds" in `gone.test.ts`.')),
+      ['DS-COLOUR-001 names "ink holds", no test of gone.test.ts'],
+    ],
+    [leafWith(heldBy("care.")), [NO_TEST]],
+    [leafWith(heldBy(`the test "" in \`${TESTS}\`.`)), [NO_TEST]],
+    [leafWith(heldBy('the test "ink holds" in ``.')), [NO_TEST]],
+    stray("### DS--001 Ink"),
+    stray("### DS-colour-002 Ink"),
+    stray("### DS-COLOUR-02 Ink"),
+    stray("### DS-COLOUR-0002 Ink"),
+    stray("### DS-COLOUR-002 "),
+    stray("### Notes"),
+    stray("### x ### DS-COLOUR-002 Ink"),
   ];
 
-  const missed = planted.filter(
-    ([fault, covers, rule]) =>
-      !leafFaults([leaf(path, written(covers, rule.split("\n")))], small())
-        .join("\n")
-        .includes(fault),
-  );
+  const found = planted.map(([source]) => faultsOf(source));
 
-  expect(missed).toEqual([]);
+  expect(found).toEqual(planted.map(([, faults]) => faults));
 });
 
 /**
- * A link that leads to no file of the repository is found; an outside address and an anchor are not.
+ * A link that leads to no file of the repository is found; an outside address, an anchor and a
+ * link that leads to a file are not.
  *
- * Scenario: a page in `ui/design-system/` links to a file that exists, one that does not, an
- * anchor of its own and an outside address.
+ * Scenario: a page in `ui/design-system/` links to files that exist, written in brackets, with a
+ * title and with an anchor; to files that do not, one of a one-character name and one whose name
+ * opens with `:`; to an anchor of its own; and to outside addresses, one of a one-letter scheme. A
+ * page with no link is read too.
  *
  * Expected behavior:
- * - the link to the missing file alone is found.
+ * - the three links to missing files alone are found, in their order;
+ * - the page with no link has no fault.
  */
 test("a link to no file is found", () => {
   const page = [
@@ -117,25 +209,40 @@ test("a link to no file is found", () => {
     "[gone](foundations/gone.md#why)",
     "[here](#why)",
     "[WCAG](https://www.w3.org/TR/WCAG22/)",
+    "([in brackets](foundations/tokens.json))",
+    '[titled](foundations/tokens.json "the tokens")',
+    "[anchored](foundations/tokens.json#color)",
+    "[short](b)",
+    "[colon](:gone)",
+    "[one letter](a:b)",
   ].join("\n");
 
   expect(linkFaults("ui/design-system/README.md", page, small())).toEqual([
     "ui/design-system/README.md: links to foundations/gone.md, which does not exist",
+    "ui/design-system/README.md: links to b, which does not exist",
+    "ui/design-system/README.md: links to :gone, which does not exist",
   ]);
+  expect(linkFaults("ui/design-system/README.md", "no link", small())).toEqual([]);
 });
 
 /**
- * An ID that no leaf holds is found, once, wherever a file names it.
+ * An ID that no leaf holds is found, once, wherever a file names it; a text that is no ID is not.
  *
- * Scenario: a board names an ID that a leaf holds, and twice one that none does.
+ * Scenario: a board names an ID that a leaf holds, twice one that none does, one of a one-letter
+ * area, and texts that are no ID: inside a word, of four digits, of two, and of no area.
  *
  * Expected behavior:
- * - the unknown ID is found once.
+ * - each unknown ID is found once, in its order;
+ * - no text that is no ID is found.
  */
 test("an ID that no leaf holds is found", () => {
-  const board = "<p>DS-COLOUR-001</p><p>DS-COLOUR-404</p><p>DS-COLOUR-404</p>";
+  const board = [
+    "<p>DS-COLOUR-001</p><p>DS-COLOUR-404</p><p>DS-COLOUR-404</p>",
+    "<p>XDS-COLOUR-405 DS-COLOUR-4060 DS-COLOUR-40 DS--407</p><p>DS-A-408</p>",
+  ].join("\n");
 
   expect(idFaults("board.dc.html", board, new Set(["DS-COLOUR-001"]))).toEqual([
     "board.dc.html: names DS-COLOUR-404, which no leaf holds",
+    "board.dc.html: names DS-A-408, which no leaf holds",
   ]);
 });

@@ -6,15 +6,19 @@ import { leaf } from "../src/leaves.ts";
 import { kitParts, rulesPage } from "../src/pages.ts";
 
 /**
- * The kit's parts are read under their headings, each class under the first part that names it.
+ * The kit's parts are read under their headings, each class under the first part that names it. A
+ * heading is a line that is one comment, of a text of one character or more.
  *
- * Scenario: a kit with a head comment, a class before any heading, and two parts, the second of
- * which names a class of the first again, is read.
+ * Scenario: a kit with a head comment, a class before any heading, and parts, one of which names a
+ * class of another again, is read. Among its lines are a comment after a rule and one before a
+ * rule, an empty comment, a heading of one character, classes of a digit and of one character, and
+ * a `.k-` that names nothing.
  *
  * Expected behavior:
  * - the head comment names no part;
  * - what comes before the first heading is the part `base`;
- * - each class stands under the first part that names it, once.
+ * - a comment that shares its line with a rule, or holds no text, is no heading;
+ * - each class stands under the first part that names it, once, whole.
  */
 test("the kit's parts are read under their headings", () => {
   const kit = [
@@ -24,32 +28,52 @@ test("the kit's parts are read under their headings", () => {
     "/* chip: a state */",
     ".k-chip, .k-chip.is-focus { gap: 4px; }",
     "/* node */",
-    ".k-node .k-chip { gap: 2px; }",
+    ".k-node .k-chip { gap: 2px; } /* a note */",
+    "/* a note */ .k-a1 { gap: 1px; }",
+    "/*  */",
+    ".k-a, .k- { gap: 0; }",
+    "/* x */",
+    ".k-x { gap: 0; }",
   ].join("\n");
 
   expect(kitParts(kit)).toEqual([
     ["base", ["k-board"]],
     ["chip: a state", ["k-chip", "is-focus"]],
-    ["node", ["k-node"]],
+    ["node", ["k-node", "k-a1", "k-a"]],
+    ["x", ["k-x"]],
   ]);
 });
 
 /**
  * The index of design rules has a row for each design rule, whose `|` cannot break the table.
  *
- * Scenario: the index is written from a leaf of one design rule whose holder holds a `|`.
+ * Scenario: the index, in the design system's folder, is written from a leaf of two design rules:
+ * the first's holder holds a `|`, and the second has no holder.
  *
  * Expected behavior:
- * - the row names the ID, the title and the leaf by a link from the design system's folder;
- * - the `|` is escaped.
+ * - each row names the ID, the title and the leaf by a link from the index's folder;
+ * - the `|` is escaped;
+ * - a design rule with no holder has an empty cell, which the check of the leaves refuses.
  */
 test("a design rule enters the index, escaped", () => {
   const read = leaf(
     "ui/design-system/foundations/colour.md",
-    "# Colour\n\n### DS-COLOUR-001 Ink\n\n**Why:** read.\n**Held by:** a reader | care.\n",
+    [
+      "# Colour",
+      "### DS-COLOUR-001 Ink",
+      "**Why:** read.",
+      "**Held by:** a reader | care.",
+      "### DS-COLOUR-002 Paper",
+      "**Why:** read.",
+    ].join("\n"),
   );
 
-  expect(rulesPage([read])).toContain(
+  const page = rulesPage([read], "ui/design-system");
+
+  expect(page).toContain(
     "| DS-COLOUR-001 | Ink | [foundations/colour.md](foundations/colour.md) | a reader \\| care. |",
+  );
+  expect(page).toContain(
+    "| DS-COLOUR-002 | Paper | [foundations/colour.md](foundations/colour.md) |  |",
   );
 });

@@ -55,8 +55,30 @@ test("the generated sheet is the signed-off one, byte for byte", () => {
 });
 
 /**
- * Every leaf is whole: within its cap, covering what exists, its IDs its own, each design rule
- * held by a test that exists or by a reader.
+ * The checks look at the repository as it is: a path that it holds exists, and its text is read;
+ * one that it does not hold is neither.
+ *
+ * Scenario: the index of design rules, and a page beside it that does not exist, are looked at.
+ *
+ * Expected behavior:
+ * - the index exists, and its text is the committed one;
+ * - the missing page does not exist, and has no text.
+ */
+test("the checks look at the repository as it is", () => {
+  const seen = look(ROOT);
+  const gone = `${DESIGN}/gone.md`;
+
+  expect([seen.exists(GENERATED.rulesPage), seen.read(GENERATED.rulesPage)]).toEqual([
+    true,
+    readFileSync(new URL(GENERATED.rulesPage, ROOT), "utf8"),
+  ]);
+  expect([seen.exists(gone), seen.read(gone)]).toEqual([false, undefined]);
+});
+
+/**
+ * Every leaf is whole: within its cap, opening with what it covers, which exists, every `###`
+ * heading a design rule's, its IDs its own, each design rule held by a test that exists or by a
+ * reader.
  *
  * Scenario: the committed leaves are read and checked.
  *

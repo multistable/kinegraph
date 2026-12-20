@@ -5,9 +5,9 @@
 // `ui/design-system/`. It opens with the paths of the code that it covers (`covers:`), then its
 // title, then its design rules: each `### DS-<AREA>-NNN <title>`, the rule, a `**Why:**` line and a
 // `**Held by:**` line. What holds a design rule is a test, named as `the test "<title>" in
-// \`<file>\``, or "a reader". The laws: an ID is a design rule's alone, and every test that a
-// leaf names exists.
-import { dirname, join, normalize } from "node:path/posix";
+// \`<file>\``, or "a reader". The laws: an ID is a design rule's alone, every `###` heading is a
+// design rule's, and every test that a leaf names exists.
+import { dirname, join } from "node:path/posix";
 
 /** The most lines a leaf holds, so that it is read whole before a change. */
 export const LINE_CAP = 80;
@@ -24,15 +24,16 @@ export interface Rule {
   readonly heldBy: string | undefined;
 }
 
-/** A leaf: where it is, what it covers, its title and its design rules. */
+/** A leaf: where it is, what it covers, its size, its design rules and its other `###` headings. */
 export interface Leaf {
   /** Its path from the repository's root. */
   readonly path: string;
-  /** The paths, from the repository's root, of the code that it covers; nothing where it names none. */
+  /** The paths, from the repository's root, of the code that it covers; nothing where it does not open with them. */
   readonly covers: readonly string[] | undefined;
-  readonly title: string;
   readonly lines: number;
   readonly rules: readonly Rule[];
+  /** Each `###` heading that heads no design rule. */
+  readonly strays: readonly string[];
 }
 
 /** What the checks look at: whether a path exists, and a file's text. */
@@ -41,51 +42,45 @@ export interface Look {
   readonly read: (path: string) => string | undefined;
 }
 
-const HEAD = /^### (DS-([A-Z]+)-\d{3}) (.+)$/u;
+/** A design rule's ID: `DS-`, its area in capitals, and three digits. */
+const ID_SOURCE = String.raw`DS-([A-Z]+)-\d{3}`;
+/** A design rule's heading: its ID, then its title. */
+const HEAD = new RegExp(`^### (${ID_SOURCE}) (.+)`, "u");
 /** A design rule's ID, wherever it is named. */
-export const ID = /\bDS-[A-Z]+-\d{3}\b/gu;
+const ID = new RegExp(String.raw`\b${ID_SOURCE}\b`, "gu");
+/** What opens each line of a leaf's front matter that names a path that it covers. */
+const COVERED = "\n  - ";
+/** A leaf's front matter: `covers: []`, or `covers:` and a line for each path that it covers. */
+const FRONT = new RegExp(String.raw`^---\ncovers:(?: \[\]|((?:${COVERED}.+)+))\n---\n`, "u");
 const TEST = /the test "([^"]+)" in `([^`]+)`/gu;
-const LINK = /\]\(([^)\s]+)\)/gu;
+/** A link's target that is a file of the repository: neither an anchor alone nor an address. */
+const LINK = /(?<=\]\()(?![a-z]+:)[^)\s#]+/gu;
 
-/** Returns the paths of a leaf's `covers:`, or nothing where it opens without one. */
-function covers(lines: readonly string[]): string[] | undefined {
-  const end = lines.indexOf("---", 1);
-  if (lines[0] !== "---" || end === -1) {
-    return undefined;
-  }
-  const head = lines.slice(1, end);
-  if (head.includes("covers: []")) {
-    return [];
-  }
-  return head.includes("covers:")
-    ? head.flatMap((line) => /^ {2}- (.+)$/u.exec(line)?.slice(1) ?? [])
-    : undefined;
+/** Returns the paths that a leaf covers, or nothing where it does not open with them. */
+function covers(source: string): string[] | undefined {
+  const front = FRONT.exec(source);
+  return front === null ? undefined : (front[1]?.split(COVERED).slice(1) ?? []);
 }
 
 /** Reads a leaf from its path and its text. */
 export function leaf(path: string, source: string): Leaf {
   const lines = source.trimEnd().split("\n");
-  const title = lines.find((line) => line.startsWith("# "))?.slice(2) ?? "";
+  const headings = [...lines.entries()].filter(([, line]) => line.startsWith("### "));
   const rules: Rule[] = [];
-  for (const [at, line] of lines.entries()) {
+  const strays: string[] = [];
+  for (const [n, [at, line]] of headings.entries()) {
     const head = HEAD.exec(line);
     if (head === null) {
+      strays.push(line);
       continue;
     }
-    const next = lines.findIndex((other, after) => after > at && other.startsWith("### "));
-    const body = lines.slice(at + 1, next === -1 ? lines.length : next);
+    const body = lines.slice(at, headings[n + 1]?.[0]);
     const field = (label: string): string | undefined =>
       body.find((one) => one.startsWith(label))?.slice(label.length);
-    const [, id = "", area = "", heading = ""] = head;
-    rules.push({
-      id,
-      area,
-      title: heading,
-      why: field("**Why:** "),
-      heldBy: field("**Held by:** "),
-    });
+    const [, id = "", area = "", title = ""] = head;
+    rules.push({ id, area, title, why: field("**Why:** "), heldBy: field("**Held by:** ") });
   }
-  return { path, covers: covers(lines), title, lines: lines.length, rules };
+  return { path, covers: covers(source), lines: lines.length, rules, strays };
 }
 
 /** Returns a line for each fault of what holds a design rule. */
@@ -93,32 +88,40 @@ function heldByFaults(where: string, rule: Rule, look: Look): string[] {
   if (rule.why === undefined || rule.heldBy === undefined) {
     return [`${where}: ${rule.id} lacks its **Why:** or its **Held by:** line`];
   }
-  const tests = [...rule.heldBy.matchAll(TEST)];
-  const missing = tests
-    .filter(([, title = "", file = ""]) => look.read(file)?.includes(`test("${title}"`) !== true)
-    .map(
-      ([, title = "", file = ""]) => `${where}: ${rule.id} names "${title}", no test of ${file}`,
-    );
-  return tests.length === 0 && !rule.heldBy.includes("a reader")
-    ? [...missing, `${where}: ${rule.id} names no test, and does not say "a reader"`]
-    : missing;
+  const tests = [...rule.heldBy.matchAll(TEST)].map(([, title = "", file = ""]) => ({
+    title,
+    file,
+  }));
+  if (tests.length === 0) {
+    return rule.heldBy.includes("a reader")
+      ? []
+      : [`${where}: ${rule.id} names no test, and does not say "a reader"`];
+  }
+  return tests
+    .filter(({ title, file }) => look.read(file)?.includes(`test("${title}"`) !== true)
+    .map(({ title, file }) => `${where}: ${rule.id} names "${title}", no test of ${file}`);
 }
 
-/** Returns a line for each fault of the leaves: their size, covers, IDs and holders. */
+/** Returns a line for each fault of the leaves: their size, covers, headings, IDs and holders. */
 export function leafFaults(leaves: readonly Leaf[], look: Look): string[] {
   const faults: string[] = [];
   const seen = new Set<string>();
-  for (const { path, covers: paths, lines, rules } of leaves) {
+  for (const { path, covers: paths, lines, rules, strays } of leaves) {
     if (lines > LINE_CAP) {
       faults.push(`${path}: ${lines} lines, over the ${LINE_CAP} that a leaf holds`);
     }
     if (paths === undefined) {
-      faults.push(`${path}: opens with no \`covers:\`, as \`covers: []\` where it covers no code`);
+      faults.push(
+        `${path}: opens with no \`covers:\`, as \`covers: []\` or as a line \`  - <path>\` for each path that it covers`,
+      );
     }
     for (const covered of paths ?? []) {
       if (!look.exists(covered)) {
         faults.push(`${path}: covers ${covered}, which does not exist`);
       }
+    }
+    for (const stray of strays) {
+      faults.push(`${path}: \`${stray}\` heads no design rule, as \`### DS-<AREA>-NNN <title>\``);
     }
     if (new Set(rules.map(({ area }) => area)).size > 1) {
       faults.push(`${path}: holds design rules of more than one area`);
@@ -136,16 +139,14 @@ export function leafFaults(leaves: readonly Leaf[], look: Look): string[] {
 
 /** Returns a line for each link of a Markdown file that leads to no file of the repository. */
 export function linkFaults(path: string, source: string, look: Look): string[] {
-  return [...source.matchAll(LINK)]
-    .map(([, target = ""]) => target.split("#")[0] ?? "")
-    .filter((target) => target !== "" && !/^[a-z]+:/u.test(target))
-    .filter((target) => !look.exists(normalize(join(dirname(path), target))))
+  return (source.match(LINK) ?? [])
+    .filter((target) => !look.exists(join(dirname(path), target)))
     .map((target) => `${path}: links to ${target}, which does not exist`);
 }
 
 /** Returns a line for each design rule's ID that a file names and no leaf holds. */
 export function idFaults(path: string, source: string, known: ReadonlySet<string>): string[] {
-  return [...new Set(source.match(ID) ?? [])]
+  return [...new Set(source.match(ID))]
     .filter((id) => !known.has(id))
     .map((id) => `${path}: names ${id}, which no leaf holds`);
 }
