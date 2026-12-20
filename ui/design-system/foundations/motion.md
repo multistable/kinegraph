@@ -15,8 +15,8 @@ No blink, pulse, shimmer or spinner. Running is a steady lit lamp. A change of s
 
 ### DS-MOTION-002 Keeping up can be paused
 
-A run page keeps up with its record by asking for what changed after the number it holds: one held read of up to 60 s (API §6). Its control pauses every update, the elapsed time included, and says where it stopped: paused at record 142.
-**Why:** WCAG 2.2.2 for content that updates itself, and the API's one way to keep up with a run. Live is not said of the control: a run is live until it ends, and live feed is never said.
+A run page keeps up with its record by following the run from the number it holds: a stream of the run's updates (API §6). Its control pauses every update, the elapsed time included, and says where it stopped: paused at record 142.
+**Why:** WCAG 2.2.2 for content that updates itself. Live is not said of the control: a run is live until it ends, and live feed is never said.
 **Held by:** a reader, until the end-to-end test `keeping-up-can-pause`.
 
 ### DS-MOTION-003 Reduced motion means no motion
