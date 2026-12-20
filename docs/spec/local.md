@@ -102,7 +102,7 @@ A server that starts on a store that holds live runs goes on from the store alon
 - **Each timer whose instant came while no server ran fires,** in the order of the instants.
 - **Each attempt of the server's own work that was handed out is lost.** The server that did it is gone, so the runner settles the attempt as `attempt.lost` at once. One that was open and not yet begun is begun as any is (§4).
 - **Every other attempt is where the instants put it.** The time while no server ran counts: an attempt whose last beat is 90 seconds old is lost, one whose deadline has passed has timed out, and one that has waited for a worker for its `timeout_seconds` has failed for want of one (worker §4). A worker whose work went on meanwhile learns of it at its next `beat`, which is answered `stop`. The machine makes another attempt where its rule for retries allows one (machine §5.3, §5.11).
-- **A request that the server held is gone** with the server that held it: a `take`, and a `read` that waited (API §6). Its sender asks again.
+- **A request that the server held is gone** with the server that held it, and so is a stream: a `take`, a `read` that waited, and a `follow` (API §6). Its sender asks again.
 
 ## 7. An ending that the runner writes
 

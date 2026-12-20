@@ -10,7 +10,7 @@ How a client asks a server over HTTP, and how it is answered: the form of a requ
 
 **A server refuses what it does not know, and a client ignores it.** A body that holds a member that its call does not take is refused (§4), so a misspelt member is never read as one that was left out. A reply may hold a member that its client does not know, and the client reads past it (§9).
 
-**A request that is done is answered with status 200** and one JSON object, as `application/json`. Every other reply is a refusal, and its body is a problem (§4). There are two exceptions: the two routes of signing in that send a browser on (§7.4), and the route of the metrics, which answers in a text format (§7.5).
+**A request that is done is answered with status 200** and one JSON object, as `application/json`. Every other reply is a refusal, and its body is a problem (§4). There are three exceptions: the two routes of signing in that send a browser on (§7.4), the route of the metrics, which answers in a text format (§7.5), and the call that follows a run, which answers with a stream (§6).
 
 **What is not there is left out.** Where this page or another says that a member is there where something holds, the member is left out wherever it does not, and is never written as null. Null is written only where a page gives it as a value. An instant is written as the types page says (types §2.6): text in the form of RFC 3339, in UTC.
 
@@ -110,9 +110,23 @@ An item of a list is never a whole payload: a run comes without its input and it
 
 ## 6. Requests that wait
 
-There is one way to wait for something: a request that the server holds. Two calls take `wait_seconds`, from 0 to 60, which is 0 where left out: `take` (worker §5) and `read` (§7.1). The server answers as soon as it has what was asked for, and when the time is up it answers with nothing new. It may answer so before the time is up, and the client asks again.
+There are two ways to wait for something: a request that the server holds, which is answered once, and a stream, in which the server goes on answering.
 
-A server sends no stream of events and opens no socket. A reader that keeps up with a run holds its record as of a number, and asks for what changed after it (record §7).
+**A held request.** Two calls take `wait_seconds`, from 0 to 60, which is 0 where left out: `take` (worker §5) and `read` (§7.1). The server answers as soon as it has what was asked for, and when the time is up it answers with nothing new. It may answer so before the time is up, and the client asks again.
+
+**A stream.** One call, `follow` (§7.1), is answered with a *stream* of a run's updates. The request is judged as every request is (§3), and one that is refused is answered with a problem. One that is done is answered with status 200 and a body that stays open, of the media type `text/event-stream`, in the format of server-sent events that the HTML standard states. A reader *holds* a number: the request's `after`, and from then on the `number` of what it was last sent. A reader whose request gives no `after` holds none, and is sent the whole record at once (§7.1). The server writes three things into a stream:
+
+| What | How it is written | When |
+|---|---|---|
+| an update | an event with no name: a line `data:` with one JSON object, written as `read` writes an update (§7.1) and with no line feed in it, and an empty line | whenever the record's number is greater than the number that the reader holds |
+| a comment | a line that holds a colon alone | when the stream opens with no update to send, and then whenever 15 seconds have passed with nothing sent. A reader ignores it |
+| the end | an event that is named `end`: a line `event: end`, a line `data: {}`, and an empty line | once, where the run has ended, after what the reader lacked of its record. The server then closes the stream |
+
+An update says what is true when it is made (record §7). So several writes of a record may come as one update, and the server keeps no update back for a reader that reads slowly: it makes the next when the last has gone.
+
+**A stream that closes with no `end` says nothing of the run.** A server may close a stream at any time, and it closes one when the credential that opened it would no longer pass (principals §2), so no stream is open for longer than a request with its credential could be made. A reader that has been sent nothing for 45 seconds takes the stream as broken. What goes wrong once a stream is open closes it, since a reply that has begun can hold no problem. In each case the reader asks again, with the number that it holds as `after`. It then has missed nothing (record §7, R3), or is answered with the problem.
+
+The reply carries `Cache-Control: no-store` and `X-Accel-Buffering: no`, so that what stands between the server and a reader keeps none of it, and hands each event on as it comes.
 
 ## 7. The calls
 
@@ -125,6 +139,7 @@ In the tables, a member with `?` may be left out, and the permission is the one 
 | `start` | `start` | `workflow`, a name; `event?`, an object; `key?`; `labels?`; `trigger?`, a trigger's id (starts §1) | `verdict`, which is `started` or `duplicate`, and `run`, the run's id, as the door does (starts §4.3) |
 | `find` | `read` | what the runs are found by (below), and a list's members (§5) | a list of runs, newest first by the instant at which they started |
 | `read` | `read` | `run`; `after?`, a record's number; `wait_seconds?` | the record, or an update (below) |
+| `follow` | `read` | `run`; `after?`, a record's number | a stream of the run's updates (§6) |
 | `message` | `message` | `run`; `id`, the message's id, a text of at least one character; `receive`, a receive's name, or `node`, `tag` and `name`, a process's firing and the message's name; `payload` | `verdict`, by the name that the foundations give it (§2.5), and `violation` beside `violated` |
 | `stop` | `stop` | `run` | `status`, the run's status as it then stands |
 | `answer` | `answer` | `run`; `node` and `tag`, the firing; `id?`, the id that the firing's turn gave an approval that it asked for, left out for an approval node's own; `answer`, which is `approve` or `reject` of an approval that is no question, `provide` or `decline` of a question, and `again` or `fail` of a held firing; `value`, with `provide` alone; `comment?`, with an approval's answer alone, a question's too | an empty object |
@@ -161,6 +176,8 @@ Each item holds the run's own fields (record §2.1) without `input` and `output`
 | `firings`, `tokens`, `messages`, `receipts`, `asked_jobs`, `asked_approvals` | the record's other parts (record §2.2 to §2.5, §2.7), each kind as a list |
 
 With no `after`, the reply is the whole record. With `after`, it is the update: `number`, and of the rest what changed after that number alone (record §7), so `run` is left out where the run's own fields did not change, and a list may be empty. With `after` and `wait_seconds`, the server holds the request until the record's number is greater than `after` (§6). `wait_seconds` with no `after` is `malformed`.
+
+**`follow`.** The reply is a stream (§6). With no `after`, its first event holds the whole record, which is written as an update is. With `after`, it holds the update for that number, as soon as there is one. Each later event holds the update for the number of the one before it. A run that has ended is followed like any other: the reader is sent what it lacks, where it lacks something, and then the end.
 
 **`message`.** The principal is the message's sender. A run that has ended, or that was asked to stop, is answered `run_ended`, as the foundations say, and a run that is not in the space is `not_found`.
 
@@ -289,6 +306,7 @@ These are the API's own words, and its own senses of call and refusal, which gra
 | **problem** | the body that answers a request that is refused |
 | **reason** | the fixed name of why a request was refused |
 | **class** | which of six kinds a reason is, written as `code` |
+| **stream** | a reply that stays open, in which a server sends a run's updates as they are made |
 
 Never said, with what is said instead:
 
@@ -298,7 +316,7 @@ Never said, with what is said instead:
 | error type, of a refusal | reason. An error type is the [errors](errors.md) page's word, for a way in which work fails |
 | response, of what a server gives its client | reply |
 | cursor, page token | `next`, and `after` |
-| event stream, live feed | an update, which a reader asks for (record §7) |
+| event stream, live feed | a stream of updates (§6). What the format of a stream calls an event is, to a reader, an update or the end |
 | idempotent | what a request does when it is made again (§8) |
 
 ## Why
@@ -315,7 +333,11 @@ Never said, with what is said instead:
 
 **Why the origin rule, and no check of the `Host` header.** A credential in the `Authorization` header is put there by code that holds it, and a page of another origin holds none. A session and the development identity are different: the browser, or the server, supplies them. Without the rule, any page that a person opens could act as that person, or as `dev` on their own machine. The alternative, to compare the `Host` header with the server's address, was rejected: it stops a page that reaches the server under another name, which the origin rule stops too, and it does not stop a page that asks by the right one.
 
-**Why one way to wait, and no stream.** A stream is a second protocol, with its own rules for where a reader takes up again, for what a proxy does to it, and for who may open it. A request that is held needs none of them: where to take up again is the record's number, and it is judged as every request is.
+**Why a stream.** A reader that keeps up with a run by held requests makes one request for each update, and each is judged from the start. A stream is judged once, and then carries every update that the run has. It needs three rules that a held request does not: where a reader takes up again, what keeps a quiet connection open and its events moving, and when it ends. Each has one answer here. A reader takes up at the record's number, as `read` does, so a stream has no position of its own and a broken one loses nothing. A comment every 15 seconds is well inside the 60 seconds after which a common proxy closes a connection on which nothing is said, and the reply's two headers keep one from holding events back. And a stream ends with its run, by an event that says so, or with its credential.
+
+**Why server-sent events, by a `POST`.** The format is a standard, which a browser reads, and which any client reads that takes a reply's body as it comes, on the connection that every other call uses. It goes one way, which is all that is needed: what a reader asks of a run, it asks by a call. A socket would be a second protocol through every proxy, for a second direction that nothing uses. The call is a `POST` with a body, as every call is, so it is judged in §3's order, and by the origin rule as that rule stands. A browser's own reader of the format asks by `GET` alone and can send neither a body nor a header, so a page reads the stream from the reply's body, as it reads any reply.
+
+**Why a held request stays.** A worker's `take` is one. And a script that waits for one run to end asks once, and reads one JSON object.
 
 **Why the address alone says the version.** A client and a server that told each other their versions would need a rule for every pair. A version that only gains things needs one rule, which is §9's.
 
