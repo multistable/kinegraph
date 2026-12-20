@@ -66,9 +66,9 @@ The event is the request's body, read as JSON, and an empty body is an empty obj
 
 ### 4.2 Proof of the sender
 
-`auth` is an object with exactly one of two keys. Each names a secret by its name, as a literal text: the door reads the value where the server runs, at each request, and keeps it nowhere.
+`auth` is an object with exactly one of two keys. Each names a secret by its name, as a literal text, written as a document writes one (document §4). The door finds the value as a worker's library does ([worker](worker.md) §2), in the folder of the space that the request's address names, under the folder that the setting `secrets` names ([settings](settings.md) §2), at each request, and keeps it nowhere.
 
-**`bearer`** holds `secret`. A request passes where its `Authorization` header holds the word `Bearer`, in any case of letters, a space, and the secret's value. Spaces and tabs around the value are taken off before it is compared.
+**`bearer`** holds `secret`. A request passes where its `Authorization` header holds the word `Bearer`, in any case of letters, a space, and the secret's value. Spaces and tabs around what the header gives there are taken off before it is compared, and nothing is taken off the secret's value.
 
 **`hmac`** holds:
 
@@ -94,7 +94,7 @@ A request passes by these steps, and fails at the first that does not hold:
 
 Every comparison with a secret, or with what is made from one, takes the same time whatever the two hold, and every signature given is compared.
 
-A request that does not pass is told which step did not hold, and nothing of what was expected. Where the server has no secret of the name, no request passes: the server says so in its own log, and tells the sender no more than that the request did not pass.
+A request that does not pass is told which step did not hold, and nothing of what was expected. Where the server finds no value of the secret, or an empty one, no request passes: the server says so in its own log, and tells the sender no more than that the request did not pass.
 
 ### 4.3 The checks, in order
 
@@ -128,7 +128,7 @@ Beside what the document page and the kinds page refuse, the check refuses an `o
 
 1. `slug` is left out or is not written as §4.1 says, or another `on_webhook` of the document has the same one;
 2. `methods` is empty, names a method twice, or names one that is not of the three;
-3. `auth` is left out, or holds anything but exactly one of `bearer` and `hmac`, or names no secret;
+3. `auth` is left out, or holds anything but exactly one of `bearer` and `hmac`, or names no secret, or names one as a document could not (document §4);
 4. `signed_payload_format` is `slack_v0` and `timestamp_header` is left out, or it is `stripe_v1` and `signature_format` is not `github_v1`, so that no instant of signing could be found, or `timestamp_tolerance_seconds` is below 0;
 5. `key` holds a read of anything but `event`, or the check can prove that it does not give a text (types §2.4).
 
