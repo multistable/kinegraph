@@ -11,6 +11,7 @@ This is the root hub. Read it first; the hub nearest your file adds to it.
 | change the Python package or its settings | `python/AGENTS.md` |
 | change the TypeScript client or its settings | `typescript/AGENTS.md` |
 | change the page under `ui/`, or its design system | `ui/AGENTS.md` |
+| draw a board or build a screen | `.agents/skills/drawing-screens/SKILL.md` |
 | change a check, a rule, a planted fault, a pinned tool or the push hook | `tools/AGENTS.md` |
 | add a dependency, or move a version | `tools/AGENTS.md` |
 | add a member, or change what one publishes or reads | the head of `members.toml` |

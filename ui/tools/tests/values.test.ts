@@ -4,7 +4,7 @@
 // that the board declares again, each at its line.
 import { expect, test } from "vitest";
 
-import { board, faultsOf, times, where } from "./board.ts";
+import { board, faultsOf, times, where } from "./helpers/board.ts";
 
 /**
  * A colour, a face or a size of a board's own is refused, where a design token's is not, wherever

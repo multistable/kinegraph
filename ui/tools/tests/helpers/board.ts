@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // A small board, as a canvas writes one, and its faults as the check `boards` finds them against
 // the system that the repository holds, for the tests of the check.
-import { boardFaults, type System } from "../src/boards.ts";
-import { type Drawn, drawnWith } from "../src/files.ts";
+import { boardFaults, type System } from "../../src/boards.ts";
+import { type Drawn, drawnWith } from "../../src/files.ts";
 import { ROOT } from "./repository.ts";
 
 /** A board of a canvas of its own, which no departure of the signed-off canvas names. */

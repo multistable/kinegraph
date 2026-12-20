@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The small table of design tokens, which the artifact takes whole, and what changes it: the
 // tests of the table and of its schema plant their faults in it.
-import { read, type Table } from "../src/table.ts";
+import { read, type Table } from "../../src/table.ts";
 
 /** The themes of the small table. */
 export const THEMED = [{ id: "light" }, { id: "dark" }];
