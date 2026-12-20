@@ -63,7 +63,7 @@ const OPENS =
 const LACKS = "DS-COLOUR-001 lacks its **Why:** or its **Held by:** line";
 const NO_TEST = 'DS-COLOUR-001 names no test, and does not say "a reader"';
 const LINKED = (id: string): string =>
-  `${id} links from its heading or its **Held by:** line, which the index copies as written`;
+  `${id} writes \`](\` in its heading or its **Held by:** line, which the index copies as written`;
 
 /** Returns a leaf of the lines given, at the limits: one covered path and a rule of one letter. */
 function atLimits(lines: number): string {
@@ -202,7 +202,7 @@ test("a leaf at its limits is read", () => {
 
 /**
  * Each fault of a leaf is found: its size, its covers, its headings, its IDs, what holds its design
- * rules, and a link where the index copies the text as it is written.
+ * rules, and a `](` where the index copies the text as it is written.
  *
  * Scenario: the leaf is planted with one fault at a time, and once with a link in one design rule's
  * heading and another in the next one's holder; then a second leaf holds the first's ID.

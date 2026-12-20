@@ -167,7 +167,7 @@ export function leafFaults(leaves: readonly Leaf[], look: Look): string[] {
       faults.push(...heldByFaults(path, rule, look));
       if (rule.title.includes("](") || rule.heldBy?.includes("](") === true) {
         faults.push(
-          `${path}: ${rule.id} links from its heading or its **Held by:** line, which the index copies as written`,
+          `${path}: ${rule.id} writes \`](\` in its heading or its **Held by:** line, which the index copies as written`,
         );
       }
     }
