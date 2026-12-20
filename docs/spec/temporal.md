@@ -25,7 +25,7 @@ One *program* of Temporal's carries a run. Its type is `kinegraph.run`: kinegrap
 
 **A start is written, and then carried out.** The server judges a start (starts §2). In one transaction of its store it finds that the start's key, where it has one, names no run, and writes the start: the run's id, its key, the `started` occurrence that it judged, and the run's record as it stands before the first step, with the status `pending`. Two starts with one key that arrive at one instant meet in that transaction, and one of them is written (starts §3). Then the server starts the run's program for what it wrote, and asks Temporal to refuse a second program with that id, whether the first is live or has ended. Temporal would otherwise let an id be used again once its program has ended. So a start that is carried out twice counts once. Temporal refuses for as long as it keeps a program that ended, and by then the run is `pending` no longer (§8), so nothing carries its start out again.
 
-A start that was written is carried out: at once, by the server that wrote it, and where that did not happen, by the runner's look at its runs (§8). So a start that was answered `started` runs. One whose answer was lost runs too, and its sender, who sends it again with its key, is answered with that run (starts §3).
+A start that was written is carried out: at once, by the server that wrote it, and where that did not happen, by the runner's look at its runs (§8). So a start that was answered `started` runs. One whose reply was lost runs too, and its sender, who sends it again with its key, is answered with that run (starts §3).
 
 **A called run is a run like any other.** A call's `start_run` is a start with the called run's key (machine §4), judged and written as every start is. Nothing of Temporal's ties a called run to its caller: the machine's own commands stop it, send to it and hear from it (§4).
 
@@ -39,7 +39,7 @@ The program takes one occurrence at a time, in the order in which Temporal recor
 | `attempt_settled` | the end of the job's activity (§5); of the work of a mounted process, its program's word that it ended, or the runner's own settlement at the deadline (§6) |
 | `timer_fired` | a timer of Temporal's |
 | `emitted` | a signal from the program of a mounted process (§6), or from the program of a called run |
-| `called_run_ended` | a signal from the called run's program as it ends; or the answer to the call's start, where the start was refused |
+| `called_run_ended` | a signal from the called run's program as it ends; or what the call's start gave back, where the start was refused |
 | `emitting_stopped` | a signal from the caller's program |
 | `message` | an update from the server, which took the request ([API](api.md) §7.1); or a signal from the program of the run whose message edge sent it |
 | `answered`, `hold_answered` | an update from the server, which took the answer |
@@ -47,7 +47,7 @@ The program takes one occurrence at a time, in the order in which Temporal recor
 
 An occurrence that arrives twice has one id, and the machine takes the first (L4). A signal or an update to a program that has ended is refused by Temporal and changes nothing, as an occurrence for a run that has ended changes nothing (machine §5.10).
 
-**What the server answers.** A `message` and an `answer` (API §7.1) are answered with what the machine made of them. The server carries each to the run's program as an *update* of Temporal's, which is a signal whose sender waits for an answer. The program takes the occurrence, and answers the update with what the step made of it: the message's verdict, or whether the answer counted. Where Temporal says that the run's program has ended, the server answers as the API page says of a run that has ended: `run_ended` for a message, and `not_open` for an answer. Where Temporal refuses an update because too many of the program's are open, or because the execution has had too many, the server answers `unavailable` (API §4): nothing was taken, and the sender sends again (API §8). A `stop` waits for nothing of the machine's: the server sends the signal, and answers with the status of the run's record. Where a run's start was written and its program is not there yet (§2), each of the three is answered `unavailable`.
+**What the server answers.** A `message` and an `answer` (API §7.1) are answered with what the machine made of them. The server carries each to the run's program as an *update* of Temporal's, which is a signal whose sender waits to be answered. The program takes the occurrence, and answers the update with what the step made of it: the message's verdict, or whether the answer counted. Where Temporal says that the run's program has ended, the server answers as the API page says of a run that has ended: `run_ended` for a message, and `not_open` for an answer. Where Temporal refuses an update because too many of the program's are open, or because the execution has had too many, the server answers `unavailable` (API §4): nothing was taken, and the sender sends again (API §8). A `stop` waits for nothing of the machine's: the server sends the signal, and answers with the status of the run's record. Where a run's start was written and its program is not there yet (§2), each of the three is answered `unavailable`.
 
 ## 4. How a command is carried out
 
@@ -94,7 +94,7 @@ What the worker page says of an attempt (§4) is kept by Temporal's own limits:
 
 **What a worker gives back.** The activity's result is the `result` of a `settle` (worker §3). A failure is an application failure of Temporal's: its type is the error's `type`, its message the `message`, and its one detail the `details`; it is marked as not to be tried again where `retryable` is false, and its delay before a next try is `retry_after_seconds`.
 
-The runner validates a result when it arrives, and one that does not pass fails the attempt as `result.violated` (worker §3). No answer goes back to a worker here, so `ended` and `unknown` have no place, and the worker's library validates a result first, against the manifest that it carries, and writes a violation in the worker's own log.
+The runner validates a result when it arrives, and one that does not pass fails the attempt as `result.violated` (worker §3). No reply goes back to a worker here, so `ended` and `unknown` have no place, and the worker's library validates a result first, against the manifest that it carries, and writes a violation in the worker's own log.
 
 ## 6. A mounted process is a program
 
@@ -208,7 +208,7 @@ Never said, with what is said instead:
 
 **Why a called run is no child.** Temporal can tie one program to another, so that the second ends with the first. The machine already says when a called run is stopped and what its caller hears, on every runner. A second tie beneath that one would end called runs by a rule that no page states.
 
-**Why a message and an answer are updates.** A signal carries nothing back. What a message's verdict is, and whether an answer was the first, are the machine's to say, at the step that takes them. An update is Temporal's way to wait for that step. The record says it too, but later, and it is no answer to the request that asked.
+**Why a message and an answer are updates.** A signal carries nothing back. What a message's verdict is, and whether an answer was the first, are the machine's to say, at the step that takes them. An update is Temporal's way to wait for that step. The record says it too, but later, and it is no reply to the request that asked.
 
 **Why every id comes from a key.** A library of Temporal's numbers what a program asks for in the order of asking, and reads a history again by those numbers. A build that asked for two jobs the other way round would then be handed each one's result or failure for the other, and say nothing. Ids from the machine's keys make that an error that Temporal reports. A timer has no id to give, which is why the record's write carries the digest of the whole step.
 

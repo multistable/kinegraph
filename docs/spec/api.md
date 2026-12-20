@@ -2,15 +2,15 @@
 
 How a client asks a server over HTTP, and how it is answered: the form of a request, the order in which one is judged, the form of a refusal, and every call that a server takes. This page is no single context's contract. Each call belongs to the context under whose name it stands, and what it does is said on that context's pages: [starting a run](starts.md), [the record](record.md), [the worker](worker.md), [deployments](deployments.md), [providers](providers.md) and [principals](principals.md). This page says how each is asked and answered, and it uses their words. A server's own pages ask through it as every other client does, and have no call of their own.
 
-## 1. A request and its answer
+## 1. A request and its reply
 
 **A call is asked with `POST`,** at `/v1/spaces/{space}/{context}/{call}`: the space's name (principals §1), the context that the call is of, which is `runs`, `releases`, `intake` or `access`, and the call's name. So the address alone says in which space a request asks, and for what. Everything else that it says is in its body. One call, which asks who its principal is, names no space (§7.4).
 
 **A body is one JSON object,** in UTF-8, and an empty body is read as an empty object. A request names the media type `application/json` or one that ends in `+json`, and one that names none is read as JSON, as at the door (starts §4.3). A body is 2,097,152 bytes at most, which is twice what a value may be, so that a value at its bound reaches what validates it ([bounds](bounds.md) §1). It is 16,777,216 for `deploy` and `plan`, which carry a space's documents and their manifests.
 
-**A server refuses what it does not know, and a client ignores it.** A body that holds a member that its call does not take is refused (§4), so a misspelt member is never read as one that was left out. An answer may hold a member that its client does not know, and the client reads past it (§9).
+**A server refuses what it does not know, and a client ignores it.** A body that holds a member that its call does not take is refused (§4), so a misspelt member is never read as one that was left out. A reply may hold a member that its client does not know, and the client reads past it (§9).
 
-**A request that is done is answered with status 200** and one JSON object, as `application/json`. Every other answer is a refusal, and its body is a problem (§4). There are two exceptions: the two routes of signing in that send a browser on (§7.4), and the route of the metrics, which answers in a text format (§7.5).
+**A request that is done is answered with status 200** and one JSON object, as `application/json`. Every other reply is a refusal, and its body is a problem (§4). There are two exceptions: the two routes of signing in that send a browser on (§7.4), and the route of the metrics, which answers in a text format (§7.5).
 
 **What is not there is left out.** Where this page or another says that a member is there where something holds, the member is left out wherever it does not, and is never written as null. Null is written only where a page gives it as a value. An instant is written as the types page says (types §2.6): text in the form of RFC 3339, in UTC.
 
@@ -55,7 +55,7 @@ A refusal is answered with a *problem*: a JSON object in the form of RFC 9457, a
 | Member | What it holds |
 |---|---|
 | `type` | `/v1/reasons/` and the reason, a reference that the server itself answers (§2) |
-| `status` | the answer's status |
+| `status` | the reply's status |
 | `title` | the reason's sentence, which is the same each time |
 | `code` | the reason's class (below) |
 | `reason` | the reason: the fixed name of why the request was refused |
@@ -159,7 +159,7 @@ Each item holds the run's own fields (record §2.1) without `input` and `output`
 | `run` | the run's own fields (record §2.1), with their `changed` |
 | `firings`, `tokens`, `messages`, `receipts` | the record's other parts (record §2.2 to §2.5), each kind as a list |
 
-With no `after`, the answer is the whole record. With `after`, it is the update: `number`, and of the rest what changed after that number alone (record §7), so `run` is left out where the run's own fields did not change, and a list may be empty. With `after` and `wait_seconds`, the server holds the request until the record's number is greater than `after` (§6). `wait_seconds` with no `after` is `malformed`.
+With no `after`, the reply is the whole record. With `after`, it is the update: `number`, and of the rest what changed after that number alone (record §7), so `run` is left out where the run's own fields did not change, and a list may be empty. With `after` and `wait_seconds`, the server holds the request until the record's number is greater than `after` (§6). `wait_seconds` with no `after` is `malformed`.
 
 **`message`.** The principal is the message's sender. A run that has ended, or that was asked to stop, is answered `run_ended`, as the foundations say, and a run that is not in the space is `not_found`.
 
@@ -199,7 +199,7 @@ With no `after`, the answer is the whole record. With `after`, it is the update:
 
 **A refusal** is written with `stage` and `reasons`, by the names that the deployments page gives both (§8). Each reason holds `reason`, its name; `workflows`, the names of those that it is about; `kind`, where it is about a manifest, as a node writes the kind and its version; and `finding`, where the check made it, as the check reports one (types §3). A deployment that is refused is `deployment_refused`, and the problem's `details` are this object. A plan of it is answered with status 200 and the same object as `refusal`: the plan was made, and says what the deployment would be told.
 
-**`deployments_after`** is for a reader that keeps a list of its own (deployments §7). It reads on from the number of the last item that it was answered with, and an answer with no item says that it has them all. The call is no list of §5's: it takes `limit` as a list does, with the same bounds, and it takes no `after` and answers no `next`. Since the numbers have no gap, a reader that reads on so misses no deployment.
+**`deployments_after`** is for a reader that keeps a list of its own (deployments §7). It reads on from the number of the last item that it was answered with, and a reply with no item says that it has them all. The call is no list of §5's: it takes `limit` as a list does, with the same bounds, and it takes no `after` and answers no `next`. Since the numbers have no gap, a reader that reads on so misses no deployment.
 
 ### 7.3 intake
 
@@ -240,7 +240,7 @@ graphs and rehearsals take no request. A document is checked where it is: by the
 
 ## 8. A request that is made again
 
-A client that got no answer, or `unavailable`, cannot tell whether its request was done. This table says what the same request does when it is made again:
+A client that got no reply, or `unavailable`, cannot tell whether its request was done. This table says what the same request does when it is made again:
 
 | The request | Made again |
 |---|---|
@@ -251,7 +251,7 @@ A client that got no answer, or `unavailable`, cannot tell whether its request w
 | `stop`, `label` | changes nothing more |
 | `answer` | is `not_open`, since the first counted. The record says who answered |
 | `delete` | is `not_found`, since the record is gone |
-| `take` | **hands out other attempts.** Those of an answer that was lost end as lost (worker §4) |
+| `take` | **hands out other attempts.** Those of a reply that was lost end as lost (worker §4) |
 | `beat` | is answered as the attempt then stands |
 | `settle` | is answered `ended`, since the attempt ended with the first (worker §4) |
 | `deploy` | makes no change, and is kept as a deployment of its own (deployments §5) |
@@ -262,16 +262,16 @@ A client that got no answer, or `unavailable`, cannot tell whether its request w
 
 The address says the version, `/v1`, and a request carries no other. The worker's and the provider's calls carry `protocol`, which is their pages' own.
 
-From the first release on, `/v1` changes by adding alone: a call, a member that a body may leave out, a member of an answer, a reason. A client reads past a member that it does not know, and takes a reason that it does not know by its class. Before that release, anything of it may change. The [versions](versions.md) page says what every other version promises.
+From the first release on, `/v1` changes by adding alone: a call, a member that a body may leave out, a member of a reply, a reason. A client reads past a member that it does not know, and takes a reason that it does not know by its class. Before that release, anything of it may change. The [versions](versions.md) page says what every other version promises.
 
 ## 10. Laws
 
 | | Law | Held by |
 |---|---|---|
-| H1 | **One order.** Every request is judged in §3's order: one that would fail two checks is refused by the earlier, and what is judged later changes nothing of its answer | a suite over every route, with a request that fails each pair of checks |
-| H2 | **A refusal is a problem.** Every answer whose status is not 200, but for the two that send a browser on, is a problem whose reason is one of §4's, with that reason's status and class, and with details under that reason's keys alone | the types, which make a problem from a reason alone; and a suite over every route |
-| H3 | **Again is as §8 says.** A request that is made twice, with the first's answer lost or not, leaves what §8 says and nothing else | a suite over every call, with the first answer dropped |
-| H4 | **A list loses nothing.** An item that is in a list from its first answer to its last, whatever is written meanwhile, comes exactly once | a suite over every list, with writes between its answers |
+| H1 | **One order.** Every request is judged in §3's order: one that would fail two checks is refused by the earlier, and what is judged later changes nothing of its reply | a suite over every route, with a request that fails each pair of checks |
+| H2 | **A refusal is a problem.** Every reply whose status is not 200, but for the two that send a browser on, is a problem whose reason is one of §4's, with that reason's status and class, and with details under that reason's keys alone | the types, which make a problem from a reason alone; and a suite over every route |
+| H3 | **Again is as §8 says.** A request that is made twice, with the first's reply lost or not, leaves what §8 says and nothing else | a suite over every call, with the first reply dropped |
+| H4 | **A list loses nothing.** An item that is in a list from its first reply to its last, whatever is written meanwhile, comes exactly once | a suite over every list, with writes between its replies |
 
 Each context keeps the four for its own calls.
 
@@ -283,11 +283,10 @@ These are the API's own words, and no context's. Every other word of this page i
 |---|---|
 | **route** | a method and an address that a server answers |
 | **call** | here, a named request to one context, as the worker page says it of its three. A call node is the kinds page's |
+| **reply** | what a server gives back for a request |
 | **problem** | the body that answers a request that is refused |
 | **reason** | the fixed name of why a request was refused |
 | **class** | which of six kinds a reason is, written as `code` |
-
-"Answer" is said here in the plain sense, of what a server gives back, as the worker page says it. The answer to an approval is runs' word, and the call `answer` gives one.
 
 Never said, with what is said instead:
 
@@ -295,7 +294,7 @@ Never said, with what is said instead:
 |---|---|
 | endpoint | route, or call |
 | error code, of a refusal | reason. An error code is the foundations' word, for a kind of failure of work |
-| response, of what a server gives its client | answer |
+| response, of what a server gives its client | reply |
 | cursor, page token | `next`, and `after` |
 | event stream, live feed | an update, which a reader asks for (record §7) |
 | idempotent | what a request does when it is made again (§8) |
@@ -304,7 +303,7 @@ Never said, with what is said instead:
 
 **Why every call is a `POST` with a body.** There is one way to say what is asked, and it is JSON. An address that held a run's id, or a filter in a second notation, would be a second way with its own rules for what may be written in it. And an address that is the same for every request of a call says the space and the permission by itself, so both are judged before a body is read.
 
-**Why 200 alone.** A client asks one question of a status: was it done. What was done is in the answer, under names, and a second status for "done, and something was made" says nothing that `verdict` does not.
+**Why 200 alone.** A client asks one question of a status: was it done. What was done is in the reply, under names, and a second status for "done, and something was made" says nothing that `verdict` does not.
 
 **Why a problem, and why it holds no sentence of its own.** RFC 9457 is a form that tools already read. A sentence written for one refusal is what a client ends up parsing, and then no wording can change. So a reason's two sentences are fixed, and what varies has a key.
 

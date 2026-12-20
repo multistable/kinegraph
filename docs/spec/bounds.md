@@ -38,7 +38,7 @@ A run's output is a value too. One that passes the bound cannot be worked out, a
 | how long a wait and an approval may last | kinds §4, §6 |
 | how often a worker beats, when an attempt is lost, and how long a worker's request for jobs waits | worker §4, §5 |
 | a request's body, a list's page, and how long a request waits | API §1, §5, §6 |
-| what `http_request` reads of an answer, and what `llm` asks for | [pack](pack.md) §3, §6 |
+| what `http_request` reads of a reply, and what `llm` asks for | [pack](pack.md) §3, §6 |
 | how long a record is kept | [record](record.md) §5 |
 | the store's connections, and how long one is waited for | [settings](settings.md) §2 |
 | the occurrences of one execution, and how long it lasts | [Temporal runner](temporal.md) §7 |

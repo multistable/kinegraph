@@ -40,7 +40,7 @@ Withholding finds a value as it was given, of four characters or more. It does n
 
 A worker makes three calls. Each names the space, and carries the protocol's version, which is `1`. The engine refuses a version that it does not speak, with the versions that it does.
 
-| Call | What the worker says | What the engine answers |
+| Call | What the worker says | What the engine replies |
 |---|---|---|
 | `take` | the kinds and versions that it carries, how many jobs it will take, and how long it will wait for one; and its name and its build, which the engine shows beside what the worker took and reads for nothing else | the jobs, which may be none |
 | `beat` | an attempt, by its `key` and `attempt` | `go_on`; `stop`, where the attempt has ended; or `unknown` |
@@ -52,11 +52,11 @@ A worker makes three calls. Each names the space, and carries the protocol's ver
 
 **A failure** holds an error's `type`, `message` and `details` (document §4); `retryable`, which is false where another attempt could not help; and `retry_after_seconds`, where what failed said how long to wait.
 
-Each answer to a `settle` says what became of it. `accepted` means that the attempt is settled as the worker said. `ended` means that the attempt had ended before the settlement arrived (§4), and the settlement changes nothing. `violated` means that the result did not pass a schema: an effect's payload against its port's, a turn's state against the manifest's `state`, an emission against its port's, or an upkeep's result against the form of its two lists ([providers](providers.md) §5). The attempt is then a failed one, with the violation as its error (machine §5.3), and the answer tells the worker why.
+Each reply to a `settle` says what became of it. `accepted` means that the attempt is settled as the worker said. `ended` means that the attempt had ended before the settlement arrived (§4), and the settlement changes nothing. `violated` means that the result did not pass a schema: an effect's payload against its port's, a turn's state against the manifest's `state`, an emission against its port's, or an upkeep's result against the form of its two lists ([providers](providers.md) §5). The attempt is then a failed one, with the violation as its error (machine §5.3), and the reply tells the worker why.
 
 ## 4. What each side may rely on
 
-**An attempt is handed out at most once, and a job may be tried in more than one attempt.** An attempt is *handed out* at the instant at which the engine records that it answers a `take` with it, and the record is made before the answer leaves. Where the answer is lost on its way, no worker has the attempt, and it ends as lost (below). So the work of an attempt is started at most once, and the work of a job may be started once for each attempt, and left half done by any of them. A kind's code makes what it does safe to repeat by the job's `key`, which every attempt carries. `"attempts": 1` on a node means that the machine asks for one attempt, so the work is started at most once, unless a person runs a held firing again (machine §5.3).
+**An attempt is handed out at most once, and a job may be tried in more than one attempt.** An attempt is *handed out* at the instant at which the engine records that it answers a `take` with it, and the record is made before the reply leaves. Where the reply is lost on its way, no worker has the attempt, and it ends as lost (below). So the work of an attempt is started at most once, and the work of a job may be started once for each attempt, and left half done by any of them. A kind's code makes what it does safe to repeat by the job's `key`, which every attempt carries. `"attempts": 1` on a node means that the machine asks for one attempt, so the work is started at most once, unless a person runs a held firing again (machine §5.3).
 
 **An attempt ends once.** It ends when a worker settles it, when the engine settles it as failed by one of the three rules below, or when it is cancelled. The first of these counts. A `settle` for an attempt that has ended is answered `ended`, and a `beat` for one is answered `stop`.
 
@@ -99,7 +99,7 @@ These add to the words of the pages that this one builds on.
 
 | Word | Meaning |
 |---|---|
-| **handed out**, of an attempt | recorded by the engine as the answer to a worker's `take`; of an attempt at the work of a mounted process, started by its runner |
+| **handed out**, of an attempt | recorded by the engine as the reply to a worker's `take`; of an attempt at the work of a mounted process, started by its runner |
 | **beat** | a worker's word that it still holds an attempt |
 | **lost**, of an attempt | with no beat for 90 seconds |
 | **ended**, of an attempt | settled, by a worker, by the runner of a mounted process or by the engine, or cancelled |
@@ -120,7 +120,7 @@ Never said, with what is said instead:
 
 **Why there is no registration.** A list of workers that the engine keeps is a second statement of what the workers themselves say each time they ask. It would have to be kept true when a worker dies without saying so, which is the usual way.
 
-**Why an attempt is handed out at most once.** A network cannot say whether a lost answer was lost on the way out or on the way back, so no engine can promise that work is done exactly once. It can promise that an attempt is never handed out twice, or that one is never lost, and not both. This one promises the first. The machine already tries a job again, by a rule that the node's author wrote (`retry`). A second way of repeating work, beneath that rule, would be one that the author could not turn off.
+**Why an attempt is handed out at most once.** A network cannot say whether a lost reply was lost on the way out or on the way back, so no engine can promise that work is done exactly once. It can promise that an attempt is never handed out twice, or that one is never lost, and not both. This one promises the first. The machine already tries a job again, by a rule that the node's author wrote (`retry`). A second way of repeating work, beneath that rule, would be one that the author could not turn off.
 
 **Why an attempt is named by the job's key and a number.** Both are the machine's own (machine §4), so the calls need no name that the protocol would have to make and keep.
 

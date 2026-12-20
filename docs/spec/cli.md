@@ -107,9 +107,9 @@ Six of the seven codes are the API's six classes by the same names (API §4), an
 | `store_refused` | `refused` | a server does not start on its store, or `migrate` does not move it, for the reason that `why` names (below) | `why`, and the keys that the table below gives beside it |
 | `store_unreachable` | `transient` | the store that the settings name does not answer, or a `postgres` database answers that it cannot serve the server for now, since it is starting or stopping (`sqlstate` `57P03`) or has as many connections as it takes (`53300`) | `why`, and `sqlstate` where the database gave one |
 | `listen_refused` | `refused` | a server cannot listen where its `listen` setting says ([settings](settings.md) §2): another program listens there, the system does not permit it, or no interface of this machine has the address | `listen`, as the settings give it, and `why`, which is `in_use`, `not_permitted` or `not_assigned` |
-| `server_unreachable` | `transient` | no answer came within the time of §6, the connection failed, or something in front of the server answered `502`, `503` or `504` with no problem | `server`, and `why` |
+| `server_unreachable` | `transient` | no reply came within the time of §6, the connection failed, or something in front of the server answered `502`, `503` or `504` with no problem | `server`, and `why` |
 | `server_unverified` | `refused` | the server's certificate is not verified (§6) | `server` |
-| `answer_unread` | `generic` | the server's answer is neither what the call answers nor a problem, and none that `server_unreachable` names | `status` |
+| `answer_unread` | `generic` | the server's reply is neither what the call answers nor a problem, and none that `server_unreachable` names | `status` |
 | `document_refused` | `invalid_input` | the check refuses a document that `check` is given ([document](document.md) §7), or the lock file beside it (below). A deployment's refusal says the same of a document by the same name ([deployments](deployments.md) §8) | `count`, how many findings there are, and `findings`, as many as fit (§10), in the check's order ([types](types.md) §3) |
 | `scenario_refused` | `invalid_input` | a scenario does not fit its document, so none is rehearsed ([scenario](scenario.md) §6), among them one whose document cannot be read or is refused by the check | `count`, how many scenarios do not fit, and `scenarios`, as many as fit, each with its name and each thing that does not fit, with its JSON Pointer into the scenario, and the check's findings where they are what does not fit |
 | `not_passed` | `generic` | a scenario that was rehearsed does not pass (scenario §6) | `passed` and `not_passed`, two counts, and `scenarios`, as many of those that did not pass as fit, each with its name, how its rehearsal stopped, and its differences |
@@ -150,9 +150,9 @@ An option wins over its variable, and a variable whose option is given is not re
 
 Where the address is `https://`, the program verifies the server's certificate and its name against the system's own certificates, and asks nothing of a server that does not pass (`server_unverified`).
 
-**A server's answer is waited for 60 seconds** from when the request was sent, beyond the time for which the request asks the server to hold it (API §6). Where none comes, the leaf is refused as `server_unreachable`.
+**A server's reply is waited for 60 seconds** from when the request was sent, beyond the time for which the request asks the server to hold it (API §6). Where none comes, the leaf is refused as `server_unreachable`.
 
-**A leaf that makes one call gives the call's answer as its `result`,** member for member, and a problem as its refusal (§5). A leaf that makes several says in its description what it gives. Either is bounded as §10 says.
+**A leaf that makes one call gives the call's reply as its `result`,** member for member, and a problem as its refusal (§5). A leaf that makes several says in its description what it gives. Either is bounded as §10 says.
 
 **A request that the program makes again is the same request.** Where a call takes a key or an id of the caller's (API §8), the leaf takes it as an argument, and the program makes none up. So an invocation that is made again asks for the same thing.
 
@@ -263,7 +263,7 @@ Each law names what holds it.
 | **description** | what `describe` returns: of the program, or of a leaf |
 | **rendering** | what a person is shown instead of the line |
 
-`command` is the name of the line's field and of a next action's member, each of which holds an invocation. `effect`, `examples`, `template` and `result` are the names of a description's fields, and `result` of the line's: none of them is a kind's shape, a manifest's example, a template with slots, or what an attempt's work gave back. "Answer" is said in the plain sense, of what a server gives back, as the API says it.
+`command` is the name of the line's field and of a next action's member, each of which holds an invocation. `effect`, `examples`, `template` and `result` are the names of a description's fields, and `result` of the line's: none of them is a kind's shape, a manifest's example, a template with slots, or what an attempt's work gave back.
 
 | Not said | Said |
 |---|---|

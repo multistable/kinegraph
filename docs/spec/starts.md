@@ -168,7 +168,7 @@ Never said, with what is said instead:
 
 **Why the first start counts, whatever a later one carries.** The other rule, to refuse a start whose key is known and whose event differs, needs the first event kept and compared for as long as the key is. The first start has already had its effect, and the caller of the second is told which run it was.
 
-**Why a key that the caller gave is looked up first.** A caller sends a start again to learn what became of the first. Judged first, the answer would change with the workflow: a start that made a run would be refused a day later, because a newer revision asks more of its event or because the workflow was retired, and the caller would take a run that exists for one that was never made.
+**Why a key that the caller gave is looked up first.** A caller sends a start again to learn what became of the first. Judged first, the reply would change with the workflow: a start that made a run would be refused a day later, because a newer revision asks more of its event or because the workflow was retired, and the caller would take a run that exists for one that was never made.
 
 **Why `auth` is required.** An address that starts runs for whoever finds it is not a trigger that an author would choose knowingly, and a default that allows it is how one is made unknowingly. A sender that cannot sign can present a credential, as `bearer`.
 
