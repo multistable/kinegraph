@@ -84,14 +84,9 @@ const ON_A_CANVAS = `
 A canvas that picks this system installs its files at \`ds/${NAMESPACE}/\`. A board links \`kinegraph.css\` as DS-BOARD-001 says: \`<link rel="stylesheet" href="ds/${NAMESPACE}/kinegraph.css">\`. The sheet stands alone: the design tokens of both themes, the faces inline with their licences, the type styles and the kit's parts, the classes \`k-\`. A board's root is \`<div class="k-board" data-theme="light">\`, or \`"dark"\`.
 `;
 
-/**
- * Returns a leaf as the artifact shows it: without its front matter, and with each link into the
- * repository written as its text, since it leads nowhere there.
- */
-export function shown(markdown: string): string {
-  return markdown
-    .replace(/^---\n[\s\S]*?\n---\n+/u, "")
-    .replaceAll(/\[([^\]]+)\]\((?![a-z]+:)[^)]*\)/gu, "$1");
+/** Returns a leaf as the artifact shows it: without its front matter. */
+function shown(markdown: string): string {
+  return markdown.replace(/^---\n[\s\S]*?\n---\n+/u, "");
 }
 
 /** Returns where a leaf stands in the artifact: a section by its path, the kit's as a part's guide. */

@@ -1,21 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// The Design System artifact's files: what they hold, how a leaf is shown there, the index that
-// keeps the page's own fields, the hash by which a published copy is told stale, and the program
-// that prints the hashes or writes the files.
+// The Design System artifact's files: what they hold, the readme that takes the drawing leaf, the
+// index that keeps the page's own fields, the hash by which a published copy is told stale, and
+// the program that prints the hashes or writes the files.
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, test } from "vitest";
 
-import {
-  artifact,
-  type Change,
-  hash,
-  hashes,
-  type Part,
-  shown,
-  type Sources,
-} from "../src/artifact.ts";
+import { artifact, type Change, hash, hashes, type Part, type Sources } from "../src/artifact.ts";
 import { artifactSources } from "../src/files.ts";
 import { holding, ROOT, rooted, run, taking } from "./helpers/repository.ts";
 
@@ -166,38 +158,6 @@ test("a build keeps the live index's own fields", () => {
     editing: "code",
     lastChange: { at: CHANGE.at, by: "Claude", via: "Claude Code" },
   });
-});
-
-/**
- * A leaf is shown without its front matter, and a link into the repository as its text.
- *
- * Scenario: a leaf that covers a file, and links to another leaf and to a page on the web, is shown;
- * then one whose title follows its front matter with no blank line, and whose line holds links of
- * one letter into the repository, one of them of no target and one that opens with `:`, and a link
- * of a scheme of one letter.
- *
- * Expected behavior:
- * - the front matter is gone, and the leaf opens with its title;
- * - each link into the repository is its text alone, and the links of a scheme stay.
- */
-test("a leaf is shown without its front matter, and a link into the repository as its text", () => {
-  const leaf = [
-    "---",
-    "covers:",
-    "  - ui/design-system/components/kit.css",
-    "---",
-    "",
-    "# Colour",
-    "",
-    "Read [`type.md`](type.md), and [WCAG](https://www.w3.org/TR/WCAG22/).",
-  ].join("\n");
-
-  expect(shown(leaf)).toBe(
-    "# Colour\n\nRead `type.md`, and [WCAG](https://www.w3.org/TR/WCAG22/).",
-  );
-  expect(shown("---\ncovers: []\n---\n# Type\n[a](a.md) [b]() [c](:c) [d](a:b)")).toBe(
-    "# Type\na b c [d](a:b)",
-  );
 });
 
 /**
