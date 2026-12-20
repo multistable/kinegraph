@@ -68,4 +68,4 @@ DS-SHAPE-001 takes each space from the 8 px unit, in steps of 4 to 64 px, and ea
 
 ## A class on six boards, from DS-BOARD-006
 
-Six boards, `S05-Motion`, `S06-Nodes`, `S07-Edges`, `S12-Keyboard`, `S14-RunLight` and `S15-RunDark`, name `k-node--pending`, and the kit defines it nowhere, since pending is drawn as the bare node. The check `boards` lets this one class through.
+Six boards, `S05-Motion`, `S06-Nodes`, `S07-Edges`, `S12-Keyboard`, `S14-RunLight` and `S15-RunDark`, name `k-node--pending`, and the kit defines it nowhere, since pending is drawn as the bare node. The check `boards` lets this one class through on these six boards alone.

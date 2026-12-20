@@ -90,11 +90,16 @@ export const SCAFFOLD = new Set(
 );
 
 /**
- * The one class `k-` that the signed-off boards name and the kit defines nowhere: pending is drawn
- * as the bare node. `ui/design-system/canvases/departures.md` states it, and no other class is let
- * through.
+ * The one class `k-` that signed-off boards name and the kit defines nowhere, pending being drawn
+ * as the bare node, and the boards that name it, by path. `ui/design-system/canvases/departures.md`
+ * states both, and no other class or board is let through.
  */
-const UNDEFINED_SIGNED_OFF = new Set(["k-node--pending"]);
+const PENDING = "k-node--pending";
+const NAMING_PENDING = new Set(
+  ["S05-Motion", "S06-Nodes", "S07-Edges", "S12-Keyboard", "S14-RunLight", "S15-RunDark"].map(
+    (name) => `ui/design-system/canvases/system/${name}.dc.html`,
+  ),
+);
 
 /** Where a board's addresses are resolved from, so that `support.js` and `./support.js` are one. */
 const BASE = "file:///canvas/board.dc.html";
@@ -137,7 +142,7 @@ function classesOf(rule: Rule): Named[] {
   return named;
 }
 
-/** Returns the system that the boards are drawn with, from the canvas's stylesheet and the table. */
+/** Returns the system the boards are drawn with, from the canvas's stylesheet and the table. */
 export function system(sheet: string, table: Table): System {
   const root = parseCss(sheet);
   const declared = new Set<string>();
@@ -416,7 +421,7 @@ function declarationFaults(
 }
 
 /** Returns the faults of a board's classes: an addition no post-it names, a part not the kit's. */
-function classFaults({ named, defined, postIts }: Read, drawn: System): Fault[] {
+function classFaults(path: string, { named, defined, postIts }: Read, drawn: System): Fault[] {
   const faults: Fault[] = [];
   const additions = postIts.map((text) => text.split(/[^\p{L}\p{N}_-]+/u));
   for (const { name, line } of first(defined)) {
@@ -427,7 +432,8 @@ function classFaults({ named, defined, postIts }: Read, drawn: System): Fault[] 
     }
   }
   for (const { name, line } of first([...defined, ...named])) {
-    if (name.startsWith("k-") && !drawn.classes.has(name) && !UNDEFINED_SIGNED_OFF.has(name)) {
+    const signedOff = name === PENDING && NAMING_PENDING.has(path);
+    if (name.startsWith("k-") && !drawn.classes.has(name) && !signedOff) {
       faults.push({
         title: "board-part",
         line,
@@ -438,8 +444,8 @@ function classFaults({ named, defined, postIts }: Read, drawn: System): Fault[] 
   return faults;
 }
 
-/** Returns each fault of a board, in the order of its lines. */
-export function boardFaults(source: string, drawn: System): Fault[] {
+/** Returns each fault of a board, named by its path from the root, in the order of its lines. */
+export function boardFaults(path: string, source: string, drawn: System): Fault[] {
   const read = readBoard(source);
   const own = new Set(
     read.declarations.map(({ property }) => property).filter((name) => name.startsWith("--")),
@@ -447,7 +453,7 @@ export function boardFaults(source: string, drawn: System): Fault[] {
   return [
     ...read.faults,
     ...read.declarations.flatMap((declaration) => declarationFaults(declaration, drawn, own)),
-    ...classFaults(read, drawn),
+    ...classFaults(path, read, drawn),
   ].toSorted((one, other) => one.line - other.line);
 }
 

@@ -18,11 +18,13 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { afterAll, expect, test } from "vitest";
 
-import { ADDITION, boardFaults, type Fault, MENDS, type System } from "../src/boards.ts";
+import { ADDITION, boardFaults, MENDS, type System } from "../src/boards.ts";
 import { boards, type Drawn, drawnWith, GENERATED } from "../src/files.ts";
 
 const ROOT = new URL("../../../", import.meta.url);
 const TABLE = "ui/design-system/foundations/tokens.json";
+/** A board of a canvas of its own, which no departure of the signed-off canvas names. */
+const SMALL = "ui/design-system/canvases/small/a.dc.html";
 const made: string[] = [];
 
 afterAll(() => {
@@ -74,9 +76,14 @@ function board(
   ].join("\n");
 }
 
-/** Returns each fault as its title and its line. */
-function where(faults: readonly Fault[]): string[] {
-  return faults.map(({ title, line }) => `${title}:${line}`);
+/** Returns each fault of a board, at the path given or else `SMALL`, as its title and its line. */
+function where(source: string, path = SMALL): string[] {
+  return boardFaults(path, source, SYSTEM).map(({ title, line }) => `${title}:${line}`);
+}
+
+/** Returns each fault of a board at `SMALL`: its title, its line and what it says. */
+function faultsOf(source: string): (string | number)[][] {
+  return boardFaults(SMALL, source, SYSTEM).map(({ title, line, says }) => [title, line, says]);
 }
 
 /**
@@ -93,7 +100,9 @@ test("every committed board is drawn on the system", () => {
   const found = boards(ROOT);
 
   const faults = found.flatMap(({ path, text }) =>
-    boardFaults(text, SYSTEM).map(({ title, line, says }) => `${path}:${line}: [${title}] ${says}`),
+    boardFaults(path, text, SYSTEM).map(
+      ({ title, line, says }) => `${path}:${line}: [${title}] ${says}`,
+    ),
   );
 
   expect(found.filter(({ path }) => path.includes("/canvases/system/"))).toHaveLength(18);
@@ -151,15 +160,12 @@ test("a board that links anything but the canvas's stylesheet is refused", () =>
   );
   const unlinked = board("", '<a href="ds/kinegraph/kinegraph.css">sheet</a>', "");
 
-  expect(where(boardFaults(source, SYSTEM))).toEqual(
+  expect(where(source)).toEqual(
     [1, 5, 5, 5, 5, 5, 7, 9, 10, 11, 12, 15, 16, 16, 16, 17, 17, 17, 18, 18, 18, 19, 19].map(
       (line) => `board-links:${line}`,
     ),
   );
-  expect([boardFaults(linked, SYSTEM), where(boardFaults(unlinked, SYSTEM))]).toEqual([
-    [],
-    ["board-links:1"],
-  ]);
+  expect([faultsOf(linked), where(unlinked)]).toEqual([[], ["board-links:1"]]);
 });
 
 /** Returns a fault of the title given at the line given, as many times as given. */
@@ -226,7 +232,7 @@ test("a colour, a face or a size of a board's own is refused", () => {
     ].join("\n"),
   );
 
-  expect(where(boardFaults(source, SYSTEM))).toEqual([
+  expect(where(source)).toEqual([
     ...[7, 8, 9].map((line) => `board-colour:${line}`),
     "board-face:10",
     "board-size:11",
@@ -285,7 +291,7 @@ test("a design token that the stylesheet does not declare is refused", () => {
     '<svg><rect fill="var(--nope)"/></svg>',
   );
 
-  expect(boardFaults(source, SYSTEM).map(({ title, line, says }) => [title, line, says])).toEqual(
+  expect(faultsOf(source)).toEqual(
     [
       [9, "--glow"],
       [10, "--y"],
@@ -346,23 +352,25 @@ test("an addition that no post-it names is refused", () => {
     ].join("\n"),
   );
 
-  expect(where(boardFaults(source, SYSTEM))).toEqual(
+  expect(where(source)).toEqual(
     [9, 10, 11, 15, 16, 18, 19, 20, 21, 22, 27].map((line) => `board-addition:${line}`),
   );
 });
 
 /**
  * A class `k-` that the kit does not define is refused, once, where the board first names it, in
- * an element's `class` or in its own `<style>`.
+ * an element's `class` or in its own `<style>`; `k-node--pending` is let through on the six
+ * signed-off boards that name it alone.
  *
  * Scenario: a board's own style defines `k-glow2` and reads the kit's `k-chip`; its body names
- * the kit's `k-chip`, `k-mono` and `is-focus`, the signed-off `k-node--pending`, twice
- * `k-chip--glow`, which the kit does not define, `k-glow` by single quotes, and `k-tpl` inside a
- * template.
+ * the kit's `k-chip`, `k-mono` and `is-focus`, `k-node--pending`, twice `k-chip--glow`, which the
+ * kit does not define, `k-glow` by single quotes, and `k-tpl` inside a template. It is read as a
+ * board of a canvas of its own, then as the signed-off board `S06-Nodes`.
  *
  * Expected behavior:
- * - `k-glow2`, `k-chip--glow`, `k-glow` and `k-tpl` alone are refused, at the line that first
- *   names each; `k-glow2` is no addition.
+ * - `k-glow2`, `k-chip--glow`, `k-node--pending`, `k-glow` and `k-tpl` are refused, at the line
+ *   that first names each; `k-glow2` is no addition;
+ * - read as `S06-Nodes`, the same are refused but `k-node--pending`.
  */
 test("a part that the kit does not define is refused", () => {
   const source = board(
@@ -377,14 +385,18 @@ test("a part that the kit does not define is refused", () => {
     ].join("\n"),
   );
 
-  expect(boardFaults(source, SYSTEM).map(({ title, line, says }) => [title, line, says])).toEqual(
+  const signedOff = "ui/design-system/canvases/system/S06-Nodes.dc.html";
+
+  expect(faultsOf(source)).toEqual(
     [
       [7, "k-glow2"],
       [12, "k-chip--glow"],
+      [13, "k-node--pending"],
       [14, "k-glow"],
       [15, "k-tpl"],
     ].map(([line, name]) => ["board-part", line, `the class \`${name}\` is no part of the kit`]),
   );
+  expect(where(source, signedOff)).toEqual([7, 12, 14, 15].map((line) => `board-part:${line}`));
 });
 
 /**
@@ -412,7 +424,7 @@ test("CSS of a board that a parser cannot read is refused at its line", () => {
     ].join("\n"),
   );
 
-  expect(boardFaults(source, SYSTEM).map(({ title, line, says }) => [title, line, says])).toEqual([
+  expect(faultsOf(source)).toEqual([
     ["board-colour", 7, "`color` is a colour of the board's own, red"],
     ["refused", 10, "the board's CSS cannot be read: Unclosed block"],
     ["refused", 12, "the board's CSS cannot be read: Unexpected }"],
@@ -430,7 +442,7 @@ function lint(text: string): [number | null, string[]] {
     holding({
       [TABLE]: readFileSync(new URL(TABLE, ROOT), "utf8"),
       [GENERATED.sheet]: readFileSync(new URL(GENERATED.sheet, ROOT), "utf8"),
-      "ui/design-system/canvases/small/a.dc.html": text,
+      [SMALL]: text,
     }),
   );
   cpSync(join(TOOLS, "boards.ts"), join(root, "ui/tools/boards.ts"));

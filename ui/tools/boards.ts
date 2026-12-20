@@ -19,7 +19,7 @@ const said =
   drawn.kind === "refused"
     ? drawn.faults.map((fault) => `refused: ${fault}`)
     : boards(ROOT).flatMap(({ path, text }) =>
-        boardFaults(text, drawn.system).map(
+        boardFaults(path, text, drawn.system).map(
           ({ title, line, says }) =>
             `::error file=${path},line=${line},endLine=${line},title=${title}::${says}%0A  help: ${MENDS[title]}`,
         ),
