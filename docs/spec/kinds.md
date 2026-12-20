@@ -89,7 +89,7 @@ An item's work *succeeded* where that node's firing succeeded and did not close 
 
 A collect fires when the work of every item has settled, or when its `straggler_timeout_seconds` have passed. Then each item still at work is cancelled. A cancelled item counts as neither a success nor a failure. Under `{"count": n}` the collect fails once more than n items have failed, and under `{"fraction": f}` once more than f of the items taken have, the product rounded down. It fails as soon as that is so, without waiting for the rest, and the items still at work are cancelled.
 
-What a collect emits is a value, and a collect that gathered more than a value may hold fails ([bounds](bounds.md) §1). Where its map failed or was skipped, the collect is skipped.
+What a collect emits is a value, and a collect that gathered more than a value may hold fails ([bounds](bounds.md) §1). Where its map failed or was skipped, the collect is skipped. No join decides when a collect fires, so it takes no `join` (document §7).
 
 ## 4. A timer
 

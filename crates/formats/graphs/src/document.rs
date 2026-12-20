@@ -52,7 +52,7 @@ pub struct Node {
     /// What the node is for.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    /// How the node decides from its in-edges whether to fire. Left out, `all_success`.
+    /// How the node decides from its in-edges whether to fire. Left out on a node with one in-edge or none, `all_success`. A node with more than one in-edge names it, and a collect and a receive take none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub join: Option<Join>,
     /// The node's own guard (document §4).

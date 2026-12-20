@@ -62,7 +62,7 @@ A workflow is stated by one file, its *document*. The file is JSON in UTF-8, and
 | `kind` | the node's kind and its version | required |
 | `label` | a short name for people, of 120 characters at most | |
 | `description` | what the node is for | |
-| `join` | one of the six joins (foundations §2.2). Left out, it is `all_success` | |
+| `join` | one of the six joins (foundations §2.2). Left out on a node with one in-edge or none, it is `all_success`. A node with more than one in-edge names it, and a collect and a receive take none (§7) | |
 | `when` | the node's own guard (§4) | |
 | `on_error` | `fail_run`, which it is where left out, or `continue` (foundations §2.3) | |
 | `retry`, `timeout_seconds` | how the node's work is tried again, and how long one attempt may take | where the kind's work is done in attempts |
@@ -207,7 +207,7 @@ Before any type is looked at, the check refuses a document in which:
 6. there is no trigger;
 7. an edge leaves the `error` port of a node that does not say `on_error: continue` (foundations §2.3);
 8. a message edge's `to` is not a call node;
-9. `retry` or `timeout_seconds` stands on a node whose kind's work is not done in attempts, `retry` stands on a node of a mounted process, or `join`, `when` or `on_error` stands on a receive, which has no firing (foundations §2.5);
+9. `retry` or `timeout_seconds` stands on a node whose kind's work is not done in attempts, `retry` stands on a node of a mounted process, `join`, `when` or `on_error` stands on a receive, which has no firing (foundations §2.5), or `join` stands on a collect, whose firing no join decides (foundations §2.2);
 10. an expression stands where none may, a slot holds what is not a path, a literal text is a path that opens with `$.` where an expression may stand, or the text of an expression, of a guard in CEL or of a pattern does not parse, or one of them, or a predicate, passes its bound (bounds §2);
 11. a secret is read anywhere but as the whole of an expression in the configuration of an effect or a process (§4);
 12. an expression makes a function, or names one that it may not, or a guard in CEL calls a function that is not of CEL's standard definitions (§4).

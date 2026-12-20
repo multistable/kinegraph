@@ -83,7 +83,7 @@
           "description": "What the node is for."
         },
         "join": {
-          "description": "How the node decides from its in-edges whether to fire. Left out, `all_success`.",
+          "description": "How the node decides from its in-edges whether to fire. Left out on a node with one in-edge or none, `all_success`. A node with more than one in-edge names it, and a collect and a receive take none.",
           "$ref": "#/$defs/Join"
         },
         "when": {
