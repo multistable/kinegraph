@@ -30,7 +30,7 @@ Most of what guards a server is stated on the page of what is guarded, and §1 s
 
 ## 3. Where a run's content lies
 
-A run's *content* is its input, its payloads, the configurations of its firings and of the jobs that its processes asked for, its messages, its output, what its approvals asked and what was answered, the message and the details of each error, and what its starter chose for it: its key and its labels. It lies in three places:
+A run's *content* is its input, its payloads, the configurations of its firings and of the jobs that its processes asked for, the state that its processes keep, its messages, its output, what its approvals asked and what was answered, the message and the details of each error, and what its starter chose for it: its key and its labels. It lies in three places:
 
 | Where | What lies there | Until |
 |---|---|---|
@@ -107,7 +107,7 @@ These are the security page's own words, and no context's. Every other word of t
 
 | Word | Meaning |
 |---|---|
-| **content**, of a run | its input, its payloads, the configurations of its firings and of the jobs that its processes asked for, its messages, its output, what its approvals asked and what was answered, the message and the details of each error, and what its starter chose for it: its key and its labels |
+| **content**, of a run | its input, its payloads, the configurations of its firings and of the jobs that its processes asked for, the state that its processes keep, its messages, its output, what its approvals asked and what was answered, the message and the details of each error, and what its starter chose for it: its key and its labels |
 | **in front of** a server | between a sender and the server's listener, on the request's way |
 
 ## Why
