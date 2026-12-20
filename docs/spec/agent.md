@@ -97,7 +97,7 @@ A node that states one writes, in its `with`:
 }
 ```
 
-The model is told each outcome's `name`, its `description` and its `data_schema`. **`report` takes an `outcome`, which is the name of one, and its `data`.** Where the name is an outcome of the node, the use holds `data`, which passes the outcome's `data_schema`, and the firing has emitted on the outcome's port fewer times than its `cap`, the turn that takes the use up emits an object with that `data` on the outcome's port, and the use's result says so. Otherwise, where `report` is offered, the turn emits nothing, and the use's result says why: for a `data` that does not pass, it is the violation, as it is for a `submit` that does not pass (§5). So a turn emits on an outcome's port only what passes it, and never past its cap.
+The model is told each outcome's `name`, its `description` and its `data_schema`. **`report` takes an `outcome`, which is the name of one, and its `data`.** Where the name is an outcome of the node, the use holds `data`, which passes the outcome's `data_schema`, and the firing has emitted on the outcome's port fewer times than its `cap`, the reply's earlier reports counted, the turn that takes the use up emits an object with that `data` on the outcome's port, and the use's result says so. Otherwise, where `report` is offered, the turn emits nothing for the use, and the use's result says why: for a `data` that does not pass, it is the violation, as it is for a `submit` that does not pass (§5). So a turn emits on an outcome's port only what passes it, and never past its cap.
 
 ## 3. Turns
 
@@ -199,7 +199,7 @@ No law has its holder yet, and the change that builds a holder names it in this 
 | A3 | **A model writes values alone.** Nothing that a model writes is resolved: not as the read of a secret, of the input or of a step, and not as a template | cases whose model writes what a document would read |
 | A4 | **No more than `turns`.** No firing asks its model in more than `turns` turns, whatever the replies hold | a property over generated replies |
 | A5 | **An outcome's port takes what passes it.** No turn emits on an outcome's port a value that does not pass the outcome's `data_schema`, and no firing emits on one more often than its `cap`, whatever the replies hold | a property of what each turn settles with, over generated replies and generated outcomes |
-| A6 | **A `say` is kept once.** Each `say` that a turn took stands once in the transcript, however often a turn or an attempt is tried and wherever the engine stops. An asking that follows gives it after the results of the uses that were open when it was taken, and each `say` after those that arrived before it | the cases of A1, with messages sent at every step |
+| A6 | **A `say` is kept at most once.** Each `say` that a turn took stands at most once in the transcript, however often a turn or an attempt is tried and wherever the engine stops. An asking that follows gives it after the results of the uses that were open when it was taken, and each `say` after those that arrived before it | the cases of A1, with messages sent at every step |
 
 ## 10. Words
 
