@@ -1,0 +1,6 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* A planted fault. */
+.k-note {
+  /* The fault: a size of 10 px, before a line's height with spaces round `/`. */
+  font: 400 10px / 1.3 var(--font-text);
+}
