@@ -21,7 +21,10 @@ import {
   tokenize,
 } from "@csstools/css-tokenizer";
 
-/** The functions of colour, a call of which is a colour, read or not: a tint is a new colour. */
+/**
+ * The colour functions that the check `boards` reads, not every one of CSS: a call of one is a
+ * colour, resolved or not, for a tint is a new colour.
+ */
 const COLOUR_FUNCTIONS = new Set(
   "rgb rgba hsl hsla hwb lab lch oklab oklch color color-mix contrast-color".split(" "),
 );
@@ -55,7 +58,8 @@ export function calls(value: ComponentValue | undefined, name: string): value is
 
 /**
  * Returns each colour among values, nested ones too, but not a colour's parts: what the colour
- * parser reads as one, and each call of a colour function, which it may not resolve.
+ * parser reads as one, and each call of a colour function of `COLOUR_FUNCTIONS`, which it may not
+ * resolve.
  */
 export function colours(values: readonly ComponentValue[]): ComponentValue[] {
   return values.flatMap((value) => {

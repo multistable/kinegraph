@@ -9,8 +9,8 @@
 // names. Parsers read the board, and this holds the design rules' policy alone: parse5 reads the
 // HTML as a browser does, postcss each `<style>` and `style` attribute, the selector parser each
 // selector, and the parsers of `@csstools` each value, in `ui/tools/src/values.ts`, where a colour
-// is a colour's name, a hex or a call of a colour function. CSS that a parser cannot read is
-// refused at its line, and the rest of its block is not read.
+// is a colour's name, a hex or a call of a colour function that it lists. CSS that a parser cannot
+// read is refused at its line, and the rest of its block is not read.
 import type { ComponentValue } from "@csstools/css-parser-algorithms";
 import { type DefaultTreeAdapterMap, html, parse as parseHtml } from "parse5";
 import { CssSyntaxError, parse as parseCss, type Root, type Rule } from "postcss";
