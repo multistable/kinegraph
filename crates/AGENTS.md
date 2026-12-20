@@ -17,7 +17,7 @@
 
 - A context or a row whose folder holds an `AGENTS.md`: mapped by that hub.
 - `crates/formats/<context>`: a context's published language.
-- `crates/formats/output`: what the program says of itself, and the generator of `contracts/`.
+- `crates/formats/output`: what the program says of itself and of a refusal, and the generator of `contracts/`.
 - `crates/hosts/kinegraph`: the program.
 - `crates/utils/listen`: the HTTP listener that holds every caller to its bounds.
 - `crates/utils/ui-files`: the files of the web page, embedded when the program is built.
