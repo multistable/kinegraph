@@ -12,6 +12,7 @@ import selectorParser from "postcss-selector-parser";
 
 import { measure, type Pair } from "./contrast.ts";
 import type { Leaf } from "./leaves.ts";
+import { parts } from "./sheet.ts";
 import { alias, type DesignToken, layer, type Table, value } from "./table.ts";
 
 /**
@@ -150,17 +151,22 @@ export type KitHeadings =
 
 /**
  * Returns each heading of `components/kit.css`, with the classes `k-` and `is-` that the rules
- * under it are the first to name, as a CSS parser reads the whole file. A heading is written as
- * each of the kit's is: a comment at the sheet's top level, of one line, after an empty line; the
- * head, which no empty line comes before, is none. A class is one that a rule's selector names,
- * wherever the rule stands; a comment names none. What comes before the first heading stands under
- * `base`. A file that the CSS parser or the selector parser cannot read is refused at its line.
+ * under it are the first to name, as a CSS parser reads the whole file. It reads the span that the
+ * sheet copies, the kit's parts as `parts` gives them, and passes over what comes before. A heading
+ * is written as each of the kit's is: a comment at the sheet's top level, of one line, after an
+ * empty line. A class is one that a rule's selector names, wherever the rule stands; a comment
+ * names none. What comes before the first heading stands under `base`. A file that the CSS parser
+ * or the selector parser cannot read is refused at its line.
  */
 export function kitHeadings(kit: string): KitHeadings {
   const found: [string, string[]][] = [["base", []]];
   const named = new Set<string>();
+  const copied = kit.length - parts(kit).length;
   try {
     parse(kit).walk((node) => {
+      if ((node.source?.start?.offset ?? 0) < copied) {
+        return;
+      }
       const afterEmptyLine = (node.raws.before ?? "").split("\n").length > 2;
       if (
         node.type === "comment" &&
