@@ -139,6 +139,8 @@ test("the artifact holds its readme, the leaves, the stylesheet, the fonts and t
  */
 test("a build keeps the live index's own fields", () => {
   const live = {
+    v: 3,
+    layout: "files",
     createdOnFiles: { v: 1, at: "2026-12-01T09:00:00Z" },
     title: "an older title",
     editing: "page",
@@ -260,6 +262,11 @@ test("the hash changes with what the artifact shows, and not with when it is bui
   expect(APART.map(([one, other]) => hash(one) === hash(other))).toEqual([false, false, false]);
 });
 
+/** Returns the message of the error by which a program refused, from what it said on its error stream. */
+function refusal(said: string): string | undefined {
+  return /^Error: (?<message>.+)$/mu.exec(said)?.groups?.["message"];
+}
+
 /** What the program says when it is given words that it does not take. */
 const USAGE = "give the folder to write the files in, with `--index <file>` or not; or `--hash`";
 
@@ -294,7 +301,7 @@ const DESIGNED = Object.fromEntries(
  *   to the second.
  */
 test("the program prints the hashes, or writes the files", () => {
-  const first = { createdOnFiles: { v: 1, at: "2026-12-01T09:00:00Z" } };
+  const first = { v: 3, layout: "files", createdOnFiles: { v: 1, at: "2026-12-01T09:00:00Z" } };
   const root = holding({ ...DESIGNED, "live.json": JSON.stringify(first) });
   taking(root, "artifact.ts");
   const parts = artifact(artifactSources(rooted(root)), CHANGE);
@@ -357,4 +364,52 @@ test("the program refuses words of none of its three forms, and writes nothing",
     UNTAKEN.map(() => [1, [], true]),
   );
   expect(UNTAKEN.filter(([, folder]) => existsSync(join(root, folder, "project")))).toEqual([]);
+});
+
+/**
+ * The program refuses a file given as the live index that holds no index, and writes nothing.
+ *
+ * Scenario: in a small repository, the program runs with a folder and, as the live index, the
+ * `sync.json` of an earlier build; then a file that holds a list; then one that holds a text.
+ *
+ * Expected behavior:
+ * - each exits 1, prints nothing, names the file, says what it holds, and asks for the live
+ *   `project/design-system.json`;
+ * - none writes its folder.
+ */
+test("the program refuses a file that is no index, and writes nothing", () => {
+  const sync = { hash: "0123456789abcdef", generator: "pnpm --dir ui run artifact", files: [] };
+  const root = holding({
+    ...DESIGNED,
+    "out/project/sync.json": JSON.stringify(sync),
+    "list.json": "[1]",
+    "text.json": '"x"',
+  });
+  taking(root, "artifact.ts");
+  const at = (path: string): string => join(realpathSync(root), path);
+
+  const ran = [
+    run(root, "artifact.ts", "d", "--index", "out/project/sync.json"),
+    run(root, "artifact.ts", "e", "--index", "list.json"),
+    run(root, "artifact.ts", "f", "--index", "text.json"),
+  ];
+
+  expect(ran.map(([status, lines, said]) => [status, lines, refusal(said)])).toEqual([
+    [
+      1,
+      [],
+      `${at("out/project/sync.json")} holds no index of the artifact, but an object whose \`v\` is missing and whose \`layout\` is missing: give the live \`project/design-system.json\``,
+    ],
+    [
+      1,
+      [],
+      `${at("list.json")} holds no index of the artifact, but a list: give the live \`project/design-system.json\``,
+    ],
+    [
+      1,
+      [],
+      `${at("text.json")} holds no index of the artifact, but the value "x": give the live \`project/design-system.json\``,
+    ],
+  ]);
+  expect(["d", "e", "f"].filter((folder) => existsSync(join(root, folder)))).toEqual([]);
 });

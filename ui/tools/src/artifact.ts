@@ -56,10 +56,25 @@ export interface Sources {
   readonly copied: readonly Part[];
 }
 
+/** The live index: the artifact's index as its page holds it, an object of named fields. */
+export type LiveIndex = Readonly<Record<string, unknown>>;
+
 /** When the artifact was built, and the live index that it replaces, where there is one. */
 export interface Change {
   readonly at: string;
-  readonly live?: unknown;
+  readonly live?: LiveIndex | undefined;
+}
+
+/** The form of the artifact's index that this builder writes, and takes as a live index. */
+const FORM = { v: 3, layout: "files" } as const;
+
+/**
+ * Returns a value read from JSON as the live index, or nothing where it is no index of the form
+ * that this builder writes: an object whose `v` is 3 and whose `layout` is `"files"`.
+ */
+export function liveIndex(value: unknown): LiveIndex | undefined {
+  const fields = record(value);
+  return fields?.v === FORM.v && fields.layout === FORM.layout ? fields : undefined;
 }
 
 /** How a canvas links the system, after the drawing leaf. */
@@ -118,11 +133,10 @@ export function hashes(parts: readonly Part[]): string[] {
  * and groups of assets, which a first build makes empty since the system has no asset, are kept
  * from the live index.
  */
-function index({ at, live }: Change): string {
-  const kept = record(live);
+function index({ at, live: kept }: Change): string {
   const written = {
-    v: 3,
-    layout: "files",
+    v: FORM.v,
+    layout: FORM.layout,
     createdOnFiles: kept?.createdOnFiles ?? { v: 1, at },
     editing: "code",
     title: TITLE,

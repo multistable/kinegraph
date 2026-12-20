@@ -16,8 +16,9 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { artifact, hash, hashes } from "./src/artifact.ts";
+import { artifact, hash, hashes, liveIndex, type LiveIndex } from "./src/artifact.ts";
 import { artifactSources } from "./src/files.ts";
+import { record } from "./src/json.ts";
 
 /** The repository's root, from which every source is read. */
 const ROOT = new URL("../../", import.meta.url);
@@ -53,6 +54,32 @@ function formOf(words: readonly string[]): Words | undefined {
     : undefined;
 }
 
+/** Returns a field of an object read from JSON as JSON writes it, or says that it is missing. */
+function asWritten(field: unknown): string {
+  return field === undefined ? "missing" : JSON.stringify(field);
+}
+
+/** Says what a value read from JSON holds: an object's `v` and `layout`, a list, or the value. */
+function held(value: unknown): string {
+  const fields = record(value);
+  if (fields !== undefined) {
+    return `an object whose \`v\` is ${asWritten(fields.v)} and whose \`layout\` is ${asWritten(fields.layout)}`;
+  }
+  return Array.isArray(value) ? "a list" : `the value ${JSON.stringify(value)}`;
+}
+
+/** Returns the live index that a file holds, or refuses a file that holds none, writing nothing. */
+function liveIn(file: string): LiveIndex {
+  const value: unknown = JSON.parse(readFileSync(given(file), "utf8"));
+  const live = liveIndex(value);
+  if (live === undefined) {
+    throw new Error(
+      `${given(file)} holds no index of the artifact, but ${held(value)}: give the live \`project/design-system.json\``,
+    );
+  }
+  return live;
+}
+
 const words = formOf(process.argv.slice(2));
 if (words === undefined) {
   throw new Error(
@@ -61,10 +88,7 @@ if (words === undefined) {
 }
 const parts = artifact(artifactSources(ROOT), {
   at: new Date().toISOString().replace(/\.\d+Z$/u, "Z"),
-  live:
-    words.form === "<folder> --index <file>"
-      ? JSON.parse(readFileSync(given(words.file), "utf8"))
-      : undefined,
+  live: words.form === "<folder> --index <file>" ? liveIn(words.file) : undefined,
 });
 let said = [hash(parts), ...hashes(parts)];
 if (words.form !== "--hash") {
