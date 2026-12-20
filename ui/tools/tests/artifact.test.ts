@@ -167,7 +167,8 @@ test("a leaf is shown without its front matter, and a link into the repository a
 });
 
 /**
- * The readme takes the drawing leaf a level down: each heading gains a `#`, and no other `#` does.
+ * The readme takes the drawing leaf a level down: each line that opens with `#` gains one, and a
+ * `#` within a line stays.
  *
  * Scenario: the artifact is built with a drawing leaf whose heading is followed by a line that
  * names a colour by its hex value.
