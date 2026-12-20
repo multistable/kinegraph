@@ -246,7 +246,7 @@ fn a_trigger_with_a_fault_is_refused() {
     assert_manifest_refuses(&trigger(), &cases);
 }
 
-/// A manifest's schema refuses a failure in each form that the errors page does not give, and any failure of a trigger.
+/// A manifest's schema refuses a failure whose error type or whose fields are not as the errors page gives them, and any failure of a trigger.
 ///
 /// Scenario: an effect and a process that each state two failures of their own, one with the schema of its details, are planted with one fault at a time; a kind of event is given a failure.
 ///
@@ -270,6 +270,11 @@ fn a_manifest_whose_failures_have_a_fault_is_refused() {
         "Shop.busy",
         "_shop.busy",
         "shop._busy",
+        "9shop.busy",
+        "sHop.busy",
+        "shop.bUsy",
+        "my-shop.busy",
+        "shop.busy.",
     ]
     .map(|form| (form, "", "failures", failure(form)));
     let cases = [
