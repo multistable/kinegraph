@@ -97,11 +97,11 @@ A node that states one writes, in its `with`:
 }
 ```
 
-The model is told each outcome's `name`, its `description` and its `data_schema`. **`report` takes an `outcome`, which is the name of one, and its `data`.** Where the name is an outcome of the node, `data` passes the outcome's `data_schema`, and the firing has reported that outcome fewer times than its `cap`, the turn that takes the use up emits an object with that `data` on the outcome's port, and the use's result says so. Otherwise the turn emits nothing, and the violation is the use's result, as it is for a `submit` that does not pass (§5). So a turn emits on an outcome's port only what passes it, and never past its cap.
+The model is told each outcome's `name`, its `description` and its `data_schema`. **`report` takes an `outcome`, which is the name of one, and its `data`.** Where the name is an outcome of the node, the use holds `data`, which passes the outcome's `data_schema`, and the firing has emitted on the outcome's port fewer times than its `cap`, the turn that takes the use up emits an object with that `data` on the outcome's port, and the use's result says so. Otherwise, where `report` is offered, the turn emits nothing, and the use's result says why: for a `data` that does not pass, it is the violation, as it is for a `submit` that does not pass (§5). So a turn emits on an outcome's port only what passes it, and never past its cap.
 
 ## 3. Turns
 
-A turn asks the model at most once. A turn that asks gives the model `instructions`, then `data`, written as JSON, and then the *transcript*: what the model has given back, what it was given in return, and what was said to it meanwhile (below), in order. The transcript is what the process keeps as its state, with the uses that are open, how many turns have asked the model, what those turns used, and how often each outcome was reported.
+A turn asks the model at most once. A turn that asks gives the model `instructions`, then `data`, written as JSON, and then the *transcript*: what the model has given back, what it was given in return, and what was said to it meanwhile (below), in order. The transcript is what the process keeps as its state, with the uses that are open, how many turns have asked the model, what those turns used, and how often the firing emitted on each outcome's port.
 
 An agent's turn takes one event, as any process's does (machine §5.4). It sets two timers of its own, `window` and `again`:
 
@@ -114,7 +114,7 @@ An agent's turn takes one event, as any process's does (machine §5.4). It sets 
 | the timer `again` | nothing |
 | the timer `window` | closes the firing on `failed`, with `agent.window_ended` |
 
-**The kind takes one message, `say`:** a text that is given to the model while the agent works. Its manifest states it in `messages`, as an object with one key, `text`, a text of at least one character. It is sent, and gets its verdict, as any message of a process's own does (foundations §2.5, machine §5.8): one that comes before the firing starts or after it closes gets `no_receive`. The model is given the `text`, and not who sent it, which a record keeps.
+**The kind takes one message, `say`:** a text that is given to the model while the agent works. Its manifest states it in `messages`, as an object with one key, `text`, a text of at least one character. It is sent, and gets its verdict, as any message of a process's own does (foundations §2.5, machine §5.8), so one that finds the node's firing not yet started, or closed, is not admitted. The model is given the `text`, and not who sent it, which a record keeps.
 
 A `say` waits for its turn as any event does (machine §5.4), and the rule below says when the model hears of it: the turn that takes it asks the model where no use is open, and otherwise the model is asked once the last open use has its result. Either way, the model is then given the results of its uses first, and after them each `say` that a turn took since it was last asked, in the order in which they arrived. So several are given in one asking. A `say` ends nothing and answers nothing: one that arrives while a use waits for its person (§4) waits as well. One that is admitted while the turn that closes the firing is at work is taken by no turn (machine §5.4), so whoever sends a `say` cannot take it as read.
 
@@ -126,8 +126,8 @@ A `say` waits for its turn as any event does (machine §5.4), and the rule below
 |---|---|
 | was cut at `max_tokens` | the firing closes on `failed`, with `agent.reply_cut`. No use of the reply is taken up |
 | is none, because the model declined | the firing closes on `failed`, with `agent.refused` |
-| holds `give_up`, or `submit` where it is offered | the first of its uses, in the reply's order, that is a `give_up`, or a `submit` where it is offered, is judged (§5). Each `report` of the reply is taken up first, in the reply's order. No other use of the reply is taken up, and where the work goes on, each has the result "not done" |
-| holds uses | each use is taken up, in the reply's order: the turn asks for its job, or first for its approval where the tool says `approve` (§4). A `report` has its result at once (§2), and so has a use of a name that the model was not offered |
+| holds `give_up`, or `submit` where it is offered | the first of its uses, in the reply's order, that is a `give_up`, or a `submit` where it is offered, is judged (§5). Each `report` of the reply, where it is offered, is taken up first, in the reply's order. No other use of the reply is taken up, and where the work goes on, each has the result "not done" |
+| holds uses | each use is taken up, in the reply's order: the turn asks for its job, or first for its approval where the tool says `approve` (§4). A `report` that is offered has its result at once (§2), and so has a use of a name that the model was not offered |
 | holds no use, and the model has ended its work | the firing closes (§5) |
 | is none of these: the service ended it for a reason that no row above names, or the body that came is no reply at all | the turn's attempt fails with `llm.empty_response`, retryable. Of a body that holds no text, `llm` says the same where it states no `output_schema` (pack §6) |
 
@@ -198,8 +198,8 @@ No law has its holder yet, and the change that builds a holder names it in this 
 | A2 | **A settled turn asks no second time.** A run that goes on after its engine stopped asks the model for no turn that had settled | the same cases, which count how often the service that each case holds is asked |
 | A3 | **A model writes values alone.** Nothing that a model writes is resolved: not as the read of a secret, of the input or of a step, and not as a template | cases whose model writes what a document would read |
 | A4 | **No more than `turns`.** No firing asks its model in more than `turns` turns, whatever the replies hold | a property over generated replies |
-| A5 | **An outcome's port takes what passes it.** No turn emits on an outcome's port a value that does not pass the outcome's `data_schema`, and no firing emits on one more often than its `cap`, whatever the replies hold | a property over generated replies and generated outcomes |
-| A6 | **A `say` is given once.** Each `say` that a turn took is given to the model once, after the results of the uses that were open when it arrived and in the order of arrival, however often a turn or an attempt is tried and wherever the engine stops | the cases of A1, with messages sent at every step |
+| A5 | **An outcome's port takes what passes it.** No turn emits on an outcome's port a value that does not pass the outcome's `data_schema`, and no firing emits on one more often than its `cap`, whatever the replies hold | a property of what each turn settles with, over generated replies and generated outcomes |
+| A6 | **A `say` is kept once.** Each `say` that a turn took stands once in the transcript, however often a turn or an attempt is tried and wherever the engine stops. An asking that follows gives it after the results of the uses that were open when it was taken, and each `say` after those that arrived before it | the cases of A1, with messages sent at every step |
 
 ## 10. Words
 
