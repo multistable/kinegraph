@@ -1,14 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // The Design System artifact's files: what they hold, how a leaf is shown there, the index that
-// keeps the page's own fields, the hash by which a published copy is told stale, and the cover.
-import { readFileSync } from "node:fs";
+// keeps the page's own fields, the hash by which a published copy is told stale, the cover, and
+// the program that prints the hashes or writes the files.
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-import { expect, test } from "vitest";
+import { afterAll, expect, test } from "vitest";
 
 import {
   artifact,
   type Change,
   hash,
+  hashes,
   type Part,
   shown,
   type Sources,
@@ -48,7 +54,8 @@ function changedLeaf(sources: Sources): Sources {
  * - the leaves are sections, the kit's leaf a part's guide, and no generated page is among them;
  * - the canvas's stylesheet is the generated one, byte for byte, and the fonts come with their licences;
  * - the cover comes after what it shows, then `sync.json`, which lists every file and holds the
- *   hash, and the index last, made new, with no group and no group of assets;
+ *   hash, of 16 hex digits, and the index last, of the page's third form, made new, with no group
+ *   and no group of assets;
  * - the index says that Claude made the change, through Claude Code, and never through CI.
  */
 test("the artifact holds its readme, the leaves, the stylesheet, the fonts and the cover", () => {
@@ -84,7 +91,9 @@ test("the artifact holds its readme, the leaves, the stylesheet, the fonts and t
     generator: "pnpm --dir ui run artifact",
     files: paths.toSorted(),
   });
+  expect(hash(parts)).toMatch(/^[0-9a-f]{16}$/u);
   expect(JSON.parse(text(parts, "design-system.json"))).toMatchObject({
+    v: 3,
     createdOnFiles: { v: 1, at: CHANGE.at },
     editing: "code",
     title: "kinegraph",
@@ -139,11 +148,14 @@ test("a build keeps the live index's own fields", () => {
 /**
  * A leaf is shown without its front matter, and a link into the repository as its text.
  *
- * Scenario: a leaf that covers a file, and links to another leaf and to a page on the web, is shown.
+ * Scenario: a leaf that covers a file, and links to another leaf and to a page on the web, is shown;
+ * then one whose title follows its front matter with no blank line, and whose line holds links of
+ * one letter into the repository, one of them of no target and one that opens with `:`, and a link
+ * of a scheme of one letter.
  *
  * Expected behavior:
  * - the front matter is gone, and the leaf opens with its title;
- * - the link to the leaf is its text alone, and the link to the web stays.
+ * - each link into the repository is its text alone, and the links of a scheme stay.
  */
 test("a leaf is shown without its front matter, and a link into the repository as its text", () => {
   const leaf = [
@@ -160,6 +172,26 @@ test("a leaf is shown without its front matter, and a link into the repository a
   expect(shown(leaf)).toBe(
     "# Colour\n\nRead `type.md`, and [WCAG](https://www.w3.org/TR/WCAG22/).",
   );
+  expect(shown("---\ncovers: []\n---\n# Type\n[a](a.md) [b]() [c](:c) [d](a:b)")).toBe(
+    "# Type\na b c [d](a:b)",
+  );
+});
+
+/**
+ * The readme takes the drawing leaf a level down: each heading gains a `#`, and no other `#` does.
+ *
+ * Scenario: the artifact is built with a drawing leaf whose heading is followed by a line that
+ * names a colour by its hex value.
+ *
+ * Expected behavior:
+ * - the heading is of the second level, and the hex value is as written.
+ */
+test("the readme takes the drawing leaf a level down", () => {
+  const drawing = "---\ncovers: []\n---\n\n# Drawing\n\nInk is `#1d1d1b`.\n";
+
+  const readme = text(artifact({ ...artifactSources(ROOT), drawing }, CHANGE), "README.md");
+
+  expect(readme).toContain("\n\n## Drawing\n\nInk is `#1d1d1b`.\n");
 });
 
 /**
@@ -237,4 +269,77 @@ test("every fill, stroke and radius of the cover is a class", () => {
     [],
   );
   expect(styled).toHaveLength(12);
+});
+
+/** What the program says when it is given words that it does not take. */
+const USAGE = "give the folder to write the files in, with `--index <file>` or not; or `--hash`";
+const made: string[] = [];
+
+afterAll(() => {
+  for (const folder of made) {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+/**
+ * Runs the program from the folder given, with the words given: how it exits, its lines, and
+ * whether it said its usage. A path that it is given is read from that folder too.
+ */
+function run(folder: string, ...words: string[]): [number | null, string[], boolean] {
+  const program = fileURLToPath(new URL("ui/tools/artifact.ts", ROOT));
+  const ran = spawnSync(process.execPath, [program, ...words], {
+    cwd: folder,
+    env: { ...process.env, INIT_CWD: folder },
+    encoding: "utf8",
+  });
+  return [
+    ran.status,
+    ran.stdout.split("\n").filter((line) => line !== ""),
+    ran.stderr.includes(USAGE),
+  ];
+}
+
+/**
+ * The program prints the hashes with `--hash`, writes the files into the folder given, and refuses
+ * any other words, writing nothing.
+ *
+ * Scenario: the program runs with `--hash`; with a folder; with a folder and a live index; with no
+ * word; with `--hash` and a word after it; and with a folder, a live index and a word after them.
+ *
+ * Expected behavior:
+ * - with `--hash` it exits 0, and prints the hash, then each file's hash and path;
+ * - with a folder it exits 0, says how many files it wrote under the folder's `project`, and
+ *   writes them; with a live index, the index keeps the first build and dates this one to the
+ *   second;
+ * - with no word, or a word too many, it exits 1, says what it takes, and prints nothing.
+ */
+test("the program prints the hashes, or writes the files, and refuses other words", () => {
+  const folder = mkdtempSync(join(tmpdir(), "kinegraph-artifact-"));
+  made.push(folder);
+  const live = join(folder, "live.json");
+  writeFileSync(live, JSON.stringify({ createdOnFiles: { v: 1, at: "2026-12-01T09:00:00Z" } }));
+  const parts = artifact(artifactSources(ROOT), CHANGE);
+
+  const said = [run(folder, "--hash"), run(folder, join(folder, "a"))];
+  const indexed = run(folder, join(folder, "b"), "--index", live);
+  const refused = [
+    run(folder),
+    run(folder, "--hash", "x"),
+    run(folder, join(folder, "c"), "--index", live, "x"),
+  ];
+
+  const index = readFileSync(join(folder, "b", "project", "design-system.json"), "utf8");
+  expect(said).toEqual([
+    [0, [hash(parts), ...hashes(parts)], false],
+    [0, [`${parts.length} files under ${join(folder, "a", "project")}`], false],
+  ]);
+  expect([indexed[0], existsSync(join(folder, "a", "project", "sync.json"))]).toEqual([0, true]);
+  expect(index).toContain('"createdOnFiles": {\n    "v": 1,\n    "at": "2026-12-01T09:00:00Z"');
+  expect(index).toMatch(/"lastChange": \{\n {4}"by": "Claude",\n {4}"at": "[\d-]{10}T[\d:]{8}Z"/u);
+  expect(refused).toEqual([
+    [1, [], true],
+    [1, [], true],
+    [1, [], true],
+  ]);
+  expect(existsSync(join(folder, "c"))).toBe(false);
 });
