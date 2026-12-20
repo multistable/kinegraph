@@ -10,6 +10,8 @@ members = [
     "crates/formats/graphs",
     "crates/formats/output",
     "crates/hosts/kinegraph",
+    "crates/mechanisms/jsonata",
+    "crates/mechanisms/predicate",
     "crates/utils/listen",
     "crates/utils/ui-files",
     "tools/replay",

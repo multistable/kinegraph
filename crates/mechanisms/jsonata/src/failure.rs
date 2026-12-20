@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: Apache-2.0
+//! Why a text is refused, and why an evaluation gives no value.
+
+use std::ops::Range;
+
+/// Why a text is refused, which is always before anything of it is evaluated.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Refusal {
+    /// The text holds more than [`MOST_CHARACTERS`](crate::MOST_CHARACTERS) code points:
+    /// it holds `characters`.
+    Long {
+        /// The code points that the text holds.
+        characters: usize,
+    },
+    /// The tree is deeper than [`MOST_DEPTH`](crate::MOST_DEPTH).
+    Deep,
+    /// `JSONata` reads no expression in the text.
+    Unread(Unread),
+    /// The expression writes an operator that it may not: `??` or `?:`, which
+    /// `jsonata-core` groups otherwise than `JSONata`'s grammar does, so that one text
+    /// would give two values. A condition in parentheses says what either would:
+    /// `($exists(a) ? a : b)` for `a ?? b`, and `(a ? a : b)` for `a ?: b`.
+    WritesOperator {
+        /// The operator, as it is written.
+        operator: String,
+    },
+    /// The text is an expression, and no path: a path is one key or more, each with
+    /// indexes or none, and nothing else.
+    NoPath,
+}
+
+/// What `JSONata` says of a text in which it reads no expression.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unread {
+    /// `JSONata`'s code for what it found, such as `S0213`, where it gives one.
+    pub code: Option<String>,
+    /// What `JSONata` says it found, which opens with its code where it gives one.
+    pub message: String,
+    /// The code points of the text at which `JSONata` stopped, where it says.
+    pub at: Option<Range<usize>>,
+}
+
+/// Why an evaluation gives no value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Failure {
+    /// `JSONata` stopped, as where a function is given a value that it cannot take.
+    Stopped {
+        /// `JSONata`'s code for why, such as `T2001`, where it gives one.
+        code: Option<String>,
+        /// What `JSONata` says of why.
+        message: String,
+    },
+    /// The value is a function, or holds one, which JSON cannot hold.
+    Function,
+    /// The value is a number that is not finite, or holds one, which JSON cannot hold.
+    NotFinite,
+}
