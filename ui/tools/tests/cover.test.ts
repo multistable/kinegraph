@@ -48,8 +48,8 @@ function bound(value: string): boolean {
  * are read, against `tokens.css`, by parse5, postcss and the parsers of `@csstools`.
  *
  * Expected behavior:
- * - its first line tells the page its height;
- * - no element sets a theme, which the page sets;
+ * - its first line tells the artifact's page its height;
+ * - no element sets a theme, which the artifact's page sets;
  * - no variable that its styles read is undeclared, and no class that an element names is
  *   undefined; its styles read 14 design tokens, and its elements name 29 classes.
  */
@@ -72,16 +72,17 @@ test("the cover names only design tokens and classes that are defined", () => {
 });
 
 /**
- * Every fill, stroke and radius of the cover's drawing is a class bound to a design token.
+ * No element of the cover holds an attribute named `fill`, `stroke`, `stroke-width`, `rx` or `ry`,
+ * and each of those that its own styles set is bound to a design token.
  *
- * Scenario: the cover's elements are read for fills, strokes and radii written as attributes, and
- * its own styles for each that is not a design token.
+ * Scenario: the cover's elements are read for attributes of those names, and its own styles for
+ * each property of those names that is not a design token.
  *
  * Expected behavior:
- * - no element writes a fill, a stroke or a radius;
- * - each of the 12 fills, strokes and radii of its styles is one `var()`, or `none`.
+ * - no element holds an attribute of those names;
+ * - each of the 12 properties of those names in its styles is one `var()`, or `none`.
  */
-test("every fill, stroke and radius of the cover is a class", () => {
+test("no element of the cover holds a paint attribute, and its styles bind each paint", () => {
   const written = DRAWN.flatMap(({ attrs }) => attrs.filter(({ name }) => PAINT.has(name)));
   const styled = declarations().filter(({ prop }) => PAINT.has(prop));
 

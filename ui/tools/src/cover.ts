@@ -4,7 +4,7 @@
 // One layout of 960 × 288: three blocks of the system's colours, one pattern, and the name with the
 // line that says what the system is. Each `var()` that it reads is a design token of `tokens.css`,
 // and each fill, stroke and radius of its drawing a class bound to one, or none; its sizes and
-// places are its own, and the theme is the page's.
+// places are its own, and the theme is the artifact's page's.
 
 /** The cover's height, which its first line tells the artifact's page. */
 export const COVER_HEIGHT = 288;
@@ -21,7 +21,7 @@ export function cover(name: string, tagline: string): string {
   <svg viewBox="0 0 960 ${COVER_HEIGHT}" width="960" height="${COVER_HEIGHT}" aria-hidden="true">
     <!--
       blocks: --ink 400x200, --frame 288x64, --signal 48x48 edged in --on-signal
-      arrangement: the ink plate bleeds off the top and the right, the frame band off the bottom under it, the signal small at the band's end
+      arrangement: the ink plate flush with the top and the right edges, the frame band with the bottom edge under it, both with rounded corners; the signal small at the band's end
       pattern: 24 square lamps, unlit, on the plate, from "square lamps, and one amber that means a person is needed. Only the abnormal is lit."
       scales: lamps 16 wide at --space-32; --space-24 between blocks; --radius-panel on the plate and the band, --radius-plate on a lamp, --radius-control on the signal
     -->

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The Design System artifact's files: what they hold, the readme that takes the drawing leaf, the
-// index that keeps the page's own fields, the hash by which a published copy is told stale, and
-// the program that prints the hashes or writes the files.
+// artifact's index, which keeps its page's own fields, the hash by which a published copy is told
+// stale, and the program that prints the hashes or writes the files.
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { basename, join } from "node:path";
 
@@ -50,19 +50,19 @@ function changedLeaf(sources: ArtifactSources): ArtifactSources {
  *
  * Expected behavior:
  * - the readme opens with the system's name and its one line, then the drawing leaf;
- * - every other leaf of the repository is a section at its path, `canvases/departures.md` among
- *   them, but the kit's, which is a part's guide; no generated page is among them, and no Markdown
+ * - every other leaf of the repository stands at its path, `canvases/departures.md` among them,
+ *   but the kit's at `components/Kit/README.md`; no generated page is among them, and no Markdown
  *   file opens with front matter;
  * - each generated file of `canvas/kit/`, the canvas's design tokens and stylesheet, is the
  *   repository's, byte for byte, and the faces of `fonts/` come with their licences, and nothing
  *   else of the folder;
  * - it holds the cover; `sync.json`, which lists every file and holds the hash, of 16 hex digits;
- *   and the index, of the page's third form, made new, with no section, group, group of assets,
- *   blob or section of its docs;
+ *   and the artifact's index, of the third form, made new, with no section, group, group of
+ *   assets, blob or section of its docs;
  * - each file that the artifact shows has a hash of 16 hex digits, said with its path, in the order
  *   of paths;
- * - the index's title is the name of the canvas's `tokens.json`, and says that Claude made the
- *   change, through Claude Code, and never through CI.
+ * - the title in the artifact's index is the name of the canvas's `tokens.json`, and the index
+ *   says that Claude made the change, through Claude Code, and never through CI.
  */
 test("the artifact holds its readme, the leaves, the canvas's files, the fonts and the cover", () => {
   const files = artifact(artifactSources(ROOT), CHANGE);
@@ -134,10 +134,11 @@ test("the artifact holds its readme, the leaves, the canvas's files, the fonts a
 });
 
 /**
- * A build keeps what the live index holds of the page, and when the system was first made.
+ * A build keeps what the live index holds of the artifact's page, and when the system was first
+ * made.
  *
  * Scenario: the artifact is built with a live index that holds its first build's time, a section
- * and a blob of the page's, a section of its docs, a group and a group of assets.
+ * and a blob of the artifact's page, a section of its docs, a group and a group of assets.
  *
  * Expected behavior:
  * - those six are kept as the live index holds them;
@@ -226,7 +227,7 @@ const APART: [ArtifactFile[], ArtifactFile[]][] = [
  * next file, would run together.
  *
  * Expected behavior:
- * - the two builds of the same sources have one hash, though their indexes differ;
+ * - the two builds of the same sources have one hash, though the artifact's index of each differs;
  * - the build with the leaf changed has another;
  * - the same files in another order have one hash, and a file moved, or a path, a body and the
  *   next file read together in another way, has another.
@@ -245,7 +246,7 @@ test("the hash changes with what the artifact shows, and not with when it is bui
   expect(APART.map(([one, other]) => hash(one) === hash(other))).toEqual([false, false, false]);
 });
 
-/** Returns the message of the error by which a program refused, from what it said on its error stream. */
+/** Returns the message of the error by which a program refused, from its error stream. */
 function refusal(said: string): string | undefined {
   return /^Error: (?<message>.+)$/mu.exec(said)?.groups?.["message"];
 }
@@ -279,9 +280,9 @@ const DESIGNED = Object.fromEntries(
  * Expected behavior:
  * - with `--hash` it exits 0, and prints the hash, then each file's hash and path;
  * - with a folder it exits 0, says how many files it wrote under the folder's `project`, read from
- *   the repository's root, and writes each as the artifact holds it, but the index, which holds
- *   the time of the build; with a live index, the index keeps the first build and dates this one
- *   to the second.
+ *   the repository's root, and writes each as the artifact holds it, but the artifact's index,
+ *   which holds the time of the build; with a live index, the artifact's index keeps the first
+ *   build and dates this one to the second.
  */
 test("the program prints the hashes, or writes the files", () => {
   const first = { v: 3, layout: "files", createdOnFiles: { v: 1, at: "2026-12-01T09:00:00Z" } };

@@ -3,13 +3,14 @@
 // so that a board drawn on claude.ai is drawn to the same design rules and kit as one in git.
 //
 // The files stand under `project/`: `README.md`, the system's one line, then the drawing leaf and
-// where a canvas finds the system's files; the canvas's design tokens and stylesheet, `tokens.json`, `tokens.css` and
-// `kinegraph.css`; the faces with their licences; every other leaf as a section at its path, but the
-// kit's leaf as `components/Kit/README.md`; the cover, `components/Cover/preview.html`;
-// `sync.json`, the hash of all of these and the list of every file; and `design-system.json`, the
-// artifact's index, with `editing: code`, so that its page is read-only and the next build replaces
-// it. What the page keeps in the index, and when the system was first made, are taken from the live
-// index where one is given. Nothing here is committed, and nothing in CI publishes.
+// where a canvas finds the system's files; the canvas's design tokens and stylesheet,
+// `tokens.json`, `tokens.css` and `kinegraph.css`; the faces with their licences; each other leaf
+// at its path, but the kit's at `components/Kit/README.md`; the cover,
+// `components/Cover/preview.html`; `sync.json`, the hash of all of these and the list of every
+// file; and `design-system.json`, the artifact's index, with `editing: code`, so that the
+// artifact's page is read-only and the next build replaces it. What that page keeps in the index,
+// and when the system was first made, are taken from the live index where one is given. Nothing
+// here is committed, and nothing in CI publishes.
 import { createHash } from "node:crypto";
 import { dirname } from "node:path/posix";
 
@@ -31,12 +32,13 @@ export const NAMESPACE = "kinegraph";
 export const BUILDER = "pnpm --dir ui run artifact";
 
 /**
- * Who the index says made the last change, and through what. A `via` that opens with "CI" is shown
- * on the page as a copy that the next run may overwrite, which this is not.
+ * Who the artifact's index says made the last change, and through what. A `via` that opens with
+ * "CI" is shown on the artifact's page as a copy that the next run may overwrite, which this is
+ * not.
  */
 const CHANGED = { by: "Claude", via: "Claude Code" } as const;
 
-/** The two files that the hash leaves out: the one that holds it, and the index, which holds a time. */
+/** The two files that the hash leaves out: the one that holds it, and the artifact's index. */
 const UNHASHED = new Set(["sync.json", "design-system.json"]);
 
 /** A file of the artifact: its path under `project/`, and its text or its bytes. */
@@ -94,7 +96,10 @@ function shown(markdown: string): string {
   return markdown.replace(/^---\n[\s\S]*?\n---\n+/u, "");
 }
 
-/** Returns where a leaf stands in the artifact: a section by its path, the kit's as a part's guide. */
+/**
+ * Returns where a leaf stands in the artifact: at its path, but the kit's at
+ * `components/Kit/README.md`.
+ */
 function placed(path: string): string {
   return path === "components/kit.md" ? "components/Kit/README.md" : path;
 }
@@ -128,10 +133,10 @@ export function hashes(files: readonly ArtifactFile[]): string[] {
 }
 
 /**
- * Returns the artifact's index: a page that code alone edits, with no preview that loads a library.
- * When the system was first made, the page's own sections, blobs and docs' sections, and its groups
- * and groups of assets, which a first build makes empty since the system has no asset, are kept
- * from the live index.
+ * Returns the artifact's index, which says that code alone edits the artifact's page, and that no
+ * preview loads a library. When the system was first made, and the page's own fields, its sections,
+ * groups, groups of assets, blobs and the sections of its docs, which a first build makes empty
+ * since the system has no asset, are kept from the live index.
  */
 function index({ at, live: kept }: Change): string {
   const written = {
