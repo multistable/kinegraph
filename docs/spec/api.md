@@ -10,7 +10,7 @@ How a client asks a server over HTTP, and how it is answered: the form of a requ
 
 **A server refuses what it does not know, and a client ignores it.** A body that holds a member that its call does not take is refused (§4), so a misspelt member is never read as one that was left out. A reply may hold a member that its client does not know, and the client reads past it (§9).
 
-**A request that is done is answered with status 200** and one JSON object, as `application/json`. Every other reply is a refusal, and its body is a problem (§4). There are three exceptions: the two routes of signing in that send a browser on (§7.4), the route of the metrics, which answers in a text format (§7.5), and the call that follows a run, which answers with a stream (§6).
+**A request that is done is answered with status 200** and one JSON object, as `application/json`. Every other reply is a refusal, and its body is a problem (§4). There are four exceptions: the two routes of signing in that send a browser on (§7.4), the files of the server's own pages, each in its own media type (§2), the route of the metrics, which answers in a text format (§7.5), and the call that follows a run, which answers with a stream (§6).
 
 **What is not there is left out.** Where this page or another says that a member is there where something holds, the member is left out wherever it does not, and is never written as null. Null is written only where a page gives it as a value. An instant is written as the types page says (types §2.6): text in the form of RFC 3339, in UTC.
 
@@ -87,7 +87,7 @@ A problem holds no sentence that is written for the one refusal. What differs fr
 | `foreign_origin` | 403 | `refused` | the origin rule refuses it (§3) | |
 | `unknown_route` | 404 | `not_found` | its method and its address name no route | |
 | `not_found` | 404 | `not_found` | its principal has no role in the space, or what it names is not in the space; or, at the door, no live trigger of the space has the slug (starts §4.3) | |
-| `forbidden` | 403 | `refused` | its principal's role does not hold the permission that the call needs | `permission` and `role` |
+| `forbidden` | 403 | `refused` | its principal's role does not hold the permission that the call needs; or, at the route of the metrics, its credential is not for every space ([security](security.md) §5) | `permission`, and `role`, which a credential for some spaces is not told at the route of the metrics |
 | `unsupported_media_type` | 415 | `invalid_input` | it names a media type that is not JSON | |
 | `too_large` | 413 | `invalid_input` | its body is longer than the call takes (§1) | `limit_bytes` |
 | `malformed` | 400 | `invalid_input` | its body is not JSON, is no object, lacks a member that the call needs, or holds one that the call does not take or does not take so | `at`, a JSON Pointer (RFC 6901) to the position in the body; `expected`, what the call takes there; and `found`, the kind of value that is there. They are said as a violation says them (types §2.5), and never hold the value |
@@ -102,7 +102,7 @@ A problem holds no sentence that is written for the one refusal. What differs fr
 | `unavailable` | 503 | `transient` | the server could not finish what was asked, or holds as many requests open as it may (§6). It may have been done or not, and §8 says what the same request does when it is made again | |
 | `internal_error` | 500 | `generic` | the server met a fault of its own | |
 
-A 401 that §3 gives carries the header `WWW-Authenticate: Bearer`, a 405 the header `Allow`, and a 503 that §6's bound gives the header `Retry-After`, as HTTP asks.
+A 401 that §3 gives carries the header `WWW-Authenticate: Bearer`, and a 405 the header `Allow`, as HTTP asks. A 503 that §6's bound gives carries the header `Retry-After`, as that section says.
 
 ## 5. Lists
 
@@ -130,7 +130,7 @@ An update says what is true when it is made (record §7). So several writes of a
 
 The reply carries `Cache-Control: no-store`, so that nothing in front of the server keeps it, and `X-Accel-Buffering: no`, which tells a proxy that reads that header, as nginx does, not to hold the reply back. Whoever runs the server sees that nothing else in front of it holds back a reply of this media type: behind something that does, a reader is sent nothing, and takes each stream as broken.
 
-**What a server holds open is bounded.** A server holds at most as many requests open at one time as its setting `held` says, 500 where nothing else does ([settings](settings.md) §2): held requests and streams together. A `take` or a `read` whose `wait_seconds` is more than 0, and a `follow`, is judged as every request is (§3). Where the server then already holds that many, it refuses the request at once as `unavailable`, with the header `Retry-After: 15`. Nothing of the request was done. What is held open takes none of the room that the server keeps for the requests that it answers at once, the routes of §2 among them. The server counts nothing else: a request that it answers at once holds nothing open, and no count is kept of who asks.
+**What a server holds open is bounded.** A server holds at most as many requests open at one time as its setting `held` says, 500 where nothing else does ([settings](settings.md) §2): held requests and streams together. A `take` or a `read` whose `wait_seconds` is more than 0, and a `follow`, is judged as every request is (§3). Where the server then already holds that many, it refuses the request at once as `unavailable`, with the header `Retry-After: 15`. Nothing of the request was done. Beside what it holds open, a server keeps room for 128 connections on which it answers requests at once, the routes of §2 among them, and what is held open takes none of that room. The server counts nothing else of a request: one that it answers at once holds nothing open, and no count is kept of who asks.
 
 ## 7. The calls
 
@@ -242,7 +242,7 @@ With no `after`, the reply is the whole record. With `after`, it is the update: 
 
 | Route | Permission | Its body holds | It answers |
 |---|---|---|---|
-| `POST /v1/access/whoami` | none | nothing | `principal`, its name; `spaces`, a list of objects with `space` and `role`; and `every_space`, a role, where the credential is for every space (principals §3) |
+| `POST /v1/access/whoami` | none | nothing | `principal`, its name; `spaces`, a list of objects with `space` and `role`; and `every_space`, a role, where the credential is for every space (principals §3). Of the development identity, each role is written `dev`, which is no role |
 | `POST /v1/spaces/{space}/access/acts` | `read` | `principal?`; `permission?`; `run?` or `deployment?`; a list's members | a list of acts, newest first: `principal`, `permission`, `run` or `deployment`, and `at` (principals §5) |
 | `GET /v1/access/sign-in` | none | nothing. Its address may say `return_to`, a path of the server's own | sends the browser to the identity provider for people (principals §2.2) |
 | `GET /v1/access/sign-in/callback` | none | what the identity provider sends | gives the browser the session, and sends it to `return_to`, or to `/` |
@@ -356,4 +356,4 @@ Never said, with what is said instead:
 
 **Why `unavailable` promises nothing.** A server that lost its store in the middle of a request does not know whether the write was kept. Saying so, with a table of what asking again does, is all that a client can use.
 
-**Why one bound on what is held open, and no other.** A held request and a stream each keep a connection, and a stream keeps one for as long as its run lasts. What one program may hold open is finite, and the routes of health share its listener, so a server that held without a bound would stop answering everyone at once. So it bounds what it holds open, the two together, and past the bound it refuses at once, with a time to ask again. A request that is answered at once holds nothing, so nothing else is bounded, and a server keeps no count of how much each client asks (bounds §4). Where it cannot serve, it says `unavailable`, the one reason that leaves a client to ask again.
+**Why one bound on what is held open, and no other.** A held request and a stream each keep a connection, and a stream keeps one for as long as its run lasts. What one program may hold open is finite, and the routes of health share its listener, so a server that held without a bound would stop answering everyone at once. So it bounds what it holds open, the two together, and past the bound it refuses at once, with a time to ask again. A request that is answered at once holds only its connection, for a moment, within the room that §6 keeps, so nothing else is bounded, and a server keeps no count of how much each client asks (bounds §4). Where it cannot serve, it says `unavailable`, whose class, `transient`, leaves a client to ask again.

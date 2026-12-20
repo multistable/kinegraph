@@ -20,7 +20,7 @@ A run's output is a value too. One that does not pass the bound cannot be worked
 
 ## 2. An expression
 
-**An expression is at most 8,192 characters, and its tree is at most 64 deep,** counted from the whole expression, which is 1, down to its deepest operand (types §2.4). The same holds of a guard that is written in CEL. The depth is counted on the text as its language's grammar reads it, and on no program's tree of it: a literal, a name and a path are each 1 deep, a path however many steps it has, and whatever takes operands is one deeper than its deepest operand. The operands are an operator's two sides, a function's arguments, a built object's values, a built list's items, a condition's parts, and what stands between the brackets of a path's step. Parentheses add nothing, and a chain of one operator is read from the left, so `a & b & c` is 3 deep. A character is a Unicode code point. A predicate is at most 64 deep, counted in the same way through the predicates that it joins, and a pattern is at most 8,192 characters. The check refuses what is past one of these (document §7).
+**An expression is at most 8,192 characters, and its tree is at most 64 deep,** counted from the whole expression, which is 1, down to its deepest operand (types §2.4). The same holds of a guard that is written in CEL. The depth is counted on the text as its language's grammar reads it, and on no program's tree of it: a literal and a name are each 1 deep, and so is a path whose steps are names alone, however many it has. Whatever else is one deeper than its deepest operand, and 1 deep where it has none. Its operands are every expression that the grammar reads inside it: an operator's one side or two, a function's arguments and what names the function, a built object's keys and values, a built list's items, a condition's parts, the expressions of a block of more than one, a path's steps that are no names, and what stands between the brackets of a path's step. Parentheses around one expression add nothing, and a chain of one operator is grouped as the grammar groups it: `a & b & c` from the left, so it is 3 deep, and `a := b := c` from the right. A character is a Unicode code point. A predicate is at most 64 deep, counted in the same way through the predicates that it joins, and a pattern is at most 8,192 characters. The check refuses what is past one of these (document §7).
 
 **No limit of time is set on an expression,** and §4 says what that leaves open.
 
@@ -38,7 +38,7 @@ A run's output is a value too. One that does not pass the bound cannot be worked
 | how long a wait and an approval may last | kinds §4, §6 |
 | how often a worker beats, when an attempt is lost, and how long a worker's request for jobs waits | worker §4, §5 |
 | the id that a turn gives a job or an approval that it asks for | worker §3 |
-| a request's body, a list's page, how long a request waits, and how many requests a server holds open at one time | API §1, §5, §6, settings §2 |
+| a request's body, a list's page, how long a request waits, how many requests a server holds open at one time, and the connections that it keeps beside them | API §1, §5, §6, settings §2 |
 | what `http_request` reads of a reply, and what `llm` asks for | [pack](pack.md) §3, §6 |
 | how many turns an agent asks its model in, the most that the model may give back in one reply, the length of its window, and a tool's name for the model | [agent](agent.md) §1, §8 |
 | how long a record is kept | [record](record.md) §5 |

@@ -86,9 +86,9 @@ A server does not start where its settings do not pass. The strict reading refus
 7. a key of `record.keep_days_by_space` that is no space's name (principals §1);
 8. a file that a setting names and that the server cannot read, but for the file of a `sqlite` store where it is missing, which whatever makes the store makes (`store.data`);
 9. a server in `production` that is given `agent.script`, and a file of that setting that holds no script (agent §3);
-10. a `held` that needs more open files than the system lets the server open.
+10. a `held`, given or by default, that with the 128 connections of API §6 is more than the files that the system lets the server open, once the server has raised its own limit of open files as far as the system lets it.
 
-A setting is *given* where a file, a variable or an option says it. A default refuses nothing by being there.
+A setting is *given* where a file, a variable or an option says it. A default refuses nothing by being there, but for `held`'s (10).
 
 Each refusal names the setting, the layer that its value came from, which is one of `default`, `mode`, `file`, `variable` and `option`, and the change that it needs. A start says every refusal that it finds, and not the first alone.
 

@@ -58,7 +58,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | change | releases | one difference that a deployment makes, or that a plan shows it would: a workflow added, retired or changed, with what differs in it. Never a change to a running run |
 | change | the repository, in [`AGENTS.md`](../../AGENTS.md) | what a pull request makes to the tree, which `cargo xtask verify` judges and a reader reads |
 | check | graphs | what turns a document into a checked graph, or refuses it |
-| check | access, on the [principals](principals.md) page | one of the things that a server verifies of a signed credential, each by its name |
+| check | access, on the [principals](principals.md) page | one of the things that a server verifies of a credential, each by its name: those of a signed credential, and `listed` |
 | check | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | a command that a change to a member owes: a section of `members.toml` |
 | code | the program, on the [command line](cli.md) page | a refusal's kind: one of seven, which sets the exit class |
 | code | the program, on the [API](api.md) page | how a problem writes a reason's class: which of six kinds the reason is |
@@ -83,8 +83,10 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | failure | releases | not said of a deployment that is not made: a **refusal** |
 | failure | rehearsals | not said of a scenario: a rehearsal reports a **difference**, never a failed run |
 | failure | intake | not said of a delivery that intake takes no further: a **rejected delivery** |
-| finding | graphs | what the check reports of a document that it refuses: where, what is wrong and the mend |
+| finding | graphs | what the check reports of a document that it refuses: where, and what is wrong, in the form that the [types](types.md) page states (§3) |
 | finding | the repository, in [`AGENTS.md`](../../AGENTS.md) | the report of one fault in the tree, which `verify` makes, and so does a reader |
+| held | runs | of a firing whose job ran out of attempts, and which waits for a person: a **held firing** |
+| held | the program, on the [API](api.md) page | of a request or a stream that a server keeps open, which the setting `held` bounds (§6) |
 | host | runs | a program that someone runs |
 | host | runs | not said of what carries out the machine's commands: a **runner** |
 | job | runs | a firing's work, one turn of a process, work of a kind that a process asked for, or a provider's upkeep, as a worker is asked to do it; or the work of a mounted process |
@@ -177,7 +179,7 @@ Each page that keeps a table headed `| Not said | Said |` is a context's own pag
 | history and timelines | the reading side of a run, so runs |
 | approvals | a wait that a person ends: the request, the answer and its expiry are runs' words |
 | the catalogue of kinds | part of what a graph may say, so graphs |
-| packs and providers | what the engine runs, not a language of it: a pack is a row of its own, and a provider is code outside the server, whose kinds have manifests like any other kind's |
+| packs and providers | what the engine runs, not a language of it: a pack is a row of its own, and a provider is code outside the server, whose kinds have manifests, as every kind that is not kinegraph's own has |
 
 ## Why
 

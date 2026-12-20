@@ -94,7 +94,7 @@ There are four roles and eleven permissions. A credential gives at most one role
 
 A viewer watches. An operator also acts on runs. An admin also changes what is live. A worker does a space's work, a provider's among it, and reads nothing: what a job carries is all that it is shown.
 
-A request that asks who its principal is needs no permission. It is answered with the principal's name and its role in each space that its credential is for. A credential for every space is answered with its role and the names of the spaces in which something was deployed. The development identity is answered as one, with `dev` in the role's place (§2.4).
+A request that asks who its principal is needs no permission. It is answered with the principal's name and its role in each space that its credential is for. A credential for every space is answered with its role and the names of the spaces in which something was deployed. The development identity is answered as a credential for every space is, with `dev` in the role's place (§2.4).
 
 ## 4. How a request is judged
 
@@ -145,6 +145,7 @@ These add to access's words.
 | **session** | the ID token of a person who signed in, kept by their browser until it ends or they sign out | access |
 | **listed credential** | a credential that a server's settings list by its SHA-256, for a principal that no identity provider names | access |
 | **development identity** | the one principal of the development mode | access |
+| **check**, of a credential | one of the things that a server verifies of a credential, each by its name (§2.1, §2.3) | access |
 
 Never said, with what is said instead:
 

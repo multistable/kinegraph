@@ -161,7 +161,7 @@ A law is a sentence that must be true of every run. The machine is not built yet
 
 | | Law | Its holder, to come |
 |---|---|---|
-| L1 | **Same in, same out.** `apply` reads no clock, no random source and no network: the same state and occurrence always give the same state and commands | the types, and a suite of properties |
+| L1 | **Same in, same out.** `apply` reads no clock, no random source and no network: the same graph, state, occurrence and instant always give the same state and commands, and make the same of a message or an answer | the types, and a suite of properties |
 | L2 | **Replay equals live.** Applying a run's occurrences from the start gives its state, and so does a snapshot with the occurrences that came after it | a suite of properties, and a stop at every step of each runner that keeps state |
 | L3 | **Forward only.** The log of tokens only grows. A firing's phase never moves back: from pending, through running or not, to one settled phase | a suite of properties |
 | L4 | **A duplicate changes nothing.** An arrival whose id was already taken leaves every firing and token as it was, and asks for no command. A duplicate message adds its verdict to the record, and nothing else | a suite of properties |
