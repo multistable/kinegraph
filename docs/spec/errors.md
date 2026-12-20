@@ -85,7 +85,7 @@ A run that ends as `failed` has one of these as its error ([record](record.md) �
 | `run.stalled` | nothing more could happen and a firing was still pending (law 9) | `nodes`, the ids of the nodes that hold such a firing, in the document's order |
 | `run.no_output` | the run would complete and its output could not be worked out (foundations §2.3) | `position`, a JSON Pointer into the document to the value that could not be worked out |
 | `engine.failed` | the engine itself could not go on, and the run's runner wrote the ending ([local runner](local.md) §7, [Temporal runner](temporal.md) §8) | |
-| `engine.lost` | the record showed the run as running, and Temporal no longer had its program: the Temporal runner wrote the ending at a request for the run ([Temporal runner](temporal.md) §8) | |
+| `engine.lost` | the record showed the run as running, and Temporal no longer had the run: the Temporal runner wrote the ending at a `message`, an `answer` or a `stop` for the run ([Temporal runner](temporal.md) §8) | |
 
 ### 3.4 Of a subscription
 
