@@ -15,7 +15,7 @@
 // said so. A table that is refused is said, reason by reason: each field that its schema refuses;
 // once the schema takes the table, each disagreement between its fields; and once none remains,
 // each font or licence file that it names and that is missing, then each contrast pair that is
-// refused, then a kit that the CSS parser cannot read. Nothing is written, and it exits 1. With
+// refused, then a kit that a parser cannot read. Nothing is written, and it exits 1. With
 // `--check`, a stale file and a reason are each a line in the form that GitHub reads,
 // `::error file=<path>,line=<n>,…,title=<what>::<what is wrong>`, at the file that holds it: a
 // missing source at its own path, the table's reasons and its missing files at the table, the

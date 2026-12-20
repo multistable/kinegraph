@@ -287,7 +287,7 @@ prepare = "pnpm --dir ui install --frozen-lockfile"
 # rules. A stale file is a finding, and so is each reason that nothing is written, at the file
 # that holds it: a table, contrast pairs, a kit or a folder of leaves that does not exist; a
 # table that is refused, or a font or licence that it names and that is missing; contrast pairs
-# that are refused; and a kit that the CSS parser cannot read, at its line.
+# that are refused; and a kit that a parser cannot read, at its line.
 [member.ui.check.design-system]
 run = "pnpm --dir ui run gen --check"
 report = "github"

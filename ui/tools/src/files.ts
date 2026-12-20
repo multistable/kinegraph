@@ -8,7 +8,7 @@
 // is a reason that nothing is written: the table, the contrast pairs, the kit and the folders of the
 // leaves are looked for before the table is read, and the fonts and their licences once it is
 // taken; so is each reason that the contrast pairs are refused, read once the fonts are there, and
-// then a kit that the CSS parser cannot read, at its line.
+// then a kit that a parser cannot read, at its line.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { isAbsolute, normalize } from "node:path/posix";
 import { fileURLToPath } from "node:url";
