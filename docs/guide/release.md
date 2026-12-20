@@ -98,6 +98,14 @@ opened with a run's own token starts no workflow, and the job is skipped until t
 App's client id is set as the variable `RELEASE_APP_CLIENT_ID`; munus writes its
 App's client id in the workflow, which this one cannot until the App exists.
 
+The job runs in the environment `release-pr`. The owner writes the App's key as that
+environment's secret `RELEASE_APP_PEM`, never as a secret of the repository: the
+environment admits `main` alone, so a workflow of no other branch reads the key, and
+a repository's own secret is read by a workflow of any branch. The environment has no
+reviewer, unlike `release`: the job runs on every push to `main` and publishes
+nothing. The client id is a variable of the repository: it is no secret, and the
+job's condition reads it.
+
 It proposes 0.1.0, and stays open until the owner says release. It changes
 `Cargo.toml`, a code owner's file, and a bot wrote it, which `cargo xtask land` does
 not take, so the owner approves and merges it at GitHub.
