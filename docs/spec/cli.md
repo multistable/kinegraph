@@ -65,7 +65,7 @@ So the line changes as a protocol does, by adding alone ([versions](versions.md)
 
 ## 4. The exit classes
 
-The exit status of the process gives the *exit class* of the line, so that a script branches without reading it.
+The exit status of the program gives the *exit class* of the line, so that a script branches without reading it.
 
 | Exit | Code | Meaning |
 |---|---|---|
