@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! One line of a vector file read as JSON, keeping what a case's id is made from: each number as the text that the line writes, and each object's members in the order that the line holds them.
 //!
-//! The reading is strict: what JSON allows and no more, and no key twice in one object, since a reader that keeps one of the two reads another question than the line's.
+//! The reading is strict: printable ASCII alone, as the export writes a line; then what JSON allows and no more, and no key twice in one object, since a reader that keeps one of the two reads another question than the line's.
 
 use std::collections::BTreeSet;
 
@@ -41,6 +41,8 @@ pub enum Json {
 
 /// Why a text holds no JSON value that a case could be.
 pub(crate) enum Unread {
+    /// It holds a character outside printable ASCII, at this column from 1.
+    Unprintable(usize),
     /// It breaks JSON's grammar: the reader's own words, with the column.
     Grammar(String),
     /// An object holds a key twice.
@@ -52,6 +54,10 @@ pub(crate) enum Unread {
 impl std::fmt::Display for Unread {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::Unprintable(column) => write!(
+                f,
+                "column {column} holds a character outside printable ASCII"
+            ),
             Self::Grammar(words) => write!(f, "it is not JSON: {words}"),
             Self::Twice(key) => write!(f, "an object holds the key `{key}` twice"),
             Self::Empty => write!(f, "it holds no JSON value"),
@@ -61,8 +67,18 @@ impl std::fmt::Display for Unread {
 
 /// Returns the one JSON value that `text` holds.
 pub(crate) fn read(text: &str) -> Result<Json, Unread> {
-    let parsed = jsonc_parser::parse_to_ast(text, &CollectOptions::default(), &STRICT)
-        .map_err(|error| Unread::Grammar(error.to_string()))?;
+    if let Some(column) = text.chars().position(|each| !(' '..='~').contains(&each)) {
+        return Err(Unread::Unprintable(column + 1));
+    }
+    // The text is one line, so the reader's line is left out: a finding names the file's own.
+    let parsed =
+        jsonc_parser::parse_to_ast(text, &CollectOptions::default(), &STRICT).map_err(|error| {
+            Unread::Grammar(format!(
+                "{} at column {}",
+                error.kind(),
+                error.column_display()
+            ))
+        })?;
     parsed.value.map_or(Err(Unread::Empty), tree)
 }
 

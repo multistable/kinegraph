@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "replay"
-description = "The referee: asks this engine each question that the engine it replaces was asked and answered, and says where the two answer otherwise."
+description = "The referee: asks this engine, through a slot for each call of each set, the cases of a folder of recorded answers, and judges its answers and the folder's lists."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

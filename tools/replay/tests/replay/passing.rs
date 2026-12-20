@@ -108,7 +108,7 @@ fn passed_only_grows() {
     let test = "passed_only_grows";
     let folder = folder(test, &format!("{REFUSES_ID}\n{ADDS_ID}\n"));
     folder.based();
-    folder.write("passed.txt", &format!("{REFUSES_ID}\n"));
+    folder.write("passed.txt", format!("{REFUSES_ID}\n"));
 
     let shrunk = folder.judge("check", &|_, _| Some(adds as Slot));
     folder.vectors("3-expressions.jsonl", &[REFUSES]);

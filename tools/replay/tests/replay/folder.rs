@@ -69,7 +69,7 @@ impl Folder {
     }
 
     /// Writes a file, with the folders that it needs.
-    pub(crate) fn write(&self, name: &str, text: &str) {
+    pub(crate) fn write(&self, name: &str, text: impl AsRef<[u8]>) {
         let path = self.0.join(name);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
@@ -100,14 +100,19 @@ impl Folder {
         self.0.join(name).to_string_lossy().into_owned()
     }
 
+    /// Returns the folder's own path.
+    pub(crate) fn root(&self) -> String {
+        self.0.to_string_lossy().into_owned()
+    }
+
     /// Runs the built program's `check` over the folder.
     pub(crate) fn check(&self) -> Said {
-        run(&["check", &self.0.to_string_lossy()])
+        run(&["check", &self.root()])
     }
 
     /// Runs the referee's `verb` over the folder, asking each case through `slots`.
     pub(crate) fn judge(&self, verb: &str, slots: Slots<'_>) -> Said {
-        let words = [verb.to_owned(), self.0.to_string_lossy().into_owned()];
+        let words = [verb.to_owned(), self.root()];
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let exit = replay::run(&words, slots, &mut out, &mut err).unwrap();
         Said {

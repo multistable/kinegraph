@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The folder that the referee judges: the vector files under `vectors/`, one for each set, and the three lists beside them.
 //!
-//! Every case in the folder is read, and a line that is no case is a finding, never passed over: a reader that skipped one would judge fewer cases than the folder holds and say nothing.
+//! Every case under `vectors/` is read, and a line that is no case is a finding, never passed over: a reader that skipped one would judge fewer cases than the folder holds and say nothing.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -104,9 +104,14 @@ pub(crate) fn read(root: &Path) -> Result<Read, Unjudged> {
         }
     }
     for (set, path) in files.values() {
-        let text =
-            fs::read_to_string(path).map_err(|error| Unjudged::Unreadable(name(path), error))?;
-        lines(&name(path), *set, &text, &mut read);
+        let bytes = fs::read(path).map_err(|error| Unjudged::Unreadable(name(path), error))?;
+        // What is not UTF-8 is read as U+FFFD, which no line may hold, so it is refused at its line.
+        lines(
+            &name(path),
+            *set,
+            &String::from_utf8_lossy(&bytes),
+            &mut read,
+        );
     }
     Ok(read)
 }
@@ -134,6 +139,13 @@ fn lines(file: &str, set: usize, text: &str, read: &mut Read) {
     for (index, line) in each().enumerate() {
         let at = index + 1;
         match case::read(line) {
+            Ok(case) if case.company => read.findings.push(Finding {
+                rule: "case",
+                file: file.to_owned(),
+                line: at,
+                what: "a case that may never leave the repository it was recorded in stands in this one".to_owned(),
+                fix: "Take the line out; it is replayed where it was recorded.".to_owned(),
+            }),
             Ok(case) if case.set != set => read.findings.push(finding(
                 at,
                 format!(

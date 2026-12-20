@@ -26,7 +26,7 @@ fn otherwise(_: &Json) -> Answer {
 fn a_difference_with_its_reason_holds() {
     let folder = Folder::new("a_difference_with_its_reason_holds");
     folder.vectors("3-expressions.jsonl", &[ADDS]);
-    folder.write("differences.toml", &format!("[[difference]]\ncases = [\"{ADDS_ID}\"]\nwhy = \"This engine writes the digits it was given.\"\n"));
+    folder.write("differences.toml", format!("[[difference]]\ncases = [\"{ADDS_ID}\"]\nwhy = \"This engine writes the digits it was given.\"\n"));
 
     let said = folder.judge("check", &|_, _| Some(otherwise as Slot));
 

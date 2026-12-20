@@ -3,13 +3,13 @@
 //!
 //! A line is one object of ASCII JSON, and holds these members and no other:
 //!
-//! - `id`: `<set>/<call>/<digest>`, the digest ten hexadecimal digits that the question gives (`line.rs`), so that a line edited by hand is never read as a recording;
+//! - `id`: `<set>/<call>/<digest>`, the digest ten lowercase hexadecimal digits that the question gives (`line.rs`), so that a line edited by hand is never read as a recording;
 //! - `call`: what was asked, which names its slot in its set;
 //! - `in`: the question's arguments, by name;
-//! - `out`: the answer, `{"returned": …}` with `left` beside it where the call changed an argument, or `{"refused": {"error": …}}` with a `note` beside it, which no comparison reads;
+//! - `out`: the answer, `{"returned": …}` with `left` after it where the call changed an argument, or `{"refused": {"error": …}}` with a `note` after it, which no comparison reads, in that order, as the export writes them;
 //! - `types`: what JSON cannot say of a value, by its pointer from the line's root;
 //! - `moves`: the places that hold a fixed value in place of one that the run made, by pointer;
-//! - `company`: `true`, on a case that may never leave the repository it was recorded in, and nowhere else;
+//! - `company`: `true`, on a case that may never leave the repository it was recorded in, and nowhere else. Such a case is read, and `folder.rs` refuses it;
 //! - `test`: the test that asked it, by its name, its summary, its scenario and what it expected.
 
 use crate::json::{self, Json};
@@ -128,6 +128,8 @@ pub(crate) struct Case {
     pub(crate) kinds: Vec<(String, Kind)>,
     /// The places whose value the run made, by place.
     pub(crate) moves: Vec<(String, Moving)>,
+    /// Whether it may never leave the repository it was recorded in.
+    pub(crate) company: bool,
 }
 
 /// What makes a line no case: what is wrong with it, in words.
@@ -145,12 +147,6 @@ pub(crate) fn set_of_file(name: &str) -> Option<usize> {
 
 /// Returns the case that one line holds.
 pub(crate) fn read(line: &str) -> Result<Case, NotACase> {
-    if let Some(column) = line.bytes().position(|byte| !(b' '..=b'~').contains(&byte)) {
-        return refuse(format!(
-            "column {} holds a character outside printable ASCII",
-            column + 1
-        ));
-    }
     let value = json::read(line).map_err(|unread| NotACase(unread.to_string()))?;
     let Some(members) = value.members() else {
         return refuse("it is not an object".to_owned());
@@ -215,6 +211,7 @@ pub(crate) fn read(line: &str) -> Result<Case, NotACase> {
         out: out.clone(),
         kinds,
         moves,
+        company: value.get("company").is_some(),
     })
 }
 
@@ -268,7 +265,7 @@ fn held_to_its_form(answer: &Json) -> Result<(), NotACase> {
     if held {
         Ok(())
     } else {
-        refuse("its `out` is neither `{\"returned\": …}`, with an object `left` or none, nor `{\"refused\": {\"error\": <text>}}`, with a text `note` or none".to_owned())
+        refuse("its `out` is neither `{\"returned\": …}`, then an object `left` or none, nor `{\"refused\": {\"error\": <text>}}`, then a text `note` or none, in that order".to_owned())
     }
 }
 
