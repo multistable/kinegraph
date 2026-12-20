@@ -81,7 +81,7 @@ pub trait Answers: Send + Sync + 'static {
 
     /// Returns the answer to `request`.
     ///
-    /// The listener reads no body: it is the answer's to read off ([`read_off`](crate::read_off)), before it is returned, within the bounds that the listener runs with. An answer returned with the body unread closes its connection with bytes left on it, so its caller may read a reset in the answer's place, and cannot tell whether its call was taken.
+    /// The listener reads no body: it is the answer's to read, whole ([`whole`](crate::whole)) or off ([`read_off`](crate::read_off)), before it is returned, within the bounds that the listener runs with. An answer returned with the body unread closes its connection with bytes left on it, so its caller may read a reset in the answer's place, and cannot tell whether its call was taken.
     ///
     /// # Errors
     ///

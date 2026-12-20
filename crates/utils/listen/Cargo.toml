@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copied from the crate of the same name of https://github.com/multistable/munus
 # at d4ec808968757f60b9c5edd5e4c9c4ae45fc9520, without what no caller needs yet:
-# a body kept whole, and with it the reading off to twice its bound; calls held
-# open, and with them the phase of a listener that has closed; a bound on the
-# number of headers; and the reading of a head for its host, its values and its
-# path. Two things differ: the bound on a head is exact, whatever its value, and
-# the `date` header is sent.
+# the reading off to twice a body's bound; calls held open, and with them the
+# phase of a listener that has closed; a bound on the number of headers; and the
+# reading of a head for its host, its values and its path. Three things differ:
+# the bound on a head is exact, whatever its value, the `date` header is sent,
+# and a body kept whole is read to one bound, as `src/body.rs` says.
 [package]
 name = "kinegraph-listen"
 description = "The HTTP listener that holds every caller to the bounds its user gives it: the accept loop, the reading off of a call's body, the stop and its drain."
