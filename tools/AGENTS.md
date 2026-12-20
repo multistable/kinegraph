@@ -55,7 +55,7 @@ Owns:
 
 Uses **fault** and **finding** as the root hub gives them.
 
-Says **run**, **job** and **workflow** here and under `.github/` as GitHub Actions does, of CI, and never in runs' or releases' sense.
+Says **run** of CI, as GitHub Actions does, or of one command of the tool, and **job** and **workflow** of CI alone, here and under `.github/`: never in runs' or releases' sense. Held by a reader.
 
 ## Commands
 
