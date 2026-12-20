@@ -115,12 +115,12 @@ test("every committed board is drawn on the system", () => {
  *
  * Scenario: a board links a sheet on the web, a script by `http:`, a script of no address, a sheet
  * and a script by other quotes or none, and no canvas's stylesheet; its CSS imports a sheet, in
- * either case, reads an image, a quoted image, one inside `image-set()`, a font, a namespace and
- * an image inside `@supports` by `url()`, and parts of itself by `url(#…)`; its body leads by SVG's
+ * either case, reads an image, a quoted image, one inside `image-set()`, a font, a namespace and an
+ * image inside `@supports` by `url()`, and parts of itself by `url(#…)`; its body leads by SVG's
  * `xlink:href`, by an image's address on the web or of its own, by `srcset` naming the canvas's
  * script, `poster`, `data`, `action`, `formaction` and `ping`, inside a template, and by an
- * element's own `style`, and it holds the canvas's script with no `./`, an address in its text,
- * a link to the sheet that loads nothing, and SVG's own namespace. Five boards link the sheet by
+ * element's own `style`, and it holds the canvas's script with no `./`, an address in its text, a
+ * link to the sheet that loads nothing, and SVG's own namespace. Five boards link the sheet by
  * `rel` among other words, after each ASCII space, in another case, and by `./`; a last one leads
  * to the sheet by an `<a>` whose `rel` is `stylesheet`, and by a `<link>` whose `rel` is not.
  *
@@ -285,8 +285,9 @@ test("a colour, a face or a size of a board's own is refused", () => {
  *
  * Scenario: a board reads `--ink`, which the stylesheet declares, `--glow` and `--y`, which nothing
  * declares, `--map`, which the stylesheet's selector `.k-node--map:` holds as no design token,
- * `---x`, a fallback's `--glow2`, `--Space-4` in another case than the stylesheet's, and in an SVG
- * attribute `--nope`; and `--gap`, `--x`, `--col-2` and `--gap_s`, which the board declares.
+ * `---x`, a fallback's `--glow2`, `--Space-4` in another case than the stylesheet's, `color`, a
+ * property that both declare but no custom one, and in an SVG attribute `--nope`; and `--gap`,
+ * `--x`, `--col-2` and `--gap_s`, which the board declares.
  *
  * Expected behavior:
  * - each that nothing declares is refused, read whole, each at its line;
@@ -301,7 +302,7 @@ test("a design token that the stylesheet does not declare is refused", () => {
       ".cell{--x:8px;gap:var(--x);margin:var(--y);padding:var(--map)}",
       ".cell{--col-2:8px;--gap_s:4px;gap:var(--col-2) var(--gap_s)}",
       ".cell{margin:var(---x);color:var(--ink, var(--glow2))}",
-      ".cell{gap:var(--Space-4)}",
+      ".cell{gap:var(--Space-4);margin:var(color)}",
     ].join("\n"),
     '<svg><rect fill="var(--nope)"/></svg>',
   );
@@ -314,6 +315,7 @@ test("a design token that the stylesheet does not declare is refused", () => {
       [12, "---x"],
       [12, "--glow2"],
       [13, "--Space-4"],
+      [13, "color"],
       [16, "--nope"],
     ].map(([line, name]) => ["board-token", line, `${name} is no design token of the stylesheet`]),
   );
