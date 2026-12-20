@@ -8,10 +8,10 @@ import type { ReactElement } from "react";
 import { StateSection } from "./state.tsx";
 
 /** A theme of the design system, as its stylesheet names it. */
-export type Theme = "light" | "dark";
+type Theme = "light" | "dark";
 
 /** The kit in one theme: every section of the handbook, on that theme's ground. */
-export function Sheet({ theme }: { readonly theme: Theme }): ReactElement {
+function Sheet({ theme }: { readonly theme: Theme }): ReactElement {
   return (
     <div className="hb-sheet" data-theme={theme}>
       <h2 className="k-display-l">{theme}</h2>
