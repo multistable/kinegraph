@@ -181,7 +181,7 @@ These add to the words of the pages that this one builds on. Temporal's own word
 | Word | Meaning |
 |---|---|
 | **program**, of Temporal's | what Temporal calls a workflow: code that Temporal carries on from its history. It is always said so here, since a *workflow* is kinegraph's word for what a run runs, and a host and a worker are programs of another sort |
-| **execution** | one stretch of a program, from its start, or from where it continued as new, to where it ends or continues as new. Temporal calls it a run |
+| **execution**, of a program of Temporal's | one stretch of a program, from its start, or from where it continued as new, to where it ends or continues as new. Temporal calls it a run |
 | **Temporal namespace** | the part of a Temporal server that a kinegraph server works in. It is always said whole: a *namespace* is the part of a kind's name that says whose it is |
 | **the server's queue** | the queue on which the server's own workers of Temporal's take a run's program, what the program asks of the store, which is the record's writes, a call's starts and the writes and readings of a snapshot's pieces, and the work of kinegraph's own kinds |
 | **continue as new** | to end one execution and start the next from a snapshot |

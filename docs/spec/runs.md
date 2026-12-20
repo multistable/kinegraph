@@ -57,7 +57,7 @@ Owns, each word with the page that defines it:
 | **taken**, of an occurrence under the local runner | [local runner](local.md) |
 | **sole use**, of a store | [local runner](local.md) |
 | **program**, of Temporal's | [Temporal runner](temporal.md) |
-| **execution** | [Temporal runner](temporal.md) |
+| **execution**, of a program of Temporal's | [Temporal runner](temporal.md) |
 | **the server's queue** | [Temporal runner](temporal.md) |
 | **piece**, of a snapshot | [Temporal runner](temporal.md) |
 | **drained**, of an execution | [Temporal runner](temporal.md) |
