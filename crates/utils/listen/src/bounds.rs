@@ -12,9 +12,9 @@ pub struct Bounds {
     pub head: usize,
     /// The longest that a caller takes to send a whole head, from its connection: past it, the connection is closed with no answer.
     pub head_time: Duration,
-    /// The most bytes of a call's body that are read off before its answer. Past it the call is answered at once, and its caller may read a reset in the answer's place.
+    /// The most bytes of a call's body that are read, whole or off, before its answer. Past it the call is answered at once, and its caller may read a reset in the answer's place.
     pub body: usize,
-    /// The longest that a caller takes to send the body that is read off, from its head: past it, the connection is closed with no answer.
+    /// The longest that a caller takes to send the body that is read, from its head: past it, the connection is closed with no answer.
     pub body_time: Duration,
     /// The most connections held at once: past it, the next is accepted only when one has closed.
     pub connections: usize,

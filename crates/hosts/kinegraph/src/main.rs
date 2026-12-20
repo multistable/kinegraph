@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The program `kinegraph`.
 //!
-//! It takes two commands today. `kinegraph describe` prints what the program says of itself, as one line of JSON. `kinegraph serve` serves the same over HTTP, with the web page that shows it, until a signal stops it. Any other words are refused with the commands to give, and exit 2.
+//! It takes two commands today. `kinegraph describe` prints what the program says of itself, as one line of JSON. `kinegraph serve` serves the same over HTTP, with the web page that shows it, the reasons for which a request is refused, and `whoami`, until a signal stops it. Any other words are refused with the commands to give, and exit 2.
 
 mod asked;
+mod deployed;
 mod describe;
 mod route;
 mod serve;
+#[cfg(test)]
+#[path = "../../../formats/access/tests/access/tables.rs"]
+mod tables;
 
 use std::io::Write as _;
 use std::process::ExitCode;
