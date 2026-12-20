@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The phrases never said: each that `tools/xtask/words.toml` lists is refused in a tracked file, whatever its case, with what is said instead. The rows of a table whose header is `| Not said | Said |` are where a page names them, and the list itself is read by no other check, so both are passed over. It matches a phrase on one line, its words one space apart, in a file that reads as text; any other writing of it is a reader's to find. A page of `docs/spec/`, whatever the kind of its file, that keeps such a table is refused, at its header's line, unless §3 of `docs/spec/contexts.md` lets it keep one: a context's own page, `docs/spec/<context>.md` for a context of `crates/map.toml`; a page that a line of `docs/spec/contexts.md` that holds the words "The program's own words" links; or one that a context's page links from its line that opens "Never says" to the line before its next part, which opens with `**` or `#`. A line's links are read as the guides read a line's, and a link to a heading of its own page names no page. A fault is a line `[ERROR] <path>:<line>: <what>`, the form that `members.toml` calls `cases`.
+//! The phrases never said: each that `tools/xtask/words.toml` lists is refused in a tracked file, whatever its case, with what is said instead. The rows of a table whose header is `| Not said | Said |` are where a page names them, and the list itself is read by no other check, so both are passed over. It matches a phrase on one line, its words one space apart, in a file that reads as text; any other writing of it is a reader's to find. A page of `docs/spec/`, whatever the kind of its file, that keeps such a table is refused, at its header's line, unless §3 of `docs/spec/contexts.md` lets it keep one: a context's own page, `docs/spec/<context>.md` for a context of `crates/map.toml`; a page that a line of `docs/spec/contexts.md` that holds the words "The program's own words" links; or one that a context's page links from its line that opens "Never says" to the line before its next part, which opens with `**` or `#`. A line's links are read as the guides read a line's, and a link to the page that holds it names no page. A fault is a line `[ERROR] <path>:<line>: <what>`, the form that `members.toml` calls `cases`.
 
 use std::collections::BTreeSet;
 use std::io::{self, Write};
@@ -135,11 +135,10 @@ fn kept<'a>(files: impl Iterator<Item = &'a str>) -> Vec<(&'a str, usize)> {
 /// Returns a fault for each page of `kept`, with its header's line, that §3 of the contexts' page does not let keep a table of what is not said, where the map lists `contexts`.
 fn unnamed(kept: Vec<(&str, usize)>, contexts: &[String]) -> Vec<String> {
     let read = |file: &str| std::fs::read_to_string(file).unwrap_or_default();
-    // A link to a heading of its own page names no page.
+    // A link to the page that holds it names no page.
     let named = |file: &str, line: &str| -> Vec<String> {
-        let links = super::relative(line).into_iter();
-        let pages = links.filter(|link| !link.path.is_empty());
-        pages.map(|link| link.to(file)).collect()
+        let pages = super::relative(line).into_iter().map(|link| link.to(file));
+        pages.filter(|page| page != file).collect()
     };
     let mut may = BTreeSet::new();
     for context in contexts {

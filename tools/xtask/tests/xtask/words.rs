@@ -151,16 +151,16 @@ fn an_unnamed_page_of_what_is_not_said_is_refused() {
     assert!(said.err.contains("fix: "), "{}", said.err);
 }
 
-/// A line names pages only as it is written, and only by a link with a path: a context's "Never says" and the contexts' line on the program's own words name none where they open in lower case, and a link to a heading of the page that holds it names no page.
+/// A line names only pages other than its own, and only as it is written: a context's "Never says" and the contexts' line on the program's own words name none where they open in lower case, and a link to the page that holds it names no page, whether it gives a path or not.
 ///
-/// Scenario: the repository of `pages`, the first context's page naming the fourth under "Never says"; then that part opens "never says", in lower case; then, with it put back, the contexts' line opens "the program's own words", in lower case; then the contexts' page keeps a table, and links a heading of its own on its line on the program's own words.
+/// Scenario: the repository of `pages`; then the first context's page names the fourth too, in a part that opens "never says", in lower case; then, with that part opening "Never says", the contexts' line opens "the program's own words", in lower case; then the contexts' page keeps a table, and on its line on the program's own words links a heading of its own twice, once with no path and once by its own name.
 ///
 /// Expected behavior:
 /// - with the part in lower case, it exits 1, and names both pages that the part links;
 /// - with the line in lower case, it exits 1, and names the program's page;
 /// - with the contexts' page keeping a table, it exits 1, and names that page.
 #[test]
-fn a_line_names_pages_only_as_written_and_by_a_path() {
+fn a_line_names_only_other_pages_and_only_as_written() {
     let tree = pages("words-lines");
     let both = "[one](one.md) and [the fourth](fourth.md)";
 
@@ -188,7 +188,10 @@ fn a_line_names_pages_only_as_written_and_by_a_path() {
         said.err
     );
 
-    let own = contexts("The program's own words", ", and [below](#not-said)");
+    let own = contexts(
+        "The program's own words",
+        ", and [below](#not-said) and [above](contexts.md#not-said)",
+    );
     tree.write("docs/spec/contexts.md", &format!("{own}\n{TABLE}"));
     let said = tree.xtask("words");
     let page = refused("docs/spec/contexts.md:5");
