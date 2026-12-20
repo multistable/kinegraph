@@ -30,7 +30,7 @@ Most of what guards a server is stated on the page of what is guarded, and §1 s
 
 ## 3. Where a run's content lies
 
-A run's *content* is its input, its payloads, the configurations of its firings, its messages, its output, what its approvals asked and what was answered, the message and the details of each error, and what its starter chose for it: its key and its labels. It lies in three places:
+A run's *content* is its input, its payloads, the configurations of its firings and of the jobs that its processes asked for, its messages, its output, what its approvals asked and what was answered, the message and the details of each error, and what its starter chose for it: its key and its labels. It lies in three places:
 
 | Where | What lies there | Until |
 |---|---|---|
@@ -49,7 +49,7 @@ A run's *content* is its input, its payloads, the configurations of its firings,
 
 **What is never kept, anywhere:**
 
-- a secret's value (L17). What must not lie in the clear is read as a secret ([document](document.md) §4), and is then in no state, no record and no history;
+- a secret's value (L17). What must not lie in the clear is read as a secret ([document](document.md) §4), and is then in no state, no record and no history. A secret that a node's item for a kind reads is handed to the job of that kind that its process asks for, and to no turn of the process ([worker](worker.md) §2);
 - a password: kinegraph has none (principals §2.2);
 - a credential as it is presented. A listed credential is known by its SHA-256 (principals §2.3), a signed one is judged and dropped, and a session is the browser's cookie, of which a server keeps none (principals §2.2).
 

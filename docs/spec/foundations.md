@@ -225,14 +225,14 @@ The kinds of node that the rules name:
 | **receive** | a mailbox for messages, which a workflow offers by name |
 | **process** | a node that stays open while its work waits for events, such as a message of its own or a timer. Its work takes each in one turn, or is mounted ([manifest](manifest.md) §1) |
 | **call** | a node that runs another workflow, and emits what that run emits and how it ended |
-| **approval** | a node that waits for a person's answer |
+| **approval** | a node that waits for a person's answer, or a wait for one that a process asked for ([machine](machine.md) §5.11) |
 
 Other words used here:
 
 | Word | Meaning |
 |---|---|
 | **attempt** | one try at a job |
-| **job** | a firing's work, one turn of a process, or a provider's upkeep ([providers](providers.md) §5), as a worker is asked to do it; or the work of a mounted process, as its runner starts it. A job is tried in attempts |
+| **job** | a firing's work, one turn of a process, work of a kind that a process asked for (machine §5.11), or a provider's upkeep ([providers](providers.md) §5), as a worker is asked to do it; or the work of a mounted process, as its runner starts it. A job is tried in attempts |
 | **timer** | a time that the run waits for |
 | **held firing** | a firing whose attempts ran out and which waits for a person to run it again or fail it |
 | **message** | a payload sent to one of a run's receives |

@@ -70,7 +70,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | duplicate | runs | the verdict of a start whose key names a run |
 | duplicate | intake | a delivery whose key names a run that an earlier start made |
 | event | graphs | **event, of a trigger**: what is delivered to a trigger, and starts a run. graphs says what type it has, and intake delivers it |
-| event | runs | **event, of a process**: what one turn takes: the process's start, a message of its own, or one of its timers |
+| event | runs | **event, of a process**: what one turn takes: the process's start, a message of its own, one of its timers, or the end of a job or of an approval that it asked for |
 | event | runs | not said of what the machine takes: an **occurrence** |
 | event | the program, on the [API](api.md) page | not said of what a reader that keeps up with a run is told, as in "event stream": an **update**, which a reader asks for |
 | failure | runs | the value that an attempt settles with where its work did not succeed: an error, and whether another attempt could help. The attempt is a **failed attempt** |
@@ -82,7 +82,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | finding | the repository, in [`AGENTS.md`](../../AGENTS.md) | the report of one fault in the tree, which `verify` makes, and so does a reader |
 | host | runs | a program that someone runs |
 | host | runs | not said of what carries out the machine's commands: a **runner** |
-| job | runs | a firing's work, one turn of a process, or a provider's upkeep, as a worker is asked to do it; or the work of a mounted process |
+| job | runs | a firing's work, one turn of a process, work of a kind that a process asked for, or a provider's upkeep, as a worker is asked to do it; or the work of a mounted process |
 | job | GitHub Actions, as [`tools/AGENTS.md`](../../tools/AGENTS.md) names it | a job of a workflow of `.github/workflows/`. CI runs one for each member |
 | key | runs | the name that a command or a start carries, so that carrying it out twice counts once |
 | key | intake | **key, of a subscription**: the name of one subscription, made from its space, kind, connection and configuration, so that upkeep that asks for it twice keeps one |

@@ -48,6 +48,7 @@ Owns, each word with the page that defines it:
 | **step**, of the machine | [machine](machine.md) |
 | **turn** | [machine](machine.md) |
 | **event**, of a process | [machine](machine.md) |
+| **asked**, of a job or an approval | [machine](machine.md) |
 | **handed out**, of an attempt | [worker](worker.md) |
 | **beat** | [worker](worker.md) |
 | **lost**, of an attempt | [worker](worker.md) |

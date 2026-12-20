@@ -28,19 +28,19 @@ There are ten kinds:
 | Occurrence | What happened | Its id | What it carries |
 |---|---|---|---|
 | `started` | the run started | the run's id | the trigger's id, the event, the input, and the run's caller where it was called: the caller's run, node, tag and depth, and the names of the emits that the caller has a port for |
-| `attempt_settled` | an attempt at a firing's work, or at one turn of a process, ended | the attempt's key | its result or its failure |
+| `attempt_settled` | an attempt at a firing's work, at one turn of a process, or at a job that a process asked for, ended | the attempt's key | its result or its failure |
 | `timer_fired` | a timer's time came | the timer's key | |
 | `emitted` | a firing that stays open emitted, outside a turn | the emission's id, which its emitter gave | the firing, the port and the payload |
 | `called_run_ended` | the run that a call started ended, or could not be started | the called run's key | how it ended, and the output or the error |
 | `emitting_stopped` | the run's caller said that its port for one of the run's emits is at its cap | the key of the caller's stop | the emit's name |
 | `message` | a message arrived for the run | the message's id, which its sender gave | the receive's name, or the process's firing and the message's name; the payload; and who sent it |
-| `answered` | a person answered an approval | the approval's firing | the answer, who gave it and their comment |
+| `answered` | a person answered an approval | the approval's key | the answer, who gave it and their comment |
 | `hold_answered` | a person answered a held firing | the key of the hold's timer | whether to run the firing again or to fail it, and who answered |
 | `stop_requested` | the run was asked to stop | the run's id and the word `stop` | who asked |
 
 **A start is judged before the run exists.** The same pure code that the machine is made of judges it: the event against the trigger's schema, the trigger's `key` where it has one, the trigger's mapping, and the input against the workflow's input schema (types §2.5). A start that does not pass is refused, and no run exists. One that passes becomes the run's first occurrence, unless its key names a run already. The [starts](starts.md) page says in which order a start is judged, and what a key does.
 
-**A result** of an attempt at an effect's work is the payload for `main`. A result of a turn is three things: the state that the process keeps, the emissions that the turn made, in order, and the timers that it set and cancelled. An attempt at the work of a mounted process (manifest §1) gives no result: it settles with nothing, or with a failure. **A failure** is an error, with whether another attempt may be made and how long to wait first, where the worker says so.
+**A result** of an attempt at an effect's work is the payload for `main`. A result of a turn is five things: the state that the process keeps, the emissions that the turn made, in order, the timers that it set and cancelled, and the jobs and the approvals that it asked for (§5.11). An attempt at the work of a mounted process (manifest §1) gives no result: it settles with nothing, or with a failure. **A failure** is an error, with whether another attempt may be made and how long to wait first, where the worker says so.
 
 **An `emitted`** comes from a called run, for each of its emits that the call has a port for, and from a process whose work runs outside the engine's own turns. The work of a mounted process emits in no other way.
 
@@ -50,7 +50,7 @@ A command asks the runner for one thing, and carries a key (§4), so that carryi
 
 | Command | What it asks for | What it carries beside its key |
 |---|---|---|
-| `run` | one attempt at a firing's work, or at a turn | the job's key, the kind and its version, what the work is given, the secrets that it reads, each by its name and its position in what the work is given, how long it may take, and the instant before which it must not start |
+| `run` | one attempt at a firing's work, at a turn, or at a job that a process asked for | the job's key, the kind and its version, what the work is given, the secrets that it reads, each by its name and its position in what the work is given, how long it may take, and the instant before which it must not start |
 | `cancel` | that a job still at work be told to stop | |
 | `set_timer`, `cancel_timer` | a timer, and its end | the instant |
 | `start_run` | a run of another workflow | the workflow's name, the arguments, and the caller: this run, the call's node and tag, and the depth |
@@ -61,7 +61,7 @@ A command asks the runner for one thing, and carries a key (§4), so that carryi
 | `ask`, `withdraw` | an approval's request, and its end | the title, the context, and the instant at which the window ends |
 | `finish` | the end of the run | the final status, and the output or the error |
 
-What an attempt at an effect's work is given is the node's configuration with its reads resolved. A read of a secret is not resolved: its position is left empty, and the command names the secret and the position ([worker](worker.md) §2). What a turn is given is that configuration too, the same at every turn, with the state that the process keeps and one event: its start, a message of its own, or one of its timers. The work of a mounted process is given what an effect's is, with each secret as a name and a position: no runner hands a program a secret's value ([worker](worker.md) §5).
+What an attempt at an effect's work is given is the node's configuration with its reads resolved, and what an attempt at a job that a process asked for is given is the configuration that §5.11 makes. A read of a secret is not resolved: its position is left empty, and the command names the secret and the position ([worker](worker.md) §2). What a turn is given is the node's configuration too, the same at every turn, with the state that the process keeps and one event (§5.4). Where the process's manifest holds `node_kinds`, a turn is given too, for each kind that the node names in that field, the kind's `description` and its `config` (manifest §3). The work of a mounted process is given what an effect's is, with each secret as a name and a position: no runner hands a program a secret's value ([worker](worker.md) §5).
 
 **The record is no command.** A runner writes a run's record from the state after each step. What a record holds, [its own page](record.md) says.
 
@@ -74,9 +74,11 @@ No key is made at random. Each is made of parts, in this order, and is written a
 | a firing | the node's id and the tag |
 | a tag | nothing, for the root tag; or the node, the port and the id of the token that made it, which the paragraph below the table gives |
 | a job | the run's id, the firing, and for a process that takes turns the turn's number, from 1 |
+| a job that a process asked for | the run's id, the firing, the word `asked`, and the id that its turn gave it |
 | an attempt, which is the key of `run` | the job's key and the attempt's number, from 1, which never repeats for a job |
 | a timer | the run's id, the firing, the timer's name, and its number among the timers of that name that the firing has set, from 1 |
 | a called run | the run's id and the call's firing |
+| an approval | the firing of an approval node; and of an approval that a process asked for, the firing and the id that its turn gave it |
 | a message that a message edge sends | the run's id, the message edge's id and the tag |
 | a message that the work of a mounted process is sent | the job's key and the message's id |
 | an emission that an emit hands over | the run's id and the emit's firing |
@@ -123,11 +125,11 @@ Where no other attempt is made, the firing fails, or, where the node says `exhau
 
 ### 5.4 A turn that settles
 
-An attempt at a turn that fails gives nothing: no state, no emission and no timer. Another attempt at it is given the same state and the same event.
+An attempt at a turn that fails gives nothing: no state, no emission, no timer, and nothing asked for. Another attempt at it is given the same state and the same event.
 
-On a result, the machine keeps the state that the turn gave, and then takes the turn's emissions in the order in which the turn made them, each by the rules of law 5. Each has an id of the machine's making: the job's key and the emission's number in the turn, from 1. It is the id in the tag of the token that the emission makes (§4), and it is no arrival's id, so no message can be its duplicate. An emission on a port that closes ends the firing: the emissions after it are refused, the firing's timers are cancelled, and the timers that the turn set are not set. In a turn that does not close its firing, the timers that it cancelled are cancelled, and those that it set are set.
+On a result, the machine keeps the state that the turn gave, and then takes the turn's emissions in the order in which the turn made them, each by the rules of law 5. Each has an id of the machine's making: the job's key and the emission's number in the turn, from 1. It is the id in the tag of the token that the emission makes (§4), and it is no arrival's id, so no message can be its duplicate. An emission on a port that closes ends the firing: the emissions after it are refused, the firing's timers are cancelled, the timers that the turn set are not set, and nothing that it asked for is asked for. In a turn that does not close its firing, the timers that it cancelled are cancelled, those that it set are set, and what it asked for is asked for (§5.11).
 
-A process takes one turn at a time. A message of its own or a timer that arrives while a turn is at work waits in the state, in the order of arrival, and the next turn starts when the one before it has settled. What still waits when the process closes is taken by no turn.
+A process takes one turn at a time, and each turn takes one event: the process's start, a message of its own, one of its own timers, or the end of a job or of an approval that it asked for (§5.11). An event that arrives while a turn is at work waits in the state, in the order of arrival, and the next turn starts when the one before it has settled. What still waits when the process closes is taken by no turn.
 
 **An `emitted` for a process** is an emission that its work made outside a turn (§2), as the work of a mounted process makes every one of its own. It is judged by law 5 like any emission, and one that is taken is a token on its port, with the tag that the foundations give it (§2.1). One that is refused because its port is at its cap asks `stop_emitting`, as a call's does (§5.7), so that the work is told that the port takes no more. One on a port that closes ends the firing as a turn's closing emission does: the firing's timers are cancelled, and where a job of the process is at work, a turn or the work of a mounted process, the step asks `cancel` for it. That job's settlement then finds a firing that is closed, and changes nothing (§5.9).
 
@@ -136,7 +138,7 @@ A process takes one turn at a time. A message of its own or a timer that arrives
 | The timer is | The step |
 |---|---|
 | a wait's | settles the firing as succeeded, and emits on `main` |
-| an approval's window | closes the approval on `timed_out`, and asks `withdraw` |
+| an approval's window | closes an approval node on `timed_out`, or is an event for the next turn of the process that asked for the approval; and asks `withdraw` |
 | a collect's `straggler` | fires the collect with what has settled, and cancels each item's firings that have not settled (§5.9) |
 | a held firing's | fails the firing with its last error |
 | a process's own | is an event for the process's next turn |
@@ -145,7 +147,7 @@ A timer that fires for a firing that is closed changes nothing.
 
 ### 5.6 An answer
 
-`answered` closes the approval on `approved` or on `rejected`, with who answered, their comment and `now`, and asks `cancel_timer` for its window. A held firing's answer is §5.3's.
+`answered` closes an approval node on `approved` or on `rejected`, with who answered, their comment and `now`. Of an approval that a process asked for, it is an event for the process's next turn, with the same. Either way it asks `cancel_timer` for the approval's window. A held firing's answer is §5.3's.
 
 ### 5.7 A call and its run
 
@@ -161,9 +163,9 @@ A message edge sends at most once for each tag, in the step in which its port be
 
 ### 5.9 What is closed
 
-An occurrence for a firing that is closed changes nothing: an attempt that settles after its firing was cancelled, a called run that ends after its call was, an answer after the window ended.
+An occurrence for a firing that is closed changes nothing: an attempt that settles after its firing was cancelled, a called run that ends after its call was, an answer after the window ended. Of a job or an approval that a process asked for, an occurrence after its end changes nothing, though its firing is open: an answer after the window ended, or the window after the answer.
 
-Where a collect fires before every item's work has settled, by its deadline or because its tolerance is broken (kinds §3), each firing of those items that has not settled is cancelled. For each, the step asks `cancel` for its job, `cancel_timer` for its timers, `stop_run` for its called run and `withdraw` for its approval, and a held firing among them is held no longer.
+Where a collect fires before every item's work has settled, by its deadline or because its tolerance is broken (kinds §3), each firing of those items that has not settled is cancelled. For each, the step asks `cancel` for each of its jobs at work, `cancel_timer` for its timers, `stop_run` for its called run and `withdraw` for each of its open approvals, and a held firing among them is held no longer.
 
 ### 5.10 The end
 
@@ -173,12 +175,24 @@ On `stop_requested` the run ends in that step, as `cancelled`. The step asks `ca
 
 Once a run has ended, an occurrence changes nothing. A message alone still gets its verdict, which says that the run has ended (foundations §2.5).
 
+### 5.11 What a process asks for
+
+A turn of a process may ask for jobs and for approvals in its result ([worker](worker.md) §3), each with an id that the turn gives it. No two of a firing's asked jobs have one id, and no two of its asked approvals. A result that asks for a job of a kind which the node does not name in the field that its kind's manifest marks with `node_kinds` (manifest §3), or that gives an id which the firing's asked jobs, or its asked approvals, already hold, does not pass: the attempt fails with `result.violated` (§5.3), and the violation points at that kind or that id in the result.
+
+**An asked job** is of the kind that the turn gives, and the node's item for that kind is the one that names it. Its configuration is the item's `with`, as it was resolved when the firing started (§5.2), together with the `with` that the turn gives. What the turn gives is a value, and nothing in it is resolved. The job's secrets are those that the item's `with` reads, at their positions in the configuration (worker §2), and it acts under the item's connection (providers §3). Where the turn's `with` gives a field that the item's gives, or the configuration does not pass the kind's `config`, the job ends at once with `config.violated` as its error, and the violation points at that field or at what did not pass. Otherwise the step asks `run` for attempt 1. Each attempt settles as an attempt at an effect's work does (§5.3), by the kind's manifest: its result is held to the schema of the kind's `main`, and its `retry` decides, with the values of document §2 where it says nothing. Where no other attempt is made, the job ends with its last error. It is never held, whatever its manifest's `exhausted` says.
+
+**An asked approval** is given its `title`, its `context` and its `window_seconds` by the turn, with what kinds §6 gives those fields of an approval node: their meaning, their bounds, and the value where one is left out. Each is a value, and nothing in it is resolved. The step asks `ask`, and `set_timer` for its window, the machine's timer `window` (§4).
+
+**Each end is an event.** An asked job's result or its error, an answer to an asked approval (§5.6) and the end of its window (§5.5) are each an event for the process's next turn (§5.4).
+
+**The firing's close ends them.** Where a firing closes, in any way, the step asks `cancel` for each job that it asked for and that is at work, and `withdraw` for each approval that it asked for and that is open.
+
 ## 6. The order of a step's commands
 
 The foundations fix the order of what a step sends and fires (§2.4). The whole order of one step's commands is:
 
-1. what answers the occurrence for its own firing, in this order: the `cancel` of a job that was at work when an `emitted` closed its process; the `cancel_timer` of a window or a hold that was answered, and of the timers of a process that closed; the `withdraw` of an approval whose window ended; the timers that a turn cancelled and then those that it set, each in the turn's order, where the turn did not close its firing; a held firing's `set_timer`; the next attempt's `run`, or the process's next turn; the `send` of a message to the work of a mounted process; a `stop_emitting`;
-2. what the step ends in other firings, where a collect fires early or the run is asked to stop: in the order of the document's nodes, and for one node in the order of its tags (foundations §2.4), each firing's `cancel`, then its `cancel_timer`, its `stop_run` and its `withdraw`;
+1. what answers the occurrence for its own firing, in this order: where its process closed, the `cancel` of the job that was at work when an `emitted` closed it, and of each job that it asked for and that was at work, in the order in which it asked for them; the `cancel_timer` of a window or a hold that was answered, and of the timers of a process that closed; the `withdraw` of an approval whose window ended, and of each approval that a process which closed had asked for and that was open, in the order in which it asked for them; where a turn did not close its firing, the timers that it cancelled and then those that it set, then the `run` of each job that it asked for, and then the `ask` and the `set_timer` of each approval that it asked for, each in the turn's order; a held firing's `set_timer`; the next attempt's `run`, or the process's next turn; the `send` of a message to the work of a mounted process; a `stop_emitting`;
+2. what the step ends in other firings, where a collect fires early or the run is asked to stop: in the order of the document's nodes, and for one node in the order of its tags (foundations §2.4), each firing's `cancel`s, then its `cancel_timer`s, its `stop_run` and its `withdraw`s, those of a process in the order in which it asked for them;
 3. the messages that the step sends, in the order of the document's message edges;
 4. the firings that it starts under the root tag, in the order of the document's nodes, each with the commands of §5.2;
 5. the firings that it starts under other tags, tag by tag;
@@ -195,7 +209,8 @@ A run's state is one value. It holds:
 - the log of tokens, each with its id, node, port, tag and payload;
 - every id that was taken, so that a duplicate is known;
 - what is open: each job, timer, called run, approval and held firing, by its key;
-- for each open firing whose work a worker does, its configuration as it was resolved when the firing started;
+- for each open firing whose work a worker does, its configuration as it was resolved when the firing started, and for each open job that a process asked for, its configuration (§5.11);
+- for each firing of a process, the ids that its turns gave the jobs and the approvals that they asked for;
 - for each process that takes turns, the state that it keeps, and the events that wait for its next turn;
 - for each receive, how many messages it has admitted, and each message's verdict;
 - each receipt of a message edge;
@@ -210,8 +225,9 @@ These add to the words of the pages that this one builds on.
 | Word | Meaning |
 |---|---|
 | **step**, of the machine | one call of the machine: one occurrence taken in, and everything that it makes ready fired |
-| **turn** | one piece of a process's work: the state and one event go in, and the state, emissions and timers come out |
-| **event**, of a process | what one turn takes: the process's start, a message of its own, or one of its timers |
+| **turn** | one piece of a process's work: the state and one event go in, and the state, emissions, timers, and the jobs and the approvals that it asks for come out |
+| **event**, of a process | what one turn takes: the process's start, a message of its own, one of its timers, or the end of a job or of an approval that it asked for |
+| **asked**, of a job or an approval | one that a turn of a process asked for (§5.11). The command `ask` opens every approval, an approval node's too |
 
 Never said, with what is said instead:
 
