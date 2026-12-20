@@ -3,12 +3,13 @@
 //!
 //! Other languages read these files and never the Rust source, so a committed file that differs from its type would tell them something false. Writing and checking share one answer, [`Generated::stale`]: the example `schemas` writes the files, and CI and the tests ask whether one is stale.
 
+use access::Whoami;
 use graphs::{Document, LockFile, Manifest};
 use schemars::transform::RecursiveTransform;
 use schemars::{JsonSchema, Schema, generate::SchemaSettings};
 use serde_json::{Map, Value, json};
 
-use crate::Description;
+use crate::{Description, Problem, Reasons};
 
 /// A file that is written from a type.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -27,7 +28,7 @@ impl Generated {
     }
 }
 
-/// Returns every file that is written from the types of the published language: this crate's, and those of each context's crate in `crates/formats`.
+/// Returns every file that is written from the types of the published language: this crate's, and those of each context's crate in `crates/formats`. Each is a schema, but the last: the reasons themselves, as the server answers them.
 #[must_use]
 pub fn generated() -> Vec<Generated> {
     vec![
@@ -46,6 +47,22 @@ pub fn generated() -> Vec<Generated> {
         Generated {
             path: "contracts/schemas/lock.v1.json",
             text: schema::<LockFile>(),
+        },
+        Generated {
+            path: "contracts/schemas/problem.v1.json",
+            text: schema::<Problem>(),
+        },
+        Generated {
+            path: "contracts/schemas/reasons.v1.json",
+            text: schema::<Reasons>(),
+        },
+        Generated {
+            path: "contracts/schemas/whoami.v1.json",
+            text: schema::<Whoami>(),
+        },
+        Generated {
+            path: "contracts/reasons.json",
+            text: format!("{:#}\n", json!(Reasons::all())),
         },
     ]
 }

@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-jsonata"
+description = "JSONata and its paths: each text parsed once into a tree, refused before anything is evaluated where it passes its bounds or writes `??` or `?:`, read for what it reads, and evaluated over a JSON value."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# jsonata-core parses and evaluates the language. Its default feature reads JSON
+# with SIMD, which nothing here asks of it: a value arrives already read.
+[dependencies]
+jsonata-core = { version = "2.3.1", default-features = false }
+serde_json.workspace = true

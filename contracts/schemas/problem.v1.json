@@ -1,0 +1,815 @@
+{
+  "type": "object",
+  "description": "The body of a reply that refuses, in the form of RFC 9457.",
+  "properties": {
+    "type": {
+      "type": "string",
+      "pattern": "^/v1/reasons/[a-z]+(_[a-z]+)*$",
+      "description": "The address at which the server answers the reason."
+    },
+    "status": {
+      "type": "integer",
+      "minimum": 400,
+      "maximum": 599,
+      "description": "The reply's status."
+    },
+    "title": {
+      "type": "string",
+      "description": "The reason's sentence, which is the same each time."
+    },
+    "code": {
+      "description": "The reason's class, which says what the client may do.",
+      "$ref": "#/$defs/Class"
+    },
+    "reason": {
+      "type": "string",
+      "pattern": "^[a-z]+(_[a-z]+)*$",
+      "description": "The fixed name of why the request was refused."
+    },
+    "details": {
+      "type": "object",
+      "description": "What this refusal says beyond its reason, under the keys that the reason states, and an empty object where it states none."
+    },
+    "fix": {
+      "type": "string",
+      "description": "One sentence that says what the client does next, the same each time for a reason."
+    }
+  },
+  "required": [
+    "type",
+    "status",
+    "title",
+    "code",
+    "reason",
+    "details",
+    "fix"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "reason": {
+            "const": "unauthenticated"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "then": {
+        "properties": {
+          "type": {
+            "const": "/v1/reasons/unauthenticated"
+          },
+          "status": {
+            "const": 401
+          },
+          "code": {
+            "const": "unauthenticated"
+          },
+          "details": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason": {
+            "const": "credential_refused"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "then": {
+        "properties": {
+          "type": {
+            "const": "/v1/reasons/credential_refused"
+          },
+          "status": {
+            "const": 401
+          },
+          "code": {
+            "const": "unauthenticated"
+          },
+          "details": {
+            "$ref": "#/$defs/CredentialRefusedDetails"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason": {
+            "const": "keys_unavailable"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "then": {
+        "properties": {
+          "type": {
+            "const": "/v1/reasons/keys_unavailable"
+          },
+          "status": {
+            "const": 503
+          },
+          "code": {
+            "const": "transient"
+          },
+          "details": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason": {
+            "const": "foreign_origin"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "then": {
+        "properties": {
+          "type": {
+            "const": "/v1/reasons/foreign_origin"
+          },
+          "status": {
+            "const": 403
+          },
+          "code": {
+            "const": "refused"
+          },
+          "details": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason": {
+            "const": "unknown_route"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "then": {
+        "properties": {
+          "type": {
+            "const": "/v1/reasons/unknown_route"
+          },
+          "status": {
+            "const": 404
+          },
+          "code": {
+            "const": "not_found"
+          },
+          "details": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason": {
+            "const": "not_found"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "then": {
+        "properties": {
+          "type": {
+            "const": "/v1/reasons/not_found"
+          },
+          "status": {
+            "const": 404
+          },
+          "code": {
+            "const": "not_found"
+          },
+          "details": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason": {
+            "const": "forbidden"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "then": {
+        "properties": {
+          "type": {
+            "const": "/v1/reasons/forbidden"
+          },
+          "status": {
+            "const": 403
+          },
+          "code": {
+            "const": "refused"
+          },
+          "details": {
+            "$ref": "#/$defs/ForbiddenDetails"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason": {
+            "const": "unsupported_media_type"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "then": {
+        "properties": {
+          "type": {
+            "const": "/v1/reasons/unsupported_media_type"
+          },
+          "status": {
+            "const": 415
+          },
+          "code": {
+            "const": "invalid_input"
+          },
+          "details": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason": {
+            "const": "too_large"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "then": {
+        "properties": {
+          "type": {
+            "const": "/v1/reasons/too_large"
+          },
+          "status": {
+            "const": 413
+          },
+          "code": {
+            "const": "invalid_input"
+          },
+          "details": {
+            "$ref": "#/$defs/TooLargeDetails"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason": {
+            "const": "malformed"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "then": {
+        "properties": {
+          "type": {
+            "const": "/v1/reasons/malformed"
+          },
+          "status": {
+            "const": 400
+          },
+          "code": {
+            "const": "invalid_input"
+          },
+          "details": {
+            "$ref": "#/$defs/MalformedDetails"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason": {
+            "const": "version_unspoken"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "then": {
+        "properties": {
+          "type": {
+            "const": "/v1/reasons/version_unspoken"
+          },
+          "status": {
+            "const": 400
+          },
+          "code": {
+            "const": "invalid_input"
+          },
+          "details": {
+            "$ref": "#/$defs/VersionUnspokenDetails"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason": {
+            "const": "run_live"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "then": {
+        "properties": {
+          "type": {
+            "const": "/v1/reasons/run_live"
+          },
+          "status": {
+            "const": 409
+          },
+          "code": {
+            "const": "refused"
+          },
+          "details": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason": {
+            "const": "not_open"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "then": {
+        "properties": {
+          "type": {
+            "const": "/v1/reasons/not_open"
+          },
+          "status": {
+            "const": 409
+          },
+          "code": {
+            "const": "refused"
+          },
+          "details": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason": {
+            "const": "method_not_allowed"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "then": {
+        "properties": {
+          "type": {
+            "const": "/v1/reasons/method_not_allowed"
+          },
+          "status": {
+            "const": 405
+          },
+          "code": {
+            "const": "invalid_input"
+          },
+          "details": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason": {
+            "const": "sender_unproven"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "then": {
+        "properties": {
+          "type": {
+            "const": "/v1/reasons/sender_unproven"
+          },
+          "status": {
+            "const": 401
+          },
+          "code": {
+            "const": "unauthenticated"
+          },
+          "details": {
+            "$ref": "#/$defs/SenderUnprovenDetails"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason": {
+            "const": "unavailable"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "then": {
+        "properties": {
+          "type": {
+            "const": "/v1/reasons/unavailable"
+          },
+          "status": {
+            "const": 503
+          },
+          "code": {
+            "const": "transient"
+          },
+          "details": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason": {
+            "const": "internal_error"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "then": {
+        "properties": {
+          "type": {
+            "const": "/v1/reasons/internal_error"
+          },
+          "status": {
+            "const": 500
+          },
+          "code": {
+            "const": "generic"
+          },
+          "details": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  ],
+  "title": "Problem",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Class": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "unauthenticated",
+          "description": "The client presents a credential, or a good one."
+        },
+        {
+          "type": "string",
+          "const": "not_found",
+          "description": "The client named something that is not there for it."
+        },
+        {
+          "type": "string",
+          "const": "invalid_input",
+          "description": "The client sent a request that is not written as the server takes it, and mends the request."
+        },
+        {
+          "type": "string",
+          "const": "refused",
+          "description": "The client was understood, and asked for what may not be done as things stand."
+        },
+        {
+          "type": "string",
+          "const": "transient",
+          "description": "The client may make the same request again."
+        },
+        {
+          "type": "string",
+          "const": "generic",
+          "description": "The client met a fault of the server's own."
+        }
+      ],
+      "description": "Which of six kinds a reason is, written as a problem's `code`."
+    },
+    "CredentialRefusedDetails": {
+      "type": "object",
+      "properties": {
+        "check": {
+          "$ref": "#/$defs/Check",
+          "description": "The check that the credential fails. Nothing is said of what was expected, nor of what the credential holds."
+        }
+      },
+      "required": [
+        "check"
+      ],
+      "description": "The details of `credential_refused`."
+    },
+    "Check": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "form",
+          "description": "The credential is a compact JSON Web Signature of 8 KiB at most. A credential longer than that fails it before anything else of it is read."
+        },
+        {
+          "type": "string",
+          "const": "algorithm",
+          "description": "Its header names `RS256` or `ES256`."
+        },
+        {
+          "type": "string",
+          "const": "issuer",
+          "description": "An identity provider of the settings has its `iss`."
+        },
+        {
+          "type": "string",
+          "const": "key",
+          "description": "That identity provider's keys hold one with its `kid`."
+        },
+        {
+          "type": "string",
+          "const": "signature",
+          "description": "The key proves it."
+        },
+        {
+          "type": "string",
+          "const": "audience",
+          "description": "Its `aud` holds the identity provider's audience."
+        },
+        {
+          "type": "string",
+          "const": "expired",
+          "description": "The server's clock is not past its `exp` by more than 30 seconds, and it has an `exp`."
+        },
+        {
+          "type": "string",
+          "const": "early",
+          "description": "The server's clock is not short of its `nbf` by more than 30 seconds, where it has one."
+        },
+        {
+          "type": "string",
+          "const": "issued",
+          "description": "The server's clock is not short of its `iat` by more than 30 seconds, and it has an `iat`."
+        },
+        {
+          "type": "string",
+          "const": "claims",
+          "description": "The required claims have the values given, and the claim that names the principal is there and not empty."
+        },
+        {
+          "type": "string",
+          "const": "space",
+          "description": "The claim that holds its space is there, and is a space's name."
+        },
+        {
+          "type": "string",
+          "const": "role",
+          "description": "The claim that gives its role is there, and one of its values gives one."
+        },
+        {
+          "type": "string",
+          "const": "listed",
+          "description": "The settings list a credential with the SHA-256 of a credential of the listed form."
+        }
+      ],
+      "description": "A check of a credential: those of a signed credential in their order (principals §2.1), then that of a listed one (§2.3)."
+    },
+    "ForbiddenDetails": {
+      "type": "object",
+      "properties": {
+        "permission": {
+          "$ref": "#/$defs/Permission",
+          "description": "The permission that the request needs."
+        },
+        "role": {
+          "description": "The principal's role in the space. Where a route names no space, it is there only where the credential is for every space.",
+          "$ref": "#/$defs/Role"
+        }
+      },
+      "required": [
+        "permission"
+      ],
+      "description": "The details of `forbidden`."
+    },
+    "Permission": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "read",
+          "description": "Read what the space keeps."
+        },
+        {
+          "type": "string",
+          "const": "plan",
+          "description": "Ask what a deployment would change."
+        },
+        {
+          "type": "string",
+          "const": "start",
+          "description": "Start a run by a workflow's name."
+        },
+        {
+          "type": "string",
+          "const": "message",
+          "description": "Send a message to a run."
+        },
+        {
+          "type": "string",
+          "const": "stop",
+          "description": "Ask a run to stop."
+        },
+        {
+          "type": "string",
+          "const": "answer",
+          "description": "Answer an approval or a held firing."
+        },
+        {
+          "type": "string",
+          "const": "label",
+          "description": "Put a label on a run."
+        },
+        {
+          "type": "string",
+          "const": "deploy",
+          "description": "Make a deployment."
+        },
+        {
+          "type": "string",
+          "const": "delete",
+          "description": "Delete the record of a run that has ended."
+        },
+        {
+          "type": "string",
+          "const": "work",
+          "description": "Take jobs, beat and settle."
+        },
+        {
+          "type": "string",
+          "const": "hand_in",
+          "description": "Hand in a provider's events."
+        }
+      ],
+      "description": "Leave to do one act (principals §3)."
+    },
+    "Role": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "viewer",
+          "description": "Watches: reads what the space keeps, and asks what a deployment would change."
+        },
+        {
+          "type": "string",
+          "const": "operator",
+          "description": "Also acts on runs: starts, messages, stops, answers and labels them."
+        },
+        {
+          "type": "string",
+          "const": "admin",
+          "description": "Also changes what is live, and deletes the records of runs that have ended."
+        },
+        {
+          "type": "string",
+          "const": "worker",
+          "description": "Does a space's work: takes jobs and hands in a provider's events, and reads nothing."
+        }
+      ],
+      "description": "A named set of permissions. A credential gives at most one in a space (principals §3)."
+    },
+    "TooLargeDetails": {
+      "type": "object",
+      "properties": {
+        "limit_bytes": {
+          "type": "integer",
+          "description": "The most bytes that the route takes in a body.",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "limit_bytes"
+      ],
+      "description": "The details of `too_large`."
+    },
+    "MalformedDetails": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string",
+          "description": "A JSON Pointer (RFC 6901) to the position in the body, empty where the whole body is meant."
+        },
+        "expected": {
+          "type": "string",
+          "description": "What the route takes there."
+        },
+        "found": {
+          "type": "string",
+          "description": "The kind of value that is there; `missing` where a member that the route needs, or the whole body, is not there; or `not JSON` where the body is not JSON."
+        }
+      },
+      "required": [
+        "at",
+        "expected",
+        "found"
+      ],
+      "description": "The details of `malformed`, said as a violation says them (types §2.5). They never hold the value."
+    },
+    "VersionUnspokenDetails": {
+      "type": "object",
+      "properties": {
+        "speaks": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "description": "The versions of the protocol that the server speaks."
+        }
+      },
+      "required": [
+        "speaks"
+      ],
+      "description": "The details of `version_unspoken`."
+    },
+    "SenderUnprovenDetails": {
+      "type": "object",
+      "properties": {
+        "step": {
+          "type": "integer",
+          "description": "The number of the step that did not hold, where the proof has steps (starts §4.2).",
+          "minimum": 1,
+          "maximum": 255
+        }
+      },
+      "description": "The details of `sender_unproven`."
+    }
+  }
+}
