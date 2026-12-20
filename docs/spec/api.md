@@ -284,7 +284,7 @@ These are the API's own words, and its own senses of call and refusal, which gra
 | **route** | a method and an address that a server answers |
 | **call** | here, a named request to one context, as the worker page says it of its three. A call node is the kinds page's |
 | **reply** | what a server gives back for a request |
-| **refusal** | a request that is not done, whose body is a **problem** |
+| **refusal** | a request that is not done, whose body is a **problem**. A deployment's refusal, which `plan` answers and §7.2 writes, is releases' ([deployments](deployments.md) §8) |
 | **problem** | the body that answers a request that is refused |
 | **reason** | the fixed name of why a request was refused |
 | **class** | which of six kinds a reason is, written as `code` |
