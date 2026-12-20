@@ -83,11 +83,11 @@
           "description": "What the node is for."
         },
         "join": {
-          "description": "How the node decides from its in-edges whether to fire. Left out, `all_success`.",
+          "description": "How the node decides from its in-edges whether to fire. A collect and a receive take none. Any other node with more than one in-edge names it, and left out on one with one in-edge or none, `all_success`.",
           "$ref": "#/$defs/Join"
         },
         "when": {
-          "description": "The node's own guard (document §4).",
+          "description": "The node's own guard (document §4). A collect and a receive take none.",
           "$ref": "#/$defs/Guard"
         },
         "on_error": {

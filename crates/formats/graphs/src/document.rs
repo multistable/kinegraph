@@ -52,10 +52,10 @@ pub struct Node {
     /// What the node is for.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    /// How the node decides from its in-edges whether to fire. Left out, `all_success`.
+    /// How the node decides from its in-edges whether to fire. A collect and a receive take none. Any other node with more than one in-edge names it, and left out on one with one in-edge or none, `all_success`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub join: Option<Join>,
-    /// The node's own guard (document §4).
+    /// The node's own guard (document §4). A collect and a receive take none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub when: Option<Guard>,
     /// What a failure of the node does to the run. Left out, `fail_run`.

@@ -40,14 +40,14 @@ A port whose tokens make tags opens a *region*: the nodes that those tokens reac
 
 A node that stays open may stand inside a region if none of its ports emits more than once. Its firing keeps the tag that it started under, and what follows its closing emission stays in the region. So no region opens inside another, and the check refuses what would open one: inside a region, a map, and a node with a port that emits more than once.
 
-Under a tag, a node reads each in-edge by the port that the edge leaves:
+A tag's region is the one that the port which made the tag opens. Under a tag, a node reads each in-edge by the port that the edge leaves:
 
 - a port that makes tags: the port's token with that tag. Under every other tag the edge is not taken;
 - any other port of a node in the root region: that node's one firing, which is read under every tag;
-- a port of a node in the same region: that node's firing under the same tag;
-- a port of a node in another region: nothing. The edge is not taken, and no join waits for it.
+- a port of a node in the tag's region: that node's firing under the same tag;
+- a port of any other node: nothing. The edge is not taken, and no join waits for it.
 
-So a node that two regions reach fires once for each token of each. The check refuses a join that needs its in-edges to agree, `all_success` or `all_failed`, where they come from two regions, neither of them the root region, or from two triggers: under one tag only one such region's edges are ever taken or failed, and one run starts from one trigger. An in-edge comes from the region that its port opens where that port makes tags, and from its node's region otherwise.
+So a node that two regions reach fires once for each token of each. The check refuses a join that needs its in-edges to agree, `all_success` or `all_failed`, on a node whose in-edges cannot all read something under any one tag, and on a node whose in-edges come from two triggers: an in-edge that reads nothing under a tag is not taken under it, and one run starts from one trigger. A node's in-edges can all read something under the root tag where each leaves a port that makes no tags of a node in the root region. They can under the tags of a region other than the root region where each leaves such a port, the port that opens the region, or a node in the region.
 
 ### 2.2 Edges and joins
 
@@ -55,18 +55,20 @@ Under a tag, an edge has a state once what it reads has settled.
 
 It is *taken* when it reads a token and its guard holds, or when it reads a firing that succeeded, the firing made the edge's port active, and its guard holds. It is *failed* when it reads a firing that failed and no edge leaves that node's `error` port, or a firing that is `upstream_failed`. In every other case it is *not taken*: it reads nothing, its port was not active, its guard was false, or its firing was skipped or cancelled. Where an edge does leave the `error` port of a node whose firing failed, that edge is taken if its guard holds, and the node's other edges are not taken.
 
-A node names one of six joins:
+A node's join is one of six:
 
 | Join | Satisfied when |
 |---|---|
-| `all_success`, the default | every in-edge is taken |
+| `all_success` | every in-edge is taken |
 | `none_failed_min_one_success` | no in-edge failed, and at least one is taken |
 | `all_done` | always |
 | `any_success` | at least one in-edge is taken |
 | `any_failed` | at least one in-edge failed |
 | `all_failed` | every in-edge failed, and there is at least one |
 
-Each waits until every in-edge that it reads has settled, and then answers. A join that is not satisfied settles its node as `upstream_failed` if any in-edge failed, and as `skipped` otherwise (§2.3 lists the phases). A node with no in-edge may name `all_success` or `all_done` alone. The check refuses `all_success` on a node with more than one in-edge where one of them has a guard, leaves a choice, or leaves a node that has an edge on its `error` port. Such an edge is taken or not by its guard, or by which port its source made active, and wherever it is not taken the node is skipped: its author names the join that is meant.
+Each waits until every in-edge that it reads has settled, and then answers. A join that is not satisfied settles its node as `upstream_failed` if any in-edge failed, and as `skipped` otherwise (§2.3 lists the phases).
+
+A collect and a receive take no join and no guard of their own: §2.1 says when a collect fires, and a receive has no firing (§2.5). Of every other node, one with more than one in-edge names its join, and the check refuses one that leaves it out. Where one of several in-edges is not taken, `all_success` is not satisfied, and whether that is meant is its author's to say. One with one in-edge or none may leave its join out, and its join is then `all_success`. One with no in-edge may name `all_success` or `all_done` alone.
 
 A *guard* is a condition that is true or false. A node's own guard is read after its join is satisfied, and where it is false the node is skipped. A guard that cannot be evaluated is neither true nor false: it fails what it guards. A node's own guard fails that node, an edge's guard fails the edge's target, and a choice's guard fails the choice. A message's guard guards no node, so there the message is not sent, and its receipt says why (§2.5).
 
@@ -281,6 +283,8 @@ The engine is modelled on none of these as a whole. Each row says what was taken
 **Why a firing and a token are two things.** A node that stays open works once and emits many times. The engine that kinegraph replaces recorded each emission as one more firing of its node, so one name covered the work and what the work gave. Here the work is the firing, what it gave is the token, and a receive, which does no work, has tokens and no firing.
 
 **Why an emission of a node that stays open makes a tag in the root region, and its closing emission none.** What follows an emission happens once for that emission. A closing emission comes once for each firing, so what follows it happens once, as what follows a node that settles once does, and stays where the graph's output and the nodes after it can read it. A tag for it would put the rest of the graph in a region of its own, which nothing outside could read. There are two costs. A node that one of the node's other emissions also reaches fires once for each of those, once the node's firing has closed, and never for the closing emission alone: an author who wants both gives each its own node. And the other emissions of two such nodes cannot be joined by a join that needs both: each of them is a tag of its own. A collect is the one node where tags meet again.
+
+**Why a node with more than one in-edge names its join.** Under `all_success`, a node does not fire where one of its in-edges is not taken. That is right where the in-edges are branches that all run. Where they leave two ports of a choice that makes one port active, the node never fires. A check that told the two apart would have to follow every way in which an edge may be not taken (§2.2), at the node's own in-edges and at every node before them. And a check that refused `all_success` wherever an in-edge may be not taken would leave no way to write a join that is meant to need every in-edge. So the author says which join is meant, at the cost of one field on each node where edges meet. The check takes the join that is named: an `all_success` over two ports of such a choice is accepted, and its node never fires.
 
 **Why three states for an edge, and joins that wait.** A join that answers before its in-edges settle must guess whether more can still arrive. A graph with no cycle, in which every branch that is not taken says so, never has to guess: a join becomes a table. The cost is that no join answers early. A collect is the one node that stops waiting, and §2.4 says what decides there.
 
