@@ -167,7 +167,7 @@ Each row says when its first operator is true. A second operator that opens with
 | `now` | the time of the step in which the read is made, as an instant |
 | `run` | the run: its `id`, the `revision` that it runs, the instant at which it `started_at`, and its `depth`, which counts the calls above it |
 | `space` | the name of the run's space |
-| `secrets.<name>` | a secret, by name. The machine carries the name alone, so a secret is read only where the work is done outside the machine (below) |
+| `secrets.<name>` | a secret, by name, which is written as a space's name is ([principals](principals.md) §1). The machine carries the name alone, so a secret is read only where the work is done outside the machine (below) |
 | `event` | a trigger's event. A trigger's `input_mapping` reads it (§5), and so does the `key` of a trigger at the door ([starts](starts.md) §4), and nothing else |
 
 A read of a secret is the whole of an expression, as in `{"$expr": "secrets.shop_key"}`, and it stands in the configuration of a node whose work is done outside the machine: an effect or a process. The machine has no value to work anything out with, so it reads a secret nowhere else: not inside a longer expression, not in a template or a guard, and not in the configuration of a node whose work the machine does itself. The position has the type text, and the library that the work is written with fills it: a worker's, or that of a mounted process ([worker](worker.md) §2, §5). A position that its kind's manifest says takes a secret alone holds such a read and nothing else ([manifest](manifest.md) §2).
@@ -211,7 +211,7 @@ Before any type is looked at, the check refuses a document in which:
 8. a message edge's `to` is not a call node;
 9. `retry` or `timeout_seconds` stands on a node whose kind's work is not done in attempts, `retry` stands on a node of a mounted process, `join`, `when` or `on_error` stands on a receive, which has no firing (foundations §2.5), or `join` or `when` stands on a collect, whose firing neither decides (foundations §2.2);
 10. an expression stands where none may, a slot holds what is not a path, a literal text is a path that opens with `$.` where an expression may stand, or the text of an expression, of a guard in CEL or of a pattern does not parse, or one of them, or a predicate, is past its bound (bounds §2);
-11. a secret is read anywhere but as the whole of an expression in the configuration of an effect or a process, or a position that takes a secret alone holds anything but such a read (§4);
+11. a secret is read anywhere but as the whole of an expression in the configuration of an effect or a process, or a position that takes a secret alone holds anything but such a read, or a secret's name is not written as a space's name is (§4);
 12. an expression makes a function, names one that it may not, writes `??` or `?:`, or uses `$toMillis` otherwise than as a call that writes one argument between its parentheses and is not the function that `~>` calls, or a guard in CEL calls a function that is not of CEL's standard definitions (§4);
 13. `non_retryable_error_types` names an error type that no attempt of the node can fail with ([errors](errors.md) §5).
 

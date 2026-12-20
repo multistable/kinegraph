@@ -1,6 +1,6 @@
 # Settings
 
-What a server is told when it starts: its mode, where it listens and where it is reached, where its store is, how many requests it holds open, which runner carries its runs, whom it believes, how long it keeps a record, and, in development, the script that answers for its agents' models. This page builds on [principals](principals.md), which says what an identity provider and a listed credential are; on the [API](api.md), which says what the server's own address is for; on the [record](record.md); and on the [Temporal runner](temporal.md). It uses their words and those of the [foundations](foundations.md). Its reader is whoever runs a server.
+What a server is told when it starts: its mode, where it listens and where it is reached, where its store is, how many requests it holds open, which runner carries its runs, whom it believes, how long it keeps a record, where it finds a secret's value, and, in development, the script that answers for its agents' models. This page builds on [principals](principals.md), which says what an identity provider and a listed credential are; on the [API](api.md), which says what the server's own address is for; on the [record](record.md); and on the [Temporal runner](temporal.md). It uses their words and those of the [foundations](foundations.md). Its reader is whoever runs a server.
 
 ## 1. How a start reads them
 
@@ -16,7 +16,7 @@ A server reads its settings once, as it starts. Each *setting* has a name, and i
 
 **A list and a table are written in the file alone.** They have no variable and no option.
 
-**A path that is not absolute is read from the directory in which the program was started,** as the system resolves it, whichever layer gave it. So the default `.kinegraph/dev.db` is in that directory.
+**A path that is not absolute is read from the folder in which the program was started,** as the system resolves it, whichever layer gave it. So the default `.kinegraph/dev.db` is in that folder.
 
 **No setting holds a secret.** A password, a client's secret and a key are each named by the file that holds it. The server reads that file each time it needs what the file holds, so a secret that is changed there needs no new start. A listed credential is listed by its SHA-256 (principals §2.3). So a server's settings can be shown whole.
 
@@ -54,6 +54,7 @@ A cell that says *none* means that the setting has no value until one is given. 
 | `access.credentials` | a list of tables (§3) | empty | | | | The listed credentials (principals §2.3) |
 | `record.keep_days` | an integer of 1 or more | `90` | | `KINEGRAPH_RECORD_KEEP_DAYS` | | How many days the record of a run that has ended is kept (record §5) |
 | `record.keep_days_by_space` | a table from a space's name to an integer of 1 or more | empty | | | | The same for one space, in place of `record.keep_days` |
+| `secrets` | a path | none | | `KINEGRAPH_SECRETS` | | The folder under which the server finds a secret's value, as a worker's library does ([worker](worker.md) §2): for the work that it does itself ([local runner](local.md) §4, Temporal runner §5) and for the door ([starts](starts.md) §4.2). A server with none finds no secret's value |
 | `agent.script` | a path | none | | `KINEGRAPH_AGENT_SCRIPT` | | The script that stands where the model's service is, for the agent nodes whose ids it holds ([agent](agent.md) §3). The server reads it as it starts |
 
 ## 3. Whom a server believes
@@ -84,7 +85,7 @@ A server does not start where its settings do not pass. The strict reading refus
 5. a key of `runner.temporal.queues` that is no namespace, and a queue's name that holds `{` or `}` other than in `{space}`;
 6. a `client_secret_file` or `scopes` on an identity provider that is not the one for people;
 7. a key of `record.keep_days_by_space` that is no space's name (principals §1);
-8. a file that a setting names and that the server cannot read, but for the file of a `sqlite` store where it is missing, which whatever makes the store makes (`store.data`);
+8. a file that a setting names and that the server cannot read, but for the file of a `sqlite` store where it is missing, which whatever makes the store makes (`store.data`), and a `secrets` that names what is no folder;
 9. a server in `production` that is given `agent.script`, and a file of that setting that holds no script (agent §3);
 10. a `held`, given or by default, that with the 128 connections of API §6 is more than the files that the system lets the server open, once the server has raised its own limit of open files as far as the system lets it.
 
@@ -99,6 +100,7 @@ A server in production, on Temporal and Postgres, that believes one identity pro
 ```toml
 mode = "production"
 address = "https://kinegraph.example.com"
+secrets = "/run/secrets/spaces"
 
 [store]
 kind = "postgres"
