@@ -6,7 +6,7 @@
       "code": "unauthenticated",
       "title": "The request presents no credential, and is to present one.",
       "details": [],
-      "fix": "Send the header Authorization, with the word Bearer, a space and a credential."
+      "fix": "Send the header Authorization, with the word Bearer, a space and a credential, or sign in where the server's pages offer it."
     },
     {
       "reason": "credential_refused",
@@ -40,26 +40,26 @@
       "code": "not_found",
       "title": "The request's method and address name no route.",
       "details": [],
-      "fix": "Ask by a method and an address that the API names."
+      "fix": "Ask by a method and an address that the API names and this server serves."
     },
     {
       "reason": "not_found",
       "status": 404,
       "code": "not_found",
-      "title": "What the request names is not there for its principal.",
+      "title": "What the request names is not there, or not there for its principal.",
       "details": [],
-      "fix": "Name a space in which the principal has a role, and something that is there."
+      "fix": "Name what is there: a space in which the principal has a role, and something in it; at the door, a live trigger's slug."
     },
     {
       "reason": "forbidden",
       "status": 403,
       "code": "refused",
-      "title": "The principal's role does not hold the permission that the call needs.",
+      "title": "The principal's role does not hold the permission that the request needs, or the request needs a credential for every space and its credential is for some.",
       "details": [
         "permission",
         "role"
       ],
-      "fix": "Make the call with a credential whose role holds the permission that the details name."
+      "fix": "Present a credential whose role holds the permission that the details name; where they name no role, one that is for every space."
     },
     {
       "reason": "unsupported_media_type",
@@ -73,7 +73,7 @@
       "reason": "too_large",
       "status": 413,
       "code": "invalid_input",
-      "title": "The request's body is longer than the call takes.",
+      "title": "The request's body is longer than its route takes.",
       "details": [
         "limit_bytes"
       ],
@@ -83,13 +83,13 @@
       "reason": "malformed",
       "status": 400,
       "code": "invalid_input",
-      "title": "The request's body is not a JSON object that holds what the call takes and nothing else.",
+      "title": "The request's body is not a JSON object that holds what its route takes and nothing else.",
       "details": [
         "at",
         "expected",
         "found"
       ],
-      "fix": "Mend the body at the position that the details name, to what they say the call takes there."
+      "fix": "Mend the body at the position that the details name, to what they say is taken there."
     },
     {
       "reason": "version_unspoken",
@@ -129,7 +129,7 @@
       "code": "refused",
       "title": "The run is live, so its record cannot be deleted.",
       "details": [],
-      "fix": "Wait for the run to end, or ask it to stop, and then delete its record."
+      "fix": "Delete the record once the run has ended; asking the run to stop ends it sooner."
     },
     {
       "reason": "not_open",
@@ -171,9 +171,9 @@
       "reason": "unavailable",
       "status": 503,
       "code": "transient",
-      "title": "The server could not finish what was asked, which may or may not have been done.",
+      "title": "The server could not finish what was asked, which may or may not have been done, or it holds as many requests open as it may.",
       "details": [],
-      "fix": "Make the same request again; the API says what it does when it is made again."
+      "fix": "Make the same request again, after the time that the header Retry-After gives where the reply has one; the API says what the request does when it is made again."
     },
     {
       "reason": "internal_error",

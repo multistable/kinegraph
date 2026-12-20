@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The spaces in which something was deployed: what access asks of whoever knows them, to answer `whoami` for a credential for every space (principals §3, API §7.4).
 //!
-//! access keeps no list of spaces (principals §1), and what was deployed is releases' to know, above it on the map. So access asks through this port, and a host hands it the adapter. Each adapter passes [`suite`]: it names each space in which something was deployed, and no other.
+//! access keeps no list of spaces (principals §1), and what was deployed is releases' to know, above it on the map. So access asks through this port, and a host hands it the adapter. Each adapter passes [`suite`]: it names each space in which something was deployed, and no other. An adapter whose source can fail to answer holds its [`Unavailable`] in its own tests, since only it can make its source stop.
 
 use std::collections::BTreeSet;
 use std::future::Future;
@@ -11,6 +11,8 @@ use access::Space;
 /// What says in which spaces something was deployed.
 pub trait DeployedSpaces {
     /// Returns each space in which something was deployed, or [`Unavailable`] where what keeps the deployments did not answer.
+    ///
+    /// [`Unavailable`] is for an adapter whose source can fail to answer. Such an adapter's own tests hold it, since only it can make its source stop; [`suite`] does not.
     fn spaces(&self) -> impl Future<Output = Result<BTreeSet<Space>, Unavailable>> + Send;
 }
 
@@ -32,9 +34,9 @@ pub enum Broken {
     },
 }
 
-/// Holds an adapter to the port, and returns the clause that it breaks, if any.
+/// Holds an adapter to the port's first clause, and returns how it breaks it, if it does: the spaces that it names are those in which something was deployed, in the state that its caller arranged.
 ///
-/// The caller deploys something in each space of `deployed` through what the adapter reads, and in no other, and then calls this. An adapter passes where it names those spaces and no other.
+/// The caller deploys something in each space of `deployed` through what the adapter reads, and in no other, and then calls this. An adapter passes where it names those spaces and no other. An adapter that answers [`Unavailable`] there breaks the clause too, since what it reads was arranged to answer.
 ///
 /// # Errors
 ///

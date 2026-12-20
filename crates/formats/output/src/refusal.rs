@@ -3,6 +3,8 @@
 //!
 //! A [`Refusal`] is the one way to make a [`Problem`](crate::Problem), so a problem holds a reason of the list, with its status and its class, and details under that reason's keys alone (API §10, H2). Each reason whose details are another context's words, such as a violation, a start's step or a deployment's stage, has no case here until that context's crate in `crates/formats` gives them a type, and no problem can be made of it until then: `start_refused`, `deployment_refused` and `answer_refused`.
 
+use std::num::NonZeroU8;
+
 use access::{Check, Permission, Role};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -134,6 +136,5 @@ pub struct VersionUnspokenDetails {
 pub struct SenderUnprovenDetails {
     /// The number of the step that did not hold, where the proof has steps (starts §4.2).
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schemars(range(min = 1))]
-    pub step: Option<u8>,
+    pub step: Option<NonZeroU8>,
 }
