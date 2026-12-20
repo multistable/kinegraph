@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The base that a change is judged against: the merge-base of `HEAD` with `origin/main`, read by git in the repository that holds the folder.
+//! What git says of the repository that holds the folder: the base that a change is judged against, the merge-base of `HEAD` with `origin/main`; and the files that the repository holds.
 
-use std::path::Path;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// What a file of the folder held at the base.
@@ -48,4 +49,29 @@ fn git(root: &Path, words: &[&str]) -> Result<String, String> {
         let said = String::from_utf8_lossy(&output.stderr);
         Err(format!("`git {}` failed: {}", words.join(" "), said.trim()))
     }
+}
+
+/// The repository that holds the folder: its root, and the files it holds.
+pub(crate) struct Repository {
+    /// Its root.
+    pub(crate) top: PathBuf,
+    /// Each file that it tracks, or that it would track and does not ignore, from its root.
+    pub(crate) files: BTreeSet<String>,
+}
+
+/// Returns the repository that holds the folder `root`, or why git could not say.
+pub(crate) fn repository(root: &Path) -> Result<Repository, String> {
+    let top = PathBuf::from(git(root, &["rev-parse", "--show-toplevel"])?.trim_end_matches('\n'));
+    let listed = git(
+        &top,
+        &[
+            "ls-files",
+            "-z",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+        ],
+    )?;
+    let files = listed.split_terminator('\0').map(str::to_owned).collect();
+    Ok(Repository { top, files })
 }

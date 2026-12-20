@@ -156,6 +156,6 @@ fn write_adds_each_case_that_passes() {
     assert_eq!(said.exit, Some(0));
     assert_eq!(
         said.err,
-        "replay: `passed.txt` holds 2 ids, 1 of them new\n"
+        "replay: `passed.txt` holds 2 ids, 1 of them new; the tables are written\n"
     );
 }

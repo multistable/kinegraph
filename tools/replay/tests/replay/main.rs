@@ -4,6 +4,8 @@
 #[cfg(test)]
 mod cases;
 #[cfg(test)]
+mod closing;
+#[cfg(test)]
 mod comparing;
 #[cfg(test)]
 mod differing;
@@ -11,6 +13,8 @@ mod differing;
 mod folder;
 #[cfg(test)]
 mod ids;
+#[cfg(test)]
+mod listing;
 #[cfg(test)]
 mod orders;
 #[cfg(test)]

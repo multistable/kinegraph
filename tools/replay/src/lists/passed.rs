@@ -10,13 +10,10 @@ use crate::compare::Verdict;
 use crate::finding::Finding;
 use crate::folder::Recorded;
 use crate::git::AtBase;
-use crate::lists::{ById, by_id};
+use crate::lists::{ById, WRITE, by_id};
 
 /// The list's file, in the folder.
 pub(crate) const NAME: &str = "passed.txt";
-
-/// The command that writes the list.
-const WRITE: &str = "cargo run --package replay -- write conformance";
 
 /// Returns what is wrong with the list, against what it held at `base`, and each id that left it with its case.
 pub(crate) fn check(

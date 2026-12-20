@@ -77,17 +77,27 @@ impl Folder {
 
     /// Writes a vector file of the cases `lines`, a line each.
     pub(crate) fn vectors(&self, name: &str, lines: &[&str]) {
+        self.lines(&format!("vectors/{name}"), lines);
+    }
+
+    /// Writes the file `name` of `lines`, each with its end.
+    pub(crate) fn lines(&self, name: &str, lines: &[&str]) {
         let text = lines.iter().fold(String::new(), |mut text, line| {
             text.push_str(line);
             text.push('\n');
             text
         });
-        self.write(&format!("vectors/{name}"), &text);
+        self.write(name, text);
     }
 
     /// Returns what a file of the folder holds.
     pub(crate) fn read(&self, name: &str) -> String {
         fs::read_to_string(self.0.join(name)).unwrap()
+    }
+
+    /// Returns whether the folder holds the file `name`.
+    pub(crate) fn has(&self, name: &str) -> bool {
+        self.0.join(name).exists()
     }
 
     /// Takes a file away.

@@ -230,13 +230,7 @@ fn set_of_id(id: &str, call: &str) -> Result<usize, NotACase> {
     let digest = rest
         .strip_prefix(call)
         .and_then(|rest| rest.strip_prefix('/'));
-    let hexadecimal = |digest: &&str| {
-        digest.len() == DIGEST
-            && digest
-                .bytes()
-                .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
-    };
-    set.filter(|_| digest.is_some_and(|digest| hexadecimal(&digest)))
+    set.filter(|_| digest.is_some_and(line::is_digest))
         .ok_or_else(wrong)
 }
 

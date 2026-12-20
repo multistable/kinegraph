@@ -10,6 +10,9 @@
 - **A case is equal where its slot's answer is the recorded one, as the line writes it:** a number keeps its text, an object its keys' order, a refusal is its error and never its wording, and what JSON cannot say is compared too. A set and pairs stand in no order. An instant or a span that a run clocked is compared nowhere, and an id that a run drew is numbered as `tools/replay/src/settle.rs` says. Held by the tests of `tools/replay/tests/replay/comparing.rs` and `tools/replay/tests/replay/orders.rs`.
 - **`passed.txt` only grows:** it holds each equal case, in order, once, and an id leaves it only with its case. Held by the tests of `tools/replay/tests/replay/passing.rs`.
 - **An unequal case is named in `differences.toml`, with the reason,** and an entry explains at least one unequal case and names no equal one. Held by the tests of `tools/replay/tests/replay/differing.rs`.
+- **Every line of a recorded list is a row of its kinds, or a finding at its line,** in the form that the head of `tools/replay/src/rows.rs` gives, in order, each id once. A row whose name is an address or a title in the repository it was recorded in holds no name. Held by the tests of `tools/replay/tests/replay/listing.rs`.
+- **A row is open until `closed.toml` names what holds it,** once, by its kind and its id: a file of the repository, or a section of a page; a test, by its name; or, for an explanation alone, the reason it was dropped. Held by the tests of `tools/replay/tests/replay/closing.rs`.
+- **`parity.toml` and `explanations.toml` are written by `write` alone,** of each list that stands and of `closed.toml`. Held by `a_table_written_by_hand_is_refused`.
 - **Change this file in the change that adds a list, or a rule of the folder.**
 
 ## Map
@@ -17,7 +20,9 @@
 - `vectors/`: the cases, a file for each set that holds any, named `<number>-<set>.jsonl`: `1-documents`, `2-normalised`, `3-expressions`, `4-bindings`, `5-decisions`, `6-simulations`, `7-runs`, `8-commands`, `9-records` and `10-answers`.
 - `passed.txt`: the id of each equal case, a line each, in order.
 - `differences.toml`: each unequal case, by its id, in a table `[[difference]]` that gives the reason in `why`.
-- `closed.toml`: each row of the recorded lists of capabilities and explanations that a change closes, and what holds it.
+- `closed.toml`: each row of the recorded lists that a change closes, and what holds it, in a table `[[closed]]` that names their kind in `kind`, their ids in `ids`, and one of `file` (with `section` or none), `test` and `dropped`.
+- `lists/`: the recorded lists, `capabilities.jsonl` and `explanations.jsonl`, which the export writes. None stands yet.
+- `parity.toml` and `explanations.toml`: the table of each list, which says what holds each closed row; a row without a holder is open.
 
 ## Language
 
@@ -27,7 +32,8 @@ Owns:
 - **set**: the cases of one kind of question, from 1, documents, to 10, answers, a vector file each.
 - **call**: what the engine that kinegraph replaces was asked, by name: a case's member `call`, and the middle of its id. Not graphs' call, a node that runs another workflow.
 - **slot**: what asks this engine the cases of one call of one set. Not graphs' slot, a path between `{{` and `}}` in a template.
-- **open**: of a case whose slot is not filled.
+- **row**: one thing that the engine which kinegraph replaces can do, or that explains it: a line of a recorded list. Its key is its kind and its id.
+- **open**: not yet held: of a case whose slot is not filled, or of a row that `closed.toml` does not close.
 - **equal**: of a case that this engine answers as recorded; **unequal**, of one that it answers otherwise.
 
 Uses **finding** as the root hub gives it, and **difference** as `docs/spec/rehearsals.md` does: an entry of `differences.toml` lists one that is meant.
@@ -37,6 +43,6 @@ Uses **finding** as the root hub gives it, and **difference** as `docs/spec/rehe
 ```sh
 cargo xtask verify --member conformance  # the referee over this folder
 cargo run --package replay -- check conformance  # the same, with what it read on standard error
-cargo run --package replay -- write conformance  # adds each equal case to passed.txt
+cargo run --package replay -- write conformance  # adds each equal case to passed.txt, and writes the tables
 cargo test --package replay  # the referee's tests
 ```

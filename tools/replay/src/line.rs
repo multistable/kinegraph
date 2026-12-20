@@ -8,6 +8,14 @@ use crate::json::Json;
 /// How many hexadecimal digits of the question's digest an id holds.
 pub(crate) const DIGEST: usize = 10;
 
+/// Returns whether `text` is a digest as an id holds one: ten hexadecimal digits, in lower case.
+pub(crate) fn is_digest(text: &str) -> bool {
+    text.len() == DIGEST
+        && text
+            .bytes()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+}
+
 /// Returns `value` as one line.
 pub(crate) fn line(value: &Json) -> String {
     let mut written = String::new();
