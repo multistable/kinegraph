@@ -40,6 +40,8 @@ pub(crate) enum Unjudged {
     Unreadable(String, io::Error),
     /// Git could not say what a list held at the base.
     Base(String),
+    /// A list could not be written.
+    Unwritable(String, io::Error),
 }
 
 impl std::fmt::Display for Unjudged {
@@ -48,6 +50,7 @@ impl std::fmt::Display for Unjudged {
             Self::Absent(path) => write!(f, "the folder `{path}` is not there"),
             Self::Unreadable(path, error) => write!(f, "`{path}` could not be read: {error}"),
             Self::Base(said) => write!(f, "what the lists held at the base is not known: {said}"),
+            Self::Unwritable(path, error) => write!(f, "`{path}` could not be written: {error}"),
         }
     }
 }

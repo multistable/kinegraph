@@ -3,12 +3,11 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::io;
 use std::path::Path;
 
 use crate::compare::Verdict;
 use crate::finding::Finding;
-use crate::folder::Recorded;
+use crate::folder::{Recorded, Unjudged};
 use crate::git::AtBase;
 use crate::lists::{ById, by_id};
 
@@ -122,7 +121,14 @@ fn shrunk(
 }
 
 /// Writes the list: each id that it holds of a case in the folder, with each case that is answered as recorded, in order. Returns how many it holds, and how many of them are new.
-pub(crate) fn write(root: &Path, judged: &[(Recorded, Verdict)]) -> io::Result<(usize, usize)> {
+///
+/// # Errors
+///
+/// Where the list cannot be written.
+pub(crate) fn write(
+    root: &Path,
+    judged: &[(Recorded, Verdict)],
+) -> Result<(usize, usize), Unjudged> {
     let path = root.join(NAME);
     let text = fs::read_to_string(&path).unwrap_or_default();
     let cases = by_id(judged);
@@ -140,6 +146,7 @@ pub(crate) fn write(root: &Path, judged: &[(Recorded, Verdict)]) -> io::Result<(
         text.push('\n');
         text
     });
-    fs::write(&path, written)?;
+    fs::write(&path, written)
+        .map_err(|error| Unjudged::Unwritable(path.to_string_lossy().into_owned(), error))?;
     Ok((ids.len(), ids.len() - held.len()))
 }

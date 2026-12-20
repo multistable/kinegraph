@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::case::{Case, Kind};
+use crate::case::{Case, Type};
 use crate::json::{Json, below};
 use crate::line::line;
 use crate::settle::{self, Settled};
@@ -48,18 +48,27 @@ pub(crate) fn verdict(case: &Case, slots: Slots<'_>) -> Verdict {
         return Verdict::Open;
     };
     let answered = settle::answered(case, slot(&case.arguments));
-    difference(settle::recorded(case), answered).map_or(Verdict::Equal, Verdict::Unequal)
+    difference(&settle::recorded(case), answered).map_or(Verdict::Equal, Verdict::Unequal)
 }
 
-/// Returns where `answered` first differs from `recorded`; none where they are the same. A place that either side reads nowhere is read on neither.
-fn difference(mut recorded: Settled, mut answered: Settled) -> Option<Unlike> {
-    let unread: Vec<String> = recorded.unread.union(&answered.unread).cloned().collect();
-    for side in [&mut recorded, &mut answered] {
-        side.blank(unread.iter());
-        side.in_order();
+/// Returns where `answered` first differs from `recorded`; none where they are the same.
+///
+/// The recording alone says what is not compared: its places of an instant or a span that the run clocked hold `null` on both sides, and the answer must hold there what JSON writes as the recorded value was, a text where an instant was and a number where a span was.
+fn difference(recorded: &Settled, mut answered: Settled) -> Option<Unlike> {
+    let marked = &recorded.unread;
+    for (at, value) in marked {
+        let held = answered.body.at(at);
+        if held.map(Json::written_as) != Some(value.written_as()) {
+            return Some(Unlike {
+                at: at.clone(),
+                recorded: format!("{} that the run made", value.written_as()),
+                answered: held.map_or_else(|| "nothing".to_owned(), shown),
+            });
+        }
     }
+    answered.blank(marked.keys());
     let [one, other] =
-        [&recorded, &answered].map(|side| side.body.get("out").unwrap_or(&Json::Null));
+        [recorded, &answered].map(|side| side.body.get("out").unwrap_or(&Json::Null));
     if let Some(at) = first_difference(one, other, "/out") {
         let shown = |value: &Json| {
             value
@@ -72,21 +81,21 @@ fn difference(mut recorded: Settled, mut answered: Settled) -> Option<Unlike> {
             at,
         });
     }
-    let [ones, others] = [&recorded, &answered].map(|side| {
-        side.kinds
+    let [ones, others] = [recorded, &answered].map(|side| {
+        side.types
             .iter()
             .filter(|(at, _)| at.starts_with("/out/"))
-            .map(|(at, kind)| (at.as_str(), *kind))
-            .collect::<BTreeMap<&str, Kind>>()
+            .map(|(at, value_type)| (at.as_str(), *value_type))
+            .collect::<BTreeMap<&str, Type>>()
     });
     let at = ones
         .keys()
         .chain(others.keys())
         .find(|at| ones.get(*at) != others.get(*at))?;
-    let typed = |kinds: &BTreeMap<&str, Kind>| {
-        kinds.get(at).map_or_else(
-            || "of no kind".to_owned(),
-            |kind| format!("of the kind `{}`", kind.word()),
+    let typed = |types: &BTreeMap<&str, Type>| {
+        types.get(at).map_or_else(
+            || "of no type".to_owned(),
+            |value_type| format!("of the type `{}`", value_type.word()),
         )
     };
     Some(Unlike {
@@ -98,8 +107,8 @@ fn difference(mut recorded: Settled, mut answered: Settled) -> Option<Unlike> {
 
 /// Returns the pointer of the first place where two values differ, `at` being theirs; none where they do not.
 fn first_difference(one: &Json, other: &Json, at: &str) -> Option<String> {
-    if let (Json::Object(ones), Json::Object(others)) = (one, other) {
-        return in_objects(ones, others, at);
+    if let (Json::Object(_), Json::Object(_)) = (one, other) {
+        return in_objects(one, other, at);
     }
     if let (Json::Array(ones), Json::Array(others)) = (one, other)
         && ones.len() == others.len()
@@ -115,17 +124,16 @@ fn first_difference(one: &Json, other: &Json, at: &str) -> Option<String> {
     (line(one) != line(other)).then(|| at.to_owned())
 }
 
-/// Returns where two objects first differ: at a member, or at their own place where only the order of their keys does.
-fn in_objects(ones: &[(String, Json)], others: &[(String, Json)], at: &str) -> Option<String> {
-    let keys = ones.iter().chain(others).map(|(name, _)| name.as_str());
-    for key in keys {
-        match (member(ones, key), member(others, key)) {
-            (Some(one), Some(other)) => {
-                if let Some(deeper) = first_difference(one, other, &below(at, key)) {
-                    return Some(deeper);
-                }
-            }
-            (Some(_), None) | (None, Some(_) | None) => return Some(below(at, key)),
+/// Returns where two objects first differ: at a member, the keys of `one` first and then those that only `other` holds, or at their own place where only the order of their keys does.
+fn in_objects(one: &Json, other: &Json, at: &str) -> Option<String> {
+    let [ones, others] = [one, other].map(|object| object.members().unwrap_or_default());
+    let only_others = others.iter().filter(|(name, _)| one.get(name).is_none());
+    for (key, _) in ones.iter().chain(only_others) {
+        let (Some(left), Some(right)) = (one.get(key), other.get(key)) else {
+            return Some(below(at, key));
+        };
+        if let Some(deeper) = first_difference(left, right, &below(at, key)) {
+            return Some(deeper);
         }
     }
     let in_order = ones
@@ -133,14 +141,6 @@ fn in_objects(ones: &[(String, Json)], others: &[(String, Json)], at: &str) -> O
         .map(|(name, _)| name)
         .eq(others.iter().map(|(name, _)| name));
     (!in_order).then(|| at.to_owned())
-}
-
-/// Returns the member `key` of an object's `members`.
-fn member<'a>(members: &'a [(String, Json)], key: &str) -> Option<&'a Json> {
-    members
-        .iter()
-        .find(|(name, _)| name == key)
-        .map(|(_, value)| value)
 }
 
 /// Returns a value's line, cut to what a finding shows.
