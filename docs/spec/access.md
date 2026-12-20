@@ -16,6 +16,7 @@ Owns, each word with the page that defines it:
 | **session** | [principals](principals.md) |
 | **listed credential** | [principals](principals.md) |
 | **development identity** | [principals](principals.md) |
+| **check**, of a credential | [principals](principals.md) |
 
 Owns, defined here:
 
@@ -41,7 +42,7 @@ Never says, with what it says instead:
 
 Nor does it say what the [principals](principals.md) page lists as never said, and it says what that page says instead.
 
-**Translates at:** **token**: runs' word; access says credential. **provider**: graphs' word for code whose kinds an outside system's catalogue defines; access says identity provider in full.
+**Translates at:** **token**: runs' word; access says credential. **provider**: graphs' word for code whose kinds an outside system's catalogue defines; access says identity provider in full. **check**: graphs' word for what turns a document into a checked graph; access's checks are those that a server makes of a credential, each by its name.
 
 ## Laws
 

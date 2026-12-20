@@ -4,7 +4,7 @@ What a kind states of itself, as a file that the check reads without the kind's 
 
 ## 1. The manifest
 
-A kind has one *manifest* for each of its versions. A manifest is a JSON object with these fields:
+A kind has one *manifest* for each of its versions, but for the fourteen of kinegraph's own that have none (below). A manifest is a JSON object with these fields:
 
 | Field | What it holds | |
 |---|---|---|
@@ -23,7 +23,7 @@ A kind has one *manifest* for each of its versions. A manifest is a JSON object 
 | `failures` | the failures of the kind's own code, by error type ([errors](errors.md) §4) | an effect and a process |
 | `retry`, `timeout_seconds` | what a node of the kind takes where it leaves them out (document §2) | |
 | `connection` | whether a node of the kind names a connection: `required` or `optional`. Left out, it names none ([providers](providers.md) §3) | |
-| `examples` | what the kind gives for what it is given (§4) | required of a manifest that is made from a kind's code, which its library asks for |
+| `examples` | what the kind gives for what it is given (§4) | at least one, in a manifest that a library makes from a kind's code. The library asks the kind's author for it, and the check asks for none (§4) |
 
 ```json
 {
@@ -57,11 +57,11 @@ A kind has one *manifest* for each of its versions. A manifest is a JSON object 
 }
 ```
 
-**A kind has one of two shapes.** An *effect* does its work in attempts and settles once. A *process* stays open and waits for what happens to it (foundations §2.1). One that takes turns takes each thing in one turn, and a turn is done in attempts as an effect's work is, so `retry` and `timeout_seconds` are of an effect's work and of each turn of a process. The machine knows a node by its shape and never by its kind's name, so a new kind asks nothing of the engine.
+**A kind has one of two shapes.** An *effect* does its work in attempts and settles once. A *process* stays open and waits for what happens to it (foundations §2.1). One that takes turns takes each thing in one turn, and a turn is done in attempts as an effect's work is, so `retry` and `timeout_seconds` are of an effect's work and of each turn of a process. The machine knows a node of a kind that has a manifest by its shape and never by its kind's name, so a new kind asks nothing of the engine.
 
 **A process's work is done in turns, or it is *mounted*.** A manifest that names a `runner` says that the kind's work is a program of that runner's own, such as one that was written for it before the kind was. The runner starts one for each firing, and it runs for as long as the firing is open. It takes no turn. It emits as it goes, each emission with an id that it gives, and it is handed each message of its own when the message is admitted ([machine](machine.md) §5.4, §5.8). It keeps what it must remember itself, so its manifest holds no `state`. Its work is one job that is tried once, so neither its manifest nor a node of it states `retry`. A job has a deadline, and work that may take days must not take the 60 seconds that a node has where nothing is said (document §2), so the manifest states `timeout_seconds`. A node of the kind may state `timeout_seconds` too, which holds for it in place of its manifest's. The deadline stays even so: it is how the runner learns of a program that was ended by force and says nothing ([Temporal runner](temporal.md) §6). One runner mounts work, `temporal` ([Temporal runner](temporal.md) §6). Under another, an attempt at the work fails at once ([worker](worker.md) §4). A rehearsal answers for a mounted process as for any process, from its examples or from what its scenario says (§4).
 
-**A kind that is not kinegraph's own has a namespace** (document §2). kinegraph's own kinds have manifests too, which the check carries with it. Some of them have shapes of their own, such as a choice and a map.
+**A kind that is not kinegraph's own has a namespace** (document §2). Of kinegraph's own kinds, the [pack](pack.md)'s three and `agent` have manifests too, which the check carries with it. The thirteen that the [kinds](kinds.md) page states, and `on_webhook`, have none: the check and the machine carry each as its page states it (kinds §1, [starts](starts.md) §4). What another page says of a kind's manifest, it says of that page for such a kind.
 
 **Every field is one that something reads,** as in a document: the check refuses a field that this page does not name. `contracts/schemas/manifest.v1.json` states this page's fields and the form of each, as JSON Schema ([document](document.md) §1).
 
@@ -74,8 +74,11 @@ A kind has one *manifest* for each of its versions. A manifest is a JSON object 
 | left out | a literal. The value is the same in every run, and the check can read it |
 | `expression` | a literal or an expression (document §4) |
 | `template` | a literal, a template or an expression. A template gives text, so text fits the position |
+| `secret` | the read of a secret, alone (document §4), and nothing else |
 
 The keyword covers its position and every position inside it. A position inside may carry the keyword again, and what it says holds there. The schema at a position that takes an expression says what the value must be once the node's reads are resolved. The check proves that each read fits it (types §2.3), and the engine validates the whole configuration against `config` before any work is asked for (types §2.5).
+
+**A position that takes a secret alone** is filled by a document's author alone. The turn of a process gives none in an asked job's `with` (machine §5.11), and an agent's model is not shown one ([agent](agent.md) §2).
 
 ## 3. Ports, messages and state
 
@@ -186,7 +189,7 @@ A node of this kind names two kinds:
 
 The node gives a refund its order, as an expression, since `order_id` takes one in the refund's `config` (§1), and the turn that takes the message `choose` gives it the `cents`.
 
-The check refuses a node whose item names a kind that is not an effect, or the kind and version of another item; whose item's `with` states a field that its kind's `config` does not take, or a value that does not fit it (types §2.3); and whose item names a connection where its kind takes none, or none where its kind requires one (providers §3). A node that leaves the list out, or writes it empty, names no kind there.
+The check refuses a node whose item names a kind that is not an effect, or the kind and version of another item; whose item's `with` states a field that its kind's `config` does not take, or a value that does not fit it (types §2.3); whose item names a connection where its kind takes none, or none where its kind requires one (providers §3); and whose item's `with` leaves out a position that its kind requires and that takes a secret alone (§2). A node that leaves the list out, or writes it empty, names no kind there.
 
 **A process says two things more.** `messages` gives a name and a schema to each message of its own that it takes. `state`, of a process that takes turns, is the schema of what the engine keeps for it between its turns. The engine validates each as it enters (types §2.5):
 
@@ -219,7 +222,7 @@ The check refuses a node whose item names a kind that is not an effect, or the k
 
 ## 4. Examples
 
-A manifest holds *examples*. Each is an object with a configuration under `with`, the name of a port under `port`, and what that port gave under `output`. A manifest that a library makes from a kind's code holds at least one, which the library asks of the kind's author. One that comes from an outside system's catalogue may hold none ([providers](providers.md) §7). The port is one of the kind's own, or one that the example's own `with` states (§3). The configuration is one whose reads are resolved, so it holds no expression.
+A manifest holds *examples*. Each is an object with a configuration under `with`, the name of a port under `port`, and what that port gave under `output`. A manifest that a library makes from a kind's code holds at least one, which the library asks of the kind's author. One that comes from an outside system's catalogue may hold none ([providers](providers.md) §7). The library alone holds the rule: the check cannot tell where a manifest came from, and refuses none for holding no example (§7). The port is one of the kind's own, or one that the example's own `with` states (§3). The configuration is one whose reads are resolved, so it holds no expression.
 
 The check validates each example against the manifest that holds it: `with` against `config`, and `output` against the schema of the port. An example is how a reader learns what the kind gives before running it, and a rehearsal, which does none of the kind's work, answers for the kind from the first, where its scenario says nothing ([scenario](scenario.md) §2).
 
@@ -259,7 +262,7 @@ The check refuses a manifest in which:
 1. an object holds a field that it does not take, or a field holds a value of a form that this page does not give it, or `manifest` is not `1`;
 2. `kind` or `version` is not written as a document writes one, or a kind that is not kinegraph's own has no namespace;
 3. `config` is not the schema of an exact object;
-4. `x-takes` holds another value, or says `template` at a position that text does not fit;
+4. `x-takes` holds another value, or says `template` or `secret` at a position that text does not fit;
 5. `x-stated-by` names a field that is not declared where it is looked for, in `config`, or among an item's fields inside `node_ports`; or the field is not an object there, or takes an expression;
 6. an effect holds `node_ports`; or `stated_by` names a field that `config` does not declare, that is not there a list of objects whose schema requires `name`, a text, and declares `cap`, an integer, or that takes an expression;
 7. an effect, or a process that names a runner, holds `node_kinds`; or its `stated_by` names a field that `config` does not declare, that is not there a list of objects whose schema requires `kind`, a text, and declares `with`, an object, and `connection`, a text, or that takes an expression or holds a position that carries `x-takes`;
@@ -308,7 +311,7 @@ Never said, with what is said instead:
 
 **Why the kinds whose jobs a process asks for are named on its node.** A process that could ask for a job of any kind would ask for one that no check had seen: its manifest might be in no revision, and what the node gives it could not be checked before a run. Named on the node, each is a kind that the document names, so the check holds the node's item to its manifest, and a deployment carries that manifest with the document.
 
-**Why an example is required.** A schema says what a value may be, and an example shows one. An author who has never run the kind reads the example first, and a rehearsal needs an answer to give for the kind's work. The check holds the example to the schemas, so it cannot go stale.
+**Why a library asks for an example.** A schema says what a value may be, and an example shows one. An author who has never run the kind reads the example first, and a rehearsal needs an answer to give for the kind's work. The check holds the example to the schemas, so it cannot go stale.
 
 **Why the lock file is in the repository.** A manifest that lived on a server would be a second home for what the code already says, and the two would drift. In the repository, a change to a kind arrives in the same pull request as the change to its code, and is reviewed with it.
 

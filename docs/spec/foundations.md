@@ -4,7 +4,7 @@ What kinegraph's engine is, said once: the model in nine statements, the rules t
 
 ## 1. The model
 
-**1. A run is a state machine driven by what arrives.** An *occurrence* is something that happened to a run: it started, an attempt settled, a timer fired, a message came. The machine is one function, `apply(state, occurrence)`. It gives the next state and the *commands*, which are what the machine asks a runner to do. It reads nothing else: even the time is passed to it.
+**1. A run is a state machine driven by what arrives.** An *occurrence* is something that happened to a run: it started, an attempt settled, a timer fired, a message came. The machine is one function, `apply`, of the checked graph, the run's state, one occurrence and the instant at which the occurrence was recorded ([machine](machine.md) §1). It gives the next state and the *commands*, which are what the machine asks a runner to do, and of a message or an answer, what it made of it. It reads nothing else: even the time is passed to it.
 
 **2. The state is a fold.** A run's state is what applying its occurrences in order, from the start, gives. It is one value: what admits an emission and what makes a node ready read the same thing. A *snapshot* is a saved point on the way. It belongs to the *edition*, the version of the engine's rules, that made it.
 
@@ -161,7 +161,7 @@ A law is a sentence that must be true of every run. The machine is not built yet
 
 | | Law | Its holder, to come |
 |---|---|---|
-| L1 | **Same in, same out.** `apply` reads no clock, no random source and no network: the same state and occurrence always give the same state and commands | the types, and a suite of properties |
+| L1 | **Same in, same out.** `apply` reads no clock, no random source and no network: the same graph, state, occurrence and instant always give the same state and commands, and make the same of a message or an answer | the types, and a suite of properties |
 | L2 | **Replay equals live.** Applying a run's occurrences from the start gives its state, and so does a snapshot with the occurrences that came after it | a suite of properties, and a stop at every step of each runner that keeps state |
 | L3 | **Forward only.** The log of tokens only grows. A firing's phase never moves back: from pending, through running or not, to one settled phase | a suite of properties |
 | L4 | **A duplicate changes nothing.** An arrival whose id was already taken leaves every firing and token as it was, and asks for no command. A duplicate message adds its verdict to the record, and nothing else | a suite of properties |
