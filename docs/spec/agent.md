@@ -76,7 +76,7 @@ A *tool* is a kind that the node lists in `tools`, so that its model may ask for
 
 **What a use gives goes back to the model.** The payload that the job gives for `main` is the use's result. A job that ends with an error gives the model the error, with its `type`, its `message` and its `details` ([errors](errors.md) §1), so a use whose configuration did not pass is given the violation. A use of a name that is no tool of the node is asked for nothing, and its result says so. A tool's failure is the model's to deal with, and it never fails the agent.
 
-**Two names more are the kind's own.** The model is offered each and uses each as it uses a tool, and neither is a tool and neither is a job. `submit` is offered where the node states `output_schema`, and takes one value of that schema. Where the node states none, a `submit` is a use of a name that is no tool. `give_up` is always offered, and takes a `reason`, which is one of `refused`, `missing_input` and `cannot_proceed`, and a `message`. Each ends the work where its value passes (§5).
+**Two names more are the kind's own.** The model uses each as it uses a tool, and neither is a tool and neither is a job. `submit` is offered where the node states `output_schema`, and takes one value of that schema. Where the node states none, a `submit` is a use of a name that is no tool. `give_up` is always offered, and takes a `reason`, which is one of `refused`, `missing_input` and `cannot_proceed`, and a `message`. Each ends the work where its value passes (§5).
 
 ## 3. Turns
 
