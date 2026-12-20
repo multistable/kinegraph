@@ -167,6 +167,7 @@ The program, under `program`:
 | Field | Meaning |
 |---|---|
 | `name`, `version` | the program's name, and its version (versions §4) |
+| `licence` | the program's licence, as an SPDX licence expression, such as `Apache-2.0` |
 | `contexts` | the contexts that the program is designed in ([contexts](contexts.md)) |
 | `editions` | the editions that the build carries (versions §2) |
 | `store` | the store's version that the build is at (versions §3) |

@@ -20,6 +20,10 @@ export interface Description {
    */
   version: string;
   /**
+   * The program's licence, as an SPDX licence expression.
+   */
+  licence: string;
+  /**
    * The contexts that the program is designed in, from the top down. One is listed before it has code.
    */
   contexts: Context[];

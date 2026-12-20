@@ -18,17 +18,18 @@ function html(said: Said): string {
  * Scenario: the server answered a description with a version of its own and two contexts.
  *
  * Expected behavior:
- * - the name, the version and the contexts are shown, each after its own word, the contexts in their order.
+ * - the name, the version, the licence and the contexts are shown, each after its own word, the contexts in their order.
  */
 test("the page shows each field of the description", () => {
   const description: Description = {
     name: "kinegraph",
     version: "1.2.3",
+    licence: "Apache-2.0",
     contexts: ["runs", "graphs"],
   };
 
   expect(html({ state: "answered", description })).toContain(
-    "<dl><dt>Name</dt><dd>kinegraph</dd><dt>Version</dt><dd>1.2.3</dd><dt>Contexts</dt><dd><ul><li>runs</li><li>graphs</li></ul></dd></dl>",
+    "<dl><dt>Name</dt><dd>kinegraph</dd><dt>Version</dt><dd>1.2.3</dd><dt>Licence</dt><dd>Apache-2.0</dd><dt>Contexts</dt><dd><ul><li>runs</li><li>graphs</li></ul></dd></dl>",
   );
 });
 
