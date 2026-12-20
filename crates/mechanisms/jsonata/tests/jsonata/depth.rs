@@ -9,7 +9,7 @@ use crate::texts::{lists, within};
 const HOLE: &str = "◊";
 
 /// Each form that takes an operand, with how many levels it stands above the operand at its hole.
-const FORMS: [(&str, usize); 31] = [
+const FORMS: [(&str, usize); 33] = [
     ("◊ + 1", 1),
     ("1 + ◊", 1),
     ("$x := ◊", 1),
@@ -35,6 +35,8 @@ const FORMS: [(&str, usize); 31] = [
     ("a[◊]", 1),
     ("a.b[0][◊].c", 1),
     ("(◊).c", 1),
+    ("(a.b)[◊]", 1),
+    ("(a[0])[◊]", 1),
     ("a.(◊)", 1),
     ("a.[◊]", 2),
     ("(◊)", 0),

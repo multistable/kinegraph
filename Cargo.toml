@@ -12,6 +12,7 @@ members = [
     "crates/mechanisms/predicate",
     "crates/utils/listen",
     "crates/utils/ui-files",
+    "tools/replay",
     "tools/xtask",
 ]
 
@@ -40,6 +41,8 @@ listen = { package = "kinegraph-listen", path = "crates/utils/listen" }
 output = { package = "kinegraph-output", path = "crates/formats/output" }
 ui-files = { package = "kinegraph-ui-files", path = "crates/utils/ui-files" }
 serde_json = { version = "1.0.157", default-features = false, features = ["preserve_order", "std"] }
+# The one reader of JSON whose tree keeps each number's text and each key in its place.
+jsonc-parser = { version = "0.34.2", default-features = false }
 
 # The lints, set once. A crate takes them with `[lints] workspace = true`. Each
 # is denied, so that `cargo clippy` alone refuses what CI refuses, but for the
