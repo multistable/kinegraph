@@ -8,6 +8,15 @@ Its contract is [principals and what they may do](principals.md): how a server k
 
 ## Language
 
+Owns, each word with the page that defines it:
+
+| Word | Defined on |
+|---|---|
+| **signed credential** | [principals](principals.md) |
+| **session** | [principals](principals.md) |
+| **listed credential** | [principals](principals.md) |
+| **development identity** | [principals](principals.md) |
+
 Owns, defined here:
 
 | Word | Meaning |

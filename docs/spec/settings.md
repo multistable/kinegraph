@@ -150,6 +150,7 @@ Each law names what holds it.
 | **layer** | one of the five places that a setting's value comes from |
 | **mode** | `development` or `production`: whom a server believes, and where it may listen |
 | **given**, of a setting | said by a file, a variable or an option, and not by a default alone |
+| **store** | where a server keeps what it keeps: in memory, in a SQLite file, or in a Postgres database, as `store.kind` says |
 
 Never said, with what is said instead:
 

@@ -227,7 +227,7 @@ These add to the words of the foundations and of the types page.
 | **namespace** | the part of a kind's name before its first dot, which says whose kind it is |
 | **event**, of a trigger | what is delivered to the trigger, and starts a run |
 | **input** | what a run is given at its start |
-| **output** | what a run that completed returns, as the document's `output` states it. In a path, `steps.<id>.output` is what that node emitted |
+| **output** | what a run that completed returns, as the document's `output` states it. In a path, `output` is the key of `steps.<id>.output`, which reads what that node emitted |
 | **source** | where a path starts: the input, a node, the time, the run, its space, a secret, an event |
 | **slot** | a path between `{{` and `}}` in a template. The value at the path is printed there |
 | **subject** | the path that a predicate tests |

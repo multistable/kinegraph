@@ -176,17 +176,16 @@ Each law names what holds it. L2 and L13 of the [foundations](foundations.md) ho
 
 ## 12. Words
 
-These add to the words of the pages that this one builds on. Temporal's own words are said here, on the one page whose reader has Temporal in front of them (machine §8): activity, signal, update, queue, history, heartbeat, and worker where it is said of Temporal's.
+These add to the words of the pages that this one builds on. Temporal's own words are said here, on the one page whose reader has Temporal in front of them (machine §8): activity, signal, update, queue, history, heartbeat, continue as new, current where it is said of a build, and worker where it is said of Temporal's.
 
 | Word | Meaning |
 |---|---|
 | **program**, of Temporal's | what Temporal calls a workflow: code that Temporal carries on from its history. It is always said so here, since a *workflow* is kinegraph's word for what a run runs, and a host and a worker are programs of another sort |
-| **execution** | one stretch of a program, from its start, or from where it continued as new, to where it ends or continues as new. Temporal calls it a run |
+| **execution**, of a program of Temporal's | one stretch of a program, from its start, or from where it continued as new, to where it ends or continues as new. Temporal calls it a run |
 | **Temporal namespace** | the part of a Temporal server that a kinegraph server works in. It is always said whole: a *namespace* is the part of a kind's name that says whose it is |
 | **the server's queue** | the queue on which the server's own workers of Temporal's take a run's program, what the program asks of the store, which is the record's writes, a call's starts and the writes and readings of a snapshot's pieces, and the work of kinegraph's own kinds |
 | **continue as new** | to end one execution and start the next from a snapshot |
 | **piece**, of a snapshot | at most 1,048,576 bytes of what is written of a snapshot, in their order |
-| **build** | one building of the server's code, and the text that names it (versions §4) |
 | **worker deployment** | Temporal's name for the builds of one server's workers of Temporal's, taken together. It is always said whole: a *deployment* is what puts a space's revisions live |
 | **current**, of a build | the one build of a worker deployment on which Temporal begins executions |
 | **drained**, of an execution | with nothing that it asked of Temporal left unanswered: no activity open, which is no job, no write of the record and no `start_run`, and no program of a mounted process whose start Temporal has not answered |

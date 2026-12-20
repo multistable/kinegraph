@@ -103,6 +103,8 @@ Each law names what holds it.
 
 ## 8. Words
 
+These are the security page's own words, and no context's. Every other word of this page is the one that its context's page defines, or, for the program's own words, the page of the program that states it ([contexts](contexts.md) §3).
+
 | Word | Meaning |
 |---|---|
 | **content**, of a run | its input, its payloads, the configurations of its firings, its messages, its output, what its approvals asked and what was answered, the message and the details of each error, its key and its labels |
