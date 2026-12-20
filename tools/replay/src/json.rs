@@ -22,9 +22,9 @@ const STRICT: ParseOptions = ParseOptions {
     allow_extended_string_escapes: false,
 };
 
-/// A JSON value, as a line writes it.
-#[derive(Clone, PartialEq, Eq)]
-pub(crate) enum Json {
+/// A JSON value, as it is written: a case's, or an answer that a slot gives.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Json {
     /// `null`.
     Null,
     /// `true` or `false`.
@@ -35,7 +35,7 @@ pub(crate) enum Json {
     Text(String),
     /// An array.
     Array(Vec<Json>),
-    /// An object: its members in the order that the line holds them.
+    /// An object: its members in their order.
     Object(Vec<(String, Json)>),
 }
 
@@ -63,7 +63,7 @@ impl std::fmt::Display for Unread {
 pub(crate) fn read(text: &str) -> Result<Json, Unread> {
     let parsed = jsonc_parser::parse_to_ast(text, &CollectOptions::default(), &STRICT)
         .map_err(|error| Unread::Grammar(error.to_string()))?;
-    parsed.value.map_or(Err(Unread::Empty), |value| tree(value))
+    parsed.value.map_or(Err(Unread::Empty), tree)
 }
 
 /// Returns the tree of one value that the reader gave.
@@ -107,13 +107,10 @@ fn tree(value: Value<'_>) -> Result<Json, Unread> {
 impl Json {
     /// Returns the member `key` of an object; none for another value, or where it lacks the member.
     pub(crate) fn get(&self, key: &str) -> Option<&Self> {
-        match self {
-            Self::Object(members) => members
-                .iter()
-                .find(|(name, _)| name == key)
-                .map(|(_, value)| value),
-            Self::Null | Self::Bool(_) | Self::Number(_) | Self::Text(_) | Self::Array(_) => None,
-        }
+        self.members()?
+            .iter()
+            .find(|(name, _)| name == key)
+            .map(|(_, value)| value)
     }
 
     /// Returns the text of a text; none for another value.
@@ -131,4 +128,50 @@ impl Json {
             Self::Null | Self::Bool(_) | Self::Number(_) | Self::Text(_) | Self::Array(_) => None,
         }
     }
+
+    /// Returns the value at `pointer`, an RFC 6901 pointer from this one; none where nothing stands there.
+    pub(crate) fn at(&self, pointer: &str) -> Option<&Self> {
+        steps(pointer)?
+            .iter()
+            .try_fold(self, |value, step| match value {
+                Self::Array(items) => items.get(step.parse::<usize>().ok()?),
+                Self::Object(members) => members
+                    .iter()
+                    .find(|(name, _)| name == step)
+                    .map(|(_, item)| item),
+                Self::Null | Self::Bool(_) | Self::Number(_) | Self::Text(_) => None,
+            })
+    }
+
+    /// Returns the value at `pointer`, to change it; none where nothing stands there.
+    pub(crate) fn at_mut(&mut self, pointer: &str) -> Option<&mut Self> {
+        steps(pointer)?
+            .iter()
+            .try_fold(self, |value, step| match value {
+                Self::Array(items) => items.get_mut(step.parse::<usize>().ok()?),
+                Self::Object(members) => members
+                    .iter_mut()
+                    .find(|(name, _)| name == step)
+                    .map(|(_, item)| item),
+                Self::Null | Self::Bool(_) | Self::Number(_) | Self::Text(_) => None,
+            })
+    }
+}
+
+/// Returns the steps of an RFC 6901 pointer, each unescaped; none where it is no pointer.
+fn steps(pointer: &str) -> Option<Vec<String>> {
+    if pointer.is_empty() {
+        return Some(Vec::new());
+    }
+    let rest = pointer.strip_prefix('/')?;
+    Some(
+        rest.split('/')
+            .map(|step| step.replace("~1", "/").replace("~0", "~"))
+            .collect(),
+    )
+}
+
+/// Returns the pointer one step below `at`, the step escaped as RFC 6901 asks.
+pub(crate) fn below(at: &str, step: &str) -> String {
+    format!("{at}/{}", step.replace('~', "~0").replace('/', "~1"))
 }

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! How the folder is read: every line of a vector file is a case, or a finding at its line, and the folder holds its three lists.
 
-use crate::folder::{ADDS, Folder, REFUSES, run};
+use crate::cases::{ADDS, REFUSES};
+use crate::folder::{Folder, run};
 
 /// Cases in the recorded form are read, and each is open while no slot is filled.
 ///
