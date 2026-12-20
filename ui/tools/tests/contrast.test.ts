@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// The contrast of the committed pairs in both themes, and the measure that it is taken with.
+// The contrast of the committed pairs in both themes, its measure, and how the pairs are read.
 import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
@@ -18,7 +18,8 @@ import { tableOf } from "./small.ts";
 
 const FOUNDATIONS = new URL("../../design-system/foundations/", import.meta.url);
 const TABLE = tableOf(readFileSync(new URL("tokens.json", FOUNDATIONS), "utf8"));
-const LISTED = pairs(readFileSync(new URL("contrast.json", FOUNDATIONS), "utf8"));
+const READ = pairs(readFileSync(new URL("contrast.json", FOUNDATIONS), "utf8"), TABLE);
+const LISTED = READ.kind === "taken" ? READ.pairs : [];
 
 /** Returns the pairs below their bar, each with its theme. */
 function below(listed: readonly Pair[]): string[] {
@@ -101,24 +102,53 @@ test("the ratio is WCAG's", () => {
 });
 
 /**
- * A pair below its bar, or naming a colour that the table lacks, is a failure.
+ * A pair below its bar is a failure.
  *
  * Scenario: the committed pairs are planted with a text pair of muted ink on a surface at a bar
- * of 7 : 1, and a mark of a colour that the table lacks.
+ * of 7 : 1.
  *
  * Expected behavior:
  * - the committed pairs have no failure;
- * - the planted pair fails in a theme, and the lacking colour is named.
+ * - the planted pair fails in a theme.
  */
-test("a pair below its bar, or of no colour, is a failure", () => {
-  const planted: Pair[] = [
-    { front: "ink-muted", beside: "surface", need: 7, draws: "text" },
-    { front: "paper-0", beside: "ground", need: 3, draws: "a mark" },
-  ];
+test("a pair below its bar is a failure", () => {
+  const planted: Pair[] = [{ front: "ink-muted", beside: "surface", need: 7, draws: "text" }];
 
   const found = failures(TABLE, planted);
 
   expect(failures(TABLE, LISTED)).toEqual([]);
   expect(found.some((line) => line.includes("ink-muted beside surface"))).toBe(true);
-  expect(found.some((line) => line.includes("`paper-0`, which is no colour"))).toBe(true);
+});
+
+/** Returns each reason that a text of `contrast.json` is refused, against the committed table. */
+function refusals(source: string): readonly string[] {
+  const read = pairs(source, TABLE);
+  return read.kind === "refused" ? read.faults : [];
+}
+
+/**
+ * Contrast pairs that are not JSON, or whose entry lacks a colour or names one that the table
+ * lacks, are refused, each entry by its list and its place there.
+ *
+ * Scenario: the committed file is read, then text that is not JSON, then a text pair and a mark
+ * that each lack a colour, and a text pair and a mark that each name a colour that the table lacks.
+ *
+ * Expected behavior:
+ * - the committed file is taken, and the rest are refused, each entry by its list and its place.
+ */
+test("contrast pairs that lack a colour, or name one that the table lacks, are refused", () => {
+  const planted = {
+    text: [{ beside: "ground" }, { text: "paper-0", beside: "ground" }],
+    marks: [{ mark: "ink" }, { mark: "ink", beside: "paper-1" }],
+  };
+
+  const found = refusals(JSON.stringify(planted));
+
+  expect([READ.kind, refusals("{")]).toEqual(["taken", ["contrast.json is not JSON"]]);
+  expect(found).toEqual([
+    "contrast.json: `text[0]` lacks its `text` or its `beside`",
+    "contrast.json: `text[1]` names `paper-0`, which is no colour of the table",
+    "contrast.json: `marks[0]` lacks its `mark` or its `beside`",
+    "contrast.json: `marks[1]` names `paper-1`, which is no colour of the table",
+  ]);
 });
