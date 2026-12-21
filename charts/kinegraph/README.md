@@ -4,10 +4,11 @@ This Helm chart runs one kinegraph server on Kubernetes. kinegraph is not ready 
 
 ```sh
 helm install kinegraph charts/kinegraph --namespace kinegraph \
-  --set image.repository=<registry>/<path> --set image.digest=sha256:<digest>
+  --set image.repository=<registry>/<path> --set image.digest=sha256:<digest> \
+  --values credentials.yaml
 ```
 
-The server answers inside the cluster alone, on port 5463 of its Service: the web page at `/`, and what the program says of itself at `/v1/describe`.
+The server runs in production mode, and believes the listed credentials of `access.credentials` alone, which `credentials.yaml` gives here. It answers inside the cluster alone, on port 5463 of its Service: the web page at `/`, and what the program says of itself at `/v1/describe`.
 
 The chart is [munus](https://github.com/multistable/munus)'s at `eb1d956e0904efbd6d0225760ed756fecdb49b23`, cut to what the program has today.
 
@@ -18,6 +19,7 @@ The chart is [munus](https://github.com/multistable/munus)'s at `eb1d956e0904efb
 | Value | Why it is there | Who sets it |
 |---|---|---|
 | `image.repository`, `image.digest` | Where the cluster pulls the image from, and which image it is. Both are required. No tag is taken, since a tag can be pushed over. | whoever deploys |
+| `access.credentials` | The listed credentials that the server believes, and no other: each with its `name`, its `role`, the `space` that it is for or `"*"`, and the SHA-256 of the credential as it is presented, in 64 lower-case hexadecimal digits. At least one is required: a server in production with none does not start. | whoever deploys |
 | `resources` | What the pod asks for and may use. Some clusters refuse a pod that states none. | whoever runs the cluster |
 | `nodeSelector`, `tolerations` | Which nodes the pod may run on. | whoever runs the cluster |
 
@@ -51,10 +53,12 @@ A server that answers nothing at all is sent no more calls after a minute at mos
 
 ## The pod's security
 
-The pod meets Kubernetes' `restricted` profile: it runs as the user 65532, drops every capability, cannot gain more, and has the runtime's own seccomp profile. Beyond the profile, its root is read-only, and it mounts no token for the Kubernetes API. The chart makes no Secret.
+The pod meets Kubernetes' `restricted` profile: it runs as the user 65532, drops every capability, cannot gain more, and has the runtime's own seccomp profile. Beyond the profile, its root is read-only, and it mounts no token for the Kubernetes API. The chart makes no Secret: its ConfigMap holds the server's settings, whose credentials are their SHA-256s alone, which prove no one to anything.
 
 ## How it is checked
 
-`ci/check.sh` needs Helm and no cluster. It renders the chart with every value set and with the image alone, and holds that each value is in what is rendered, that the Service is a `ClusterIP`, and that each file of `ci/refused/` is refused for its own fault.
+`ci/check.sh` needs Helm and no cluster. It renders the chart with every value set and with the image and a credential alone, and holds that it renders a ConfigMap, a Deployment and a Service and nothing else, that each value is in what is rendered, that the Service is a `ClusterIP`, and that each file of `ci/refused/` is refused for its own fault. It renders the chart with two lists of credentials, and holds that the Deployment carries `checksum/settings` both times and that the two differ, so that a pod whose settings change is started again. And it holds a credential's `name`, `space` and `role` in the schema to the program's own words for a space and a role, in `contracts/schemas/whoami.v1.json`: the chart `ci/words/`, which no one installs, reads both schemas and says where they differ.
 
-In CI, the job `cluster` installs the chart in a cluster whose namespace refuses a pod that is not restricted. `ci/pod.jq` then holds the running pod to this page: its one container and its image, its port, its probes, how long a stop may take, its user and its security.
+The schema holds each credential alone, and compares none with another: two credentials of one name, or of one SHA-256, pass it. The server refuses them as it starts, and the pod never becomes ready.
+
+In CI, the job `cluster` installs the chart in a cluster whose namespace refuses a pod that is not restricted. `ci/pod.jq` then holds the running pod to this page: its one container and its image, the settings' file that it is asked to read and the ConfigMap that it mounts, its port, its probes, how long a stop may take, its user and its security.

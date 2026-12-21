@@ -42,6 +42,7 @@
 
 [member.charts]
 holds = "The Helm chart that runs the program on Kubernetes."
+reads = ["crates"]
 
 [member.charts.check.chart]
 run = "charts/kinegraph/ci/check.sh"
@@ -49,9 +50,11 @@ at = "charts/kinegraph"
 report = "cases"
 fix = "Correct the file. `charts/kinegraph/ci/check.sh` shows the whole report, and says at its head what it holds the chart to."
 
-# Its one check is the referee, `tools/replay`, which judges the folder whole. So whatever
-# chooses the checks must count it as owed by every change to `tools/replay`, as well as to
-# `conformance/`.
+# Its one check is the referee, `tools/replay`, which judges the folder whole, and an entry
+# of `closed.toml` may name a file, a section or a test anywhere in the repository. It asks
+# only that what is named is there, so `reads` does not list those members. But a change
+# anywhere may move what an entry names, so whatever chooses the checks counts this one
+# as owed by every change.
 [member.conformance]
 holds = "The recorded answers of the engine that kinegraph replaces, and the lists of what this engine answers alike, what it answers otherwise for a listed reason, and what is closed."
 reads = ["crates"]

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The folder that the referee judges: the vector files under `vectors/`, one for each set, and the three lists beside them.
+//! The folder that the referee judges: the vector files under `vectors/`, one for each set, the three lists beside them, and the recorded lists under `lists/`, which `rows.rs` reads.
 //!
 //! Every case under `vectors/` is read, and a line that is no case is a finding, never passed over: a reader that skipped one would judge fewer cases than the folder holds and say nothing.
 
@@ -10,14 +10,25 @@ use std::path::Path;
 
 use crate::case::{self, Case};
 use crate::finding::Finding;
+use crate::rows::List;
 
 /// The lists that the folder holds beside its vectors, even where they are empty.
 pub(crate) const LISTS: [&str; 3] = ["passed.txt", "differences.toml", "closed.toml"];
 
+/// A case, with the line that holds it.
+pub(crate) struct Recorded {
+    /// The case.
+    pub(crate) case: Case,
+    /// Its vector file, from where the program was run.
+    pub(crate) file: String,
+    /// Its line, from 1.
+    pub(crate) line: usize,
+}
+
 /// What a folder holds, and what is wrong with it.
 pub(crate) struct Read {
     /// Every case that a line holds, in the order of the files' names and then of their lines.
-    pub(crate) cases: Vec<Case>,
+    pub(crate) cases: Vec<Recorded>,
     /// Each fault, in the order in which it was met.
     pub(crate) findings: Vec<Finding>,
 }
@@ -28,6 +39,12 @@ pub(crate) enum Unjudged {
     Absent(String),
     /// A file of it could not be read.
     Unreadable(String, io::Error),
+    /// Git could not say what a list held at the base.
+    Base(String),
+    /// Git could not say which files the repository holds.
+    Repository(String),
+    /// A list or a table could not be written, or a table taken out.
+    Unwritable(String, io::Error),
 }
 
 impl std::fmt::Display for Unjudged {
@@ -35,6 +52,14 @@ impl std::fmt::Display for Unjudged {
         match self {
             Self::Absent(path) => write!(f, "the folder `{path}` is not there"),
             Self::Unreadable(path, error) => write!(f, "`{path}` could not be read: {error}"),
+            Self::Base(said) => write!(f, "what the lists held at the base is not known: {said}"),
+            Self::Repository(said) => {
+                write!(
+                    f,
+                    "the files that the repository holds are not known: {said}"
+                )
+            }
+            Self::Unwritable(path, error) => write!(f, "`{path}` could not be written: {error}"),
         }
     }
 }
@@ -63,15 +88,16 @@ pub(crate) fn read(root: &Path) -> Result<Read, Unjudged> {
             });
         }
     }
+    stray(root, &mut read.findings)?;
     let vectors = root.join("vectors");
     if !vectors.exists() {
         return Ok(read);
     }
-    let entries =
+    let found =
         fs::read_dir(&vectors).map_err(|error| Unjudged::Unreadable(name(&vectors), error))?;
     let mut files = BTreeMap::new();
-    for entry in entries {
-        let path = entry
+    for each in found {
+        let path = each
             .map_err(|error| Unjudged::Unreadable(name(&vectors), error))?
             .path();
         let file = path
@@ -101,6 +127,43 @@ pub(crate) fn read(root: &Path) -> Result<Read, Unjudged> {
         );
     }
     Ok(read)
+}
+
+/// Adds to `findings` each file of `lists/` that is neither recorded list, since no row of it would be read.
+///
+/// # Errors
+///
+/// Where `lists/` is there and cannot be read.
+fn stray(root: &Path, findings: &mut Vec<Finding>) -> Result<(), Unjudged> {
+    let lists = root.join("lists");
+    if !lists.exists() {
+        return Ok(());
+    }
+    let name = || lists.to_string_lossy().into_owned();
+    let found = fs::read_dir(&lists).map_err(|error| Unjudged::Unreadable(name(), error))?;
+    for each in found {
+        let path = each
+            .map_err(|error| Unjudged::Unreadable(name(), error))?
+            .path();
+        let listed = List::ALL
+            .iter()
+            .any(|list| root.join(list.file()) == path && path.is_file());
+        if !listed {
+            findings.push(Finding {
+                rule: "lists",
+                file: path.to_string_lossy().into_owned(),
+                line: 1,
+                what: "it is neither recorded list, so no row of it would be read".to_owned(),
+                fix: format!(
+                    "Take it out of `lists/`, which holds {} alone.",
+                    List::ALL
+                        .map(|list| format!("`{}`", list.file()))
+                        .join(" and ")
+                ),
+            });
+        }
+    }
+    Ok(())
 }
 
 /// Reads the cases of one vector file, of the set `set`, into `read`.
@@ -146,7 +209,11 @@ fn lines(file: &str, set: usize, text: &str, read: &mut Read) {
                     read.findings.push(finding(at, twice));
                 } else {
                     first_at.insert(case.id.clone(), at);
-                    read.cases.push(case);
+                    read.cases.push(Recorded {
+                        case,
+                        file: file.to_owned(),
+                        line: at,
+                    });
                 }
             }
             Err(case::NotACase(what)) => read

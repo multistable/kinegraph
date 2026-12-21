@@ -527,6 +527,7 @@ dependencies = [
  "kinegraph-output",
  "kinegraph-principals",
  "kinegraph-requests",
+ "kinegraph-settings",
  "kinegraph-ui-files",
  "serde_json",
  "tokio",
@@ -562,6 +563,7 @@ name = "kinegraph-jsonata"
 version = "0.1.0-alpha.0"
 dependencies = [
  "jsonata-core",
+ "proptest",
  "serde_json",
 ]
 
@@ -629,6 +631,16 @@ dependencies = [
  "serde_json",
  "sha2",
  "tokio",
+]
+
+[[package]]
+name = "kinegraph-settings"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+ "kinegraph-principals",
+ "sha2",
+ "toml",
 ]
 
 [[package]]
@@ -946,6 +958,9 @@ name = "replay"
 version = "0.1.0-alpha.0"
 dependencies = [
  "jsonc-parser",
+ "serde",
+ "sha2",
+ "toml",
 ]
 
 [[package]]
