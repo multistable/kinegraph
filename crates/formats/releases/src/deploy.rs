@@ -10,7 +10,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-/// The body of `deploy`: what a deployment is given (deployments §2).
+/// The body of `deploy`: `workflows` and `manifests`, the rows of API §7.2's table of what a deployment is given that this build takes. Its third row, `prune`, waits until pruning is built.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]
 pub struct Deploy {
@@ -31,7 +31,7 @@ pub enum StatedWorkflow {
         /// The document, as a JSON object. The check reads it at the deployment's second stage, and each of its findings is a reason of the refusal (deployments §3, §8 `document_refused`), so a document that the check would refuse reaches it.
         document: Map<String, Value>,
     },
-    /// By a workflow's name with the digest of one of its revisions, as an earlier revision is deployed again (deployments §10).
+    /// By a workflow's name with the digest of a revision that the workflow already has, whichever it is, the live one among them (deployments §2).
     Revision {
         /// The workflow's name.
         name: WorkflowName,
@@ -76,7 +76,7 @@ pub enum Change {
 pub struct Differs {
     /// Each node, by its id, that only one of the two documents has, and each that both have and whose objects differ.
     pub nodes: Vec<Name>,
-    /// Each other field of the document that differs, by its name, such as `edges` or `output`.
+    /// Each other field of the document that differs, by its name: one of the fields of document §1 other than `nodes`, such as `edges` or `output` (deployments §6). It is a text until graphs' formats state the list of a document's fields, and then takes that type.
     pub fields: Vec<String>,
     /// Each kind, with its version, that only one of the two names, and each whose manifest differs.
     pub kinds: Vec<KindAndVersion>,

@@ -7,10 +7,10 @@ use graphs::{Digest, WorkflowName};
 use schemars::JsonSchema;
 use serde::Serialize;
 
-/// The body of `workflows`.
+/// The body of `workflows`: a list's members (API §5).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]
-pub struct Workflows {
+pub struct WorkflowsBody {
     /// How many workflows to answer with, from 1 to 100. Left out, 50.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 1, max = 100))]

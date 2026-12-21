@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the schemas of the calls' bodies take, and the cases of a change: what holds whether or not the generator of `contracts/` takes `null` out of a member that may be left out.
 
-use kinegraph_releases::{Deploy, DeployReply, Revision, Workflows};
+use kinegraph_releases::{Deploy, DeployReply, RevisionBody, WorkflowsBody};
 use schemars::JsonSchema;
 use serde_json::{Value, json};
 
@@ -41,8 +41,8 @@ fn properties(object: &Value) -> Vec<&str> {
 #[test]
 fn a_body_takes_its_calls_members_and_no_other() {
     let deploy = schema::<Deploy>();
-    let workflows = schema::<Workflows>();
-    let revision = schema::<Revision>();
+    let workflows = schema::<WorkflowsBody>();
+    let revision = schema::<RevisionBody>();
 
     for body in [&deploy, &workflows, &revision] {
         assert_eq!(body["additionalProperties"], json!(false));
@@ -94,13 +94,14 @@ fn a_workflow_is_stated_in_one_of_two_closed_ways() {
     );
 }
 
-/// A change is one of two cases, told apart by `change`, and only a change of a live revision says what differs.
+/// A change is one of two cases, told apart by `change`, and only a change of a live revision says what differs, always in its three lists.
 ///
 /// Scenario: the schema of a change is read from the schema of what `deploy` answers.
 ///
 /// Expected behavior:
 /// - it is one of two objects, whose `change` is `added` or `changed`, and no third;
-/// - each needs `change`, `workflow` and `revision`, and `changed` needs `differs` beside them, which `added` does not state.
+/// - each needs `change`, `workflow` and `revision`, and `changed` needs `differs` beside them, which `added` does not state;
+/// - `differs` needs its three lists, `nodes`, `fields` and `kinds`, empty or not.
 #[test]
 fn a_change_is_added_or_changed() {
     let reply = schema::<DeployReply>();
@@ -121,6 +122,26 @@ fn a_change_is_added_or_changed() {
         cases[1]["required"],
         json!(["change", "workflow", "revision", "differs"])
     );
+    let differs = defined(&reply, &cases[1]["properties"]["differs"]["$ref"]);
+    assert_eq!(differs["required"], json!(["nodes", "fields", "kinds"]));
+}
+
+/// A deployment's number is from 1, as the deployments of a space are numbered (deployments §7).
+///
+/// Scenario: the schema of what `deploy` answers is generated.
+///
+/// Expected behavior:
+/// - `number` is an integer of at least 1, and is needed beside `changes`.
+#[test]
+fn a_deployment_is_numbered_from_1() {
+    let reply = schema::<DeployReply>();
+    let number = &reply["properties"]["number"];
+
+    assert_eq!(
+        (&number["type"], &number["minimum"]),
+        (&json!("integer"), &json!(1))
+    );
+    assert_eq!(reply["required"], json!(["number", "changes"]));
 }
 
 /// `workflows` takes a `limit` from 1 to 100, as every list does.
@@ -131,7 +152,7 @@ fn a_change_is_added_or_changed() {
 /// - `limit` is an integer of at least 1 and at most 100.
 #[test]
 fn workflows_takes_a_limit_from_1_to_100() {
-    let limit = &schema::<Workflows>()["properties"]["limit"];
+    let limit = &schema::<WorkflowsBody>()["properties"]["limit"];
 
     assert_eq!(
         (&limit["minimum"], &limit["maximum"]),

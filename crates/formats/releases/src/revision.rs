@@ -6,10 +6,10 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-/// The body of `revision`.
+/// The body of `revision`: which revision to read, by its workflow and its digest.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]
-pub struct Revision {
+pub struct RevisionBody {
     /// The workflow's name.
     pub workflow: WorkflowName,
     /// The revision's digest.

@@ -5,8 +5,8 @@ use std::num::NonZeroU32;
 
 use graphs::{Digest, KindAndVersion, Name, WorkflowName};
 use kinegraph_releases::{
-    Change, Deploy, DeployReply, Differs, Revision, RevisionReply, StatedWorkflow, Workflow,
-    Workflows, WorkflowsReply,
+    Change, Deploy, DeployReply, Differs, RevisionBody, RevisionReply, StatedWorkflow, Workflow,
+    WorkflowsBody, WorkflowsReply,
 };
 use serde_json::{Map, Value, json};
 
@@ -115,16 +115,16 @@ pub(crate) fn unchanged_reply() -> DeployReply {
 }
 
 /// Returns a `workflows` with what may be left out left out.
-pub(crate) fn bare_workflows() -> Workflows {
-    Workflows {
+pub(crate) fn bare_workflows() -> WorkflowsBody {
+    WorkflowsBody {
         limit: None,
         after: None,
     }
 }
 
 /// Returns a `workflows` with every member given.
-pub(crate) fn workflows() -> Workflows {
-    Workflows {
+pub(crate) fn workflows() -> WorkflowsBody {
+    WorkflowsBody {
         limit: Some(100),
         after: Some("next-1".to_owned()),
     }
@@ -156,11 +156,35 @@ pub(crate) fn empty_workflows_reply() -> WorkflowsReply {
 }
 
 /// Returns a `revision` that names the first digest of the workflow `refunds`, or none where that digest is written as none is.
-pub(crate) fn revision() -> Option<Revision> {
-    Some(Revision {
+pub(crate) fn revision() -> Option<RevisionBody> {
+    Some(RevisionBody {
         workflow: workflow("refunds"),
         revision: digest(FIRST)?,
     })
+}
+
+/// Returns what a deployment answers that changed one workflow in one node alone, so that two of the lists of what differs are empty, or none where a digest of the values is written as none is.
+pub(crate) fn node_only_reply() -> Option<DeployReply> {
+    Some(DeployReply {
+        number: NonZeroU32::MIN,
+        changes: vec![Change::Changed {
+            workflow: workflow("orders"),
+            revision: digest(FIRST)?,
+            differs: Differs {
+                nodes: vec![Name("refund".to_owned())],
+                fields: Vec::new(),
+                kinds: Vec::new(),
+            },
+        }],
+    })
+}
+
+/// Returns what `revision` answers for a revision of a document that names only kinegraph's own kinds, which holds no manifest.
+pub(crate) fn bare_revision_reply() -> RevisionReply {
+    RevisionReply {
+        document: document(),
+        manifests: Vec::new(),
+    }
 }
 
 /// Returns what `revision` answers for a revision with one manifest.

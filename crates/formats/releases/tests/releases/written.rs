@@ -34,11 +34,12 @@ fn a_deploy_writes_each_workflow_as_it_is_stated() {
 
 /// What a deployment answers is its number and its changes, each change named by `change`, and `differs` beside `changed` alone.
 ///
-/// Scenario: what a deployment answers that changed one workflow and added another, and what one answers that changed nothing, are written as JSON.
+/// Scenario: what a deployment answers that changed one workflow and added another, what one answers that changed nothing, and what one answers that changed one workflow in one node alone, are written as JSON.
 ///
 /// Expected behavior:
 /// - the first is the number 2 and two changes in the order given: `changed`, with `workflow`, `revision` and `differs` with its three lists, then `added`, with `workflow` and `revision` and no `differs`;
-/// - the second is the number 1 and an empty list of changes.
+/// - the second is the number 1 and an empty list of changes;
+/// - the third, of a change in one node alone, writes `differs` with all three lists, `fields` and `kinds` empty.
 #[test]
 fn a_deployment_answers_its_number_and_its_changes() {
     assert_eq!(
@@ -59,6 +60,18 @@ fn a_deployment_answers_its_number_and_its_changes() {
     assert_eq!(
         written(&values::unchanged_reply()),
         json!({"number": 1, "changes": []})
+    );
+    assert_eq!(
+        written(&values::node_only_reply()),
+        json!({
+            "number": 1,
+            "changes": [{
+                "change": "changed",
+                "workflow": "orders",
+                "revision": FIRST,
+                "differs": {"nodes": ["refund"], "fields": [], "kinds": []},
+            }],
+        })
     );
 }
 
@@ -92,11 +105,12 @@ fn workflows_writes_a_list_and_leaves_out_what_is_not_there() {
 
 /// A `revision` names a workflow and a digest, and is answered with the revision's document and manifests as they are kept.
 ///
-/// Scenario: a `revision` of the workflow `refunds`, and what it answers for a revision with one manifest, are written as JSON.
+/// Scenario: a `revision` of the workflow `refunds`, and what it answers for a revision with one manifest and for one with none, are written as JSON.
 ///
 /// Expected behavior:
 /// - the body is `workflow` and `revision`, the digest's text;
-/// - the reply is the document under `document` and the manifest in `manifests`, each the object that it was given.
+/// - the reply is the document under `document` and the manifest in `manifests`, each the object that it was given;
+/// - with no manifest, `manifests` is still written, as an empty list.
 #[test]
 fn a_revision_is_asked_by_its_digest_and_answered_whole() {
     assert_eq!(
@@ -109,5 +123,9 @@ fn a_revision_is_asked_by_its_digest_and_answered_whole() {
             "document": Value::Object(values::document()),
             "manifests": [Value::Object(values::manifest())],
         })
+    );
+    assert_eq!(
+        written(&values::bare_revision_reply()),
+        json!({"document": Value::Object(values::document()), "manifests": []})
     );
 }
