@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
-from desk import Desk, answered
+from desk import Desk, answered, unjudged
 from jobs import ENDING, by_call, calls, job, jobs
 from programs import environment, program
 from pydantic import JsonValue
@@ -348,19 +348,25 @@ def test_a_worker_finds_its_secrets_where_its_variable_named_them_when_it_starte
 
 
 @pytest.mark.parametrize(
-    ("name", "at"),
+    ("read", "in_schema"),
     [
-        pytest.param("desk_key", "/order_id", id="not-null"),
-        pytest.param("../secrets/shop/desk_key", "/key", id="name-of-no-form"),
+        pytest.param(("desk_key", "/order_id"), True, id="not-null"),
+        pytest.param(("../secrets/shop/desk_key", "/key"), False, id="name-of-no-form"),
     ],
 )
 def test_a_job_whose_read_is_not_in_form_ends_the_worker_as_a_reply_not_read(
-    desk: Desk, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, at: str
+    desk: Desk,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    read: tuple[str, str],
+    in_schema: bool,
 ) -> None:
     """A job whose read names no null position, or a name of no form, is refused as unread.
 
     Scenario: the key's file is there; a worker is handed a job whose read names the order, which
-    holds text, or one whose secret's name leads out of the space's folder.
+    holds text, or one whose secret's name leads out of the space's folder, which the schema of
+    `take`'s reply refuses, so the test server serves that reply unjudged.
 
     Expected behavior:
     - the worker ends with `NotServed`, as a reply that is not read, whose status is the plain
@@ -370,9 +376,8 @@ def test_a_job_whose_read_is_not_in_form_ends_the_worker_as_a_reply_not_read(
     (tmp_path / "shop" / "desk_key").write_text("an-invented-key")
     monkeypatch.setenv("KINEGRAPH_SECRETS", str(tmp_path))
     monkeypatch.setattr(sys, "argv", ["worker"])
-    desk.replies += by_call(
-        take=[jobs(job("k1", "shop.call@1", config=KEYED, reads=[(name, at)])), ENDING]
-    )
+    handed = jobs(job("k1", "shop.call@1", config=KEYED, reads=[read]))
+    desk.replies += by_call(take=[handed if in_schema else unjudged(handed), ENDING])
 
     with pytest.raises(NotServed) as ended:
         Worker([call], server=desk.address, space="shop").run()

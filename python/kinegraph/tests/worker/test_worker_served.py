@@ -140,7 +140,8 @@ def test_a_job_is_taken_done_and_settled(
     messages = [record.getMessage() for record in caplog.records]
     assert messages == said
     assert not any(DATA_KEY in message for message in messages)
-    assert (ended.code, ended.reason, ended.details) == ("invalid_input", "malformed", {})
+    details = {"at": "", "expected": "a take", "found": "object"}
+    assert (ended.code, ended.reason, ended.details) == ("invalid_input", "malformed", details)
     assert ended.fix == "The malformed fix."
     assert str(ended) == "The malformed title. The malformed fix."
 
@@ -354,16 +355,16 @@ def test_a_refusal_that_asking_again_may_mend_is_asked_again_after_a_wait(
 
 
 @pytest.mark.parametrize(
-    ("status", "code", "reason"),
+    ("status", "code", "reason", "details"),
     [
-        pytest.param(404, "not_found", "not_found", id="not_found"),
-        pytest.param(403, "refused", "forbidden", id="refused"),
-        pytest.param(415, "invalid_input", "unsupported_media_type", id="invalid_input"),
-        pytest.param(500, "generic", "internal_error", id="generic"),
+        pytest.param(404, "not_found", "not_found", {}, id="not_found"),
+        pytest.param(403, "refused", "forbidden", {"permission": "work"}, id="refused"),
+        pytest.param(415, "invalid_input", "unsupported_media_type", {}, id="invalid_input"),
+        pytest.param(500, "generic", "internal_error", {}, id="generic"),
     ],
 )
 def test_a_refusal_that_asking_again_does_not_mend_ends_the_worker(
-    desk: Desk, status: int, code: str, reason: str
+    desk: Desk, status: int, code: str, reason: str, details: dict[str, JsonValue]
 ) -> None:
     """A call refused as `not_found`, `refused`, `invalid_input` or `generic` ends `run()`.
 
@@ -372,7 +373,7 @@ def test_a_refusal_that_asking_again_does_not_mend_ends_the_worker(
     Expected behavior:
     - `run()` raises `NotServed`, with the problem's class and reason, after one `take`.
     """
-    desk.replies.append(answered(status, problem(status, code, reason), PROBLEM))
+    desk.replies.append(answered(status, problem(status, code, reason, **details), PROBLEM))
 
     ended = served(desk)
 
@@ -389,7 +390,7 @@ def test_a_settlement_refused_for_good_ends_the_worker(desk: Desk) -> None:
     - the second `take` asks for the one slot that is free;
     - `run()` raises `NotServed` with the settlement's refusal.
     """
-    forbidden = answered(403, problem(403, "refused", "forbidden"), PROBLEM)
+    forbidden = answered(403, problem(403, "refused", "forbidden", permission="work"), PROBLEM)
     held = late(1, jobs())
     desk.replies += by_call(take=[jobs(job("k1")), held], settle=[forbidden])
 
@@ -410,7 +411,7 @@ def test_a_beat_refused_for_good_cancels_the_work_and_ends_the_worker(
     - `run()` raises `NotServed` with the beat's refusal, and nothing is settled;
     - the work is cancelled once, and the worker says that its beat was refused for good.
     """
-    forbidden = answered(403, problem(403, "refused", "forbidden"), PROBLEM)
+    forbidden = answered(403, problem(403, "refused", "forbidden", permission="work"), PROBLEM)
     desk.replies += by_call(
         take=[jobs(job("k1", "shop.wait@1")), late(1, jobs())], beat=[forbidden]
     )

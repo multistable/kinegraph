@@ -3,11 +3,15 @@
 
 The calls are made to the test server of `desk.py`. How a server is reached, its port, the
 certificate and the name that verify it, and its reading, is in `test_server_reached.py`, and
-what a worker is told in `test_server_told.py`.
+what a worker is told in `test_server_told.py`. Here too is how the test server judges what it
+is asked and what it answers by the worker calls' schemas.
 """
 
 import dataclasses
+import http.client
+import json
 import socket
+from http import HTTPStatus
 from pathlib import Path
 
 import pytest
@@ -22,6 +26,8 @@ from desk import (
     problem,
     raw,
     replied,
+    serving,
+    unjudged,
 )
 from pydantic import JsonValue
 
@@ -115,7 +121,9 @@ def test_a_problem_is_carried_whole(desk: Desk) -> None:
 @pytest.mark.parametrize(
     ("reply", "details"),
     [
-        pytest.param(answered(200, {"verdict": "maybe"}), {"status": 200}, id="not-the-reply"),
+        pytest.param(
+            unjudged(answered(200, {"verdict": "maybe"})), {"status": 200}, id="not-the-reply"
+        ),
         pytest.param(replied(400, b"<html></html>"), {"status": 400}, id="not-a-problem"),
         pytest.param(raw(b"HELLO\r\n\r\n"), {}, id="not-http"),
         pytest.param(
@@ -134,7 +142,8 @@ def test_a_reply_that_is_neither_the_calls_nor_a_problem_is_unread(
 ) -> None:
     """What is neither the call's reply nor a problem is refused as `reply_unread`.
 
-    Scenario: a beat is answered with a verdict that is none, a page with a status that refuses,
+    Scenario: a beat is answered with a verdict that is none, which the schema of the beat's reply
+    refuses, so the test server serves it unjudged; a page with a status that refuses,
     a line that is no reply of HTTP, a length that is no number, a status line longer than the
     reader takes, and more headers than the standard library reads.
 
@@ -282,3 +291,50 @@ def test_a_body_is_read_whole_however_it_is_sent(desk: Desk, reply: Reply) -> No
     answer = beat(Server.told(desk.address, "shop", {}))
 
     assert answer == Answered(BeatReply(verdict=BeatVerdict.stop))
+
+
+def test_the_test_server_fails_its_test_with_a_reply_out_of_the_schema() -> None:
+    """A reply that a test scripts out of the schema, not served unjudged, fails the test.
+
+    Scenario: the test server answers a beat with a verdict that is none, and its test ends.
+
+    Expected behavior:
+    - the test fails as the server stops, naming the call and the pointer of the fault.
+    """
+    made = serving(None)
+    desk = next(made)
+    desk.replies.append(answered(200, {"verdict": "maybe"}))
+
+    beat(Server.told(desk.address, "shop", {}))
+
+    with pytest.raises(
+        pytest.fail.Exception, match=r"the reply to `beat` does not pass at `/verdict`"
+    ):
+        next(made, None)
+
+
+def test_the_test_server_fails_its_test_with_a_body_out_of_the_schema() -> None:
+    """A body that the test server is asked out of its call's schema fails the test.
+
+    Scenario: the test server is asked a beat whose body holds no key, and answers it `go_on`.
+
+    Expected behavior:
+    - the call is answered as scripted;
+    - the test fails as the server stops, naming the call, the place of the fault and what is
+      missing there.
+    """
+    made = serving(None)
+    desk = next(made)
+    desk.replies.append(answered(200, {"verdict": "go_on"}))
+    sent = json.dumps({"protocol": 1, "attempt": 1}).encode()
+
+    asking = http.client.HTTPConnection("127.0.0.1", desk.server_port, timeout=1)
+    asking.request("POST", "/v1/runs/beat", sent, {"Content-Type": "application/json"})
+    answered_status = asking.getresponse().status
+    asking.close()
+
+    assert answered_status == HTTPStatus.OK
+    with pytest.raises(
+        pytest.fail.Exception, match=r"the body of `beat` does not pass at the root: 'key'"
+    ):
+        next(made, None)
