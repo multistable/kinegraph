@@ -2,11 +2,12 @@
 """Law 17's suite of the worker's library: no secret's value leaves a worker (foundations L17).
 
 Withholding finds a value as it was given, of four characters or more (worker §2). The suite
-gives a kind's code values of every sort, and the code puts each into what it gives back: a text
-and a key of its result, the text of an error that it did not state, and the message and the
-details of a failure that it states. What leaves is judged as a structure, each text and each key
-of it, as JSON writes some characters with an escape. A value that the library's own words or the
-test's hold already, as where a value is `held]`, says nothing of withholding, and is not judged.
+gives a kind's code values of every sort, and the code puts each into what it gives back: a text,
+an item of a list and a key of its result, the text of an error that it did not state, and the
+message and the details of a failure that it states. What leaves is judged as a structure, each
+text and each key of it, as JSON writes some characters with an escape. A value that the
+library's own words or the test's hold already, as where a value is `held]`, says nothing of
+withholding, and is not judged.
 """
 
 import asyncio
@@ -41,12 +42,14 @@ class Leaky(BaseModel):
 
 
 class Said(BaseModel):
-    """What a leaky call gives: its key in a text, and as a key of an object."""
+    """What a leaky call gives: its key in a text, in a list, and as a key of an object."""
 
     model_config = ConfigDict(use_attribute_docstrings=True)
 
     said: str
     """A text that holds the key."""
+    lines: list[str]
+    """Texts, the second of which is the key."""
     by: dict[str, str]
     """An object whose one key is the key."""
 
@@ -69,14 +72,16 @@ class Leaked(StatedFailure):
 
 @effect(
     "shop.leak@1",
-    examples=[Example(Leaky(mode="result", key="k"), Said(said="k", by={}))],
+    examples=[Example(Leaky(mode="result", key="k"), Said(said="k", lines=[], by={}))],
     failures=[Leaked],
 )
 async def leak(_job: Job, config: Leaky) -> Said:
     """Put the key where the mode says."""
     match config.mode:
         case "result":
-            return Said(said=f"the key {config.key}.", by={config.key: config.key})
+            return Said(
+                said=f"the key {config.key}.", lines=["k", config.key], by={config.key: "k"}
+            )
         case "crash":
             refused = f"refused {config.key}"
             raise LookupError(refused)
