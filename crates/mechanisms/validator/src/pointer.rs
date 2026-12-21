@@ -1,10 +1,39 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The one order in which two pointers are compared, and the pointer that the package's path
-//! text writes. Every other pointer is built from the root, a step at a time.
+//! The one order of what a value does not meet, with the order in which two pointers are
+//! compared, and the pointer that the package's path text writes. Every other pointer is built
+//! from the root, a step at a time.
 
 use std::cmp::Ordering;
 
 use pointer::{Pointer, Step, array_index};
+
+use crate::{Found, Unmet};
+
+/// Compares two unmets in the one order of what a value does not meet: by `at`, then by
+/// `keyword_at`, then a keyword that this schema writes before one that a draft's own schema
+/// writes, and then by what was found. Two unmets that tie on all four are equal in every
+/// member, since the keyword is the last step of `keyword_at`, and `expected` is this schema's
+/// value there or none, so the order is total.
+pub(crate) fn in_order(one: &Unmet, other: &Unmet) -> Ordering {
+    compare(&one.at, &other.at)
+        .then_with(|| compare(&one.keyword_at, &other.keyword_at))
+        .then_with(|| one.expected.is_none().cmp(&other.expected.is_none()))
+        .then_with(|| rank(one.found).cmp(&rank(other.found)))
+}
+
+/// Returns where a kind found comes among the others: JSON's six in the order in which [`Found`]
+/// lists them, and then `Missing`.
+const fn rank(found: Found) -> u8 {
+    match found {
+        Found::Null => 0,
+        Found::Boolean => 1,
+        Found::Number => 2,
+        Found::String => 3,
+        Found::Array => 4,
+        Found::Object => 5,
+        Found::Missing => 6,
+    }
+}
 
 /// One step of a pointer as it is compared: a step written as a whole number with no leading
 /// zero, a list's index or an object's key alike, is read as that number and comes before every
@@ -26,7 +55,7 @@ fn order(step: String) -> Order {
 }
 
 /// Compares two pointers step by step, so that a pointer comes before every pointer below it.
-pub(crate) fn compare(one: &Pointer, other: &Pointer) -> Ordering {
+fn compare(one: &Pointer, other: &Pointer) -> Ordering {
     one.steps().map(order).cmp(other.steps().map(order))
 }
 

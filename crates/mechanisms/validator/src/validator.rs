@@ -5,7 +5,7 @@ use jsonschema::{Draft, PatternOptions, PatternSyntax};
 use pointer::Pointer;
 use serde_json::Value;
 
-use crate::pointer::compare;
+use crate::pointer::in_order;
 use crate::subschemas::stated_below_the_root;
 use crate::unmet::unmet;
 use crate::{Unmet, Unread};
@@ -99,9 +99,11 @@ impl Validator {
     /// Returns every keyword of the schema that `value` does not meet, in one order: by `at`,
     /// then by `keyword_at`, each compared step by step: a step written as a whole number with
     /// no leading zero, a list's index or an object's key alike, is read as that number and
-    /// comes before every other step, and the rest come by their text. The sort is stable, so
-    /// that unmets at the same two pointers keep the order in which the package gave them, which
-    /// is the order of its keywords. An empty list means that `value` passes.
+    /// comes before every other step, and the rest come by their text; then a keyword that this
+    /// schema writes before one that a draft's own schema writes, and then by what was found, in
+    /// the order of [`Found`](crate::Found)'s kinds. Two unmets that tie on all four are equal in every member,
+    /// since the keyword is the last step of `keyword_at`, and `expected` is this schema's value
+    /// there or none. An empty list means that `value` passes.
     ///
     /// # Examples
     ///
@@ -124,9 +126,7 @@ impl Validator {
                 unmet(held.then_some(&self.schema), &error)
             })
             .collect();
-        unmet.sort_by(|one, other| {
-            compare(&one.at, &other.at).then_with(|| compare(&one.keyword_at, &other.keyword_at))
-        });
+        unmet.sort_by(in_order);
         unmet
     }
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The one order of what a value does not meet: by pointer into the value, then by pointer into
-//! the schema, step by step, with an index read as a number, and in the package's own order where
-//! both pointers are the same; and no order of keys changes it.
+//! the schema, step by step, with an index read as a number, then this schema's keyword before a
+//! draft's own, and then by what was found; and no order of keys changes it.
 
 use kinegraph_validator::{Found, Unmet, Validator};
 use pointer::Pointer;
@@ -106,35 +106,98 @@ fn what_a_value_does_not_meet_comes_by_pointer_into_the_value_then_into_the_sche
     assert_eq!(unmet(&schema, &value).first(), Some(&first));
 }
 
-/// What a value does not meet at one pointer, of keywords at one pointer, keeps the order in
-/// which the package gave it.
+/// At one pointer into the value and one into the schema, a keyword that this schema writes comes
+/// before one that a draft's own schema writes, and then what was found orders, in the order in
+/// which `Found` lists its kinds, whatever the order of the schema's keys.
 ///
-/// Scenario: a schema that is a `$ref` to the 2020-12 draft's own schema, and whose `properties`
-/// hold an `anyOf` for `type` as the draft's own schema does, is given a value whose `type` is
-/// text, which meets neither.
+/// Scenario: each schema below, as written and with its keys turned at every depth, is given its
+/// value:
+/// - a `$ref` to the 2020-12 draft's own schema beside `properties` that hold an `anyOf` for
+///   `type` as the draft's own schema does, given a `type` that is text, which meets neither;
+/// - `dependentSchemas` whose two schemas each refer to a `simpleTypes`, one in this schema and
+///   one in a draft's own, given both keys;
+/// - `propertyNames` that refers to the root, whose `type` is `integer`, given an object with
+///   one key, so that the root's `type` refuses the object, and the key, as text.
 ///
 /// Expected behavior:
-/// - two unmets, each at `/type` with `anyOf` at `/properties/type/anyOf` and `String`: first
-///   that of this schema's own `anyOf`, with its value, and then that of the draft's, with none,
-///   as the package gave them.
+/// - the first gives two at `/type` with `anyOf` at `/properties/type/anyOf`, this schema's
+///   first, with its value, and then the draft's, with none;
+/// - the second gives two at the root with `enum` at `/$defs/simpleTypes/enum`, this schema's
+///   first, and then the draft's;
+/// - the third gives two at the root with `type` at `/type` and `integer`, that of the key
+///   first, found as `String`, and then that of the object, found as `Object`;
+/// - each list is the same with the schema's keys turned.
 #[test]
-fn what_ties_on_both_pointers_keeps_the_package_s_order() {
-    let schema = json!({
-        "$ref": "https://json-schema.org/draft/2020-12/schema",
-        "properties": {"type": {"anyOf": [{"type": "integer"}, {"type": "boolean"}]}}
-    });
-    let tied = |expected: Option<Value>| Unmet {
-        at: crate::at("/type"),
-        keyword: "anyOf".to_owned(),
-        keyword_at: crate::at("/properties/type/anyOf"),
+fn at_one_pointer_this_schema_s_keyword_comes_first_and_then_what_was_found() {
+    let tied = |at: &str, keyword: &str, keyword_at: &str, expected: Option<Value>, found| Unmet {
+        at: crate::at(at),
+        keyword: keyword.to_owned(),
+        keyword_at: crate::at(keyword_at),
         expected,
-        found: Found::String,
+        found,
     };
     let own = json!([{"type": "integer"}, {"type": "boolean"}]);
-    assert_eq!(
-        unmet(&schema, &json!({"type": "x"})),
-        [tied(Some(own)), tied(None)]
-    );
+    let integer = Some(json!("integer"));
+    for (schema, value, expected) in [
+        (
+            json!({
+                "$ref": "https://json-schema.org/draft/2020-12/schema",
+                "properties": {"type": {"anyOf": own}}
+            }),
+            json!({"type": "x"}),
+            [
+                tied(
+                    "/type",
+                    "anyOf",
+                    "/properties/type/anyOf",
+                    Some(own.clone()),
+                    Found::String,
+                ),
+                tied(
+                    "/type",
+                    "anyOf",
+                    "/properties/type/anyOf",
+                    None,
+                    Found::String,
+                ),
+            ],
+        ),
+        (
+            json!({
+                "$defs": {"simpleTypes": {"enum": ["a"]}},
+                "dependentSchemas": {
+                    "p": {"$ref": "#/$defs/simpleTypes"},
+                    "q": {"$ref": "https://json-schema.org/draft/2020-12/meta/validation#/$defs/simpleTypes"}
+                }
+            }),
+            json!({"p": 1, "q": 2}),
+            [
+                tied(
+                    "",
+                    "enum",
+                    "/$defs/simpleTypes/enum",
+                    Some(json!(["a"])),
+                    Found::Object,
+                ),
+                tied("", "enum", "/$defs/simpleTypes/enum", None, Found::Object),
+            ],
+        ),
+        (
+            json!({"propertyNames": {"$ref": "#"}, "type": "integer"}),
+            json!({"a": 1}),
+            [
+                tied("", "type", "/type", integer.clone(), Found::String),
+                tied("", "type", "/type", integer.clone(), Found::Object),
+            ],
+        ),
+    ] {
+        assert_eq!(unmet(&schema, &value), expected, "{schema}");
+        assert_eq!(
+            unmet(&reversed(&schema), &value),
+            expected,
+            "{schema} turned"
+        );
+    }
 }
 
 /// Returns the values that the property is checked over: objects with up to six of the keys
