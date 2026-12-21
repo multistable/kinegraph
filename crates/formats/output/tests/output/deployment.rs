@@ -138,25 +138,9 @@ fn each_member_that_a_case_writes_is_required() {
     }
 }
 
-/// A refusal of the third stage, with one of its reasons, passes the published definition, though no writer of this build makes one: the closed sets of stages and of reasons are the pages', not the build's.
+/// What the pages do not allow is not taken: a stage or a reason that they do not name, a refusal with no reason, a reason under a stage that does not give it, a reason about workflows that names none, a reason about one workflow that names two, a manifest's reason that names one, a document's reason that names two, a name that is no workflow's, and a kind with no version.
 ///
-/// Scenario: a refusal at `together`, with `call_cycle` about two workflows, is written and validated against `DeploymentRefusal`.
-///
-/// Expected behavior:
-/// - it has no complaint.
-#[test]
-fn a_refusal_of_the_third_stage_passes_though_this_build_writes_none() {
-    let together = (refusals().iter().map(written))
-        .find(|refusal| refusal["reasons"][0]["reason"] == "call_cycle")
-        .unwrap_or(Value::Null);
-
-    assert_eq!(together["stage"], "together");
-    assert_eq!(complaints(&together), Vec::<String>::new());
-}
-
-/// What the pages do not allow is not taken: a stage or a reason that they do not name, a refusal with no reason, a reason under a stage that does not give it, a reason about workflows that names none, a manifest's reason that names one, a document's reason that names two, and a name that is no workflow's.
-///
-/// Scenario: fifteen refusals, each with one such fault, are validated against `DeploymentRefusal`.
+/// Scenario: eighteen refusals, each with one such fault, are validated against `DeploymentRefusal`: a stage and a reason that the pages do not name; no reason; a reason under a stage that does not give it, `call_cycle` under `given`, `name_twice` under `alone` and `document_refused` under `together`; `name_twice`, `digest_unknown`, `placeholder` and `call_cycle` naming no workflow; `name_twice`, `digest_unknown` and `placeholder` naming two; `manifest_unasked` and `manifest_refused` naming one; `document_refused` naming two; a name with a capital; and `manifest_unasked` with a kind and no version.
 ///
 /// Expected behavior:
 /// - each has at least one complaint.
@@ -193,6 +177,18 @@ fn what_the_pages_do_not_allow_is_not_taken() {
         ),
         refused("alone", json!({"reason": "placeholder", "workflows": []})),
         refused("together", json!({"reason": "call_cycle", "workflows": []})),
+        refused(
+            "given",
+            json!({"reason": "name_twice", "workflows": ["refund", "orders"]}),
+        ),
+        refused(
+            "given",
+            json!({"reason": "digest_unknown", "workflows": ["refund", "orders"]}),
+        ),
+        refused(
+            "alone",
+            json!({"reason": "placeholder", "workflows": ["refund", "orders"]}),
+        ),
         refused(
             "given",
             json!({"reason": "manifest_unasked", "workflows": ["refund"], "kind": "shop.refund@1"}),

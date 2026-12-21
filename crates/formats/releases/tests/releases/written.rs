@@ -144,11 +144,12 @@ fn a_revision_is_asked_by_its_digest_and_answered_whole() {
     );
 }
 
-/// A refusal writes its stage and then its reasons, each reason its name, `workflows` and what else it carries, and nothing that it leaves out.
+/// A refusal writes its stage and then its reasons, each reason its name, `workflows` and what else it carries, in that order, and nothing that it leaves out.
 ///
-/// Scenario: a refusal of each of the eleven reasons, under its own stage, is written as JSON; and those of `manifest_refused` with no kind, and of `document_refused` with no workflow.
+/// Scenario: a refusal of each of the eleven reasons, under its own stage, is written as JSON text; and those of `manifest_refused` with no kind, and of `document_refused` with no workflow.
 ///
 /// Expected behavior:
+/// - each text is the expected one, its members in the order written here;
 /// - each is `stage`, the stage's name, and `reasons`, one item with `reason`, its name in deployments §8, and `workflows`;
 /// - beside them, `manifest_unasked` writes `kind`, `manifest_refused` `kind` and `finding`, `document_refused` `finding`, and the finding its `at` and its `message`;
 /// - the two with what they leave out write an empty `workflows`, and no `kind`.
@@ -211,7 +212,12 @@ fn a_refusal_writes_its_stage_and_each_reason_as_the_page_names_them() {
         ),
     ];
 
-    let refusals: Vec<Value> = refusals().iter().map(written).collect();
+    let refusals: Vec<String> = (refusals().iter())
+        .map(|refusal| serde_json::to_string(refusal).unwrap_or_default())
+        .collect();
 
-    assert_eq!(refusals, expected);
+    assert_eq!(
+        refusals,
+        expected.iter().map(Value::to_string).collect::<Vec<_>>()
+    );
 }
