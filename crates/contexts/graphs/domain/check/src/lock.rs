@@ -8,7 +8,10 @@
 //! of item 11 for an error type that the engine makes, and the error types that
 //! `non_retryable_error_types` names (item 12); of a process's or a trigger's no more is read.
 //! Where it reads the type of a position in a manifest's schema, a `$ref`, a `$dynamicRef`, an
-//! `anyOf` and a `oneOf` are refused as not checked, as `schemas.rs` says.
+//! `anyOf` and a `oneOf` are refused as not checked, as `schemas.rs` says. Held by
+//! `of_a_process_s_or_a_trigger_s_manifest_its_shape_kind_and_version_alone_are_read`,
+//! `an_effect_s_manifest_takes_its_fields_and_states_the_required_ones` and
+//! `a_ref_where_the_type_of_a_position_is_read_is_refused_as_not_checked`.
 
 mod effect;
 pub(crate) mod schemas;

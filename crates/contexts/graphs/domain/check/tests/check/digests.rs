@@ -3,6 +3,7 @@
 //! form (document §1, manifest §5, deployments §1); a graph's manifests, those of the kinds that
 //! its document names; and law 15's canonical form of a canonical form, read back by the check.
 
+use graphs::Join;
 use json_strategies::values;
 use kinegraph_check::{Graph, LockFile, check, digest, parse};
 use proptest::prop_assert_eq;
@@ -116,8 +117,32 @@ fn a_default_written_and_left_out_are_two_digests() {
             .unwrap()
             .join()
     };
-    assert_eq!(amount(&one), amount(&other));
+    assert_eq!(
+        (amount(&one), amount(&other)),
+        (Join::AllSuccess, Join::AllSuccess)
+    );
     assert_ne!(one.digest(), other.digest());
+}
+
+/// What a graph does not keep is in its digest all the same: the digest is of the document as
+/// written (document §1).
+///
+/// Scenario: the document of the four kinds, against the same with a `description`; with a
+/// `label` on its transform `amount`; and with `"messages": []`, each alone.
+///
+/// Expected behavior:
+/// - each is a graph, of a digest other than the document's.
+#[test]
+fn what_a_graph_does_not_keep_is_in_its_digest() {
+    let plain = checked(&document()).unwrap();
+    for (at, value) in [
+        ("/description", json!("Refund an order.")),
+        ("/nodes/1/label", json!("Amount")),
+        ("/messages", json!([])),
+    ] {
+        let other = checked(&changed(document(), at, Some(value))).unwrap();
+        assert_ne!(plain.digest(), other.digest(), "{at}");
+    }
 }
 
 /// A manifest's digest is the SHA-256 of its canonical form, of the manifest as written

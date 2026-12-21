@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The digest of a value: the SHA-256 of its canonical form (document §1, deployments §1). The
 //! check makes every digest: a graph's, of its document as written; a manifest's, of it as
-//! written; and a revision's, of the value that deployments §1 states, for whoever asks.
+//! written; and a revision's, of the value that deployments §1 states, for whoever asks. Held by
+//! a reader.
 
 use graphs::Digest;
 use serde_json::Value;

@@ -49,7 +49,7 @@ impl Digest {
         Self(text)
     }
 
-    /// Returns the digest, as it was read.
+    /// Returns the digest's text: as it was read, or as [`from_sha256`](Self::from_sha256) wrote it.
     ///
     /// # Examples
     ///
@@ -88,7 +88,7 @@ impl FromStr for Digest {
 }
 
 impl fmt::Display for Digest {
-    /// Writes the digest as it was read.
+    /// Writes the digest's text: as it was read, or as [`from_sha256`](Self::from_sha256) wrote it.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
