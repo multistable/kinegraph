@@ -13,9 +13,10 @@
 #   checksum both times, and the two differ: so a pod whose settings change is
 #   started again.
 # - With every value set, the ConfigMap's `settings.toml` is, byte for byte,
-#   `crates/hosts/kinegraph/tests/kinegraph/chart.toml`, which the server's tests
-#   read as the program reads its settings: so the chart writes no settings that
-#   the server refuses as it starts.
+#   `crates/hosts/kinegraph/tests/kinegraph/chart.toml`, which the server's test
+#   `settings::the_chart_s_settings_are_read_and_pass` reads as the program reads
+#   its settings: so the settings that the chart writes with those values are
+#   ones that the server takes as it starts.
 # - A credential's `name`, `space` and `role` are written in the schema as the
 #   program writes a space and a role, in `$defs` of what `whoami` answers. The
 #   chart `ci/words/`, which no one installs, reads both schemas and says where

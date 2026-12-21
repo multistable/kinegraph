@@ -6,9 +6,11 @@
 # `publishes` are the paths that other members may read, and `reads` the members
 # that this one reads. A member without the line publishes, or reads, nothing.
 # `contracts/` is no member. It is what `crates/` publishes for the others:
-# generated, committed, and never written by hand. It publishes three files beside
-# it: the program's manifest and readme, and the workspace's manifest, which holds
-# the version. Each package of the program says what they say.
+# generated, committed, and never written by hand. It publishes four files beside
+# it. Three are the program's manifest and readme, and the workspace's manifest,
+# which holds the version: each package of the program says what they say. The
+# fourth is the settings file that the program's tests read, which the chart's
+# check holds the chart's settings to.
 #
 # `reads` is one step, never followed further: a change to what a member publishes
 # concerns the members that read it, and no others. So a ring is no fault, such as
@@ -73,6 +75,7 @@ publishes = [
     "Cargo.toml",
     "crates/hosts/kinegraph/Cargo.toml",
     "crates/hosts/kinegraph/README.md",
+    "crates/hosts/kinegraph/tests/kinegraph/chart.toml",
 ]
 reads = ["ui"]
 

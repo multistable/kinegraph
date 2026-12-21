@@ -189,7 +189,7 @@ fn a_file_that_is_not_read_exits_with_its_class() {
 
 /// The settings that the chart writes are read as the program reads its settings, and pass: a server in production that the chart starts does not refuse them.
 ///
-/// Scenario: the settings file that the chart's `ConfigMap` writes with every value set is read through `settings::read`, with no option, no variable, and no folder that the program was started in.
+/// Scenario: the settings file that the chart's `ConfigMap` writes with every value set is read through `settings::read`, with no option, no variable, and no folder that the program was started in. The program itself is not run: with these settings it would listen on `0.0.0.0:5463`.
 ///
 /// Expected behavior:
 /// - it is read, in production, listening on `0.0.0.0:5463`;
