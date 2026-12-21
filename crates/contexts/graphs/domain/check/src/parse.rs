@@ -70,6 +70,17 @@ impl Parsed {
     #[must_use]
     pub fn location(&self, at: &Pointer) -> Option<Location> {
         let file = self.file.as_ref()?;
+        let (line, column) = self.written(at)?;
+        Some(Location {
+            file: file.clone(),
+            line,
+            column,
+        })
+    }
+
+    /// Returns the line and the column at which the text writes the value at `at`, whether or
+    /// not the text is a file's; none where no value is at `at`.
+    pub(crate) fn written(&self, at: &Pointer) -> Option<(usize, usize)> {
         let mut written = &self.written;
         for step in at.steps() {
             written = match &written.within {
@@ -78,11 +89,7 @@ impl Parsed {
                 Within::Nothing => return None,
             };
         }
-        Some(Location {
-            file: file.clone(),
-            line: written.line,
-            column: written.column,
-        })
+        Some((written.line, written.column))
     }
 }
 
