@@ -157,6 +157,26 @@ def test_an_attempt_that_succeeds_settles_its_result_as_the_port_writes_it() -> 
     validate(result, json.loads(refund.manifest())["ports"]["main"]["schema"])
 
 
+def test_a_handler_is_handed_the_trace_of_its_own_attempt() -> None:
+    """Each attempt hands its handler the trace that the runner asked for that attempt under.
+
+    Scenario: two attempts at a job are handed one after the other, each under a trace of its
+    own, neither the one that the tests' jobs carry.
+
+    Expected behavior:
+    - the handler is handed two jobs, the first with the first attempt's trace and the second
+      with the second's.
+    """
+    traces = [f"00-{'a' * 32}-{'b' * 16}-01", f"00-{'c' * 32}-{'d' * 16}-00"]
+
+    for trace in traces:
+        asyncio.run(refund.attempt(handed(GIVEN).model_copy(update={"trace": trace})))
+
+    first, second = HANDED
+    assert first == Job(key="k1", trace=traces[0])
+    assert second == Job(key="k1", trace=traces[1])
+
+
 def test_a_stated_failure_settles_with_its_own_error_type() -> None:
     """A failure that the handler raises of a class that states one is the attempt's failure.
 

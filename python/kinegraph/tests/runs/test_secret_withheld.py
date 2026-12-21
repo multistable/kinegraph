@@ -222,7 +222,7 @@ def said(result: JsonValue) -> SettleResult:
 @settings(database=None, deadline=None, derandomize=True, max_examples=120)
 @example((["abcd", "cdxy"], said("abcdxy")))  # two that overlap in the middle
 @example((["abcx", "bcxy"], said({"abcxy": "-"})))  # the same, in a key
-@example((["abcd", "xyab"], said("abcdxyab")))  # two that touch, then overlap
+@example((["abcd", "xyab"], said("abcdxyabcd")))  # two that touch, then overlap
 @example((["abcd"], said(["abcd abcd", "abcdabcd"])))  # a value twice, apart and touching
 @example((["abcxyz", "abcx", "bcxy", "cxyz"], said("abcxyz")))  # a prefix, an inside, a suffix
 @given(secrets_and_bodies())
@@ -324,23 +324,26 @@ def test_no_value_leaves_the_worker_in_a_body_a_line_or_an_error(
     answered `accepted`, and the next `take` is refused for good. The key is of each sort.
 
     Expected behavior:
+    - each of the four jobs is settled once;
     - no body of `settle`, as the test server read it, holds the key in a text or a key, nor the
       folder's path;
-    - no line that any logger was given, and not the text of the error that `run()` ends with,
-      holds either.
+    - no line that any logger was given holds either, and neither the text of the error that
+      `run()` ends with nor a text or a key of its details.
     """
     (tmp_path / "shop").mkdir()
     (tmp_path / "shop" / "shop_key").write_text(value, encoding="utf-8", newline="")
     monkeypatch.setenv("KINEGRAPH_SECRETS", str(tmp_path))
     monkeypatch.setattr("sys.argv", ["worker"])
     handing = [
-        job(f"k-{mode}", "shop.leak@1", config={"mode": mode, "key": None}, reads=[(name, "/key")])
-        for mode, name in [
-            ("result", "shop_key"),
-            ("crash", "shop_key"),
-            ("stated", "shop_key"),
-            ("result", "none_key"),
-        ]
+        job(f"k{at}", "shop.leak@1", config={"mode": mode, "key": None}, reads=[(name, "/key")])
+        for at, (mode, name) in enumerate(
+            [
+                ("result", "shop_key"),
+                ("crash", "shop_key"),
+                ("stated", "shop_key"),
+                ("result", "none_key"),
+            ]
+        )
     ]
     accepted = answered(200, {"verdict": "accepted"})
     desk.replies += by_call(take=[jobs(*handing), ENDING], settle=[accepted] * len(handing))
@@ -349,9 +352,9 @@ def test_no_value_leaves_the_worker_in_a_body_a_line_or_an_error(
     with pytest.raises(NotServed) as ended:
         Worker([leak], server=desk.address, space="shop", max_jobs=len(handing)).run()
 
-    settled = [body for name, body in calls(desk) if name == "settle"]
-    assert len(settled) == len(handing)
+    settled = [body for name, body in calls(desk) if name == "settle" and isinstance(body, dict)]
+    assert sorted(str(body["key"]) for body in settled) == ["k0", "k1", "k2", "k3"]
     left = [text for body in settled for text in texts(body)]
     left += [record.getMessage() for record in caplog.records]
-    left += [str(ended.value), json.dumps(ended.value.details)]
+    left += [str(ended.value), *texts(dict(ended.value.details or {}))]
     assert not [text for text in left if value.rstrip("\n") in text or str(tmp_path) in text]
