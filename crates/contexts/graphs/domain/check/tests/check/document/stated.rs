@@ -34,10 +34,10 @@ fn data() -> Value {
     json!({"type": "object", "properties": {"data": {"x-stated-by": "data_schema"}}})
 }
 
-/// A schema that a node states holds nothing that would read it otherwise than on its own, once it
-/// is put in whole at a position of `main`'s schema: no reference, base or anchor, which would be
-/// resolved against that whole schema, and no `$schema`, since the draft of such a schema is not
-/// the schema's to name; nor `x-stated-by`, which marks a position of a manifest's port.
+/// A schema that a node states, put in whole at a position of `main`'s schema, holds no reference,
+/// base or anchor, which would be resolved against that whole schema, and no `$schema`, since the
+/// draft of such a schema is not the schema's to name; nor `x-stated-by`, which marks a position
+/// of a manifest's port.
 ///
 /// Scenario: `main` holds `$defs` of an integer `s` and a `data` that the node states, and the
 /// node states a schema of its own `$defs`, of a text `s`, and `"$ref": "#/$defs/s"`; then the

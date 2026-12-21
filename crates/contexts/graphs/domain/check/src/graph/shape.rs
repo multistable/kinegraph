@@ -198,11 +198,11 @@ impl Effect {
     /// schema that the node's field of that name holds, or, where the node leaves the field
     /// out, `{}`, the schema of `unknown` (manifest §3, types §2.1).
     ///
-    /// The check refuses what would read the node's schema otherwise than on its own, as types
-    /// §2.1 reads it: in it, a reference, a base or an anchor, which would be resolved against
-    /// the root of this whole schema, and `$schema`; and, in the manifest's, a `$schema` that is
-    /// not the one text `https://json-schema.org/draft/2020-12/schema`, whatever draft it names.
-    /// It refuses `x-stated-by` in the node's schema too, so that this schema holds no position
+    /// The check refuses, in the node's schema, a reference, a base or an anchor, which would
+    /// be resolved against the root of this whole schema, and `$schema`, since the draft of such
+    /// a schema is not the schema's to name; and, in the manifest's, a `$schema` that is not the
+    /// one text `https://json-schema.org/draft/2020-12/schema`, whatever draft it names. It
+    /// refuses `x-stated-by` in the node's schema too, so that this schema holds no position
     /// left to a node, whatever the node wrote.
     #[must_use]
     pub fn main_schema(&self) -> &Map<String, Value> {
