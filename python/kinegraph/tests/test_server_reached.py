@@ -162,15 +162,17 @@ def test_a_call_to_a_server_that_does_not_read_ends_within_its_bound(
 ) -> None:
     """A call whose body the server never reads ends when no reply has come within its bound.
 
-    Scenario: with the bound made a fifth of a second, a settle of a text of 4 MB, more than the
-    machine holds for a connection that is not read, is asked of a server that never reads it.
+    Scenario: with the bound made a fifth of a second, a settle of a text of 16 MB is asked of a
+    server that never reads it. The size passes what the two ends of a connection hold between
+    them unread: Linux, where the checks run, lets them hold up to about 10 MiB. A body held whole
+    would leave nothing unsent, and a call that waited to close its connection would end too.
 
     Expected behavior:
     - the call is refused as `server_unreachable`, saying how long it waited, within the test's
       own time.
     """
     monkeypatch.setattr(server, "_REPLY_SECONDS", 0.2)
-    settle = SettleResult(protocol=1, key="k1", attempt=1, result="x" * 4_000_000)
+    settle = SettleResult(protocol=1, key="k1", attempt=1, result="x" * 16_000_000)
 
     refused = asyncio.run(
         Server.told(deaf, "shop", {}).call("runs", "settle", settle, SettleReplyVerdict)
