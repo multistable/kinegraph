@@ -39,6 +39,7 @@ input = "../contracts/schemas/describe.v1.json"
 input-file-type = "jsonschema"
 output = "kinegraph/src/kinegraph/describe.py"
 output-model-type = "pydantic_v2.BaseModel"
+base-class = "kinegraph.model.Model"
 target-python-version = "3.11"
 custom-file-header = '''
 # SPDX-License-Identifier: Apache-2.0
