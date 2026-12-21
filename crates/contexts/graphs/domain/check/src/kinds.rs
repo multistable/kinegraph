@@ -7,7 +7,7 @@ use graphs::Name;
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
-use crate::findings::{Findings, Object, expression};
+use crate::findings::{Findings, Form, NO_EXPRESSION, Object, expression};
 use crate::graph::{Case, Choice, Mode, Shape, Transform, Trigger, Wait};
 
 /// A node's ports, each once, with where a finding of it points.
@@ -293,9 +293,17 @@ fn wait(findings: &mut Findings, at: &Pointer, object: &Map<String, Value>) {
         let message = "This build does not check \"until\".";
         findings.add(at.key("until"), message.to_owned());
     }
-    let Some(duration) = duration.filter(|duration| !expression(duration)) else {
+    let Some(duration) = duration else {
         return;
     };
+    match expression(duration) {
+        Form::Literal => {}
+        Form::Expression => return,
+        Form::NoExpression => {
+            findings.add(at.key("duration_seconds"), NO_EXPRESSION.to_owned());
+            return;
+        }
+    }
     let seconds = duration
         .as_f64()
         .filter(|seconds| seconds.fract() == 0.0 && (1.0..=LONGEST_WAIT).contains(seconds));

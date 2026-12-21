@@ -44,12 +44,14 @@
 //! an effect's node `non_retryable_error_types`, `connection`, what a template's or a secret's
 //! position holds and a literal whose position's type it would read, with a finding that says
 //! "This build does not check" and what: the kind with its version, or the field by its name.
-//! An expression, a guard and a schema are kept as written. A node's [`Shape`] holds its work:
-//! a trigger's event, a transform's value, a choice's cases, default and mode, a wait's length,
-//! and an effect's `retry` and `timeout_seconds`, each field the node's, else its manifest's,
-//! else document §2's, with the schema of its `main` and its configuration. A document's
-//! findings stand in the order of the places that they point at, as the file writes them, and
-//! then by message as text (types §3).
+//! An expression, a guard and a schema are kept as written. Where an expression may stand, an
+//! object with the key `$expr` that is no expression, one with another key or whose `$expr` is
+//! not text, is refused: it is no literal either (document §4). A node's [`Shape`] holds its
+//! work: a trigger's event, a transform's value, a choice's cases, default and mode, a wait's
+//! length, and an effect's `retry` and `timeout_seconds`, each field the node's, else its
+//! manifest's, else document §2's, with the schema of its `main` and its configuration. A
+//! document's findings stand in the order of the places that they point at, as the file writes
+//! them, and then by message as text (types §3).
 //!
 //! [`check_lock_file`] makes the [`LockFile`] that a project's parsed `kinds.lock.json` holds,
 //! its manifests each by its kind and version, or refuses it with every finding of it; a lock
