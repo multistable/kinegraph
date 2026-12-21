@@ -101,14 +101,15 @@ impl Validator {
     /// no leading zero, a list's index or an object's key alike, is read as that number and
     /// comes before every other step, and the rest come by their text; then by `keyword`'s
     /// text, then a keyword that this schema writes before one that a draft's own schema writes,
-    /// and then by what was found, in the order of [`Found`](crate::Found)'s kinds. Every member
+    /// and then by what was found, in the order of [`Found`](found::Found)'s kinds. Every member
     /// is compared, so two unmets that tie are equal, and no order of keys changes the list. An
     /// empty list means that `value` passes.
     ///
     /// # Examples
     ///
     /// ```
-    /// use kinegraph_validator::{Found, Validator};
+    /// use found::Found;
+    /// use kinegraph_validator::Validator;
     /// use serde_json::json;
     ///
     /// let validator = Validator::new(&json!({"required": ["id"]})).unwrap();

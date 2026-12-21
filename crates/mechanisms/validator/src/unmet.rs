@@ -3,12 +3,12 @@
 //! full, so that a version of the package that adds one does not build here until it has its
 //! case.
 
+use found::Found;
 use jsonschema::ValidationError;
 use jsonschema::error::ValidationErrorKind;
 use pointer::Pointer;
 use serde_json::Value;
 
-use crate::Found;
 use crate::pointer::from_path;
 
 /// A keyword of a schema that a value does not meet. It never holds the value.

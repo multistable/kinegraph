@@ -5,9 +5,10 @@
 
 use std::cmp::Ordering;
 
+use found::Found;
 use pointer::{Pointer, Step, array_index};
 
-use crate::{Found, Unmet};
+use crate::Unmet;
 
 /// Compares two unmets in the one order of what a value does not meet: by `at`, then by
 /// `keyword_at`, then by `keyword`'s text, then a keyword that this schema writes before one

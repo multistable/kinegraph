@@ -8,4 +8,5 @@ mod literals;
 mod occurrences;
 #[cfg(test)]
 mod properties;
+mod secret_reads;
 mod written;

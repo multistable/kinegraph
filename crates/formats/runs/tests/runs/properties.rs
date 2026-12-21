@@ -134,7 +134,10 @@ fn runs() -> impl Strategy<Value = Run> {
         texts(),
     );
     let kind = ("[a-z]{1,4}\\.[a-z]{1,6}", "[A-Za-z0-9_.-]{1,6}");
-    let secret = (named_as_a_space(), "/[a-z]{1,4}").prop_map(|(name, at)| SecretRead { name, at });
+    let secret = (named_as_a_space(), "/[a-z]{1,4}")
+        .prop_filter_map("a position inside the configuration", |(name, at)| {
+            SecretRead::new(name, at.parse().ok()?)
+        });
     let work = (
         objects(values()),
         vec(secret, 0..3),

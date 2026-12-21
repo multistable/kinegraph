@@ -2,7 +2,8 @@
 //! Two keywords that judge a list or an object as a whole: `unevaluatedItems`, which gives one
 //! unmet at the list, and `propertyNames`, which gives one at the object for a key.
 
-use kinegraph_validator::{Found, Unmet};
+use found::Found;
+use kinegraph_validator::Unmet;
 use pointer::Pointer;
 use serde_json::json;
 

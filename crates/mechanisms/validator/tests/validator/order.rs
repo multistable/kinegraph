@@ -4,7 +4,8 @@
 //! schema's keyword before a draft's own, and then by what was found; and no order of keys
 //! changes it.
 
-use kinegraph_validator::{Found, Unmet, Validator};
+use found::Found;
+use kinegraph_validator::{Unmet, Validator};
 use pointer::Pointer;
 use proptest::collection::vec;
 use proptest::prelude::{Just, Strategy, any, prop_oneof};

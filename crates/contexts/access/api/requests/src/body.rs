@@ -3,6 +3,7 @@
 //!
 //! The nesting is counted first, outside strings, so that a body is never read deeper than its bound (bounds §1); it is then read with the JSON reader's own bound switched off, which is lower. What is not taken is described as a violation describes a value: where, what was expected, and the kind of value that was found, never the value (types §2.5).
 
+use found::Found;
 use hyper::header::HeaderValue;
 use output::MalformedDetails;
 use pointer::Pointer;
@@ -57,7 +58,7 @@ pub(crate) fn object(bytes: &[u8], deepest: usize) -> Result<Map<String, Value>,
     let read = Value::deserialize(&mut reader).and_then(|value| reader.end().map(|()| value));
     match read {
         Ok(Value::Object(object)) => Ok(object),
-        Ok(other) => Err(whole("a JSON object", kind(&other))),
+        Ok(other) => Err(whole("a JSON object", &Found::of(&other).to_string())),
         Err(_) => Err(whole("a JSON object", "not JSON")),
     }
 }
@@ -98,17 +99,5 @@ fn whole(expected: &str, found: &str) -> MalformedDetails {
         at: Pointer::root(),
         expected: expected.to_owned(),
         found: found.to_owned(),
-    }
-}
-
-/// Returns the kind of a value, as a violation says it was found.
-pub(crate) const fn kind(value: &Value) -> &'static str {
-    match value {
-        Value::Null => "null",
-        Value::Bool(_) => "boolean",
-        Value::Number(_) => "number",
-        Value::String(_) => "string",
-        Value::Array(_) => "array",
-        Value::Object(_) => "object",
     }
 }

@@ -6,8 +6,10 @@
 use std::borrow::Cow;
 use std::num::NonZeroU32;
 
+use pointer::Pointer;
 use schemars::{JsonSchema, Schema, SchemaGenerator};
-use serde::{Deserialize, Serialize, Serializer};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 
 use access::{ConnectionName, SecretName, Space};
@@ -54,14 +56,65 @@ pub enum Work {
     },
 }
 
-/// A read of a secret: the secret's name, and the position in the configuration that its value fills.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+/// A read of a secret: the secret's name, and the position in the configuration that its value fills, which is never the whole configuration, so a read at the whole is refused.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct SecretRead {
     /// The secret's name.
-    pub name: SecretName,
-    /// A JSON Pointer (RFC 6901) into `config` to the position that the value fills: a `/` and a key for each step, with `~0` for `~` and `~1` for `/`.
-    #[schemars(pattern(r"^(/([^/~]|~[01])*)+$"))]
-    pub at: String,
+    name: SecretName,
+    /// A JSON Pointer (RFC 6901) into `config` to the position that the value fills, which is never the whole configuration, and so never empty.
+    #[schemars(length(min = 1))]
+    at: Pointer,
+}
+
+impl SecretRead {
+    /// Returns the read of the secret `name` at the position `at` in the configuration, or none where `at` is the whole configuration, which a secret never fills. It is the one way to make a read of a secret, and a read is read through it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_runs::SecretRead;
+    /// use pointer::Pointer;
+    ///
+    /// let name = "shop_key".parse().unwrap();
+    /// assert!(SecretRead::new(name, Pointer::root()).is_none());
+    /// ```
+    #[must_use]
+    pub fn new(name: SecretName, at: Pointer) -> Option<Self> {
+        (!at.as_str().is_empty()).then_some(Self { name, at })
+    }
+
+    /// Returns the secret's name.
+    #[must_use]
+    pub const fn name(&self) -> &SecretName {
+        &self.name
+    }
+
+    /// Returns the position in the configuration that the secret's value fills.
+    #[must_use]
+    pub const fn at(&self) -> &Pointer {
+        &self.at
+    }
+}
+
+/// A read of a secret as it is written, before [`SecretRead::new`] judges its position.
+#[derive(Deserialize)]
+struct Unchecked {
+    /// The secret's name.
+    name: SecretName,
+    /// The position that the value fills.
+    at: Pointer,
+}
+
+impl<'de> Deserialize<'de> for SecretRead {
+    /// Reads a read of a secret through [`SecretRead::new`], and refuses one at the whole configuration.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let read = Unchecked::deserialize(deserializer)?;
+        Self::new(read.name, read.at).ok_or_else(|| {
+            D::Error::custom(
+                "a secret fills a position inside the configuration, never the whole of it",
+            )
+        })
+    }
 }
 
 /// One attempt at a job, as a worker is handed it.
