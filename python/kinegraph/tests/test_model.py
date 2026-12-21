@@ -43,6 +43,21 @@ def test_the_writer_leaves_out_what_holds_nothing_and_writes_a_null_given_as_a_v
     assert json.loads(sample.written()) == written
 
 
+def test_a_value_set_after_the_model_was_made_is_written_as_it_is_read() -> None:
+    """The writer writes what it judged, so a value set after making takes its schema's form.
+
+    Scenario: a value whose wait is set to the text `1.5` after it was made is written, as a
+    number read from an environment variable arrives as text.
+
+    Expected behavior:
+    - the wait is written as the number 1.5, and no warning is given.
+    """
+    sample = Sample(result=0)
+    sample.wait_seconds = "1.5"  # pyright: ignore[reportAttributeAccessIssue] -- what is judged
+
+    assert json.loads(sample.written()) == {"wait_seconds": 1.5, "result": 0}
+
+
 def set_after() -> Sample:
     """Returns a value whose wait is set to infinitely many seconds after it was made."""
     sample = Sample(result=0)
