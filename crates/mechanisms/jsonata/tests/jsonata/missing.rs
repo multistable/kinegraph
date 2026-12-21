@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What an expression does with an operand that is missing, which is `JSONata`'s own rule, and that what is missing stays missing: no null is made of it, and what would hold it leaves it out.
 
+use json_strategies::twins;
 use kinegraph_jsonata::Expression;
 use proptest::prop_assert_eq;
+use proptest::test_runner::TestRunner;
 use serde_json::{Value, json};
-
-use crate::equality::runner;
-use crate::values::twins;
 
 /// Returns what `text` gives over `data`.
 fn evaluated(text: &str, data: &Value) -> Option<Value> {
@@ -21,7 +20,7 @@ fn evaluated(text: &str, data: &Value) -> Option<Value> {
 /// - each of the four gives false.
 #[test]
 fn equality_and_difference_are_false_where_an_operand_is_missing() {
-    runner()
+    TestRunner::default()
         .run(&twins(), |(there, _)| {
             let data = json!({"there": there});
             let given = [

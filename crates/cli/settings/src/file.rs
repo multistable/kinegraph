@@ -33,7 +33,7 @@ pub enum Unread {
         /// Which of these, and for TOML, where.
         why: String,
         /// Where it stops being TOML, for a file that is no TOML.
-        at: Option<Place>,
+        place: Option<Place>,
     },
 }
 
@@ -54,7 +54,11 @@ impl fmt::Display for Unread {
             Self::ReadRefused { path, why } => {
                 write!(formatter, "`{}` is not read: {why}", path.display())
             }
-            Self::Unreadable { path, why, at: _ } => {
+            Self::Unreadable {
+                path,
+                why,
+                place: _,
+            } => {
                 write!(formatter, "`{}` is unreadable: {why}", path.display())
             }
         }
@@ -96,7 +100,7 @@ pub(crate) fn written(
         return Err(Unread::Unreadable {
             path,
             why,
-            at: None,
+            place: None,
         });
     }
     let bytes = match std::fs::read(&path) {
@@ -114,17 +118,17 @@ pub(crate) fn written(
         return Err(Unread::Unreadable {
             path,
             why,
-            at: None,
+            place: None,
         });
     };
     let table = match toml::from_str::<toml::Table>(&text) {
         Ok(table) => table,
         Err(error) => {
-            let (at, why) = not_toml(&text, &error);
+            let (place, why) = not_toml(&text, &error);
             return Err(Unread::Unreadable {
                 path,
                 why,
-                at: Some(at),
+                place: Some(place),
             });
         }
     };
@@ -135,8 +139,8 @@ pub(crate) fn written(
 
 /// Returns where `text` stops being TOML, as `error` says, and why, with that place.
 fn not_toml(text: &str, error: &toml::de::Error) -> (Place, String) {
-    let at = error.span().map_or(0, |span| span.start);
-    let before = text.get(..at).unwrap_or_default();
+    let offset = error.span().map_or(0, |span| span.start);
+    let before = text.get(..offset).unwrap_or_default();
     let line = before.matches('\n').count() + 1;
     let column = before
         .rsplit('\n')

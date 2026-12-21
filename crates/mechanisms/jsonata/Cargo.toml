@@ -18,6 +18,8 @@ workspace = true
 jsonata-core = { version = "2.3.1", default-features = false }
 serde_json.workspace = true
 
-# proptest generates the values that the properties are checked over.
+# proptest runs the properties, and json-strategies generates the values that
+# they are checked over.
 [dev-dependencies]
+json-strategies.workspace = true
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }

@@ -10,7 +10,9 @@ import jsonschema
 import pytest
 from pydantic import JsonValue, TypeAdapter, ValidationError
 
-from kinegraph.runs import calls, model
+from kinegraph import model
+from kinegraph.model import Model
+from kinegraph.runs import calls
 from kinegraph.runs.calls import (
     Beat,
     BeatReply,
@@ -24,7 +26,6 @@ from kinegraph.runs.calls import (
     Take,
     TakeReply,
 )
-from kinegraph.runs.model import Model
 
 # The folder of the generator's configuration, the model that it writes, its base, and its schema.
 PYTHON = Path(__file__).parents[3]
@@ -247,8 +248,8 @@ def test_a_model_that_the_schema_does_not_say_is_stale(
     """A model that was edited by hand, or left behind by a change of its schema, fails the check.
 
     Scenario: the generator checks a copy of the committed model with the worker's profile, first
-    as it is, then with a field taken out. The copy stands where the model stands, beside its base
-    and under a copy of the settings, as the formatter sorts an import by the files that it finds.
+    as it is, then with a field taken out. The copy and its base stand where they stand in the
+    package, under a copy of the settings, as the formatter sorts an import by the files it finds.
 
     Expected behavior:
     - the copy as it is passes;
@@ -257,7 +258,7 @@ def test_a_model_that_the_schema_does_not_say_is_stale(
     shutil.copy(PYTHON / "pyproject.toml", tmp_path)
     copy = tmp_path / MODEL.relative_to(PYTHON)
     copy.parent.mkdir(parents=True)
-    shutil.copy(BASE, copy.parent)
+    shutil.copy(BASE, tmp_path / BASE.relative_to(PYTHON))
     text = MODEL.read_text(encoding="utf-8").replace(there, planted)
     copy.write_text(text, encoding="utf-8")
     command = shutil.which("datamodel-codegen")

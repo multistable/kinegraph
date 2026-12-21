@@ -12,7 +12,7 @@ use hyper::{Method, Request, Response};
 use listen::{Answers, Cut, Phase, Phases, read_off};
 use output::{Reason, ReasonItem, Reasons, Refusal};
 use principals::{Gate, Mode, OwnAddresses};
-use requests::{Admitted, Judge, Judged, Table, WHOAMI, answer_whoami, json, problem};
+use requests::{Admitted, Calls, Judge, Judged, WHOAMI, answer_whoami, json, problem};
 use settings::Settings;
 use ui_files::File;
 
@@ -67,9 +67,9 @@ enum Outside {
     Whoami,
 }
 
-/// Returns the table of the calls that the program serves.
-fn table() -> Table<InSpace, Outside> {
-    Table::new([], [(WHOAMI, Outside::Whoami)])
+/// Returns the calls that the program serves.
+fn calls() -> Calls<InSpace, Outside> {
+    Calls::new([], [(WHOAMI, Outside::Whoami)])
 }
 
 /// What answers each call of the server.
@@ -90,7 +90,7 @@ impl Routes {
         Self {
             described: described.into(),
             phases,
-            judge: Judge::new(table(), gate, BOUNDS),
+            judge: Judge::new(calls(), gate, BOUNDS),
             deployed: NothingDeployed,
         }
     }
@@ -129,16 +129,16 @@ impl Answers for Routes {
         Ok(match self.judge.judge(&head, body).await? {
             Judged::Refused(refusal) => problem(refusal),
             Judged::Admitted(Admitted::Outside {
-                call: Outside::Whoami,
+                answered: Outside::Whoami,
                 principal,
                 body,
             }) => answer_whoami(&principal, &body, &self.deployed).await,
             Judged::Admitted(Admitted::InSpace {
-                call,
+                answered,
                 principal: _,
                 space: _,
                 body: _,
-            }) => match call {},
+            }) => match answered {},
         })
     }
 }
@@ -183,33 +183,15 @@ mod tests {
     use requests::{InSpace, Method, Outside};
     use settings::{Given, Settings, read};
 
-    use super::{gate, table};
-    use crate::tables::{quoted, table as page_table};
+    use super::{calls, gate};
+    use crate::tables::{quoted, table};
 
     /// The page that states the calls, as the repository holds it.
     const API: &str = include_str!("../../../../docs/spec/api.md");
 
-    /// Returns how the pages write a context's name.
-    fn context_name(context: Context) -> String {
-        serde_json::to_value(context)
-            .unwrap()
-            .as_str()
-            .unwrap()
-            .to_owned()
-    }
-
-    /// Returns how the pages write a permission's name.
-    fn permission_name(permission: Permission) -> String {
-        serde_json::to_value(permission)
-            .unwrap()
-            .as_str()
-            .unwrap()
-            .to_owned()
-    }
-
     /// Returns the rows of the table of calls of `context`'s section of API §7, each as its first cell's quoted text and its permission, `none` where it needs none; none where it has no such section.
     fn calls_of(context: Context) -> Vec<(String, String)> {
-        let heading = format!(" {}", context_name(context));
+        let heading = format!(" {}", context.name());
         let Some((_, from)) = API.split_once("\n## 7. The calls") else {
             return Vec::new();
         };
@@ -219,8 +201,8 @@ mod tests {
         }) else {
             return Vec::new();
         };
-        let rows = page_table(section, "| Call | Permission |")
-            .or_else(|| page_table(section, "| Route | Permission |"))
+        let rows = table(section, "| Call | Permission |")
+            .or_else(|| table(section, "| Route | Permission |"))
             .unwrap_or_default();
         rows.iter()
             .skip(1)
@@ -235,48 +217,46 @@ mod tests {
     }
 
     /// Returns whether a call in a space is a row of its context's table, by its name or its route, with its permission.
-    fn in_space_on_page(row: &InSpace) -> bool {
-        let context = context_name(row.context);
-        let route = format!("POST /v1/spaces/{{space}}/{context}/{}", row.call);
-        calls_of(row.context).iter().any(|(call, permission)| {
-            (*call == row.call || *call == route) && *permission == permission_name(row.permission)
+    fn in_space_on_page(route: &InSpace) -> bool {
+        let context = route.context.name();
+        let written = format!("POST /v1/spaces/{{space}}/{context}/{}", route.call);
+        calls_of(route.context).iter().any(|(call, permission)| {
+            (*call == route.call || *call == written) && *permission == route.permission.name()
         })
     }
 
     /// Returns whether a call outside every space is a row of a context's table, by its route, with its permission.
-    fn outside_on_page(row: &Outside) -> bool {
-        let method = match row.method {
+    fn outside_on_page(route: &Outside) -> bool {
+        let method = match route.method {
             Method::Get => "GET",
             Method::Post => "POST",
         };
-        let route = format!("{method} {}", row.path);
-        let needs = row
-            .permission
-            .map_or_else(|| "none".to_owned(), permission_name);
+        let written = format!("{method} {}", route.path);
+        let needs = route.permission.map_or("none", Permission::name);
         Context::ALL.iter().any(|&context| {
             calls_of(context)
                 .iter()
-                .any(|(call, permission)| *call == route && *permission == needs)
+                .any(|(call, permission)| *call == written && *permission == needs)
         })
     }
 
     /// Each call that the program serves is a row of the API page's tables of calls, with the page's permission.
     ///
-    /// Scenario: each call of the program's table is looked for in the tables of API §7: a call in a space in its context's section, by its name or its route, and one outside every space by its route; then calls planted beside them are: `whoami` by `GET`, `whoami` needing `read`, and runs' `start` needing `read`, none of which the page states, and runs' `start` needing `start`, which it does.
+    /// Scenario: each call that the program serves is looked for in the tables of API §7: a call in a space in its context's section, by its name or its route, and one outside every space by its route; then calls planted beside them are: `whoami` by `GET`, `whoami` needing `read`, and runs' `start` needing `read`, none of which the page states, and runs' `start` needing `start`, which it does.
     ///
     /// Expected behavior:
     /// - each of the program's calls is found, with the page's permission;
     /// - the three planted calls that the page does not state are not found, and runs' `start` needing `start` is.
     #[test]
     fn each_call_of_the_program_is_a_row_of_the_page() {
-        let table = table();
-        for row in table.in_space() {
-            assert!(in_space_on_page(&row.route), "{row:?}");
+        let calls = calls();
+        for call in calls.in_space() {
+            assert!(in_space_on_page(&call.route), "{call:?}");
         }
-        for row in table.outside() {
-            assert!(outside_on_page(&row.route), "{row:?}");
+        for call in calls.outside() {
+            assert!(outside_on_page(&call.route), "{call:?}");
         }
-        assert!(table.outside().count() > 0);
+        assert!(calls.outside().count() > 0);
 
         let whoami = Outside {
             method: Method::Post,

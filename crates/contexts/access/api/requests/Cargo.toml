@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-requests"
-description = "How every request is judged, in one order, over the table of calls that the program serves; the problem that a refusal is answered with; and access's own call, whoami."
+description = "How every request is judged, in one order, over the calls that the program serves; the problem that a refusal is answered with; and access's own call, whoami."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -22,6 +22,7 @@ http-body-util = { version = "0.1.5", default-features = false }
 hyper = { version = "1.12.0", default-features = false }
 listen.workspace = true
 output.workspace = true
+pointer.workspace = true
 principals.workspace = true
 serde = { version = "1.0.228", default-features = false, features = ["std"] }
 serde_json = { workspace = true, features = ["unbounded_depth"] }
@@ -30,5 +31,5 @@ whoami.workspace = true
 # The tests run the judge on a runtime of their own, and find a listed credential
 # by its SHA-256 as the settings will write it.
 [dev-dependencies]
-sha2 = { version = "0.11.3", default-features = false }
+sha2.workspace = true
 tokio = { version = "1.54.1", default-features = false, features = ["rt", "time"] }

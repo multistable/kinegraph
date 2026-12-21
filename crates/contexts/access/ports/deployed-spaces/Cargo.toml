@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-deployed-spaces"
-description = "The port by which access learns the spaces in which something was deployed, and the suite that each adapter passes."
+description = "The port by which access learns the spaces in which something was deployed, the suite that each adapter passes, and what runs a future that is ready at once."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
