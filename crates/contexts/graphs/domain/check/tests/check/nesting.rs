@@ -122,3 +122,35 @@ fn of_a_character_and_a_level_past_the_bound_the_first_written_is_found() {
     let column = opened(257).chars().count();
     assert_eq!(refused(&after), [finding("", 1, column, &too_deep())]);
 }
+
+/// Of a fault that the parser refuses and a level past the bound, the one written first is the finding, as the depth is judged apart from the parser.
+///
+/// Scenario: a list whose items miss a comma, a list whose item is a bare word, and a comment, each before lists and objects, alternately, opened 300 levels; and the same 300 levels with a comment after them.
+///
+/// Expected behavior:
+/// - the first three are refused where the parser stopped, in its sentence: after the first item, where its comma belongs, at column 3; at the word, column 2; at the comment, column 1;
+/// - the last is refused at the 257th opening bracket, as a file nested past the bound.
+#[test]
+fn of_a_fault_of_the_parser_and_a_level_past_the_bound_the_first_written_is_found() {
+    let comma = "The file is not JSON: a value follows an item or a member with no comma between them, as the digits after a number's leading 0 do.";
+    let word = "The file is not JSON: it writes what JSON does not, such as a word but true, false and null.";
+    let comment = "The file is not JSON: it holds a comment, and JSON has none.";
+    let levels = opened(300);
+    for (before, column, message) in [
+        ("[1 2, ", 3, comma),
+        ("[a, ", 2, word),
+        ("// c\n", 1, comment),
+    ] {
+        let text = format!("{before}{levels}");
+        assert_eq!(
+            refused(&text),
+            [finding("", 1, column, message)],
+            "{before:?}"
+        );
+    }
+    let column = opened(257).chars().count();
+    assert_eq!(
+        refused(&format!("{levels}// c")),
+        [finding("", 1, column, &too_deep())]
+    );
+}
