@@ -210,7 +210,7 @@ notice-rgx = "SPDX-License-Identifier[:] Apache-2\\.0"
 # packages support. A suppression that no longer silences anything fails.
 [tool.pyright]
 include = ["kinegraph"]
-extraPaths = ["kinegraph/src"]
+extraPaths = ["kinegraph/src", "kinegraph/tests/aids"]
 typeCheckingMode = "strict"
 pythonVersion = "3.11"
 reportUnnecessaryTypeIgnoreComment = "error"
@@ -249,7 +249,7 @@ layers = [
 [tool.pytest.ini_options]
 minversion = "9.0"
 testpaths = ["kinegraph/tests"]
-pythonpath = ["kinegraph/src"]
+pythonpath = ["kinegraph/src", "kinegraph/tests/aids"]
 addopts = ["--strict-config", "--strict-markers"]
 xfail_strict = true
 # A test that takes longer fails, in seconds, as in TypeScript.
