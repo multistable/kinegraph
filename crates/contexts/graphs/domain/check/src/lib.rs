@@ -5,10 +5,11 @@
 //! The text is JSON as RFC 8259 writes it, and no more: no comment, no comma after the last
 //! item, no text in single quotes, no number in hexadecimal or with a plus sign, no control
 //! character in a text, outside a text no white space but JSON's four and no character beyond
-//! ASCII, and one value. One pass over the text judges each character that JSON writes nowhere
-//! or in a text only as an escape, and how deep the text nests: one that nests deeper than
-//! [`MOST_NESTING`] is refused at the bracket that opens the level past it, however deep it goes
-//! (bounds §1). The parser judges the rest. A `\u` escape that writes half of a surrogate pair
+//! ASCII, and one value. A pass over the text judges, apart, each character that JSON writes
+//! nowhere or in a text only as an escape, and how deep the text nests, as `nesting` counts it:
+//! one that nests deeper than [`MOST_NESTING`] is refused at the bracket that opens the level
+//! past it, however deep it goes (bounds §1). Of the two faults, the pass's is the one written
+//! first. The parser judges the rest. A `\u` escape that writes half of a surrogate pair
 //! alone, which RFC 8259's grammar writes, is refused too, as `serde_json` refuses it: no
 //! Unicode text can hold it.
 //!

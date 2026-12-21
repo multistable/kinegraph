@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-nesting"
+description = "How deep JSON's bytes nest: the bracket or the brace that opens the first level past a bound, counted outside texts in double quotes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

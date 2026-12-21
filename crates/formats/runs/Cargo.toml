@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-runs"
-description = "The published language of runs: what a worker and the engine say in the worker's three calls, a failure, and the violation that describes a value that does not pass."
+description = "The published language of runs: what a worker and the engine say in the worker's three calls, a failure, the violation that describes a value that does not pass, an instant, a firing's phase, a run's status and its edition, and what happens to a run, what its steps ask for, and its state."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,9 +12,17 @@ publish.workspace = true
 [lints]
 workspace = true
 
+# pointer says where a state read differs from what this build writes.
 [dependencies]
 access.workspace = true
 graphs.workspace = true
+pointer.workspace = true
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
 serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
 serde_json.workspace = true
+# jiff reads an instant's date and time, so that a day that does not exist is refused.
+jiff.workspace = true
+
+# proptest generates the occurrences, the commands and the states that are read back as written.
+[dev-dependencies]
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
