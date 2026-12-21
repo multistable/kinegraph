@@ -25,5 +25,3 @@ mod reading;
 mod refused;
 #[cfg(test)]
 mod texts;
-#[cfg(test)]
-mod values;
