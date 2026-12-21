@@ -14,7 +14,7 @@ use kinegraph_runs::{
 use pointer::Pointer;
 use serde_json::{Map, json};
 
-/// The key of the job that the values name: the work of `refund`'s firing under the root tag. The literals of the occurrences, the commands and the state name it too.
+/// The key of the job that the values name: the work of `refund`'s firing under the root tag. The literals of the commands and of the state name it too.
 pub(crate) const JOB: &str = r#"["run-1",["refund",[]]]"#;
 
 /// Returns what a value writes as JSON, or null where it cannot be written.

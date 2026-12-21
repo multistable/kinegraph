@@ -8,21 +8,21 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// A run's id: the text that names one run of a workflow, which is also the id of the occurrence that started the run (machine §2). It is compared and sent back as it is written, and no part is read out of it.
+/// A run's id: the text that names one run of a workflow, which is also the id of the occurrence that started the run (machine §2). A worker writes it in its logs as it is written, and reads no part out of it.
 #[derive(
     Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
 )]
 #[serde(transparent)]
 pub struct RunId(pub String);
 
-/// A firing's tag: the text that tells apart the firings of one node in one run (machine §4). It is `[]` for the root tag, and else the JSON list of the node, the port and the id of the token that made it. It is compared and sent back as it is written, and no part is read out of it.
+/// A firing's tag: the text that tells apart the firings of one node in one run (machine §4). It is `[]` for the root tag, and else the JSON list of the node, the port and the id of the token that made it. A worker writes it in its logs as its SHA-256 (worker §2), and reads no part out of it.
 #[derive(
     Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
 )]
 #[serde(transparent)]
 pub struct Tag(pub String);
 
-/// A job's key: the text that names one job of a run, the same for every attempt at it, which is the JSON list of the run's id and the firing, in canonical form (machine §4). It is compared, hashed and sent back as it is written, and no part is read out of it. Work that must happen once is made safe to repeat by it.
+/// A job's key: the text that names one job of a run, the same for every attempt at it (machine §4). It is compared, hashed and sent back as it is written, and no part is read out of it. Work that must happen once is made safe to repeat by it.
 #[derive(
     Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
 )]

@@ -179,7 +179,7 @@
     },
     "JobKey": {
       "type": "string",
-      "description": "A job's key: the text that names one job of a run, the same for every attempt at it, which is the JSON list of the run's id and the firing, in canonical form (machine §4). It is compared, hashed and sent back as it is written, and no part is read out of it. Work that must happen once is made safe to repeat by it."
+      "description": "A job's key: the text that names one job of a run, the same for every attempt at it (machine §4). It is compared, hashed and sent back as it is written, and no part is read out of it. Work that must happen once is made safe to repeat by it."
     },
     "KindName": {
       "type": "string",
@@ -193,7 +193,7 @@
     },
     "RunId": {
       "type": "string",
-      "description": "A run's id: the text that names one run of a workflow, which is also the id of the occurrence that started the run (machine §2). It is compared and sent back as it is written, and no part is read out of it."
+      "description": "A run's id: the text that names one run of a workflow, which is also the id of the occurrence that started the run (machine §2). A worker writes it in its logs as it is written, and reads no part out of it."
     },
     "Name": {
       "type": "string",
@@ -202,7 +202,7 @@
     },
     "Tag": {
       "type": "string",
-      "description": "A firing's tag: the text that tells apart the firings of one node in one run (machine §4). It is `[]` for the root tag, and else the JSON list of the node, the port and the id of the token that made it. It is compared and sent back as it is written, and no part is read out of it."
+      "description": "A firing's tag: the text that tells apart the firings of one node in one run (machine §4). It is `[]` for the root tag, and else the JSON list of the node, the port and the id of the token that made it. A worker writes it in its logs as its SHA-256 (worker §2), and reads no part out of it."
     },
     "Space": {
       "type": "string",
@@ -259,7 +259,7 @@
     "Instant": {
       "type": "string",
       "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{0,8}[1-9])?Z$",
-      "description": "An instant: text in the form of RFC 3339, in UTC, written `YYYY-MM-DDTHH:MM:SSZ`, with a fraction of a second of 1 to 9 digits, the last of them not `0`, after the seconds where it has one (types §2.6). It names an instant to the nanosecond."
+      "description": "An instant, as the engine writes it: text in the form of RFC 3339, in UTC, written `YYYY-MM-DDTHH:MM:SSZ`, with a fraction of a second of 1 to 9 digits, the last of them not `0`, after the seconds where it has one; its seconds are `00` to `59` (types §2.6). It names an instant to the nanosecond."
     },
     "Beat": {
       "type": "object",
