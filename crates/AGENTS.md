@@ -15,7 +15,7 @@
 
 ## Map
 
-- A context or a row whose folder holds an `AGENTS.md`: mapped by that hub.
+- A folder that holds an `AGENTS.md`: mapped by that hub.
 - `crates/formats/<context>`: a context's published language.
 - `crates/formats/output`: what the program says of itself and of a refusal, and the generator of `contracts/`.
 - `crates/hosts/kinegraph`: the program.
