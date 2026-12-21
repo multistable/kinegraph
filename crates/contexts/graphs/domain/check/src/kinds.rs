@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The kinds that this build checks, each with the ports that its configuration gives a node
-//! (kinds §2, §4, §7, §9), and the name of each kind that it does not check.
+//! The kinds that this build checks, each with what its configuration takes and the ports that
+//! it gives a node (kinds §2, §4, §7, §9), and the name of each kind that it does not check.
 
 use graphs::Name;
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
-use crate::findings::{Findings, Object};
+use crate::findings::{Findings, Object, expression};
 use crate::graph::Shape;
 
 /// A node's ports, each once, with where a finding of it points.
@@ -53,6 +53,9 @@ const UNCHECKED: [&str; 14] = [
     "agent",
 ];
 
+/// The longest a wait may last, in seconds: 30 days (kinds §4).
+const LONGEST_WAIT: f64 = 2_592_000.0;
+
 /// Returns what the kind of `name`, at `version`, is to this build; none where kinegraph
 /// carries no such kind: one with no namespace that is not of its own, at version `1`.
 pub(crate) fn carried(name: &str, version: &str) -> Option<Carried> {
@@ -96,12 +99,12 @@ impl Core {
         }
     }
 
-    /// Judges `with`, a node's configuration at `at`, as far as the node's ports, and returns
-    /// them, each once, with where a finding of it points: of a switch, at the first case or
-    /// the default that names it, in the order written; of the others, `main`, at the node. None
-    /// where a port's name is refused, or the configuration is no object, so that no edge is
-    /// judged by ports half read. `with` is an empty object where the node writes none, at the
-    /// node.
+    /// Judges `with`, a node's configuration at `at`, as the kind takes it, and returns the
+    /// node's ports, each once, with where a finding of it points: of a switch, at the first
+    /// case or the default that names it, in the order written; of the others, `main`, at the
+    /// node. None where a port's name is refused, or the configuration is no object, so that
+    /// no edge is judged by ports half read. `with` is an empty object where the node writes
+    /// none, at the node.
     pub(crate) fn configuration(
         self,
         findings: &mut Findings,
@@ -110,10 +113,32 @@ impl Core {
     ) -> Option<Ports> {
         let what = Object::Configuration(self.name());
         let main = Some(vec![(Name("main".to_owned()), at.clone())]);
-        let object = findings.object(at, with, what)?;
+        let takes: &[&str] = match self {
+            Self::OnStart => &["event_schema", "input_mapping"],
+            Self::Transform => &["value", "value_schema"],
+            Self::Switch => &["cases", "default_port", "mode"],
+            Self::Wait => &["duration_seconds", "until"],
+        };
+        let object = findings.object(at, with, what, takes)?;
         match self {
-            Self::OnStart | Self::Transform | Self::Wait => main,
+            Self::OnStart => {
+                if let Some(schema) = object.get("event_schema") {
+                    findings.schema(&at.key("event_schema"), schema);
+                }
+                main
+            }
+            Self::Transform => {
+                findings.required(at, object, what, "value");
+                if let Some(schema) = object.get("value_schema") {
+                    findings.schema(&at.key("value_schema"), schema);
+                }
+                main
+            }
             Self::Switch => switch(findings, at, object),
+            Self::Wait => {
+                wait(findings, at, object);
+                main
+            }
         }
     }
 }
@@ -123,6 +148,8 @@ impl Core {
 /// refused, whatever the default names.
 fn switch(findings: &mut Findings, at: &Pointer, object: &Map<String, Value>) -> Option<Ports> {
     let what = Object::Configuration("switch");
+    let modes = [("first_match", ()), ("all_matches", ())];
+    findings.one_of(at, object, "mode", &modes);
     let mut ports: Ports = Vec::new();
     let mut whole = true;
     let cases = findings.required(at, object, what, "cases");
@@ -140,10 +167,12 @@ fn switch(findings: &mut Findings, at: &Pointer, object: &Map<String, Value>) ->
             Some(cases) => {
                 for (index, case) in cases.iter().enumerate() {
                     let at = listed.index(index);
-                    let Some(case) = findings.object(&at, case, Object::Case) else {
+                    let Some(case) = findings.object(&at, case, Object::Case, &["port", "when"])
+                    else {
                         whole = false;
                         continue;
                     };
+                    findings.required(&at, case, Object::Case, "when");
                     let port = findings.required(&at, case, Object::Case, "port");
                     let at = at.key("port");
                     let Some(port) = port.and_then(|port| findings.name(&at, port)) else {
@@ -178,4 +207,38 @@ fn switch(findings: &mut Findings, at: &Pointer, object: &Map<String, Value>) ->
         }
     }
     whole.then_some(ports)
+}
+
+/// Judges a wait's configuration: exactly one of its two fields, and a literal length of time
+/// within its bounds (kinds §4, §9).
+fn wait(findings: &mut Findings, at: &Pointer, object: &Map<String, Value>) {
+    let (duration, until) = (object.get("duration_seconds"), object.get("until"));
+    match (duration, until) {
+        (Some(_), Some(_)) => {
+            let message = "A wait states one of \"duration_seconds\" and \"until\", and this one \
+                           states both.";
+            findings.add(at.clone(), message.to_owned());
+        }
+        (None, None) => {
+            let message = "A wait states one of \"duration_seconds\" and \"until\", and this one \
+                           states neither.";
+            findings.add(at.clone(), message.to_owned());
+        }
+        (Some(_), None) | (None, Some(_)) => {}
+    }
+    if until.is_some() {
+        let message = "This build does not check \"until\".";
+        findings.add(at.key("until"), message.to_owned());
+    }
+    let Some(duration) = duration.filter(|duration| !expression(duration)) else {
+        return;
+    };
+    let seconds = duration
+        .as_f64()
+        .filter(|seconds| seconds.fract() == 0.0 && (1.0..=LONGEST_WAIT).contains(seconds));
+    if seconds.is_none() {
+        let message = "A wait lasts a whole number of seconds from 1 to 2,592,000, and this value \
+                       is not one.";
+        findings.add(at.key("duration_seconds"), message.to_owned());
+    }
 }
