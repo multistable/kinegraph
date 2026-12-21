@@ -255,10 +255,10 @@ fn a_sqlite_store_has_its_file_and_a_store_of_another_kind_has_none() {
 
 /// A store's file that the server cannot read is refused, saying why and not repeating its path, and one that is missing is not, since whatever makes the store makes it, with the folders above it (settings §4.8). What the path is is asked before it is opened, and a path that names a folder is refused whether or not anything is there.
 ///
-/// Scenario: `store.data` is given, by its variable, a folder; the null device, which is no regular file; a file that no one may read, which is let be read again once it has been tried; a path under a file, as though it were a folder; a path that ends in a separator, where nothing is, and then where a folder is; a file that is there; and a file under folders that are not there.
+/// Scenario: `store.data` is given, by its variable, a folder; the null device, which is no regular file; a file that no one may read, which is let be read again once it has been tried; a path under a file, as though it were a folder; a path that ends in a separator, where nothing is, and then where a folder is; a path that ends in `/.`, and one that ends in `/..`, each where nothing is; a file that is there; and a file under folders that are not there.
 ///
 /// Expected behavior:
-/// - the first six are each refused as `store.data`, from the variable, with the change that names a file and says why: a folder; not a file; what the system says as the file is opened, and as the path under a file is asked; a folder's name, not a file's, twice; no change repeats the path;
+/// - the first eight are each refused as `store.data`, from the variable, with the change that names a file and says why: a folder; not a file; what the system says as the file is opened, and as the path under a file is asked; a folder's name, not a file's, four times; no change repeats the path;
 /// - the last two are read, each a `sqlite` store in that file.
 #[test]
 fn a_store_file_that_cannot_be_read_is_refused_and_a_missing_one_is_not() {
@@ -272,6 +272,8 @@ fn a_store_file_that_cannot_be_read_is_refused_and_a_missing_one_is_not() {
     let named = |path: &PathBuf| path.to_str().unwrap().to_owned();
     let ending = format!("{}/", named(&folder().join("stores")));
     let a_folder_ending = format!("{}/", named(&folder()));
+    let dot = format!("{}/.", named(&folder().join("missing")));
+    let dot_dot = format!("{}/..", named(&folder().join("missing")));
 
     let a_folder = refused(data(&named(&folder())));
     let null = refused(data("/dev/null"));
@@ -282,6 +284,8 @@ fn a_store_file_that_cannot_be_read_is_refused_and_a_missing_one_is_not() {
     let under_said = said(&under);
     let ending_nowhere = refused(data(&ending));
     let ending_in_a_folder = refused(data(&a_folder_ending));
+    let ending_in_dot = refused(data(&dot));
+    let ending_in_dot_dot = refused(data(&dot_dot));
     let read_there = kept(data(&named(&there)));
     let read_missing = kept(data(&named(&missing)));
 
@@ -301,6 +305,8 @@ fn a_store_file_that_cannot_be_read_is_refused_and_a_missing_one_is_not() {
     );
     assert_eq!(ending_nowhere, change(folder_named));
     assert_eq!(ending_in_a_folder, change(folder_named));
+    assert_eq!(ending_in_dot, change(folder_named));
+    assert_eq!(ending_in_dot_dot, change(folder_named));
     assert_eq!(
         [read_there, read_missing],
         [there, missing].map(|data| Store::Sqlite { data })
