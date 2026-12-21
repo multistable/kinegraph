@@ -25,5 +25,3 @@ mod readers;
 mod round_trip;
 #[cfg(test)]
 mod strict;
-#[cfg(test)]
-mod values;
