@@ -30,7 +30,7 @@ fn unread(schema: &Value) -> Option<Unread> {
 fn a_reference_that_does_not_resolve_inside_the_schema_is_unread() {
     let draft_7 = "http://json-schema.org/draft-07/schema#";
     let file = format!(
-        "file://{}/../../../contracts/schemas/problem.v1.json",
+        "file://{}/tests/validator/referenced.json",
         env!("CARGO_MANIFEST_DIR")
     );
     for schema in [

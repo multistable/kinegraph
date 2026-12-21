@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The one order of what a value does not meet: by pointer into the value, then by pointer into
-//! the schema, step by step, with an index read as a number; and no order of keys changes it.
+//! the schema, step by step, with an index read as a number, and in the package's own order where
+//! both pointers are the same; and no order of keys changes it.
 
 use kinegraph_validator::{Found, Unmet, Validator};
 use pointer::Pointer;
@@ -103,6 +104,37 @@ fn what_a_value_does_not_meet_comes_by_pointer_into_the_value_then_into_the_sche
         found: Found::String,
     };
     assert_eq!(unmet(&schema, &value).first(), Some(&first));
+}
+
+/// What a value does not meet at one pointer, of keywords at one pointer, keeps the order in
+/// which the package gave it.
+///
+/// Scenario: a schema that is a `$ref` to the 2020-12 draft's own schema, and whose `properties`
+/// hold an `anyOf` for `type` as the draft's own schema does, is given a value whose `type` is
+/// text, which meets neither.
+///
+/// Expected behavior:
+/// - two unmets, each at `/type` with `anyOf` at `/properties/type/anyOf` and `String`: first
+///   that of this schema's own `anyOf`, with its value, and then that of the draft's, with none,
+///   as the package gave them.
+#[test]
+fn what_ties_on_both_pointers_keeps_the_package_s_order() {
+    let schema = json!({
+        "$ref": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {"type": {"anyOf": [{"type": "integer"}, {"type": "boolean"}]}}
+    });
+    let tied = |expected: Option<Value>| Unmet {
+        at: crate::at("/type"),
+        keyword: "anyOf".to_owned(),
+        keyword_at: crate::at("/properties/type/anyOf"),
+        expected,
+        found: Found::String,
+    };
+    let own = json!([{"type": "integer"}, {"type": "boolean"}]);
+    assert_eq!(
+        unmet(&schema, &json!({"type": "x"})),
+        [tied(Some(own)), tied(None)]
+    );
 }
 
 /// Returns the values that the property is checked over: objects with up to six of the keys

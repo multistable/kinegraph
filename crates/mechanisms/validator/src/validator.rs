@@ -99,8 +99,9 @@ impl Validator {
     /// Returns every keyword of the schema that `value` does not meet, in one order: by `at`,
     /// then by `keyword_at`, each compared step by step: a step written as a whole number with
     /// no leading zero, a list's index or an object's key alike, is read as that number and
-    /// comes before every other step, and the rest come by their text. An empty list means that
-    /// `value` passes.
+    /// comes before every other step, and the rest come by their text. The sort is stable, so
+    /// that unmets at the same two pointers keep the order in which the package gave them, which
+    /// is the order of its keywords. An empty list means that `value` passes.
     ///
     /// # Examples
     ///
