@@ -168,7 +168,7 @@ impl JsonSchema for Problem {
     }
 }
 
-/// Returns the schema of a reason's details, as a problem of that reason writes them, or none for a reason of which no problem can be made until its details have a type.
+/// Returns the schema of a reason's details, as a problem of that reason writes them, or none for a reason of which no problem can be made yet: one whose details have no type, or `answer_refused`, which waits for its route.
 ///
 /// No schema closes the details, nor the problem: a client reads past a member that it does not know (API §1, §9). That a problem writes the seven members, and details under its reason's keys alone, is held by the test `a_problem_writes_its_reasons_keys_alone`.
 fn details(reason: Reason, generator: &mut SchemaGenerator) -> Option<Schema> {

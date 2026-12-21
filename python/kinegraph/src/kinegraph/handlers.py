@@ -35,7 +35,7 @@ from kinegraph.manifested import (
     refusal,
     schema_of,
 )
-from kinegraph.runs.calls import EffectJob, Failure, SettleFailure, SettleResult, Violation
+from kinegraph.runs.calls import EffectJob, Failure, Found, SettleFailure, SettleResult, Violation
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -457,7 +457,7 @@ def _violation(error: ValidationError, given: JsonValue) -> Violation:
             break
         shared.append(steps[0])
     at = tuple(shared)
-    found = _kind(reached[at]) if at in reached else "missing"
+    found = _kind(reached[at]) if at in reached else Found.missing
     return Violation(at=pointer(at), expected=first["msg"], found=found)
 
 
@@ -479,14 +479,14 @@ def _reached(
     return reached
 
 
-def _kind(value: object) -> str:
+def _kind(value: object) -> Found:
     """Returns the kind of a JSON value, as a violation says what it found."""
     if value is None:
-        return "null"
+        return Found.null
     if isinstance(value, bool):
-        return "boolean"
+        return Found.boolean
     if isinstance(value, int | float):
-        return "number"
+        return Found.number
     if isinstance(value, str):
-        return "string"
-    return "array" if isinstance(value, list) else "object"
+        return Found.string
+    return Found.array if isinstance(value, list) else Found.object

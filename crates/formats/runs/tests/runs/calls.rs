@@ -5,11 +5,13 @@ use std::num::NonZeroU32;
 use std::time::Duration;
 
 use access::Space;
+use found::Found;
 use graphs::{ErrorType, KindAndVersion, KindName, KindVersion, Name, One};
 use kinegraph_runs::{
     Beat, BeatReply, BeatVerdict, Error, Failure, Job, SecretRead, Settle, SettleReply, Settlement,
     Take, TakeReply, Violation, Work,
 };
+use pointer::Pointer;
 use serde_json::{Map, json};
 
 /// The key of the job that the values name.
@@ -79,10 +81,10 @@ pub(crate) fn bare_job(space: Space) -> Job {
 
 /// Returns an attempt at an effect's work in a space with every field given: a connection, and one secret read. A name that is no secret's would leave the list empty, which the tests of what it writes would see.
 pub(crate) fn full_job(space: Space) -> Job {
-    let secret = "shop_key".parse().ok().map(|name| SecretRead {
-        name,
-        at: "/key".to_owned(),
-    });
+    let secret = "shop_key"
+        .parse()
+        .ok()
+        .and_then(|name| SecretRead::new(name, Pointer::root().key("key")));
     job(space, Some("shop-eu"), secret.into_iter().collect())
 }
 
@@ -151,9 +153,9 @@ pub(crate) fn settles() -> [Settle; 3] {
 /// Returns a violation.
 pub(crate) fn violation() -> Violation {
     Violation {
-        at: "/refund".to_owned(),
+        at: Pointer::root().key("refund"),
         expected: "text".to_owned(),
-        found: "number".to_owned(),
+        found: Found::Number,
     }
 }
 

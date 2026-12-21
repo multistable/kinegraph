@@ -21,6 +21,7 @@ members = [
     "crates/mechanisms/jsonata",
     "crates/mechanisms/predicate",
     "crates/mechanisms/validator",
+    "crates/utils/found",
     "crates/utils/json-strategies",
     "crates/utils/listen",
     "crates/utils/nesting",
@@ -58,6 +59,7 @@ publish = false
 [workspace.dependencies]
 access = { package = "kinegraph-access", path = "crates/formats/access" }
 deployed-spaces = { package = "kinegraph-deployed-spaces", path = "crates/contexts/access/ports/deployed-spaces" }
+found = { package = "kinegraph-found", path = "crates/utils/found" }
 graphs = { package = "kinegraph-graphs", path = "crates/formats/graphs" }
 json-strategies = { package = "kinegraph-json-strategies", path = "crates/utils/json-strategies" }
 listen = { package = "kinegraph-listen", path = "crates/utils/listen" }

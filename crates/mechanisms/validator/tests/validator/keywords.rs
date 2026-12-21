@@ -2,7 +2,8 @@
 //! Each keyword of the language of types, each refinement and each other keyword that refuses a
 //! value: a value that passes, and one that does not, with every field of what it does not meet.
 
-use kinegraph_validator::{Found, Unmet};
+use found::Found;
+use kinegraph_validator::Unmet;
 use serde_json::{Value, json};
 
 use crate::unmet;
