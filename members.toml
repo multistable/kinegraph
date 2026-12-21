@@ -207,6 +207,11 @@ run = "uv run --directory python --locked datamodel-codegen --check"
 report = "diff"
 fix = "Run `uv run --directory python --locked datamodel-codegen`, and commit what it writes."
 
+[member.python.check.worker-models]
+run = "uv run --directory python --locked datamodel-codegen --profile worker --check"
+report = "diff"
+fix = "Run `uv run --directory python --locked datamodel-codegen --profile worker`, and commit what it writes."
+
 [member.python.check.layout]
 run = "uv run --directory python --locked ruff format --check --output-format github"
 report = "github"

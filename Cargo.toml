@@ -9,6 +9,7 @@ members = [
     "crates/formats/access",
     "crates/formats/graphs",
     "crates/formats/output",
+    "crates/formats/runs",
     "crates/hosts/kinegraph",
     "crates/mechanisms/jsonata",
     "crates/mechanisms/predicate",
@@ -42,6 +43,7 @@ access = { package = "kinegraph-access", path = "crates/formats/access" }
 graphs = { package = "kinegraph-graphs", path = "crates/formats/graphs" }
 listen = { package = "kinegraph-listen", path = "crates/utils/listen" }
 output = { package = "kinegraph-output", path = "crates/formats/output" }
+runs = { package = "kinegraph-runs", path = "crates/formats/runs" }
 ui-files = { package = "kinegraph-ui-files", path = "crates/utils/ui-files" }
 serde_json = { version = "1.0.157", default-features = false, features = ["preserve_order", "std"] }
 # The one reader of JSON whose tree keeps each number's text and each key in its place.

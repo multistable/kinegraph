@@ -540,6 +540,7 @@ dependencies = [
  "jsonschema",
  "kinegraph-access",
  "kinegraph-graphs",
+ "kinegraph-runs",
  "schemars",
  "serde",
  "serde_json",
@@ -552,6 +553,17 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "proptest",
  "regex",
+ "serde_json",
+]
+
+[[package]]
+name = "kinegraph-runs"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+ "kinegraph-graphs",
+ "schemars",
+ "serde",
  "serde_json",
 ]
 
