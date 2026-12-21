@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The shop whose kinds the handlers' tests write, and what more than one test file reads.
+"""The shop whose kinds the tests write, and what their files share.
 
-Each name here stands in two test files or more, and is written once.
+Each name that a test file reads here stands in two test files or more, and is written once.
 """
 
 import json
+from datetime import datetime
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, JsonValue
-from schemas import schema, validate
+from schemas import definition, validate
 
 from kinegraph import Example, Job, StatedFailure, Takes, effect
 from kinegraph.runs.calls import EffectJob, SettleFailure, SettleResult
@@ -77,16 +78,23 @@ def decorated(handler: object, **given: object) -> None:
 KIND = "as in `shop.refund@1`"
 
 
-# The definitions of the worker's calls, by which a body of `settle` is judged.
-CALLS = schema("worker.v1.json")
-
-
 def settled(body: SettleResult | SettleFailure) -> dict[str, JsonValue]:
     """Returns a body of `settle` as a worker writes it, once it has passed its definition."""
     written = json.loads(body.written())
     name = "SettleResult" if isinstance(body, SettleResult) else "SettleFailure"
-    validate(written, {**CALLS, "$ref": f"#/$defs/{name}"})
+    validate(written, definition("worker.v1.json", name))
     return written
+
+
+class Refund(BaseModel):
+    """What a refund takes, which takes no value of another type than its field's."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, use_attribute_docstrings=True)
+
+    order_id: Annotated[str, Takes.expression]
+    """The order to refund."""
+    at: Annotated[datetime, Takes.expression]
+    """When the order was paid."""
 
 
 # The configuration of a refund that a job of the handlers' tests is handed: the order, and when

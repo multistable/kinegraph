@@ -11,12 +11,8 @@ import time
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler
 
-from desk import BEAT as BEATEN
-from desk import Desk, Reply, answered
+from desk import BEAT, PROBLEM, Desk, Reply, answered, problem
 from pydantic import JsonValue
-
-# What every refusal of the test server sends beside its problem.
-PROBLEM = ("Content-Type", "application/problem+json")
 
 # When the test server was asked each call that `by_call` answers, in order.
 ASKED_AT: list[float] = []
@@ -26,26 +22,25 @@ ASKED_AT: list[float] = []
 NAMED = f"run `r1`, node `n1`, tag {hashlib.sha256(b't1').hexdigest()}"
 
 
-def problem(status: int, code: str, reason: str) -> JsonValue:
-    """Returns a server's problem of a class and a reason."""
-    return {
-        "type": f"/v1/reasons/{reason}",
-        "status": status,
-        "title": f"The {reason} title.",
-        "code": code,
-        "reason": reason,
-        "details": {},
-        "fix": f"The {reason} fix.",
-    }
-
-
 # The refusal of a `take` that ends each test's worker.
 ENDING = answered(400, problem(400, "invalid_input", "malformed"), PROBLEM)
 
 
+def written(at: datetime) -> str:
+    """Returns an instant as the engine writes one, which is how a job's deadline is written.
+
+    The form is `YYYY-MM-DDTHH:MM:SSZ`, in UTC, with a fraction only where there is one, of at
+    most nine digits, the last of them not `0`: `isoformat()` writes six digits of microseconds,
+    which can end in `0`, a form that the engine never writes.
+    """
+    whole = at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S")
+    fraction = f"{at.microsecond:06d}".rstrip("0")
+    return f"{whole}.{fraction}Z" if fraction else f"{whole}Z"
+
+
 def instant(seconds: float) -> str:
     """Returns the instant that is the seconds given away, as a job's deadline is written."""
-    return (datetime.now(UTC) + timedelta(seconds=seconds)).isoformat().replace("+00:00", "Z")
+    return written(datetime.now(UTC) + timedelta(seconds=seconds))
 
 
 def job(key: str, kind: str = "shop.order@1", deadline: str | None = None) -> JsonValue:
@@ -100,4 +95,6 @@ def take(max_jobs: int = 1, wait_seconds: int = 60, *kinds: str) -> tuple[str, J
     return ("take", body)
 
 
-BEAT = ("beat", BEATEN.model_dump(mode="json"))
+def beat() -> tuple[str, JsonValue]:
+    """Returns a `beat` as a worker asks it for the attempt at the job `k1`, which `BEAT` holds."""
+    return ("beat", BEAT.model_dump(mode="json"))

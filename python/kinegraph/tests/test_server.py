@@ -11,7 +11,18 @@ import socket
 from pathlib import Path
 
 import pytest
-from desk import CREDENTIAL_FILE, Desk, Reply, answered, beat, late, raw, written
+from desk import (
+    CREDENTIAL_FILE,
+    PROBLEM,
+    Desk,
+    Reply,
+    answered,
+    beat,
+    late,
+    problem,
+    raw,
+    written,
+)
 from pydantic import JsonValue
 
 from kinegraph import server
@@ -22,15 +33,8 @@ from kinegraph.server import Answered, Refused, Server
 # A wait written as the instant at which to ask again, which the library does not read.
 DATE = "Mon, 21 Dec 2026 07:28:00 GMT"
 
-UNAVAILABLE: JsonValue = {
-    "type": "/v1/reasons/unavailable",
-    "status": 503,
-    "title": "The server could not finish what was asked.",
-    "code": "transient",
-    "reason": "unavailable",
-    "details": {},
-    "fix": "Make the same request again.",
-}
+# A server's refusal of a call as `unavailable`.
+UNAVAILABLE = problem(503, "transient", "unavailable")
 
 
 def test_a_call_is_a_post_of_its_body_at_its_address_with_the_credential(
@@ -90,10 +94,9 @@ def test_a_problem_is_carried_whole(desk: Desk) -> None:
     - its wait is 15 seconds where the header gives seconds, and none where it gives a date or is
       not there.
     """
-    problem = ("Content-Type", "application/problem+json")
-    desk.replies += [answered(503, UNAVAILABLE, problem, ("Retry-After", "15"))]
-    desk.replies += [answered(503, UNAVAILABLE, problem, ("Retry-After", DATE))]
-    desk.replies += [answered(503, UNAVAILABLE, problem)]
+    desk.replies += [answered(503, UNAVAILABLE, PROBLEM, ("Retry-After", "15"))]
+    desk.replies += [answered(503, UNAVAILABLE, PROBLEM, ("Retry-After", DATE))]
+    desk.replies += [answered(503, UNAVAILABLE, PROBLEM)]
     told = Server.told(desk.address, "shop", {})
 
     refused = [beat(told), beat(told), beat(told)]
@@ -101,9 +104,9 @@ def test_a_problem_is_carried_whole(desk: Desk) -> None:
     said = Refused(
         code=Class.transient,
         reason="unavailable",
-        message="The server could not finish what was asked.",
+        message="The unavailable title.",
         details={},
-        fix="Make the same request again.",
+        fix="The unavailable fix.",
         retry_after_seconds=15,
     )
     assert refused == [said, *[dataclasses.replace(said, retry_after_seconds=None)] * 2]

@@ -10,13 +10,16 @@ import json
 import os
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from programs import environment, program
 from schemas import schema, validate
 from shop import EXAMPLES, plain
 
 from kinegraph import effect, worker
+from kinegraph.runs.calls import Take
 from kinegraph.server import NotStarted
 from kinegraph.worker import Worker
 
@@ -162,20 +165,10 @@ def test_the_program_writes_its_manifests_or_nothing_and_needs_nothing_it_is_tol
     - the others end with status 1, write nothing to standard output, and say why on standard
       error: the kind carried twice, or the refusal of `effect` where the handler is decorated.
     """
-    program = tmp_path / "worker.py"
-    program.write_text(PROGRAM, encoding="utf-8")
-    tests = Path(__file__).parent
-    environ = {
-        **{name: value for name, value in os.environ.items() if not name.startswith("KINEGRAPH_")},
-        "KINEGRAPH_SERVER": "not an address",
-        "PYTHONIOENCODING": "latin-1",
-        "PYTHONPATH": os.pathsep.join([str(tests / "aids"), str(tests.parent / "src")]),
-    }
-
     ran = subprocess.run(
-        [sys.executable, str(program), *kinds, "--manifests"],
+        program(tmp_path, PROGRAM, *kinds, "--manifests"),
         capture_output=True,
-        env=environ,
+        env=environment(KINEGRAPH_SERVER="not an address", PYTHONIOENCODING="latin-1"),
         check=False,
     )
 
@@ -238,3 +231,41 @@ def test_a_worker_beats_within_its_page_and_waits_as_its_module_says() -> None:
 
     assert stated["_BEAT_SECONDS"] <= BEAT_AT_MOST
     assert (stated["_FIRST_WAIT"], stated["_LAST_WAIT"]) == (1.0, 30.0)
+
+
+@dataclass(frozen=True)
+class Interval:
+    """A field's bound in the form of an interval, as pydantic may hold one, a side unset."""
+
+    ge: int | None = None
+    le: float | None = None
+
+
+@pytest.mark.parametrize(
+    ("field", "metadata"),
+    [
+        pytest.param("build", None, id="no-bound"),
+        pytest.param("max_jobs", [Interval(ge=1)], id="least-alone"),
+        pytest.param("max_jobs", [Interval(ge=1), Interval(le=1.5)], id="most-not-whole"),
+    ],
+)
+def test_a_field_of_take_with_no_whole_least_and_most_is_refused_where_it_is_read(
+    field: str, metadata: list[Interval] | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A field whose model states no whole least and most fails where its bounds are read.
+
+    Scenario: the bounds of a field of `take` are read where the field has none, where its model
+    holds an interval with no most, and where its most is not a whole number.
+
+    Expected behavior:
+    - a `TypeError` names the field, and no bound is given back.
+    """
+    if metadata is not None:
+        monkeypatch.setattr(Take.model_fields[field], "metadata", metadata)
+
+    with pytest.raises(TypeError) as refused:
+        vars(worker)["_bounds"](field)
+
+    assert str(refused.value) == (
+        f"`Take.{field}` states no whole least and most, as `ge` and `le`, for the worker"
+    )

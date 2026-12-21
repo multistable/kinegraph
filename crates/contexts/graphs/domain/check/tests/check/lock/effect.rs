@@ -180,13 +180,14 @@ fn a_failure_is_named_by_an_error_type_of_the_kind_s_namespace() {
 }
 
 /// `retry` holds any of its six fields, each of the form that document §2 gives it, and
-/// `timeout_seconds` is a whole number of seconds of 1 or more.
+/// `timeout_seconds` is a whole number of seconds of 1 or more, each count at most the most that
+/// 32 bits hold, as the format's.
 ///
-/// Scenario: in turn, `retry` holds a field `x`; `attempts` is 0 or 1.5; `first_seconds` is -1;
-/// `factor` is 0.5; `hold_seconds` is 59, 2,592,001 or 60.5; `exhausted` is `stop`;
-/// `non_retryable_error_types` is a text, or a list that holds a number; and `timeout_seconds`
-/// is 0 or 1.5. In a lock file that is taken, `retry` holds all six fields at their bounds,
-/// and `timeout_seconds` is 1.
+/// Scenario: in turn, `retry` holds a field `x`; `attempts` is 0, 1.5 or 4,294,967,296;
+/// `first_seconds` is -1; `factor` is 0.5; `hold_seconds` is 59, 2,592,001 or 60.5; `exhausted`
+/// is `stop`; `non_retryable_error_types` is a text, or a list that holds a number; and
+/// `timeout_seconds` is 0, 1.5 or 4,294,967,296. In a lock file that is taken, `retry` holds all
+/// six fields at their bounds, and `timeout_seconds` is 1.
 ///
 /// Expected behavior:
 /// - each is refused with one finding, at the field;
@@ -200,26 +201,19 @@ fn retry_and_timeout_seconds_hold_their_forms() {
         refused_with(&format!("{at}/x"), Some(json!(1))),
         [found(&format!("{at}/x"), message)]
     );
+    let (count, hold) = (
+        "a whole number from 1 to 4,294,967,295",
+        "a whole number of seconds from 60 to 2,592,000",
+    );
     let wrong = [
-        ("attempts", json!(0), "a whole number of 1 or more"),
-        ("attempts", json!(1.5), "a whole number of 1 or more"),
+        ("attempts", json!(0), count),
+        ("attempts", json!(1.5), count),
+        ("attempts", json!(4_294_967_296_u64), count),
         ("first_seconds", json!(-1), "a number of 0 or more"),
         ("factor", json!(0.5), "a number of 1 or more"),
-        (
-            "hold_seconds",
-            json!(59),
-            "a whole number of seconds from 60 to 2,592,000",
-        ),
-        (
-            "hold_seconds",
-            json!(2_592_001),
-            "a whole number of seconds from 60 to 2,592,000",
-        ),
-        (
-            "hold_seconds",
-            json!(60.5),
-            "a whole number of seconds from 60 to 2,592,000",
-        ),
+        ("hold_seconds", json!(59), hold),
+        ("hold_seconds", json!(2_592_001), hold),
+        ("hold_seconds", json!(60.5), hold),
     ];
     for (field, value, form) in wrong {
         let at = format!("{at}/{field}");
@@ -243,9 +237,9 @@ fn retry_and_timeout_seconds_hold_their_forms() {
     let number = refused_with(&types, Some(json!(["shop.busy", 7])));
     assert_eq!(number, [found(&format!("{types}/1"), message)]);
     let timeout = "/kinds/0/timeout_seconds";
-    let message = "\"timeout_seconds\" is a whole number of seconds of 1 or more, and this value is \
-                   not one.";
-    for value in [json!(0), json!(1.5)] {
+    let message = "\"timeout_seconds\" is a whole number of seconds from 1 to 4,294,967,295, and \
+                   this value is not one.";
+    for value in [json!(0), json!(1.5), json!(4_294_967_296_u64)] {
         assert_eq!(
             refused_with(timeout, Some(value)),
             [found(timeout, message)]

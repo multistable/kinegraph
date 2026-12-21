@@ -12,6 +12,7 @@ mod graph;
 mod kinds;
 mod places;
 mod structure;
+mod work;
 
 use kinegraph_check::{Graph, LockFile, check, parse};
 use serde_json::{Value, json};
@@ -100,6 +101,12 @@ pub(crate) fn refused(document: &Value) -> Vec<(String, String)> {
 pub(crate) fn refused_with(at: &str, value: Option<Value>) -> Vec<(String, String)> {
     refused(&changed(document(), at, value))
 }
+
+/// The finding of an object with the key `$expr` that is no expression, where an expression is
+/// asked for.
+pub(crate) const NO_EXPRESSION: &str = "An expression is an object with the one key \"$expr\", \
+                                        whose value is text, and this object, which holds \
+                                        \"$expr\", is not one.";
 
 /// Returns a finding at `at` with `message`, as [`refused`] gives one.
 pub(crate) fn found(at: &str, message: &str) -> (String, String) {

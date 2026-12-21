@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 
 import pytest
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, JsonValue
-from shop import GIVEN, Receipt, handed, same, settled
+from shop import GIVEN, Receipt, Refund, handed, same, settled
 
 from kinegraph import Example, Job, Takes, effect
 
@@ -86,15 +86,9 @@ class Box(BaseModel):
     """The parcel in it."""
 
 
-class Refund(BaseModel):
-    """What a refund takes, which takes no value of another type than its field's."""
+class Itemized(Refund):
+    """What a refund takes line by line, which takes no value of another type than its field's."""
 
-    model_config = ConfigDict(extra="forbid", strict=True, use_attribute_docstrings=True)
-
-    order_id: Annotated[str, Takes.expression]
-    """The order to refund."""
-    at: Annotated[datetime, Takes.expression]
-    """When the order was paid."""
     lines: Annotated[list[int], Takes.expression] = Field(default_factory=list[int])
     """The cents of each line to refund."""
     limits: Annotated[dict[str, int], Takes.expression] = Field(default_factory=dict[str, int])
@@ -128,14 +122,14 @@ class Refund(BaseModel):
 
 
 # Whether the handler ran.
-RAN: list[Refund] = []
+RAN: list[Itemized] = []
 
 
 @effect(
     "shop.refund@1",
-    examples=[Example(Refund.model_validate_json(json.dumps(GIVEN)), Receipt(refund_id="r1"))],
+    examples=[Example(Itemized.model_validate_json(json.dumps(GIVEN)), Receipt(refund_id="r1"))],
 )
-async def refund(job: Job, config: Refund) -> Receipt:
+async def refund(job: Job, config: Itemized) -> Receipt:
     """Refund an order at the shop's payment desk."""
     RAN.append(config)
     return Receipt(refund_id=job.key)
