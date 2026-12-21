@@ -97,7 +97,7 @@ A timer's name says what it is for. The machine's own are `wait` for a wait node
 
 ### 5.1 The start
 
-On `started` the trigger that the occurrence names fires, succeeds, and emits its event on `main` with `now` as the instant at which it was taken. The workflow's other triggers settle as skipped (document §5). Then the step goes on as any other.
+On `started` every node of the root region (foundations §2.1) gets its firing under the root tag, and that firing is `pending`. The trigger that the occurrence names fires, succeeds, and emits its event on `main` with `now` as the instant at which it was taken. The workflow's other triggers settle as skipped (document §5). Then the step goes on as any other. A node that nothing reaches keeps its firing pending, and a run that stalls names it (errors §3.3).
 
 ### 5.2 A firing that starts
 
