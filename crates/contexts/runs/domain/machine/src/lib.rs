@@ -1,14 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The machine's pure core, as `docs/spec/foundations.md` §2.2 and §2.3 state it: what a node's join comes to, the state of an edge, and how a firing's phase moves; and the keys that it makes, as `docs/spec/machine.md` §4 states them.
+//! The machine's pure core: [`apply`], the one function that every runner drives (`docs/spec/machine.md` §1), for a run whose work the machine does itself; what a node's join comes to, the state of an edge, and how a firing's phase moves, as `docs/spec/foundations.md` §2.2 and §2.3 state them; and the keys that it makes (machine §4).
 //!
-//! An edge that reads a firing has a state once that firing has settled ([`edge_state`]), and a node's join judges once each of its in-edges has one ([`judge`]): by the table of the six joins, from those states alone (law L8). A firing's [`Phase`](runs::Phase) moves only forward ([`move_phase`]), from pending, through running or not, to one settled phase (law L3). Each key is the canonical form of the list of its parts ([`root_tag`], [`job_key`], [`attempt_key`], [`finish_key`]), so that two runners that take the same occurrences make the same keys. Everything here takes values and gives values: no clock, no random source and no network (law L1).
+//! An edge that reads a firing has a state once that firing has settled ([`edge_state`]), and a node's join judges once each of its in-edges has one ([`judge`]): by the table of the six joins, from those states alone (law L8). A firing's [`Phase`](runs::Phase) moves only forward ([`move_phase`]), from pending, through running or not, to one settled phase (law L3). Each key is the canonical form of the list of its parts ([`root_tag`], [`job_key`], [`attempt_key`], [`finish_key`]), so that two runners that take the same occurrences make the same keys. A step ([`apply`]) takes one occurrence in, fires every node that becomes ready, and ends a run that is then quiet ([`ending`]); it asks for the commands of machine §6 in their order.
+//!
+//! This build carries out a run of triggers and of transforms whose values are literals, over edges with no guard: such a run ends in the step that starts it. What a checked graph holds beyond that, a guard, an expression, a choice or a wait, is refused once, at the run's start, and whole ([`NotApplied::NotCarriedOut`]); it is a limit of this build, which only shrinks.
+//!
+//! Everything here takes values and gives values: no clock, no random source and no network (law L1).
 
+mod apply;
 mod edge;
+mod end;
+mod errors;
 mod join;
 mod keys;
+mod not_applied;
 mod phase;
+mod ready;
+mod start;
 
+pub use apply::{Revision, Step, apply};
 pub use edge::{EdgeState, ErrorEdge, Port, edge_state};
+pub use end::ending;
 pub use join::{Judgment, judge};
 pub use keys::{attempt_key, finish_key, job_key, root_tag};
+pub use not_applied::{NotApplied, NotCarriedOut};
 pub use phase::{NotForward, move_phase};
