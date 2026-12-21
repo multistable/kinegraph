@@ -12,6 +12,10 @@
 # - Rendered with two lists of credentials, the Deployment carries the settings'
 #   checksum both times, and the two differ: so a pod whose settings change is
 #   started again.
+# - With every value set, the ConfigMap's `settings.toml` is, byte for byte,
+#   `crates/hosts/kinegraph/tests/kinegraph/chart.toml`, which the server's tests
+#   read as the program reads its settings: so the chart writes no settings that
+#   the server refuses as it starts.
 # - A credential's `name`, `space` and `role` are written in the schema as the
 #   program writes a space and a role, in `$defs` of what `whoami` answers. The
 #   chart `ci/words/`, which no one installs, reads both schemas and says where
@@ -89,6 +93,30 @@ if [ -z "$first" ] || [ -z "$second" ]; then
   finding templates/deployment.yaml "the Deployment carries no 'checksum/settings'"
 elif [ "$first" = "$second" ]; then
   finding templates/deployment.yaml "two lists of credentials give one 'checksum/settings', so a pod whose settings change is not started again"
+fi
+
+# The settings that the ConfigMap writes, with every value set: its lines under
+# `settings.toml`, each without the block's indent.
+settings=$(helm template kinegraph "$chart" --values "$values" --show-only templates/configmap.yaml |
+  sed -n '/^  settings\.toml: |$/,/^ \{0,3\}[^ ]/{/^    /{s/^    //;p;};/^$/p;}')
+read_by_tests=crates/hosts/kinegraph/tests/kinegraph/chart.toml
+if ! cmp -s <(printf '%s\n' "$settings") "$root/$read_by_tests"; then
+  # The first line that differs, where "(none)" is a line past the end. Where
+  # every line is alike, the file's last line is not ended by a newline.
+  line=0
+  while true; do
+    line=$((line + 1))
+    IFS= read -r written <&3 || written="(none)"
+    IFS= read -r read <&4 || [ -n "$read" ] || read="(none)"
+    if [ "$written" != "$read" ] || [ "$written" = "(none)" ]; then
+      break
+    fi
+  done 3< <(printf '%s\n' "$settings") 4< "$root/$read_by_tests"
+  if [ "$written" = "$read" ]; then
+    finding templates/configmap.yaml "its settings.toml, with every value set, is not $read_by_tests, which the server's tests read: the file's last line is not ended by a newline"
+  else
+    finding templates/configmap.yaml "its settings.toml, with every value set, is not $read_by_tests, which the server's tests read: line $line is '$written' here and '$read' there"
+  fi
 fi
 
 if ! said=$(helm template words "$chart/ci/words" --set-file "program=$root/contracts/schemas/whoami.v1.json" \
