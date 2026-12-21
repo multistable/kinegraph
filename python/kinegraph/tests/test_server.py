@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """How a call reaches its server, and what comes back.
 
-The calls are made to the test server of `desk.py`. How a server is reached, the machine's
-certificates that verify it, is in `test_server_reached.py`, and what a worker is told in
-`test_server_told.py`.
+The calls are made to the test server of `desk.py`. How a server is reached, its port, the
+certificate and the name that verify it, and its reading, is in `test_server_reached.py`, and
+what a worker is told in `test_server_told.py`.
 """
 
 import dataclasses
@@ -127,6 +127,12 @@ def test_a_problem_is_carried_whole(desk: Desk) -> None:
         pytest.param(
             raw(b"HTTP/1.1 200 OK\r\nContent-Length: x\r\n\r\n"), {"status": 200}, id="no-length"
         ),
+        pytest.param(raw(b"HTTP/1.1 200 " + b"x" * 70_000 + b"\r\n\r\n"), {}, id="long-status"),
+        pytest.param(
+            raw(b"HTTP/1.1 200 OK\r\n" + b"A: b\r\n" * 101 + b"\r\n"),
+            {"status": 200},
+            id="many-headers",
+        ),
     ],
 )
 def test_a_reply_that_is_neither_the_calls_nor_a_problem_is_unread(
@@ -135,7 +141,8 @@ def test_a_reply_that_is_neither_the_calls_nor_a_problem_is_unread(
     """What is neither the call's reply nor a problem is refused as `reply_unread`.
 
     Scenario: a beat is answered with a verdict that is none, a page with a status that refuses,
-    a line that is no reply of HTTP, and a length that is no number.
+    a line that is no reply of HTTP, a length that is no number, a status line longer than the
+    reader takes, and more headers than the standard library reads.
 
     Expected behavior:
     - the call is refused as `generic`'s `reply_unread`, with the status where one came.
@@ -155,12 +162,15 @@ def test_a_reply_that_is_neither_the_calls_nor_a_problem_is_unread(
 @pytest.mark.parametrize(
     ("reply", "why", "wait"),
     [
-        pytest.param(
-            written(502, b"<html></html>", ("Retry-After", "3")),
-            "status 502, with no problem",
-            3,
-            id="in-front",
-        ),
+        *[
+            pytest.param(
+                written(status, b"<html></html>", ("Retry-After", "3")),
+                f"status {status}, with no problem",
+                3,
+                id=f"in-front-{status}",
+            )
+            for status in (429, 502, 503, 504)
+        ],
         pytest.param(
             raw(b""), "the connection failed: the connection closed before", None, id="closed"
         ),
@@ -176,6 +186,12 @@ def test_a_reply_that_is_neither_the_calls_nor_a_problem_is_unread(
             None,
             id="short",
         ),
+        pytest.param(
+            raw(b'HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n9\r\n{"verdict\r\n'),
+            "the connection failed: the connection closed within the reply's chunks",
+            None,
+            id="chunks-cut",
+        ),
     ],
 )
 def test_a_reply_that_does_not_come_from_the_server_is_no_reply(
@@ -183,8 +199,9 @@ def test_a_reply_that_does_not_come_from_the_server_is_no_reply(
 ) -> None:
     """Where the server's reply does not come, the call is refused as `server_unreachable`.
 
-    Scenario: a beat is answered by something in front of the server with a page and a wait, and
-    then by a connection that closes before a reply, within its headers and within its body.
+    Scenario: a beat is answered by something in front of the server with a page and a wait, with
+    each status that one answers so, and then by a connection that closes before a reply, within
+    its headers, within its body as its length counts it, and between its chunks.
 
     Expected behavior:
     - the call is refused as `transient`'s `server_unreachable`, naming the server and why;

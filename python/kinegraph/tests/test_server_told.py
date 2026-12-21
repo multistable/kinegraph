@@ -12,6 +12,14 @@ from kinegraph.server import NotStarted, Server
 
 CREDENTIAL_FILE = "KINEGRAPH_CREDENTIAL_FILE"
 
+# The keys of each reason's details (command line §5).
+KEYS = {
+    "invalid_variable": {"variable", "expected"},
+    "invalid_argument": {"argument", "expected"},
+    "no_space": set[str](),
+    "credential_unusable": {"source", "why"},
+}
+
 
 def test_a_worker_told_nothing_asks_the_development_server_with_no_credential() -> None:
     """Where neither the code nor a variable names a server or a credential, none is presented.
@@ -81,64 +89,96 @@ def test_an_address_of_anything_more_or_less_is_refused(address: str) -> None:
     Scenario: the code names each address that holds one thing that an address may not.
 
     Expected behavior:
-    - the start is refused as `invalid_argument`, saying how an address is written.
+    - the start is refused as `invalid_argument`, whose details name the server, and say how an
+      address is written.
     """
-    with pytest.raises(NotStarted, match="no server's address: name `http://` or") as refused:
+    with pytest.raises(NotStarted) as refused:
         Server.told(address, "shop", {})
 
     assert refused.value.reason == "invalid_argument"
+    assert refused.value.details["argument"] == "server"
+    assert str(refused.value.details["expected"]).startswith("`http://` or `https://`, a host")
 
 
 @pytest.mark.parametrize(
-    ("named", "environ", "reason", "said"),
+    ("named", "space", "environ", "reason", "which"),
     [
         pytest.param(
             None,
+            None,
             {"KINEGRAPH_SERVER": "ftp://a.b"},
             "invalid_variable",
-            "KINEGRAPH_SERVER holds no server's address: set it to `http://`",
+            {"variable": "KINEGRAPH_SERVER"},
             id="server-variable",
         ),
         pytest.param(
             None,
+            None,
+            {"KINEGRAPH_SERVER": ""},
+            "invalid_variable",
+            {"variable": "KINEGRAPH_SERVER"},
+            id="server-variable-empty",
+        ),
+        pytest.param(
+            None,
+            None,
             {"KINEGRAPH_CREDENTIAL": "c", CREDENTIAL_FILE: "c.txt"},
             "invalid_variable",
-            "KINEGRAPH_CREDENTIAL and KINEGRAPH_CREDENTIAL_FILE are both set: unset one",
+            {"variable": "KINEGRAPH_CREDENTIAL_FILE"},
             id="both-credentials",
         ),
         pytest.param(
+            None,
+            None,
+            {"KINEGRAPH_SPACE": "sh\udcffop"},
+            "invalid_variable",
+            {"variable": "KINEGRAPH_SPACE"},
+            id="space-variable-not-utf-8",
+        ),
+        pytest.param(
             "ftp://a.b",
+            None,
             {"KINEGRAPH_SERVER": "ftp://a.b"},
             "invalid_argument",
-            "the server that the code names",
+            {"argument": "server"},
             id="variable-not-read",
         ),
         pytest.param(
             None,
-            {"KINEGRAPH_SPACE": ""},
-            "no_space",
-            "no space is named: set KINEGRAPH_SPACE",
-            id="no-space",
+            "sh\udcffop",
+            {"KINEGRAPH_SPACE": "sh\udcffop"},
+            "invalid_argument",
+            {"argument": "space"},
+            id="space-not-utf-8",
         ),
+        pytest.param(None, None, {"KINEGRAPH_SPACE": ""}, "no_space", {}, id="no-space"),
     ],
 )
 def test_a_worker_that_a_leaf_would_refuse_does_not_start(
-    named: str | None, environ: dict[str, str], reason: str, said: str
+    named: str | None,
+    space: str | None,
+    environ: dict[str, str],
+    reason: str,
+    which: dict[str, str],
 ) -> None:
-    """A worker does not start where what it is told would refuse a leaf, and says what to set.
+    """A worker does not start where what it is told would refuse a leaf, and says what is wrong.
 
-    Scenario: a worker is told a server's variable that is no address, both of the credential's
-    variables, a server in the code that is no address beside a variable that would be refused,
-    and an empty space, each with no space named, which would also refuse it.
+    Scenario: a worker is told a server's variable that is no address, and one that is empty, both
+    of the credential's variables, a space's variable whose bytes are not UTF-8, a server in the
+    code that is no address beside a variable that would be refused, a space in the code that UTF-8
+    cannot write beside such a variable, and an empty space, each with a credential that would
+    also refuse it.
 
     Expected behavior:
     - the start is refused with the command line's reason, the first of its order that holds;
-    - the message says which variable, or what the code names, and what to set.
+    - its details hold the reason's keys, and name the variable, or what the code names.
     """
-    with pytest.raises(NotStarted, match=said) as refused:
-        Server.told(named, None, {"KINEGRAPH_CREDENTIAL": " ", **environ})
+    with pytest.raises(NotStarted) as refused:
+        Server.told(named, space, {"KINEGRAPH_CREDENTIAL": " ", **environ})
 
     assert refused.value.reason == reason
+    assert set(refused.value.details) == KEYS[reason]
+    assert {key: refused.value.details[key] for key in which} == which
 
 
 @pytest.mark.parametrize(
@@ -158,48 +198,84 @@ def test_what_is_no_credential_does_not_start_a_worker(
     Scenario: each credential that is none is given by its variable, and then in a file.
 
     Expected behavior:
-    - each start is refused as `credential_unusable`, saying why and what to set;
+    - each start is refused as `credential_unusable`, whose details say where it was read, and
+      why it is none;
     - the refusal holds nothing of what was read.
     """
     held = tmp_path / "credential"
     held.write_text(credential)
 
-    variable = f"KINEGRAPH_CREDENTIAL holds no credential: {said}: set it to the credential"
-    with pytest.raises(NotStarted, match=variable) as given:
+    with pytest.raises(NotStarted) as given:
         Server.told(None, "shop", {"KINEGRAPH_CREDENTIAL": credential})
-    file = f"KINEGRAPH_CREDENTIAL_FILE names holds no credential: {said}: set {CREDENTIAL_FILE}"
-    with pytest.raises(NotStarted, match=file) as named:
+    with pytest.raises(NotStarted) as named:
         Server.told(None, "shop", {CREDENTIAL_FILE: str(held)})
 
     assert (given.value.reason, named.value.reason) == ("credential_unusable",) * 2
+    why = f"holds no credential: {said}"
+    assert given.value.details == {"source": "variable", "why": why}
+    assert named.value.details == {"source": "file", "why": why}
     assert "s3cr3t" not in f"{given.value}{named.value}"
 
 
-@pytest.mark.parametrize(
-    ("content", "said"),
-    [
-        pytest.param(None, "cannot be read", id="missing"),
-        pytest.param(b"\xff\xfe", "holds text that is not UTF-8", id="not-utf-8"),
-    ],
-)
-def test_a_credential_file_that_cannot_be_read_does_not_start_a_worker(
-    content: bytes | None, said: str, tmp_path: Path
-) -> None:
-    """The file that is to hold the credential must be read, as text.
+def test_a_credential_file_that_cannot_be_read_does_not_start_a_worker(tmp_path: Path) -> None:
+    """The file that is to hold the credential must be read.
 
-    Scenario: the credential's file is missing, and then holds bytes that are not UTF-8.
+    Scenario: the credential's file is missing.
 
     Expected behavior:
-    - the start is refused as `credential_unusable`, naming the variable and what to set.
+    - the start is refused as `credential_unusable`, whose details say that the file cannot be
+      read;
+    - the message names the variable and what to set.
+    """
+    with pytest.raises(NotStarted) as named:
+        Server.told(None, "shop", {CREDENTIAL_FILE: str(tmp_path / "credential")})
+
+    assert str(named.value).startswith("the file that KINEGRAPH_CREDENTIAL_FILE names cannot be")
+    assert str(named.value).endswith(
+        f"set {CREDENTIAL_FILE} to a file that holds the credential alone"
+    )
+    assert named.value.reason == "credential_unusable"
+    assert named.value.details["source"] == "file"
+    assert str(named.value.details["why"]).startswith("cannot be read: ")
+
+
+def test_a_credential_that_is_not_utf_8_does_not_start_a_worker_and_is_held_nowhere(
+    tmp_path: Path,
+) -> None:
+    """A credential whose bytes are not UTF-8 refuses the start, and no error raised holds it.
+
+    Scenario: a credential with a byte that is not UTF-8 is given by its variable, where Python
+    holds the byte as a lone surrogate, and then in a file.
+
+    Expected behavior:
+    - each start is refused as `credential_unusable`, whose details say that it is not UTF-8;
+    - neither the refusal nor any error chained under it holds what was read.
     """
     held = tmp_path / "credential"
-    if content is not None:
-        held.write_bytes(content)
+    held.write_bytes(b"s3cr3t\xff")
 
-    with pytest.raises(NotStarted, match=f"names {said}.*set KINEGRAPH_CREDENTIAL_FILE") as named:
+    with pytest.raises(NotStarted) as given:
+        Server.told(None, "shop", {"KINEGRAPH_CREDENTIAL": "s3cr3t\udcff"})
+    with pytest.raises(NotStarted) as named:
         Server.told(None, "shop", {CREDENTIAL_FILE: str(held)})
 
-    assert named.value.reason == "credential_unusable"
+    why = "holds text that is not UTF-8"
+    assert given.value.details == {"source": "variable", "why": why}
+    assert named.value.details == {"source": "file", "why": why}
+    assert [
+        chained for chained in chain(given.value, named.value) if "s3cr3t" in repr(chained)
+    ] == []
+
+
+def chain(*errors: BaseException) -> list[BaseException]:
+    """Returns each error and every one chained under it, as its cause or as its context."""
+    found: list[BaseException] = []
+    waiting = list(errors)
+    while waiting:
+        error = waiting.pop()
+        found.append(error)
+        waiting += [under for under in (error.__cause__, error.__context__) if under is not None]
+    return found
 
 
 def test_the_credential_is_read_for_each_call_and_the_last_good_one_kept(tmp_path: Path) -> None:
