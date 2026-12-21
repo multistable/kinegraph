@@ -120,9 +120,9 @@ def jobs(*handed: JsonValue) -> Reply:
 def by_call(**replies: list[Reply]) -> list[Reply]:
     """Returns the test server's replies that answer each call with the next reply given for it."""
 
-    def reply(handler: BaseHTTPRequestHandler) -> None:
+    def reply(clerk: BaseHTTPRequestHandler) -> None:
         ASKED_AT.append(time.monotonic())
-        replies[handler.path.rsplit("/", 1)[1]].pop(0)(handler)
+        replies[clerk.path.rsplit("/", 1)[1]].pop(0)(clerk)
 
     return [reply] * sum(len(given) for given in replies.values())
 
