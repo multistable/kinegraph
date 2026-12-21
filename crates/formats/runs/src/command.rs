@@ -17,7 +17,7 @@ use crate::{AttemptKey, Error, FinishKey, Instant, JobKey, SecretRead, Tag, Time
 #[serde(tag = "command", rename_all = "snake_case")]
 pub enum Command {
     /// One attempt at a firing's work.
-    Run(Run),
+    Run(Attempt),
     /// A timer, which ends at an instant.
     SetTimer {
         /// The timer's key.
@@ -34,11 +34,11 @@ pub enum Command {
     },
 }
 
-/// One attempt at an effect's work: what the runner hands a worker (worker §2), and when it may.
+/// One attempt at a firing's work, as the machine asks a runner for it (machine §3): what the runner hands a worker (worker §2), and when it may.
 ///
 /// It carries the attempt's number and the firing, its node and its tag, since a runner hands the worker both and reads no part out of a key.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Run {
+pub struct Attempt {
     /// The attempt's key, which is the command's.
     pub key: AttemptKey,
     /// The job's key, the same for every attempt at the job.

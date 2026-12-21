@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a worker is handed: one attempt at a job (worker §2).
 //!
-//! An attempt is named by the job's key and its own number, and the key, like the firing's tag, is carried as the text in which the machine writes it, so that a worker compares, hashes and sends back bytes and works nothing out. The work that the attempt is for is a closed set of cases, of which an effect's firing is the one that a worker is handed here. Worker §1 names three more: a turn of a process, which is given its state and an event beside its configuration; a job that a process asked for, which is handed the fields that an effect's firing is; and a provider's upkeep, which names a namespace in place of a kind and a firing. The fields that every case shares are written once, on the [`Job`].
+//! An attempt is named by the job's key and its own number. The key, the run's id and the firing's tag are each a type of their own over the text in which the machine writes it, so that a worker compares, hashes and sends back bytes and works nothing out; the deadline is an [`Instant`], written in its one form. The work that the attempt is for is a closed set of cases, of which an effect's firing is the one that a worker is handed here. Worker §1 names three more: a turn of a process, which is given its state and an event beside its configuration; a job that a process asked for, which is handed the fields that an effect's firing is; and a provider's upkeep, which names a namespace in place of a kind and a firing. The fields that every case shares are written once, on the [`Job`].
 
 use std::borrow::Cow;
 use std::num::NonZeroU32;
@@ -15,19 +15,21 @@ use serde_json::{Map, Value};
 use access::{ConnectionName, SecretName, Space};
 use graphs::{KindName, KindVersion, Name};
 
-/// One attempt at a job.
+use crate::{Instant, JobKey, RunId, Tag};
+
+/// One attempt at a job, as a worker is handed it (worker §2).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Job {
-    /// The job's key (machine §4), the same for every attempt at the job, as its text is written.
-    pub key: String,
+    /// The job's key (machine §4), the same for every attempt at the job.
+    pub key: JobKey,
     /// The attempt's number, from 1.
     pub attempt: NonZeroU32,
     /// The run's space.
     pub space: Space,
     /// The work that the attempt is for.
     pub work: Work,
-    /// The instant by which the attempt must be settled, in the form of RFC 3339, in UTC and written with `Z`.
-    pub deadline: String,
+    /// The instant by which the attempt must be settled.
+    pub deadline: Instant,
     /// The trace under which the runner asked for the attempt, as version `00` of the W3C's Trace Context writes it in `traceparent`.
     pub trace: String,
 }
@@ -42,11 +44,11 @@ pub enum Work {
         /// The kind's version.
         version: KindVersion,
         /// The run's id.
-        run: String,
+        run: RunId,
         /// The firing's node.
         node: Name,
-        /// The firing's tag (machine §4), as its text is written.
-        tag: String,
+        /// The firing's tag (machine §4).
+        tag: Tag,
         /// The node's configuration, as it was resolved when the firing started. Each position that a secret fills holds null.
         config: Map<String, Value>,
         /// The connection that the node names, where it names one.
@@ -132,7 +134,7 @@ enum Written<'a> {
 #[derive(Serialize, JsonSchema)]
 struct EffectJob<'a> {
     /// The job's key (machine §4), the same for every attempt at the job. Work that must happen once is made safe to repeat by it.
-    key: &'a str,
+    key: &'a JobKey,
     /// The attempt's number, from 1. With `key` it names the attempt in the calls that follow.
     attempt: NonZeroU32,
     /// The kind whose code is asked for.
@@ -140,11 +142,11 @@ struct EffectJob<'a> {
     /// The kind's version.
     version: &'a KindVersion,
     /// The run's id.
-    run: &'a str,
+    run: &'a RunId,
     /// The firing's node.
     node: &'a Name,
     /// The firing's tag (machine §4), which a worker writes in its logs as its SHA-256.
-    tag: &'a str,
+    tag: &'a Tag,
     /// The run's space.
     space: &'a Space,
     /// What the work is given.
@@ -155,8 +157,7 @@ struct EffectJob<'a> {
     /// Each read of a secret in the configuration, whose value the worker puts at its position.
     secrets: &'a [SecretRead],
     /// The instant by which the attempt must be settled, in the form of RFC 3339, in UTC and written with `Z`.
-    #[schemars(pattern(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$"))]
-    deadline: &'a str,
+    deadline: &'a Instant,
     /// The trace under which the runner asked for the attempt, as version `00` of the W3C's Trace Context writes it in `traceparent`: the version, the trace's id, the parent's id and the flags, in lower-case hexadecimal, joined by hyphens. The worker's spans join it.
     #[schemars(pattern(r"^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"))]
     trace: &'a str,

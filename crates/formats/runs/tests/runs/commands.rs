@@ -5,20 +5,20 @@ use std::num::NonZeroU32;
 
 use graphs::{ErrorType, KindName, KindVersion, Name};
 use kinegraph_runs::{
-    AttemptKey, Command, Ended, Error, FinishKey, JobKey, Run, SecretRead, Tag, TimerKey,
+    Attempt, AttemptKey, Command, Ended, Error, FinishKey, JobKey, SecretRead, Tag, TimerKey,
 };
 use pointer::Pointer;
 use serde_json::{Map, Value, json};
 
-use crate::calls::{KEY, written};
+use crate::calls::{JOB, written};
 use crate::literals::{ATTEMPT, FINISH, TIMER, read};
 
 /// Returns a first attempt at a refund, with its configuration and its one read of a secret, or none where a text in it is not read.
-fn run() -> Option<Run> {
+fn attempt() -> Option<Attempt> {
     let config = json!({"order": "A-1", "key": null}).as_object().cloned()?;
-    Some(Run {
+    Some(Attempt {
         key: AttemptKey(ATTEMPT.to_owned()),
-        job: JobKey(KEY.to_owned()),
+        job: JobKey(JOB.to_owned()),
         attempt: NonZeroU32::MIN,
         node: Name("refund".to_owned()),
         tag: Tag("[]".to_owned()),
@@ -40,11 +40,11 @@ fn literals() -> Option<[(Command, Value); 5]> {
     details.insert("nodes".to_owned(), json!(["refund"]));
     Some([
         (
-            Command::Run(run()?),
+            Command::Run(attempt()?),
             json!({
                 "command": "run",
                 "key": ATTEMPT,
-                "job": KEY,
+                "job": JOB,
                 "attempt": 1,
                 "node": "refund",
                 "tag": "[]",

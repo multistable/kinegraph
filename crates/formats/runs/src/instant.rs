@@ -7,12 +7,17 @@ use std::fmt;
 use std::str::FromStr;
 
 use jiff::civil::DateTime;
+use schemars::JsonSchema;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// An instant, in UTC, to the nanosecond.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Instant(DateTime);
+/// The pattern that the schema states for an instant: the form that [`Instant::from_str`] reads, and no other. `$` is the end of the text, and a validator whose `$` also stands before a closing line feed takes an instant with one, which the reader refuses. A pattern cannot know the calendar, so a text of the form that names no instant matches it, and the reader refuses it.
+const WRITTEN_AS_AN_INSTANT: &str =
+    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{0,8}[1-9])?Z$";
+
+/// An instant: text in the form of RFC 3339, in UTC, written `YYYY-MM-DDTHH:MM:SSZ`, with a fraction of a second of 1 to 9 digits, the last of them not `0`, after the seconds where it has one (types §2.6). It names an instant to the nanosecond.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, JsonSchema)]
+pub struct Instant(#[schemars(with = "String", pattern(WRITTEN_AS_AN_INSTANT))] DateTime);
 
 /// Why a text is not an instant.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

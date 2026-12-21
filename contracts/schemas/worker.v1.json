@@ -104,7 +104,7 @@
       "type": "object",
       "properties": {
         "key": {
-          "type": "string",
+          "$ref": "#/$defs/JobKey",
           "description": "The job's key (machine §4), the same for every attempt at the job. Work that must happen once is made safe to repeat by it."
         },
         "attempt": {
@@ -121,7 +121,7 @@
           "description": "The kind's version."
         },
         "run": {
-          "type": "string",
+          "$ref": "#/$defs/RunId",
           "description": "The run's id."
         },
         "node": {
@@ -129,7 +129,7 @@
           "description": "The firing's node."
         },
         "tag": {
-          "type": "string",
+          "$ref": "#/$defs/Tag",
           "description": "The firing's tag (machine §4), which a worker writes in its logs as its SHA-256."
         },
         "space": {
@@ -152,9 +152,8 @@
           "description": "Each read of a secret in the configuration, whose value the worker puts at its position."
         },
         "deadline": {
-          "type": "string",
-          "description": "The instant by which the attempt must be settled, in the form of RFC 3339, in UTC and written with `Z`.",
-          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+          "$ref": "#/$defs/Instant",
+          "description": "The instant by which the attempt must be settled, in the form of RFC 3339, in UTC and written with `Z`."
         },
         "trace": {
           "type": "string",
@@ -178,6 +177,10 @@
       ],
       "description": "An attempt at an effect's work, as a worker is handed it."
     },
+    "JobKey": {
+      "type": "string",
+      "description": "A job's key: the text that names one job of a run, the same for every attempt at it, which is the JSON list of the run's id and the firing, in canonical form (machine §4). It is compared, hashed and sent back as it is written, and no part is read out of it. Work that must happen once is made safe to repeat by it."
+    },
     "KindName": {
       "type": "string",
       "pattern": "^([a-z][a-z0-9_]*\\.[A-Za-z0-9_.-]{1,128}|[A-Za-z0-9_-]{1,128})$",
@@ -188,10 +191,18 @@
       "pattern": "^[A-Za-z0-9_.-]{1,64}$",
       "description": "A kind's version, as a document writes it after the `@`: 1 to 64 of letters, digits, `_`, `.` and `-` (document §2)."
     },
+    "RunId": {
+      "type": "string",
+      "description": "A run's id: the text that names one run of a workflow, which is also the id of the occurrence that started the run (machine §2). It is compared and sent back as it is written, and no part is read out of it."
+    },
     "Name": {
       "type": "string",
       "pattern": "^[A-Za-z0-9_-]+$",
       "description": "A name in a document: letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too."
+    },
+    "Tag": {
+      "type": "string",
+      "description": "A firing's tag: the text that tells apart the firings of one node in one run (machine §4). It is `[]` for the root tag, and else the JSON list of the node, the port and the id of the token that made it. It is compared and sent back as it is written, and no part is read out of it."
     },
     "Space": {
       "type": "string",
@@ -245,6 +256,11 @@
       "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$",
       "description": "The name of a secret: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most, as a space's name is (document §4, principals §1)."
     },
+    "Instant": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{0,8}[1-9])?Z$",
+      "description": "An instant: text in the form of RFC 3339, in UTC, written `YYYY-MM-DDTHH:MM:SSZ`, with a fraction of a second of 1 to 9 digits, the last of them not `0`, after the seconds where it has one (types §2.6). It names an instant to the nanosecond."
+    },
     "Beat": {
       "type": "object",
       "additionalProperties": false,
@@ -255,7 +271,7 @@
           "description": "The protocol's version, which is `1`."
         },
         "key": {
-          "type": "string",
+          "$ref": "#/$defs/JobKey",
           "description": "The job's key, as the worker was handed it."
         },
         "attempt": {
@@ -327,7 +343,7 @@
           "description": "The protocol's version, which is `1`."
         },
         "key": {
-          "type": "string",
+          "$ref": "#/$defs/JobKey",
           "description": "The job's key, as the worker was handed it."
         },
         "attempt": {
@@ -357,7 +373,7 @@
           "description": "The protocol's version, which is `1`."
         },
         "key": {
-          "type": "string",
+          "$ref": "#/$defs/JobKey",
           "description": "The job's key, as the worker was handed it."
         },
         "attempt": {
