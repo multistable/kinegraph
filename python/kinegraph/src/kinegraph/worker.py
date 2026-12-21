@@ -9,8 +9,8 @@ kinds; for each job it is handed, it does one attempt, beats for it while the wo
 it.
 
 Laws:
-- a job is asked for only where a slot is free, and a slot counts until the work of its attempt
-  has ended, cancelled or not;
+- a job is asked for only where a slot is free, and a slot counts until its attempt is over: its
+  settlement answered, or its work ended where it settles nothing;
 - the work of an attempt whose beat is answered `stop` or `unknown`, or whose deadline passes, is
   cancelled, and the attempt settles nothing (worker §3, §4);
 - work that ends cancelled where the worker did not cancel it, as a handler that raises
@@ -18,8 +18,11 @@ Laws:
 - a call that is refused as `transient` or `unauthenticated`, or that no reply came to, is asked
   again, after the refusal's wait or else a wait that doubles from 1 second to 30; any other
   refusal ends `run()` with `NotServed`;
-- a `take` refused as `unavailable` is asked once more at once, holding nothing open, and holds
-  again once the refusal's wait has passed (worker §5);
+- a `take` that holds and is refused as `unavailable` is asked once more at once, holding nothing
+  open, and holds again once the refusal's wait has passed (worker §5); that one refused as
+  `unavailable` too is asked again as any refusal that may mend is;
+- a line that the worker says of an attempt names it by its run, its node and its tag's SHA-256,
+  and nothing else of the job (security §4);
 - a stopped worker takes nothing more, cancels the work of its attempts and settles nothing: the
   engine ends them as lost or timed out, and the node's `retry` tries them again (worker §4).
 
@@ -29,7 +32,7 @@ it for 90 seconds loses them all (worker §4).
 """
 
 import asyncio
-import contextlib
+import hashlib
 import itertools
 import logging
 import os
@@ -173,8 +176,9 @@ class Worker:
         Started otherwise, it is a worker until `SIGINT` or `SIGTERM` stops it, and then returns.
 
         Raises:
-            NotStarted: Where `max_jobs` is not from 1 to 100, as `invalid_argument`, or where
-                what the worker is told would refuse a leaf of the command line.
+            NotStarted: Where it carries no kind, or `max_jobs` is not from 1 to 100, each as
+                `invalid_argument`, or where what the worker is told would refuse a leaf of the
+                command line.
             NotServed: Where the server refused a call in a way that asking again does not mend.
 
         """
@@ -188,6 +192,10 @@ class Worker:
             sys.stdout.buffer.write(line.encode() + b"\n")
             sys.stdout.buffer.flush()
             raise SystemExit(0)
+        if not carried:
+            why = "the worker carries no kind: give it one handler at least"
+            details = {"argument": "handlers", "expected": "one handler at least"}
+            raise NotStarted(why, reason="invalid_argument", details=details)
         if not 1 <= self._max_jobs <= _MOST_JOBS:
             why = f"`max_jobs` is {self._max_jobs}: name a whole number from 1 to 100"
             details = {"argument": "max_jobs", "expected": "a whole number from 1 to 100"}
@@ -271,7 +279,7 @@ class _Serving:
                 await asyncio.wait(self._held, return_when=asyncio.FIRST_COMPLETED)
                 continue
             if not quick and loop.time() < rest_until:
-                await self._rest(rest_until - loop.time())
+                await asyncio.sleep(rest_until - loop.time())
                 continue
             # After `unavailable`, one `take` holds nothing open, and the next holds again once
             # the refusal's wait has passed (worker §5).
@@ -292,11 +300,9 @@ class _Serving:
         handler = self._carried.get((job.kind, job.version))
         if handler is None:
             _LOG.warning(
-                "the job `%s` is of `%s@%s`, which the worker does not carry: it settles nothing, "
-                "and its attempt ends as lost",
-                job.key,
-                job.kind,
-                job.version,
+                "the job of the attempt at %s is of a kind that the worker does not carry: it "
+                "settles nothing, and its attempt ends as lost",
+                _named(job),
             )
             return
         task = asyncio.create_task(self._attempt(handler, job))
@@ -321,10 +327,9 @@ class _Serving:
                 said = await self._beaten(job, work)
                 if said is None and work.cancelled():
                     _LOG.warning(
-                        "the work of attempt %s at `%s` ended cancelled, which the worker did not "
+                        "the work of the attempt at %s ended cancelled, which the worker did not "
                         "ask for: the attempt fails as `attempt.crashed`",
-                        job.attempt,
-                        job.key,
+                        _named(job),
                     )
                     await self._settled(job, crashed(job, _UNASKED))
                     return
@@ -333,13 +338,14 @@ class _Serving:
                     return
                 why = f"its beat was answered `{said}`"
         except TimeoutError:
-            why = f"its deadline, {job.deadline}, passed"
+            why = "its deadline passed"
+        except NotServed:
+            why = "its beat was refused for good"
+            raise
         finally:
             if not work.done():
                 work.cancel()
-                _LOG.warning(
-                    "the work of attempt %s at `%s` is cancelled: %s", job.attempt, job.key, why
-                )
+                _LOG.warning("the work of the attempt at %s is cancelled: %s", _named(job), why)
                 await asyncio.wait({work})
 
     async def _beaten(
@@ -361,10 +367,9 @@ class _Serving:
         if isinstance(answered, SettleReplyViolated):
             violation = answered.violation
             _LOG.warning(
-                "the settlement of attempt %s at `%s` did not pass, and the attempt failed: %s at "
+                "the settlement of the attempt at %s did not pass, and the attempt failed: %s at "
                 "`%s`, and %s found",
-                job.attempt,
-                job.key,
+                _named(job),
                 violation.expected,
                 violation.at,
                 violation.found,
@@ -389,7 +394,8 @@ class _Serving:
                 return outcome.reply
             if outcome.code in _ENDING:
                 raise NotServed(outcome)
-            if name == "take" and outcome.reason == "unavailable":
+            # A `take` that held nothing open, and is refused as `unavailable` too, waits as any.
+            if name == "take" and outcome.reason == "unavailable" and hold:
                 raise _Unavailable(outcome.retry_after_seconds)
             wait = outcome.retry_after_seconds
             if wait is None:
@@ -403,9 +409,15 @@ class _Serving:
                     wait,
                 )
             refusals += 1
-            await self._rest(wait)
+            # A stop ends the wait, as it cancels the task that waits.
+            await asyncio.sleep(wait)
 
-    async def _rest(self, seconds: float) -> None:
-        """Waits for the time given, or until the worker ends."""
-        with contextlib.suppress(TimeoutError):
-            await asyncio.wait_for(self._ended.wait(), seconds)
+
+def _named(job: EffectJob) -> str:
+    """Returns how a line names an attempt: its run, its node and its tag's SHA-256 (security §4).
+
+    A job's key holds its tag, and a tag may hold an id from outside the run, so no line writes
+    either as it is, nor anything else of the job.
+    """
+    tag = hashlib.sha256(job.tag.encode()).hexdigest()
+    return f"run `{job.run}`, node `{job.node}`, tag {tag}"

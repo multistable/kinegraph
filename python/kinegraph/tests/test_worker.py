@@ -16,7 +16,7 @@ import jsonschema
 import pytest
 from shop import EXAMPLES, plain
 
-from kinegraph import effect
+from kinegraph import effect, worker
 from kinegraph.server import NotStarted
 from kinegraph.worker import Worker
 
@@ -24,6 +24,9 @@ from kinegraph.worker import Worker
 SCHEMA = json.loads(
     (Path(__file__).parents[3] / "contracts/schemas/lock.v1.json").read_text("utf-8")
 )
+
+# The longest that worker §4 lets a worker go between two beats for an attempt, in seconds.
+BEAT_AT_MOST = 30
 
 # A description that holds a letter outside ASCII.
 SERVED = "Serve an order at the café."
@@ -191,24 +194,48 @@ def test_the_program_writes_its_manifests_or_nothing_and_needs_nothing_it_is_tol
         ]
 
 
-@pytest.mark.parametrize("max_jobs", [0, 101])
-def test_a_worker_of_no_slot_or_more_than_take_asks_for_does_not_start(
-    max_jobs: int, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("kinds", "max_jobs", "expected"),
+    [
+        pytest.param(1, 0, ("max_jobs", "a whole number from 1 to 100"), id="no-slot"),
+        pytest.param(1, 101, ("max_jobs", "a whole number from 1 to 100"), id="101-slots"),
+        pytest.param(0, 1, ("handlers", "one handler at least"), id="no-kind"),
+    ],
+)
+def test_a_worker_of_no_kind_no_slot_or_more_than_take_asks_for_does_not_start(
+    kinds: int, max_jobs: int, expected: tuple[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A worker holds from 1 to 100 attempts at once, as a `take` asks for.
+    """A worker carries a kind at least, and holds from 1 to 100 attempts at once, as `take` asks.
 
-    Scenario: a worker is made with 0 slots, and with 101, and run with no argument.
+    Scenario: a worker of one kind is made with 0 slots, and with 101, and one of no kind with one
+    slot; each is run with no argument.
 
     Expected behavior:
-    - its start is refused as `invalid_argument`, whose details name `max_jobs`.
+    - its start is refused as `invalid_argument`, whose details name what it was given wrongly and
+      what was expected.
     """
     monkeypatch.setattr(sys, "argv", ["worker"])
+    carried = [effect("shop.refund@1", examples=EXAMPLES)(plain)] * kinds
 
     with pytest.raises(NotStarted) as refused:
-        Worker([effect("shop.refund@1", examples=EXAMPLES)(plain)], max_jobs=max_jobs).run()
+        Worker(carried, max_jobs=max_jobs).run()
 
+    argument, wanted = expected
     assert refused.value.reason == "invalid_argument"
-    assert refused.value.details == {
-        "argument": "max_jobs",
-        "expected": "a whole number from 1 to 100",
-    }
+    assert refused.value.details == {"argument": argument, "expected": wanted}
+
+
+def test_a_worker_beats_and_waits_within_the_bounds_of_its_page() -> None:
+    """A worker beats every 30 seconds at least, and waits from 1 second to 30 to ask again.
+
+    Scenario: the beat's interval and the first and last waits are read as the module states them,
+    which the other worker tests make short.
+
+    Expected behavior:
+    - the beat's interval is 30 seconds at most (worker §4);
+    - the first wait is 1 second, and the last 30.
+    """
+    stated = vars(worker)
+
+    assert stated["_BEAT_SECONDS"] <= BEAT_AT_MOST
+    assert (stated["_FIRST_WAIT"], stated["_LAST_WAIT"]) == (1.0, 30.0)
