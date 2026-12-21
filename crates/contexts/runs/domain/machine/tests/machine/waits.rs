@@ -173,6 +173,70 @@ fn an_occurrence_that_names_nothing_open_changes_nothing() {
     assert_eq!(again.commands, Vec::new());
 }
 
+/// A `timer_fired` of a timer that is open, for a firing that is closed, changes nothing and records no taken id (machine §5.5): a timer that fires for a firing that is closed changes nothing.
+///
+/// Scenario: the run of [`held`] waits; its state is set by hand so that the wait's firing is cancelled and its timer is still open, a state that no step of this build makes; the timer's `timer_fired` is applied to it.
+///
+/// Expected behavior:
+/// - the step gives the state that it was applied to, its timer still open and its key not taken, and asks for no command.
+#[test]
+fn a_timer_that_fires_for_a_closed_firing_changes_nothing() {
+    let mut closed = waiting();
+    closed.firings.insert(firing("hold"), Reached::Cancelled);
+    let made = step(
+        &held(),
+        Some(&closed),
+        &Occurrence::TimerFired { key: key("hold") },
+    )
+    .unwrap();
+    assert_eq!(made.state, closed);
+    assert!(made.state.timers.contains_key(&key("hold")));
+    assert!(
+        !made
+            .state
+            .taken
+            .contains(&Taken::TimerFired { key: key("hold") })
+    );
+    assert_eq!(made.commands, Vec::new());
+}
+
+/// A wait that becomes ready in the step that takes another wait's timer sets its own timer from that step's `now`, however late the first timer fired.
+///
+/// Scenario: a document of a start, a wait `first` of 60 seconds and a wait `second` of 120 seconds after it; the run starts at 09:30:00, and `first`'s timer, set to 09:31:00, fires seven seconds late, at 09:31:07.
+///
+/// Expected behavior:
+/// - the step's one command is `second`'s `set_timer`, at 09:33:07, that step's `now` and 120 seconds more;
+/// - `second`'s open timer is set at 09:31:07 and set to 09:33:07.
+#[test]
+fn a_wait_that_fires_in_a_timer_s_step_sets_its_timer_from_that_step_s_now() {
+    let graph = graph(&json!({
+        "kinegraph": 1,
+        "name": "two-in-a-chain",
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "first", "kind": "wait@1", "with": {"duration_seconds": 60}},
+            {"id": "second", "kind": "wait@1", "with": {"duration_seconds": 120}}
+        ],
+        "edges": [{"from": "start", "to": "first"}, {"from": "first", "to": "second"}]
+    }));
+    let waiting = step(&graph, None, &started("start", json!({})))
+        .unwrap()
+        .state;
+    let fired = Occurrence::TimerFired { key: key("first") };
+    let late = at("2026-12-21T09:31:07Z");
+    let made = step_at(&graph, Some(&waiting), &fired, late).unwrap();
+    let end = at("2026-12-21T09:33:07Z");
+    assert_eq!(
+        made.commands,
+        vec![Command::SetTimer {
+            key: key("second"),
+            at: end
+        }]
+    );
+    let timer = &made.state.timers[&key("second")];
+    assert_eq!((timer.set_at, timer.at), (late, end));
+}
+
 /// The firings that a step starts ask for their commands in the order of the document's nodes, whichever pass made each ready.
 ///
 /// Scenario: a document of a start, a wait `late` of 120 seconds after a transform `t`, then `t`, then a wait `early` of 60 seconds, each of `t` and `early` after the start. The step's first pass fires `t` and `early`, and its second fires `late`, which the document writes first.

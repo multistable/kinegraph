@@ -127,11 +127,12 @@ fn the_schema_states_an_instant_s_form_by_its_pattern() {
 
 /// An instant some seconds later is that instant, to the nanosecond, and the seconds between two instants are an integer where they are whole and a number with a fraction where they are not.
 ///
-/// Scenario: a day and 30 days after an instant with a fraction; the seconds from that instant to a day later, to half a second later, and back.
+/// Scenario: a day and 30 days after an instant with a fraction; the seconds from that instant to a day later, to half a second later, and back; and from 2026-01-01T00:00:00Z to 2026-09-01T00:00:00.000000001Z, 243 days and a nanosecond later.
 ///
 /// Expected behavior:
 /// - a day later is the same time of day the next day, with its fraction, and 30 days later crosses the year;
-/// - the seconds to a day later are the integer `86400`, to half a second later `0.5`, and back `-0.5`.
+/// - the seconds to a day later are the integer `86400`, to half a second later `0.5`, and back `-0.5`;
+/// - the seconds over 243 days and a nanosecond are the integer `20995200`, since the nearest double to them has no fraction.
 #[test]
 fn an_instant_moves_by_seconds_and_measures_the_seconds_between_two() {
     let at: Instant = "2026-12-21T09:30:00.25Z".parse().unwrap();
@@ -146,6 +147,13 @@ fn an_instant_moves_by_seconds_and_measures_the_seconds_between_two() {
     let half: Instant = "2026-12-21T09:30:00.75Z".parse().unwrap();
     assert_eq!(half.seconds_since(at).as_f64(), Some(0.5));
     assert_eq!(at.seconds_since(half).as_f64(), Some(-0.5));
+    let start: Instant = "2026-01-01T00:00:00Z".parse().unwrap();
+    let later: Instant = "2026-09-01T00:00:00.000000001Z".parse().unwrap();
+    assert_eq!(
+        later.seconds_since(start),
+        serde_json::Number::from(20_995_200)
+    );
+    assert!(later.seconds_since(start).is_i64());
 }
 
 /// An instant moved past the last that can be written is the last that can be written: the move saturates at the end of the year 9999.

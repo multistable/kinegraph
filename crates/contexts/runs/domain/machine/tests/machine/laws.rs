@@ -325,12 +325,13 @@ fn a_duplicate_changes_nothing() {
         .unwrap();
 }
 
-/// Law L9: a run that is not final has something open that its state names; of the six kinds, this build opens timers alone.
+/// Law L9: a run that is not final has something open that its state names; of the six kinds, this build opens timers alone, and each timer that is open is one that can still fire.
 ///
 /// Scenario: 256 generated cases; the state after each step.
 ///
 /// Expected behavior:
-/// - each state whose run is running holds a timer open, and no job.
+/// - each state whose run is running holds a timer open, and no job;
+/// - in every state, each open timer's firing is running, so a timer that is open can fire and end its wait: a step that settles a firing from outside its timer closes the firing's timers in the same step.
 #[test]
 fn a_run_that_is_not_final_has_a_timer_open() {
     TestRunner::default()
@@ -339,6 +340,12 @@ fn a_run_that_is_not_final_has_a_timer_open() {
                 if made.state.status == Status::Running {
                     prop_assert!(!made.state.timers.is_empty());
                     prop_assert!(made.state.jobs.is_empty());
+                }
+                for timer in made.state.timers.values() {
+                    prop_assert_eq!(
+                        made.state.firings.get(&timer.firing),
+                        Some(&runs::Reached::Running)
+                    );
                 }
             }
             Ok(())

@@ -81,7 +81,7 @@ fn settle_what_is_left(state: &mut State, status: Status) -> Status {
     status
 }
 
-/// What the end settles of a run that does not complete, over a state built by hand as a step finds it.
+/// What the end settles: of a run that does not complete, what is left, over a state built by hand as a step finds it; and of a run that completes, no firing, over the states that a step hands its end.
 #[cfg(test)]
 mod tests {
     use std::num::NonZeroU32;

@@ -50,7 +50,7 @@ impl Instant {
         )
     }
 
-    /// Returns the seconds from `earlier` to this instant, as a number (types §2.6): an integer where the two are a whole number of seconds apart, and a number with a fraction otherwise; less than 0 where `earlier` is after this instant.
+    /// Returns the seconds from `earlier` to this instant, as a number (types §2.6), less than 0 where `earlier` is after this instant. Where the two are a whole number of seconds apart it is that integer. Otherwise it is the nearest double to the seconds, so that past about 104 days apart a fraction of some nanoseconds is lost; and where that double has no fraction, it is given as the integer that it is, since `1` and `1.0` are one value.
     ///
     /// # Examples
     ///
@@ -65,11 +65,23 @@ impl Instant {
     #[must_use]
     pub fn seconds_since(self, earlier: Self) -> Number {
         let between = self.0.duration_since(earlier.0);
-        if between.subsec_nanos() == 0 {
+        let nanos = between.subsec_nanos();
+        if nanos == 0 {
             return Number::from(between.as_secs());
         }
-        // Between two instants of the years 0 to 9999 the seconds are finite, so a number is made of them.
-        Number::from_f64(between.as_secs_f64()).unwrap_or_else(|| Number::from(between.as_secs()))
+        let seconds = between.as_secs_f64();
+        if seconds.fract() != 0.0
+            && let Some(number) = Number::from_f64(seconds)
+        {
+            return number;
+        }
+        // The nearest double has no fraction, so it is the nearest integer to the seconds: the whole seconds, carried by one where the nanoseconds are half a second or more.
+        let carry = match nanos {
+            500_000_000.. => 1,
+            ..=-500_000_000 => -1,
+            _ => 0,
+        };
+        Number::from(between.as_secs() + carry)
     }
 }
 
