@@ -97,4 +97,22 @@ impl Permission {
         Self::Work,
         Self::HandIn,
     ];
+
+    /// Returns the permission's name, as the page and a refusal write it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Read => "read",
+            Self::Plan => "plan",
+            Self::Start => "start",
+            Self::Message => "message",
+            Self::Stop => "stop",
+            Self::Answer => "answer",
+            Self::Label => "label",
+            Self::Deploy => "deploy",
+            Self::Delete => "delete",
+            Self::Work => "work",
+            Self::HandIn => "hand_in",
+        }
+    }
 }

@@ -14,15 +14,11 @@ use hyper::body::{Body, Bytes, Frame};
 use output::Reason;
 use serde_json::json;
 
+use crate::answering::Answering;
 use crate::served::{
-    Asked, Deployed, For, OTHER, OWN, PLANTED, Replied, address, bearer, development, problem_of,
-    production, served, served_with,
+    Asked, For, OTHER, OWN, PLANTED, Replied, address, as_dev, bearer, problem_of, production,
+    served_with,
 };
-
-/// Returns the reply to `asked` by a server in development mode, asked with no credential and no `Origin`, with no space deployed.
-fn as_dev(asked: &Asked) -> Option<Replied> {
-    served(&development()?, &Deployed(Ok(BTreeSet::new())), asked)
-}
 
 /// Returns the reply to the planted call that needs `read`, asked in `north` with `body`.
 fn read(body: impl Into<Vec<u8>>) -> Option<Replied> {
@@ -261,7 +257,7 @@ fn a_refused_requests_body_is_read_off_and_changes_nothing_of_the_reply() {
         }
         let replied = served_with(
             &judge,
-            &Deployed(Ok(BTreeSet::new())),
+            &Answering::new(Ok(BTreeSet::new())),
             request.body(body).unwrap(),
         )
         .unwrap();

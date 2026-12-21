@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A principal judged in a space, and outside every space (principals §4, steps 2 and 3).
 
-use access::{Permission, Role, Space};
+use access::{Permission, Role};
 use kinegraph_principals::{Denied, Principal, Spaces};
 
-/// Returns a space by its name, or none where the name is no space's.
-fn space(name: &str) -> Option<Space> {
-    name.parse().ok()
-}
+use crate::by_name::space;
 
 /// A credential for one space is in that space alone: in another, it is answered as though nothing were there, whatever it asks.
 ///
