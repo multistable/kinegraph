@@ -4,6 +4,7 @@
 import asyncio
 import json
 from collections.abc import Sequence
+from decimal import Decimal
 from pathlib import Path
 from typing import Annotated
 
@@ -196,6 +197,53 @@ def test_each_position_says_what_it_takes_and_its_schema_stands_whole() -> None:
     assert config["$defs"]["Address"]["required"] == ["city"]
     assert config["properties"]["key"]["x-takes"] == "secret"
     assert "x-takes" not in config["properties"]["labels"]
+
+
+class Fee(BaseModel):
+    """What a fee takes."""
+
+    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
+
+    amount: Annotated[Decimal, Takes.expression]
+    """The amount to charge."""
+
+
+class Charged(BaseModel):
+    """What a fee gives."""
+
+    model_config = ConfigDict(use_attribute_docstrings=True)
+
+    amount: Decimal
+    """The amount charged."""
+
+
+def test_a_configuration_states_what_is_read_and_an_output_what_is_written() -> None:
+    """A configuration's schema says what its model reads, and an output's what its model writes.
+
+    Scenario: a kind that takes a decimal amount and gives one has its manifest worked out, as
+    pydantic reads a decimal from a number or a text, and writes it as a text.
+
+    Expected behavior:
+    - the configuration's amount takes a number or a text;
+    - the output's amount is a text;
+    - the manifest passes its schema.
+    """
+
+    @effect(
+        "shop.fee@1", examples=[Example(Fee(amount=Decimal("1.5")), Charged(amount=Decimal(1)))]
+    )
+    async def fee(job: Job, config: Fee) -> Charged:
+        """Charge a fee."""
+        return Charged(amount=config.amount + len(job.key))
+
+    stated = json.loads(fee.manifest())
+
+    assert stated["config"]["properties"]["amount"]["anyOf"] == [
+        {"type": "number"},
+        {"type": "string"},
+    ]
+    assert stated["ports"]["main"]["schema"]["properties"]["amount"]["type"] == "string"
+    jsonschema.validate(stated, SCHEMA)
 
 
 class Late(StatedFailure):
