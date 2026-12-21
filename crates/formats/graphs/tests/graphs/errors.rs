@@ -1,137 +1,135 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The error types that the engine makes, against errors §3: each written as the page writes it and read back only from that word, the way back from an open error type, and what each says of another attempt and of a failure.
+//! The error types that the engine makes, against the four tables of errors §3, read from the page: each written as the page writes it and reached back only from that word, by no serializer, and what each says of another attempt; and against errors §4, which of them a failure may name.
 
 use kinegraph_graphs::{AnotherAttempt, EngineErrorType, ErrorType};
-use serde_json::{Value, json};
 
-/// The 28 words of errors §3's four tables, in their order, written out from the page.
-const WORDS: [&str; 28] = [
-    "attempt.lost",
-    "attempt.timed_out",
-    "attempt.no_worker",
-    "attempt.no_runner",
-    "attempt.crashed",
-    "closing.missing",
-    "result.violated",
-    "failure.violated",
-    "secret.not_found",
-    "connection.not_found",
-    "config.violated",
-    "expression.failed",
-    "emission.violated",
-    "collect.tolerance_exceeded",
-    "call.not_live",
-    "call.not_callable",
-    "call.arguments_violated",
-    "call.too_deep",
-    "call.not_completed",
-    "run.ended",
-    "item.upstream_failed",
-    "item.skipped",
-    "run.unanswered_failure",
-    "run.stalled",
-    "run.no_output",
-    "engine.failed",
-    "engine.lost",
-    "subscription.no_result",
+use crate::tables::{quoted, table};
+
+/// The page of errors.
+const PAGE: &str = include_str!("../../../../../docs/spec/errors.md");
+
+/// The headings of errors §3's four tables, in their order. Each table opens with the same header, so each is read from its own heading on.
+const SECTIONS: [&str; 4] = [
+    "### 3.1 Of a firing",
+    "### 3.2 Of an item",
+    "### 3.3 Of a run",
+    "### 3.4 Of a subscription",
 ];
 
-/// Each of the engine's error types is written as the page writes it, and read back from that word.
+/// Returns each word of errors §3's four tables, in their order, with the text of §3.1's last column, "Another attempt", in its row, and none for the other three tables; or none where a heading, a table or a cell is not where the page puts it.
+fn page() -> Option<Vec<(String, Option<String>)>> {
+    let mut words = Vec::new();
+    for (index, heading) in SECTIONS.into_iter().enumerate() {
+        let section = PAGE.get(PAGE.find(heading)?..)?;
+        for cells in table(section, "| `type` | Made where")?.into_iter().skip(1) {
+            let last = if index == 0 {
+                Some(cells.get(4)?.clone())
+            } else {
+                None
+            };
+            for word in quoted(cells.get(1)?) {
+                words.push((word, last.clone()));
+            }
+        }
+    }
+    Some(words)
+}
+
+/// Returns what §3.1's last column says, as the closed set says it: none where the cell is empty, or where the type is of another table; or the cell's text where it is none of the column's four.
+fn column(cell: Option<&str>) -> Result<Option<AnotherAttempt>, String> {
+    match cell {
+        Some("allowed") => Ok(Some(AnotherAttempt::Allowed)),
+        Some("not allowed") => Ok(Some(AnotherAttempt::NotAllowed)),
+        Some("as the failure said") => Ok(Some(AnotherAttempt::AsTheFailureSaid)),
+        Some("") | None => Ok(None),
+        Some(other) => Err(other.to_owned()),
+    }
+}
+
+/// Each of the engine's error types is written as the page writes it, and reached back from that word.
 ///
-/// Scenario: each of the 28 in the order of `ALL` is written as JSON, as text and as an open error type, and its word is read back.
+/// Scenario: the words of errors §3's four tables are read from the page in their order, and the cases of `ALL` are written as text and as open error types, in theirs.
 ///
 /// Expected behavior:
-/// - the words are the page's 28, in the page's order;
-/// - each is read back as the error type that wrote it.
+/// - the cases' words are the page's, in the page's order, and no more;
+/// - each case's open error type is its word, and is reached back as the case.
 #[test]
 fn each_error_type_is_written_as_the_page_writes_it_and_read_back() {
-    let written: Vec<Value> = EngineErrorType::ALL
-        .iter()
-        .map(|case| json!(case))
+    let words: Vec<String> = page()
+        .expect("errors §3 has its four tables")
+        .into_iter()
+        .map(|(word, _)| word)
         .collect();
-    assert_eq!(written, WORDS.map(Value::from));
-    for (case, word) in EngineErrorType::ALL.into_iter().zip(WORDS) {
-        assert_eq!(case.to_string(), word);
-        assert_eq!(case.error_type(), ErrorType(word.to_owned()));
-        let read: EngineErrorType = serde_json::from_value(json!(word)).unwrap();
-        assert_eq!(read, case);
+    let written: Vec<String> = EngineErrorType::ALL
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(written, words);
+    for case in EngineErrorType::ALL {
+        assert_eq!(case.error_type(), ErrorType(case.to_string()));
+        assert_eq!(EngineErrorType::of(&case.error_type()), Some(case));
     }
 }
 
-/// A text that is none of the 28 is refused.
+/// An open error type is one of the engine's where its text is one of the page's words, and none where it is anything else, a kind's own or a near-word.
 ///
-/// Scenario: a kind's own error type, a word of the page with another case or another separator, a case's Rust name, an empty text and a number are read as one of the engine's error types.
-///
-/// Expected behavior:
-/// - each is refused.
-#[test]
-fn a_text_that_is_none_of_them_is_refused() {
-    for refused in [
-        json!("shop.busy"),
-        json!("Attempt.Lost"),
-        json!("attempt_lost"),
-        json!("AttemptLost"),
-        json!(""),
-        json!(1),
-    ] {
-        assert!(
-            serde_json::from_value::<EngineErrorType>(refused.clone()).is_err(),
-            "{refused}"
-        );
-    }
-}
-
-/// An open error type is one of the engine's where its text is one of the 28 words, and none where it is a kind's own.
-///
-/// Scenario: each of the 28 words and the kind's own `shop.busy` and `attempt.lost.again` are asked as open error types.
+/// Scenario: each word of errors §3's tables is asked as an open error type; then the kind's own `shop.busy` and `attempt.lost.again`, and the near-words `Attempt.Lost`, ` attempt.lost`, `attempt.lost `, `attempt_lost`, `AttemptLost` and the empty text.
 ///
 /// Expected behavior:
-/// - each of the 28 is its case;
-/// - the kind's own are none.
+/// - each of the page's words is the case that writes it;
+/// - the kind's own are none;
+/// - each near-word is none: a word is not reached in another case, with a space around it, with another separator, as a case's Rust name, or from nothing.
 #[test]
 fn an_open_error_type_is_the_engine_s_only_where_its_word_is() {
-    for (case, word) in EngineErrorType::ALL.into_iter().zip(WORDS) {
-        assert_eq!(EngineErrorType::of(&ErrorType(word.to_owned())), Some(case));
-    }
-    for own in ["shop.busy", "attempt.lost.again"] {
+    for (word, _) in page().expect("errors §3 has its four tables") {
+        let case = EngineErrorType::of(&ErrorType(word.clone()));
         assert_eq!(
-            EngineErrorType::of(&ErrorType(own.to_owned())),
+            case.map(|case| case.to_string()),
+            Some(word.clone()),
+            "{word}"
+        );
+    }
+    for other in [
+        "shop.busy",
+        "attempt.lost.again",
+        "Attempt.Lost",
+        " attempt.lost",
+        "attempt.lost ",
+        "attempt_lost",
+        "AttemptLost",
+        "",
+    ] {
+        assert_eq!(
+            EngineErrorType::of(&ErrorType(other.to_owned())),
             None,
-            "{own}"
+            "{other:?}"
         );
     }
 }
 
-/// What the rule for retries may do after each error type is errors §3.1's last column, and none where the column is empty or the type is not of §3.1.
+/// What the rule for retries may do after each error type is errors §3.1's last column, and none where the column is empty or the type is of another table.
 ///
-/// Scenario: each of the 28 is asked what another attempt may do, against the rows of the page written out by hand.
+/// Scenario: each word of errors §3's tables is read from the page with its row's last column of §3.1, and its case is asked what another attempt may do.
 ///
 /// Expected behavior:
-/// - `attempt.lost`, `attempt.timed_out`, `attempt.no_worker`, `attempt.crashed` and `result.violated` allow one;
-/// - `attempt.no_runner`, `closing.missing`, `secret.not_found`, `connection.not_found` and `config.violated` allow none;
-/// - `failure.violated` does as the failure said;
-/// - every other is none.
+/// - "allowed" is `Allowed`, "not allowed" is `NotAllowed` and "as the failure said" is `AsTheFailureSaid`;
+/// - an empty cell, and every type of §3.2, §3.3 and §3.4, is none.
 #[test]
 fn another_attempt_is_the_last_column_of_the_page() {
-    let column = |word: &str| match word {
-        "attempt.lost" | "attempt.timed_out" | "attempt.no_worker" | "attempt.crashed"
-        | "result.violated" => Some(AnotherAttempt::Allowed),
-        "attempt.no_runner"
-        | "closing.missing"
-        | "secret.not_found"
-        | "connection.not_found"
-        | "config.violated" => Some(AnotherAttempt::NotAllowed),
-        "failure.violated" => Some(AnotherAttempt::AsTheFailureSaid),
-        _ => None,
-    };
-    for (case, word) in EngineErrorType::ALL.into_iter().zip(WORDS) {
-        assert_eq!(case.another_attempt(), column(word), "{word}");
+    for (word, cell) in page().expect("errors §3 has its four tables") {
+        let case =
+            EngineErrorType::of(&ErrorType(word.clone())).expect("the page's word is a case");
+        assert_eq!(
+            case.another_attempt(),
+            column(cell.as_deref()).expect("§3.1's last column holds one of its four texts"),
+            "{word}"
+        );
     }
 }
 
 /// A failure may name four of the engine's error types though the kind states them not: those that a library or a provider makes (errors §4).
 ///
-/// Scenario: each of the 28 is asked whether a failure may name it.
+/// Scenario: each of the cases is asked whether a failure may name it, against the four that errors §4 names in a sentence, written out here by hand.
 ///
 /// Expected behavior:
 /// - `attempt.crashed`, `secret.not_found`, `connection.not_found` and `config.violated` may be named;
@@ -144,7 +142,8 @@ fn a_failure_may_name_the_four_that_a_library_makes() {
         "connection.not_found",
         "config.violated",
     ];
-    for (case, word) in EngineErrorType::ALL.into_iter().zip(WORDS) {
-        assert_eq!(case.in_a_failure(), four.contains(&word), "{word}");
+    for case in EngineErrorType::ALL {
+        let word = case.to_string();
+        assert_eq!(case.in_a_failure(), four.contains(&word.as_str()), "{word}");
     }
 }

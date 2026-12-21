@@ -1,103 +1,92 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The error types that the engine makes (errors §3): one closed set, with what the rule for retries may do after each and which of them a failure may name.
 //!
-//! Each case is written as its page writes it, once, by serde's rename, and read back only from that word. A kind's own error type is none of them: it stays an open [`ErrorType`], and [`EngineErrorType::of`] tells the two apart.
+//! One list makes the set, [`EngineErrorType::ALL`] and each case's word, so that none of them holds a case that another lacks. Each case is written as its page writes it, by [`Display`](fmt::Display) and [`EngineErrorType::error_type`], and read back only from that word, by [`EngineErrorType::of`]: neither goes through a serializer, and nothing here reads or writes the set as JSON. A kind's own error type is none of them: it stays an open [`ErrorType`], and `of` tells the two apart.
 
 use std::fmt;
 
-use serde::de::IntoDeserializer as _;
-use serde::de::value::{Error as Unread, StrDeserializer};
-use serde::{Deserialize, Serialize};
-
 use crate::ErrorType;
 
-/// An error type that the engine, a runner, a worker's library, the library of a mounted process or a provider makes, as the four tables of errors §3 name them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum EngineErrorType {
-    /// The engine had no beat for 90 seconds (errors §3.1).
-    #[serde(rename = "attempt.lost")]
-    AttemptLost,
+/// Makes the closed set from one list of its cases, each with its doc line and its word: the enum, [`EngineErrorType::ALL`] in the list's order, and the word of each case.
+macro_rules! engine_error_types {
+    ($($(#[$doc:meta])* $case:ident = $word:literal,)*) => {
+        /// An error type that the engine, a runner, a worker's library, the library of a mounted process or a provider makes, as the four tables of errors §3 name them.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        pub enum EngineErrorType {
+            $($(#[$doc])* $case,)*
+        }
+
+        impl EngineErrorType {
+            /// Every error type that the engine makes, in the order of errors §3's tables.
+            pub const ALL: [Self; [$($word,)*].len()] = [$(Self::$case,)*];
+
+            /// Returns the error type's word, as errors §3 writes it.
+            const fn word(self) -> &'static str {
+                match self {
+                    $(Self::$case => $word,)*
+                }
+            }
+        }
+    };
+}
+
+engine_error_types! {
+    /// The engine had no beat for the time that worker §4 gives (errors §3.1).
+    AttemptLost = "attempt.lost",
     /// The attempt had not ended by its deadline (errors §3.1).
-    #[serde(rename = "attempt.timed_out")]
-    AttemptTimedOut,
+    AttemptTimedOut = "attempt.timed_out",
     /// No worker took the attempt in time (errors §3.1).
-    #[serde(rename = "attempt.no_worker")]
-    AttemptNoWorker,
+    AttemptNoWorker = "attempt.no_worker",
     /// The kind is mounted under a runner that is not the server's (errors §3.1).
-    #[serde(rename = "attempt.no_runner")]
-    AttemptNoRunner,
+    AttemptNoRunner = "attempt.no_runner",
     /// The kind's code ended in an error that it did not give as a failure, and its library caught it (errors §3.1).
-    #[serde(rename = "attempt.crashed")]
-    AttemptCrashed,
+    AttemptCrashed = "attempt.crashed",
     /// The work of a mounted process ended while its firing was open (errors §3.1).
-    #[serde(rename = "closing.missing")]
-    ClosingMissing,
+    ClosingMissing = "closing.missing",
     /// A result did not pass a schema, or a turn's result asked for what it may not (errors §3.1).
-    #[serde(rename = "result.violated")]
-    ResultViolated,
+    ResultViolated = "result.violated",
     /// A failure did not pass (errors §3.1).
-    #[serde(rename = "failure.violated")]
-    FailureViolated,
+    FailureViolated = "failure.violated",
     /// The library found no value of a secret that the configuration reads (errors §3.1).
-    #[serde(rename = "secret.not_found")]
-    SecretNotFound,
+    SecretNotFound = "secret.not_found",
     /// The provider knows no connection of the name that the node gives (errors §3.1).
-    #[serde(rename = "connection.not_found")]
-    ConnectionNotFound,
-    /// The node's configuration does not pass its kind's schema (errors §3.1).
-    #[serde(rename = "config.violated")]
-    ConfigViolated,
+    ConnectionNotFound = "connection.not_found",
+    /// The configuration of the node, or of a job that a process asked for, does not pass its kind's schema; or a turn's `with` gives a field or a position that machine §5.11 does not let it give (errors §3.1).
+    ConfigViolated = "config.violated",
     /// An expression of the node failed as it ran, or a guard gave no boolean (errors §3.1).
-    #[serde(rename = "expression.failed")]
-    ExpressionFailed,
-    /// A value that the engine worked out for a port, or an emission that closes a firing, does not pass what it is held to (errors §3.1).
-    #[serde(rename = "emission.violated")]
-    EmissionViolated,
+    ExpressionFailed = "expression.failed",
+    /// A value that the engine worked out for a port, or an emission that arrives as an occurrence of its own and closes a firing, does not pass what it is held to (errors §3.1).
+    EmissionViolated = "emission.violated",
     /// More items failed than the collect tolerates (errors §3.1).
-    #[serde(rename = "collect.tolerance_exceeded")]
-    CollectToleranceExceeded,
+    CollectToleranceExceeded = "collect.tolerance_exceeded",
     /// A call closed on `failed`: no workflow of that name is live (errors §3.1, kinds §5).
-    #[serde(rename = "call.not_live")]
-    CallNotLive,
+    CallNotLive = "call.not_live",
     /// A call closed on `failed`: the callee has no `on_call` trigger (errors §3.1, kinds §5).
-    #[serde(rename = "call.not_callable")]
-    CallNotCallable,
+    CallNotCallable = "call.not_callable",
     /// A call closed on `failed`: its `arguments` do not pass the callee's input schema (errors §3.1, kinds §5).
-    #[serde(rename = "call.arguments_violated")]
-    CallArgumentsViolated,
-    /// A call closed on `failed`: the call would nest deeper than 5 (errors §3.1, kinds §5).
-    #[serde(rename = "call.too_deep")]
-    CallTooDeep,
+    CallArgumentsViolated = "call.arguments_violated",
+    /// A call closed on `failed`: the call would nest deeper than foundations §2.6 lets calls nest (errors §3.1, kinds §5).
+    CallTooDeep = "call.too_deep",
     /// A call closed on `failed`: the called run ended in any way other than `completed` (errors §3.1, kinds §5).
-    #[serde(rename = "call.not_completed")]
-    CallNotCompleted,
+    CallNotCompleted = "call.not_completed",
     /// The firing was still running when its run ended (errors §3.1).
-    #[serde(rename = "run.ended")]
-    RunEnded,
+    RunEnded = "run.ended",
     /// The node before the collect is `upstream_failed` for the item (errors §3.2).
-    #[serde(rename = "item.upstream_failed")]
-    ItemUpstreamFailed,
+    ItemUpstreamFailed = "item.upstream_failed",
     /// No node before the collect fired for the item (errors §3.2).
-    #[serde(rename = "item.skipped")]
-    ItemSkipped,
+    ItemSkipped = "item.skipped",
     /// A firing failed, or a node that stays open closed on its `failed` port, and nothing answered for it (errors §3.3).
-    #[serde(rename = "run.unanswered_failure")]
-    RunUnansweredFailure,
+    RunUnansweredFailure = "run.unanswered_failure",
     /// Nothing more could happen and a firing was still pending (errors §3.3).
-    #[serde(rename = "run.stalled")]
-    RunStalled,
+    RunStalled = "run.stalled",
     /// The run would complete and its output could not be worked out (errors §3.3).
-    #[serde(rename = "run.no_output")]
-    RunNoOutput,
+    RunNoOutput = "run.no_output",
     /// The engine itself could not go on, and the run's runner wrote the ending (errors §3.3).
-    #[serde(rename = "engine.failed")]
-    EngineFailed,
+    EngineFailed = "engine.failed",
     /// The record showed the run as running, and Temporal no longer had it (errors §3.3).
-    #[serde(rename = "engine.lost")]
-    EngineLost,
+    EngineLost = "engine.lost",
     /// An upkeep's result held nothing for a subscription that its job asked for (errors §3.4).
-    #[serde(rename = "subscription.no_result")]
-    SubscriptionNoResult,
+    SubscriptionNoResult = "subscription.no_result",
 }
 
 /// What the rule for retries may do after an attempt that settled with an error type (errors §3.1's last column; machine §5.3).
@@ -112,38 +101,6 @@ pub enum AnotherAttempt {
 }
 
 impl EngineErrorType {
-    /// Every error type that the engine makes, in the order of errors §3's tables.
-    pub const ALL: [Self; 28] = [
-        Self::AttemptLost,
-        Self::AttemptTimedOut,
-        Self::AttemptNoWorker,
-        Self::AttemptNoRunner,
-        Self::AttemptCrashed,
-        Self::ClosingMissing,
-        Self::ResultViolated,
-        Self::FailureViolated,
-        Self::SecretNotFound,
-        Self::ConnectionNotFound,
-        Self::ConfigViolated,
-        Self::ExpressionFailed,
-        Self::EmissionViolated,
-        Self::CollectToleranceExceeded,
-        Self::CallNotLive,
-        Self::CallNotCallable,
-        Self::CallArgumentsViolated,
-        Self::CallTooDeep,
-        Self::CallNotCompleted,
-        Self::RunEnded,
-        Self::ItemUpstreamFailed,
-        Self::ItemSkipped,
-        Self::RunUnansweredFailure,
-        Self::RunStalled,
-        Self::RunNoOutput,
-        Self::EngineFailed,
-        Self::EngineLost,
-        Self::SubscriptionNoResult,
-    ];
-
     /// Returns the engine's error type that `error_type` names, or none where it is not one of them, as a kind's own is not.
     ///
     /// # Examples
@@ -157,8 +114,9 @@ impl EngineErrorType {
     /// ```
     #[must_use]
     pub fn of(error_type: &ErrorType) -> Option<Self> {
-        let word: StrDeserializer<'_, Unread> = error_type.0.as_str().into_deserializer();
-        Self::deserialize(word).ok()
+        Self::ALL
+            .into_iter()
+            .find(|case| case.word() == error_type.0)
     }
 
     /// Returns this error type as the open [`ErrorType`] that an error holds.
@@ -167,7 +125,7 @@ impl EngineErrorType {
         ErrorType(self.to_string())
     }
 
-    /// Returns what the rule for retries may do after an attempt that settled with this error type, or none where errors §3.1's last column is empty, since such an error settles no attempt.
+    /// Returns what the rule for retries may do after an attempt that settled with this error type, or none where errors §3.1's last column is empty or the type is of another table, since such an error settles no attempt.
     #[must_use]
     pub const fn another_attempt(self) -> Option<AnotherAttempt> {
         match self {
@@ -239,8 +197,8 @@ impl EngineErrorType {
 }
 
 impl fmt::Display for EngineErrorType {
-    /// Writes the error type's word, as serde writes it.
+    /// Writes the error type's word, as errors §3 writes it.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.serialize(formatter)
+        formatter.write_str(self.word())
     }
 }

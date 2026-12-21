@@ -4,5 +4,7 @@
 mod digests;
 mod errors;
 mod read;
+#[path = "../../../access/tests/access/tables.rs"]
+mod tables;
 mod values;
 mod written;
