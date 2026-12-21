@@ -19,10 +19,8 @@ impl DeployedSpaces for NothingDeployed {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
-    use std::pin::pin;
-    use std::task::{Context, Poll, Waker};
 
-    use deployed_spaces::suite;
+    use deployed_spaces::{at_once, suite};
 
     use super::NothingDeployed;
 
@@ -34,9 +32,9 @@ mod tests {
     /// - it passes, at once.
     #[test]
     fn nothing_deployed_passes_the_ports_suite() {
-        let run = pin!(suite(&NothingDeployed, &BTreeSet::new()))
-            .poll(&mut Context::from_waker(Waker::noop()));
-
-        assert_eq!(run, Poll::Ready(Ok(())));
+        assert_eq!(
+            at_once(suite(&NothingDeployed, &BTreeSet::new())),
+            Some(Ok(()))
+        );
     }
 }

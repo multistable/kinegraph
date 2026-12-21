@@ -45,12 +45,12 @@ fn checks(page: &str) -> Option<Vec<String>> {
 
 /// The roles and the permissions are those of the page's table, in its order, each by the name that the page writes.
 ///
-/// Scenario: the table of principals §3 is read, and its columns of roles and its rows of permissions are compared with the types; each role's name is compared with what the type writes.
+/// Scenario: the table of principals §3 is read, and its columns of roles and its rows of permissions are compared with the types; each role's and each permission's name is compared with what the type writes.
 ///
 /// Expected behavior:
 /// - the four roles, in the table's order;
 /// - the eleven permissions, in the table's order;
-/// - each role's name is what it writes.
+/// - each role's name, and each permission's, is what it writes.
 #[test]
 fn the_roles_and_the_permissions_are_the_pages() {
     let (roles, permissions) = roles_and_permissions(PRINCIPALS).unwrap();
@@ -58,6 +58,7 @@ fn the_roles_and_the_permissions_are_the_pages() {
     assert_eq!(written(&Role::ALL).unwrap(), roles);
     assert_eq!(written(&Permission::ALL).unwrap(), permissions);
     assert_eq!(Role::ALL.map(Role::name).to_vec(), roles);
+    assert_eq!(Permission::ALL.map(Permission::name).to_vec(), permissions);
 }
 
 /// The checks are those that the page names, in its order.
