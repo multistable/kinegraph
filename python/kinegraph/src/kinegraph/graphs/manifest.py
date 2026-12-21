@@ -2,10 +2,11 @@
 """What a kind states of itself, for one of its versions: its manifest (manifest §1 to §4).
 
 The models are for writing a manifest, through `Model.written`, as a handler's library works one
-out from the kind's code. A manifest that someone else wrote is judged by its schema and never by
-a model.
+out from the kind's code, and the lock file that holds a project's manifests (manifest §5). A
+manifest that someone else wrote is judged by its schema and never by a model.
 
-Written from `contracts/schemas/manifest.v1.json`, and never by hand, by:
+Written from `contracts/schemas/lock.v1.json`, which holds a manifest's schema whole, and never by
+hand, by:
 
     uv run --directory python --locked datamodel-codegen --profile manifest
 """
@@ -273,9 +274,16 @@ class Process(Model):
     """What the kind gives for what it is given (manifest §4)."""
 
 
-class Manifest(RootModel[Effect | Process | Trigger]):
-    root: Annotated[Effect | Process | Trigger, Field(title="Manifest")]
-    """What a kind states of itself, for one of its versions (manifest §1)."""
+class LockFile(Model):
+    """The file in which a project keeps the manifests of its kinds, `kinds.lock.json` (manifest §5)."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    lock: Literal[1]
+    """The version of this format, which is `1`."""
+    kinds: list[Effect | Process | Trigger]
+    """One manifest for each kind and version, sorted by kind and then by version, each compared as text."""
 
 
 LiteralModel.model_rebuild()
