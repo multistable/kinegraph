@@ -6,14 +6,16 @@ over generated values, is law 17's suite.
 """
 
 import asyncio
+import json
 from collections.abc import Callable
 from pathlib import Path
+from typing import Annotated
 
 import pytest
-from pydantic import JsonValue
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from shop import Busy, Keyed, Slip, handed, same, settled
 
-from kinegraph import Example, Job, effect
+from kinegraph import Example, Job, Takes, effect
 from kinegraph.runs.secret import NotInForm
 
 # The keys that the call to the desk was given, and the error that it raises, which a test sets.
@@ -159,3 +161,106 @@ def test_a_read_at_no_null_position_is_not_a_job_and_runs_no_code(tmp_path: Path
         attempt()
 
     assert KEYS == []
+
+
+def test_the_reading_of_a_configuration_keeps_no_value_after_its_attempt(tmp_path: Path) -> None:
+    """The model's reading of the configuration with its secrets in keeps none of its texts.
+
+    Scenario: the call keeps the key that it was given; once the attempt is over, the model of the
+    configuration reads a text equal to the one that the attempt read.
+
+    Expected behavior:
+    - the key that the model reads then is another object than the one that the call kept: no
+      cache of the JSON reader held the value past the attempt.
+    """
+    attempt = keyed(tmp_path, "an-invented-key")
+    attempt()
+    (kept,) = KEYS
+
+    again = Keyed.model_validate_json(json.dumps({"order_id": "o1", "key": "an-invented-key"}))
+
+    assert again.key == kept
+    assert again.key is not kept
+
+
+def test_a_job_not_in_form_that_the_code_raises_crashes_the_attempt(tmp_path: Path) -> None:
+    """Only the library's own judging of a job raises `NotInForm` out of an attempt.
+
+    Scenario: the call raises `NotInForm` itself.
+
+    Expected behavior:
+    - the attempt fails with `attempt.crashed`, as for any other error of the code.
+    """
+    attempt = keyed(tmp_path, "an-invented-key")
+    FAILED[:] = [NotInForm("raised by the code")]
+
+    failure = settled(attempt())["failure"]
+
+    assert isinstance(failure, dict)
+    assert (failure["type"], failure["retryable"]) == ("attempt.crashed", True)
+
+
+def test_a_value_that_an_error_writes_escaped_leaves_as_it_was_written(tmp_path: Path) -> None:
+    """A value that an error's own text holds escaped is not found: the limit that worker §2 states.
+
+    Withholding finds a value as it was given; it does not find one that the code, or what it
+    calls, wrote otherwise. A `KeyError` writes its key as Python writes the text of a string,
+    each line feed as an escape.
+
+    Scenario: the key is three lines, which its file keeps whole, and the call raises a `KeyError`
+    of it.
+
+    Expected behavior:
+    - the attempt fails with `attempt.crashed`, and its message holds the key as the `KeyError`
+      wrote it, escaped, not withheld.
+    """
+    value = "an\ninvented\nkey\n"
+    attempt = keyed(tmp_path, value)
+    FAILED[:] = [KeyError(value)]
+
+    failure = settled(attempt())["failure"]
+
+    assert isinstance(failure, dict)
+    assert failure["message"] == f"KeyError: {value!r}"
+
+
+class Capped(BaseModel):
+    """What a capped call takes: a key of eight characters at most."""
+
+    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
+
+    key: Annotated[str, Takes.secret, Field(max_length=8)]
+    """The key."""
+
+
+@effect("shop.cap@1", examples=[Example(Capped(key="k"), Slip(slip_id="k"))])
+async def cap(_job: Job, config: Capped) -> Slip:
+    """Call the desk with a short key."""
+    return Slip(slip_id=config.key)
+
+
+def test_a_value_that_its_model_refuses_leaves_no_part_of_it_in_the_violation(
+    tmp_path: Path,
+) -> None:
+    """A configuration refused for its secret says the model's bound, and no part of the value.
+
+    Scenario: the key is 64 characters, past the model's bound of eight, longer than the model
+    library writes an input whole in its own error.
+
+    Expected behavior:
+    - the attempt fails with `config.violated`, at the key;
+    - no text of the failure holds four characters of the key in a row.
+    """
+    value = "Zq7Xw9Kp" * 8
+    (tmp_path / "shop").mkdir()
+    (tmp_path / "shop" / "desk_key").write_text(value)
+    job = handed({"key": None}, ("desk_key", "/key"))
+
+    failure = settled(asyncio.run(cap.attempt(job, secrets=tmp_path)))["failure"]
+
+    assert isinstance(failure, dict)
+    assert failure["type"] == "config.violated"
+    written = json.dumps(failure)
+    assert [
+        value[at : at + 4] for at in range(len(value) - 3) if value[at : at + 4] in written
+    ] == []

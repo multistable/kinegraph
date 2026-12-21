@@ -14,7 +14,8 @@ Laws:
   no other line feed, gives the text before that ending, and any other file everything that it
   holds, a byte-order mark and a space at either end among it;
 - no refusal and no failure that the library makes here holds a value, or a path under the folder;
-- every value of four characters or more is withheld from each text of what leaves the worker.
+- every value of four characters or more is withheld from each text of what leaves the worker,
+  where it stands as it was given; one that a text holds escaped or cut is not found (worker §2).
 
 The reads are synchronous, on the worker's one event loop, as a handler's code that is not `async`
 is: a file that is slow to read holds the beats of every attempt for as long.
@@ -31,7 +32,7 @@ from enum import Enum
 from pathlib import Path
 from typing import assert_never
 
-from pydantic import JsonValue, TypeAdapter
+from pydantic import ConfigDict, JsonValue, TypeAdapter
 
 from kinegraph.model import Model
 from kinegraph.runs.calls import EffectJob, Failure
@@ -39,8 +40,9 @@ from kinegraph.runs.calls import EffectJob, Failure
 # The text that stands in for a value in what leaves a worker.
 _WITHHELD = "[withheld]"
 
-# Reads the text that a body of `settle` is written as, an object, as the JSON that it is.
-_BODY = TypeAdapter(dict[str, JsonValue])
+# Reads the text that a body of `settle` is written as, an object, as the JSON that it is, and
+# keeps none of its texts in the JSON reader's cache of strings.
+_BODY = TypeAdapter(dict[str, JsonValue], config=ConfigDict(cache_strings=False))
 
 # The fewest characters that a value has for withholding to find it (worker §2).
 _SHORTEST = 4

@@ -19,7 +19,8 @@ Laws:
   again, after the refusal's wait or else a wait that doubles from 1 second to 30; any other
   refusal ends `run()` with `NotServed`, and so does a job not in form, as a reply not read;
 - each attempt finds its secrets under the folder that `KINEGRAPH_SECRETS` named at the start,
-  and what it settles holds none of their values, each withheld (worker §2);
+  and each of their values, where it stands as it was given, is withheld from what it settles
+  (worker §2);
 - a `take` that holds and is refused as `unavailable` is asked once more at once, holding nothing
   open, and holds again once the refusal's wait has passed (worker §5); that one refused as
   `unavailable` too is asked again as any refusal that may mend is, and across it the worker says
@@ -381,7 +382,7 @@ class _Serving:
                     try:
                         body = work.result()
                     except NotInForm as unformed:
-                        raise NotServed(unread(HTTPStatus.OK)) from unformed
+                        raise NotServed(unread(HTTPStatus.OK.value)) from unformed
                     await self._settled(job, body)
                     return
                 why = f"its beat was answered `{said}`"

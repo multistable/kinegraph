@@ -363,8 +363,8 @@ def test_a_job_whose_read_is_not_in_form_ends_the_worker_as_a_reply_not_read(
     holds text, or one whose secret's name leads out of the space's folder.
 
     Expected behavior:
-    - the worker ends with `NotServed`, as a reply that is not read: nothing is settled, and the
-      call is not made, so no file is read.
+    - the worker ends with `NotServed`, as a reply that is not read, whose status is the plain
+      number 200: nothing is settled, and the call is not made, so no file is read.
     """
     (tmp_path / "shop").mkdir()
     (tmp_path / "shop" / "desk_key").write_text("an-invented-key")
@@ -379,4 +379,5 @@ def test_a_job_whose_read_is_not_in_form_ends_the_worker_as_a_reply_not_read(
 
     assert (ended.value.code, ended.value.reason) == ("generic", "reply_unread")
     assert ended.value.details == {"status": 200}
+    assert type(ended.value.details["status"]) is int
     assert [name for name, _ in calls(desk)] == ["take"]
