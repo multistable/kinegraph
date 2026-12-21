@@ -198,11 +198,12 @@ fn x_stated_by_names_an_object_field_of_config_that_takes_no_expression() {
 }
 
 /// Where the type of a position is read, a `$ref` or a `$dynamicRef` there is refused as not
-/// checked, since this build follows neither, and so is a `oneOf`, whose branches it does not
-/// read; one keyword that two judgments meet has one finding.
+/// checked, since this build follows neither, and so are an `anyOf` and a `oneOf`, whose
+/// branches it does not read; one keyword that two judgments meet has one finding.
 ///
 /// Scenario: the configuration is given by a `$ref`; the field that `x-stated-by` names is; a
-/// failure's details are, by a `$dynamicRef`, and by a `oneOf` of two objects; `cents`, which
+/// failure's details are, by a `$dynamicRef`, by an `anyOf` of an object or null, and by a
+/// `oneOf` of two objects; `cents`, which
 /// says `x-takes: template`, holds a `$ref` beside its type; and two `x-stated-by` name one field
 /// that a `$ref` gives its type.
 ///
@@ -230,6 +231,11 @@ fn a_ref_where_the_type_of_a_position_is_read_is_refused_as_not_checked() {
             &format!("{details}/$dynamicRef"),
             &message("$dynamicRef")
         )]
+    );
+    let nullable = json!({"anyOf": [{"type": "object"}, {"type": "null"}]});
+    assert_eq!(
+        refused_with(details, Some(nullable)),
+        [found(&format!("{details}/anyOf"), &message("anyOf"))]
     );
     let union = json!({"oneOf": [{"type": "object"}, {"type": "object", "required": ["a"]}]});
     assert_eq!(
