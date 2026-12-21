@@ -2,19 +2,60 @@
 //! The errors that the machine makes, one maker for each, with its sentence and its `details` as errors §3 states them. A sentence is for a person and holds no value taken from a payload (errors §1).
 
 use graphs::{EngineErrorType, Name};
+use pointer::Pointer;
 use runs::{Error, Status};
 use serde_json::{Map, Value, json};
 
-/// Returns the error of a run that stalled: nothing more could happen and a firing was not settled (errors §3.3, law L9). Its `details` hold `nodes`, the ids of the nodes that hold such a firing, pending or running, in the document's order, as `nodes` is given.
-pub(crate) fn stalled(nodes: &[Name]) -> Error {
+/// Returns `nodes`, the ids of nodes in the order given, as the `details` of a run's error hold them (errors §3.3).
+fn nodes_details(nodes: &[Name]) -> Map<String, Value> {
     let nodes = nodes
         .iter()
         .map(|node| Value::String(node.0.clone()))
         .collect();
+    Map::from_iter([("nodes".to_owned(), Value::Array(nodes))])
+}
+
+/// Returns `position`, a JSON Pointer into the document, as the `details` of an error hold it (errors §3.1, §3.3).
+fn position_details(position: &Pointer) -> Map<String, Value> {
+    Map::from_iter([(
+        "position".to_owned(),
+        Value::String(position.as_str().to_owned()),
+    )])
+}
+
+/// Returns the error of a run that stalled: nothing more could happen and a firing was not settled (errors §3.3, law L9). Its `details` hold `nodes`, the ids of the nodes that hold such a firing, pending or running, in the document's order, as `nodes` is given.
+pub(crate) fn stalled(nodes: &[Name]) -> Error {
     Error {
         error_type: EngineErrorType::RunStalled.error_type(),
         message: "Nothing more could happen, and a firing was not settled.".to_owned(),
-        details: Some(Map::from_iter([("nodes".to_owned(), Value::Array(nodes))])),
+        details: Some(nodes_details(nodes)),
+    }
+}
+
+/// Returns the error of a run in which a firing failed and nothing answered for it (errors §3.3, foundations §2.3). Its `details` hold `nodes`, the ids of the nodes that hold such a firing, in the document's order, as `nodes` is given.
+pub(crate) fn unanswered(nodes: &[Name]) -> Error {
+    Error {
+        error_type: EngineErrorType::RunUnansweredFailure.error_type(),
+        message: "A firing failed, and nothing answered for it.".to_owned(),
+        details: Some(nodes_details(nodes)),
+    }
+}
+
+/// Returns the error of a run that would complete and whose output could not be worked out (errors §3.3, foundations §2.3). Its `details` hold `position`, a JSON Pointer into the document to the value that could not be worked out.
+pub(crate) fn no_output(position: &Pointer) -> Error {
+    Error {
+        error_type: EngineErrorType::RunNoOutput.error_type(),
+        message: "The run would complete, and its output could not be worked out.".to_owned(),
+        details: Some(position_details(position)),
+    }
+}
+
+/// Returns the error of a firing one of whose expressions failed as it ran (errors §3.1, types §2.4). Its `details` hold `position`, a JSON Pointer into the document to the expression. The sentence holds nothing of what `JSONata` says of the failure, which can quote a value (errors §1).
+pub(crate) fn expression_failed(position: &Pointer) -> Error {
+    Error {
+        error_type: EngineErrorType::ExpressionFailed.error_type(),
+        message: "An expression of the node failed as it ran.".to_owned(),
+        details: Some(position_details(position)),
     }
 }
 
