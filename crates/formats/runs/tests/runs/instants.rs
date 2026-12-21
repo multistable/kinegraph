@@ -124,3 +124,44 @@ fn the_schema_states_an_instant_s_form_by_its_pattern() {
         ))
     );
 }
+
+/// An instant some seconds later is that instant, to the nanosecond, and the seconds between two instants are an integer where they are whole and a number with a fraction where they are not.
+///
+/// Scenario: a day and 30 days after an instant with a fraction; the seconds from that instant to a day later, to half a second later, and back.
+///
+/// Expected behavior:
+/// - a day later is the same time of day the next day, with its fraction, and 30 days later crosses the year;
+/// - the seconds to a day later are the integer `86400`, to half a second later `0.5`, and back `-0.5`.
+#[test]
+fn an_instant_moves_by_seconds_and_measures_the_seconds_between_two() {
+    let at: Instant = "2026-12-21T09:30:00.25Z".parse().unwrap();
+    let day = at.later_by(86_400);
+    assert_eq!(day.to_string(), "2026-12-22T09:30:00.25Z");
+    assert_eq!(
+        at.later_by(2_592_000).to_string(),
+        "2027-01-20T09:30:00.25Z"
+    );
+    assert_eq!(day.seconds_since(at), serde_json::Number::from(86_400));
+    assert!(day.seconds_since(at).is_i64());
+    let half: Instant = "2026-12-21T09:30:00.75Z".parse().unwrap();
+    assert_eq!(half.seconds_since(at).as_f64(), Some(0.5));
+    assert_eq!(at.seconds_since(half).as_f64(), Some(-0.5));
+}
+
+/// An instant moved past the last that can be written is the last that can be written: the move saturates at the end of the year 9999.
+///
+/// Scenario: 30 days after the first instant of 31 December 9999; one second after the last instant of the year 9999; and a day after the instant a day before that last.
+///
+/// Expected behavior:
+/// - the first two give `9999-12-31T23:59:59.999999999Z`;
+/// - the third reaches that last instant exactly, and gives it too.
+#[test]
+fn an_instant_moved_past_the_last_that_can_be_written_is_the_last() {
+    let last = "9999-12-31T23:59:59.999999999Z";
+    let start: Instant = "9999-12-31T00:00:00Z".parse().unwrap();
+    assert_eq!(start.later_by(2_592_000).to_string(), last);
+    let end: Instant = last.parse().unwrap();
+    assert_eq!(end.later_by(1).to_string(), last);
+    let day_before: Instant = "9999-12-30T23:59:59.999999999Z".parse().unwrap();
+    assert_eq!(day_before.later_by(86_400), end);
+}

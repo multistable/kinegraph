@@ -6,10 +6,12 @@
 use std::fmt;
 use std::str::FromStr;
 
+use jiff::SignedDuration;
 use jiff::civil::DateTime;
 use schemars::JsonSchema;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde_json::Number;
 
 /// The pattern that the schema states for an instant: the form that [`Instant::from_str`] reads, and no other. `$` is the end of the text, and a validator whose `$` also stands before a closing line feed takes an instant with one, which the reader refuses. A pattern cannot know the calendar, so a text of the form that names no instant matches it, and the reader refuses it.
 const WRITTEN_AS_AN_INSTANT: &str =
@@ -26,6 +28,49 @@ pub enum NotAnInstant {
     Form,
     /// The text has the form, and names no instant: a day that the calendar does not have, an hour past 23, or a second past 59, a leap second among them.
     Calendar,
+}
+
+impl Instant {
+    /// Returns the instant `seconds` later, or the last instant that can be written, the last nanosecond of the year 9999, where that would be past it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_runs::{Instant, NotAnInstant};
+    ///
+    /// let at: Instant = "2026-12-21T09:30:00.25Z".parse()?;
+    /// assert_eq!(at.later_by(86_400).to_string(), "2026-12-22T09:30:00.25Z");
+    /// # Ok::<(), NotAnInstant>(())
+    /// ```
+    #[must_use]
+    pub fn later_by(self, seconds: u32) -> Self {
+        Self(
+            self.0
+                .saturating_add(SignedDuration::from_secs(i64::from(seconds))),
+        )
+    }
+
+    /// Returns the seconds from `earlier` to this instant, as a number (types §2.6): an integer where the two are a whole number of seconds apart, and a number with a fraction otherwise; less than 0 where `earlier` is after this instant.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_runs::{Instant, NotAnInstant};
+    ///
+    /// let set_at: Instant = "2026-12-21T09:30:00Z".parse()?;
+    /// let at: Instant = "2026-12-22T09:30:00.5Z".parse()?;
+    /// assert_eq!(at.seconds_since(set_at).to_string(), "86400.5");
+    /// # Ok::<(), NotAnInstant>(())
+    /// ```
+    #[must_use]
+    pub fn seconds_since(self, earlier: Self) -> Number {
+        let between = self.0.duration_since(earlier.0);
+        if between.subsec_nanos() == 0 {
+            return Number::from(between.as_secs());
+        }
+        // Between two instants of the years 0 to 9999 the seconds are finite, so a number is made of them.
+        Number::from_f64(between.as_secs_f64()).unwrap_or_else(|| Number::from(between.as_secs()))
+    }
 }
 
 impl FromStr for Instant {
