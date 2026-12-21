@@ -11,9 +11,9 @@ use crate::scan;
 /// Returns the sentence of a finding where the parser stopped with `kind`.
 pub(crate) fn message(kind: &Kind) -> String {
     let wrong = match kind {
-        // The pass refuses a file at the bracket that opens its 257th level, before the place
-        // where the parser meets its own bound of 512, so the parser's bound never decides;
-        // were it to, the file nests past the bound all the same.
+        // The pass refuses a file at the bracket that opens its 257th level, no later than the
+        // place where the parser meets its own bound of 512, so the parser's bound never
+        // decides; were it to, the file nests past the bound all the same.
         Kind::NestingDepthExceeded => return scan::too_deep(),
         Kind::BareDecimalPointNumbersNotAllowed => {
             "a number has no digit before or after its decimal point"
