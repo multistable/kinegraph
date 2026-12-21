@@ -6,16 +6,8 @@ use proptest::collection::vec;
 use proptest::num::f64::{NEGATIVE, NORMAL, POSITIVE, SUBNORMAL, ZERO};
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
 use proptest::prop_assert_eq;
-use proptest::test_runner::{Config, TestRunner};
+use proptest::test_runner::TestRunner;
 use serde_json::{Map, Value};
-
-/// Returns a runner of 256 cases that writes no file of the cases that failed.
-fn runner() -> TestRunner {
-    TestRunner::new(Config {
-        failure_persistence: None,
-        ..Config::default()
-    })
-}
 
 /// Returns values nested three deep: any finite double, any 64-bit integer, texts and keys of any characters, and objects whose keys stand in no order.
 fn values() -> impl Strategy<Value = Value> {
@@ -45,7 +37,7 @@ fn values() -> impl Strategy<Value = Value> {
 /// - the second writing is the first, byte for byte.
 #[test]
 fn a_canonical_form_read_back_is_written_the_same() {
-    runner()
+    TestRunner::default()
         .run(&values(), |value| {
             let once = canonical(&value).unwrap();
             let read: Value = serde_json::from_slice(&once).unwrap();

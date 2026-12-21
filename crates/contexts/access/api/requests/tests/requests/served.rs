@@ -1,19 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the suites serve: a table of planted calls, a listed credential of each role for one space and for every space, and a reply checked as a problem.
+//! What the suites serve: planted calls, a listed credential of each role for one space and for every space, and a reply checked as a problem.
 
 use std::collections::BTreeSet;
-use std::future::{Future, ready};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::time::Duration;
 
 use access::{Permission, Role, Space};
-use deployed_spaces::{DeployedSpaces, Unavailable};
 use http_body_util::{BodyExt as _, Full};
 use hyper::Request;
 use hyper::body::{Body, Bytes};
 use hyper::header::{CONTENT_TYPE, HeaderMap, HeaderValue, WWW_AUTHENTICATE};
 use kinegraph_requests::{
-    Admitted, InSpace, Judge, Judged, Method, Outside, Row, Table, WHOAMI, answer_whoami, json,
+    Admitted, Call, Calls, InSpace, Judge, Judged, Method, Outside, WHOAMI, answer_whoami, json,
     problem,
 };
 use listen::Bounds;
@@ -21,6 +19,8 @@ use output::{Context, Reason};
 use principals::{Gate, Listed, ListedCredential, Mode, OwnAddresses, Spaces};
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
+
+use crate::answering::Answering;
 
 /// The most bytes of a planted call's body.
 pub(crate) const PLANTED: usize = 1_024;
@@ -53,48 +53,31 @@ pub(crate) enum Planted {
     Whoami,
 }
 
-/// The judge of the suites' table.
+/// The judge of the suites' calls.
 pub(crate) type Judging = Judge<Permission, Planted>;
 
-/// Returns the name of the planted call that needs `permission`.
-pub(crate) const fn call(permission: Permission) -> &'static str {
-    match permission {
-        Permission::Read => "read",
-        Permission::Plan => "plan",
-        Permission::Start => "start",
-        Permission::Message => "message",
-        Permission::Stop => "stop",
-        Permission::Answer => "answer",
-        Permission::Label => "label",
-        Permission::Deploy => "deploy",
-        Permission::Delete => "delete",
-        Permission::Work => "work",
-        Permission::HandIn => "hand_in",
-    }
-}
-
-/// Returns the address of the planted call that needs `permission`, in `space`.
+/// Returns the address of the planted call that needs `permission`, in `space`. Each planted call is named for the permission that it needs.
 pub(crate) fn address(space: &str, permission: Permission) -> String {
-    format!("/v1/spaces/{space}/runs/{}", call(permission))
+    format!("/v1/spaces/{space}/runs/{}", permission.name())
 }
 
-/// Returns the table: a call in a space for each permission, the metrics, and `whoami`.
-pub(crate) fn table() -> Table<Permission, Planted> {
+/// Returns the calls: one in a space for each permission, the metrics, and `whoami`.
+pub(crate) fn calls() -> Calls<Permission, Planted> {
     let in_space = Permission::ALL.iter().map(|&permission| {
         let route = InSpace {
             context: Context::Runs,
-            call: call(permission),
+            call: permission.name(),
             permission,
         };
         (
-            Row {
+            Call {
                 route,
                 body: PLANTED,
             },
             permission,
         )
     });
-    let metrics = Row {
+    let metrics = Call {
         route: Outside {
             method: Method::Get,
             path: "/metrics",
@@ -102,7 +85,7 @@ pub(crate) fn table() -> Table<Permission, Planted> {
         },
         body: PLANTED,
     };
-    Table::new(
+    Calls::new(
         in_space,
         [(metrics, Planted::Metrics), (WHOAMI, Planted::Whoami)],
     )
@@ -130,7 +113,7 @@ pub(crate) fn bearer(role: Role, spaces: For) -> String {
     format!("Bearer {}", credential(role, spaces))
 }
 
-/// Returns the judge of [`table`] in `mode`, which lists a credential of each role for [`OWN`] and for every space.
+/// Returns the judge of [`calls`] in `mode`, which lists a credential of each role for [`OWN`] and for every space.
 pub(crate) fn judge(mode: Mode) -> Option<Judging> {
     let own: Space = OWN.parse().ok()?;
     let listed = Role::ALL.iter().flat_map(|&role| {
@@ -146,7 +129,7 @@ pub(crate) fn judge(mode: Mode) -> Option<Judging> {
         })
     });
     let listed = Listed::new(listed).ok()?;
-    Some(Judge::new(table(), Gate { listed, mode }, BOUNDS))
+    Some(Judge::new(calls(), Gate { listed, mode }, BOUNDS))
 }
 
 /// Returns the judge of a server in production mode.
@@ -158,15 +141,6 @@ pub(crate) fn production() -> Option<Judging> {
 pub(crate) fn development() -> Option<Judging> {
     let address = SocketAddr::from((Ipv4Addr::LOCALHOST, PORT));
     judge(Mode::Development(OwnAddresses::local(address)))
-}
-
-/// An adapter of the port that answers with what it was given.
-pub(crate) struct Deployed(pub(crate) Result<BTreeSet<Space>, Unavailable>);
-
-impl DeployedSpaces for Deployed {
-    fn spaces(&self) -> impl Future<Output = Result<BTreeSet<Space>, Unavailable>> + Send {
-        ready(self.0.clone())
-    }
 }
 
 /// A request, as a suite writes it.
@@ -248,14 +222,14 @@ impl Replied {
 }
 
 /// Returns the reply to `asked`, judged by `judge` and answered as the suites' program answers it, with `deployed` for `whoami`; or none where the request is cut off.
-pub(crate) fn served(judge: &Judging, deployed: &Deployed, asked: &Asked) -> Option<Replied> {
+pub(crate) fn served(judge: &Judging, deployed: &Answering, asked: &Asked) -> Option<Replied> {
     served_with(judge, deployed, asked.request()?)
 }
 
 /// Returns the reply to `request`, judged by `judge` and answered as the suites' program answers it, with `deployed` for `whoami`; or none where the request is cut off.
 pub(crate) fn served_with<B: Body>(
     judge: &Judging,
-    deployed: &Deployed,
+    deployed: &Answering,
     request: Request<B>,
 ) -> Option<Replied> {
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -267,12 +241,12 @@ pub(crate) fn served_with<B: Body>(
         let reply = match judge.judge(&head, body).await.ok()? {
             Judged::Refused(refusal) => problem(refusal),
             Judged::Admitted(Admitted::Outside {
-                call: Planted::Whoami,
+                answered: Planted::Whoami,
                 principal,
                 body,
             }) => answer_whoami(&principal, &body, deployed).await,
             Judged::Admitted(Admitted::Outside {
-                call: Planted::Metrics,
+                answered: Planted::Metrics,
                 principal,
                 body,
             }) => json(&json!({
@@ -281,7 +255,7 @@ pub(crate) fn served_with<B: Body>(
                 "members": body.len(),
             })),
             Judged::Admitted(Admitted::InSpace {
-                call: _,
+                answered: _,
                 principal,
                 space,
                 body,
@@ -303,7 +277,12 @@ pub(crate) fn served_with<B: Body>(
 
 /// Returns the reply to `asked` by the judge of a server in production mode, with no space deployed.
 pub(crate) fn in_production(asked: &Asked) -> Option<Replied> {
-    served(&production()?, &Deployed(Ok(BTreeSet::new())), asked)
+    served(&production()?, &Answering::new(Ok(BTreeSet::new())), asked)
+}
+
+/// Returns the reply to `asked` by the judge of a server in development mode, with no space deployed.
+pub(crate) fn as_dev(asked: &Asked) -> Option<Replied> {
+    served(&development()?, &Answering::new(Ok(BTreeSet::new())), asked)
 }
 
 /// Returns the reason of a reply that is a problem as API §4 writes one, or none where it is not: as `application/problem+json`, with the seven members and no other, its reason's address, status, class, title and fix, details under its reason's keys alone, and `WWW-Authenticate: Bearer` where its status is 401 and nowhere else (the judge gives no 401 of the door's).

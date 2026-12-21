@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-pointer"
+description = "A JSON Pointer, as RFC 6901 writes one: built from keys and indexes, read from its text, and read back as its steps."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# serde writes a pointer as its text and reads one through the parse, and schemars
+# says that text's form: a string with the RFC's pattern.
+[dependencies]
+schemars = { version = "1.2.3", default-features = false, features = ["preserve_order", "std"] }
+serde = { version = "1.0.228", default-features = false, features = ["std"] }
+
+# proptest generates the keys and indexes that the round trips are checked over,
+# regex reads the schema's pattern, and serde_json reads the RFC's examples and the
+# pointer's written form.
+[dev-dependencies]
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+regex = { version = "1.13.2", default-features = false, features = ["perf", "std", "unicode"] }
+serde_json.workspace = true

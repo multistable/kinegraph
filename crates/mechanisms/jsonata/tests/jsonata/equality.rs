@@ -1,21 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Values are equal in one way: `=` and `!=` say the same of a pair whichever side each stands on, and neither changes a value's type to compare it.
 
+use json_strategies::{changed, twins};
 use kinegraph_jsonata::Expression;
 use proptest::prelude::any;
-use proptest::test_runner::{Config, TestRunner};
+use proptest::test_runner::TestRunner;
 use proptest::{prop_assert, prop_assert_eq};
 use serde_json::{Value, json};
-
-use crate::values::{changed, twins};
-
-/// Returns a runner of 256 cases that writes no file of the cases that failed.
-pub(crate) fn runner() -> TestRunner {
-    TestRunner::new(Config {
-        failure_persistence: None,
-        ..Config::default()
-    })
-}
 
 /// Returns what `one = other`, `other = one`, `one != other` and `other != one` give, where `one` and `other` are read from an object that holds the two.
 fn compared(one: &Value, other: &Value) -> [Option<Value>; 4] {
@@ -43,7 +34,7 @@ const UNEQUAL: [bool; 4] = [false, false, true, true];
 /// - `=` gives true and `!=` gives false, each way round.
 #[test]
 fn values_made_equal_are_equal_by_both_operators() {
-    runner()
+    TestRunner::default()
         .run(&twins(), |(one, other)| {
             prop_assert_eq!(compared(&one, &other), answers(EQUAL));
             Ok(())
@@ -59,7 +50,7 @@ fn values_made_equal_are_equal_by_both_operators() {
 /// - `=` gives false and `!=` gives true, each way round.
 #[test]
 fn a_value_changed_at_one_position_is_unequal_by_both_operators() {
-    runner()
+    TestRunner::default()
         .run(&(twins(), any::<u64>()), |((one, _), seed)| {
             let other = changed(&one, seed);
             prop_assert!(one != other);
