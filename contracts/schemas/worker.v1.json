@@ -237,7 +237,7 @@
         "name",
         "at"
       ],
-      "description": "A read of a secret: the secret's name, and the position in the configuration that its value fills, which is never the whole configuration. It is made by [`SecretRead::new`] alone, which refuses the whole, and it is read through it."
+      "description": "A read of a secret: the secret's name, and the position in the configuration that its value fills, which is never the whole configuration, so a read at the whole is refused."
     },
     "SecretName": {
       "type": "string",

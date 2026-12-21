@@ -18,7 +18,10 @@ use crate::literals::read;
 #[test]
 fn a_read_at_the_whole_configuration_is_refused() {
     let name = "shop_key".parse().ok();
-    assert_eq!(name.and_then(|name| SecretRead::new(name, Pointer::root())), None);
+    assert_eq!(
+        name.and_then(|name| SecretRead::new(name, Pointer::root())),
+        None
+    );
     let refused = serde_json::from_value::<SecretRead>(json!({"name": "shop_key", "at": ""}))
         .map_err(|refusal| refusal.to_string());
     assert_eq!(
@@ -38,13 +41,23 @@ fn a_read_at_the_whole_configuration_is_refused() {
 #[test]
 fn a_read_below_the_whole_is_written_and_read_back() {
     let at = Pointer::root().key("a/b").index(0);
-    let built = "shop_key".parse().ok().and_then(|name| SecretRead::new(name, at.clone()));
+    let built = "shop_key"
+        .parse()
+        .ok()
+        .and_then(|name| SecretRead::new(name, at.clone()));
     let text = json!({"name": "shop_key", "at": "/a~1b/0"});
     assert_eq!(built.as_ref().map(written), Some(text.clone()));
     assert_eq!(read::<SecretRead>(&text), built);
-    assert_eq!(built.as_ref().map(|read| read.name().as_str()), Some("shop_key"));
+    assert_eq!(
+        built.as_ref().map(|read| read.name().as_str()),
+        Some("shop_key")
+    );
     assert_eq!(built.as_ref().map(SecretRead::at), Some(&at));
     for at in ["key", "/a~2"] {
-        assert_eq!(read::<SecretRead>(&json!({"name": "shop_key", "at": at})), None, "{at}");
+        assert_eq!(
+            read::<SecretRead>(&json!({"name": "shop_key", "at": at})),
+            None,
+            "{at}"
+        );
     }
 }
