@@ -201,6 +201,12 @@ KIND = "as in `shop.refund@1`"
         ),
         pytest.param(
             plain,
+            {"connection": ["required"]},
+            "`connection` is `required` or `optional`",
+            id="connection-not-text",
+        ),
+        pytest.param(
+            plain,
             {"retry": {"attempts": 0}},
             "the manifest does not pass its schema: ",
             id="what-the-schema-refuses",

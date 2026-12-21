@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a handler is written with, and the manifest that `effect` works out from it.
 
-What `effect` refuses is in `test_handlers_refused.py` and `test_handlers_given.py`.
+How an example is written is in `test_handlers_examples.py`, and what `effect` refuses in
+`test_handlers_refused.py` and `test_handlers_given.py`.
 """
 
 import asyncio
 import json
 from decimal import Decimal
-from enum import Enum
 from pathlib import Path
 from typing import Annotated
 
@@ -141,37 +141,6 @@ def test_the_example_kind_states_what_its_code_says() -> None:
     assert same(stated, MANIFEST)
     jsonschema.validate(stated, SCHEMA)
     assert (refund.kind, refund.version) == ("shop.refund", "1")
-
-
-class Tally(BaseModel):
-    """What a tally takes."""
-
-    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
-
-    count: int
-    """How many to count."""
-
-
-def test_an_example_keeps_each_integer_as_it_is() -> None:
-    """An example's integers are written as integers, one past 2**53 among them.
-
-    Scenario: a kind whose configuration takes an integer has an example that gives it 2**53 + 1.
-
-    Expected behavior:
-    - the example's `with` holds 9007199254740993, an integer, and no other number.
-    """
-
-    @effect("shop.tally@1", examples=[Example(Tally(count=2**53 + 1), Receipt(refund_id="r"))])
-    async def tally(job: Job, config: Tally) -> Receipt:
-        """Count."""
-        return Receipt(refund_id=f"{job.key}/{config.count}")
-
-    stated = json.loads(tally.manifest())
-
-    assert same(
-        stated["examples"],
-        [{"with": {"count": 9007199254740993}, "port": "main", "output": {"refund_id": "r"}}],
-    )
 
 
 def test_what_the_code_cannot_say_is_stated_by_keywords_and_nothing_else() -> None:
@@ -437,36 +406,3 @@ def test_each_member_is_stated_by_its_name_in_the_schema_inside_models_too() -> 
         if "title" in model
     ] == []
     assert given == Total(sum=1, last=Line(item="i3"))
-
-
-class Color(Enum):
-    """A color."""
-
-    red = "red"
-
-
-class Paint(BaseModel):
-    """What a paint job takes, read strictly."""
-
-    model_config = ConfigDict(extra="forbid", strict=True, use_attribute_docstrings=True)
-
-    color: Color
-    """The color to paint with."""
-
-
-def test_an_example_is_read_back_as_a_node_s_configuration_arrives() -> None:
-    """An example's `with` is read back as JSON, as a node's configuration arrives.
-
-    Scenario: a kind whose configuration is read strictly, and takes a member of an enumeration,
-    has an example that gives it one.
-
-    Expected behavior:
-    - the kind is made, and its example's `with` holds the member's value.
-    """
-
-    @effect("shop.paint@1", examples=[Example(Paint(color=Color.red), Receipt(refund_id="r"))])
-    async def paint(job: Job, config: Paint) -> Receipt:
-        """Paint."""
-        return Receipt(refund_id=job.key + config.color.value)
-
-    assert json.loads(paint.manifest())["examples"][0]["with"] == {"color": "red"}

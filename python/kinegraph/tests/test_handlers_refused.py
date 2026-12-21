@@ -8,6 +8,7 @@ of what is given beside a handler is in `test_handlers_given.py`.
 import functools
 import wsgiref
 from collections.abc import Callable
+from decimal import Decimal
 from typing import TYPE_CHECKING, Annotated
 
 import pytest
@@ -229,6 +230,38 @@ async def held(job: Job, config: Order) -> Held:
     return Held(thing=Thing(job.key + config.order_id))
 
 
+class Priced(BaseModel):
+    """A configuration whose schema is given a decimal, which JSON does not write."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"x-cost": Decimal(1)},  # pyright: ignore[reportArgumentType] -- the refused form
+        use_attribute_docstrings=True,
+    )
+
+    order_id: str
+    """The order."""
+
+
+async def priced(job: Job, config: Priced) -> Slip:
+    """Order at a price."""
+    return Slip(slip_id=job.key + config.order_id)
+
+
+class MarkedByTheClass(BaseModel):
+    """A configuration whose position is marked by the class, and not by a member."""
+
+    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
+
+    order_id: Annotated[str, Takes]
+    """The order."""
+
+
+async def marked_by_the_class(job: Job, config: MarkedByTheClass) -> Slip:
+    """Order by a position of no mark."""
+    return Slip(slip_id=job.key + config.order_id)
+
+
 def decorated(handler: object, **given: object) -> None:
     """Decorates a handler that an author may write, with what is given beside it.
 
@@ -265,17 +298,24 @@ AT_THE_TOP = "at the top of its module, outside `if TYPE_CHECKING:`"
             with_a_local_model(), {}, "name `Local`, which is not a name of", id="local-model"
         ),
         pytest.param(
-            annotated("functools.Nope"),
+            annotated("functools.partal"),
             {},
-            f"read `Nope` of `functools`, which does not hold it where the handler is decorated: "
-            f"import the module that defines it {AT_THE_TOP}",
-            id="not-in-its-package",
+            f"read `partal` of `functools`, and `functools` has no `partal` where the handler is "
+            f"decorated: correct the name, or import the module that defines it {AT_THE_TOP}",
+            id="misspelt",
         ),
         pytest.param(
             annotated(f"{wsgiref.__name__}.validate.Thing"),
             {},
-            "read `validate` of `wsgiref`, which does not hold it",
+            f"read `validate` of `wsgiref`, and `wsgiref` has no `validate` where the handler is "
+            f"decorated: correct the name, or import the module that defines it {AT_THE_TOP}",
             id="not-imported",
+        ),
+        pytest.param(
+            annotated("EXAMPLES.nope"),
+            {},
+            "read `nope` of `tuple`, and `tuple` has no `nope`",
+            id="a-holder-with-no-name",
         ),
         pytest.param(annotated("Order["), {}, "annotations cannot be read: ", id="not-python"),
         pytest.param(annotated("Order[int]"), {}, "annotations cannot be read: ", id="not-generic"),
@@ -288,6 +328,12 @@ AT_THE_TOP = "at the top of its module, outside `if TYPE_CHECKING:`"
             calls, {}, "Calls: a field's type has no JSON schema", id="configuration-not-json"
         ),
         pytest.param(held, {}, "Held: a field's type has no JSON schema", id="output-not-json"),
+        pytest.param(
+            priced, {}, "Priced: its schema holds a value that is not JSON", id="schema-not-json"
+        ),
+        pytest.param(
+            marked_by_the_class, {}, "a position is marked by a member of `Takes`", id="the-class"
+        ),
         pytest.param(
             deliver,
             {"examples": [Example(Delivery(to=Street(street_name="s")), Slip(slip_id="r"))]},

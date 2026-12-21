@@ -51,9 +51,16 @@ class Takes(Enum):
     """The read of a secret, alone."""
 
     def __get_pydantic_json_schema__(
-        self, core_schema: CoreSchema, handler: GetJsonSchemaHandler
+        self: object, core_schema: CoreSchema, handler: GetJsonSchemaHandler | None = None
     ) -> JsonSchemaValue:
-        """Returns the position's schema, with the mark."""
+        """Returns the position's schema, with the mark.
+
+        Pydantic calls it on the class too, where the class stands in a field's `Annotated` in
+        place of a member, and then with no `handler`.
+        """
+        if not isinstance(self, Takes) or handler is None:
+            why = "a position is marked by a member of `Takes`, as in `Takes.expression`"
+            raise NotAnEffect(why)
         schema = handler(core_schema)
         schema["x-takes"] = self.value
         return schema
@@ -107,7 +114,11 @@ class NotAnEffect(TypeError):  # noqa: N818 -- named as the package names a text
 
 @dataclass(frozen=True)
 class Example(Generic[ConfigT, OutputT]):
-    """What a kind gives for a configuration: what its port `main` gave (manifest §4)."""
+    """What a kind gives for a configuration: what its port `main` gave (manifest §4).
+
+    A set's members are written in no fixed order, so an example holds a list where its manifest
+    is to read the same each time it is worked out.
+    """
 
     config: ConfigT
     """A configuration, as a node writes one with its reads resolved."""
@@ -272,9 +283,9 @@ def _hints(handler: Callable[..., object]) -> dict[str, object]:
     except AttributeError as error:
         holder = getattr(error.obj, "__name__", type(error.obj).__name__)
         why = (
-            f"{handler.__qualname__}: its annotations read `{error.name}` of `{holder}`, which "
-            f"does not hold it where the handler is decorated: import the module that defines "
-            f"it {_AT_THE_TOP}"
+            f"{handler.__qualname__}: its annotations read `{error.name}` of `{holder}`, and "
+            f"`{holder}` has no `{error.name}` where the handler is decorated: correct the name, "
+            f"or import the module that defines it {_AT_THE_TOP}"
         )
         raise NotAnEffect(why) from error
     except (SyntaxError, TypeError) as error:
@@ -309,12 +320,12 @@ def _named(kind: str) -> tuple[str, str]:
     return name, version
 
 
-def _connected(kind: str, connection: str | None) -> manifest.ConnectionField | None:
+def _connected(kind: str, connection: object) -> manifest.ConnectionField | None:
     """Returns whether a node of the kind names a connection, or refuses a value of no meaning."""
     if connection is None:
         return None
     named = {field.value: field for field in manifest.ConnectionField}
-    if connection not in named:
+    if not isinstance(connection, str) or connection not in named:
         why = f"{kind}: `connection` is {' or '.join(f'`{value}`' for value in named)}"
         raise NotAnEffect(why)
     return named[connection]
@@ -408,7 +419,10 @@ def _examples(
             why = f"an example's output is a `{output.__qualname__}`, as the handler gives"
             raise NotAnEffect(why)
         try:
-            given = example.config.model_dump(mode="json", by_alias=True, exclude_unset=True)
+            # The fields that were given, each written whole: a tag left to its default inside is
+            # what a union is read by.
+            unset = set(type(example.config).model_fields) - example.config.model_fields_set
+            given = example.config.model_dump(mode="json", by_alias=True, exclude=unset)
             gave = example.output.model_dump(mode="json", by_alias=True)
         except ValueError as error:
             why = f"an example cannot be written as JSON: {error}"
@@ -456,7 +470,14 @@ def _schema(model: type[BaseModel], mode: JsonSchemaMode) -> dict[str, JsonValue
             f"it: {error.message}"
         )
         raise NotAnEffect(why) from error
-    schema = _JSON.validate_python(written)
+    try:
+        schema = _JSON.validate_python(written)
+    except ValidationError as error:
+        why = (
+            f"{model.__qualname__}: its schema holds a value that is not JSON, such as one given "
+            "in `json_schema_extra`, so no manifest can state it"
+        )
+        raise NotAnEffect(why) from error
     defined = schema.get("$defs", {})
     models = [schema, *(defined.values() if isinstance(defined, dict) else ())]
     for each in (one for one in models if isinstance(one, dict)):
