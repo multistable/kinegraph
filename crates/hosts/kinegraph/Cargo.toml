@@ -25,6 +25,7 @@ output.workspace = true
 principals.workspace = true
 requests.workspace = true
 serde_json.workspace = true
+settings.workspace = true
 tokio = { version = "1.54.1", default-features = false, features = ["net", "rt", "signal"] }
 ui-files.workspace = true
 

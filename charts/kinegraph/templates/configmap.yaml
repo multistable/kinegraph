@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+# The server's settings, which it reads once as it starts: it runs in production,
+# listens on production's own `0.0.0.0:5463`, and believes the credentials that the
+# file lists, each by its SHA-256, which is no secret.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "kinegraph.fullname" . }}
+  labels:
+    {{- include "kinegraph.labels" . | nindent 4 }}
+data:
+  settings.toml: |
+    mode = "production"
+    {{- range .Values.access.credentials }}
+
+    [[access.credentials]]
+    name = {{ .name | toJson }}
+    role = {{ .role | toJson }}
+    space = {{ .space | toJson }}
+    sha256 = {{ .sha256 | toJson }}
+    {{- end }}

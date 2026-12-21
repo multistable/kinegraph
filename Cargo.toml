@@ -5,6 +5,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "crates/cli/settings",
     "crates/contexts/access/api/requests",
     "crates/contexts/access/application/whoami",
     "crates/contexts/access/domain/principals",
@@ -54,6 +55,7 @@ listen = { package = "kinegraph-listen", path = "crates/utils/listen" }
 output = { package = "kinegraph-output", path = "crates/formats/output" }
 principals = { package = "kinegraph-principals", path = "crates/contexts/access/domain/principals" }
 requests = { package = "kinegraph-requests", path = "crates/contexts/access/api/requests" }
+settings = { package = "kinegraph-settings", path = "crates/cli/settings" }
 ui-files = { package = "kinegraph-ui-files", path = "crates/utils/ui-files" }
 whoami = { package = "kinegraph-whoami", path = "crates/contexts/access/application/whoami" }
 serde_json = { version = "1.0.157", default-features = false, features = ["float_roundtrip", "preserve_order", "std"] }
