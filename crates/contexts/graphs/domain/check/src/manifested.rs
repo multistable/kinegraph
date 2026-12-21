@@ -19,6 +19,7 @@ use serde_json::{Map, Value};
 
 use crate::attempts;
 use crate::findings::{Findings, Object, expression};
+use crate::graph::{Effect, Shape};
 use crate::kinds::Ports;
 use crate::lock::Manifest;
 use crate::lock::schemas::{self, Takes};
@@ -160,4 +161,26 @@ fn stated_by(stated: &Map<String, Value>) -> BTreeSet<String> {
         });
     }
     named
+}
+
+/// Returns the shape of a node of an effect, `object`, by its kind's `manifest`: its `retry`
+/// and `timeout_seconds` resolved, the schema of `main`, and its configuration as written. None
+/// where a value that it reads is not of its form, which the check has refused.
+pub(crate) fn effect(object: &Map<String, Value>, manifest: &Manifest) -> Option<Shape> {
+    let stated = manifest.written();
+    let main_schema = stated
+        .get("ports")
+        .and_then(|ports| ports.get("main"))
+        .and_then(|main| main.get("schema"))
+        .and_then(Value::as_object)?
+        .clone();
+    Some(Shape::Effect(Effect {
+        retry: attempts::resolved(object.get("retry"), stated.get("retry"))?,
+        timeout_seconds: attempts::timeout_resolved(
+            object.get("timeout_seconds"),
+            stated.get("timeout_seconds"),
+        )?,
+        main_schema,
+        with: object.get("with").and_then(Value::as_object).cloned(),
+    }))
 }

@@ -89,7 +89,7 @@ fn the_thin_path_s_document_checks_beside_its_lock_file() {
         (refund.kind().0.as_str(), refund.version().0.as_str()),
         ("shop.refund", "1")
     );
-    assert_eq!(refund.shape(), Shape::Effect);
+    assert!(matches!(refund.shape(), Shape::Effect(_)));
     assert_eq!(refund.ports(), [name("main"), name("error")]);
     assert_eq!(refund.join(), Join::AnySuccess);
     let with = json!({"order_id": {"$expr": "input.order_id"}, "cents": {"$expr": "input.cents"}});
@@ -120,7 +120,7 @@ fn a_start_and_an_effect_of_no_configuration_check_into_a_graph() {
     let triggers: Vec<&str> = graph.triggers().map(|node| node.id().0.as_str()).collect();
     assert_eq!(triggers, ["start"]);
     let ping = graph.node(&name("ping")).unwrap();
-    assert_eq!(ping.shape(), Shape::Effect);
+    assert!(matches!(ping.shape(), Shape::Effect(_)));
     assert_eq!(ping.with(), None);
     assert_eq!(ping.ports(), [name("main"), name("error")]);
 }
@@ -179,13 +179,13 @@ fn a_node_of_a_process_or_a_trigger_is_refused_as_not_checked() {
 /// A node of an effect takes `retry` and `timeout_seconds`, each of its form (document §2).
 ///
 /// Scenario: the refund's retry gives no attempt, names an `exhausted` of neither name and
-/// holds a field `x`, and its `timeout_seconds` is 0; and in another document its retry and
-/// timeout each hold the least value that they take.
+/// holds a field `x`, and its `timeout_seconds` is 0; in another document its retry and
+/// timeout each hold the least value that they take; and in a third, the most.
 ///
 /// Expected behavior:
 /// - four findings, at `attempts`, `exhausted`, `x` and `timeout_seconds`, each of which says
 ///   what the field holds;
-/// - the other is a graph.
+/// - the others are graphs.
 #[test]
 fn an_effect_s_node_takes_retry_and_timeout_seconds_each_of_its_form() {
     let retry = json!({"attempts": 0, "exhausted": "x", "x": 1});
@@ -196,7 +196,8 @@ fn an_effect_s_node_takes_retry_and_timeout_seconds_each_of_its_form() {
         [
             found(
                 "/nodes/4/retry/attempts",
-                "\"attempts\" is a whole number of 1 or more, and this value is not one."
+                "\"attempts\" is a whole number from 1 to 4,294,967,295, and this value is not \
+                 one."
             ),
             found(
                 "/nodes/4/retry/exhausted",
@@ -208,8 +209,8 @@ fn an_effect_s_node_takes_retry_and_timeout_seconds_each_of_its_form() {
             ),
             found(
                 "/nodes/4/timeout_seconds",
-                "\"timeout_seconds\" is a whole number of seconds of 1 or more, and this value is \
-                 not one."
+                "\"timeout_seconds\" is a whole number of seconds from 1 to 4,294,967,295, and \
+                 this value is not one."
             ),
         ]
     );
@@ -219,6 +220,14 @@ fn an_effect_s_node_takes_retry_and_timeout_seconds_each_of_its_form() {
     let least = changed(refunds(), "/nodes/4/retry", Some(retry));
     let least = changed(least, "/nodes/4/timeout_seconds", Some(json!(1)));
     assert!(checked_beside(&least, &lock()).is_ok());
+    let retry = json!({"attempts": 4_294_967_295_u32, "hold_seconds": 2_592_000});
+    let most = changed(refunds(), "/nodes/4/retry", Some(retry));
+    let most = changed(
+        most,
+        "/nodes/4/timeout_seconds",
+        Some(json!(4_294_967_295_u32)),
+    );
+    assert!(checked_beside(&most, &lock()).is_ok());
 }
 
 /// What this build does not check of an effect's node is refused, never tried:

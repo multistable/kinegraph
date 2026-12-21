@@ -12,6 +12,7 @@ mod graph;
 mod kinds;
 mod places;
 mod structure;
+mod work;
 
 use kinegraph_check::{Graph, LockFile, check, parse};
 use serde_json::{Value, json};

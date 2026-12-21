@@ -8,7 +8,7 @@ use pointer::Pointer;
 use serde_json::{Map, Value};
 
 use crate::findings::{Findings, Object, expression};
-use crate::graph::Shape;
+use crate::graph::{Case, Choice, Mode, Shape, Transform, Trigger, Wait};
 
 /// A node's ports, each once, with where a finding of it points.
 pub(crate) type Ports = Vec<(Name, Pointer)>;
@@ -47,11 +47,11 @@ pub(crate) enum Checked {
 }
 
 impl Checked {
-    /// Returns how a node of the kind does its work.
-    pub(crate) fn shape(self) -> Shape {
+    /// Returns whether a node of the kind is a trigger, from which a run starts (kinds §7).
+    pub(crate) fn trigger(self) -> bool {
         match self {
-            Self::Core(core) => core.shape(),
-            Self::Effect => Shape::Effect,
+            Self::Core(Core::OnStart) => true,
+            Self::Core(Core::Transform | Core::Switch | Core::Wait) | Self::Effect => false,
         }
     }
 }
@@ -111,13 +111,24 @@ impl Core {
         }
     }
 
-    /// Returns how a node of the kind does its work.
-    pub(crate) fn shape(self) -> Shape {
+    /// Returns how a node of the kind does its work, with what the machine reads of it, from
+    /// `with`, its configuration as the check judged it: none where it lacks what the shape
+    /// holds, which the check has refused.
+    pub(crate) fn shape(self, with: &Map<String, Value>) -> Option<Shape> {
+        let schema = |field: &str| with.get(field).and_then(Value::as_object).cloned();
         match self {
-            Self::OnStart => Shape::Trigger,
-            Self::Transform => Shape::Transform,
-            Self::Switch => Shape::Choice,
-            Self::Wait => Shape::Wait,
+            Self::OnStart => Some(Shape::Trigger(Trigger {
+                event_schema: schema("event_schema"),
+                input_mapping: with.get("input_mapping").cloned(),
+            })),
+            Self::Transform => Some(Shape::Transform(Transform {
+                value: with.get("value")?.clone(),
+                value_schema: schema("value_schema"),
+            })),
+            Self::Switch => choice(with).map(Shape::Choice),
+            Self::Wait => Some(Shape::Wait(Wait {
+                duration_seconds: with.get("duration_seconds")?.clone(),
+            })),
         }
     }
 
@@ -163,6 +174,36 @@ impl Core {
             }
         }
     }
+}
+
+/// Returns what a switch, configured with `with`, chooses by: its cases in their order, its
+/// default port, and its mode, `first_match` where it leaves it out (kinds §2).
+fn choice(with: &Map<String, Value>) -> Option<Choice> {
+    let cases = with.get("cases")?.as_array()?;
+    let cases = cases
+        .iter()
+        .map(|case| {
+            let port = case.get("port")?.as_str()?;
+            Some(Case {
+                port: Name(port.to_owned()),
+                when: case.get("when")?.clone(),
+            })
+        })
+        .collect::<Option<_>>()?;
+    let default_port = match with.get("default_port") {
+        Some(port) => Some(Name(port.as_str()?.to_owned())),
+        None => None,
+    };
+    let mode = match with.get("mode").map(Value::as_str) {
+        None | Some(Some("first_match")) => Mode::FirstMatch,
+        Some(Some("all_matches")) => Mode::AllMatches,
+        Some(_) => return None,
+    };
+    Some(Choice {
+        cases,
+        default_port,
+        mode,
+    })
 }
 
 /// Judges a switch's configuration, and returns its ports: each case's, then the default where

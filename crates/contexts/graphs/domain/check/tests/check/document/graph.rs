@@ -50,14 +50,18 @@ fn a_document_of_the_four_kinds_is_a_graph_of_its_nodes_in_order() {
         ("switch", "1")
     );
     assert_eq!(graph.node(&name("refund")), None);
-    let shapes: Vec<Shape> = graph.nodes().iter().map(Node::shape).collect();
-    let expected = [
-        Shape::Trigger,
-        Shape::Transform,
-        Shape::Choice,
-        Shape::Wait,
-        Shape::Transform,
-    ];
+    let shapes: Vec<&str> = graph
+        .nodes()
+        .iter()
+        .map(|node| match node.shape() {
+            Shape::Trigger(_) => "trigger",
+            Shape::Transform(_) => "transform",
+            Shape::Choice(_) => "choice",
+            Shape::Wait(_) => "wait",
+            Shape::Effect(_) => "effect",
+        })
+        .collect();
+    let expected = ["trigger", "transform", "choice", "wait", "transform"];
     assert_eq!(shapes, expected);
     assert_eq!(ids(graph.triggers()), ["start"]);
 }

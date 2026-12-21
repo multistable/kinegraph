@@ -21,7 +21,8 @@
 //! one name in an object (document §7). Each number is taken as the double nearest to it, so
 //! `1` and `1.0` are one value and a whole number past 2^53 is the double nearest to it
 //! (types §2.6). A number with no fraction whose magnitude is at most 2^53 is kept as a whole
-//! number, so that it is written with none, and `-0` as `0`: the same value, as the canonical form writes it (types §2.6).
+//! number, so that it is written with none, and `-0` as `0`: the same value, as the canonical
+//! form writes it (types §2.6).
 //!
 //! A finding says where it is: `at`, a JSON Pointer, and, where the text is a file's, the file,
 //! the line and the column, each counted from 1 and the column in code points (types §3). A
@@ -43,9 +44,12 @@
 //! an effect's node `non_retryable_error_types`, `connection`, what a template's or a secret's
 //! position holds and a literal whose position's type it would read, with a finding that says
 //! "This build does not check" and what: the kind with its version, or the field by its name.
-//! An expression, a guard and a schema are kept as written. A document's findings stand in the
-//! order of the places that they point at, as the file writes them, and then by message as
-//! text (types §3).
+//! An expression, a guard and a schema are kept as written. A node's [`Shape`] holds its work:
+//! a trigger's event, a transform's value, a choice's cases, default and mode, a wait's length,
+//! and an effect's `retry` and `timeout_seconds`, each field the node's, else its manifest's,
+//! else document §2's, with the schema of its `main` and its configuration. A document's
+//! findings stand in the order of the places that they point at, as the file writes them, and
+//! then by message as text (types §3).
 //!
 //! [`check_lock_file`] makes the [`LockFile`] that a project's parsed `kinds.lock.json` holds,
 //! its manifests each by its kind and version, or refuses it with every finding of it; a lock
@@ -75,7 +79,9 @@ mod syntax;
 
 pub use check::check;
 pub use finding::{Finding, Location};
-pub use graph::{Edge, Graph, Node, Shape};
+pub use graph::{
+    Case, Choice, Edge, Effect, Graph, Mode, Node, Retry, Shape, Transform, Trigger, Wait,
+};
 pub use lock::{LockFile, Manifest, check_lock_file};
 pub use parse::{Parsed, parse};
 pub use scan::MOST_NESTING;
