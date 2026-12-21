@@ -12,21 +12,8 @@ import time
 from http.server import BaseHTTPRequestHandler
 
 import pytest
-from desk import Desk, Reply, answered, late, raw
-from jobs import (
-    ASKED_AT,
-    BEAT,
-    ENDING,
-    NAMED,
-    PROBLEM,
-    by_call,
-    calls,
-    instant,
-    job,
-    jobs,
-    problem,
-    take,
-)
+from desk import PROBLEM, Desk, Reply, answered, late, problem, raw
+from jobs import ASKED_AT, ENDING, NAMED, beat, by_call, calls, instant, job, jobs, take
 from pydantic import JsonValue
 from shop import EXAMPLES, Order, Slip, plain
 
@@ -179,7 +166,7 @@ def test_an_attempt_that_its_beat_ends_is_cancelled_and_holds_its_slot_until_its
 
     served(desk, waits)
 
-    assert calls(desk) == [take(1, 60, "shop.wait@1"), BEAT, BEAT, take(1, 60, "shop.wait@1")]
+    assert calls(desk) == [take(1, 60, "shop.wait@1"), beat(), beat(), take(1, 60, "shop.wait@1")]
     assert CANCELLED == ["k1"]
     assert [record.getMessage() for record in caplog.records] == [
         f"the work of the attempt at {NAMED} is cancelled: its beat was answered `{verdict}`"
@@ -287,7 +274,7 @@ def test_a_take_that_holds_nothing_and_is_refused_as_unavailable_waits_as_any_re
             "`take` is refused as `unavailable`: asking again after 0.01 seconds, and again until "
             "it is answered"
         ),
-        "`take` is answered again, after 1 refusals",
+        "`take` is answered again, after 1 refusal",
     ]
 
 
@@ -318,7 +305,7 @@ def test_a_take_said_to_wait_is_said_answered_once_across_the_take_asked_at_once
         waits,
         "`take` is answered again, after 2 refusals",
         waits,
-        "`take` is answered again, after 1 refusals",
+        "`take` is answered again, after 1 refusal",
     ]
 
 

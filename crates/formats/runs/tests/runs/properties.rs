@@ -8,8 +8,8 @@ use std::time::Duration;
 
 use graphs::{ErrorType, KindName, KindVersion, Name};
 use kinegraph_runs::{
-    AttemptKey, Command, Edition, Ended, Error, Failure, FinishKey, Firing, Instant, JobKey,
-    Occurrence, OpenJob, OpenTimer, Reached, Run, RunId, SecretRead, Settlement, State, Status,
+    Attempt, AttemptKey, Command, Edition, Ended, Error, Failure, FinishKey, Firing, Instant,
+    JobKey, Occurrence, OpenJob, OpenTimer, Reached, RunId, SecretRead, Settlement, State, Status,
     Tag, Taken, TimerKey, TimerName, Token, TokenId,
 };
 use proptest::collection::{btree_map, btree_set, vec};
@@ -135,7 +135,7 @@ fn secrets() -> impl Strategy<Value = SecretRead> {
 }
 
 /// Returns attempts at a firing's work, each read of a secret at a key of the configuration.
-fn runs() -> impl Strategy<Value = Run> {
+fn attempts() -> impl Strategy<Value = Attempt> {
     let firing = (
         texts(),
         texts(),
@@ -151,18 +151,20 @@ fn runs() -> impl Strategy<Value = Run> {
         instants(),
     );
     (firing, kind, work).prop_map(
-        |((key, job, attempt, node, tag), (kind, version), (config, secrets, timeout, at))| Run {
-            key: AttemptKey(key),
-            job: JobKey(job),
-            attempt,
-            node: Name(node),
-            tag: Tag(tag),
-            kind: KindName(kind),
-            version: KindVersion(version),
-            config,
-            secrets,
-            timeout_seconds: timeout,
-            not_before: at,
+        |((key, job, attempt, node, tag), (kind, version), (config, secrets, timeout, at))| {
+            Attempt {
+                key: AttemptKey(key),
+                job: JobKey(job),
+                attempt,
+                node: Name(node),
+                tag: Tag(tag),
+                kind: KindName(kind),
+                version: KindVersion(version),
+                config,
+                secrets,
+                timeout_seconds: timeout,
+                not_before: at,
+            }
         },
     )
 }
@@ -183,7 +185,7 @@ fn commands() -> impl Strategy<Value = Command> {
         key: FinishKey(key),
         ended,
     });
-    prop_oneof![runs().prop_map(Command::Run), timer, finish]
+    prop_oneof![attempts().prop_map(Command::Run), timer, finish]
 }
 
 /// Each occurrence is read back from what it writes as itself.

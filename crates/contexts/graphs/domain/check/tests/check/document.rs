@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The checks of a document: what its graph shows, the forms of its fields, its kinds, its
-//! structure, what each of the four kinds takes, and the order of its findings; and what they share: a document of
-//! the four kinds that this build checks, changed in one place, and what the check makes of it.
+//! structure, what each of the four kinds takes, a node of an effect by its manifest, and the
+//! order of its findings; and what they share: a document of the four kinds that this build
+//! checks, changed in one place, and what the check makes of it beside a lock file.
 
 mod configurations;
+mod effects;
 mod fields;
 mod forms;
 mod graph;
 mod kinds;
 mod places;
 mod structure;
+mod work;
 
-use kinegraph_check::{Graph, check, parse};
+use kinegraph_check::{Graph, LockFile, check, parse};
 use serde_json::{Value, json};
 
 /// Returns a document of the four kinds: a start, a transform, a switch of two ports, a wait on
@@ -66,11 +69,21 @@ pub(crate) fn changed(mut document: Value, at: &str, value: Option<Value>) -> Va
     document
 }
 
-/// Returns the graph that the check makes of `document`, written out and parsed, or its
-/// findings, each as its `at` and its message.
+/// Returns the graph that the check makes of `document`, written out and parsed, beside the
+/// lock file of a project of no kinds of its own, or its findings, each as its `at` and its
+/// message.
 pub(crate) fn checked(document: &Value) -> Result<Graph, Vec<(String, String)>> {
+    checked_beside(document, &LockFile::empty())
+}
+
+/// Returns the graph that the check makes of `document`, written out and parsed, beside
+/// `lock_file`, or its findings, each as its `at` and its message.
+pub(crate) fn checked_beside(
+    document: &Value,
+    lock_file: &LockFile,
+) -> Result<Graph, Vec<(String, String)>> {
     let parsed = parse(&document.to_string(), None).unwrap();
-    check(&parsed).map_err(|findings| {
+    check(&parsed, lock_file).map_err(|findings| {
         findings
             .into_iter()
             .map(|finding| (finding.at.to_string(), finding.message))
@@ -88,6 +101,12 @@ pub(crate) fn refused(document: &Value) -> Vec<(String, String)> {
 pub(crate) fn refused_with(at: &str, value: Option<Value>) -> Vec<(String, String)> {
     refused(&changed(document(), at, value))
 }
+
+/// The finding of an object with the key `$expr` that is no expression, where an expression is
+/// asked for.
+pub(crate) const NO_EXPRESSION: &str = "An expression is an object with the one key \"$expr\", \
+                                        whose value is text, and this object, which holds \
+                                        \"$expr\", is not one.";
 
 /// Returns a finding at `at` with `message`, as [`refused`] gives one.
 pub(crate) fn found(at: &str, message: &str) -> (String, String) {

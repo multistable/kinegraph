@@ -211,7 +211,10 @@ class EffectJob(Model):
     secrets: list[SecretRead]
     """Each read of a secret in the configuration, whose value the worker puts at its position."""
     deadline: Annotated[
-        str, Field(pattern="^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$")
+        str,
+        Field(
+            pattern="^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{0,8}[1-9])?Z$"
+        ),
     ]
     """The instant by which the attempt must be settled, in the form of RFC 3339, in UTC and written with `Z`."""
     trace: Annotated[str, Field(pattern="^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$")]

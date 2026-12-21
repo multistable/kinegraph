@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The sentence of each error of the parser, in words of ours. Every kind is matched by its
-//! name, so a kind that a later parser adds stops the build here, and no finding ever says
-//! what the parser would.
+//! The sentence of each error of the parser, in words of ours, true of every text where the
+//! parser stops so. Every kind is matched by its name, so a kind that a later parser adds stops
+//! the build here, and no finding ever says what the parser would.
 
 use jsonc_parser::ParseStringErrorKind as Text;
 use jsonc_parser::errors::ParseErrorKind as Kind;

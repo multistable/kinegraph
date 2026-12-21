@@ -3,18 +3,23 @@
 
 use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+use access::Role;
 use serde_json::{Value, json};
+use settings::{Given, Mode, Store};
 
 use crate::running::{Running, sent};
 
-/// A server in production that lists the tests' credential, [`LISTED`], for `north`.
+/// A server in production that keeps a SQLite store and lists the tests' credential, [`LISTED`], for `north`.
 const PRODUCTION: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/tests/kinegraph/production.toml"
 );
+
+/// The settings that the chart's `ConfigMap` writes with every value of `charts/kinegraph/ci/default-values.yaml` set, byte for byte, as the chart's check holds them.
+const CHART: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/kinegraph/chart.toml");
 
 /// Settings with a key that no setting names and a credential whose role is none of the four.
 const FAULTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/kinegraph/faults.toml");
@@ -35,14 +40,19 @@ fn served(words: &[&str], variables: &[(&str, &str)]) -> Output {
 
 /// A server in production that lists no credential does not start: it would believe no one.
 ///
-/// Scenario: `serve` is given `--mode production` and no settings file.
+/// Scenario: `serve` is given `--mode production`, a `sqlite` store by its variables, and no settings file.
 ///
 /// Expected behavior:
 /// - nothing on standard output, and exit 6, `invalid_input`;
 /// - standard error is one line, the refusal of `mode` from the option, with the change that lists a credential.
 #[test]
 fn a_production_server_with_no_credential_does_not_start() {
-    let ran = served(&["--mode", "production", "--listen", "127.0.0.1:0"], &[]);
+    let store = [
+        ("KINEGRAPH_STORE_KIND", "sqlite"),
+        ("KINEGRAPH_STORE_DATA", "production.db"),
+    ];
+
+    let ran = served(&["--mode", "production", "--listen", "127.0.0.1:0"], &store);
 
     assert_eq!(String::from_utf8(ran.stdout).unwrap(), "");
     assert_eq!(
@@ -175,4 +185,42 @@ fn a_file_that_is_not_read_exits_with_its_class() {
         assert!(errors.contains(&format!("`{path}`")), "{errors}");
         assert_eq!(ran.status.code(), Some(class), "{errors}");
     }
+}
+
+/// The settings that the chart writes are read as the program reads its settings, and pass: a server in production that the chart starts does not refuse them.
+///
+/// Scenario: the settings file that the chart's `ConfigMap` writes with every value set is read through `settings::read`, with no option, no variable, and no folder that the program was started in. The program itself is not run: with these settings it would listen on `0.0.0.0:5463`.
+///
+/// Expected behavior:
+/// - it is read, in production, listening on `0.0.0.0:5463`;
+/// - the store is a SQLite file at `/data/kinegraph/store.db`;
+/// - the one listed credential is `the-credential`, a viewer, and the text `the chart's test credential` is found as its principal.
+#[test]
+fn the_chart_s_settings_are_read_and_pass() {
+    let given = Given {
+        config: Some(Path::new(CHART)),
+        options: &[],
+        variables: &|_| None,
+        folder: &|| None,
+    };
+
+    let read = settings::read(&given).unwrap();
+
+    assert_eq!(read.mode(), Mode::Production);
+    assert_eq!(read.listen().to_string(), "0.0.0.0:5463");
+    assert_eq!(
+        read.store(),
+        &Store::Sqlite {
+            data: PathBuf::from("/data/kinegraph/store.db")
+        }
+    );
+    let listed: Vec<_> = (read.credentials().in_order().iter())
+        .map(|credential| (credential.name.as_str(), credential.role))
+        .collect();
+    assert_eq!(listed, [("the-credential", Role::Viewer)]);
+    let found = read.credentials().find("the chart's test credential");
+    assert_eq!(
+        found.map(|principal| principal.name().to_owned()),
+        Some("listed:the-credential".to_owned())
+    );
 }

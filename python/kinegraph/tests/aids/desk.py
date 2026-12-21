@@ -3,7 +3,8 @@
 
 The test server, the standard library's, answers each request with the next reply that its test
 gives it, and keeps what it was asked. Each file of the server's tests serves it. Beside it stand a
-beat asked of a server, and the variable that names a credential's file.
+beat asked of a server, a server's problem and the header sent beside it, and the variable that
+names a credential's file.
 """
 
 import asyncio
@@ -17,12 +18,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from pydantic import JsonValue
 
+from kinegraph.describe import Context
 from kinegraph.runs.calls import Beat, BeatReply
 from kinegraph.server import Answered, Refused, Server
 
 Reply = Callable[[BaseHTTPRequestHandler], None]
 
 BEAT = Beat(protocol=1, key="k1", attempt=1)
+
+# What every refusal of the test server sends beside its problem.
+PROBLEM = ("Content-Type", "application/problem+json")
 
 # The variable of the environment that names the file which holds a worker's credential.
 CREDENTIAL_FILE = "KINEGRAPH_CREDENTIAL_FILE"
@@ -75,6 +80,19 @@ class Clerk(BaseHTTPRequestHandler):
         """Writes no line for a request, so a test says nothing."""
 
 
+def problem(status: int, code: str, reason: str) -> JsonValue:
+    """Returns a server's problem of a class and a reason."""
+    return {
+        "type": f"/v1/reasons/{reason}",
+        "status": status,
+        "title": f"The {reason} title.",
+        "code": code,
+        "reason": reason,
+        "details": {},
+        "fix": f"The {reason} fix.",
+    }
+
+
 def written(status: int, content: bytes, *headers: tuple[str, str]) -> Reply:
     """Returns a reply of a status and a body, with its length and the headers given."""
 
@@ -125,4 +143,4 @@ def serving(tls: ssl.SSLContext | None) -> Iterator[Desk]:
 
 def beat(at: Server, hold_seconds: int = 0) -> Answered[BeatReply] | Refused:
     """Returns what the server answers to one `beat`."""
-    return asyncio.run(at.call("runs", "beat", BEAT, BeatReply, hold_seconds=hold_seconds))
+    return asyncio.run(at.call(Context.runs, "beat", BEAT, BeatReply, hold_seconds=hold_seconds))

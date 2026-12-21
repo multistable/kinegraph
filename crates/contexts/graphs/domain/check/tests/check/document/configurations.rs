@@ -6,7 +6,7 @@
 
 use serde_json::json;
 
-use crate::document::{changed, checked, document, found, refused_with};
+use crate::document::{NO_EXPRESSION, changed, checked, document, found, refused_with};
 
 /// The finding of a schema that is not an object.
 const NOT_A_SCHEMA: &str =
@@ -60,12 +60,13 @@ fn a_switch_s_mode_is_one_of_two_and_each_case_states_its_guard() {
 /// A wait states one of its two fields, and a literal length of time is a whole number of
 /// seconds from 1 to 2,592,000; one worked out by an expression is kept as written.
 ///
-/// Scenario: the wait is given both fields, then neither; its length is 0, 2,592,001, 1.5 and
-/// a text; and, in documents that are taken, 1, 2,592,000 and an expression.
+/// Scenario: the wait is given both fields, then neither; its length is 0, 2,592,001, 1.5, a
+/// text, and an object whose `$expr` is a number; and, in documents that are taken, 1,
+/// 2,592,000 and an expression.
 ///
 /// Expected behavior:
 /// - both and neither: one finding at the configuration;
-/// - each refused length: one finding at it;
+/// - each refused length: one finding at it; the object's says what an expression is;
 /// - each other is a graph.
 #[test]
 fn a_wait_states_one_field_and_lasts_from_1_second_to_30_days() {
@@ -87,6 +88,8 @@ fn a_wait_states_one_field_and_lasts_from_1_second_to_30_days() {
     for seconds in [json!(0), json!(2_592_001), json!(1.5), json!("60")] {
         assert_eq!(refused_with(at, Some(seconds)), [found(at, message)]);
     }
+    let object = refused_with(at, Some(json!({"$expr": 60})));
+    assert_eq!(object, [found(at, NO_EXPRESSION)]);
     for seconds in [
         json!(1),
         json!(2_592_000),

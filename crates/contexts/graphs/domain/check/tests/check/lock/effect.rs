@@ -180,13 +180,14 @@ fn a_failure_is_named_by_an_error_type_of_the_kind_s_namespace() {
 }
 
 /// `retry` holds any of its six fields, each of the form that document §2 gives it, and
-/// `timeout_seconds` is a whole number of seconds of 1 or more.
+/// `timeout_seconds` is a whole number of seconds of 1 or more, each count at most the most that
+/// 32 bits hold, as the format's.
 ///
-/// Scenario: in turn, `retry` holds a field `x`; `attempts` is 0 or 1.5; `first_seconds` is -1;
-/// `factor` is 0.5; `hold_seconds` is 59, 2,592,001 or 60.5; `exhausted` is `stop`;
-/// `non_retryable_error_types` is a text, or a list that holds a number; and `timeout_seconds`
-/// is 0 or 1.5. In a lock file that is taken, `retry` holds all six fields at their bounds,
-/// and `timeout_seconds` is 1.
+/// Scenario: in turn, `retry` holds a field `x`; `attempts` is 0, 1.5 or 4,294,967,296;
+/// `first_seconds` is -1; `factor` is 0.5; `hold_seconds` is 59, 2,592,001 or 60.5; `exhausted`
+/// is `stop`; `non_retryable_error_types` is a text, or a list that holds a number; and
+/// `timeout_seconds` is 0, 1.5 or 4,294,967,296. In a lock file that is taken, `retry` holds all
+/// six fields at their bounds, and `timeout_seconds` is 1.
 ///
 /// Expected behavior:
 /// - each is refused with one finding, at the field;
@@ -200,26 +201,19 @@ fn retry_and_timeout_seconds_hold_their_forms() {
         refused_with(&format!("{at}/x"), Some(json!(1))),
         [found(&format!("{at}/x"), message)]
     );
+    let (count, hold) = (
+        "a whole number from 1 to 4,294,967,295",
+        "a whole number of seconds from 60 to 2,592,000",
+    );
     let wrong = [
-        ("attempts", json!(0), "a whole number of 1 or more"),
-        ("attempts", json!(1.5), "a whole number of 1 or more"),
+        ("attempts", json!(0), count),
+        ("attempts", json!(1.5), count),
+        ("attempts", json!(4_294_967_296_u64), count),
         ("first_seconds", json!(-1), "a number of 0 or more"),
         ("factor", json!(0.5), "a number of 1 or more"),
-        (
-            "hold_seconds",
-            json!(59),
-            "a whole number of seconds from 60 to 2,592,000",
-        ),
-        (
-            "hold_seconds",
-            json!(2_592_001),
-            "a whole number of seconds from 60 to 2,592,000",
-        ),
-        (
-            "hold_seconds",
-            json!(60.5),
-            "a whole number of seconds from 60 to 2,592,000",
-        ),
+        ("hold_seconds", json!(59), hold),
+        ("hold_seconds", json!(2_592_001), hold),
+        ("hold_seconds", json!(60.5), hold),
     ];
     for (field, value, form) in wrong {
         let at = format!("{at}/{field}");
@@ -243,9 +237,9 @@ fn retry_and_timeout_seconds_hold_their_forms() {
     let number = refused_with(&types, Some(json!(["shop.busy", 7])));
     assert_eq!(number, [found(&format!("{types}/1"), message)]);
     let timeout = "/kinds/0/timeout_seconds";
-    let message = "\"timeout_seconds\" is a whole number of seconds of 1 or more, and this value is \
-                   not one.";
-    for value in [json!(0), json!(1.5)] {
+    let message = "\"timeout_seconds\" is a whole number of seconds from 1 to 4,294,967,295, and \
+                   this value is not one.";
+    for value in [json!(0), json!(1.5), json!(4_294_967_296_u64)] {
         assert_eq!(
             refused_with(timeout, Some(value)),
             [found(timeout, message)]
@@ -289,13 +283,13 @@ fn connection_is_required_or_optional() {
 /// gave, and no other field.
 ///
 /// Scenario: `examples` is an object; the example holds a field `x`; its `with` is a list, or
-/// holds an expression two levels down, in a list; its port is `no port`; its `with`, its port
-/// and its `output` are each left out; and, in a lock file that is taken, its `with` holds an
-/// object that is no expression.
+/// holds an expression two levels down, in a list, or an object whose `$expr` is a number; its
+/// port is `no port`; its `with`, its port and its `output` are each left out; and, in a lock
+/// file that is taken, its `with` holds an object with no key `$expr`.
 ///
 /// Expected behavior:
 /// - each is refused with its one finding, at the value, or at the example where a field is
-///   left out.
+///   left out; the object whose `$expr` is a number, with what an expression is.
 #[test]
 fn an_example_holds_literals_a_port_by_its_name_and_what_the_port_gave() {
     let message = "This field holds a list, and this value is not one.";
@@ -318,6 +312,11 @@ fn an_example_holds_literals_a_port_by_its_name_and_what_the_port_gave() {
     let expression = json!({"order_id": [{"$expr": "input.order_id"}], "cents": 500});
     let refused = refused_with(&with, Some(expression));
     assert_eq!(refused, [found(&format!("{with}/order_id/0"), message)]);
+    let message = "An expression is an object with the one key \"$expr\", whose value is text, \
+                   and this object, which holds \"$expr\", is not one.";
+    let object = json!({"order_id": {"$expr": 5}, "cents": 500});
+    let refused = refused_with(&with, Some(object));
+    assert_eq!(refused, [found(&format!("{with}/order_id"), message)]);
     let message = "This is not a name, which is one or more of letters, digits, `_` and `-`.";
     let port = refused_with(&format!("{at}/port"), Some(json!("no port")));
     assert_eq!(port, [found(&format!("{at}/port"), message)]);

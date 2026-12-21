@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The check of a workflow's files: a file's text parsed into one JSON value, with where each
-//! value in it is written, and a document checked into its graph; or refused with findings.
+//! value in it is written, a document checked into its graph beside a project's lock file, and
+//! the lock file into its manifests; or refused with findings.
 //!
 //! The text is JSON as RFC 8259 writes it, and no more: no comment, no comma after the last
 //! item, no text in single quotes, no number in hexadecimal or with a plus sign, no control
@@ -19,7 +20,9 @@
 //! thing wrong in it: each number that no finite double holds, and the second of two keys of
 //! one name in an object (document §7). Each number is taken as the double nearest to it, so
 //! `1` and `1.0` are one value and a whole number past 2^53 is the double nearest to it
-//! (types §2.6).
+//! (types §2.6). A number with no fraction whose magnitude is at most 2^53 is kept as a whole
+//! number, so that it is written with none, and `-0` as `0`: the same value, as the canonical
+//! form writes it (types §2.6).
 //!
 //! A finding says where it is: `at`, a JSON Pointer, and, where the text is a file's, the file,
 //! the line and the column, each counted from 1 and the column in code points (types §3). A
@@ -27,17 +30,28 @@
 //! stand in the order of the text, and of two at one key, the key's before its number's.
 //! The check opens no file: it is given the text and the file's name.
 //!
-//! [`check`] makes the [`Graph`] of the document that a parsed text holds, or refuses the
-//! document with every finding of it. Only the check makes a graph, and a document with any
-//! finding gives none (types §1). This build checks a node of `on_start`, `transform`, `switch`
-//! and `wait`: the fields of the document, of its nodes and of its edges, and their forms; its
-//! ids, edges, ports and triggers (document §7, 1 to 6); that a node of more than one in-edge
-//! names its join (foundations §2.2); and what kinds §9 refuses of the four. It refuses a node
-//! of any other kind, a wait's `until` and a message edge with a finding that says "This build
-//! does not check" and what: the kind with its version, or the field by its name. An
-//! expression, a guard and a schema are kept as written. A document's findings stand in the
-//! order of the places that they point at, as the file writes them, and then by message as
-//! text (types §3).
+//! [`check`] makes the [`Graph`] of the document that a parsed text holds, beside its project's
+//! [`LockFile`], or refuses the document with every finding of it. Only the check makes a
+//! graph, and a document with any finding gives none (types §1); the graph holds the manifests
+//! of the kinds that its nodes name. This build checks a node of `on_start`, `transform`,
+//! `switch` and `wait`, and of an effect by its kind's manifest: the fields of the document, of
+//! its nodes and of its edges, and their forms; its ids, edges, ports and triggers, and an edge
+//! on the port `error` (document §7, 1 to 7); that a node of more than one in-edge names its
+//! join (foundations §2.2); what kinds §9 refuses of the four; and an effect's `retry`,
+//! `timeout_seconds` and configuration, as its manifest gives them (manifest §2, §3). It
+//! refuses a kind with a namespace whose manifest the lock file does not hold. It refuses a
+//! node of any other kind, of a process or a trigger, a wait's `until`, a message edge, and of
+//! an effect's node `non_retryable_error_types`, `connection`, what a template's or a secret's
+//! position holds and a literal whose position's type it would read, with a finding that says
+//! "This build does not check" and what: the kind with its version, or the field by its name.
+//! An expression, a guard and a schema are kept as written. A wait's length, a field of an
+//! effect's configuration and an example's `with` refuse an object with the key `$expr` that is
+//! no expression, one with another key or whose `$expr` is not text: it is no literal either
+//! (document §4). A node's [`Shape`] holds its work: a trigger's event, a transform's value, a
+//! choice's cases, default and mode, a wait's length, and an effect's `retry` and
+//! `timeout_seconds`, each field the node's, else its manifest's, else document §2's, with the
+//! schema of its `main` and its configuration. A document's findings stand in the order of the
+//! places that they point at, as the file writes them, and then by message as text (types §3).
 //!
 //! [`check_lock_file`] makes the [`LockFile`] that a project's parsed `kinds.lock.json` holds,
 //! its manifests each by its kind and version, or refuses it with every finding of it; a lock
@@ -50,6 +64,7 @@
 //! of a position in a manifest's schema, a `$ref`, a `$dynamicRef`, an `anyOf` and a `oneOf` are
 //! refused as not checked, since it reads none of them.
 
+mod attempts;
 mod check;
 mod finding;
 mod findings;
@@ -57,6 +72,7 @@ mod graph;
 mod kinds;
 mod lines;
 mod lock;
+mod manifested;
 mod names;
 mod parse;
 mod scan;
@@ -65,7 +81,10 @@ mod syntax;
 
 pub use check::check;
 pub use finding::{Finding, Location};
-pub use graph::{Edge, Graph, Node, Shape};
+pub use graph::{
+    Case, Choice, DurationSeconds, Edge, Effect, Graph, Mode, Node, Retry, Shape, Transform,
+    Trigger, Wait,
+};
 pub use lock::{LockFile, Manifest, check_lock_file};
 pub use parse::{Parsed, parse};
 pub use scan::MOST_NESTING;

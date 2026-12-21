@@ -205,7 +205,7 @@ A value is null, a boolean, a number, text, a list or an object. A run carries n
   - In an expression, a test that two values are equal is false where either is missing, and so are a test that they differ and a test of membership. An ordering and arithmetic give no value, and a joining of text takes it as empty text.
   - In a guard written in CEL, a read of a missing key is an error, so the guard cannot be evaluated. CEL has a test of its own for whether a key is there.
 - **A number is one kind of value.** An integer is a number with no fraction: `1` and `1.0` are the same value, and the canonical form writes both as `1`. A whole number is exact up to 2^53. An identifier that may be larger is text.
-- **An instant is text**, in the form of RFC 3339 and in UTC. The time that a run reads is one.
+- **An instant is text**, in the form of RFC 3339 and in UTC. What the engine writes has one text for an instant: `YYYY-MM-DDTHH:MM:SSZ`, and where the instant has a fraction of a second, the fraction after the seconds as 1 to 9 digits, the last of them not `0`. Its seconds are `00` to `59`. The time that a run reads is one.
 - **No value changes its type by itself.** A boolean is not a number and text is not a number: `true` does not equal `1`, and `"1"` does not equal `1`. A field that expects a number is not fed text that looks like one. An expression that wants another type says so, with a function or with an operator that is defined to give one, as a joining gives text.
 - **A slot prints a value in one way.** Text prints as it is, null as empty text, a number and a boolean as JSON writes them, and a list or an object as JSON in its canonical form.
 

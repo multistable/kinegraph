@@ -42,6 +42,7 @@ from urllib.parse import SplitResult, quote, urlsplit
 
 from pydantic import JsonValue, TypeAdapter, ValidationError
 
+from kinegraph.describe import Context
 from kinegraph.model import Model
 from kinegraph.problem import Class, Problem
 
@@ -70,9 +71,6 @@ _SPACE = "a space's name, of text that UTF-8 writes"
 
 Unstarted = Literal["invalid_variable", "invalid_argument", "no_space", "credential_unusable"]
 """Why a worker does not start: the command line's reason for what refuses a leaf."""
-
-Context = Literal["runs", "releases", "intake", "access"]
-"""The contexts that take a call (API §1)."""
 
 ReplyT = TypeVar("ReplyT", bound=Model)
 
@@ -230,7 +228,7 @@ class Server:
 
     async def call(
         self,
-        context: Context,
+        context: Literal[Context.intake, Context.runs, Context.releases, Context.access],
         name: str,
         body: Model,
         reply: type[ReplyT] | TypeAdapter[ReplyT],
@@ -239,7 +237,8 @@ class Server:
     ) -> Answered[ReplyT] | Refused:
         """Returns what the server answers to one call: the call's reply, or the refusal.
 
-        `reply` reads the call's reply: its model, or an adapter of the models of which it is one.
+        `context` is one of the contexts that take a call (API §1). `reply` reads the call's reply:
+        its model, or an adapter of the models of which it is one.
         `hold_seconds` is how long the call asks the server to hold it (API §6), beyond which a
         reply is waited for 60 seconds.
         """
