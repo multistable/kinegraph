@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The kinds that this build checks, each with what its configuration takes and the ports that
-//! it gives a node (kinds §2, §4, §7, §9), and the name of each kind that it does not check.
+//! it gives a node (kinds §2, §4, §7, §9), and the name of each kind that it does not check. A
+//! kind with a namespace is checked by its manifest, which a project's lock file holds.
 
 use graphs::Name;
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
-use crate::findings::{Findings, Object, expression};
+use crate::findings::{Findings, Form, NO_EXPRESSION, Object, expression};
 use crate::graph::Shape;
 
 /// A node's ports, each once, with where a finding of it points.
@@ -28,11 +29,31 @@ pub(crate) enum Core {
 /// What a node's kind is to this build.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Carried {
-    /// A kind that it checks.
+    /// A kind of kinegraph's own that it checks.
     Core(Core),
-    /// A kind of kinegraph's own that it does not check, or a kind with a namespace, whose
-    /// manifest it does not read.
+    /// A kind of kinegraph's own that it does not check.
     Unchecked,
+    /// A kind with a namespace, which the lock file answers for by its manifest (document §2).
+    Manifested,
+}
+
+/// A node's kind that this build checked the node by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Checked {
+    /// One of kinegraph's own.
+    Core(Core),
+    /// An effect, by its manifest in the lock file (manifest §1).
+    Effect,
+}
+
+impl Checked {
+    /// Returns how a node of the kind does its work.
+    pub(crate) fn shape(self) -> Shape {
+        match self {
+            Self::Core(core) => core.shape(),
+            Self::Effect => Shape::Effect,
+        }
+    }
 }
 
 /// kinegraph's own kinds that this build does not check (kinds §1, starts §4, pack §1, agent).
@@ -57,7 +78,8 @@ const UNCHECKED: [&str; 14] = [
 const LONGEST_WAIT: f64 = 2_592_000.0;
 
 /// Returns what the kind of `name`, at `version`, is to this build; none where kinegraph
-/// carries no such kind: one with no namespace that is not of its own, at version `1`.
+/// carries no such kind: one with no namespace that is not of its own, at version `1`. Whether
+/// the lock file holds the manifest of a kind with a namespace is not asked here.
 pub(crate) fn carried(name: &str, version: &str) -> Option<Carried> {
     let core = match name {
         "on_start" => Some(Core::OnStart),
@@ -67,7 +89,7 @@ pub(crate) fn carried(name: &str, version: &str) -> Option<Carried> {
         _ => None,
     };
     if name.contains('.') {
-        return Some(Carried::Unchecked);
+        return Some(Carried::Manifested);
     }
     if version != "1" {
         return None;
@@ -230,9 +252,17 @@ fn wait(findings: &mut Findings, at: &Pointer, object: &Map<String, Value>) {
         let message = "This build does not check \"until\".";
         findings.add(at.key("until"), message.to_owned());
     }
-    let Some(duration) = duration.filter(|duration| !expression(duration)) else {
+    let Some(duration) = duration else {
         return;
     };
+    match expression(duration) {
+        Form::Literal => {}
+        Form::Expression => return,
+        Form::NoExpression => {
+            findings.add(at.key("duration_seconds"), NO_EXPRESSION.to_owned());
+            return;
+        }
+    }
     let seconds = duration
         .as_f64()
         .filter(|seconds| seconds.fract() == 0.0 && (1.0..=LONGEST_WAIT).contains(seconds));

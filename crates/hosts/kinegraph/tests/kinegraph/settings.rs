@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use crate::running::{Running, sent};
 
-/// A server in production that lists the tests' credential, [`LISTED`], for `north`.
+/// A server in production that keeps a SQLite store and lists the tests' credential, [`LISTED`], for `north`.
 const PRODUCTION: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/tests/kinegraph/production.toml"
@@ -35,14 +35,19 @@ fn served(words: &[&str], variables: &[(&str, &str)]) -> Output {
 
 /// A server in production that lists no credential does not start: it would believe no one.
 ///
-/// Scenario: `serve` is given `--mode production` and no settings file.
+/// Scenario: `serve` is given `--mode production`, a `sqlite` store by its variables, and no settings file.
 ///
 /// Expected behavior:
 /// - nothing on standard output, and exit 6, `invalid_input`;
 /// - standard error is one line, the refusal of `mode` from the option, with the change that lists a credential.
 #[test]
 fn a_production_server_with_no_credential_does_not_start() {
-    let ran = served(&["--mode", "production", "--listen", "127.0.0.1:0"], &[]);
+    let store = [
+        ("KINEGRAPH_STORE_KIND", "sqlite"),
+        ("KINEGRAPH_STORE_DATA", "production.db"),
+    ];
+
+    let ran = served(&["--mode", "production", "--listen", "127.0.0.1:0"], &store);
 
     assert_eq!(String::from_utf8(ran.stdout).unwrap(), "");
     assert_eq!(

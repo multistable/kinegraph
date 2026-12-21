@@ -82,11 +82,13 @@ fn a_lock_file_is_an_object_of_lock_1_and_a_list_of_kinds() {
 /// A lock file holds one manifest for each kind and version, and a second is refused where it
 /// stands.
 ///
-/// Scenario: the page's effect is listed a third time, after the process; and, in a lock file
-/// that is taken, a manifest of the effect at version `2` stands beside the first.
+/// Scenario: the page's effect is listed a third time, after the process; listed a third time
+/// with a shape of no name; and, in a lock file that is taken, a manifest of the effect at
+/// version `2` stands beside the first.
 ///
 /// Expected behavior:
 /// - one finding, at the third manifest, which names the kind and version;
+/// - where its shape has no name, that finding too, beside the one at its shape;
 /// - the effect at two versions is taken.
 #[test]
 fn a_second_manifest_of_one_kind_and_version_is_refused_at_the_second() {
@@ -94,6 +96,12 @@ fn a_second_manifest_of_one_kind_and_version_is_refused_at_the_second() {
                    holds one manifest for each kind and version.";
     let refused = refused_with("/kinds/2", Some(refund()));
     assert_eq!(refused, [found("/kinds/2", message)]);
+    let unnamed = changed(refund(), "/shape", Some(json!("agent")));
+    let shape = "\"shape\" is one of effect, process, trigger, and this value is none of them.";
+    assert_eq!(
+        refused_with("/kinds/2", Some(unnamed)),
+        [found("/kinds/2", message), found("/kinds/2/shape", shape)]
+    );
     let second = changed(refund(), "/version", Some(json!("2")));
     assert!(taken_with("/kinds/2", Some(second)));
 }

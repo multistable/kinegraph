@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The check of a node of an effect, by the manifest that the lock file holds of its kind: its
+//! `retry` and `timeout_seconds` (document §2), and its configuration as an exact object of the
+//! fields that `config` declares, each holding a form that its position takes (manifest §2,
+//! document §4, §7, 1 and 10).
+//!
+//! What this build does not check is refused, never tried: a node of a kind whose manifest
+//! states `non_retryable_error_types` or `connection`; a node's own `non_retryable_error_types`
+//! and `connection`; what a position that takes a template or a secret holds; and a literal at
+//! any position but one that `x-stated-by` names, since the check would read the position's
+//! type to judge it. An expression stands where its position takes one, and its text is kept
+//! as written.
+
+use std::collections::BTreeSet;
+
+use graphs::Name;
+use pointer::Pointer;
+use serde_json::{Map, Value};
+
+use crate::attempts;
+use crate::findings::{Findings, Form, NO_EXPRESSION, Object, expression};
+use crate::kinds::Ports;
+use crate::lock::Manifest;
+use crate::lock::schemas::{self, Takes};
+
+/// Judges a node of an effect, `object` at `at`, whose kind and version are `written`, by the
+/// kind's `manifest`, and returns its ports: `main` and `error` (manifest §3), at the node.
+pub(crate) fn judge(
+    findings: &mut Findings,
+    at: &Pointer,
+    object: &Map<String, Value>,
+    manifest: &Manifest,
+    written: &Value,
+) -> Ports {
+    let stated = manifest.written();
+    let retry = stated.get("retry").and_then(Value::as_object);
+    let listed = retry.is_some_and(|retry| retry.contains_key("non_retryable_error_types"));
+    for (field, states) in [
+        ("non_retryable_error_types", listed),
+        ("connection", stated.contains_key("connection")),
+    ] {
+        if states {
+            let quoted = Value::from(field);
+            let message = format!(
+                "This build does not check {quoted}, which the manifest of {written} states."
+            );
+            findings.add(at.key("kind"), message);
+        }
+    }
+    if let Some(retry) = object.get("retry") {
+        let at = at.key("retry");
+        let retry = attempts::retry(findings, &at, retry);
+        if retry.is_some_and(|retry| retry.contains_key("non_retryable_error_types")) {
+            let message = "This build does not check \"non_retryable_error_types\".";
+            findings.add(at.key("non_retryable_error_types"), message.to_owned());
+        }
+    }
+    if let Some(timeout) = object.get("timeout_seconds") {
+        attempts::timeout(findings, &at.key("timeout_seconds"), timeout);
+    }
+    if object.contains_key("connection") {
+        let message = "This build does not check \"connection\".";
+        findings.add(at.key("connection"), message.to_owned());
+    }
+    if let Some(config) = stated.get("config").and_then(Value::as_object) {
+        let empty = Value::Object(Map::new());
+        match object.get("with") {
+            Some(with) => configuration(findings, &at.key("with"), with, config, stated),
+            None => configuration(findings, at, &empty, config, stated),
+        }
+    }
+    ["main", "error"]
+        .into_iter()
+        .map(|port| (Name(port.to_owned()), at.clone()))
+        .collect()
+}
+
+/// Judges `with`, a node's configuration at `at`, by `config`, the schema of an exact object
+/// that the kind's manifest, `stated`, gives it: no field that `config` does not declare, each
+/// that it requires, and in each field a form that its position takes. `with` is an empty
+/// object where the node writes none, at the node.
+fn configuration(
+    findings: &mut Findings,
+    at: &Pointer,
+    with: &Value,
+    config: &Map<String, Value>,
+    stated: &Map<String, Value>,
+) {
+    let empty = Map::new();
+    let declared = config
+        .get("properties")
+        .and_then(Value::as_object)
+        .unwrap_or(&empty);
+    let fields: Vec<&str> = declared.keys().map(String::as_str).collect();
+    let Some(with) = findings.object(at, with, Object::Configured, &fields) else {
+        return;
+    };
+    let required = config.get("required").and_then(Value::as_array);
+    for field in required.into_iter().flatten().filter_map(Value::as_str) {
+        findings.required(at, with, Object::Configured, field);
+    }
+    let whole = schemas::takes(config);
+    let stated_by = stated_by(stated);
+    for (field, value) in with {
+        let Some(position) = declared.get(field) else {
+            continue;
+        };
+        let takes = position.as_object().and_then(schemas::takes).or(whole);
+        let at = at.key(field);
+        match (takes, expression(value)) {
+            (Some(Takes::Template), _) => unchecked(findings, at, "\"template\""),
+            (Some(Takes::Secret), _) => unchecked(findings, at, "\"secret\""),
+            (Some(Takes::Expression) | None, Form::NoExpression) => {
+                findings.add(at, NO_EXPRESSION.to_owned());
+            }
+            (Some(Takes::Expression), Form::Expression) => {}
+            (None, Form::Expression) => {
+                let message = "This position takes no expression, as the kind's manifest leaves \
+                               it without \"x-takes\", and this value is one: write a literal.";
+                findings.add(at, message.to_owned());
+            }
+            (None, Form::Literal) if stated_by.contains(field.as_str()) => {
+                findings.schema(&at, value);
+            }
+            (Some(Takes::Expression) | None, Form::Literal) => literal(findings, at),
+        }
+    }
+}
+
+/// Adds the finding, at `at`, of what a position that takes `what`, a template or a secret,
+/// holds: this build does not check it.
+fn unchecked(findings: &mut Findings, at: Pointer, what: &str) {
+    let message = format!("This build does not check what a position that takes a {what} holds.");
+    findings.add(at, message);
+}
+
+/// Adds the finding, at `at`, of a literal in a node's configuration, which this build does not
+/// check, since it would read the type of its position.
+fn literal(findings: &mut Findings, at: Pointer) {
+    let message = "This build does not check a literal in a node's configuration, since it would \
+                   read the type of its position.";
+    findings.add(at, message.to_owned());
+}
+
+/// Returns the fields of `config` that `x-stated-by` names in the schema of the manifest's
+/// port `main`, each of which holds a schema on a node (manifest §3).
+fn stated_by(stated: &Map<String, Value>) -> BTreeSet<String> {
+    let mut named = BTreeSet::new();
+    let schema = stated
+        .get("ports")
+        .and_then(|ports| ports.get("main"))
+        .and_then(|main| main.get("schema"))
+        .and_then(Value::as_object);
+    if let Some(schema) = schema {
+        schemas::positions(schema, &Pointer::root(), &mut |position, _| {
+            if let Some(field) = position.get("x-stated-by").and_then(Value::as_str) {
+                named.insert(field.to_owned());
+            }
+        });
+    }
+    named
+}
