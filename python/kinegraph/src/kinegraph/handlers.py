@@ -424,12 +424,13 @@ def _violation(error: ValidationError, given: JsonValue) -> Violation:
     `at` is the place of each reading of pydantic's `loc` against the configuration that holds
     the value that pydantic refused, as JSON writes it, or one past it where a member is missing,
     and where more than one place is left, or none, the deepest place that they share. So `at` is
-    the fault's place, or one above it where two places hold equal values, where the model refuses
-    a key, or where the value refused is one that the model made, such as by a validator, and no
-    place holds; and it is beside the fault in one case alone, where the model made the value
-    refused and another reading's place holds one equal to it, as pydantic's `input` does not say
-    whether the model made it. `expected` is pydantic's message, and `found` the kind of what `at`
-    holds, or `missing` (errors §1).
+    the fault's place where the value refused is the fault's own and no other reading's place
+    holds one equal to it, and one above the fault where another does. Where the value refused is
+    not the fault's own, such as a value that the model made or the text of a key that it
+    refuses, `at` is the whole configuration where no place holds one equal to it, and can be
+    beside the fault where one does, as pydantic's `input` does not say whose the value is.
+    `expected` is pydantic's message, and `found` the kind of what `at` holds, or `missing`
+    (errors §1).
     """
     first = error.errors()[0]
     loc = list(first["loc"])
