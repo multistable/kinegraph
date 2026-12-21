@@ -3,14 +3,18 @@
 //!
 //! These are the parts that the three occurrences here make: the run's edition and revision, its id, space and start, its trigger and input; every firing with its phase; the log of tokens; the ids that were taken; the jobs and the timers that are open; and the run's status. Each other part comes with the occurrence that makes it, and the run's caller with calls.
 //!
-//! A state is written as an object and read back as written. What it holds by a key is written as a list, in the order of the keys' texts, and a list out of that order, or that names a key twice, is refused, so that a state has one written form. A firing's key is made of its node and its tag (machine §4), and the order of firings is by node, then by tag, which is the order of their keys' texts.
+//! A state is written as an object, and what it holds by a key as a list in the order of the keys: firings by node, then by tag, each by its text, and the rest by the key's text. A state has one written form, and is read only from it. An edition fixes how a state is written (versions §2), and a runner reads a snapshot to save the next one, so a member that the build does not know would be lost, and a list out of order would be saved in another order. The reader reads the value, reads the state from it, writes the state again, and refuses the value where the two differ, with the place of the first difference as a pointer and never a value. Inside what is data, the input, a payload and a configuration, nothing can differ: a value is written as it was read.
+//!
+//! That costs a state's reading one pass more over the value: it is read as a value, read from that value, and written again to be compared.
 
+mod exact;
 mod lists;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
 
-use serde::{Deserialize, Serialize};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 
 use access::Space;
@@ -20,8 +24,9 @@ use crate::{
     AttemptKey, Edition, Error, Instant, JobKey, Phase, RunId, SecretRead, Status, Tag, TimerKey,
 };
 
-/// A run's state, of the parts that the three occurrences here make (machine §7).
+/// A run's state, of the parts that the three occurrences here make (machine §7). It is read only as this build writes it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
 pub struct State {
     /// The edition that the run keeps from its start (machine §1).
     pub edition: Edition,
@@ -46,10 +51,6 @@ pub struct State {
     /// The log of tokens, in the order in which they were taken. It only grows (law 3).
     pub tokens: Vec<Token>,
     /// Every id that was taken, so that a duplicate is known (machine §2).
-    #[serde(
-        serialize_with = "lists::write_set",
-        deserialize_with = "lists::read_set"
-    )]
     pub taken: BTreeSet<Taken>,
     /// Each job that is open, by its key.
     #[serde(
@@ -80,17 +81,13 @@ pub struct Firing {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "phase", rename_all = "snake_case")]
 pub enum Reached {
-    /// The firing waits for its work to start.
+    /// [`Phase::Pending`].
     Pending,
-    /// Its work has started, and has not settled.
+    /// [`Phase::Running`].
     Running,
     /// Its work succeeded.
     Succeeded {
         /// The ports that it made active.
-        #[serde(
-            serialize_with = "lists::write_set",
-            deserialize_with = "lists::read_set"
-        )]
         active: BTreeSet<Name>,
     },
     /// It failed.
@@ -98,11 +95,11 @@ pub enum Reached {
         /// Its error.
         error: Error,
     },
-    /// It did no work, and no in-edge failed.
+    /// [`Phase::Skipped`].
     Skipped,
-    /// It did no work, since an in-edge failed.
+    /// [`Phase::UpstreamFailed`].
     UpstreamFailed,
-    /// It was stopped before it settled.
+    /// [`Phase::Cancelled`].
     Cancelled,
 }
 
@@ -183,7 +180,7 @@ pub struct OpenJob {
     pub secrets: Vec<SecretRead>,
 }
 
-/// A timer that is open: what it is for, by its name, and the firing that set it (machine §4, §7).
+/// A timer that is open: what it is for, by its name, the firing that set it, the instant at which it was set and the instant that it is set to (machine §4, §7).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpenTimer {
     /// What the timer is for.
@@ -191,6 +188,10 @@ pub struct OpenTimer {
     /// The firing that set it.
     #[serde(flatten)]
     pub firing: Firing,
+    /// The instant at which it was set: the `now` of the step that set it.
+    pub set_at: Instant,
+    /// The instant that it is set to, at which it ends: the `at` of the `set_timer` that set it.
+    pub at: Instant,
 }
 
 /// A timer's name, which says what it is for (machine §4): of the machine's own, the one that is here so far. Each other comes with what sets it.
@@ -199,4 +200,25 @@ pub struct OpenTimer {
 pub enum TimerName {
     /// A wait node's timer (machine §5.5).
     Wait,
+}
+
+impl Serialize for State {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        Self::serialize(self, serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for State {
+    /// Reads a state only as this build writes it: the value is read, the state is read from it and written again, and the value is refused where the two differ.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let read = Value::deserialize(deserializer)?;
+        let state = Self::deserialize(&read).map_err(D::Error::custom)?;
+        let written = serde_json::to_value(&state).map_err(D::Error::custom)?;
+        match exact::first_difference(&read, &written) {
+            None => Ok(state),
+            Some(at) => Err(D::Error::custom(format!(
+                "a state that this build does not write so: it differs first at the pointer \"{at}\""
+            ))),
+        }
+    }
 }

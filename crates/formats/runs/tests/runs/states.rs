@@ -85,6 +85,8 @@ fn state() -> Option<State> {
             OpenTimer {
                 name: TimerName::Wait,
                 firing: root("pause"),
+                set_at: "2026-12-21T09:30:00Z".parse().ok()?,
+                at: "2026-12-21T10:30:00.5Z".parse().ok()?,
             },
         )]),
         status: Status::Running,
@@ -130,7 +132,14 @@ fn literal() -> Value {
             "config": {"amount": 12.5, "token": null},
             "secrets": [{"name": "shop-key", "at": "/token"}]
         }],
-        "timers": [{"key": TIMER, "name": "wait", "node": "pause", "tag": "[]"}],
+        "timers": [{
+            "key": TIMER,
+            "name": "wait",
+            "node": "pause",
+            "tag": "[]",
+            "set_at": "2026-12-21T09:30:00Z",
+            "at": "2026-12-21T10:30:00.5Z"
+        }],
         "status": "running"
     })
 }
@@ -149,7 +158,7 @@ fn with(at: &str, value: Value) -> Value {
 /// Scenario: a state with a firing in each of the seven phases, a token, an attempt and a timer whose ids were taken, an open job with a secret's read, and an open timer is written, and its literal is read.
 ///
 /// Expected behavior:
-/// - it is written as the literal: each list in the order of its keys, a firing's phase beside its node and tag, a token's id as `firing`, a taken id under `occurrence`, and a job and a timer beside their keys;
+/// - it is written as the literal: each list in the order of its keys, a firing's phase beside its node and tag, a token's id as `firing`, a taken id under `occurrence`, and a job and a timer beside their keys, the timer with the instant at which it was set and the instant that it is set to;
 /// - the literal is read back as the state.
 #[test]
 fn a_state_is_written_as_its_literal_and_read_back_from_it() {
@@ -188,13 +197,15 @@ fn what_a_firing_has_reached_names_its_phase() {
 /// - a phase that the build does not know, a failed firing with no error and active ports out of order or named twice are refused;
 /// - a token's id of a case that the build does not know is refused;
 /// - taken ids out of order, or one taken twice, are refused;
-/// - open jobs out of the order of their keys, a job's key named twice, an attempt numbered 0, and a timer's name that the build does not know are refused.
+/// - open jobs out of the order of their keys, a job's key named twice, an attempt numbered 0, and a timer's name that the build does not know are refused;
+/// - open timers out of the order of their keys, and a timer's key named twice, are refused.
 #[test]
 fn a_state_that_is_not_written_so_is_refused() {
     let firing = |node: &str, tag: &str| json!({"node": node, "tag": tag, "phase": "pending"});
     let attempt = json!({"occurrence": "attempt_settled", "key": ATTEMPT});
     let timer = json!({"occurrence": "timer_fired", "key": TIMER});
     let job = |key: &str| json!({"key": key, "node": "refund", "tag": "[]", "attempt": 1, "config": {}, "secrets": []});
+    let open = |key: &str| json!({"key": key, "name": "wait", "node": "pause", "tag": "[]", "set_at": "2026-12-21T09:30:00Z", "at": "2026-12-21T09:31:00Z"});
     for (case, refused) in [
         ("an edition of 2", with("/edition", json!(2))),
         (
@@ -261,27 +272,41 @@ fn a_state_that_is_not_written_so_is_refused() {
             "a timer's name that the build does not know",
             with("/timers/0/name", json!("hold")),
         ),
+        (
+            "timers out of the order of their keys",
+            with("/timers", json!([open("b"), open("a")])),
+        ),
+        (
+            "a timer's key named twice",
+            with("/timers", json!([open("a"), open("a")])),
+        ),
     ] {
         assert_eq!(read::<State>(&refused), None, "{case}");
     }
 }
 
-/// A state is read past a member that it does not know, at the top and in each part that it holds.
+/// A state is read only as this build writes it, and the refusal names the place of the first difference.
 ///
-/// Scenario: the literal is read with a member `note` added at the top, to a firing, to the token, to a taken id, to the job and to the timer.
+/// Scenario: the literal is read with a member `note` added at each depth, at the top, to a firing, to the token, to a taken id, to the job, to the timer and to the error of the failed firing; with an error added to a pending firing; and written as the list of its members' values, in their order.
 ///
 /// Expected behavior:
-/// - each is read as the state of the literal.
+/// - each is refused, and the refusal names the place of the first difference as a pointer, the whole state for the list.
 #[test]
-fn a_state_is_read_past_a_member_that_it_does_not_know() {
-    for at in [
-        "",
-        "/firings/3",
-        "/tokens/0",
-        "/taken/1",
-        "/jobs/0",
-        "/timers/0",
-    ] {
+fn a_state_is_read_only_as_this_build_writes_it() {
+    let refusal = |value: Value| {
+        serde_json::from_value::<State>(value).map_err(|refusal| refusal.to_string())
+    };
+    let mut cases: Vec<(Value, &str)> = [
+        ("", "/note"),
+        ("/firings/3", "/firings/3/note"),
+        ("/tokens/0", "/tokens/0/note"),
+        ("/taken/1", "/taken/1/note"),
+        ("/jobs/0", "/jobs/0/note"),
+        ("/timers/0", "/timers/0/note"),
+        ("/firings/6/error", "/firings/6/error/note"),
+    ]
+    .into_iter()
+    .map(|(at, place)| {
         let mut noted = literal();
         if let Some(Value::Object(members)) = noted.pointer_mut(at) {
             members.insert(
@@ -289,11 +314,44 @@ fn a_state_is_read_past_a_member_that_it_does_not_know() {
                 json!("a member that the build does not know"),
             );
         }
-        assert_eq!(read::<State>(&noted), state(), "a note at {at:?}");
+        (noted, place)
+    })
+    .collect();
+    let mut pending = literal();
+    if let Some(Value::Object(check)) = pending.pointer_mut("/firings/1") {
+        check.insert(
+            "error".to_owned(),
+            json!({"type": "shop.declined", "message": "No."}),
+        );
+    }
+    cases.push((pending, "/firings/1/error"));
+    let whole = literal();
+    let members = [
+        "edition",
+        "revision",
+        "run",
+        "space",
+        "started_at",
+        "trigger",
+        "input",
+        "firings",
+        "tokens",
+        "taken",
+        "jobs",
+        "timers",
+        "status",
+    ]
+    .map(|member| whole[member].clone());
+    cases.push((Value::Array(members.to_vec()), ""));
+    for (value, place) in cases {
+        let expected = format!(
+            "a state that this build does not write so: it differs first at the pointer \"{place}\""
+        );
+        assert_eq!(refusal(value), Err(expected), "{place}");
     }
 }
 
-/// Firings come by node, then by tag, which is the order of their keys' texts.
+/// Firings come by node, then by tag, each by its text.
 ///
 /// Scenario: the literal is read with two firings, of the nodes `a` and `b`, the first under a tag whose text comes after the second's.
 ///

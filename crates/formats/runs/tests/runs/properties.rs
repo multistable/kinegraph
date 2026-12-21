@@ -219,10 +219,15 @@ fn names() -> impl Strategy<Value = Name> {
     "[A-Za-z0-9_-]{1,8}".prop_map(Name)
 }
 
-/// Returns firings: a node under a tag of any characters.
+/// Returns firings of three nodes, so that firings share a node, each under a tag in the machine's form: a list of up to three steps, each a port's name or an item's index.
 fn firings() -> impl Strategy<Value = Firing> {
-    (names(), texts()).prop_map(|(node, tag)| Firing {
-        node,
+    let step = prop_oneof![
+        "[a-z]{1,4}".prop_map(Value::from),
+        (0_u32..20).prop_map(Value::from),
+    ];
+    let tag = vec(step, 0..4).prop_map(|steps| Value::Array(steps).to_string());
+    ("[abc]", tag).prop_map(|(node, tag)| Firing {
+        node: Name(node),
         tag: Tag(tag),
     })
 }
@@ -275,9 +280,11 @@ fn states() -> impl Strategy<Value = State> {
             config,
             secrets,
         });
-    let timer = firings().prop_map(|firing| OpenTimer {
+    let timer = (firings(), instants(), instants()).prop_map(|(firing, set_at, at)| OpenTimer {
         name: TimerName::Wait,
         firing,
+        set_at,
+        at,
     });
     let status = prop_oneof![
         Just(Status::Pending),
@@ -287,11 +294,11 @@ fn states() -> impl Strategy<Value = State> {
         Just(Status::Cancelled),
     ];
     let held = (
-        btree_map(firings(), reached(), 0..4),
-        vec(token, 0..4),
-        btree_set(id_taken, 0..4),
-        btree_map(texts().prop_map(JobKey), job, 0..4),
-        btree_map(texts().prop_map(TimerKey), timer, 0..4),
+        btree_map(firings(), reached(), 0..9),
+        vec(token, 0..9),
+        btree_set(id_taken, 0..9),
+        btree_map(texts().prop_map(JobKey), job, 0..9),
+        btree_map(texts().prop_map(TimerKey), timer, 0..9),
         status,
     );
     (run, held).prop_map(
@@ -320,15 +327,17 @@ fn states() -> impl Strategy<Value = State> {
 
 /// Each state is read back from what it writes as itself.
 ///
-/// Scenario: 256 generated states, with up to three firings of each phase, tokens, taken ids, open jobs and open timers, keys and tags of any characters, and each of the five statuses, are written as JSON and read back.
+/// Scenario: 256 generated states are written as JSON text and read back from it. Each holds up to eight firings, of three nodes so that firings share a node, in any phase, under tags in the machine's form; up to eight tokens, taken ids, open jobs and open timers, keys of any characters; and one of the five statuses.
 ///
 /// Expected behavior:
-/// - each reads back as the state that was written.
+/// - each is read back from its text, which the exact reader takes, as the state that was written.
 #[test]
 fn each_state_reads_back_as_it_was_written() {
     TestRunner::default()
         .run(&states(), |state| {
-            prop_assert_eq!(read::<State>(&written(&state)), Some(state));
+            let text = serde_json::to_string(&state).ok();
+            let read = text.and_then(|text| serde_json::from_str::<State>(&text).ok());
+            prop_assert_eq!(read, Some(state));
             Ok(())
         })
         .unwrap();
