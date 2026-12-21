@@ -4,7 +4,9 @@
 //!
 //! Each manifest's shape, kind and version are read, and its kind has a namespace: kinegraph's
 //! own kinds, which have none, are carried by the check (manifest §1). An effect's manifest is
-//! checked whole but for its examples, and of a process's or a trigger's no more is read.
+//! checked as manifest §7 refuses it, but for its examples' ports and values (item 10), the arm
+//! of item 11 for an error type that the engine makes, and the error types that
+//! `non_retryable_error_types` names (item 12); of a process's or a trigger's no more is read.
 
 mod effect;
 mod schemas;
@@ -100,8 +102,9 @@ impl Manifest {
 /// list of manifests; that holds two manifests of one kind and version, at the second; and each
 /// manifest whose shape, kind or version is not written as manifest §1 writes them, or whose
 /// kind has no namespace. Of an effect's manifest it refuses what manifest §7 refuses, but for
-/// its examples' ports and values (item 10) and an error type that the engine makes (item 11).
-/// Of a process's and a trigger's it reads no more.
+/// its examples' ports and values (item 10), the arm of item 11 for an error type that the
+/// engine makes, and the error types that `non_retryable_error_types` names (item 12). Of a
+/// process's and a trigger's it reads no more.
 ///
 /// # Errors
 ///

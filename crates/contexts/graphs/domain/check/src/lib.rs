@@ -45,8 +45,9 @@
 //! and a manifest's kind with no namespace. Of a process's manifest and a trigger's it reads the
 //! shape, the kind and the version alone. An effect's it checks as manifest §7 refuses it, but
 //! for its examples' ports and values (item 10), an error type that the engine makes (item 11)
-//! and the error types that `non_retryable_error_types` names (item 12). A schema in a manifest
-//! is kept as written, and a `$ref` where a position's type is read is refused as not checked.
+//! and the error types that `non_retryable_error_types` names (item 12). Where it reads the type
+//! of a position in a manifest's schema, a `$ref`, a `$dynamicRef`, an `anyOf` and a `oneOf` are
+//! refused as not checked, since it reads none of them.
 
 mod check;
 mod finding;

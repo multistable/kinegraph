@@ -77,7 +77,8 @@ impl Findings {
     }
 
     /// Returns the findings, each located in `parsed`, in the order of the places that they
-    /// point at as the file writes them, and then by message as text (types §3).
+    /// point at as the file writes them, and then by message as text (types §3). A finding
+    /// equal to the one before it is dropped, so that a fault that two judgments meet has one.
     pub(crate) fn located(self, parsed: &Parsed) -> Vec<Finding> {
         let mut found: Vec<_> = self
             .found
@@ -85,6 +86,7 @@ impl Findings {
             .map(|(at, message)| (parsed.written(&at), at, message))
             .collect();
         found.sort_by(|(one, _, first), (other, _, second)| (one, first).cmp(&(other, second)));
+        found.dedup_by(|(_, at, message), (_, before, said)| at == before && message == said);
         found
             .into_iter()
             .map(|(_, at, message)| Finding {

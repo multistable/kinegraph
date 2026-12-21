@@ -128,12 +128,12 @@ fn an_effect_states_main_alone_with_its_schema() {
 /// description, and the schema of its details is an object's.
 ///
 /// Scenario: `failures` is a list; a failure is named `busy`, `shop.Busy` or `billing.busy`; a
-/// failure holds a field `x`, leaves out its description, or gives details of a text; and, in a
-/// lock file that is taken, details of an object.
+/// failure holds a field `x`, leaves out its description, gives a description of 7, or gives
+/// details of a text; and, in a lock file that is taken, details of an object.
 ///
 /// Expected behavior:
 /// - each finding where the fault is: the name, the field, the failure where its description is
-///   left out, or the details.
+///   left out, the description that is no text, or the details.
 #[test]
 fn a_failure_is_named_by_an_error_type_of_the_kind_s_namespace() {
     let at = "/kinds/0/failures";
@@ -164,6 +164,12 @@ fn a_failure_is_named_by_an_error_type_of_the_kind_s_namespace() {
     assert_eq!(
         refused_with(&format!("{at}/description"), None),
         [found(at, message)]
+    );
+    let description = format!("{at}/description");
+    let message = "This field holds text, and this value is not text.";
+    assert_eq!(
+        refused_with(&description, Some(json!(7))),
+        [found(&description, message)]
     );
     let details = format!("{at}/details");
     let message = "An error's details are an object, and this schema's \"type\" does not say \
