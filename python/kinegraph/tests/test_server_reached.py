@@ -11,7 +11,6 @@ import shutil
 import socket
 import ssl
 import subprocess
-import threading
 from collections.abc import Iterator
 from pathlib import Path
 from typing import NoReturn
@@ -151,22 +150,11 @@ def test_an_address_with_no_port_asks_its_schemes_own(
 def deaf() -> Iterator[str]:
     """A socket on this machine that takes a connection and never reads it, for the test's length.
 
-    Yields the address at which it is asked.
+    Yields the address at which it is asked. The system takes the connection into the socket's
+    queue, which no one accepts, so nothing waits on it where the test ends.
     """
-    listener = socket.create_server(("127.0.0.1", 0))
-    ended = threading.Event()
-
-    def hold() -> None:
-        taken, _ = listener.accept()
-        ended.wait()
-        taken.close()
-
-    holder = threading.Thread(target=hold, daemon=True)
-    holder.start()
-    yield f"http://127.0.0.1:{listener.getsockname()[1]}"
-    ended.set()
-    holder.join()
-    listener.close()
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        yield f"http://127.0.0.1:{listener.getsockname()[1]}"
 
 
 def test_a_call_to_a_server_that_does_not_read_ends_within_its_bound(
