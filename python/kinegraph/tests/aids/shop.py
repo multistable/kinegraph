@@ -89,6 +89,11 @@ def settled(body: SettleResult | SettleFailure) -> dict[str, JsonValue]:
     return written
 
 
+# The configuration of a refund that a job of the handlers' tests is handed: the order, and when
+# it was paid.
+GIVEN: dict[str, JsonValue] = {"order_id": "o1", "at": "2026-12-01T09:30:00Z"}
+
+
 def handed(config: dict[str, JsonValue]) -> EffectJob:
     """Returns the second attempt at a job of the kind `shop.refund@1`, with its configuration."""
     return EffectJob.model_validate(

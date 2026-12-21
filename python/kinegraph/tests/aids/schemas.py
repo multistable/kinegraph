@@ -1,10 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The schemas that the tests judge a value by, and their judge, which judges as the engine does.
+"""The schemas that the tests judge by, and their judge, which finds `pattern` as the engine does.
 
 The schema library finds a `pattern` with Python's `re.search`, whose `$` is also found before a
 final line feed. The engine finds one with the `regex` crate, whose `$` is found at the text's end
 alone, and so do the models, as pydantic reads a pattern with that crate. So the judge here finds
-a pattern as pydantic does, and judges each other keyword as the library does.
+the `pattern` keyword as pydantic does, and judges each other keyword as the library does.
+
+It does not cover a key under `patternProperties`, nor the test that `additionalProperties` makes
+of one: those are still found the library's way. The models refuse such a key before the package
+writes it, so no body that the package writes is judged wrongly; the judge grows where a test
+needs such a key judged as the engine does.
 """
 
 import json
@@ -45,15 +50,18 @@ def _pattern(
         yield jsonschema.ValidationError(f"{instance!r} does not match {pattern!r}")
 
 
-# The library leaves `extend` untyped: it makes a class of the 2020-12 validator's own interface.
-_JUDGE: type[jsonschema.Draft202012Validator] = jsonschema.validators.extend(  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType] -- untyped
+# The library leaves `extend` untyped. It makes a new class, of the library's interface of a
+# validator, which is no subclass of the 2020-12 validator that it starts from.
+_JUDGE: type[Validator] = jsonschema.validators.extend(  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType] -- untyped
     jsonschema.Draft202012Validator, {"pattern": _pattern}
 )
 
 
 def validate(value: object, schema: Mapping[str, object]) -> None:
-    """Judges a value by a schema as the library does, and each pattern as the engine does.
+    """Judges a value by a schema as the library does, and each `pattern` as the engine does.
 
     It raises the library's `ValidationError` for the fault that the library judges the best.
     """
-    jsonschema.validate(value, schema, cls=_JUDGE)
+    # The stubs ask for a class that exists in them alone; the library takes any class of its
+    # interface of a validator, as its documentation says.
+    jsonschema.validate(value, schema, cls=_JUDGE)  # pyright: ignore[reportArgumentType] -- the stubs' class

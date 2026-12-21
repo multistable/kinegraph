@@ -21,8 +21,8 @@ dev = [
     # For the types of the hook that `packaging/wheel/` gives it.
     "hatchling>=1.33.0",
     "import-linter>=2.17",
-    # The tests judge a body by its schema, as the engine judges one, through
-    # `kinegraph/tests/aids/schemas.py`.
+    # The tests judge a body by its schema, each `pattern` keyword as the engine finds it,
+    # through `kinegraph/tests/aids/schemas.py`.
     "jsonschema>=4.26.0",
     # For what it depends on: the package itself is read from its source.
     "kinegraph",
@@ -189,6 +189,8 @@ notice-rgx = "SPDX-License-Identifier[:] Apache-2\\.0"
     # A test file is collected by its path, and is no module of a package.
     "INP001",
 ]
+# The tests' fixtures, which pytest loads by their file's path, as it collects a test file.
+"kinegraph/conftest.py" = ["INP001"]
 "../packaging/**" = [
     # A script says what it did on its output.
     "T201",

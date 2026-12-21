@@ -11,11 +11,10 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from desk import Desk, answered, raw, serving
+from desk import Desk, answered, raw
 from jobs import BEAT, NAMED, by_call, calls, job, jobs, take
 
 # A program that carries `shop.wait@1`, whose work waits until it is cancelled, and says on its
@@ -58,12 +57,6 @@ STOPPED = f"the work of the attempt at {NAMED} is cancelled: the worker stopped"
 # How long a test waits for the program to make its first calls and then to end, in seconds,
 # both together: less than the time that a test is given.
 ALLOWED = 3.0
-
-
-@pytest.fixture
-def desk() -> Iterator[Desk]:
-    """Serves the test server for the test's length."""
-    yield from serving(None)
 
 
 def stopped(

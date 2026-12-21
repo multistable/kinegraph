@@ -10,7 +10,7 @@ from typing import Annotated
 import pytest
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from schemas import validate
-from shop import Busy, handed, same, settled
+from shop import GIVEN, Busy, handed, same, settled
 
 from kinegraph import Example, Job, StatedFailure, Takes, effect
 from kinegraph.runs.calls import SettleFailure, SettleResult
@@ -25,9 +25,6 @@ class Refund(BaseModel):
     """The order to refund."""
     at: Annotated[datetime, Takes.expression]
     """When the order was paid."""
-
-
-GIVEN: dict[str, JsonValue] = {"order_id": "o1", "at": "2026-12-01T09:30:00Z"}
 
 
 class Refunded(BaseModel):

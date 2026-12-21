@@ -8,11 +8,10 @@ what a worker is told in `test_server_told.py`.
 
 import dataclasses
 import socket
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from desk import CREDENTIAL_FILE, Desk, Reply, answered, beat, late, raw, serving, written
+from desk import CREDENTIAL_FILE, Desk, Reply, answered, beat, late, raw, written
 from pydantic import JsonValue
 
 from kinegraph import server
@@ -32,12 +31,6 @@ UNAVAILABLE: JsonValue = {
     "details": {},
     "fix": "Make the same request again.",
 }
-
-
-@pytest.fixture
-def desk() -> Iterator[Desk]:
-    """A test server over plain HTTP, served on a thread of its own for the test's length."""
-    yield from serving(None)
 
 
 def test_a_call_is_a_post_of_its_body_at_its_address_with_the_credential(
