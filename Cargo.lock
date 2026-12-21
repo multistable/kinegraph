@@ -587,6 +587,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-machine"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-graphs",
+]
+
+[[package]]
 name = "kinegraph-output"
 version = "0.1.0-alpha.0"
 dependencies = [
