@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the check refuses of a document's structure: ids, edges, ports and triggers (document
-//! §7, 2 to 6), a node of more than one in-edge that names no join (foundations §2.2), and a
-//! switch's port that leads nowhere (kinds §9, 2).
+//! §7, 2 to 6), an edge on the port `error` of a node that does not say `on_error: continue`
+//! (document §7, 7), a node of more than one in-edge that names no join (foundations §2.2), and
+//! a switch's port that leads nowhere (kinds §9, 2).
 //!
 //! Each judgment waits for what it reads, and for nothing else. An edge that leaves and enters
 //! one node, and one that enters a trigger, are judged on the edge's two ends; two edges alike
@@ -11,8 +12,9 @@
 //! `from` was read and every edge that leaves the switch has its port read. An edge that leaves
 //! a node whose kind this build does not check is judged by no port of that node, nor one that
 //! leaves a switch whose `cases` is left out, empty or no list, or whose case is no object, or a
-//! case's port or the default port no name. Cycles are looked for along every edge whose two
-//! ends were read.
+//! case's port or the default port no name. An edge on the port `error` is judged where the node
+//! that it leaves has said what its failure does. Cycles are looked for along every edge whose
+//! two ends were read.
 //!
 //! The edges that enter a node, counted for its join, are those that this module does not
 //! refuse as edges: a second edge of one `from`, `port` and `to`, which would be the same edge,
@@ -21,14 +23,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use graphs::Name;
+use graphs::{Name, OnError};
 use pointer::Pointer;
 use serde_json::Value;
 
 use crate::check::{ReadEdge, ReadNode};
 use crate::findings::Findings;
 use crate::graph::Shape;
-use crate::kinds::{Core, Ports};
+use crate::kinds::{Checked, Core, Ports};
 
 /// Adds a finding of each fault of structure in `nodes` and `edges`, each where it was read as
 /// a list.
@@ -57,8 +59,8 @@ pub(crate) fn judge(
     }
     let closed = |id: &Name| {
         ids.get(id)
-            .and_then(|read| read.core.as_ref())
-            .is_some_and(|(core, _)| !entered_by_edges(core.shape()))
+            .and_then(|read| read.checked.as_ref())
+            .is_some_and(|(checked, _)| !entered_by_edges(checked.shape()))
     };
     let mut joined = BTreeSet::new();
     let mut refused = BTreeSet::new();
@@ -98,13 +100,13 @@ pub(crate) fn judge(
         refused.extend(cycles(findings, nodes, edges));
         entered(findings, nodes, edges, &refused);
     }
-    let checked = nodes.iter().all(|read| read.core.is_some());
+    let checked = nodes.iter().all(|read| read.checked.is_some());
     // A run starts from a trigger, whatever other shape takes no in-edge: this asks which shape
     // the node is, and not whether edges enter it.
     let trigger = nodes.iter().any(|read| {
-        read.core
+        read.checked
             .as_ref()
-            .is_some_and(|(core, _)| core.shape() == Shape::Trigger)
+            .is_some_and(|(checked, _)| checked.shape() == Shape::Trigger)
     });
     if checked && !trigger && !nodes.is_empty() {
         let message = "The document holds no trigger, and a run starts from one.";
@@ -112,9 +114,10 @@ pub(crate) fn judge(
     }
 }
 
-/// Adds a finding of each end of `edge` that names no node of the document, and of the port
-/// that it leaves where its node, of a kind that this build checks, has none of that name
-/// (document §7, 3 and 4).
+/// Adds a finding of each end of `edge` that names no node of the document, of the port that it
+/// leaves where its node, of a kind that this build checks, has none of that name, and of the
+/// port `error` where its node does not say `on_error: continue` (document §7, 3, 4 and 7;
+/// foundations §2.3).
 fn ends(findings: &mut Findings, ids: &BTreeMap<&Name, &ReadNode>, edge: &ReadEdge) {
     for (end, id) in [("from", &edge.from), ("to", &edge.to)] {
         let Some(id) = id.as_ref().filter(|id| !ids.contains_key(id)) else {
@@ -123,10 +126,10 @@ fn ends(findings: &mut Findings, ids: &BTreeMap<&Name, &ReadNode>, edge: &ReadEd
         let message = format!("The document holds no node {}.", quoted(id));
         findings.add(edge.at.key(end), message);
     }
-    let from = edge.from.as_ref().and_then(|from| ids.get(from));
-    let ports = from
-        .and_then(|read| read.core.as_ref())
-        .and_then(|(_, ports)| ports.as_ref());
+    let Some(from) = edge.from.as_ref().and_then(|from| ids.get(from)) else {
+        return;
+    };
+    let ports = from.checked.as_ref().and_then(|(_, ports)| ports.as_ref());
     let (Some(ports), Some((port, at))) = (ports, &edge.port) else {
         return;
     };
@@ -135,6 +138,10 @@ fn ends(findings: &mut Findings, ids: &BTreeMap<&Name, &ReadNode>, edge: &ReadEd
         let (port, listed) = (quoted(port), listed.join(", "));
         let message = format!("The node it leaves has no port {port}, and its ports are {listed}.");
         findings.add(at.clone(), message);
+    } else if port.0 == "error" && from.on_error == Some(OnError::FailRun) {
+        let message = "The node it leaves does not say \"on_error\": \"continue\", and only a node \
+                       that says so has an edge on its port \"error\".";
+        findings.add(at.clone(), message.to_owned());
     }
 }
 
@@ -143,7 +150,7 @@ fn ends(findings: &mut Findings, ids: &BTreeMap<&Name, &ReadNode>, edge: &ReadEd
 fn entered_by_edges(shape: Shape) -> bool {
     match shape {
         Shape::Trigger => false,
-        Shape::Transform | Shape::Choice | Shape::Wait => true,
+        Shape::Transform | Shape::Choice | Shape::Wait | Shape::Effect => true,
     }
 }
 
@@ -159,11 +166,11 @@ fn entered(
 ) {
     let every_to = edges.iter().all(|edge| edge.to.is_some());
     for read in nodes {
-        let (Some(id), Some((core, ports))) = (&read.id, &read.core) else {
+        let (Some(id), Some((checked, ports))) = (&read.id, &read.checked) else {
             continue;
         };
         let entering = edges.iter().filter(|edge| edge.to.as_ref() == Some(id));
-        if every_to && entered_by_edges(core.shape()) && entering.count() == 0 {
+        if every_to && entered_by_edges(checked.shape()) && entering.count() == 0 {
             let message = "No edge enters this node, and every node but a trigger and a receive \
                            has one.";
             findings.add(read.at.clone(), message.to_owned());
@@ -177,9 +184,9 @@ fn entered(
             let message = "More than one edge enters this node, and such a node names its join.";
             findings.add(read.at.clone(), message.to_owned());
         }
-        match core {
-            Core::Switch => leads(findings, id, ports.as_ref(), edges),
-            Core::OnStart | Core::Transform | Core::Wait => {}
+        match checked {
+            Checked::Core(Core::Switch) => leads(findings, id, ports.as_ref(), edges),
+            Checked::Core(Core::OnStart | Core::Transform | Core::Wait) | Checked::Effect => {}
         }
     }
 }

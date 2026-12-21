@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a start refuses that rests on more than one setting (settings §4, principals §6). Each refusal names the given setting that makes its rule apply.
+//! What a start refuses that rests on more than one setting (settings §4, principals §6), but for the store's rules, which [`crate::store`] judges as it reads the store. Each refusal names the given setting that makes its rule apply.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
