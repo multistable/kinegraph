@@ -3,24 +3,27 @@
 
 use std::collections::BTreeSet;
 use std::convert::Infallible;
+use std::num::NonZeroU32;
 
-use check::{Edge, Graph, Node, Shape};
+use check::{DurationSeconds, Edge, Graph, Node, Shape, Wait};
 use graphs::Name;
-use runs::{Firing, Phase, Reached, State, Token, TokenId};
+use runs::{Command, Firing, Instant, OpenTimer, Phase, Reached, State, TimerName, Token, TokenId};
 use serde_json::json;
 
 use crate::phase::advance;
-use crate::start::main;
-use crate::{EdgeState, ErrorEdge, Judgment, Port, edge_state, judge, root_tag};
+use crate::{EdgeState, ErrorEdge, Judgment, Port, edge_state, judge, root_tag, timer_key};
 
-/// Fires each node under the root tag whose firing is pending and whose join can judge, pass after pass over the nodes in the document's order, until a pass settles none.
+/// Fires each node under the root tag whose firing is pending and whose join can judge, pass after pass over the nodes in the document's order, until a pass moves none; returns the commands that the firings ask for.
 ///
-/// A join that is satisfied fires its node, which a transform settles at once; one that is not settles it as skipped or as upstream failed (foundations §2.2). A node of a shape that this build does not fire stays pending: the start refuses a graph that holds one, so none is met here.
-pub(crate) fn fire_ready(graph: &Graph, state: &mut State) {
+/// A join that is satisfied fires its node: a transform settles at once, and a wait sets its timer, to `now` and its `duration_seconds` more, and runs until the timer fires (kinds §4, machine §5.2). A join that is not satisfied settles its node as skipped or as upstream failed (foundations §2.2). A node of a shape that this build does not fire stays pending: the start refuses a graph that holds one, so none is met here.
+///
+/// The commands come in the order of the document's nodes, whichever pass made each node ready (machine §6, item 4): each node fires once under the root tag, so its place in the document orders them.
+pub(crate) fn fire_ready(graph: &Graph, state: &mut State, now: Instant) -> Vec<Command> {
     let root = root_tag();
+    let mut asked: Vec<(usize, Command)> = Vec::new();
     loop {
-        let mut settled = false;
-        for node in graph.nodes() {
+        let mut moved = false;
+        for (place, node) in graph.nodes().iter().enumerate() {
             let firing = Firing {
                 node: node.id().clone(),
                 tag: root.clone(),
@@ -37,16 +40,23 @@ pub(crate) fn fire_ready(graph: &Graph, state: &mut State) {
                         state.tokens.push(Token {
                             id: TokenId::Firing,
                             node: node.id().clone(),
-                            port: main(),
+                            port: Name::main(),
                             tag: root.clone(),
                             payload: json!({"value": transform.value()}),
                         });
                         Reached::Succeeded {
-                            active: BTreeSet::from([main()]),
+                            active: BTreeSet::from([Name::main()]),
                         }
                     }
-                    // A trigger settles at the start, and the start refuses a choice, a wait and an effect.
-                    Shape::Trigger(_) | Shape::Choice(_) | Shape::Wait(_) | Shape::Effect(_) => {
+                    Shape::Wait(wait) => {
+                        let Some(command) = set_timer(state, &firing, wait, now) else {
+                            continue;
+                        };
+                        asked.push((place, command));
+                        Reached::Running
+                    }
+                    // A trigger settles at the start, and the start refuses a choice and an effect.
+                    Shape::Trigger(_) | Shape::Choice(_) | Shape::Effect(_) => {
                         continue;
                     }
                 },
@@ -54,13 +64,38 @@ pub(crate) fn fire_ready(graph: &Graph, state: &mut State) {
                 Judgment::UpstreamFailed => Reached::UpstreamFailed,
             };
             if let Some(current) = state.firings.get_mut(&firing) {
-                settled |= advance(current, reached);
+                moved |= advance(current, reached);
             }
         }
-        if !settled {
-            return;
+        if !moved {
+            asked.sort_by_key(|(place, _)| *place);
+            return asked.into_iter().map(|(_, command)| command).collect();
         }
     }
+}
+
+/// Opens the timer of the wait whose firing is `firing`, set at `now` to its `duration_seconds` later, and returns its `set_timer`; or nothing where its duration is an expression, which the start refuses, so none is met here.
+fn set_timer(state: &mut State, firing: &Firing, wait: &Wait, now: Instant) -> Option<Command> {
+    let seconds = match wait.duration_seconds() {
+        DurationSeconds::Literal(seconds) => seconds.get(),
+        DurationSeconds::Expression(_) => return None,
+    };
+    let at = now.later_by(seconds);
+    let key = timer_key(
+        &state.run,
+        &firing.node,
+        &firing.tag,
+        TimerName::Wait,
+        NonZeroU32::MIN,
+    );
+    let timer = OpenTimer {
+        name: TimerName::Wait,
+        firing: firing.clone(),
+        set_at: now,
+        at,
+    };
+    state.timers.insert(key.clone(), timer);
+    Some(Command::SetTimer { key, at })
 }
 
 /// Returns what the node's join comes to over its in-edges under the root tag, or none while one of them has no state.
@@ -78,7 +113,7 @@ fn read(graph: &Graph, state: &State, edge: &Edge) -> Option<EdgeState> {
         node: edge.from().clone(),
         tag: root_tag(),
     })?;
-    let error = Name("error".to_owned());
+    let error = Name::error();
     let error_edge = if graph.out_edges(edge.from(), &error).next().is_some() {
         ErrorEdge::Present
     } else {

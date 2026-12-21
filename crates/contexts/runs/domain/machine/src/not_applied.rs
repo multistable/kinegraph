@@ -5,7 +5,7 @@
 
 use std::fmt;
 
-use check::{Graph, Shape};
+use check::{DurationSeconds, Graph, Shape};
 use graphs::{KindName, KindVersion, Name};
 use serde_json::Value;
 
@@ -42,7 +42,7 @@ pub enum NotCarriedOut {
         /// The node that it enters.
         to: Name,
     },
-    /// A node of a kind that this build does not fire, a choice, a wait or an effect, named as the document writes it.
+    /// A node of a kind that this build does not fire, a choice or an effect, named as the document writes it.
     Kind {
         /// The node.
         node: Name,
@@ -56,7 +56,7 @@ pub enum NotCarriedOut {
         /// The node.
         node: Name,
         /// The field under `with` that holds the expression.
-        field: String,
+        field: ExpressionField,
     },
     /// A transform's `value_schema`, which the value is validated against (kinds §2).
     ValueSchema {
@@ -65,6 +65,15 @@ pub enum NotCarriedOut {
     },
     /// An expression in the document's output (document §6).
     Output,
+}
+
+/// A field of a node's configuration that can hold an expression, of the fields that this build knows (document §4).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExpressionField {
+    /// A transform's `value` (kinds §2).
+    Value,
+    /// A wait's `duration_seconds` (kinds §4).
+    DurationSeconds,
 }
 
 impl fmt::Display for NotApplied {
@@ -115,11 +124,17 @@ impl fmt::Display for NotCarriedOut {
                 "the node `{}`, of the kind `{}@{}`",
                 node.0, kind.0, version.0
             ),
-            Self::Expression { node, field } => write!(
-                formatter,
-                "the expression in `{field}` of the node `{}`",
-                node.0
-            ),
+            Self::Expression { node, field } => {
+                let field = match field {
+                    ExpressionField::Value => "value",
+                    ExpressionField::DurationSeconds => "duration_seconds",
+                };
+                write!(
+                    formatter,
+                    "the expression in `{field}` of the node `{}`",
+                    node.0
+                )
+            }
             Self::ValueSchema { node } => {
                 write!(formatter, "the `value_schema` of the node `{}`", node.0)
             }
@@ -139,14 +154,21 @@ pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
                 if holds_an_expression(transform.value()) {
                     things.push(NotCarriedOut::Expression {
                         node: id.clone(),
-                        field: "value".to_owned(),
+                        field: ExpressionField::Value,
                     });
                 }
                 if transform.value_schema().is_some() {
                     things.push(NotCarriedOut::ValueSchema { node: id.clone() });
                 }
             }
-            Shape::Choice(_) | Shape::Wait(_) | Shape::Effect(_) => {
+            Shape::Wait(wait) => match wait.duration_seconds() {
+                DurationSeconds::Literal(_) => {}
+                DurationSeconds::Expression(_) => things.push(NotCarriedOut::Expression {
+                    node: id.clone(),
+                    field: ExpressionField::DurationSeconds,
+                }),
+            },
+            Shape::Choice(_) | Shape::Effect(_) => {
                 things.push(NotCarriedOut::Kind {
                     node: id.clone(),
                     kind: node.kind().clone(),
