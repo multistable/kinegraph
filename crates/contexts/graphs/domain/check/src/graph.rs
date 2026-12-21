@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The graph: a document that the check took, which only the check makes (types §1).
 
+mod shape;
+
 use std::collections::BTreeMap;
 
 use graphs::{Join, KindName, KindVersion, Name, OnError, WorkflowName};
 use serde_json::{Map, Value};
 
 use crate::lock::Manifest;
+
+pub use shape::{
+    Case, Choice, DurationSeconds, Effect, Mode, Retry, Shape, Transform, Trigger, Wait,
+};
 
 /// A workflow's graph: its document, checked. Only [`check`](crate::check) makes one, so what
 /// takes a graph takes nothing that the check did not take (types §1). It is read through its
@@ -47,23 +53,6 @@ pub struct Edge {
     pub(crate) when: Option<Value>,
 }
 
-/// How a node's work is done, which is all that the machine knows of its kind: an author's kind
-/// states its own in its manifest, one of two (manifest §1), and each of kinegraph's own has its
-/// own by the rules (foundations §5; kinds §2, §4, §7, §8).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Shape {
-    /// A trigger: the node that a run starts from (kinds §7).
-    Trigger,
-    /// A value worked out from what came before (kinds §2).
-    Transform,
-    /// A choice: a node that makes some of its ports active, by its guards (kinds §2).
-    Choice,
-    /// A wait for a time (kinds §4).
-    Wait,
-    /// Work done in attempts that settles once, by a kind's code (manifest §1, kinds §8).
-    Effect,
-}
-
 impl Graph {
     /// Returns a graph of `nodes` and `edges`, which the check took against `manifests`.
     pub(crate) fn new(
@@ -96,17 +85,14 @@ impl Graph {
         &self.name
     }
 
-    /// Returns the schema of a run's input, as the document writes it, where it writes one;
-    /// each number in it the double nearest to it, as the check reads every number, so a
-    /// holder reads a number as a number: `86400` is held as `86400.0`.
+    /// Returns the schema of a run's input, as the document writes it, where it writes one.
     #[must_use]
     pub fn input_schema(&self) -> Option<&Map<String, Value>> {
         self.input_schema.as_ref()
     }
 
     /// Returns what a run that completes returns, as the document writes it, where it writes
-    /// it; each number in it the double nearest to it, as the check reads every number, so a
-    /// holder reads a number as a number: `86400` is held as `86400.0`.
+    /// it.
     #[must_use]
     pub fn output(&self) -> Option<&Value> {
         self.output.as_ref()
@@ -130,7 +116,7 @@ impl Graph {
     pub fn triggers(&self) -> impl Iterator<Item = &Node> {
         self.nodes
             .iter()
-            .filter(|node| node.shape == Shape::Trigger)
+            .filter(|node| matches!(node.shape, Shape::Trigger(_)))
     }
 
     /// Returns the edges that enter the node of the id, in the document's order. They borrow
@@ -173,10 +159,11 @@ impl Node {
         &self.version
     }
 
-    /// Returns how the node's work is done.
+    /// Returns how the node's work is done, with what the machine reads of it: the way to read
+    /// a node's work.
     #[must_use]
-    pub fn shape(&self) -> Shape {
-        self.shape
+    pub fn shape(&self) -> &Shape {
+        &self.shape
     }
 
     /// Returns the node's ports, each once: of a choice, its cases' in their order, then its
@@ -207,9 +194,9 @@ impl Node {
         self.on_error
     }
 
-    /// Returns the node's configuration, as the document writes it, where it writes one; each
-    /// number in it the double nearest to it, as the check reads every number, so a holder
-    /// reads a number as a number: `86400` is held as `86400.0`.
+    /// Returns the node's configuration, as the document writes it, where it writes one. The
+    /// node's [`shape`](Self::shape) is the way to read its work; this reader goes once nothing
+    /// reads it.
     #[must_use]
     pub fn with(&self) -> Option<&Map<String, Value>> {
         self.with.as_ref()

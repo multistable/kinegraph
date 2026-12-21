@@ -77,7 +77,7 @@ engine_error_types! {
     ItemSkipped = "item.skipped",
     /// A firing failed, or a node that stays open closed on its `failed` port, and nothing answered for it (errors §3.3).
     RunUnansweredFailure = "run.unanswered_failure",
-    /// Nothing more could happen and a firing was still pending (errors §3.3).
+    /// Nothing more could happen and a firing was not settled (errors §3.3).
     RunStalled = "run.stalled",
     /// The run would complete and its output could not be worked out (errors §3.3).
     RunNoOutput = "run.no_output",

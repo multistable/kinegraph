@@ -9,37 +9,13 @@ from pathlib import Path
 
 import pytest
 from pydantic import JsonValue, ValidationError
+from shop import handed
 
-from kinegraph.runs.calls import (
-    EffectGiven,
-    EffectJob,
-    Failure,
-    SecretRead,
-    SettleFailure,
-    SettleResult,
-)
+from kinegraph.runs.calls import EffectJob, Failure, SecretRead, SettleFailure, SettleResult
 from kinegraph.runs.secret import Filled, NotInForm, filled, withheld
 
 # A value that a test writes in a secret's file, invented for the tests.
 INVENTED = "an-invented-key"
-
-
-def handed(config: dict[str, JsonValue], *reads: tuple[str, str], space: str = "shop") -> EffectJob:
-    """Returns an attempt at a job of the space given, whose configuration reads the secrets."""
-    return EffectJob(
-        key="k1",
-        attempt=1,
-        kind="shop.order",
-        version="1",
-        run="r1",
-        node="n1",
-        tag="t1",
-        space=space,
-        given=EffectGiven(config=config),
-        secrets=[SecretRead(name=name, at=at) for name, at in reads],
-        deadline="2026-12-21T12:00:00Z",
-        trace=f"00-{'1' * 32}-{'2' * 16}-01",
-    )
 
 
 def secrets(tmp_path: Path, files: dict[str, bytes]) -> Path:
@@ -330,16 +306,20 @@ def test_a_read_that_names_no_null_position_is_a_job_not_in_form(tmp_path: Path,
     assert job.given.config == config
 
 
-def test_a_job_not_in_form_is_judged_before_any_file_is_read() -> None:
-    """The positions are judged before any value is looked for.
+def test_a_job_not_in_form_is_judged_before_any_file_is_read(tmp_path: Path) -> None:
+    """Every position is judged before any value is looked for.
 
-    Scenario: no folder of secrets is named, and the one read names no position.
+    Scenario: no folder of secrets is named, and the one read names no position; then the first
+    of two reads names a good position whose file is missing, and the second names no position.
 
     Expected behavior:
-    - `NotInForm` is raised, and not the failure of a missing folder.
+    - `NotInForm` is raised each time, and not the failure of a missing folder or file.
     """
     with pytest.raises(NotInForm):
         filled(handed({"key": 1}, ("shop_key", "/key")), None)
+    two = handed({"order_id": "o1", "key": None}, ("none_key", "/key"), ("shop_key", "/order_id"))
+    with pytest.raises(NotInForm):
+        filled(two, tmp_path)
 
 
 @pytest.mark.parametrize("name", ["a/b", "..", "a.b", "Shop_key", "-a", "a" * 64])
@@ -367,10 +347,11 @@ def test_withholding_replaces_each_value_in_every_text_and_key_of_a_result() -> 
     """Withholding replaces each value of four characters or more in each text and key of a result.
 
     Scenario: a value is in a text, in a key, deep in an array, and twice in one text; a value of
-    three characters is in a text; numbers and booleans are beside them.
+    three characters and one of four are in a text; numbers and booleans are beside them.
 
     Expected behavior:
-    - each value of four characters or more is `[withheld]`, wherever it stands;
+    - each value of four characters or more is `[withheld]`, wherever it stands, the one of four
+      too;
     - the value of three characters, the numbers and the booleans are as they were.
     """
     result: JsonValue = {
@@ -380,7 +361,7 @@ def test_withholding_replaces_each_value_in_every_text_and_key_of_a_result() -> 
         "number": 2.5,
     }
 
-    left = withheld(body("result", result), [INVENTED, "abc", "invented-too"])
+    left = withheld(body("result", result), [INVENTED, "abc", "abcd", "invented-too"])
 
     assert left == {
         "protocol": 1,
@@ -389,7 +370,7 @@ def test_withholding_replaces_each_value_in_every_text_and_key_of_a_result() -> 
         "result": {
             "said": "the key [withheld] and [withheld]",
             "[withheld]": [1, True, None, ["x[withheld]y"]],
-            "short": "abc and abcd",
+            "short": "abc and [withheld]",
             "number": 2.5,
         },
     }
@@ -428,20 +409,48 @@ def test_withholding_reads_every_text_of_a_failure_and_nothing_else_of_the_body(
     }
 
 
-def test_withholding_finds_the_longer_of_two_values_first_and_reads_nothing_again() -> None:
-    """Where two values overlap, the longer is withheld whole, and what is put in is not read.
+@pytest.mark.parametrize(
+    ("text", "values", "left"),
+    [
+        pytest.param(
+            "inv1-invented-secret-long",
+            ["inv1-", "-invented-secret-long"],
+            "[withheld]",
+            id="the-shorter-begins-first",
+        ),
+        pytest.param(
+            "first-invented-AB-second-invented-value-much-longer",
+            ["first-invented-AB", "AB-second-invented-value-much-longer"],
+            "[withheld]",
+            id="the-first-ends-inside-the-second",
+        ),
+        pytest.param(
+            "invented-key-long, invented-key",
+            ["invented-key", "invented-key-long"],
+            "[withheld], [withheld]",
+            id="one-inside-another",
+        ),
+        pytest.param("x aaaaaa x", ["aaaa"], "x [withheld] x", id="a-value-over-itself"),
+        pytest.param("abcdwxyz", ["abcd", "wxyz"], "[withheld][withheld]", id="two-that-touch"),
+        pytest.param(
+            "x invented-abc x", ["invented-abc", "held]"], "x [withheld] x", id="nothing-read-again"
+        ),
+    ],
+)
+def test_values_that_overlap_are_withheld_as_one(text: str, values: list[str], left: str) -> None:
+    """Where values overlap in a text, all that they cover is withheld as one (worker §2).
 
-    Scenario: one value holds another; a third is `held]`, a part of what is put in.
+    Scenario: two values overlap, the shorter beginning first, or the first ending inside the
+    second; one value is inside another; a value overlaps itself; two values only touch; and a
+    value is a part of what is put in.
 
     Expected behavior:
-    - the longer value is one `[withheld]`, and the shorter is withheld where it stands alone;
-    - what is put in is not withheld again.
+    - each stretch that overlapping values cover is one `[withheld]`, whatever the order of the
+      values given;
+    - values that only touch are withheld each, and what is put in is not read again.
     """
-    values = ["invented-key", "invented-key-long", "held]"]
-
-    left = withheld(body("result", "invented-key-long, invented-key"), values)
-
-    assert left["result"] == "[withheld], [withheld]"
+    assert withheld(body("result", text), values)["result"] == left
+    assert withheld(body("result", text), values[::-1])["result"] == left
 
 
 def test_withholding_leaves_no_pattern_of_a_value_in_the_regular_expressions_cache() -> None:

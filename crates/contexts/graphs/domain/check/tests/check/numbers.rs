@@ -25,11 +25,37 @@ fn parsed(text: &str) -> Value {
 #[test]
 fn a_number_is_the_double_nearest_to_it() {
     assert_eq!(parsed("1"), parsed("1.0"));
-    assert_eq!(parsed("9007199254740993"), json!(9_007_199_254_740_992.0));
+    assert_eq!(parsed("9007199254740993"), json!(9_007_199_254_740_992_u64));
     assert_eq!(parsed("-0"), parsed("0"));
     assert_eq!(parsed("0.1"), json!(0.1));
     assert_eq!(parsed("1e300"), json!(1e300));
-    assert_eq!(parsed("1e-400"), json!(0.0));
+    assert_eq!(parsed("1e-400"), json!(0));
+}
+
+/// A number with no fraction whose magnitude is at most 2^53 is kept as a whole number, so that it is written with no fraction; any other is the double, written as one.
+///
+/// Scenario: `86400`, `86400.0`, `-3.0`, `-0`, `1.5`, 2^53 and its negative, 2^53 + 2 and `1e300`, past it, and 2^53 + 1, whose nearest double is 2^53, are parsed and written by `serde_json`.
+///
+/// Expected behavior:
+/// - each whole number of at most 2^53 is written with no fraction: `86400` for both of the first two, `-3`, `0`, `9007199254740992`, `-9007199254740992`, and 2^53 for 2^53 + 1;
+/// - `1.5` is written `1.5`, and the two past 2^53 each as a double, with a fraction or an exponent.
+#[test]
+fn a_whole_number_is_kept_whole() {
+    let written = |text: &str| serde_json::to_string(&parsed(text)).unwrap();
+    for (text, whole) in [
+        ("86400", "86400"),
+        ("86400.0", "86400"),
+        ("-3.0", "-3"),
+        ("-0", "0"),
+        ("9007199254740992", "9007199254740992"),
+        ("-9007199254740992", "-9007199254740992"),
+        ("1.5", "1.5"),
+        ("9007199254740994", "9007199254740994.0"),
+        ("9007199254740993", "9007199254740992"),
+        ("1e300", "1e+300"),
+    ] {
+        assert_eq!(written(text), whole, "{text}");
+    }
 }
 
 /// A number that no finite double holds is refused where it is written, and every such number is a finding: an item at the number.

@@ -4,23 +4,17 @@
 use kinegraph_runs::{Instant, NotAnInstant};
 use serde_json::json;
 
+use crate::instant_texts::{ADMITTED, REFUSED_FOR_CALENDAR, REFUSED_FOR_FORM};
+
 /// An instant that is read writes the text that it was read from, as text and as JSON.
 ///
-/// Scenario: a whole second, fractions of 1, 2 and 9 digits, the 29th of February of 2024, a leap year, the first instant of the year 0 and the last of the year 9999 are read.
+/// Scenario: each text of `ADMITTED` in `instant_texts.rs` is read: a whole second, fractions of 1, 2 and 9 digits, a leap day, and the first and the last instants that the form can write.
 ///
 /// Expected behavior:
 /// - each is read, and writes its text again, as text and as a JSON string.
 #[test]
 fn an_instant_writes_the_text_that_it_was_read_from() {
-    for text in [
-        "2026-12-21T09:30:00Z",
-        "2026-12-21T09:30:00.5Z",
-        "2026-12-21T09:30:00.25Z",
-        "2026-12-21T09:30:00.123456789Z",
-        "2024-02-29T12:00:00Z",
-        "0000-01-01T00:00:00Z",
-        "9999-12-31T23:59:59.999999999Z",
-    ] {
+    for text in ADMITTED {
         let at = text.parse::<Instant>();
         assert_eq!(at.map(|at| at.to_string()), Ok(text.to_owned()));
         let read = serde_json::from_value::<Instant>(json!(text)).map(|at| json!(at));
@@ -66,28 +60,13 @@ fn instants_order_as_time_does() {
 
 /// A text that is not written in an instant's one form is refused for its form.
 ///
-/// Scenario: an offset in place of `Z`, a space or a `t` in place of `T`, a lower-case `z`, no zone, no seconds, a week's date, a day with a space in place of its first digit, a fraction of 10 digits, a fraction whose last digit is `0`, a point with no digit, a comma in place of the point, a `Z` inside the fraction, and a year of 5 digits.
+/// Scenario: each text of `REFUSED_FOR_FORM` in `instant_texts.rs` is read: among them an offset in place of `Z`, a lower-case `z`, a fraction of 10 digits, a fraction whose last digit is `0`, and an instant with a closing line feed.
 ///
 /// Expected behavior:
 /// - each is refused with `Form`, as text, and refused as JSON.
 #[test]
 fn a_text_not_written_as_an_instant_is_refused_for_its_form() {
-    for text in [
-        "2026-12-21T09:30:00+00:00",
-        "2026-12-21 09:30:00Z",
-        "2026-12-21t09:30:00Z",
-        "2026-12-21T09:30:00z",
-        "2026-12-21T09:30:00",
-        "2026-12-21T09:30Z",
-        "2026-W51-1T09:30:00Z",
-        "2026-12- 1T09:30:00Z",
-        "2026-12-21T09:30:00.1234567891Z",
-        "2026-12-21T09:30:00.50Z",
-        "2026-12-21T09:30:00.Z",
-        "2026-12-21T09:30:00,5Z",
-        "2026-12-21T09:30:00.5ZZ",
-        "12026-12-21T09:30:00Z",
-    ] {
+    for text in REFUSED_FOR_FORM {
         assert_eq!(text.parse::<Instant>(), Err(NotAnInstant::Form), "{text}");
         assert!(
             serde_json::from_value::<Instant>(json!(text)).is_err(),
@@ -98,20 +77,13 @@ fn a_text_not_written_as_an_instant_is_refused_for_its_form() {
 
 /// A text in an instant's form that names no instant is refused for the calendar.
 ///
-/// Scenario: the 30th of February, the 29th of February of 2026, month 13, hour 24, minute 60, and the leap second `23:59:60`.
+/// Scenario: each text of `REFUSED_FOR_CALENDAR` in `instant_texts.rs` is read: the 30th of February, the 29th of February of 2026, month 13, hour 24, minute 60, and the leap second `23:59:60`.
 ///
 /// Expected behavior:
 /// - each is refused with `Calendar`, as text, and refused as JSON.
 #[test]
 fn a_text_that_names_no_instant_is_refused_for_the_calendar() {
-    for text in [
-        "2026-02-30T09:30:00Z",
-        "2026-02-29T09:30:00Z",
-        "2026-13-01T09:30:00Z",
-        "2026-12-21T24:00:00Z",
-        "2026-12-21T09:60:00Z",
-        "2026-12-31T23:59:60Z",
-    ] {
+    for text in REFUSED_FOR_CALENDAR {
         assert_eq!(
             text.parse::<Instant>(),
             Err(NotAnInstant::Calendar),
@@ -122,4 +94,33 @@ fn a_text_that_names_no_instant_is_refused_for_the_calendar() {
             "{text}"
         );
     }
+}
+
+/// The schema states an instant's one form by its pattern, which is the form that the reader reads, and names it `Instant`.
+///
+/// Scenario: the schema of an instant is generated.
+///
+/// Expected behavior:
+/// - it is a string named `Instant`;
+/// - its pattern is the date, `T`, the time of day to the second, a fraction of 1 to 9 digits whose last is not `0` where there is one, and `Z`, the whole text.
+#[test]
+fn the_schema_states_an_instant_s_form_by_its_pattern() {
+    let schema = serde_json::to_value(schemars::schema_for!(Instant)).ok();
+    let stated = schema.as_ref().map(|schema| {
+        (
+            schema.get("title"),
+            schema.get("type"),
+            schema.get("pattern"),
+        )
+    });
+    assert_eq!(
+        stated,
+        Some((
+            Some(&json!("Instant")),
+            Some(&json!("string")),
+            Some(&json!(
+                r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{0,8}[1-9])?Z$"
+            ))
+        ))
+    );
 }

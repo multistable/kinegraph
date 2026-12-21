@@ -20,6 +20,6 @@ pub use problem::Problem;
 pub use reason::Reason;
 pub use reasons::{ReasonItem, Reasons};
 pub use refusal::{
-    CredentialRefusedDetails, ForbiddenDetails, MalformedDetails, Refusal, SenderUnprovenDetails,
-    TooLargeDetails, VersionUnspokenDetails,
+    CredentialRefusedDetails, ForbiddenDetails, MalformedDetails, MalformedFound, Refusal,
+    SenderUnprovenDetails, TooLargeDetails, VersionUnspokenDetails,
 };

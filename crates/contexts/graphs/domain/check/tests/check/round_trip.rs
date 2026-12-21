@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A value that `serde_json` writes is parsed back into itself, each number as the double nearest to it, and every value in it is located.
+//! A value that `serde_json` writes is parsed back into itself, each number as the double nearest to it, kept whole where it is a whole number of at most 2^53, and every value in it is located.
 
 use json_strategies::values;
 use kinegraph_check::parse;
@@ -10,10 +10,30 @@ use serde_json::{Number, Value};
 
 use crate::parsing::FILE;
 
-/// Returns `value` with each number as the double nearest to it.
+/// The largest magnitude to which every whole number is a double: 2^53.
+const MOST_WHOLE: f64 = 9_007_199_254_740_992.0;
+
+/// Returns `number` as the double nearest to it, as a whole number where that double has no fraction and a magnitude of at most 2^53.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a double with no fraction and a magnitude of at most 2^53 is held exactly by an integer of 64 bits, of its sign"
+)]
+fn kept(number: &Number) -> Number {
+    let double = number.as_f64().unwrap();
+    if double.fract() != 0.0 || double.abs() > MOST_WHOLE {
+        Number::from_f64(double).unwrap()
+    } else if double >= 0.0 {
+        Number::from(double as u64)
+    } else {
+        Number::from(double as i64)
+    }
+}
+
+/// Returns `value` with each number as [`kept`] gives it.
 fn doubles(value: &Value) -> Value {
     match value {
-        Value::Number(number) => Value::Number(Number::from_f64(number.as_f64().unwrap()).unwrap()),
+        Value::Number(number) => Value::Number(kept(number)),
         Value::Array(items) => Value::Array(items.iter().map(doubles).collect()),
         Value::Object(fields) => Value::Object(
             fields
@@ -48,7 +68,7 @@ fn pointers(value: &Value, at: &Pointer, found: &mut Vec<Pointer>) {
 /// Scenario: 256 generated values are each written by `serde_json` compact and pretty, and each text is parsed as a file's.
 ///
 /// Expected behavior:
-/// - each text is parsed into the value, each number the double nearest to it;
+/// - each text is parsed into the value, each number the double nearest to it, kept whole where it is a whole number of at most 2^53;
 /// - each value in it, the whole among them, has a location.
 #[test]
 fn a_value_that_serde_json_writes_is_parsed_back_into_itself() {
