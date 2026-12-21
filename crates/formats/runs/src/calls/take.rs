@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `take`: a worker asks for jobs of the kinds that it carries, and is answered with the attempts that it is handed (worker §3, API §7.1).
+//!
+//! The bounds that API §7.1 sets, at least one kind, 1 to 100 jobs and a wait of 60 seconds at most, are stated by the schema alone: a [`Take`] out of them is made and written as it is.
 
 use schemars::JsonSchema;
 use serde::Serialize;

@@ -1,5 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The worker's three calls, `take`, `beat` and `settle`: the body of each, and what it answers.
+"""The worker's three calls, `take`, `beat` and `settle`: the body of each, and its reply.
+
+The models are for two things: writing a body, through `Model.written`, and reading a reply that
+the engine wrote. A body that someone else wrote is judged by its schema and never by a model,
+since a model takes text for a number and reads null as left out.
 
 Written from `contracts/schemas/worker.v1.json`, and never by hand, by:
 
@@ -11,26 +15,19 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, RootModel, StringConstraints
+from pydantic import ConfigDict, Field, JsonValue, RootModel, StringConstraints
+
+from kinegraph.runs.model import Model
 
 
-class EffectGiven(BaseModel):
+class EffectGiven(Model):
     """What an effect's work is given."""
 
     config: dict[str, JsonValue]
     """The node's configuration, as it was resolved when the firing started, the same at every attempt. Each position that a secret fills holds null."""
 
 
-class SecretRead(BaseModel):
-    """A read of a secret: the secret's name, and the position in the configuration that its value fills."""
-
-    name: Annotated[str, Field(max_length=63, pattern="^[a-z0-9]+([-_][a-z0-9]+)*$")]
-    """The secret's name, written as a space's name is (document §4)."""
-    at: str
-    """A JSON Pointer (RFC 6901) into `config` to the position that the value fills."""
-
-
-class Beat(BaseModel):
+class Beat(Model):
     """The body of `beat`."""
 
     model_config = ConfigDict(
@@ -55,7 +52,7 @@ class BeatVerdict(StrEnum):
     """The engine never handed the attempt out: the worker ends the work, and settles nothing."""
 
 
-class SettleResult(BaseModel):
+class SettleResult(Model):
     """The body of `settle` for an attempt whose work succeeded."""
 
     model_config = ConfigDict(
@@ -72,7 +69,7 @@ class SettleResult(BaseModel):
 
 
 class SettleVerdict(StrEnum):
-    """What became of a settlement."""
+    """What became of a settlement that was taken, or that changes nothing."""
 
     accepted = "accepted"
     """The attempt is settled as the worker said."""
@@ -80,11 +77,9 @@ class SettleVerdict(StrEnum):
     """The attempt had ended before the settlement arrived, and the settlement changes nothing."""
     unknown = "unknown"
     """The engine never handed the attempt out, and the settlement changes nothing."""
-    violated = "violated"
-    """What was settled did not pass, and the attempt failed."""
 
 
-class Violation(BaseModel):
+class Violation(Model):
     """Where a value does not pass, what was expected there, and the kind of value that was found."""
 
     model_config = ConfigDict(
@@ -98,7 +93,7 @@ class Violation(BaseModel):
     """The kind of value that was found there, or `missing` where a required key, or the whole value, is not there."""
 
 
-class Take(BaseModel):
+class Take(Model):
     """The body of `take`."""
 
     model_config = ConfigDict(
@@ -128,7 +123,57 @@ class Take(BaseModel):
     """How long the worker will wait for a job, in seconds. Left out, it waits for none."""
 
 
-class EffectJob(BaseModel):
+class SecretRead(Model):
+    """A read of a secret: the secret's name, and the position in the configuration that its value fills."""
+
+    name: Annotated[str, Field(max_length=63, pattern="^[a-z0-9]+([-_][a-z0-9]+)*$")]
+    """The secret's name."""
+    at: Annotated[str, Field(pattern="^(/([^/~]|~[01])*)+$")]
+    """A JSON Pointer (RFC 6901) into `config` to the position that the value fills: a `/` and a key for each step, with `~0` for `~` and `~1` for `/`."""
+
+
+class BeatReply(Model):
+    """What `beat` answers."""
+
+    verdict: BeatVerdict
+    """Whether the worker goes on with the attempt."""
+
+
+class Failure(Model):
+    """An error, with whether another attempt could help."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    type: Annotated[str, Field(pattern="^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$")]
+    """The error type (errors §2)."""
+    message: str
+    """Text for a person. Nothing decides by it."""
+    details: dict[str, JsonValue] | None = None
+    """An object with the keys that the error type states. An error whose type states none has none."""
+    retryable: bool
+    """False where another attempt could not help."""
+    retry_after_seconds: Annotated[float | None, Field(ge=0.0)] = None
+    """How long to wait before another attempt, in seconds, where what failed said so."""
+
+
+class SettleReplyVerdict(Model):
+    """What `settle` answers where the settlement was taken, or changes nothing."""
+
+    verdict: SettleVerdict
+    """What became of the settlement."""
+
+
+class SettleReplyViolated(Model):
+    """What `settle` answers where what was settled did not pass."""
+
+    verdict: Literal["violated"]
+    """`violated`: what was settled did not pass, and the attempt failed."""
+    violation: Violation
+    """Why what was settled did not pass."""
+
+
+class EffectJob(Model):
     """An attempt at an effect's work, as a worker is handed it."""
 
     key: str
@@ -155,52 +200,15 @@ class EffectJob(BaseModel):
     """The connection that the node names, where it names one (providers §3)."""
     secrets: list[SecretRead]
     """Each read of a secret in the configuration, whose value the worker puts at its position."""
-    deadline: str
-    """The instant by which the attempt must be settled."""
-    trace: str
-    """The trace under which the runner asked for the attempt, as the W3C's Trace Context writes it in `traceparent`, so that the worker's spans join it."""
+    deadline: Annotated[
+        str, Field(pattern="^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$")
+    ]
+    """The instant by which the attempt must be settled, in the form of RFC 3339, in UTC and written with `Z`."""
+    trace: Annotated[str, Field(pattern="^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$")]
+    """The trace under which the runner asked for the attempt, as version `00` of the W3C's Trace Context writes it in `traceparent`: the version, the trace's id, the parent's id and the flags, in lower-case hexadecimal, joined by hyphens. The worker's spans join it."""
 
 
-class BeatReply(BaseModel):
-    """What `beat` answers."""
-
-    verdict: BeatVerdict
-    """Whether the worker goes on with the attempt."""
-
-
-class Failure(BaseModel):
-    """An error, with whether another attempt could help."""
-
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    type: Annotated[str, Field(pattern="^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$")]
-    """The error type (errors §2)."""
-    message: str
-    """Text for a person. Nothing decides by it."""
-    details: dict[str, JsonValue] | None = None
-    """An object with the keys that the error type states. An error whose type states none has none."""
-    retryable: bool
-    """False where another attempt could not help."""
-    retry_after_seconds: Annotated[float | None, Field(ge=0.0)] = None
-    """How long to wait before another attempt, in seconds, where what failed said so."""
-
-
-class SettleReply(BaseModel):
-    """What `settle` answers."""
-
-    verdict: SettleVerdict
-    """What became of the settlement."""
-    violation: Violation | None = None
-    """Why what was settled did not pass, beside `violated` alone."""
-
-
-class Job(RootModel[EffectJob]):
-    root: EffectJob
-    """One attempt at a job, as a worker is handed it."""
-
-
-class SettleFailure(BaseModel):
+class SettleFailure(Model):
     """The body of `settle` for an attempt whose work did not succeed."""
 
     model_config = ConfigDict(
@@ -216,7 +224,12 @@ class SettleFailure(BaseModel):
     """Why the work did not succeed."""
 
 
-class TakeReply(BaseModel):
+class Job(RootModel[EffectJob]):
+    root: EffectJob
+    """One attempt at a job, as a worker is handed it."""
+
+
+class TakeReply(Model):
     """What `take` answers: the attempts that the worker is handed, which may be none."""
 
     jobs: list[Job]
@@ -224,10 +237,26 @@ class TakeReply(BaseModel):
 
 
 class WorkerCalls(
-    RootModel[Take | TakeReply | Beat | BeatReply | SettleReply | SettleResult | SettleFailure]
+    RootModel[
+        Take
+        | TakeReply
+        | Beat
+        | BeatReply
+        | SettleResult
+        | SettleFailure
+        | SettleReplyVerdict
+        | SettleReplyViolated
+    ]
 ):
     root: Annotated[
-        Take | TakeReply | Beat | BeatReply | SettleReply | SettleResult | SettleFailure,
+        Take
+        | TakeReply
+        | Beat
+        | BeatReply
+        | SettleResult
+        | SettleFailure
+        | SettleReplyVerdict
+        | SettleReplyViolated,
         Field(title="WorkerCalls"),
     ]
-    """What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and what it answers, each under `$defs`. A body or an answer passes the definition of its own, and any of them passes this one."""
+    """What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and its reply, each under `$defs`. A body or a reply is judged by the definition of its own; any of them passes this one."""

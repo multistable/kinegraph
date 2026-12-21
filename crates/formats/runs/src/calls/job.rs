@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a worker is handed: one attempt at a job (worker §2).
 //!
-//! An attempt is named by the job's key and its own number, and both, like the firing's tag, are carried as the text in which the machine writes them, so that a worker compares, hashes and sends back bytes and works nothing out. The work that the attempt is for is a closed set of cases, of which an effect's firing is the one that a worker is handed here: worker §1 names a turn of a process, a job that a process asked for and a provider's upkeep beside it, and each of those has fields of its own. The fields that every case shares are written once, on the [`Job`].
+//! An attempt is named by the job's key and its own number, and the key, like the firing's tag, is carried as the text in which the machine writes it, so that a worker compares, hashes and sends back bytes and works nothing out. The work that the attempt is for is a closed set of cases, of which an effect's firing is the one that a worker is handed here. Worker §1 names three more: a turn of a process, which is given its state and an event beside its configuration; a job that a process asked for, which is handed the fields that an effect's firing is; and a provider's upkeep, which names a namespace in place of a kind and a firing. The fields that every case shares are written once, on the [`Job`].
 
 use std::borrow::Cow;
 use std::num::NonZeroU32;
@@ -10,7 +10,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::{Serialize, Serializer};
 use serde_json::{Map, Value};
 
-use access::Space;
+use access::{ConnectionName, SecretName, Space};
 use graphs::{KindName, KindVersion, Name};
 
 /// One attempt at a job.
@@ -24,9 +24,9 @@ pub struct Job {
     pub space: Space,
     /// The work that the attempt is for.
     pub work: Work,
-    /// The instant by which the attempt must be settled, as types §2.6 writes one.
+    /// The instant by which the attempt must be settled, in the form of RFC 3339, in UTC and written with `Z`.
     pub deadline: String,
-    /// The trace under which the runner asked for the attempt, as the W3C's Trace Context writes it in `traceparent`.
+    /// The trace under which the runner asked for the attempt, as version `00` of the W3C's Trace Context writes it in `traceparent`.
     pub trace: String,
 }
 
@@ -48,7 +48,7 @@ pub enum Work {
         /// The node's configuration, as it was resolved when the firing started. Each position that a secret fills holds null.
         config: Map<String, Value>,
         /// The connection that the node names, where it names one.
-        connection: Option<String>,
+        connection: Option<ConnectionName>,
         /// Each read of a secret in the configuration.
         secrets: Vec<SecretRead>,
     },
@@ -57,10 +57,10 @@ pub enum Work {
 /// A read of a secret: the secret's name, and the position in the configuration that its value fills.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct SecretRead {
-    /// The secret's name, written as a space's name is (document §4).
-    #[schemars(pattern(r"^[a-z0-9]+([-_][a-z0-9]+)*$"), length(max = 63))]
-    pub name: String,
-    /// A JSON Pointer (RFC 6901) into `config` to the position that the value fills.
+    /// The secret's name.
+    pub name: SecretName,
+    /// A JSON Pointer (RFC 6901) into `config` to the position that the value fills: a `/` and a key for each step, with `~0` for `~` and `~1` for `/`.
+    #[schemars(pattern(r"^(/([^/~]|~[01])*)+$"))]
     pub at: String,
 }
 
@@ -96,13 +96,14 @@ struct EffectJob<'a> {
     given: Given<'a>,
     /// The connection that the node names, where it names one (providers §3).
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schemars(length(min = 1, max = 128))]
-    connection: Option<&'a str>,
+    connection: Option<&'a ConnectionName>,
     /// Each read of a secret in the configuration, whose value the worker puts at its position.
     secrets: &'a [SecretRead],
-    /// The instant by which the attempt must be settled.
+    /// The instant by which the attempt must be settled, in the form of RFC 3339, in UTC and written with `Z`.
+    #[schemars(pattern(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$"))]
     deadline: &'a str,
-    /// The trace under which the runner asked for the attempt, as the W3C's Trace Context writes it in `traceparent`, so that the worker's spans join it.
+    /// The trace under which the runner asked for the attempt, as version `00` of the W3C's Trace Context writes it in `traceparent`: the version, the trace's id, the parent's id and the flags, in lower-case hexadecimal, joined by hyphens. The worker's spans join it.
+    #[schemars(pattern(r"^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"))]
     trace: &'a str,
 }
 
@@ -137,7 +138,7 @@ impl Job {
                 tag,
                 space: &self.space,
                 given: Given { config },
-                connection: connection.as_deref(),
+                connection: connection.as_ref(),
                 secrets,
                 deadline: &self.deadline,
                 trace: &self.trace,

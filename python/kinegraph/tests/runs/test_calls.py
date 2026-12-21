@@ -1,28 +1,45 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The models of the worker's calls: what they read and what they write."""
+"""The models of the worker's calls: what they read, what they write, and that they are current."""
 
 import json
+import shutil
+import subprocess
+from pathlib import Path
 
+import jsonschema
 import pytest
-from pydantic import ValidationError
+from pydantic import JsonValue, TypeAdapter, ValidationError
 
+from kinegraph.runs import calls, model
 from kinegraph.runs.calls import (
     Beat,
     BeatReply,
     BeatVerdict,
     Failure,
     SettleFailure,
-    SettleReply,
+    SettleReplyVerdict,
+    SettleReplyViolated,
     SettleResult,
     SettleVerdict,
     Take,
     TakeReply,
 )
+from kinegraph.runs.model import Model
 
-# The key of the job that the values name, as the machine writes it.
-KEY = '["run-1","refund",[]]'
+# The folder of the generator's configuration, the model that it writes, its base, and its schema.
+PYTHON = Path(__file__).parents[3]
+MODEL = Path(calls.__file__)
+BASE = Path(model.__file__)
+SCHEMA = json.loads((PYTHON.parent / "contracts/schemas/worker.v1.json").read_text("utf-8"))
 
-# What `take` answers, with one attempt at an effect's work that reads one secret.
+# The key of the job that the values name, in the form of machine §4: the run's id, and the
+# firing, which is the node and the root tag.
+KEY = '["run-1",["refund",[]]]'
+
+# What `settle` replies, read as one of its two forms.
+SETTLE_REPLY = TypeAdapter(SettleReplyVerdict | SettleReplyViolated)
+
+# What `take` replies, with one attempt at an effect's work that reads one secret.
 TAKEN = json.dumps(
     {
         "jobs": [
@@ -47,16 +64,30 @@ TAKEN = json.dumps(
 )
 
 
+def complaint(definition: str, value: JsonValue) -> str | None:
+    """Returns a complaint of one definition of the schema, read alone, about a value, or none."""
+    alone = {
+        "$schema": SCHEMA["$schema"],
+        "$defs": SCHEMA["$defs"],
+        "$ref": f"#/$defs/{definition}",
+    }
+    try:
+        jsonschema.validate(value, alone)
+    except jsonschema.ValidationError as refused:
+        return refused.message
+    return None
+
+
 def test_an_attempt_is_read_as_the_engine_writes_it() -> None:
     """The models hold all that an attempt at an effect's work says, its key and tag as their texts.
 
-    Scenario: what `take` answers with one attempt that names a connection and reads one secret is
-    read, and written again.
+    Scenario: what `take` replies with one attempt that names a connection and reads one secret is
+    read, and written again through the models' writer.
 
     Expected behavior:
-    - the key and the tag are the texts that the answer gives, and the attempt's number is 1;
+    - the key and the tag are the texts that the reply gives, and the attempt's number is 1;
     - the configuration holds null where the secret goes, and the secret names that position;
-    - what is written is the answer, byte for byte.
+    - what is written is the reply, byte for byte.
     """
     taken = TakeReply.model_validate_json(TAKEN)
 
@@ -64,61 +95,153 @@ def test_an_attempt_is_read_as_the_engine_writes_it() -> None:
     assert (job.key, job.tag, job.attempt) == (KEY, "[]", 1)
     assert job.given.config["key"] is None
     assert [(secret.name, secret.at) for secret in job.secrets] == [("shop_key", "/key")]
-    assert taken.model_dump_json(exclude_none=True) == TAKEN
+    assert taken.written() == TAKEN
 
 
-def test_the_bodies_write_what_the_worker_says() -> None:
-    """Each body writes the protocol's version and its members, and leaves out what it lacks.
+CRASHED = Failure(type="attempt.crashed", message="the code ended", retryable=True)
 
-    Scenario: a `take` that waits for no job, a `beat`, and a `settle` with a result and with a
-    failure are written with what is not given left out.
+
+@pytest.mark.parametrize(
+    ("definition", "body", "written"),
+    [
+        (
+            "Take",
+            Take(
+                protocol=1, name="refunds-1", build="4fc4313", kinds=["shop.refund@1"], max_jobs=1
+            ),
+            {
+                "protocol": 1,
+                "name": "refunds-1",
+                "build": "4fc4313",
+                "kinds": ["shop.refund@1"],
+                "max_jobs": 1,
+            },
+        ),
+        ("Beat", Beat(protocol=1, key=KEY, attempt=1), {"protocol": 1, "key": KEY, "attempt": 1}),
+        (
+            "Settle",
+            SettleResult(protocol=1, key=KEY, attempt=1, result={"refund": "R-9", "note": None}),
+            {"protocol": 1, "key": KEY, "attempt": 1, "result": {"refund": "R-9", "note": None}},
+        ),
+        (
+            "Settle",
+            SettleResult(protocol=1, key=KEY, attempt=1, result=None),
+            {"protocol": 1, "key": KEY, "attempt": 1, "result": None},
+        ),
+        (
+            "Settle",
+            SettleResult(protocol=1, key=KEY, attempt=1, result=0),
+            {"protocol": 1, "key": KEY, "attempt": 1, "result": 0},
+        ),
+        (
+            "Settle",
+            SettleFailure(protocol=1, key=KEY, attempt=1, failure=CRASHED),
+            {
+                "protocol": 1,
+                "key": KEY,
+                "attempt": 1,
+                "failure": {
+                    "type": "attempt.crashed",
+                    "message": "the code ended",
+                    "retryable": True,
+                },
+            },
+        ),
+    ],
+)
+def test_the_bodies_write_what_the_worker_says(
+    definition: str, body: Model, written: JsonValue
+) -> None:
+    """Each body writes its members, a null that is its value among them, and leaves out the rest.
+
+    Scenario: a `take` that waits for no job, a `beat`, and a `settle` with a result that holds a
+    null, with the result null, with the result 0 and with a bare failure are written through the
+    models' writer, and validated against their definitions in `contracts/schemas/worker.v1.json`,
+    each read alone.
 
     Expected behavior:
-    - the `take` holds no `wait_seconds`, and every body holds the protocol `1`;
-    - the failure holds `type`, `message` and `retryable` alone.
+    - the `take` holds no `wait_seconds`, and the failure holds `type`, `message` and `retryable`
+      alone;
+    - a result of null or 0 is written, and so is a null inside a result;
+    - each passes its definition.
     """
-    take = Take(protocol=1, name="refunds-1", build="4fc4313", kinds=["shop.refund@1"], max_jobs=1)
-    beat = Beat(protocol=1, key=KEY, attempt=1)
-    result = SettleResult(protocol=1, key=KEY, attempt=1, result={"refund": "R-9"})
-    crashed = Failure(type="attempt.crashed", message="the code ended", retryable=True)
-    failure = SettleFailure(protocol=1, key=KEY, attempt=1, failure=crashed)
+    text = body.written()
 
-    assert json.loads(take.model_dump_json(exclude_none=True)) == {
-        "protocol": 1,
-        "name": "refunds-1",
-        "build": "4fc4313",
-        "kinds": ["shop.refund@1"],
-        "max_jobs": 1,
-    }
-    assert json.loads(beat.model_dump_json()) == {"protocol": 1, "key": KEY, "attempt": 1}
-    assert json.loads(result.model_dump_json())["result"] == {"refund": "R-9"}
-    assert json.loads(failure.model_dump_json(exclude_none=True))["failure"] == {
-        "type": "attempt.crashed",
-        "message": "the code ended",
-        "retryable": True,
-    }
+    assert json.loads(text) == written
+    assert complaint(definition, json.loads(text)) is None
 
 
-def test_the_answers_are_read_and_read_past_a_member_more() -> None:
-    """An answer is read with a member that the models do not know, and a body is not.
+def test_a_wait_that_is_not_finite_is_refused() -> None:
+    """A failure cannot be made with a wait that JSON does not write.
 
-    Scenario: what `beat` and `settle` answer are read with a member more, and a `beat` is read
-    with one.
+    Scenario: a failure is made with a wait of NaN seconds, and of infinitely many.
 
     Expected behavior:
-    - the answers' verdicts are `stop` and `violated`, with the violation's position;
-    - the `beat` is refused, at the member more.
+    - each is refused, at the wait.
+    """
+    for wait in (float("nan"), float("inf")):
+        with pytest.raises(ValidationError) as refused:
+            Failure(type="attempt.crashed", message="", retryable=True, retry_after_seconds=wait)
+
+        assert [error["loc"] for error in refused.value.errors()] == [("retry_after_seconds",)]
+
+
+def test_the_replies_are_read_and_read_past_a_member_more() -> None:
+    """A reply is read past a member that the models lack, and `violated` needs its violation.
+
+    Scenario: what `beat` and `settle` reply are read with a member more, and `settle`'s reply
+    `violated` is read without its violation, and validated against `SettleReply`.
+
+    Expected behavior:
+    - the replies' verdicts are `stop` and `violated`, with the violation's position;
+    - `violated` with no violation is refused by the models and by the schema.
     """
     beaten = BeatReply.model_validate_json('{"verdict":"stop","note":1}')
-    settled = SettleReply.model_validate_json(
+    settled = SETTLE_REPLY.validate_json(
         '{"verdict":"violated","violation":{"at":"/refund","expected":"text","found":"number"},'
         '"note":1}'
     )
 
     assert beaten.verdict is BeatVerdict.stop
-    assert settled.verdict is SettleVerdict.violated
-    assert settled.violation is not None
+    assert isinstance(settled, SettleReplyViolated)
     assert settled.violation.at == "/refund"
-    with pytest.raises(ValidationError) as refused:
-        Beat.model_validate_json(f'{{"protocol":1,"key":{json.dumps(KEY)},"attempt":1,"note":1}}')
-    assert [error["loc"] for error in refused.value.errors()] == [("note",)]
+    assert SETTLE_REPLY.validate_json('{"verdict":"ended"}') == SettleReplyVerdict(
+        verdict=SettleVerdict.ended
+    )
+    with pytest.raises(ValidationError):
+        SETTLE_REPLY.validate_json('{"verdict":"violated"}')
+    assert complaint("SettleReply", {"verdict": "violated"}) is not None
+
+
+@pytest.mark.parametrize(
+    ("there", "planted", "exits"),
+    [("", "", 0), ("    tag: str\n", "", 1)],
+)
+def test_a_model_that_the_schema_does_not_say_is_stale(
+    tmp_path: Path, there: str, planted: str, exits: int
+) -> None:
+    """A model that was edited by hand, or left behind by a change of its schema, fails the check.
+
+    Scenario: the generator checks a copy of the committed model with the worker's profile, first
+    as it is, then with a field taken out. The copy stands where the model stands, beside its base
+    and under a copy of the settings, as the formatter sorts an import by the files that it finds.
+
+    Expected behavior:
+    - the copy as it is passes;
+    - the other fails, and the check leaves it as it was.
+    """
+    shutil.copy(PYTHON / "pyproject.toml", tmp_path)
+    copy = tmp_path / MODEL.relative_to(PYTHON)
+    copy.parent.mkdir(parents=True)
+    shutil.copy(BASE, copy.parent)
+    text = MODEL.read_text(encoding="utf-8").replace(there, planted)
+    copy.write_text(text, encoding="utf-8")
+    command = shutil.which("datamodel-codegen")
+    assert command is not None
+
+    ran = subprocess.run(
+        [command, "--profile", "worker", "--check", "--output", copy], cwd=PYTHON, check=False
+    )
+
+    assert ran.returncode == exits
+    assert copy.read_text(encoding="utf-8") == text

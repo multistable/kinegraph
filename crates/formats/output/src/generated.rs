@@ -74,7 +74,7 @@ pub fn generated() -> Vec<Generated> {
     ]
 }
 
-/// The worker's three calls, which one file states: the body of each and what it answers, each under `$defs`, where a reader takes the one that it reads or writes.
+/// The worker's three calls, which one file states: the body of each and its reply, each under `$defs`, where a reader takes the one that it reads or writes.
 struct WorkerCalls;
 
 impl JsonSchema for WorkerCalls {
@@ -84,7 +84,7 @@ impl JsonSchema for WorkerCalls {
 
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
         json_schema!({
-            "description": "What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and what it answers, each under `$defs`. A body or an answer passes the definition of its own, and any of them passes this one.",
+            "description": "What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and its reply, each under `$defs`. A body or a reply is judged by the definition of its own; any of them passes this one.",
             "anyOf": [
                 generator.subschema_for::<Take>(),
                 generator.subschema_for::<TakeReply>(),

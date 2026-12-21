@@ -197,7 +197,7 @@ report = "cases"
 fix = "Change `packaging/npm/kinegraph.js` so that the case holds. `node packaging/npm/check.js` runs them all."
 
 [member.python]
-holds = "The Python packages: `kinegraph`, with the models of what the program answers."
+holds = "The Python packages: `kinegraph`, with the models of what the program answers and of the worker's calls."
 # The rules of all Python, and the tools that hold them.
 publishes = ["python/pyproject.toml", "python/uv.lock"]
 reads = ["crates"]

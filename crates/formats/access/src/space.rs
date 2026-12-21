@@ -40,24 +40,29 @@ impl FromStr for Space {
 
     /// Reads a space's name, and refuses a text that principals §1 does not admit.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
-        if text.len() > Self::LONGEST {
-            return Err(NotASpace);
-        }
-        // A separator is refused at the start, after another, and at the end.
-        let mut after_separator = true;
-        for character in text.chars() {
-            match character {
-                'a'..='z' | '0'..='9' => after_separator = false,
-                '-' | '_' if !after_separator => after_separator = true,
-                _ => return Err(NotASpace),
-            }
-        }
-        if after_separator {
-            Err(NotASpace)
-        } else {
+        if is_named_as_a_space(text) {
             Ok(Self(text.to_owned()))
+        } else {
+            Err(NotASpace)
         }
     }
+}
+
+/// Returns whether a text is written as principals §1 writes a space's name: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most. A secret's name is written so too (document §4).
+pub(crate) fn is_named_as_a_space(text: &str) -> bool {
+    if text.len() > Space::LONGEST {
+        return false;
+    }
+    // A separator is refused at the start, after another, and at the end.
+    let mut after_separator = true;
+    for character in text.chars() {
+        match character {
+            'a'..='z' | '0'..='9' => after_separator = false,
+            '-' | '_' if !after_separator => after_separator = true,
+            _ => return false,
+        }
+    }
+    !after_separator
 }
 
 /// A text that is not a space's name, as principals §1 writes one.

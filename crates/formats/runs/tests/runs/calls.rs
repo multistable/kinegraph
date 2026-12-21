@@ -2,6 +2,7 @@
 //! Values of every type of the worker's calls, each with what may be left out left out and each with every field given, and how a value is written as JSON, built once for the two crates whose tests write them: the runs crate asserts their JSON, and the output crate the schema's verdict on it.
 
 use std::num::NonZeroU32;
+use std::time::Duration;
 
 use access::Space;
 use graphs::{ErrorType, KindAndVersion, KindName, KindVersion, Name, One};
@@ -12,7 +13,7 @@ use kinegraph_runs::{
 use serde_json::{Map, json};
 
 /// The key of the job that the values name.
-pub(crate) const KEY: &str = r#"["run-1","refund",[]]"#;
+pub(crate) const KEY: &str = r#"["run-1",["refund",[]]]"#;
 
 /// Returns what a value writes as JSON, or null where it cannot be written.
 pub(crate) fn written<T: serde::Serialize>(value: &T) -> serde_json::Value {
@@ -63,7 +64,7 @@ fn job(space: Space, connection: Option<&str>, secrets: Vec<SecretRead>) -> Job 
             node: Name("refund".to_owned()),
             tag: "[]".to_owned(),
             config: config.as_object().cloned().unwrap_or_else(Map::new),
-            connection: connection.map(str::to_owned),
+            connection: connection.and_then(|name| name.parse().ok()),
             secrets,
         },
         deadline: "2026-12-20T23:00:30Z".to_owned(),
@@ -76,13 +77,13 @@ pub(crate) fn bare_job(space: Space) -> Job {
     job(space, None, Vec::new())
 }
 
-/// Returns an attempt at an effect's work in a space with every field given: a connection, and one secret read.
+/// Returns an attempt at an effect's work in a space with every field given: a connection, and one secret read. A name that is no secret's would leave the list empty, which the tests of what it writes would see.
 pub(crate) fn full_job(space: Space) -> Job {
-    let secret = SecretRead {
-        name: "shop_key".to_owned(),
+    let secret = "shop_key".parse().ok().map(|name| SecretRead {
+        name,
         at: "/key".to_owned(),
-    };
-    job(space, Some("shop-eu"), vec![secret])
+    });
+    job(space, Some("shop-eu"), secret.into_iter().collect())
 }
 
 /// Returns what `take` answers with two attempts in a space: one bare, and one with every field given.
@@ -125,7 +126,7 @@ pub(crate) fn full_failure() -> Failure {
         message: "the shop asked to wait".to_owned(),
         details: json!({"queue": 3}).as_object().cloned(),
         retryable: true,
-        retry_after_seconds: Some(1.5),
+        retry_after_seconds: Some(Duration::from_millis(1500)),
     }
 }
 

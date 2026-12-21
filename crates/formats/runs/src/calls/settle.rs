@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 use std::num::NonZeroU32;
 
-use schemars::{JsonSchema, Schema, SchemaGenerator};
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Serialize, Serializer};
 use serde_json::Value;
 
@@ -84,23 +84,34 @@ struct SettleFailure<'a> {
     failure: &'a Failure,
 }
 
-/// What `settle` answers.
+/// What `settle` answers: a verdict, and the violation beside `violated` alone.
 #[derive(Serialize, JsonSchema)]
+#[serde(untagged)]
 #[schemars(rename = "SettleReply")]
-#[schemars(extend(
-    "if" = {"properties": {"verdict": {"const": "violated"}}},
-    "then" = {"required": ["violation"]},
-    "else" = {"not": {"required": ["violation"]}},
-))]
-struct WrittenReply<'a> {
-    /// What became of the settlement.
-    verdict: SettleVerdict,
-    /// Why what was settled did not pass, beside `violated` alone.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    violation: Option<&'a Violation>,
+enum WrittenReply<'a> {
+    /// A settlement that was taken, or that changes nothing.
+    Verdict(SettleReplyVerdict),
+    /// A settlement that did not pass.
+    Violated(SettleReplyViolated<'a>),
 }
 
-/// What became of a settlement.
+/// What `settle` answers where the settlement was taken, or changes nothing.
+#[derive(Serialize, JsonSchema)]
+struct SettleReplyVerdict {
+    /// What became of the settlement.
+    verdict: SettleVerdict,
+}
+
+/// What `settle` answers where what was settled did not pass.
+#[derive(Serialize, JsonSchema)]
+struct SettleReplyViolated<'a> {
+    /// `violated`: what was settled did not pass, and the attempt failed.
+    verdict: Violated,
+    /// Why what was settled did not pass.
+    violation: &'a Violation,
+}
+
+/// What became of a settlement that was taken, or that changes nothing.
 #[derive(Clone, Copy, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 enum SettleVerdict {
@@ -110,8 +121,30 @@ enum SettleVerdict {
     Ended,
     /// The engine never handed the attempt out, and the settlement changes nothing.
     Unknown,
-    /// What was settled did not pass, and the attempt failed.
-    Violated,
+}
+
+/// The verdict `violated`, written as its one text.
+#[derive(Clone, Copy)]
+struct Violated;
+
+impl Serialize for Violated {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str("violated")
+    }
+}
+
+impl JsonSchema for Violated {
+    fn inline_schema() -> bool {
+        true
+    }
+
+    fn schema_name() -> Cow<'static, str> {
+        "Violated".into()
+    }
+
+    fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
+        json_schema!({"type": "string", "const": "violated"})
+    }
 }
 
 impl Serialize for Settle {
@@ -147,13 +180,17 @@ impl JsonSchema for Settle {
 
 impl Serialize for SettleReply {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let (verdict, violation) = match self {
-            Self::Accepted => (SettleVerdict::Accepted, None),
-            Self::Ended => (SettleVerdict::Ended, None),
-            Self::Unknown => (SettleVerdict::Unknown, None),
-            Self::Violated(violation) => (SettleVerdict::Violated, Some(violation)),
+        let verdict = |verdict| WrittenReply::Verdict(SettleReplyVerdict { verdict });
+        let written = match self {
+            Self::Accepted => verdict(SettleVerdict::Accepted),
+            Self::Ended => verdict(SettleVerdict::Ended),
+            Self::Unknown => verdict(SettleVerdict::Unknown),
+            Self::Violated(violation) => WrittenReply::Violated(SettleReplyViolated {
+                verdict: Violated,
+                violation,
+            }),
         };
-        WrittenReply { verdict, violation }.serialize(serializer)
+        written.serialize(serializer)
     }
 }
 

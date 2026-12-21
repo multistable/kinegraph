@@ -67,11 +67,11 @@ fn an_attempt_at_an_effect_carries_its_configuration_and_its_texts() {
 
 /// A `beat` names its attempt, and what it answers is one verdict.
 ///
-/// Scenario: a `beat` for the first attempt, and the answer of each verdict, are written as JSON.
+/// Scenario: a `beat` for the first attempt, and the reply with each verdict, are written as JSON.
 ///
 /// Expected behavior:
 /// - the `beat` is the protocol `1`, the key and the attempt's number;
-/// - the answers are `go_on`, `stop` and `unknown`, each under `verdict`.
+/// - the replies are `go_on`, `stop` and `unknown`, each under `verdict`.
 #[test]
 fn a_beat_names_its_attempt_and_is_answered_with_a_verdict() {
     assert_eq!(
@@ -127,7 +127,7 @@ fn a_settle_holds_a_result_or_a_failure() {
 
 /// What `settle` answers is one verdict, and the violation beside `violated` alone.
 ///
-/// Scenario: the answer of each verdict is written as JSON.
+/// Scenario: the reply with each verdict is written as JSON.
 ///
 /// Expected behavior:
 /// - `accepted`, `ended` and `unknown` are their verdict alone;

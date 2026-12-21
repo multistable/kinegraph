@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A refusal that a server can give: a reason, with its details typed.
 //!
-//! A [`Refusal`] is the one way to make a [`Problem`](crate::Problem), so a problem holds a reason of the list, with its status and its class, and details under that reason's keys alone (API §10, H2). Each reason whose details are another context's words, such as a violation, a start's step or a deployment's stage, has no case here until that context's crate in `crates/formats` gives them a type, and no problem can be made of it until then: `start_refused`, `deployment_refused` and `answer_refused`.
+//! A [`Refusal`] is the one way to make a [`Problem`](crate::Problem), so a problem holds a reason of the list, with its status and its class, and details under that reason's keys alone (API §10, H2). Three reasons whose details are another context's words, such as a violation, a start's step or a deployment's stage, have no case here, and no problem can be made of them: `start_refused`, `deployment_refused` and `answer_refused`.
 
 use std::num::NonZeroU8;
 

@@ -1,5 +1,5 @@
 {
-  "description": "What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and what it answers, each under `$defs`. A body or an answer passes the definition of its own, and any of them passes this one.",
+  "description": "What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and its reply, each under `$defs`. A body or a reply is judged by the definition of its own; any of them passes this one.",
   "anyOf": [
     {
       "$ref": "#/$defs/Take"
@@ -141,10 +141,8 @@
           "description": "What the work is given."
         },
         "connection": {
-          "type": "string",
           "description": "The connection that the node names, where it names one (providers §3).",
-          "minLength": 1,
-          "maxLength": 128
+          "$ref": "#/$defs/ConnectionName"
         },
         "secrets": {
           "type": "array",
@@ -155,11 +153,13 @@
         },
         "deadline": {
           "type": "string",
-          "description": "The instant by which the attempt must be settled."
+          "description": "The instant by which the attempt must be settled, in the form of RFC 3339, in UTC and written with `Z`.",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
         },
         "trace": {
           "type": "string",
-          "description": "The trace under which the runner asked for the attempt, as the W3C's Trace Context writes it in `traceparent`, so that the worker's spans join it."
+          "description": "The trace under which the runner asked for the attempt, as version `00` of the W3C's Trace Context writes it in `traceparent`: the version, the trace's id, the parent's id and the flags, in lower-case hexadecimal, joined by hyphens. The worker's spans join it.",
+          "pattern": "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
         }
       },
       "required": [
@@ -213,18 +213,23 @@
       ],
       "description": "What an effect's work is given."
     },
+    "ConnectionName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "The name of a connection: a text of 1 to 128 characters (providers §3)."
+    },
     "SecretRead": {
       "type": "object",
       "properties": {
         "name": {
-          "type": "string",
-          "description": "The secret's name, written as a space's name is (document §4).",
-          "maxLength": 63,
-          "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$"
+          "$ref": "#/$defs/SecretName",
+          "description": "The secret's name."
         },
         "at": {
           "type": "string",
-          "description": "A JSON Pointer (RFC 6901) into `config` to the position that the value fills."
+          "description": "A JSON Pointer (RFC 6901) into `config` to the position that the value fills: a `/` and a key for each step, with `~0` for `~` and `~1` for `/`.",
+          "pattern": "^(/([^/~]|~[01])*)+$"
         }
       },
       "required": [
@@ -232,6 +237,12 @@
         "at"
       ],
       "description": "A read of a secret: the secret's name, and the position in the configuration that its value fills."
+    },
+    "SecretName": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$",
+      "description": "The name of a secret: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most, as a space's name is (document §4, principals §1)."
     },
     "Beat": {
       "type": "object",
@@ -406,40 +417,30 @@
       "description": "An error type: two or more parts joined by dots, each a lower-case letter and then lower-case letters, digits and `_` (errors §2)."
     },
     "SettleReply": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SettleReplyVerdict",
+          "description": "A settlement that was taken, or that changes nothing."
+        },
+        {
+          "$ref": "#/$defs/SettleReplyViolated",
+          "description": "A settlement that did not pass."
+        }
+      ],
+      "description": "What `settle` answers: a verdict, and the violation beside `violated` alone."
+    },
+    "SettleReplyVerdict": {
       "type": "object",
       "properties": {
         "verdict": {
           "$ref": "#/$defs/SettleVerdict",
           "description": "What became of the settlement."
-        },
-        "violation": {
-          "description": "Why what was settled did not pass, beside `violated` alone.",
-          "$ref": "#/$defs/Violation"
         }
       },
       "required": [
         "verdict"
       ],
-      "description": "What `settle` answers.",
-      "if": {
-        "properties": {
-          "verdict": {
-            "const": "violated"
-          }
-        }
-      },
-      "then": {
-        "required": [
-          "violation"
-        ]
-      },
-      "else": {
-        "not": {
-          "required": [
-            "violation"
-          ]
-        }
-      }
+      "description": "What `settle` answers where the settlement was taken, or changes nothing."
     },
     "SettleVerdict": {
       "oneOf": [
@@ -457,14 +458,28 @@
           "type": "string",
           "const": "unknown",
           "description": "The engine never handed the attempt out, and the settlement changes nothing."
-        },
-        {
-          "type": "string",
-          "const": "violated",
-          "description": "What was settled did not pass, and the attempt failed."
         }
       ],
-      "description": "What became of a settlement."
+      "description": "What became of a settlement that was taken, or that changes nothing."
+    },
+    "SettleReplyViolated": {
+      "type": "object",
+      "properties": {
+        "verdict": {
+          "type": "string",
+          "const": "violated",
+          "description": "`violated`: what was settled did not pass, and the attempt failed."
+        },
+        "violation": {
+          "$ref": "#/$defs/Violation",
+          "description": "Why what was settled did not pass."
+        }
+      },
+      "required": [
+        "verdict",
+        "violation"
+      ],
+      "description": "What `settle` answers where what was settled did not pass."
     },
     "Violation": {
       "type": "object",

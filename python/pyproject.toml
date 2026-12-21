@@ -21,6 +21,8 @@ dev = [
     # For the types of the hook that `packaging/wheel/` gives it.
     "hatchling>=1.33.0",
     "import-linter>=2.17",
+    # The tests judge a body by its schema, as the engine judges one.
+    "jsonschema>=4.26.0",
     # For what it depends on: the package itself is read from its source.
     "kinegraph",
     "pyright[nodejs]>=1.1.414",
@@ -64,9 +66,14 @@ use-annotated = true
 untyped-value-type = "pydantic.JsonValue"
 collapse-root-models = true
 collapse-constrained-root-models-as-annotated = true
+base-class = "kinegraph.runs.model.Model"
 custom-file-header = '''
 # SPDX-License-Identifier: Apache-2.0
-"""The worker's three calls, `take`, `beat` and `settle`: the body of each, and what it answers.
+"""The worker's three calls, `take`, `beat` and `settle`: the body of each, and its reply.
+
+The models are for two things: writing a body, through `Model.written`, and reading a reply that
+the engine wrote. A body that someone else wrote is judged by its schema and never by a model,
+since a model takes text for a number and reads null as left out.
 
 Written from `contracts/schemas/worker.v1.json`, and never by hand, by:
 
@@ -114,7 +121,8 @@ notice-rgx = "SPDX-License-Identifier[:] Apache-2\\.0"
 [tool.ruff.lint.per-file-ignores]
 # A sentence of the schema is written on one line, however long it is.
 "kinegraph/src/kinegraph/describe.py" = ["E501"]
-# The generator writes a root model's description on its `root`, and not on its class.
+# A sentence of the schema is written on one line, however long it is (E501), and the
+# generator writes a root model's description on its `root`, not on its class (D101).
 "kinegraph/src/kinegraph/runs/calls.py" = ["E501", "D101"]
 "**/tests/**" = [
     # A test states what it expects with `assert`.
