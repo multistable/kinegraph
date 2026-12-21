@@ -6,15 +6,20 @@ from the handler's code, never by hand (manifest §5): its configuration from th
 handler takes, its port `main` from the model that it gives, its description from its docstring,
 and its failures from the classes that state them. What the library cannot work out of the code is
 refused where the handler is decorated, with its reason.
+
+`Effect.attempt` does one attempt at a job as a worker is handed it, and returns what the worker
+settles it with: the result, or the failure that the kind's code or the library made (worker §2 to
+§4, errors §3.1).
 """
 
 import inspect
+import json
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from typing import ClassVar, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, GetJsonSchemaHandler, ValidationError
+from pydantic import BaseModel, GetJsonSchemaHandler, JsonValue, ValidationError
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import CoreSchema
 
@@ -28,6 +33,7 @@ from kinegraph.manifested import (
     refusal,
     schema_of,
 )
+from kinegraph.runs.calls import EffectJob, Failure, SettleFailure, SettleResult, Violation
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -160,6 +166,55 @@ class Effect(Generic[ConfigT, OutputT]):
     async def __call__(self, job: Job, config: ConfigT) -> OutputT:
         """Does the handler's work for an attempt at a job, as a test or a worker asks for it."""
         return await self._handler(job, config)
+
+    async def attempt(self, handed: EffectJob) -> SettleResult | SettleFailure:
+        """Does one attempt at a job as a worker is handed it, and returns what it settles with.
+
+        The configuration is read as JSON, as it arrives, by the model that the handler takes. One
+        that does not pass fails the attempt with `config.violated`, whose details are the first
+        violation that the model found. What the handler gives is the result, as the port's schema
+        writes it. A `StatedFailure` that the handler raises fails the attempt with its own error
+        type, and any other error with `attempt.crashed`, which another attempt may mend (errors
+        §3.1). A cancel is not caught, and the attempt then settles nothing.
+        """
+        given = handed.given.config
+        try:
+            config = self.config.model_validate_json(json.dumps(given))
+        except ValidationError as error:
+            violation = _violation(error, given)
+            message = (
+                f"The configuration does not pass the schema of `{self.kind}@{self.version}`: "
+                f"{violation.expected}, at `{violation.at}`."
+            )
+            failure = Failure(
+                type="config.violated",
+                message=message,
+                details=violation.model_dump(),
+                retryable=False,
+            )
+            return SettleFailure(
+                protocol=1, key=handed.key, attempt=handed.attempt, failure=failure
+            )
+        try:
+            # `config` is of the model that the handler's annotation names, as `effect` read it
+            # there: the type that the handler states for it is not known before it runs.
+            output = await self._handler(Job(key=handed.key), config)  # pyright: ignore[reportArgumentType] -- read from the annotation
+            result = output.model_dump(mode="json", by_alias=True)
+        except StatedFailure as stated:
+            details = stated.details
+            failure = Failure(
+                type=stated.error_type,
+                message=stated.message,
+                details=None if details is None else details.model_dump(mode="json", by_alias=True),
+                retryable=stated.retryable,
+                retry_after_seconds=stated.retry_after_seconds,
+            )
+        except Exception as error:  # noqa: BLE001 -- every error of the kind's code fails its attempt
+            message = f"{type(error).__qualname__}: {error}"
+            failure = Failure(type="attempt.crashed", message=message, retryable=True)
+        else:
+            return SettleResult(protocol=1, key=handed.key, attempt=handed.attempt, result=result)
+        return SettleFailure(protocol=1, key=handed.key, attempt=handed.attempt, failure=failure)
 
 
 def effect(  # noqa: PLR0913 -- a keyword for each field of a manifest that its code cannot say
@@ -332,3 +387,44 @@ def _namespaced(stated: manifest.Effect) -> None:
                 "this one does not"
             )
             raise NotAnEffect(why)
+
+
+def _violation(error: ValidationError, given: JsonValue) -> Violation:
+    """Returns the first place where a configuration does not pass its model, as a violation.
+
+    `at` is a JSON Pointer into the configuration as it arrived: pydantic's place, where the name of
+    a union's member that pydantic tried is no place in the value, and is left out. `expected` is
+    pydantic's message, and `found` the kind of the value there, or `missing` (errors §1).
+    """
+    first = error.errors()[0]
+    steps = list(first["loc"])
+    missing = first["type"] == "missing"
+    value = given
+    at = ""
+    last = len(steps) - 1
+    for index, step in enumerate(steps):
+        if (
+            isinstance(value, dict)
+            and isinstance(step, str)
+            and (step in value or (missing and index == last))
+        ):
+            at += "/" + step.replace("~", "~0").replace("/", "~1")
+            value = value.get(step)
+        elif isinstance(value, list) and isinstance(step, int) and 0 <= step < len(value):
+            at += f"/{step}"
+            value = value[step]
+    found = "missing" if missing else _kind(first["input"])
+    return Violation(at=at, expected=first["msg"], found=found)
+
+
+def _kind(value: object) -> str:
+    """Returns the kind of a JSON value, as a violation says what it found."""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, int | float):
+        return "number"
+    if isinstance(value, str):
+        return "string"
+    return "array" if isinstance(value, list) else "object"
