@@ -280,14 +280,16 @@ def test_a_configuration_that_does_not_pass_fails_the_attempt_with_its_violation
     - its details are the violation: the place as a JSON Pointer into the configuration as it
       arrived, pydantic's words for what it expected, and the kind of value found there;
     - its message names the kind and the place;
-    - the handler does not run, and the body passes its definition.
+    - the body holds the job's key and the attempt's number, and passes its definition;
+    - the handler does not run.
     """
     body = settled(asyncio.run(refund.attempt(handed(config))))
 
     failure = body["failure"]
     assert isinstance(failure, dict)
     message = failure.pop("message")
-    assert same(failure, {"type": "config.violated", "details": violation, "retryable": False})
+    failed = {"type": "config.violated", "details": violation, "retryable": False}
+    assert same(body, {"protocol": 1, "key": "k1", "attempt": 2, "failure": failed})
     assert isinstance(message, str)
     assert message.startswith("The configuration does not pass the schema of `shop.refund@1`")
     assert message.endswith(f"at `{violation['at']}`.")
