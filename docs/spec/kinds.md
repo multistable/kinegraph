@@ -103,7 +103,7 @@ What a collect emits is a value, and a collect that gathered more than a value m
 A node states exactly one of the two. The step that fires the node sets the wait's timer (machine §5.2): to that step's `now` and `duration_seconds` more, or to `until` where `until` is after that `now` (below). `main` emits an object with two members:
 
 - `resumed_at`, an instant (types §2.6), at which the wait ended: the `now` of the step that takes the timer's `timer_fired` (machine §5.5).
-- `waited_seconds`, a number, the length of the wait that was set: the instant that the timer was set to, less the `now` of the step that set it, in seconds. With `duration_seconds` it is that number. With `until` it has a fraction where the two instants are not a whole number of seconds apart. It is the length that was asked for and not the time that passed, so a timer that fires late gives the same.
+- `waited_seconds`, a number, the length of the wait that was set: the instant that the timer was set to, less the `now` of the step that set it, in seconds. With `duration_seconds` it is the value of `duration_seconds`. With `until` it has a fraction where the two instants are not a whole number of seconds apart. It is the length that was asked for and not the time that passed, so a timer that fires late gives the same.
 
 The check refuses a literal that is out of range. A value that is worked out in a run and is out of range fails the firing, with `config.violated`. An `until` that has passed ends the wait at once: where it is not after the `now` of the step that fires the node, that step sets no timer and settles the firing itself, with its `now` as `resumed_at` and 0 as `waited_seconds`.
 
