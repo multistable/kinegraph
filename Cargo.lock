@@ -656,6 +656,7 @@ dependencies = [
 name = "kinegraph-machine"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-canonical",
  "kinegraph-graphs",
  "kinegraph-runs",
 ]
