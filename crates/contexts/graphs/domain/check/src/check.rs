@@ -222,22 +222,15 @@ pub(crate) fn list<T>(
     )
 }
 
-/// Returns a workflow's name, with a finding where `value` is none: groups of lower-case
-/// letters and digits, joined by single hyphens (document §1).
+/// Returns a workflow's name, with a finding where `value` is none (document §1).
 fn workflow_name(findings: &mut Findings, at: &Pointer, value: &Value) -> Option<WorkflowName> {
-    let group = |group: &str| {
-        !group.is_empty()
-            && group
-                .chars()
-                .all(|character| character.is_ascii_lowercase() || character.is_ascii_digit())
-    };
-    let name = value.as_str().filter(|name| name.split('-').all(group));
+    let name = names::workflow_name(value);
     if name.is_none() {
         let message = "This is not a workflow's name, which is groups of lower-case letters and \
                        digits joined by single hyphens.";
         findings.add(at.clone(), message.to_owned());
     }
-    name.map(|name| WorkflowName(name.to_owned()))
+    name
 }
 
 /// Returns a node, read beside `lock_file`; its graph's node where every field that the node
@@ -418,17 +411,14 @@ fn kind_of(
     at: &Pointer,
     value: &Value,
 ) -> Option<(KindName, KindVersion, Carried)> {
-    let written = value.as_str().and_then(|text| text.split_once('@'));
-    let Some((kind, version)) =
-        written.filter(|(kind, version)| names::kind_name(kind) && names::kind_version(version))
-    else {
+    let Some((kind, version)) = names::kind_and_version(value) else {
         let message = "This is not a kind and its version, written `name@version` in letters, \
                        digits, `_`, `.` and `-`.";
         findings.add(at.clone(), message.to_owned());
         return None;
     };
-    let Some(carried) = carried(kind, version) else {
-        let quoted = Value::from(format!("{kind}@{version}"));
+    let Some(carried) = carried(&kind, &version) else {
+        let quoted = Value::from(format!("{}@{}", kind.0, version.0));
         let message = format!(
             "kinegraph carries no kind {quoted}, and a kind with no namespace is one of its own, \
              at version 1."
@@ -436,11 +426,7 @@ fn kind_of(
         findings.add(at.clone(), message);
         return None;
     };
-    Some((
-        KindName(kind.to_owned()),
-        KindVersion(version.to_owned()),
-        carried,
-    ))
+    Some((kind, version, carried))
 }
 
 /// Returns an edge, read.
