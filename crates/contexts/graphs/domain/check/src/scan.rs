@@ -1,20 +1,30 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What is judged of a file's text in one pass over its bytes, beside the parser: how deep it
-//! nests (bounds §1), and each character that JSON writes nowhere, or in a text only as an
-//! escape. What stands inside a text in double quotes is judged as a text's: a bracket there
-//! opens nothing.
+//! What is judged of a file's text over its bytes, beside the parser: how deep it nests
+//! (bounds §1), as `nesting` counts it, and, in a pass of its own, each character that JSON
+//! writes nowhere, or in a text only as an escape. What stands inside a text in double quotes
+//! is judged as a text's: a bracket there opens nothing.
 
 /// The most levels that a file may nest (bounds §1). A value that is no object and no list
 /// nests 0 deep, and an object or a list one deeper than the deepest value that it holds, and
 /// 1 deep where it holds none.
 pub const MOST_NESTING: usize = 256;
 
-/// Returns the byte offset and the sentence of the first thing that the pass refuses in `text`,
-/// where it refuses one: a control character inside a text in double quotes; outside one, a
+/// Returns the byte offset and the sentence of the first thing in `text` that the two passes
+/// refuse, where they refuse one: a control character inside a text in double quotes; outside one, a
 /// control character but the tab, the line feed and the carriage return, or any character
 /// beyond ASCII; or the bracket or the brace that opens a level past [`MOST_NESTING`].
 pub(crate) fn refused(text: &str) -> Option<(usize, String)> {
-    let mut depth = 0_usize;
+    let character = characters(text);
+    match (character, nesting::past(text.as_bytes(), MOST_NESTING)) {
+        (Some((offset, message)), Some(deep)) if offset < deep => Some((offset, message)),
+        (_, Some(deep)) => Some((deep, too_deep())),
+        (character, None) => character,
+    }
+}
+
+/// Returns the byte offset and the sentence of the first character in `text` that JSON writes
+/// nowhere, or in a text in double quotes only as an escape, where it holds one.
+fn characters(text: &str) -> Option<(usize, String)> {
     let mut in_text = false;
     let mut escaped = false;
     for (offset, byte) in text.bytes().enumerate() {
@@ -33,13 +43,6 @@ pub(crate) fn refused(text: &str) -> Option<(usize, String)> {
         }
         match byte {
             b'"' => in_text = true,
-            b'[' | b'{' => {
-                depth += 1;
-                if depth > MOST_NESTING {
-                    return Some((offset, too_deep()));
-                }
-            }
-            b']' | b'}' => depth = depth.saturating_sub(1),
             b'\t' | b'\n' | b'\r' => {}
             0x00..=0x1f => return Some((offset, control_outside(byte))),
             0x80..=0xff => return Some((offset, beyond_ascii(text, offset))),
