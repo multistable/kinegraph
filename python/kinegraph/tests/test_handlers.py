@@ -331,6 +331,13 @@ def decorated(
         (plain, "shop.refund@1", EXAMPLES, [Busy, Busy], "each failure once"),
         (plain, "shop.refund@1", EXAMPLES, [Unsaid], "described by its docstring"),
         (plain, "shop.refund@1", (), [], "one example at least"),
+        (
+            plain,
+            "shop.refund@1",
+            (Example(Refund(order_id="o", cents=1), Bare(refund_id="r")),),
+            [],
+            "gives a `Refund` and a `Receipt`",
+        ),
     ],
 )
 def test_a_handler_of_which_no_manifest_can_be_worked_out_is_refused(
@@ -345,7 +352,8 @@ def test_a_handler_of_which_no_manifest_can_be_worked_out_is_refused(
     Scenario: one fault at a time: a handler that is not `async def`, that takes one parameter, a
     key in place of the job, a mapping in place of a model, or a configuration that takes any key;
     an output field with no description; no docstring; a kind with no namespace or no version; a
-    failure in another namespace, stated twice, or with no docstring; and no example.
+    failure in another namespace, stated twice, or with no docstring; no example; and an example
+    of another output.
 
     Expected behavior:
     - each is refused as `NotAnEffect`, with its reason.

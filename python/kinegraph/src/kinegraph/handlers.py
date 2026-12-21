@@ -105,7 +105,7 @@ class NotAnEffect(TypeError):  # noqa: N818 -- named as the package names a text
 
 @dataclass(frozen=True)
 class Example(Generic[ConfigT, OutputT]):
-    """What a kind gives for what it is given: a configuration, and what `main` gave (§4)."""
+    """What a kind gives for a configuration: what its port `main` gave (manifest §4)."""
 
     config: ConfigT
     """A configuration, as a node writes one with its reads resolved."""
