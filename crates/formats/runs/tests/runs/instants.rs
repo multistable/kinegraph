@@ -35,6 +35,7 @@ fn an_instant_writes_the_text_that_it_was_read_from() {
 /// since `.` comes before `Z`, the next second, and the last instant of 9999.
 ///
 /// Expected behavior:
+/// - each of the six is read;
 /// - they come in the order of time: the year 0, the leap day, the whole second, the half, the
 ///   next second, and the last instant of 9999.
 #[test]
