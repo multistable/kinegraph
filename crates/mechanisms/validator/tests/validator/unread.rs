@@ -17,24 +17,29 @@ fn unread(schema: &Value) -> Option<Unread> {
 /// fetched.
 ///
 /// Scenario: a `$ref` to a document over `https`, over `http`, as a file that is not there and
-/// as one that is, by a relative name and under a base that `$id` gives; a `$ref` to a pointer
-/// and to an anchor that the schema does not hold, in either draft; a `$ref` whose pointer is
-/// not percent-encoded as a URI writes one, one that indexes a list by a word, and one that is
-/// no URI; and a `$dynamicRef` to an anchor that it does not hold.
+/// as a schema in a file that is, by a relative name and under a base that `$id` gives; a `$ref`
+/// to a pointer and to an anchor that the schema does not hold, in either draft; a `$ref` whose
+/// percent-encoding no URI writes, one whose pointer is percent-encoded as no UTF-8, one that
+/// indexes a list by a word, and one that is no URI; and a `$dynamicRef` to an anchor that it
+/// does not hold.
 ///
 /// Expected behavior:
-/// - each is `Unread::Reference`, the file that is there among them, since nothing is read from
-///   a file.
+/// - each is `Unread::Reference`, the schema in a file that is there among them, since nothing
+///   is read from a file.
 #[test]
 fn a_reference_that_does_not_resolve_inside_the_schema_is_unread() {
     let draft_7 = "http://json-schema.org/draft-07/schema#";
-    let file = format!("file://{}/Cargo.toml", env!("CARGO_MANIFEST_DIR"));
+    let file = format!(
+        "file://{}/../../../contracts/schemas/problem.v1.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
     for schema in [
         json!({"$ref": "https://example.com/a.json"}),
         json!({"$ref": "http://example.com/a.json"}),
         json!({"$ref": "file:///a.json"}),
         json!({"$ref": file}),
         json!({"$ref": "#/$defs/a%zz", "$defs": {"a": {}}}),
+        json!({"$ref": "#/$defs/%FF", "$defs": {"a": {}}}),
         json!({"$ref": "#/allOf/x", "allOf": [{}]}),
         json!({"$ref": "http://[bad"}),
         json!({"$ref": "a.json"}),
