@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Values are equal in one way: every test that compares two values says the same of a pair, and no test changes a value's type to compare it.
 
-use json_strategies::{changed, twins};
+use json_strategies::{changed, lookalikes, twins};
 use kinegraph_predicate::Test;
 use proptest::prelude::any;
 use proptest::test_runner::TestRunner;
 use proptest::{prop_assert, prop_assert_eq};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 /// Returns what each test that compares says of `subject` against `value`: `equals`, `not_equals`, `in` a list of it, and `contains` in a list of the subject.
 fn compared(subject: &Value, value: &Value) -> [bool; 4] {
@@ -62,18 +62,7 @@ fn a_value_changed_at_one_position_is_equal_by_no_test() {
 /// - no test that compares holds of either pair, either way round.
 #[test]
 fn no_value_changes_its_type_to_be_compared() {
-    let pairs = [
-        (json!(true), json!(1)),
-        (json!(false), json!(0)),
-        (json!("1"), json!(1)),
-        (json!(null), json!(0)),
-        (json!(null), json!(false)),
-        (json!(""), json!(null)),
-        (json!("true"), json!(true)),
-        (json!([1]), json!(1)),
-        (json!({}), json!([])),
-        (json!("null"), json!(null)),
-    ];
+    let pairs = lookalikes();
 
     for (one, other) in pairs {
         assert_eq!(compared(&one, &other), [false; 4], "{one} and {other}");

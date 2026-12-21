@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Values are equal in one way: `=` and `!=` say the same of a pair whichever side each stands on, and neither changes a value's type to compare it.
 
-use json_strategies::{changed, twins};
+use json_strategies::{changed, lookalikes, twins};
 use kinegraph_jsonata::Expression;
 use proptest::prelude::any;
 use proptest::test_runner::TestRunner;
@@ -68,18 +68,7 @@ fn a_value_changed_at_one_position_is_unequal_by_both_operators() {
 /// - `=` gives false and `!=` gives true, each way round.
 #[test]
 fn no_value_changes_its_type_for_either_operator() {
-    let pairs = [
-        (json!(true), json!(1)),
-        (json!(false), json!(0)),
-        (json!("1"), json!(1)),
-        (json!(null), json!(0)),
-        (json!(null), json!(false)),
-        (json!(""), json!(null)),
-        (json!("true"), json!(true)),
-        (json!([1]), json!(1)),
-        (json!({}), json!([])),
-        (json!("null"), json!(null)),
-    ];
+    let pairs = lookalikes();
 
     for (one, other) in pairs {
         assert_eq!(

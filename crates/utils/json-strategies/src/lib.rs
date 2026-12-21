@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The values that the properties are checked over: values of every form, nested three deep; pairs made equal by construction, with each number written as a whole number or as a fraction; and a value changed at one position, in its type or its value.
+//! The values that the properties are checked over: values of every form, nested three deep; pairs made equal by construction, with each number written as a whole number or as a fraction; pairs of two types that a loose equality would take as equal; and a value changed at one position, in its type or its value.
 
 use proptest::collection::{btree_map, vec};
 use proptest::num::f64::{NEGATIVE, NORMAL, POSITIVE, SUBNORMAL, ZERO};
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 /// Returns values of every form, nested three deep at most: any finite double, any 64-bit integer, texts and keys of any characters, and objects whose keys stand in no order.
 pub fn values() -> impl Strategy<Value = Value> {
@@ -64,6 +64,23 @@ pub fn twins() -> impl Strategy<Value = (Value, Value)> {
             }),
         ]
     })
+}
+
+/// Returns ten pairs of values of two types that a loose equality would take as equal, and the one equality never does: a boolean and a number, a text and the value that it writes, null and a value that is false or empty, a list of one item and the item, and an empty object and an empty list.
+#[must_use]
+pub fn lookalikes() -> [(Value, Value); 10] {
+    [
+        (json!(true), json!(1)),
+        (json!(false), json!(0)),
+        (json!("1"), json!(1)),
+        (json!(null), json!(0)),
+        (json!(null), json!(false)),
+        (json!(""), json!(null)),
+        (json!("true"), json!(true)),
+        (json!([1]), json!(1)),
+        (json!({}), json!([])),
+        (json!("null"), json!(null)),
+    ]
 }
 
 /// Returns `value` changed at one position, which `seed` chooses, so that it is equal to it no more: a leaf in its type or its value, a list or an object in its length or in one of its items or fields, or any of them in its type.
