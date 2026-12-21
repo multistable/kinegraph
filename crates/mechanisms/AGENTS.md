@@ -1,4 +1,4 @@
-`crates/mechanisms/` holds closed formal machinery: a language and its evaluator, each as it would be in any other program. [`crates/AGENTS.md`](../AGENTS.md) holds for it too.
+`crates/mechanisms/` holds closed formal machinery, such as a language and its evaluator, each as it would be in any other program. [`crates/AGENTS.md`](../AGENTS.md) holds for it too.
 
 ## Rules
 
@@ -16,7 +16,7 @@
 
 ## Language
 
-Owns, each in the one sense that the mechanisms share:
+Owns, each in one sense that two mechanisms share:
 
 - **missing**: no value at all, which `JSONata` calls undefined.
 - **refusal**: why a text, a predicate or a pattern is refused, before anything of it is evaluated: it is long, deep, unread, writes a function, calls one in part, names one that it may not, writes an operator that it may not, or is no path, or it is a pattern that builds past its bound.
