@@ -65,3 +65,39 @@ pub(crate) fn advance(reached: &mut Reached, to: Reached) -> bool {
     }
     moved
 }
+
+#[cfg(test)]
+mod tests {
+    use graphs::Name;
+    use runs::Reached;
+
+    use super::advance;
+    use crate::errors;
+
+    /// `advance` moves a firing only where `move_phase` lets its phase go forward: a settled firing asked to move stays exactly as it was, and `advance` answers that it did not move.
+    ///
+    /// Scenario: a skipped firing is asked to move to succeeded; a failed one, with `run.stalled`, to skipped; and a pending one to skipped.
+    ///
+    /// Expected behavior:
+    /// - the skipped firing is still skipped, and `advance` answers false;
+    /// - the failed firing is still failed with the same error, and `advance` answers false;
+    /// - the pending firing is skipped, and `advance` answers true.
+    #[test]
+    fn a_firing_moves_only_where_its_phase_goes_forward() {
+        let mut skipped = Reached::Skipped;
+        let succeeded = Reached::Succeeded {
+            active: [Name("main".to_owned())].into(),
+        };
+        assert!(!advance(&mut skipped, succeeded));
+        assert_eq!(skipped, Reached::Skipped);
+        let failed = Reached::Failed {
+            error: errors::stalled(&[]),
+        };
+        let mut moved = failed.clone();
+        assert!(!advance(&mut moved, Reached::Skipped));
+        assert_eq!(moved, failed);
+        let mut pending = Reached::Pending;
+        assert!(advance(&mut pending, Reached::Skipped));
+        assert_eq!(pending, Reached::Skipped);
+    }
+}
