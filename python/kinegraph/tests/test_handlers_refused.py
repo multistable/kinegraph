@@ -12,38 +12,13 @@ from typing import Annotated
 
 import pytest
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from shop import KIND, Busy, Order, Slip, decorated, plain
 
-from kinegraph import Example, Job, NotAnEffect, StatedFailure, Takes, effect
-
-
-class Order(BaseModel):
-    """What an order takes."""
-
-    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
-
-    order_id: Annotated[str, Takes.expression]
-    """The order."""
-
-
-class Slip(BaseModel):
-    """What an order gives."""
-
-    model_config = ConfigDict(use_attribute_docstrings=True)
-
-    slip_id: str
-    """The slip's id."""
-
-
-EXAMPLES = (Example(Order(order_id="o1"), Slip(slip_id="s1")),)
+from kinegraph import Job, NotAnEffect, StatedFailure, Takes
 
 
 def sync(job: Job, config: Order) -> Slip:
     """Order at once."""
-    return Slip(slip_id=job.key + config.order_id)
-
-
-async def plain(job: Job, config: Order) -> Slip:
-    """Order an order."""
     return Slip(slip_id=job.key + config.order_id)
 
 
@@ -132,12 +107,6 @@ async def marked_by_the_class(job: Job, config: MarkedByTheClass) -> Slip:
     return Slip(slip_id=job.key + config.order_id)
 
 
-class Busy(StatedFailure):
-    """The desk is closed."""
-
-    error_type = "shop.busy"
-
-
 class Elsewhere(StatedFailure):
     """A failure in another namespace."""
 
@@ -154,20 +123,6 @@ class Unsaid(StatedFailure):  # noqa: D101 -- a failure with no description is w
 
 class Louder(Busy):  # noqa: D101 -- a docstring that is only its parent's is what is refused
     error_type = "shop.louder"
-
-
-def decorated(handler: object, **given: object) -> None:
-    """Decorates a handler, with what is given beside it.
-
-    What is given may be of a form that the type checker refuses, as `effect` refuses it too.
-    """
-    keywords: dict[str, object] = {"examples": EXAMPLES, **given}
-    kind = str(keywords.pop("kind", "shop.refund@1"))
-    effect(kind, **keywords)(handler)  # pyright: ignore[reportArgumentType] -- refused forms
-
-
-# What a node writes for its kind, and why a kind is refused that is not written so.
-KIND = "as in `shop.refund@1`"
 
 
 @pytest.mark.parametrize(

@@ -10,25 +10,9 @@ from enum import Enum
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+from shop import Receipt, same
 
 from kinegraph import Example, Job, effect
-
-
-def same(written: object, expected: object) -> bool:
-    """Returns whether two values are one JSON value, each number and each boolean of its type.
-
-    The standard library writes `500` and `500.0`, `true` and `1`, and `-0.0` and `0` apart.
-    """
-    return json.dumps(written, sort_keys=True) == json.dumps(expected, sort_keys=True)
-
-
-class Receipt(BaseModel):
-    """What a kind gives."""
-
-    model_config = ConfigDict(use_attribute_docstrings=True)
-
-    refund_id: str
-    """The refund's id at the payment desk."""
 
 
 class Tally(BaseModel):
