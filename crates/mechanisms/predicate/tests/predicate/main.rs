@@ -11,5 +11,3 @@ mod missing;
 mod operators;
 #[cfg(test)]
 mod reading;
-#[cfg(test)]
-mod values;

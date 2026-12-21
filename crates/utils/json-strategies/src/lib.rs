@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The values that the properties are checked over: pairs made equal by construction, with each number written as a whole number or as a fraction, and a value changed at one position, in its type or its value.
-//!
-//! This file is a copy of `crates/mechanisms/predicate/tests/predicate/values.rs`, as that one is of this: a check's helper crosses crates only through a crate of its own, and none is made for two files. The third crate that needs it moves it under `crates/utils/`.
 
 use proptest::collection::{btree_map, vec};
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
 use serde_json::{Map, Value};
 
 /// Returns pairs of values that are equal by construction. A whole number is written on each side as `1` or as `1.0`, each side chosen on its own; all else is the same on both sides.
-pub(crate) fn twins() -> impl Strategy<Value = (Value, Value)> {
+pub fn twins() -> impl Strategy<Value = (Value, Value)> {
     let same = prop_oneof![
         Just(Value::Null),
         any::<bool>().prop_map(Value::Bool),
@@ -49,24 +47,26 @@ pub(crate) fn twins() -> impl Strategy<Value = (Value, Value)> {
 }
 
 /// Returns `value` changed at one position, which `seed` chooses, so that it is equal to it no more: a leaf in its type or its value, a list or an object in its length or in one of its items or fields, or any of them in its type.
-pub(crate) fn changed(value: &Value, seed: u64) -> Value {
+#[must_use]
+pub fn changed(value: &Value, seed: u64) -> Value {
     let choice = seed % 4;
     let deeper = seed / 4;
     match value {
-        Value::Null => [
-            Value::Bool(false),
-            Value::from(0),
-            Value::from(""),
-            Value::Array(Vec::new()),
-        ][usize::try_from(choice).unwrap()]
-        .clone(),
+        Value::Null => match choice {
+            0 => Value::Bool(false),
+            1 => Value::from(0),
+            2 => Value::from(""),
+            _ => Value::Array(Vec::new()),
+        },
         Value::Bool(boolean) => match choice {
             0 | 1 => Value::Bool(!boolean),
             2 => Value::from(u8::from(*boolean)),
             _ => Value::from(boolean.to_string()),
         },
         Value::Number(number) => {
-            let number = number.as_f64().unwrap();
+            let Some(number) = number.as_f64() else {
+                return Value::Null;
+            };
             match choice {
                 0 => Value::from(number + 1.0),
                 1 => Value::from(number.next_up()),
@@ -87,9 +87,11 @@ pub(crate) fn changed(value: &Value, seed: u64) -> Value {
             }
             (3, _) => Value::Object(Map::new()),
             (_, length) => {
-                let at = usize::try_from(deeper).unwrap() % length;
+                let at = usize::try_from(deeper).unwrap_or(usize::MAX) % length;
                 let mut items = items.clone();
-                items[at] = changed(&items[at], deeper / 4);
+                if let Some(item) = items.get_mut(at) {
+                    *item = changed(item, deeper / 4);
+                }
                 Value::Array(items)
             }
         },
@@ -101,10 +103,11 @@ pub(crate) fn changed(value: &Value, seed: u64) -> Value {
             }
             (3, _) => Value::Array(Vec::new()),
             (_, length) => {
-                let at = usize::try_from(deeper).unwrap() % length;
+                let at = usize::try_from(deeper).unwrap_or(usize::MAX) % length;
                 let mut fields = fields.clone();
-                let field = fields.values_mut().nth(at).unwrap();
-                *field = changed(field, deeper / 4);
+                if let Some(field) = fields.values_mut().nth(at) {
+                    *field = changed(field, deeper / 4);
+                }
                 Value::Object(fields)
             }
         },
