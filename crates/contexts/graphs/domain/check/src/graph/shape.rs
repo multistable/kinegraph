@@ -80,8 +80,8 @@ pub enum DurationSeconds {
     Expression(Value),
 }
 
-/// What an effect's node does, by its kind's manifest: how its work is tried, the manifest's
-/// schema of its port `main`, and its configuration (document §2, manifest §1, §3).
+/// What an effect's node does, by its kind's manifest: how its work is tried, the schema of
+/// what it emits on its port `main`, and its configuration (document §2, manifest §1, §3).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Effect {
     pub(crate) retry: Retry,
@@ -193,9 +193,17 @@ impl Effect {
         self.timeout_seconds
     }
 
-    /// Returns the kind's manifest's schema of its port `main`, as written (manifest §3). A
-    /// position that the manifest leaves to the node with `x-stated-by` is not resolved in it:
-    /// the node's schema for that position is in its configuration, [`with`](Self::with).
+    /// Returns the schema of what the node emits on its port `main`: its kind's manifest's, in
+    /// which each position that the manifest leaves to the node with `x-stated-by` is the
+    /// schema that the node's field of that name holds, or, where the node leaves the field
+    /// out, `{}`, the schema of `unknown` (manifest §3, types §2.1).
+    ///
+    /// The check refuses, in the node's schema, a reference, a base or an anchor, which would
+    /// be resolved against the root of this whole schema, and `$schema`, since the draft of such
+    /// a schema is not the schema's to name; and, in the manifest's, a `$schema` that is not the
+    /// one text `https://json-schema.org/draft/2020-12/schema`, whatever draft it names. It
+    /// refuses `x-stated-by` in the node's schema too, so that this schema holds no position
+    /// left to a node, whatever the node wrote.
     #[must_use]
     pub fn main_schema(&self) -> &Map<String, Value> {
         &self.main_schema

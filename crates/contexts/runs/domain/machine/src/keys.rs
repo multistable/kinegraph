@@ -5,7 +5,7 @@ use std::num::NonZeroU32;
 
 use canonical::{list, text, whole};
 use graphs::Name;
-use runs::{AttemptKey, FinishKey, JobKey, RunId, Tag};
+use runs::{AttemptKey, FinishKey, JobKey, RunId, Tag, TimerKey, TimerName};
 
 /// Returns the root tag, which has no parts: `[]`.
 ///
@@ -44,6 +44,43 @@ pub fn job_key(run: &RunId, node: &Name, tag: &Tag) -> JobKey {
 #[must_use]
 pub fn attempt_key(job: &JobKey, number: NonZeroU32) -> AttemptKey {
     AttemptKey(list([job.0.as_str(), whole(number.get()).as_str()]))
+}
+
+/// Returns the key of the timer named `name` that the firing of `node` under `tag` sets in the run `run`, numbered `number` among the timers of that name that the firing has set: the run's id, the firing, the timer's name and the number. It is the key of `set_timer`, and the key that `timer_fired` names.
+///
+/// `tag` must be a tag that the machine wrote: the key is canonical only where the tag is, and the tag's text is not checked.
+///
+/// # Examples
+///
+/// ```
+/// use std::num::NonZeroU32;
+///
+/// use graphs::Name;
+/// use kinegraph_machine::{root_tag, timer_key};
+/// use runs::{RunId, TimerName};
+///
+/// let run = RunId("r1".to_owned());
+/// let timer = timer_key(&run, &Name("hold".to_owned()), &root_tag(), TimerName::Wait, NonZeroU32::MIN);
+/// assert_eq!(timer.0, r#"["r1",["hold",[]],"wait",1]"#);
+/// ```
+#[must_use]
+pub fn timer_key(
+    run: &RunId,
+    node: &Name,
+    tag: &Tag,
+    name: TimerName,
+    number: NonZeroU32,
+) -> TimerKey {
+    // The timer's name as machine §4 gives it, which is the name that a state writes.
+    let name = match name {
+        TimerName::Wait => "wait",
+    };
+    TimerKey(list([
+        text(&run.0).as_str(),
+        firing(node, tag).as_str(),
+        text(name).as_str(),
+        whole(number.get()).as_str(),
+    ]))
 }
 
 /// Returns the key of the end of the run `run`: the run's id and the word `finish`. It is the key of `finish`.

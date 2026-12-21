@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The schemas in an effect's manifest, as far as the check reads them (manifest §2, §3, §7;
 //! types §2.1): `config` is an exact object's, `x-takes` says one of three and `template` or
-//! `secret` stands only where text fits, `x-stated-by` names an object field of `config` that
-//! takes no expression, and a `$ref`, a `$dynamicRef`, an `anyOf` or a `oneOf` where a
-//! position's type is read is refused as not checked.
+//! `secret` stands only where text fits, `x-stated-by` stands alone in its position and names
+//! an object field of `config` that takes no expression, and a `$ref`, a `$dynamicRef`, an
+//! `anyOf` or a `oneOf` where a position's type is read is refused as not checked.
 
 use serde_json::{Value, json};
 
@@ -283,4 +283,110 @@ fn x_stated_by_is_not_judged_where_the_fields_of_config_were_not_read() {
         refused(&referred),
         [found(&format!("{CONFIG}/$ref"), message)]
     );
+}
+
+/// A position that `x-stated-by` leaves to the node holds that keyword and no other, since the
+/// node's schema replaces it whole (manifest §3, §7, 5).
+///
+/// Scenario: the port's `data`, stated by `data_schema`, an object field of the configuration,
+/// also says `type: object` and a `description`.
+///
+/// Expected behavior:
+/// - one finding at each keyword beside `x-stated-by`, which names it, in the order written.
+#[test]
+fn a_position_that_the_node_states_holds_x_stated_by_alone() {
+    let data = "/kinds/0/ports/main/schema/properties/data";
+    let beside = changed(
+        stated_by(Some(json!({"type": "object"})), None),
+        &format!("{data}/type"),
+        Some(json!("object")),
+    );
+    let beside = changed(beside, &format!("{data}/description"), Some(json!("Data.")));
+    let message = |keyword: &str| {
+        format!(
+            "A position that \"x-stated-by\" leaves to the node holds that keyword and no other, \
+             and \"{keyword}\" stands beside it."
+        )
+    };
+    assert_eq!(
+        refused(&beside),
+        [
+            found(&format!("{data}/type"), &message("type")),
+            found(&format!("{data}/description"), &message("description"))
+        ]
+    );
+}
+
+/// A port's schema that leaves a position to the node writes each `$schema` in it as the one
+/// text `https://json-schema.org/draft/2020-12/schema`, by which the node's schema is read
+/// (types §2.1); every other text is refused, whatever draft it names. One that leaves no
+/// position may write another.
+///
+/// Scenario: the port's `data`, stated by `data_schema`, stands in a schema whose root names
+/// Draft 7; in one that names Draft 7 and holds a `$ref` beside `properties`; in one that names
+/// 2019-09 and says `$recursiveAnchor`; in one that writes 2020-12's text with a closing `#`;
+/// and below a property `wrap` that holds `$id` and Draft 7's `$schema`. Then a Draft 7 schema
+/// leaves no position to the node, and one of the one text leaves `data`.
+///
+/// Expected behavior:
+/// - each of the first five has one finding, at its `$schema`, the last at `wrap`'s;
+/// - the last two are taken.
+#[test]
+fn a_port_s_schema_that_leaves_a_position_to_the_node_writes_schema_as_the_one_text() {
+    let lock_file = |schema: Value| {
+        let stated = stated_by(Some(json!({"type": "object"})), None);
+        changed(stated, "/kinds/0/ports/main/schema", Some(schema))
+    };
+    let draft_7 = "http://json-schema.org/draft-07/schema#";
+    let current = "https://json-schema.org/draft/2020-12/schema";
+    let data = json!({"data": {"x-stated-by": "data_schema"}});
+    let root = "/kinds/0/ports/main/schema/$schema";
+    let refused_texts = [
+        (
+            json!({"$schema": draft_7, "type": "object", "properties": data}),
+            root,
+        ),
+        (
+            json!({
+                "$schema": draft_7,
+                "$ref": "#/definitions/base",
+                "definitions": {"base": {"type": "object"}},
+                "properties": data
+            }),
+            root,
+        ),
+        (
+            json!({
+                "$schema": "https://json-schema.org/draft/2019-09/schema",
+                "$recursiveAnchor": true,
+                "type": "object",
+                "properties": data
+            }),
+            root,
+        ),
+        (
+            json!({"$schema": format!("{current}#"), "properties": data}),
+            root,
+        ),
+        (
+            json!({
+                "type": "object",
+                "properties": {"wrap": {
+                    "$id": "w", "$schema": draft_7, "type": "object", "properties": data
+                }}
+            }),
+            "/kinds/0/ports/main/schema/properties/wrap/$schema",
+        ),
+    ];
+    let message = "This build does not check a port's schema that leaves a position to the node \
+                   and whose \"$schema\" is not \"https://json-schema.org/draft/2020-12/schema\", \
+                   by which the node's schema is read.";
+    for (schema, at) in refused_texts {
+        let refused = refused(&lock_file(schema.clone()));
+        assert_eq!(refused, [found(at, message)], "{schema}");
+    }
+    let alone = json!({"$schema": draft_7, "type": "object"});
+    assert!(super::checked(&lock_file(alone)).is_ok());
+    let named = json!({"$schema": current, "type": "object", "properties": data});
+    assert!(super::checked(&lock_file(named)).is_ok());
 }

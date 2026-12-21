@@ -136,8 +136,9 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
 }
 
 /// Judges an effect's `ports`, at `at`: `main` alone, with the schema of what it emits, and no
-/// `closes` or `cap`; and each `x-stated-by` in that schema, against `config` and where it
-/// stands, where its fields were read (manifest §3, §7, 5 and 8).
+/// `closes` or `cap`; and each `x-stated-by` in that schema, alone in its position, against
+/// `config` where its fields were read (manifest §3, §7, 5 and 8). Where that schema leaves a
+/// position to the node, each `$schema` in it is the one text of [`DRAFT`].
 fn ports(
     findings: &mut Findings,
     at: &Pointer,
@@ -193,10 +194,20 @@ fn main(
     let Some(schema) = schema.and_then(|schema| findings.schema(&at.key("schema"), schema)) else {
         return;
     };
+    let mut marked = false;
     schemas::positions(&schema, &at.key("schema"), &mut |position, at| {
         let Some(stated_by) = position.get("x-stated-by") else {
             return;
         };
+        marked = true;
+        for keyword in position.keys().filter(|keyword| *keyword != "x-stated-by") {
+            let quoted = Value::from(keyword.as_str());
+            let message = format!(
+                "A position that \"x-stated-by\" leaves to the node holds that keyword and no \
+                 other, and {quoted} stands beside it."
+            );
+            findings.add(at.key(keyword), message);
+        }
         let at = at.key("x-stated-by");
         let Some(name) = stated_by.as_str() else {
             let message = "\"x-stated-by\" names a field of \"config\", and this value is no text.";
@@ -230,6 +241,31 @@ fn main(
                 "\"x-stated-by\" names a field that takes no expression, and {quoted} takes one."
             );
             findings.add(at, message);
+        }
+    });
+    if marked {
+        drafted(findings, &at.key("schema"), &schema);
+    }
+}
+
+/// The one text of `$schema` that this build takes in a port's schema that leaves a position to
+/// the node: 2020-12's, by which a schema that a node states is read (types §2.1). Which other
+/// texts name that draft is not asked: every other text is refused, whatever draft it names.
+const DRAFT: &str = "https://json-schema.org/draft/2020-12/schema";
+
+/// Adds a finding at each `$schema` of `schema`, a port's schema at `at` that leaves a position
+/// to the node, at any of its positions, that is not the one text [`DRAFT`]: the node's schema,
+/// put in at that position, is read by 2020-12, and this build does not ask which draft another
+/// text names.
+fn drafted(findings: &mut Findings, at: &Pointer, schema: &Map<String, Value>) {
+    schemas::positions(schema, at, &mut |position, at| {
+        if position.get("$schema").is_some_and(|named| *named != DRAFT) {
+            let message = format!(
+                "This build does not check a port's schema that leaves a position to the node and \
+                 whose \"$schema\" is not {}, by which the node's schema is read.",
+                Value::from(DRAFT)
+            );
+            findings.add(at.key("$schema"), message);
         }
     });
 }

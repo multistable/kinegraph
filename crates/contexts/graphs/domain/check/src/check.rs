@@ -119,7 +119,8 @@ pub(crate) struct ReadEdge {
 /// four. It refuses a kind with a namespace whose manifest the lock file does not hold, and,
 /// with a finding that says that it does not check them, any other kind, a wait's `until`, a
 /// message edge, which enters a call, and what the effect's own check names. An expression, a
-/// guard and a schema are kept as written.
+/// guard and a schema are kept as written, but for an effect's schema of `main`, in which each
+/// position that the node states is the node's schema.
 ///
 /// # Errors
 ///
