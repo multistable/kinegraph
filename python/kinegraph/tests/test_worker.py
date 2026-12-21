@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from programs import environment, program
 from schemas import schema, validate
 from shop import EXAMPLES, plain
 
@@ -162,20 +163,10 @@ def test_the_program_writes_its_manifests_or_nothing_and_needs_nothing_it_is_tol
     - the others end with status 1, write nothing to standard output, and say why on standard
       error: the kind carried twice, or the refusal of `effect` where the handler is decorated.
     """
-    program = tmp_path / "worker.py"
-    program.write_text(PROGRAM, encoding="utf-8")
-    tests = Path(__file__).parent
-    environ = {
-        **{name: value for name, value in os.environ.items() if not name.startswith("KINEGRAPH_")},
-        "KINEGRAPH_SERVER": "not an address",
-        "PYTHONIOENCODING": "latin-1",
-        "PYTHONPATH": os.pathsep.join([str(tests / "aids"), str(tests.parent / "src")]),
-    }
-
     ran = subprocess.run(
-        [sys.executable, str(program), *kinds, "--manifests"],
+        program(tmp_path, PROGRAM, *kinds, "--manifests"),
         capture_output=True,
-        env=environ,
+        env=environment(KINEGRAPH_SERVER="not an address", PYTHONIOENCODING="latin-1"),
         check=False,
     )
 

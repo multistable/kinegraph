@@ -11,12 +11,8 @@ import time
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler
 
-from desk import BEAT as BEATEN
-from desk import Desk, Reply, answered
+from desk import PROBLEM, Desk, Reply, answered, problem
 from pydantic import JsonValue
-
-# What every refusal of the test server sends beside its problem.
-PROBLEM = ("Content-Type", "application/problem+json")
 
 # When the test server was asked each call that `by_call` answers, in order.
 ASKED_AT: list[float] = []
@@ -24,19 +20,6 @@ ASKED_AT: list[float] = []
 # How the worker names the attempt at each job here in what it says: its run, its node and the
 # SHA-256 of its tag.
 NAMED = f"run `r1`, node `n1`, tag {hashlib.sha256(b't1').hexdigest()}"
-
-
-def problem(status: int, code: str, reason: str) -> JsonValue:
-    """Returns a server's problem of a class and a reason."""
-    return {
-        "type": f"/v1/reasons/{reason}",
-        "status": status,
-        "title": f"The {reason} title.",
-        "code": code,
-        "reason": reason,
-        "details": {},
-        "fix": f"The {reason} fix.",
-    }
 
 
 # The refusal of a `take` that ends each test's worker.
@@ -98,6 +81,3 @@ def take(max_jobs: int = 1, wait_seconds: int = 60, *kinds: str) -> tuple[str, J
         "wait_seconds": wait_seconds,
     }
     return ("take", body)
-
-
-BEAT = ("beat", BEATEN.model_dump(mode="json"))

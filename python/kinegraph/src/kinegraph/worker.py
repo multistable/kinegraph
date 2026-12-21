@@ -46,6 +46,7 @@ from typing import Protocol, TypeVar, assert_never
 
 from pydantic import TypeAdapter
 
+from kinegraph.describe import Context
 from kinegraph.graphs import manifest
 from kinegraph.handlers import crashed
 from kinegraph.model import Model
@@ -67,11 +68,24 @@ from kinegraph.server import Answered, NotStarted, Refused, Server
 # What the worker says of a wait and of an attempt that it ends.
 _LOG = logging.getLogger(__name__)
 
+
+def _bounds(field: str) -> tuple[int, int]:
+    """Returns the least and the most that a field of `take`'s body takes, as its model states."""
+    stated = {
+        bound: getattr(held, bound)
+        for held in Take.model_fields[field].metadata
+        for bound in ("ge", "le")
+        if hasattr(held, bound)
+    }
+    return stated["ge"], stated["le"]
+
+
 # How often a worker beats for an attempt, in seconds; worker §4 asks for every 30 at least.
 _BEAT_SECONDS = 10.0
 
-# How long a `take` asks the server to hold it, in seconds: the most that worker §5 lets it.
-_HOLD_SECONDS = 60
+# How long a `take` asks the server to hold it, in seconds: the most that its model takes
+# (worker §5).
+_HOLD_SECONDS = _bounds("wait_seconds")[1]
 
 # The first wait before a refused call is asked again, in seconds, and the longest.
 _FIRST_WAIT = 1.0
@@ -85,8 +99,8 @@ _SETTLED: TypeAdapter[SettleReplyVerdict | SettleReplyViolated] = TypeAdapter(
 # The message of an attempt whose work ended cancelled where the worker did not cancel it.
 _UNASKED = "The kind's code ended cancelled, which the worker did not ask for."
 
-# The most attempts that a worker holds at once: the most that `take` asks for.
-_MOST_JOBS = 100
+# The fewest and the most attempts that a worker holds at once: what `take` may ask for.
+_FEWEST_JOBS, _MOST_JOBS = _bounds("max_jobs")
 
 ReplyT = TypeVar("ReplyT", bound=Model)
 
@@ -194,9 +208,10 @@ class Worker:
             why = "the worker carries no kind: give it one handler at least"
             details = {"argument": "handlers", "expected": "one handler at least"}
             raise NotStarted(why, reason="invalid_argument", details=details)
-        if not 1 <= self._max_jobs <= _MOST_JOBS:
-            why = f"`max_jobs` is {self._max_jobs}: name a whole number from 1 to 100"
-            details = {"argument": "max_jobs", "expected": "a whole number from 1 to 100"}
+        if not _FEWEST_JOBS <= self._max_jobs <= _MOST_JOBS:
+            expected = f"a whole number from {_FEWEST_JOBS} to {_MOST_JOBS}"
+            why = f"`max_jobs` is {self._max_jobs}: name {expected}"
+            details = {"argument": "max_jobs", "expected": expected}
             raise NotStarted(why, reason="invalid_argument", details=details)
         told = Server.told(self._server, self._space, os.environ)
         asyncio.run(_Serving(told, carried, self._max_jobs).served())
@@ -405,10 +420,11 @@ class _Serving:
 
         """
         while True:
-            outcome = await self._told.call("runs", name, body, reply, hold_seconds=hold)
+            outcome = await self._told.call(Context.runs, name, body, reply, hold_seconds=hold)
             if isinstance(outcome, Answered):
                 if refusals:
-                    _LOG.warning("`%s` is answered again, after %s refusals", name, refusals)
+                    counted = "1 refusal" if refusals == 1 else f"{refusals} refusals"
+                    _LOG.warning("`%s` is answered again, after %s", name, counted)
                 return outcome.reply
             if not _mended(outcome.code):
                 raise NotServed(outcome)

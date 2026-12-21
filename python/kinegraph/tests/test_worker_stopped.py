@@ -6,16 +6,15 @@ that process and fails its test, and not the tests' own process. How a worker ta
 settles them is in `test_worker_served.py`.
 """
 
-import os
 import signal
 import subprocess
-import sys
 import time
 from pathlib import Path
 
 import pytest
-from desk import Desk, answered, raw
-from jobs import BEAT, NAMED, by_call, calls, job, jobs, take
+from desk import BEAT, Desk, answered, raw
+from jobs import NAMED, by_call, calls, job, jobs, take
+from programs import environment, program
 
 # A program that carries `shop.wait@1`, whose work waits until it is cancelled, and says on its
 # standard output when its work starts, when it is cancelled, and when `run()` returns. It beats
@@ -70,18 +69,11 @@ def stopped(
     first calls by then, and fails it where the program has not ended by then after the signal.
     No way out of it leaves the program running: one that has not ended is killed.
     """
-    program = tmp_path / "worker.py"
-    program.write_text(PROGRAM, encoding="utf-8")
-    tests = Path(__file__).parent
-    environ = {
-        **{name: value for name, value in os.environ.items() if not name.startswith("KINEGRAPH_")},
-        "PYTHONPATH": os.pathsep.join([str(tests / "aids"), str(tests.parent / "src")]),
-    }
     running = subprocess.Popen(
-        [sys.executable, str(program), desk.address],
+        program(tmp_path, PROGRAM, desk.address),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        env=environ,
+        env=environment(),
     )
     until = time.monotonic() + ALLOWED
     try:
@@ -180,4 +172,4 @@ def test_a_signal_stops_a_worker_whose_beat_waits_to_be_asked_again(
 
     assert (status, out) == (0, ["started", "cancelled", "returned"])
     assert err == [WAITS.format("beat"), STOPPED]
-    assert calls(desk) == [take(1, 60, "shop.wait@1"), BEAT]
+    assert calls(desk) == [take(1, 60, "shop.wait@1"), ("beat", BEAT.model_dump(mode="json"))]
