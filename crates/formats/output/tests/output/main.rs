@@ -11,6 +11,7 @@ mod contexts;
 mod files;
 #[path = "../../../runs/tests/runs/instant_texts.rs"]
 mod instant_texts;
+mod malformed;
 mod pages;
 mod problems;
 mod reasons;

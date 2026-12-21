@@ -772,8 +772,8 @@
           "description": "What the route takes there."
         },
         "found": {
-          "type": "string",
-          "description": "The kind of value that is there; `missing` where a member that the route needs, or the whole body, is not there; or `not JSON` where the body is not JSON."
+          "$ref": "#/$defs/MalformedFound",
+          "description": "The kind of value that is there, or `not JSON` where the body is not JSON."
         }
       },
       "required": [
@@ -782,6 +782,60 @@
         "found"
       ],
       "description": "The details of `malformed`, said as a violation says them (types §2.5). They never hold the value."
+    },
+    "MalformedFound": {
+      "description": "What `malformed` found at its position: the kind of value that is there, said as a violation says it (types §2.5), or `not JSON` where the body is not JSON (API §4).",
+      "anyOf": [
+        {
+          "description": "The kind of value that is there: one of JSON's six, or `missing` where a member that the route needs, or the whole body, is not there.",
+          "$ref": "#/$defs/Found"
+        },
+        {
+          "description": "The body is not JSON.",
+          "type": "string",
+          "const": "not JSON"
+        }
+      ]
+    },
+    "Found": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "null",
+          "description": "`null`."
+        },
+        {
+          "type": "string",
+          "const": "boolean",
+          "description": "`true` or `false`."
+        },
+        {
+          "type": "string",
+          "const": "number",
+          "description": "A number, whole or not."
+        },
+        {
+          "type": "string",
+          "const": "string",
+          "description": "A string."
+        },
+        {
+          "type": "string",
+          "const": "array",
+          "description": "An array."
+        },
+        {
+          "type": "string",
+          "const": "object",
+          "description": "An object."
+        },
+        {
+          "type": "string",
+          "const": "missing",
+          "description": "No value at all: a key that is required and not there, or no value where the whole value is meant."
+        }
+      ],
+      "description": "The kind of value that stands at a position, or `missing` where no value stands, as at a key that a schema requires. It is written as its word, such as `boolean`."
     },
     "VersionUnspokenDetails": {
       "type": "object",
