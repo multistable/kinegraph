@@ -703,6 +703,16 @@ name = "kinegraph-ui-files"
 version = "0.1.0-alpha.0"
 
 [[package]]
+name = "kinegraph-validator"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "jsonschema",
+ "kinegraph-pointer",
+ "proptest",
+ "serde_json",
+]
+
+[[package]]
 name = "kinegraph-whoami"
 version = "0.1.0-alpha.0"
 dependencies = [
