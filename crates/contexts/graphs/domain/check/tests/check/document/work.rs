@@ -3,8 +3,12 @@
 //! a choice's cases, default and mode, a wait's length, and an effect's `retry` and
 //! `timeout_seconds` resolved once, the schema of its `main` and its configuration.
 
+use std::num::NonZeroU32;
+
 use graphs::{Exhausted, Name};
-use kinegraph_check::{Choice, Effect, Graph, LockFile, Mode, Shape, Transform, Trigger, Wait};
+use kinegraph_check::{
+    Choice, Duration, Effect, Graph, LockFile, Mode, Shape, Transform, Trigger, Wait,
+};
 use serde_json::{Value, json};
 
 use crate::document::{changed, checked, checked_beside, document};
@@ -96,8 +100,8 @@ fn pinged(node: &Value, manifest: &Value) -> Graph {
 ///
 /// Scenario: the document of a start, a transform, a switch, a wait and a transform is checked;
 /// then the start is given an `event_schema` and an `input_mapping`, the first transform a
-/// `value_schema`, and the switch the mode `all_matches` and a second case, of the port `small`
-/// that its default names.
+/// `value_schema`, the switch the mode `all_matches` and two cases, `small` and then `large`,
+/// against the order of their names, and the wait a length worked out by an expression.
 ///
 /// Expected behavior:
 /// - the start is a trigger of no event schema and no mapping, and then of those written;
@@ -105,8 +109,8 @@ fn pinged(node: &Value, manifest: &Value) -> Graph {
 ///   schema written; the last one's value is `true`;
 /// - the switch's cases are its one case, `large`, with its guard as written, its default port
 ///   `small` and its mode `first_match`, which it leaves out, and then `all_matches`, with its
-///   two cases in the order written;
-/// - the wait lasts `86400`, a whole number.
+///   two cases in the order written, `small` first;
+/// - the wait lasts 86,400 seconds, and then the expression as written.
 #[test]
 fn each_of_kinegraph_s_own_kinds_gives_its_work_by_its_shape() {
     let graph = checked(&document()).unwrap();
@@ -126,10 +130,10 @@ fn each_of_kinegraph_s_own_kinds_gives_its_work_by_its_shape() {
     assert_eq!(cases, [(&name("large"), &guard)]);
     assert_eq!(route.default_port(), Some(&name("small")));
     assert_eq!(route.mode(), Mode::FirstMatch);
-    assert_eq!(wait(&graph, "hold").duration_seconds(), &json!(86400));
+    let day = NonZeroU32::new(86_400).unwrap();
     assert_eq!(
-        wait(&graph, "hold").duration_seconds().as_u64(),
-        Some(86400)
+        wait(&graph, "hold").duration_seconds(),
+        &Duration::Seconds(day)
     );
     let schema = json!({"type": "object"});
     let mapping = json!({"order_id": {"$expr": "event.order_id"}});
@@ -143,8 +147,11 @@ fn each_of_kinegraph_s_own_kinds_gives_its_work_by_its_shape() {
     let document = changed(document, "/nodes/1/with/value_schema", Some(schema.clone()));
     let document = changed(document, "/nodes/2/with/mode", Some(json!("all_matches")));
     let small = json!({"$expr": "steps.amount.output.value <= 100"});
-    let case = json!({"port": "small", "when": small});
-    let document = changed(document, "/nodes/2/with/cases/1", Some(case));
+    let cases = json!([{"port": "small", "when": small}, {"port": "large", "when": guard}]);
+    let document = changed(document, "/nodes/2/with/cases", Some(cases));
+    let seconds = json!({"$expr": "input.seconds"});
+    let at = "/nodes/3/with/duration_seconds";
+    let document = changed(document, at, Some(seconds.clone()));
     let graph = checked(&document).unwrap();
     assert_eq!(trigger(&graph, "start").event_schema(), schema.as_object());
     assert_eq!(trigger(&graph, "start").input_mapping(), Some(&mapping));
@@ -159,7 +166,11 @@ fn each_of_kinegraph_s_own_kinds_gives_its_work_by_its_shape() {
         .iter()
         .map(|case| (case.port(), case.when()))
         .collect();
-    assert_eq!(cases, [(&name("large"), &guard), (&name("small"), &small)]);
+    assert_eq!(cases, [(&name("small"), &small), (&name("large"), &guard)]);
+    assert_eq!(
+        wait(&graph, "hold").duration_seconds(),
+        &Duration::Expression(seconds)
+    );
 }
 
 /// An effect's node gives its work by its kind's manifest: its `retry` and `timeout_seconds`
@@ -170,8 +181,8 @@ fn each_of_kinegraph_s_own_kinds_gives_its_work_by_its_shape() {
 /// configuration of no field.
 ///
 /// Expected behavior:
-/// - each field of the retry is document §2's: 3 attempts, 1 second, a factor of 2, no
-///   error type, `fail`, and 259,200 seconds; `timeout_seconds` is 60;
+/// - each field of the retry is document §2's: 3 attempts, 1 second, a factor of 2, `fail`,
+///   and 259,200 seconds; `timeout_seconds` is 60;
 /// - the schema of `main` is the manifest's; the configuration is none, and then the empty
 ///   object written.
 #[test]
@@ -180,15 +191,18 @@ fn an_effect_gives_its_work_by_its_kind_s_manifest() {
     let ping = effect(&graph, "ping");
     let retry = ping.retry();
     assert_eq!(
-        (retry.attempts(), retry.first_seconds(), retry.factor()),
+        (
+            retry.attempts().get(),
+            retry.first_seconds(),
+            retry.factor()
+        ),
         (3, 1.0, 2.0)
     );
-    assert_eq!(retry.non_retryable_error_types(), [] as [String; 0]);
     assert_eq!(
         (retry.exhausted(), retry.hold_seconds()),
         (Exhausted::Fail, 259_200)
     );
-    assert_eq!(ping.timeout_seconds(), 60);
+    assert_eq!(ping.timeout_seconds().get(), 60);
     let schema = json!({"type": "object", "required": ["pong"]});
     assert_eq!(ping.main_schema(), schema.as_object().unwrap());
     assert_eq!(ping.with(), None);
@@ -201,7 +215,9 @@ fn an_effect_gives_its_work_by_its_kind_s_manifest() {
 ///
 /// Scenario: for each of `attempts`, `first_seconds`, `factor`, `exhausted`, `hold_seconds` and
 /// `timeout_seconds`, a node of `shop.ping@1` and its manifest both state it, each its own
-/// value; only the manifest states it; and neither does.
+/// value; only the manifest states it; and neither does. `exhausted`, of two names, has two
+/// rows: the node's `hold` beside the manifest's `fail`, and the node's `fail` beside the
+/// manifest's `hold`, so that the node's, the manifest's and the page's each differ where read.
 ///
 /// Expected behavior:
 /// - where both state it, the node's; where only the manifest does, the manifest's; where
@@ -209,7 +225,13 @@ fn an_effect_gives_its_work_by_its_kind_s_manifest() {
 #[test]
 fn each_field_is_the_node_s_else_the_manifest_s_else_the_document_page_s() {
     type Read = fn(&Effect) -> Value;
-    let table: [(&str, Value, Value, Value, Read); 6] = [
+    let exhausted: Read = |effect| {
+        json!(match effect.retry().exhausted() {
+            Exhausted::Fail => "fail",
+            Exhausted::Hold => "hold",
+        })
+    };
+    let table: [(&str, Value, Value, Value, Read); 7] = [
         ("attempts", json!(5), json!(4), json!(3), |effect| {
             json!(effect.retry().attempts())
         }),
@@ -228,12 +250,14 @@ fn each_field_is_the_node_s_else_the_manifest_s_else_the_document_page_s() {
             json!("hold"),
             json!("fail"),
             json!("fail"),
-            |effect| {
-                json!(match effect.retry().exhausted() {
-                    Exhausted::Fail => "fail",
-                    Exhausted::Hold => "hold",
-                })
-            },
+            exhausted,
+        ),
+        (
+            "exhausted",
+            json!("fail"),
+            json!("hold"),
+            json!("fail"),
+            exhausted,
         ),
         (
             "hold_seconds",
@@ -274,5 +298,5 @@ fn each_field_is_the_node_s_else_the_manifest_s_else_the_document_page_s() {
         &json!({"retry": {"attempts": 4}}),
     );
     let retry = effect(&both, "ping").retry();
-    assert_eq!((retry.attempts(), retry.factor()), (4, 3.0));
+    assert_eq!((retry.attempts().get(), retry.factor()), (4, 3.0));
 }

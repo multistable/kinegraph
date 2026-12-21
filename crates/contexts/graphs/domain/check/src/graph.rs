@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 
 use crate::lock::Manifest;
 
-pub use shape::{Case, Choice, Effect, Mode, Retry, Shape, Transform, Trigger, Wait};
+pub use shape::{Case, Choice, Duration, Effect, Mode, Retry, Shape, Transform, Trigger, Wait};
 
 /// A workflow's graph: its document, checked. Only [`check`](crate::check) makes one, so what
 /// takes a graph takes nothing that the check did not take (types §1). It is read through its

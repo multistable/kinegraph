@@ -163,7 +163,8 @@ fn stated_by(stated: &Map<String, Value>) -> BTreeSet<String> {
 }
 
 /// Returns the shape of a node of an effect, `object`, by its kind's `manifest`: its `retry`
-/// and `timeout_seconds` resolved, the schema of `main`, and its configuration as written. None
+/// and `timeout_seconds` resolved, the manifest's schema of `main` as written, and its
+/// configuration as written. None
 /// where a value that it reads is not of its form, which the check has refused.
 pub(crate) fn effect(object: &Map<String, Value>, manifest: &Manifest) -> Option<Shape> {
     let stated = manifest.written();

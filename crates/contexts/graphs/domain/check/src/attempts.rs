@@ -3,6 +3,8 @@
 //! node and its kind's manifest write alike (document §2, manifest §1), and each resolved once,
 //! from the node, else the manifest, else document §2.
 
+use std::num::NonZeroU32;
+
 use graphs::Exhausted;
 use pointer::Pointer;
 use serde_json::{Map, Value};
@@ -97,15 +99,12 @@ fn at_least(value: &Value, least: f64) -> bool {
     value.as_f64().is_some_and(|number| number >= least)
 }
 
-/// Returns `retry`, resolved once: each of its six fields as the node's `retry` states it, else
-/// as the manifest's `retry` states it, else as document §2 gives it. None where a field that
-/// one states is not of its form, which the check has refused.
+/// Returns `retry`, resolved once: each of its fields but `non_retryable_error_types`, which the
+/// check refuses where stated, as the node's `retry` states it, else as the manifest's `retry`
+/// states it, else as document §2 gives it. None where a field that one states is not of its
+/// form, which the check has refused.
 pub(crate) fn resolved(node: Option<&Value>, manifest: Option<&Value>) -> Option<Retry> {
     let stated = [node, manifest].map(|retry| retry.and_then(Value::as_object));
-    let texts = |value: &Value| {
-        let items = value.as_array()?.iter().map(Value::as_str);
-        items.map(|text| text.map(str::to_owned)).collect()
-    };
     let exhausted = |value: &Value| {
         let name = value.as_str()?;
         EXHAUSTED
@@ -114,19 +113,27 @@ pub(crate) fn resolved(node: Option<&Value>, manifest: Option<&Value>) -> Option
             .map(|(_, it)| *it)
     };
     Some(Retry {
-        attempts: field(stated, "attempts", count, 3)?,
+        attempts: field(
+            stated,
+            "attempts",
+            positive,
+            NonZeroU32::MIN.saturating_add(2),
+        )?,
         first_seconds: field(stated, "first_seconds", Value::as_f64, 1.0)?,
         factor: field(stated, "factor", Value::as_f64, 2.0)?,
-        non_retryable_error_types: field(stated, "non_retryable_error_types", texts, Vec::new())?,
         exhausted: field(stated, "exhausted", exhausted, Exhausted::Fail)?,
         hold_seconds: field(stated, "hold_seconds", count, 259_200)?,
     })
 }
 
 /// Returns `timeout_seconds`, resolved once: as the node states it, else as the manifest
-/// states it, else 60 (document §2). None where the one that holds is not a count.
-pub(crate) fn timeout_resolved(node: Option<&Value>, manifest: Option<&Value>) -> Option<u32> {
-    node.or(manifest).map_or(Some(60), count)
+/// states it, else 60 (document §2). None where the one that holds is not a count of 1 or more.
+pub(crate) fn timeout_resolved(
+    node: Option<&Value>,
+    manifest: Option<&Value>,
+) -> Option<NonZeroU32> {
+    node.or(manifest)
+        .map_or(Some(NonZeroU32::MIN.saturating_add(59)), positive)
 }
 
 /// Returns the field `name` of the first of `stated` that states it, read by `read`; `left_out`
@@ -156,4 +163,10 @@ fn field<T>(
 )]
 fn count(value: &Value) -> Option<u32> {
     whole(value, 0.0, MOST_COUNT).then(|| value.as_f64().map(|count| count as u32))?
+}
+
+/// Returns `value` as a count of 1 or more, which the check proves of `attempts` and
+/// `timeout_seconds`.
+fn positive(value: &Value) -> Option<NonZeroU32> {
+    count(value).and_then(NonZeroU32::new)
 }

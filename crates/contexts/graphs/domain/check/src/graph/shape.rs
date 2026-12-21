@@ -3,6 +3,8 @@
 //! fields, typed where the check has read them, and as the document writes them where a value
 //! may be an expression or a guard.
 
+use std::num::NonZeroU32;
+
 use graphs::{Exhausted, Name};
 use serde_json::{Map, Value};
 
@@ -65,27 +67,38 @@ pub enum Mode {
 /// How long a wait lasts (kinds §4).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Wait {
-    pub(crate) duration_seconds: Value,
+    pub(crate) duration_seconds: Duration,
 }
 
-/// What an effect's node does, by its kind's manifest: how its work is tried, what its port
-/// `main` emits, and its configuration (document §2, manifest §1, §3).
+/// How long a wait lasts, as its node writes `duration_seconds` (kinds §4): a literal, which the
+/// check has read, or an expression, which a run works out.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Duration {
+    /// A literal: a whole number of seconds, from 1 to 2,592,000.
+    Seconds(NonZeroU32),
+    /// An expression, as written, which gives the number of seconds in a run.
+    Expression(Value),
+}
+
+/// What an effect's node does, by its kind's manifest: how its work is tried, the manifest's
+/// schema of its port `main`, and its configuration (document §2, manifest §1, §3).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Effect {
     pub(crate) retry: Retry,
-    pub(crate) timeout_seconds: u32,
+    pub(crate) timeout_seconds: NonZeroU32,
     pub(crate) main_schema: Map<String, Value>,
     pub(crate) with: Option<Map<String, Value>>,
 }
 
 /// How an effect's work is tried again, resolved once: each field as the node states it, else
-/// as its kind's manifest states it, else as document §2 gives it where both leave it out.
+/// as its kind's manifest states it, else as document §2 gives it where both leave it out. The
+/// error types after which no attempt is made are not here: the check reads no stated list yet,
+/// and refuses one.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Retry {
-    pub(crate) attempts: u32,
+    pub(crate) attempts: NonZeroU32,
     pub(crate) first_seconds: f64,
     pub(crate) factor: f64,
-    pub(crate) non_retryable_error_types: Vec<String>,
     pub(crate) exhausted: Exhausted,
     pub(crate) hold_seconds: u32,
 }
@@ -158,10 +171,10 @@ impl Case {
 }
 
 impl Wait {
-    /// Returns how long the wait lasts, as the document writes it: a whole number of seconds
-    /// from 1 to 2,592,000, or an expression.
+    /// Returns how long the wait lasts: a whole number of seconds from 1 to 2,592,000, or an
+    /// expression as written.
     #[must_use]
-    pub fn duration_seconds(&self) -> &Value {
+    pub fn duration_seconds(&self) -> &Duration {
         &self.duration_seconds
     }
 }
@@ -176,12 +189,13 @@ impl Effect {
     /// Returns how long one attempt may take, in seconds: as the node states it, else as its
     /// kind's manifest states it, else 60 (document §2).
     #[must_use]
-    pub fn timeout_seconds(&self) -> u32 {
+    pub fn timeout_seconds(&self) -> NonZeroU32 {
         self.timeout_seconds
     }
 
-    /// Returns the schema of what the port `main` emits, as the kind's manifest writes it
-    /// (manifest §3).
+    /// Returns the kind's manifest's schema of its port `main`, as written (manifest §3). A
+    /// position that the manifest leaves to the node with `x-stated-by` is not resolved in it:
+    /// the node's schema for that position is in its configuration, [`with`](Self::with).
     #[must_use]
     pub fn main_schema(&self) -> &Map<String, Value> {
         &self.main_schema
@@ -197,7 +211,7 @@ impl Effect {
 impl Retry {
     /// Returns how many attempts the work gets: 3 where the node and the manifest leave it out.
     #[must_use]
-    pub fn attempts(&self) -> u32 {
+    pub fn attempts(&self) -> NonZeroU32 {
         self.attempts
     }
 
@@ -211,13 +225,6 @@ impl Retry {
     #[must_use]
     pub fn factor(&self) -> f64 {
         self.factor
-    }
-
-    /// Returns the error types after which no further attempt is made: none where both leave
-    /// them out, which in this build they do, since the check refuses them where stated.
-    #[must_use]
-    pub fn non_retryable_error_types(&self) -> &[String] {
-        &self.non_retryable_error_types
     }
 
     /// Returns what follows the last failed attempt: `fail` where both leave it out.

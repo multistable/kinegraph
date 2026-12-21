@@ -264,7 +264,7 @@ const MOST_WHOLE: f64 = 9_007_199_254_740_992.0;
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    reason = "a double with no fraction and a magnitude of at most 2^53 is held exactly by an               integer of 64 bits, of its sign"
+    reason = "a double with no fraction and a magnitude of at most 2^53 is held exactly by an integer of 64 bits, of its sign"
 )]
 fn kept(double: f64) -> Option<Number> {
     if double.fract() != 0.0 || double.abs() > MOST_WHOLE {
