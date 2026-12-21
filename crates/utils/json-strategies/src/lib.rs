@@ -5,7 +5,7 @@ use proptest::collection::{btree_map, vec};
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
 use serde_json::{Map, Value};
 
-/// Returns pairs of values that are equal by construction. A whole number is written on each side as `1` or as `1.0`, each side chosen on its own; all else is the same on both sides.
+/// Returns pairs of values that are equal by construction. A whole number is written on each side as `1` or as `1.0`, each side chosen on its own, and an object's keys stand in one order on one side and in the reverse order on the other; all else is the same on both sides.
 pub fn twins() -> impl Strategy<Value = (Value, Value)> {
     let same = prop_oneof![
         Just(Value::Null),
