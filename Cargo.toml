@@ -15,6 +15,7 @@ members = [
     "crates/formats/access",
     "crates/formats/graphs",
     "crates/formats/output",
+    "crates/formats/releases",
     "crates/formats/runs",
     "crates/hosts/kinegraph",
     "crates/mechanisms/canonical",
@@ -58,6 +59,7 @@ publish = false
 # build links.
 [workspace.dependencies]
 access = { package = "kinegraph-access", path = "crates/formats/access" }
+canonical = { package = "kinegraph-canonical", path = "crates/mechanisms/canonical" }
 deployed-spaces = { package = "kinegraph-deployed-spaces", path = "crates/contexts/access/ports/deployed-spaces" }
 found = { package = "kinegraph-found", path = "crates/utils/found" }
 graphs = { package = "kinegraph-graphs", path = "crates/formats/graphs" }

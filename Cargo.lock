@@ -656,6 +656,7 @@ dependencies = [
 name = "kinegraph-machine"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-canonical",
  "kinegraph-graphs",
  "kinegraph-runs",
 ]
@@ -709,6 +710,16 @@ dependencies = [
  "kinegraph-access",
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "kinegraph-releases"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-graphs",
+ "schemars",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -33,6 +33,20 @@ pub(crate) const ADDRESS: Setting = Setting {
     option: None,
 };
 
+/// `store.kind`: where the store is kept.
+pub(crate) const STORE_KIND: Setting = Setting {
+    name: "store.kind",
+    variable: Some("KINEGRAPH_STORE_KIND"),
+    option: None,
+};
+
+/// `store.data`: the file of a `sqlite` store.
+pub(crate) const STORE_DATA: Setting = Setting {
+    name: "store.data",
+    variable: Some("KINEGRAPH_STORE_DATA"),
+    option: None,
+};
+
 /// `access.credentials`: the listed credentials.
 pub(crate) const CREDENTIALS: Setting = Setting {
     name: "access.credentials",
@@ -41,7 +55,14 @@ pub(crate) const CREDENTIALS: Setting = Setting {
 };
 
 /// Every setting that a start reads, in the order of settings §2.
-pub(crate) const SETTINGS: [&Setting; 4] = [&MODE, &LISTEN, &ADDRESS, &CREDENTIALS];
+pub(crate) const SETTINGS: [&Setting; 6] = [
+    &MODE,
+    &LISTEN,
+    &ADDRESS,
+    &STORE_KIND,
+    &STORE_DATA,
+    &CREDENTIALS,
+];
 
 /// Returns the option of each setting that a start takes as an option, in the order of settings §2: those that an invocation may give it, beside `--config`.
 ///
