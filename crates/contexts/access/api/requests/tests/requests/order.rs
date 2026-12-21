@@ -2,7 +2,7 @@
 //! H1 and H2: every request is judged in one order, and every refusal is a problem (API §10). A request that fails several steps is refused by the earliest, with the reply that it would get had it failed that step alone.
 
 use access::Role;
-use output::Reason;
+use output::{Context, Reason};
 
 use crate::served::{Asked, For, OTHER, OWN, PLANTED, bearer, in_production, problem_of};
 
@@ -113,6 +113,31 @@ fn a_call_in_a_space_by_another_method_names_no_route() {
         let replied = in_production(&asked(&[]).by(method)).unwrap();
 
         assert_eq!(problem_of(&replied), Some(Reason::UnknownRoute), "{method}");
+    }
+}
+
+/// A call in a space is named under its own context's segment alone: under another's, its address names no route.
+///
+/// Scenario: runs' call `deploy`, with no fault, is asked under the segment of each other context.
+///
+/// Expected behavior:
+/// - each is a problem of `unknown_route`, since its address names no call (API §3, step 2).
+#[test]
+fn a_call_in_a_space_under_another_context_names_no_route() {
+    for context in Context::ALL
+        .into_iter()
+        .filter(|&context| context != Context::Runs)
+    {
+        let asked = Asked::post(&format!("/v1/spaces/{OWN}/{}/deploy", context.name()))
+            .with("authorization", &bearer(Role::Admin, For::Own))
+            .body("{}");
+        let replied = in_production(&asked).unwrap();
+
+        assert_eq!(
+            problem_of(&replied),
+            Some(Reason::UnknownRoute),
+            "{context:?}"
+        );
     }
 }
 

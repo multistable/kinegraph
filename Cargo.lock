@@ -569,10 +569,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-json-strategies"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "proptest",
+ "serde_json",
+]
+
+[[package]]
 name = "kinegraph-jsonata"
 version = "0.1.0-alpha.0"
 dependencies = [
  "jsonata-core",
+ "kinegraph-json-strategies",
  "proptest",
  "serde_json",
 ]
@@ -587,12 +596,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-machine"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-graphs",
+]
+
+[[package]]
 name = "kinegraph-output"
 version = "0.1.0-alpha.0"
 dependencies = [
  "jsonschema",
  "kinegraph-access",
  "kinegraph-graphs",
+ "kinegraph-pointer",
  "kinegraph-runs",
  "schemars",
  "serde",
@@ -601,9 +618,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-pointer"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "proptest",
+ "regex",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "kinegraph-predicate"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-json-strategies",
  "proptest",
  "regex",
  "serde_json",
@@ -629,6 +658,7 @@ dependencies = [
  "kinegraph-deployed-spaces",
  "kinegraph-listen",
  "kinegraph-output",
+ "kinegraph-pointer",
  "kinegraph-principals",
  "kinegraph-whoami",
  "serde",
