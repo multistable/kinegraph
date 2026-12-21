@@ -223,15 +223,16 @@ def test_a_worker_of_no_kind_no_slot_or_more_than_take_asks_for_does_not_start(
     assert refused.value.details == {"argument": argument, "expected": wanted}
 
 
-def test_a_worker_beats_and_waits_within_the_bounds_of_its_page() -> None:
+def test_a_worker_beats_within_its_page_and_waits_as_its_module_says() -> None:
     """A worker beats every 30 seconds at least, and waits from 1 second to 30 to ask again.
 
     Scenario: the beat's interval and the first and last waits are read as the module states them,
-    which the other worker tests make short.
+    which the other worker tests make short. The beat's bound is the page's (worker §4); the waits
+    are the module's own, which no page states.
 
     Expected behavior:
-    - the beat's interval is 30 seconds at most (worker §4);
-    - the first wait is 1 second, and the last 30.
+    - the beat's interval is 30 seconds at most, as worker §4 asks;
+    - the first wait is 1 second, and the last 30, as the module says.
     """
     stated = vars(worker)
 
