@@ -25,7 +25,7 @@ Owns, in the validator's sense:
 - **unmet**, of a keyword: one that a value does not meet, with where it stands in the value and in the schema, what the schema holds there and the kind of value found.
 - **unread**, of a schema: why it cannot be read: a draft that is not read, an `$id` below its root, a reference that does not resolve inside it, a pattern that the package compiles and the `regex` crate does not read, or a schema that its draft's own schema refuses or whose root `$id` is no URI.
 
-Reads from below: **found**, the kind of the value at a place, from `crates/utils/found`; and a **pointer** with its **lenient reading**, from `crates/utils/pointer`.
+Reads from below: **found**, the kind of the value at a place, from `crates/utils/found`; and a **pointer**, its **steps** and its **lenient reading**, from `crates/utils/pointer`.
 
 ## Commands
 

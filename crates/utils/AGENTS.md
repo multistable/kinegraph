@@ -25,7 +25,7 @@ Owns, each in RFC 6901's sense:
 
 - **pointer**: a JSON Pointer, from the whole of a value down to one value in it. The empty pointer is the whole value.
 - **step**, of a pointer: one key of an object or one index of a list, which the RFC calls a reference token. Its text does not tell a key from an index.
-- **lenient reading**, of a pointer's text: its steps read as the RFC reads them, but for a `~` that escapes nothing, which is read as itself with the character after it. It is for the text in which a JSON Schema package writes a reference's target, and for no other.
+- **lenient reading**, of a pointer's text: its steps read as the RFC reads them, but for a `~` that escapes nothing, which is read as itself with the character after it. It is for the paths that a JSON Schema package writes, where the place of a keyword reached through a reference holds the reference's target as the schema wrote it, and for no other text.
 
 Owns, in JSON's sense:
 
