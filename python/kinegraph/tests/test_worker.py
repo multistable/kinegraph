@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-"""What a worker's program gives where it is asked for its manifests, before it takes any job.
+"""What a worker's program gives where it is asked for its manifests, or refuses to start.
+
+How a worker takes jobs and settles them is in `test_worker_served.py`.
 
 The kinds are made of the shop's plain handler in `shop.py`, each under its own kind's name.
 """
@@ -14,13 +16,17 @@ import jsonschema
 import pytest
 from shop import EXAMPLES, plain
 
-from kinegraph import effect
+from kinegraph import effect, worker
+from kinegraph.server import NotStarted
 from kinegraph.worker import Worker
 
 # The schema that every lock file passes.
 SCHEMA = json.loads(
     (Path(__file__).parents[3] / "contracts/schemas/lock.v1.json").read_text("utf-8")
 )
+
+# The longest that worker §4 lets a worker go between two beats for an attempt, in seconds.
+BEAT_AT_MOST = 30
 
 # A description that holds a letter outside ASCII.
 SERVED = "Serve an order at the café."
@@ -115,23 +121,23 @@ def test_two_kinds_of_one_kind_and_version_write_no_lock_file(
 def test_a_program_not_asked_for_its_manifests_as_its_last_argument_writes_none(
     argv: list[str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Only `--manifests` as the last argument asks for the lock file.
+    """Only `--manifests` as the last argument asks for the lock file; else the program is a worker.
 
-    Scenario: a worker is run with no argument, with `--manifests` before another argument, and
-    with `--manifests` that holds a value.
+    Scenario: a program is run, told no space, with no argument, with `--manifests` before
+    another argument, and with `--manifests` that holds a value.
 
     Expected behavior:
-    - it is refused, as a worker takes no job yet, and the refusal says how it is asked;
+    - it starts as a worker, which is refused as it is told no space;
     - it writes nothing to standard output.
     """
     monkeypatch.setattr(sys, "argv", argv)
+    for name in [name for name in os.environ if name.startswith("KINEGRAPH_")]:
+        monkeypatch.delenv(name)
 
-    with pytest.raises(NotImplementedError) as refused:
+    with pytest.raises(NotStarted) as refused:
         Worker([effect("shop.refund@1", examples=EXAMPLES)(plain)]).run()
 
-    assert str(refused.value) == (
-        "a worker takes no job yet: its program runs with `--manifests` as its last argument"
-    )
+    assert refused.value.reason == "no_space"
     assert capsys.readouterr().out == ""
 
 
@@ -165,7 +171,7 @@ def test_the_program_writes_its_manifests_or_nothing_and_needs_nothing_it_is_tol
         **{name: value for name, value in os.environ.items() if not name.startswith("KINEGRAPH_")},
         "KINEGRAPH_SERVER": "not an address",
         "PYTHONIOENCODING": "latin-1",
-        "PYTHONPATH": os.pathsep.join([str(tests), str(tests.parent / "src")]),
+        "PYTHONPATH": os.pathsep.join([str(tests / "aids"), str(tests.parent / "src")]),
     }
 
     ran = subprocess.run(
@@ -186,3 +192,51 @@ def test_the_program_writes_its_manifests_or_nothing_and_needs_nothing_it_is_tol
             ("shop.order", SERVED),
             ("shop.refund", SERVED),
         ]
+
+
+@pytest.mark.parametrize(
+    ("kinds", "max_jobs", "expected"),
+    [
+        pytest.param(1, 0, ("max_jobs", "a whole number from 1 to 100"), id="no-slot"),
+        pytest.param(1, 101, ("max_jobs", "a whole number from 1 to 100"), id="101-slots"),
+        pytest.param(0, 1, ("handlers", "one handler at least"), id="no-kind"),
+    ],
+)
+def test_a_worker_of_no_kind_no_slot_or_more_than_take_asks_for_does_not_start(
+    kinds: int, max_jobs: int, expected: tuple[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A worker carries a kind at least, and holds from 1 to 100 attempts at once, as `take` asks.
+
+    Scenario: a worker of one kind is made with 0 slots, and with 101, and one of no kind with one
+    slot; each is run with no argument.
+
+    Expected behavior:
+    - its start is refused as `invalid_argument`, whose details name what it was given wrongly and
+      what was expected.
+    """
+    monkeypatch.setattr(sys, "argv", ["worker"])
+    carried = [effect("shop.refund@1", examples=EXAMPLES)(plain)] * kinds
+
+    with pytest.raises(NotStarted) as refused:
+        Worker(carried, max_jobs=max_jobs).run()
+
+    argument, wanted = expected
+    assert refused.value.reason == "invalid_argument"
+    assert refused.value.details == {"argument": argument, "expected": wanted}
+
+
+def test_a_worker_beats_within_its_page_and_waits_as_its_module_says() -> None:
+    """A worker beats every 30 seconds at least, and waits from 1 second to 30 to ask again.
+
+    Scenario: the beat's interval and the first and last waits are read as the module states them,
+    which the other worker tests make short. The beat's bound is the page's (worker §4); the waits
+    are the module's own, which no page states.
+
+    Expected behavior:
+    - the beat's interval is 30 seconds at most, as worker §4 asks;
+    - the first wait is 1 second, and the last 30, as the module says.
+    """
+    stated = vars(worker)
+
+    assert stated["_BEAT_SECONDS"] <= BEAT_AT_MOST
+    assert (stated["_FIRST_WAIT"], stated["_LAST_WAIT"]) == (1.0, 30.0)

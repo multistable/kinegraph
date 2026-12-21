@@ -8,13 +8,13 @@
 - **An edge that reads a firing has a state only once that firing has settled, and a join waits until each of its in-edges has one:** an in-edge whose firing has not settled is never read as not taken. Held by `an_edge_has_no_state_while_its_firing_has_not_settled` and `a_join_waits_while_an_in_edge_has_no_state`.
 - **`edge_state` reads the state of an edge that reads a firing,** from that firing's phase and the port that the edge leaves, as foundations §2.2 says. An edge that reads a token, or nothing (foundations §2.1), is not read by `edge_state`. Held by `an_edge_reads_a_settled_firing_by_the_port_that_it_leaves`.
 - **A guard that cannot be evaluated is never read as false:** `edge_state` hands its failure back. A guard is read only where the edge would be taken were it to hold. Held by `a_guard_that_cannot_be_evaluated_is_handed_back_where_it_is_read`.
-- **A firing's phase moves only forward:** from pending, through running or not, to one settled phase, which never changes (law L3). A running firing never settles as `skipped` or `upstream_failed`, each of which says that no work was asked for. Held by `all_holds_every_phase_in_the_order_of_the_page`, `five_phases_are_settled`, `a_phase_moves_only_forward` and `a_firing_settles_once_whatever_it_is_asked_to_move_to`.
+- **A firing's phase moves only forward:** from pending, through running or not, to one settled phase, which never changes (law L3). A running firing never settles as `skipped` or `upstream_failed`, each of which says that no work was asked for. `move_phase` is the one move. Held by `a_phase_moves_only_forward` and `a_firing_settles_once_whatever_it_is_asked_to_move_to`. The seven phases, and which five are settled, are formats' runs' `Phase`, held there by `all_holds_every_phase_in_the_order_of_the_page` and `five_phases_are_settled`.
 - **A behaviour of the engine that kinegraph replaces is ported as [the porting guide](../../../docs/guide/porting.md) says:** from the pages, with each difference named. Held by a reader.
 - **Change this file in the change that adds a crate to the context, or a rule of its own.**
 
 ## Map
 
-- `domain/machine`: the machine's pure core: what a node's join comes to, the state of an edge, and the phase of a firing (foundations §2.2, §2.3).
+- `domain/machine`: the machine's pure core: what a node's join comes to, the state of an edge, and how a firing's phase moves (foundations §2.2, §2.3).
 
 ## Language
 

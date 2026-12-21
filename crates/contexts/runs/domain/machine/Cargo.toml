@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-machine"
-description = "The machine's pure core: what a join comes to, the state of an edge, and the phase of a firing, which moves only forward."
+description = "The machine's pure core: what a join comes to, the state of an edge, and how the phase of a firing moves: only forward."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,6 +13,8 @@ publish.workspace = true
 workspace = true
 
 # The machine reads no clock, draws nothing at random and opens no connection (law L1),
-# so it takes only what is pure. `graphs` states a node's join (document §2).
+# so it takes only what is pure. `graphs` states a node's join (document §2), and
+# `runs` a firing's phase (foundations §2.3).
 [dependencies]
 graphs.workspace = true
+runs.workspace = true
