@@ -1,4 +1,4 @@
-`python/` is the uv workspace of the Python packages: `kinegraph`, with the models of what the program answers. The root hub holds for it too.
+`python/` is the uv workspace of the Python packages: `kinegraph`, with the models of what the program answers and of the worker's calls. The root hub holds for it too.
 
 ## Rules
 
@@ -6,8 +6,9 @@
 - **A module imports only what is below it.** `[tool.importlinter]` holds the order, the six contexts as `crates/map.toml` lists them, and a module that no line names is refused: name a new module on its line in the change that adds it. Held by the check `imports`.
 - **Every name has its type:** pyright reads the packages and their tests as strict, and neither `Any` nor `cast` is imported. Held by the check `pyright` and by `ruff/TID251`.
 - **Every family of ruff's rules is on,** and each exception stands in the settings with its reason. Held by the check `ruff`.
-- **`python/kinegraph/src/kinegraph/describe.py` is written from `contracts/schemas/describe.v1.json`,** never by hand. Held by the check `models`.
-- **A test file mirrors its module:** `python/kinegraph/tests/test_<module>.py` for `python/kinegraph/src/kinegraph/<module>.py`. Held by a reader.
+- **A model is written from its schema, never by hand,** by the generator that its head names. Held by the checks `models` and `worker-models`.
+- **A model writes a body and reads a reply; its schema judges a body that another wrote,** as a model takes text for a number and reads null as left out. Held by a reader.
+- **A test file mirrors its module:** `python/kinegraph/tests/test_<module>.py` for `python/kinegraph/src/kinegraph/<module>.py`, and `python/kinegraph/tests/<package>/test_<module>.py` for a module inside a package. Held by a reader.
 - **A test ends within 4 seconds, and a warning fails it.** Held by the settings `timeout` and `filterwarnings` in `[tool.pytest.ini_options]`.
 - **The code is read as Python 3.11,** the oldest that the packages support. Held by the setting `pythonVersion` in `[tool.pyright]`.
 - **Change this file in the change that adds a package, or a rule that is Python's alone.**
@@ -27,5 +28,5 @@ cargo xtask verify --member python  # every check of the member
 uv run --directory python --locked pytest kinegraph/tests/test_describe.py  # one file's tests
 uv run --directory python --locked ruff format  # lays the files out
 uv run --directory python --locked ruff rule T201  # what a rule asks, and why
-uv run --directory python --locked datamodel-codegen  # writes the model again
+uv run --directory python --locked datamodel-codegen [--profile worker]  # writes a model again
 ```
