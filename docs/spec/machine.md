@@ -215,7 +215,7 @@ A run's state is one value. It holds:
 - every firing, by its key, with its phase, the ports that it made active, and its error;
 - the log of tokens, each with its id, node, port, tag and payload;
 - every id that was taken, so that a duplicate is known;
-- what is open: each job, timer, called run, approval and held firing, by its key, and with an open question its `answer_schema`;
+- what is open: each job, timer, called run, approval and held firing, by its key; with a timer, the instant at which it was set and the instant that it is set to; and with an open question its `answer_schema`;
 - for each job that is open, and for the job of each held firing, the number of its newest attempt, and how many of its attempts §5.3 counts;
 - for each open firing whose work a worker does, its configuration as it was resolved when the firing started, and for each open job that a process asked for, its configuration (§5.11);
 - for each firing of a process, the ids that its turns gave the jobs and the approvals that they asked for, in the order in which they asked for them;
@@ -236,6 +236,7 @@ These add to the words of the pages that this one builds on.
 | **turn** | one piece of a process's work: the state and one event go in, and the state, emissions, timers, and the jobs and the approvals that it asks for come out |
 | **event**, of a process | what one turn takes: the process's start, a message of its own, one of its timers, or the end of a job or of an approval that it asked for |
 | **asked**, of a job or an approval | one that a turn of a process asked for (§5.11). The command `ask` opens every approval, an approval node's too, and the record's field `asked` holds what every approval asks a person: its title and its context, and a question's `answer_schema` (record §2.2, §2.7) |
+| **reached**, of a firing | its phase together with what that phase holds: the ports that a firing which succeeded made active, and the error of one that failed (§7). The phase is the name alone |
 
 Never said, with what is said instead:
 
