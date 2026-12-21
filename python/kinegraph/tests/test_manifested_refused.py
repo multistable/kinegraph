@@ -7,6 +7,7 @@ handler's form and of its failures is in `test_handlers_refused.py`.
 """
 
 import functools
+import re
 import wsgiref
 from collections.abc import Callable
 from decimal import Decimal
@@ -292,6 +293,11 @@ async def blobbed(job: Job, config: Order) -> Blob:
     return Blob(data=(job.key + config.order_id).encode())
 
 
+def refused(model: str, where: str, said: str) -> str:
+    """Returns the words of an example's refusal: the model, pydantic's location and message."""
+    return f"`{model}`, which pydantic refuses at its location `{where}`: {said}"
+
+
 @pytest.mark.parametrize(
     ("handler", "given", "reason"),
     [
@@ -381,31 +387,31 @@ async def blobbed(job: Job, config: Order) -> Blob:
         pytest.param(
             stamped,
             {"examples": [Example(Stamped(order_id="o"), Slip(slip_id="r"))]},
-            "is not read by `Stamped` at `/stamp`",
+            refused("Stamped", "stamp", "Extra inputs are not permitted"),
             id="example-with-a-computed-field",
         ),
         pytest.param(
             renamed,
             {"examples": [Example(Renamed.model_validate({"orderId": "o"}), Slip(slip_id="r"))]},
-            "is not read by `Renamed` at `/orderId`",
+            refused("Renamed", "orderId", "Field required"),
             id="example-with-two-aliases",
         ),
         pytest.param(
             hidden,
             {"examples": [Example(Hidden(order_id="o"), Slip(slip_id="r"))]},
-            "is not read by `Hidden` at `/order_id`: Field required",
+            refused("Hidden", "order_id", "Field required"),
             id="example-without-an-excluded-field",
         ),
         pytest.param(
             counted,
             {"examples": [Example(Counted.model_construct(cents=0), Slip(slip_id="r"))]},
-            "is not read by `Counted` at `/cents`: Input should be greater than or equal to 1",
+            refused("Counted", "cents", "Input should be greater than or equal to 1"),
             id="example-of-a-refused-value",
         ),
         pytest.param(
             either,
             {"examples": [Example(Either.model_construct(v=0), Slip(slip_id="r"))]},
-            "is not read by `Either` at `/v`: ",
+            refused("Either", "v.constrained-int", "Input should be greater than or equal to 1"),
             id="example-of-a-value-no-member-of-a-union-reads",
         ),
         pytest.param(
@@ -415,7 +421,7 @@ async def blobbed(job: Job, config: Order) -> Blob:
                     Example(Negated.model_construct(line=Limited(limit=5)), Slip(slip_id="r"))
                 ]
             },
-            "is not read by `Negated` at `/line/limit`: Input should be greater than or equal to 0",
+            refused("Negated", "line.limit", "Input should be greater than or equal to 0"),
             id="example-of-a-value-that-the-model-makes",
         ),
         pytest.param(
@@ -443,5 +449,5 @@ def test_what_no_manifest_can_state_is_refused(
     Expected behavior:
     - each is refused as `NotAnEffect`, with the library's reason.
     """
-    with pytest.raises(NotAnEffect, match=reason.replace("(", r"\(")):
+    with pytest.raises(NotAnEffect, match=re.escape(reason)):
         decorated(handler, **given)

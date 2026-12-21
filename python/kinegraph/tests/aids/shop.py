@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The shop whose kinds the handlers' and the worker's tests write, and what their files share.
+"""The shop whose kinds the tests write, and what their files share.
 
 Each name that a test file reads here stands in two test files or more, and is written once.
 """

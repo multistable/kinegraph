@@ -145,18 +145,15 @@ def examples_of(
         try:
             config.model_validate_json(json.dumps(given))
         except ValidationError as error:
+            # Where the model says the fault is, as pydantic writes its location in its own error:
+            # its steps, keys and the labels of union members among them, joined by `.`.
             first = error.errors()[0]
-            loc = list(first["loc"])
-            # The deepest place that `loc` reaches in what was written, so that a union's label,
-            # which names no place, is not written as one; one past it where a member is missing.
-            deepest = max(_reached(given, loc), key=len)
-            if first["type"] == "missing":
-                deepest = (*deepest, loc[-1])
+            where = ".".join(str(step) for step in first["loc"])
             why = (
                 f"an example's configuration, as the manifest writes it, is not read by "
-                f"`{config.__qualname__}` at `{_pointer(deepest)}`: {first['msg']}. A model may "
-                "write what it does not read, such as a computed field or a field whose two "
-                "aliases differ"
+                f"`{config.__qualname__}`, which pydantic refuses at its location `{where}`: "
+                f"{first['msg']}. A model may write what it does not read, such as a computed "
+                "field or a field whose two aliases differ"
             )
             raise NotAnEffect(why) from error
         held.append(

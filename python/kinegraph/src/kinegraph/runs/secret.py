@@ -8,7 +8,8 @@ with each value replaced by `[withheld]`.
 
 Laws:
 - a value is the text of the file `<folder>/<space>/<name>`, opened by that path at every attempt
-  and read whole; no folder is listed, and no value is kept from one attempt to the next;
+  and read whole; no folder is listed, and no value is kept from one attempt to the next, in
+  the library or in a module that it calls;
 - a file that ends with a carriage return and a line feed, or else with a line feed, and holds
   no other line feed, gives the text before that ending, and any other file everything that it
   holds, a byte-order mark and a space at either end among it;
@@ -123,21 +124,42 @@ def withheld(body: Model, values: Sequence[str]) -> dict[str, JsonValue]:
     found = sorted({value for value in values if len(value) >= _SHORTEST}, key=len, reverse=True)
     if not found:
         return read
-    pattern = re.compile("|".join(re.escape(value) for value in found))
 
     def kept(value: JsonValue) -> JsonValue:
         if isinstance(value, str):
-            return pattern.sub(_WITHHELD, value)
+            return _hidden(value, found)
         if isinstance(value, list):
             return [kept(item) for item in value]
         if isinstance(value, dict):
-            return {pattern.sub(_WITHHELD, key): kept(item) for key, item in value.items()}
+            return {_hidden(key, found): kept(item) for key, item in value.items()}
         return value
 
     for settled in ("result", "failure"):
         if settled in read:
             read[settled] = kept(read[settled])
     return read
+
+
+def _hidden(text: str, found: Sequence[str]) -> str:
+    """Returns a text with each value found in it replaced, trying the values in the order given.
+
+    It is read from its start: where a value begins, the first that does is replaced, and the
+    reading goes on after it, and elsewhere a character is kept. No regular expression is built:
+    the `re` module keeps each pattern that it compiles, which would keep the values it holds.
+    """
+    if not any(value in text for value in found):
+        return text
+    kept: list[str] = []
+    at = 0
+    while at < len(text):
+        value = next((value for value in found if text.startswith(value, at)), None)
+        if value is None:
+            kept.append(text[at])
+            at += 1
+        else:
+            kept.append(_WITHHELD)
+            at += len(value)
+    return "".join(kept)
 
 
 def _place(config: JsonValue, at: str) -> Callable[[str], None]:
