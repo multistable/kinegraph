@@ -13,18 +13,24 @@ mod revisions;
 #[cfg(test)]
 use serde_json::{Value, json};
 
-/// Returns the manifest of the effect `shop.pay@1`, of no configuration, described by `description`.
+/// Returns the manifest of the effect `kind` at `version`, of no configuration, described by `description`.
 #[cfg(test)]
-fn pay(description: &str) -> Value {
+fn effect(kind: &str, version: &str, description: &str) -> Value {
     json!({
         "manifest": 1,
-        "kind": "shop.pay",
-        "version": "1",
+        "kind": kind,
+        "version": version,
         "shape": "effect",
         "description": description,
         "config": {"type": "object", "additionalProperties": false},
         "ports": {"main": {"schema": {"type": "object"}}}
     })
+}
+
+/// Returns the manifest of the effect `shop.pay@1`, of no configuration, described by `description`.
+#[cfg(test)]
+fn pay(description: &str) -> Value {
+    effect("shop.pay", "1", description)
 }
 
 /// Returns the document of the workflow `name`: a start, then a transform `make` that gives `value`.
@@ -54,6 +60,24 @@ fn paying(name: &str, value: &Value) -> Value {
         .unwrap()
         .push(json!({"from": "make", "to": "pay"}));
     paying
+}
+
+/// Returns the [`document`] of the workflow `name` with a node after `make` for each of `kinds`, each a kind and its version: the first named `k0`, the next `k1`, and so on.
+#[cfg(test)]
+fn naming(name: &str, value: &Value, kinds: &[(&str, &str)]) -> Value {
+    let mut naming = document(name, value);
+    for (index, (kind, version)) in kinds.iter().enumerate() {
+        let id = format!("k{index}");
+        naming["nodes"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"id": id, "kind": format!("{kind}@{version}")}));
+        naming["edges"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"from": "make", "to": id}));
+    }
+    naming
 }
 
 /// Returns the revision of `document`, written as `text`, checked beside a lock file of `manifests`.

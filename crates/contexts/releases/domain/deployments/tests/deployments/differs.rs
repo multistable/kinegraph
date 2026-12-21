@@ -6,7 +6,7 @@ use kinegraph_deployments::{Live, Revision, make};
 use releases::{Change, Differs};
 use serde_json::{Value, json};
 
-use crate::{document, pay, paying, revision};
+use crate::{document, effect, naming, pay, paying, revision};
 
 /// Returns what differs where `after` is made over `before`, or none where the change is no change of a revision.
 fn differs(before: &Revision, after: &Revision) -> Option<Differs> {
@@ -112,13 +112,14 @@ fn another_field_that_differs_is_named() {
     );
 }
 
-/// A kind that only one of the two revisions names, or whose manifest differs, is named with its version, by kind and then version; a change to a manifest alone is a change of the revision.
+/// A kind that only one of the two revisions names, or whose manifest differs, is named with its version, by the kind's name as text and then by its version as text; a change to a manifest alone is a change of the revision.
 ///
-/// Scenario: a revision with `shop.pay@1` is changed for one whose manifest of `shop.pay@1` has another description; and for one that names `shop.ship@1` beside it, of the first manifest.
+/// Scenario: a revision with `shop.pay@1` is changed for one whose manifest of `shop.pay@1` has another description; for one that names `shop.ship@1` beside it, of the first manifest; and a revision that names no kind for one that names `shop.pay2@1`, `shop.pay@2`, `shop.pay.x@1`, `shop.pay@10` and `shop.pay@1`, in that order.
 ///
 /// Expected behavior:
 /// - the first change names `shop.pay@1` in `kinds`, and its `nodes` and `fields` are empty;
-/// - the second names `shop.ship@1` in `kinds`, the node `ship` and the field `edges`.
+/// - the second names `shop.ship@1` in `kinds`, the node `ship` and the field `edges`;
+/// - the third names in `kinds` `shop.pay@1`, `shop.pay@10`, `shop.pay@2`, `shop.pay.x@1` and `shop.pay2@1`, in that order: by the name first, so `shop.pay` stands before `shop.pay.x` and `shop.pay2`, where the whole text would put it after both; and a version as text, so `10` stands before `2`.
 #[test]
 fn a_kind_only_one_names_or_whose_manifest_differs_is_named() {
     let paid = paying("refunds", &json!(1));
@@ -133,6 +134,21 @@ fn a_kind_only_one_names_or_whose_manifest_differs_is_named() {
             &with_node(paid.clone(), "ship", "shop.ship@1"),
             &[pay("Pay an order."), ship],
         ),
+    );
+
+    let five = [
+        ("shop.pay2", "1"),
+        ("shop.pay", "2"),
+        ("shop.pay.x", "1"),
+        ("shop.pay", "10"),
+        ("shop.pay", "1"),
+    ];
+    let manifests: Vec<_> = (five.iter())
+        .map(|(kind, version)| effect(kind, version, "Pay an order."))
+        .collect();
+    let many = differs(
+        &revision(&document("refunds", &json!(1)), &[]),
+        &revision(&naming("refunds", &json!(1), &five), &manifests),
     );
 
     assert_eq!(
@@ -150,5 +166,19 @@ fn a_kind_only_one_names_or_whose_manifest_differs_is_named() {
             fields: vec!["edges".to_owned()],
             kinds: vec![KindAndVersion("shop.ship@1".to_owned())],
         })
+    );
+    assert_eq!(
+        many.map(|found| found.kinds),
+        Some(
+            [
+                "shop.pay@1",
+                "shop.pay@10",
+                "shop.pay@2",
+                "shop.pay.x@1",
+                "shop.pay2@1"
+            ]
+            .map(|kind| KindAndVersion(kind.to_owned()))
+            .to_vec()
+        )
     );
 }

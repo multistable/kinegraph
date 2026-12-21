@@ -5,14 +5,14 @@ use check::{Graph, Parsed, digest};
 use graphs::{Digest, WorkflowName};
 use serde_json::{Map, Value};
 
-/// A revision of a workflow: a checked graph, with the document that the check read and the manifests of the kinds that the document names and that are not kinegraph's own, named by its digest (deployments §1, manifest §5).
+/// A revision of a workflow: a checked graph, with its document, of the canonical form that the check read, and the manifests of the kinds that the document names and that are not kinegraph's own, named by its digest (deployments §1, manifest §5).
 ///
 /// Its digest is the digest of an object with two fields: `document`, the document's digest, and `kinds`, which holds, for each kind that the document names and that is not kinegraph's own, a field named by the kind and its version as a node writes them, whose value is the digest of that kind's manifest; empty where the document names none (deployments §1).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Revision {
     /// The checked graph, with the manifests of its kinds.
     graph: Graph,
-    /// The document that the check read, as written.
+    /// The document given beside the graph: the one that the check read, or one of its canonical form written another way.
     document: Map<String, Value>,
     /// The revision's digest (deployments §1).
     digest: Digest,
@@ -74,7 +74,7 @@ impl Revision {
         &self.graph
     }
 
-    /// Returns the document, as written.
+    /// Returns the document that was given beside the graph: the one that the check read, or one of its canonical form written another way, as it was given.
     #[must_use]
     pub fn document(&self) -> &Map<String, Value> {
         &self.document

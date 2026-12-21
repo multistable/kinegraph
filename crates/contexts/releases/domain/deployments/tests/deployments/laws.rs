@@ -7,31 +7,47 @@ use graphs::KindAndVersion;
 use json_strategies::{twins, values};
 use kinegraph_deployments::{Live, Revision, make};
 use proptest::collection::vec;
-use proptest::prelude::{Strategy, prop_oneof};
+use proptest::prelude::{Just, Strategy, any, prop_oneof};
+use proptest::sample::Index;
 use proptest::test_runner::TestRunner;
 use proptest::{prop_assert, prop_assert_eq, prop_assert_ne};
 use releases::{Change, Differs};
+use serde_json::Value;
 
-use crate::{document, pay, paying, revision, written};
+use crate::{effect, naming, pay, paying, revision, written};
 
-/// Returns the revisions of up to six documents of the workflows `a`, `b` and `c`, each of a transform that gives a value of any form and, beside its manifest, of a node of `shop.pay@1` or not.
-fn revisions() -> impl Strategy<Value = Vec<Revision>> {
+/// A revision to be made: its workflow's name, the value that its transform gives, each kind that it names with its version, and the description of their manifests.
+type Spec = (String, Value, Vec<(&'static str, &'static str)>, String);
+
+/// Returns up to four revisions to be made, of the workflows `a`, `b` and `c`, each of a transform that gives a value of any form, and naming no kind, `shop.pay@1`, two versions of `shop.pay`, or `shop.pay@1` and `shop.ship@1`, each beside a manifest of one generated description.
+fn specs() -> impl Strategy<Value = Vec<Spec>> {
+    let kinds = prop_oneof![
+        Just(vec![]),
+        Just(vec![("shop.pay", "1")]),
+        Just(vec![("shop.pay", "1"), ("shop.pay", "2")]),
+        Just(vec![("shop.pay", "1"), ("shop.ship", "1")]),
+    ];
     vec(
         (
             prop_oneof!["a", "b", "c"],
             values(),
-            proptest::option::of("Pay [a-z]{1,6}\\."),
+            kinds,
+            "Pay [a-z]{1,6}\\.",
         ),
-        0..6,
+        0..5,
     )
-    .prop_map(|items| {
-        (items.into_iter())
-            .map(|(name, value, description)| match description {
-                Some(description) => revision(&paying(&name, &value), &[pay(&description)]),
-                None => revision(&document(&name, &value), &[]),
-            })
-            .collect()
-    })
+}
+
+/// Returns the revisions of `specs`, each checked anew from its document and its manifests.
+fn built(specs: &[Spec]) -> Vec<Revision> {
+    (specs.iter())
+        .map(|(name, value, kinds, description)| {
+            let manifests: Vec<Value> = (kinds.iter())
+                .map(|(kind, version)| effect(kind, version, description))
+                .collect();
+            revision(&naming(name, value, kinds), &manifests)
+        })
+        .collect()
 }
 
 /// D3, a digest is one revision: one document beside the same manifests is one revision however it is written, and a change to a manifest alone gives another, which differs in that kind alone.
@@ -103,34 +119,49 @@ fn a_digest_is_one_revision() {
 
 /// D5, twice is once: a deployment made again over the space that it left makes no change, and leaves what is live as it was.
 ///
-/// Scenario: generated spaces of what is live, and generated deployments that each state some of the workflows `a`, `b` and `c`; each deployment is made over its space, then made again over what it left.
+/// Scenario: generated spaces of what is live, and generated deployments that each state some of the workflows `a`, `b` and `c`, among them at times a revision of the space again; a revision names no kind, one, two kinds, or two versions of one. Each deployment is made over its space, then made again over what it left, its revisions checked anew from the same documents and manifests.
 ///
 /// Expected behavior:
 /// - made again, it makes no change and makes nothing live;
-/// - what is live after it is what was live after the first;
-/// - each revision stated is live after the first, by its workflow.
+/// - what is live after it is what was live after the first, revision by revision, by their digests;
+/// - each revision stated is live after the first, by its workflow, of the last stated of each.
 #[test]
 fn twice_is_once() {
     TestRunner::default()
-        .run(&(revisions(), revisions()), |(space, stated)| {
-            let made = make(&Live::new(space), stated.clone());
-            let again = make(made.live(), stated.clone());
-            prop_assert!(again.changes().is_empty());
-            prop_assert!(again.revisions().is_empty());
-            prop_assert_eq!(again.live(), made.live());
-            let last: BTreeMap<String, &Revision> = (stated.iter())
-                .map(|revision| (revision.workflow().0.clone(), revision))
-                .collect();
-            for (name, revision) in last {
-                let live = made.live().revision(revision.workflow());
-                prop_assert_eq!(
-                    live.map(Revision::digest),
-                    Some(revision.digest()),
-                    "{}",
-                    name
-                );
-            }
-            Ok(())
-        })
+        .run(
+            &(specs(), specs(), vec(any::<Index>(), 0..3)),
+            |(space, mut stated, again)| {
+                if !space.is_empty() {
+                    for index in again {
+                        stated.push(space[index.index(space.len())].clone());
+                    }
+                }
+                let made = make(&Live::new(built(&space)), built(&stated));
+                let twice = make(made.live(), built(&stated));
+                prop_assert!(twice.changes().is_empty());
+                prop_assert!(twice.revisions().is_empty());
+                let digests = |live: &Live| -> Vec<(String, String)> {
+                    (live.revisions())
+                        .map(|revision| {
+                            (revision.workflow().0.clone(), revision.digest().to_string())
+                        })
+                        .collect()
+                };
+                prop_assert_eq!(digests(twice.live()), digests(made.live()));
+                let last: BTreeMap<String, Revision> = (built(&stated).into_iter())
+                    .map(|revision| (revision.workflow().0.clone(), revision))
+                    .collect();
+                for (name, revision) in last {
+                    let live = made.live().revision(revision.workflow());
+                    prop_assert_eq!(
+                        live.map(Revision::digest),
+                        Some(revision.digest()),
+                        "{}",
+                        name
+                    );
+                }
+                Ok(())
+            },
+        )
         .unwrap();
 }

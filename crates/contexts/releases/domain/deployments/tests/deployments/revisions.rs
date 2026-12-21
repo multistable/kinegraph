@@ -49,7 +49,7 @@ fn a_revision_is_named_by_its_document_s_digest_and_its_kinds_manifests() {
 ///
 /// Expected behavior:
 /// - beside the other document and beside the text, no revision is made;
-/// - beside the same document written another way, the revision is made, of the graph's digest.
+/// - beside the same document written another way, the revision is made, and its digest is that of the revision of the document as first written.
 #[test]
 fn a_document_that_is_not_the_graph_s_makes_no_revision() {
     let one = document("refunds", &json!(1));
