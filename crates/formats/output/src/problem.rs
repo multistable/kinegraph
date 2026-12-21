@@ -83,6 +83,7 @@ impl Serialize for Details<'_> {
             Refusal::TooLarge(details) => details.serialize(serializer),
             Refusal::Malformed(details) => details.serialize(serializer),
             Refusal::VersionUnspoken(details) => details.serialize(serializer),
+            Refusal::DeploymentRefused(refusal) => refusal.serialize(serializer),
             Refusal::SenderUnproven(details) => details.serialize(serializer),
             Refusal::Unauthenticated
             | Refusal::KeysUnavailable
@@ -179,6 +180,7 @@ fn details(reason: Reason, generator: &mut SchemaGenerator) -> Option<Schema> {
         Reason::Malformed => Some(generator.subschema_for::<MalformedDetails>()),
         Reason::VersionUnspoken => Some(generator.subschema_for::<VersionUnspokenDetails>()),
         Reason::SenderUnproven => Some(generator.subschema_for::<SenderUnprovenDetails>()),
+        Reason::DeploymentRefused => Some(generator.subschema_for::<releases::Refusal>()),
         Reason::Unauthenticated
         | Reason::KeysUnavailable
         | Reason::ForeignOrigin
@@ -190,6 +192,6 @@ fn details(reason: Reason, generator: &mut SchemaGenerator) -> Option<Schema> {
         | Reason::MethodNotAllowed
         | Reason::Unavailable
         | Reason::InternalError => Some(json_schema!({"type": "object"})),
-        Reason::StartRefused | Reason::DeploymentRefused | Reason::AnswerRefused => None,
+        Reason::StartRefused | Reason::AnswerRefused => None,
     }
 }

@@ -471,8 +471,7 @@ fn an_edge_leaves_the_port_error_only_of_a_node_that_says_on_error_continue() {
 /// - the third differs from them, though its document is the same;
 /// - the document of the four kinds, checked beside the page's lock file and beside none, gives
 ///   equal graphs;
-/// - the graph of two refunds holds the refund's manifest once, as its written form shows: the
-///   manifest's description stands in it once.
+/// - the graph of two refunds gives the refund's manifest once.
 #[test]
 fn a_graph_holds_the_manifests_of_the_kinds_that_its_nodes_name() {
     let page = checked_beside(&refunds(), &lock()).unwrap();
@@ -486,12 +485,13 @@ fn a_graph_holds_the_manifests_of_the_kinds_that_its_nodes_name() {
     let with = json!({"order_id": {"$expr": "input.order_id"}, "cents": {"$expr": "input.cents"}});
     let again = json!({"id": "again", "kind": "shop.refund@1", "with": with});
     let twice = changed(refunds(), "/nodes/5", Some(again));
-    let twice = changed(
-        twice,
-        "/edges/5",
-        Some(json!({"from": "done", "to": "again"})),
-    );
-    let twice = format!("{:?}", checked_beside(&twice, &lock()).unwrap());
-    let description = "Refund an order at the shop's payment desk.";
-    assert_eq!(twice.matches(description).count(), 1, "{twice}");
+    let edge = json!({"from": "done", "to": "again"});
+    let twice = changed(twice, "/edges/5", Some(edge));
+    let twice = checked_beside(&twice, &lock()).unwrap();
+    let kinds: Vec<&str> = twice
+        .manifests()
+        .iter()
+        .map(|it| it.kind().0.as_str())
+        .collect();
+    assert_eq!(kinds, ["shop.refund"]);
 }
