@@ -6,7 +6,7 @@ use std::path::Path;
 
 use kinegraph_settings::Mode;
 
-use crate::given::{folder, read_named, settings, written};
+use crate::given::{SQLITE, folder, read_named, settings, written};
 use crate::tables::{quoted, table};
 
 /// The page that states the settings, as the repository holds it.
@@ -22,7 +22,7 @@ sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 "#;
 
 /// Returns the cell of the page's table of settings §2 in the row of `setting` and the column `column`, counted from 1, as its first word in backticks.
-fn cell(setting: &str, column: usize) -> String {
+pub(crate) fn cell(setting: &str, column: usize) -> String {
     let rows = table(PAGE, "| Setting | Takes |").unwrap();
     let row = (rows.iter())
         .find(|row| quoted(&row[1]).first().map(String::as_str) == Some(setting))
@@ -50,7 +50,7 @@ fn a_start_given_nothing_runs_in_development_on_this_machine() {
 
 /// A server in production listens on every address of its machine, as the page's column for production says, unless it is told where.
 ///
-/// Scenario: a start in production, whose file lists one credential, is read with no `listen`; then with `--listen 127.0.0.1:9`.
+/// Scenario: a start in production, whose file lists one credential, with a `sqlite` store by its variables, is read with no `listen`; then with `--listen 127.0.0.1:9`.
 ///
 /// Expected behavior:
 /// - the first listens on `0.0.0.0:5463`, production's own default in the page's table;
@@ -60,8 +60,8 @@ fn a_server_in_production_listens_on_every_address_unless_told_where() {
     let production = [("--mode", "production")];
     let told = [("--mode", "production"), ("--listen", "127.0.0.1:9")];
 
-    let everywhere = settings(Some(CREDENTIAL), &production, &[]).unwrap();
-    let told = settings(Some(CREDENTIAL), &told, &[]).unwrap();
+    let everywhere = settings(Some(CREDENTIAL), &production, &SQLITE).unwrap();
+    let told = settings(Some(CREDENTIAL), &told, &SQLITE).unwrap();
 
     assert_eq!(everywhere.mode(), Mode::Production);
     assert_eq!(everywhere.listen(), cell("listen", 4).parse().unwrap());

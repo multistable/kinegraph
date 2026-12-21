@@ -2,6 +2,7 @@
 //! What a setting takes: how its value is read from the text of a variable or an option, and from the file.
 
 use std::net::SocketAddr;
+use std::path::PathBuf;
 
 use crate::Mode;
 
@@ -36,5 +37,13 @@ impl Takes for SocketAddr {
 
     fn text(text: &str) -> Option<Self> {
         text.parse().ok()
+    }
+}
+
+impl Takes for PathBuf {
+    const TAKES: &'static str = "a path";
+
+    fn text(text: &str) -> Option<Self> {
+        (!text.is_empty()).then(|| Self::from(text))
     }
 }

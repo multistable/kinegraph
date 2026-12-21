@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The reasons against the API's table, and what the server answers of them.
 
-use kinegraph_output::{Reason, Reasons, generated};
+use kinegraph_output::{MalformedFound, Reason, Reasons, generated};
 use serde_json::{Value, json};
 
 use crate::schemas::complaints_at;
@@ -36,7 +36,7 @@ fn tabled(page: &str) -> Option<Vec<Stated>> {
 }
 
 /// The texts that a cell of details quotes as values, and not as keys: what `found` says where a body is not JSON. A text that the page quotes and that is neither a key nor named here fails the comparison until it is named.
-const VALUES: [&str; 1] = ["not JSON"];
+const VALUES: [&str; 1] = [MalformedFound::NOT_JSON];
 
 /// Returns the reasons as the type states them, in its order.
 fn typed() -> Vec<Stated> {

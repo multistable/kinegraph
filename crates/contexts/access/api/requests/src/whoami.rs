@@ -9,7 +9,7 @@ use found::Found;
 use http_body_util::Full;
 use hyper::Response;
 use hyper::body::Bytes;
-use output::{MalformedDetails, Refusal};
+use output::{MalformedDetails, MalformedFound, Refusal};
 use pointer::Pointer;
 use principals::Principal;
 use serde_json::{Map, Value};
@@ -36,7 +36,7 @@ pub async fn answer_whoami(
         return problem(Refusal::Malformed(MalformedDetails {
             at: Pointer::root().key(member),
             expected: "no member".to_owned(),
-            found: Found::of(value).to_string(),
+            found: MalformedFound::Kind(Found::of(value)),
         }));
     }
     match whoami::whoami(principal, deployed).await {

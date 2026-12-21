@@ -50,14 +50,18 @@ fn a_document_of_the_four_kinds_is_a_graph_of_its_nodes_in_order() {
         ("switch", "1")
     );
     assert_eq!(graph.node(&name("refund")), None);
-    let shapes: Vec<Shape> = graph.nodes().iter().map(Node::shape).collect();
-    let expected = [
-        Shape::Trigger,
-        Shape::Transform,
-        Shape::Choice,
-        Shape::Wait,
-        Shape::Transform,
-    ];
+    let shapes: Vec<&str> = graph
+        .nodes()
+        .iter()
+        .map(|node| match node.shape() {
+            Shape::Trigger(_) => "trigger",
+            Shape::Transform(_) => "transform",
+            Shape::Choice(_) => "choice",
+            Shape::Wait(_) => "wait",
+            Shape::Effect(_) => "effect",
+        })
+        .collect();
+    let expected = ["trigger", "transform", "choice", "wait", "transform"];
     assert_eq!(shapes, expected);
     assert_eq!(ids(graph.triggers()), ["start"]);
 }
@@ -153,6 +157,21 @@ fn each_join_and_each_on_error_is_given_as_the_one_of_its_name() {
             Value::from(written)
         );
     }
+}
+
+/// A whole number that the document writes leaves the graph as one, with no fraction.
+///
+/// Scenario: the document, whose wait lasts `86400` seconds, is checked, and the wait's
+/// configuration is written by `serde_json`.
+///
+/// Expected behavior:
+/// - it is written `{"duration_seconds":86400}`, and not `86400.0`.
+#[test]
+fn a_whole_number_leaves_the_graph_whole() {
+    let graph = checked(&document()).unwrap();
+    let hold = graph.node(&name("hold")).unwrap();
+    let written = serde_json::to_string(hold.with().unwrap()).unwrap();
+    assert_eq!(written, r#"{"duration_seconds":86400}"#);
 }
 
 /// A document with a finding gives no graph, though every field that a graph is made of was

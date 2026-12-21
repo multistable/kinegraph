@@ -10,12 +10,16 @@ use principals::Listed;
 use crate::file::{Unread, Written, written};
 use crate::layer::Read;
 use crate::rules::{Ruled, check};
-use crate::table::{ADDRESS, CREDENTIALS, LISTEN, MODE, Setting};
+use crate::store::{Kind, Stated, Store, store};
+use crate::table::{ADDRESS, CREDENTIALS, LISTEN, MODE, STORE_DATA, STORE_KIND, Setting};
 use crate::takes::Takes;
 use crate::{Address, Layer, Refusal, credentials};
 
 /// The port that a server listens on unless it is given another.
 const PORT: u16 = 5463;
+
+/// The file of a `sqlite` store unless it is given another, read from the folder that the program was started in.
+const DATA: &str = ".kinegraph/dev.db";
 
 /// How the server runs (settings §2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,6 +60,8 @@ pub struct Settings {
     listen: Read<SocketAddr>,
     /// `address`, where it is given.
     address: Option<Read<Address>>,
+    /// Where the store is kept, as `store.kind` and `store.data` say.
+    store: Store,
     /// `access.credentials`.
     credentials: Read<Listed>,
 }
@@ -79,6 +85,12 @@ impl Settings {
         self.address.as_ref().map(|address| &address.value)
     }
 
+    /// Returns where the store is kept.
+    #[must_use]
+    pub const fn store(&self) -> &Store {
+        &self.store
+    }
+
     /// Returns the listed credentials, in the order that the file lists them.
     #[must_use]
     pub const fn credentials(&self) -> &Listed {
@@ -95,17 +107,20 @@ impl Settings {
 /// # Examples
 ///
 /// ```
-/// use kinegraph_settings::{Given, Mode, read};
+/// use kinegraph_settings::{Given, Mode, Store, read};
 ///
+/// let started_in = std::env::temp_dir();
 /// let given = Given {
 ///     config: None,
 ///     options: &[("--listen", "[::1]:5463")],
 ///     variables: &|_| None,
-///     folder: &|| None,
+///     folder: &|| Some(started_in.clone()),
 /// };
 /// let settings = read(&given).unwrap();
 /// assert_eq!(settings.mode(), Mode::Development);
 /// assert_eq!(settings.listen().to_string(), "[::1]:5463");
+/// let data = started_in.join(".kinegraph/dev.db");
+/// assert_eq!(settings.store(), &Store::Sqlite { data });
 /// ```
 pub fn read(given: &Given<'_>) -> Result<Settings, NotRead> {
     let mut refusals = Vec::new();
@@ -124,26 +139,32 @@ pub fn read(given: &Given<'_>) -> Result<Settings, NotRead> {
             layer: Layer::Default,
         })
     });
-    let local = Read {
-        value: SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::LOCALHOST, PORT)),
-        layer: Layer::Default,
-    };
-    let listened = match &mode {
+    let production = match &mode {
         Ok(Read {
             value: Mode::Production,
             layer: _,
-        }) => Read {
-            value: SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, PORT)),
-            layer: Layer::Mode,
-        },
+        }) => true,
         Ok(Read {
             value: Mode::Development,
             layer: _,
         })
-        | Err(Refused) => local,
+        | Err(Refused) => false,
+    };
+    let listened = if production {
+        Read {
+            value: SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, PORT)),
+            layer: Layer::Mode,
+        }
+    } else {
+        Read {
+            value: SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::LOCALHOST, PORT)),
+            layer: Layer::Default,
+        }
     };
     let listen = (reading.given(&LISTEN)).map(|listen| listen.unwrap_or(listened));
     let address = reading.given(&ADDRESS);
+    let kind = reading.given_or(&STORE_KIND, (!production).then_some(Kind::Sqlite));
+    let data = reading.given_or(&STORE_DATA, (!production).then(|| PathBuf::from(DATA)));
     let credentials = reading.credentials();
     let Reading { mut refusals, .. } = reading;
     let ruled = Ruled {
@@ -152,12 +173,21 @@ pub fn read(given: &Given<'_>) -> Result<Settings, NotRead> {
         credentials: credentials.as_ref().ok(),
     };
     check(&ruled, &mut refusals);
-    match (mode, listen, address, credentials) {
-        (Ok(mode), Ok(listen), Ok(address), Ok(credentials)) if refusals.is_empty() => {
+    let stated = Stated {
+        mode: mode.as_ref().ok(),
+        kind: kind.as_ref().ok(),
+        data: data.as_ref().ok(),
+    };
+    let store = store(&stated, given.folder, &mut refusals);
+    match (mode, listen, address, store, credentials) {
+        (Ok(mode), Ok(listen), Ok(address), Some(store), Ok(credentials))
+            if refusals.is_empty() =>
+        {
             Ok(Settings {
                 mode,
                 listen,
                 address,
+                store,
                 credentials,
             })
         }
@@ -205,6 +235,33 @@ impl Reading<'_, '_> {
             }
         }
         read
+    }
+
+    /// Returns the value of `setting` that a layer gives, as [`Reading::given`] reads it, or else `default`, from its default, where it has one, and none, from the mode, where it has none, as in production.
+    ///
+    /// # Errors
+    ///
+    /// [`Refused`] where a layer gives one that it does not take, each such refusal put among the start's.
+    fn given_or<T: Takes>(
+        &mut self,
+        setting: &Setting,
+        default: Option<T>,
+    ) -> Result<Read<Option<T>>, Refused> {
+        let given = self.given::<T>(setting)?;
+        Ok(match (given, default) {
+            (Some(Read { value, layer }), _) => Read {
+                value: Some(value),
+                layer,
+            },
+            (None, Some(value)) => Read {
+                value: Some(value),
+                layer: Layer::Default,
+            },
+            (None, None) => Read {
+                value: None,
+                layer: Layer::Mode,
+            },
+        })
     }
 
     /// Returns the listed credentials that the file writes, or none, which is their default.

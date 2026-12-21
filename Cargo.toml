@@ -15,6 +15,7 @@ members = [
     "crates/formats/access",
     "crates/formats/graphs",
     "crates/formats/output",
+    "crates/formats/releases",
     "crates/formats/runs",
     "crates/hosts/kinegraph",
     "crates/mechanisms/canonical",
