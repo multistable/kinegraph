@@ -151,10 +151,10 @@ timeout = 10
 
 /// A server in production says where its store is, and does not keep it in memory (settings §4.2): production's own `store.kind` is none, and a store in memory is lost when the server stops.
 ///
-/// Scenario: a start in production that lists a credential is given no store, by its option and then by its variable; then `memory` by the variable of `store.kind`, and then by the file; then a `sqlite` store by its variables; then a start in development is given `memory`.
+/// Scenario: a start in production that lists a credential is given no store, by its option and then by its variable; then `store.data` alone, with no `store.kind`; then `memory` by the variable of `store.kind`, and then by the file; then a `sqlite` store by its variables; then a start in development is given `memory`.
 ///
 /// Expected behavior:
-/// - with no store, it is refused as `mode`, from the layer that gave it, with the change that gives `store.kind`;
+/// - with no store, it is refused as `mode`, from the layer that gave it, with the change that gives `store.kind`; with `store.data` alone, so too, and once: the file is not refused beside it, since no kind is said;
 /// - with `memory`, it is refused as `store.kind`, from the layer that gave it, with the change that keeps the store in `sqlite`;
 /// - the `sqlite` store is read, in its file under the tests' folder; and in development, a store in memory is read.
 #[test]
@@ -167,6 +167,11 @@ fn a_server_in_production_says_where_its_store_is_and_keeps_it_out_of_memory() {
 
     let option = settings(Some(CREDENTIAL), &production, &[]);
     let variable = settings(Some(CREDENTIAL), &[], &[("KINEGRAPH_MODE", "production")]);
+    let data_alone = settings(
+        Some(CREDENTIAL),
+        &production,
+        &[("KINEGRAPH_STORE_DATA", "production.db")],
+    );
     let by_variable = settings(Some(CREDENTIAL), &production, &memory);
     let by_file = settings(Some(&in_file), &production, &[]);
     let sqlite = settings(Some(CREDENTIAL), &production, &SQLITE);
@@ -177,6 +182,10 @@ fn a_server_in_production_says_where_its_store_is_and_keeps_it_out_of_memory() {
         [("mode".to_owned(), Layer::Option, unsaid.to_owned())]
     );
     assert_eq!(named(variable), [("mode".to_owned(), Layer::Variable)]);
+    assert_eq!(
+        refused(data_alone),
+        [("mode".to_owned(), Layer::Option, unsaid.to_owned())]
+    );
     assert_eq!(
         refused(by_variable),
         [("store.kind".to_owned(), Layer::Variable, lost.to_owned())]
@@ -244,12 +253,12 @@ fn a_sqlite_store_has_its_file_and_a_store_of_another_kind_has_none() {
     assert_eq!(kept(defaulted), Store::Memory);
 }
 
-/// A store's file that the server cannot read is refused, with its path and why, and one that is missing is not, since whatever makes the store makes it, with the folders above it (settings §4.8).
+/// A store's file that the server cannot read is refused, saying why and not repeating its path, and one that is missing is not, since whatever makes the store makes it, with the folders above it (settings §4.8). What the path is is asked before it is opened, and a path that names a folder is refused whether or not anything is there.
 ///
-/// Scenario: `store.data` is given, by its variable, a folder; a file that no one may read, which is let be read again once it has been tried; a path under a file, as though it were a folder; a file that is there; and a file under folders that are not there.
+/// Scenario: `store.data` is given, by its variable, a folder; the null device, which is no regular file; a file that no one may read, which is let be read again once it has been tried; a path under a file, as though it were a folder; a path that ends in a separator, where nothing is, and then where a folder is; a file that is there; and a file under folders that are not there.
 ///
 /// Expected behavior:
-/// - the first three are each refused as `store.data`, from the variable, with a change that names the path and says why: a folder, and for the other two what the system says as the file is opened;
+/// - the first six are each refused as `store.data`, from the variable, with the change that names a file and says why: a folder; not a file; what the system says as the file is opened, and as the path under a file is asked; a folder's name, not a file's, twice; no change repeats the path;
 /// - the last two are read, each a `sqlite` store in that file.
 #[test]
 fn a_store_file_that_cannot_be_read_is_refused_and_a_missing_one_is_not() {
@@ -258,43 +267,40 @@ fn a_store_file_that_cannot_be_read_is_refused_and_a_missing_one_is_not() {
     std::fs::set_permissions(&closed, Permissions::from_mode(0o000)).unwrap();
     let under = there.join("store.db");
     let missing = folder().join("missing/deeper/store.db");
-    let data = |path: &PathBuf| {
-        settings(
-            None,
-            &[],
-            &[("KINEGRAPH_STORE_DATA", path.to_str().unwrap())],
-        )
-    };
-
+    let data = |path: &str| settings(None, &[], &[("KINEGRAPH_STORE_DATA", path)]);
     let said = |path: &PathBuf| std::fs::File::open(path).unwrap_err().to_string();
+    let named = |path: &PathBuf| path.to_str().unwrap().to_owned();
+    let ending = format!("{}/", named(&folder().join("stores")));
+    let a_folder_ending = format!("{}/", named(&folder()));
 
-    let a_folder = refused(data(&folder()));
-    let unread = refused(data(&closed));
+    let a_folder = refused(data(&named(&folder())));
+    let null = refused(data("/dev/null"));
+    let unread = refused(data(&named(&closed)));
     let closed_said = said(&closed);
     std::fs::set_permissions(&closed, Permissions::from_mode(0o600)).unwrap();
-    let under_a_file = refused(data(&under));
+    let under_a_file = refused(data(&named(&under)));
     let under_said = said(&under);
-    let read_there = kept(data(&there));
-    let read_missing = kept(data(&missing));
+    let ending_nowhere = refused(data(&ending));
+    let ending_in_a_folder = refused(data(&a_folder_ending));
+    let read_there = kept(data(&named(&there)));
+    let read_missing = kept(data(&named(&missing)));
 
-    for (refusals, path, why) in [
-        (a_folder, folder(), "it is a folder".to_owned()),
-        (unread, closed, closed_said),
-        (under_a_file, under, under_said),
-    ] {
-        let [(setting, layer, change)] = refusals.as_slice() else {
-            panic!("not one refusal: {refusals:?}");
-        };
-        assert_eq!((setting.as_str(), *layer), ("store.data", Layer::Variable));
-        assert!(
-            change.starts_with("Name in `store.data` a file that this server can read, or one that is not there yet, which is made with the store: "),
-            "{change}"
+    let change = |why: &str| {
+        let change = format!(
+            "Name in `store.data` a file that this server can read, or one that is not there yet, which is made with the store: {why}."
         );
-        assert!(
-            change.ends_with(&format!("`{}` is not read: {why}.", path.display())),
-            "{change}"
-        );
-    }
+        [("store.data".to_owned(), Layer::Variable, change)]
+    };
+    let folder_named = "it names a folder, not a file";
+    assert_eq!(a_folder, change("it is a folder"));
+    assert_eq!(null, change("it is not a file"));
+    assert_eq!(unread, change(&format!("it is not read: {closed_said}")));
+    assert_eq!(
+        under_a_file,
+        change(&format!("it is not read: {under_said}"))
+    );
+    assert_eq!(ending_nowhere, change(folder_named));
+    assert_eq!(ending_in_a_folder, change(folder_named));
     assert_eq!(
         [read_there, read_missing],
         [there, missing].map(|data| Store::Sqlite { data })
@@ -351,7 +357,7 @@ fn the_folder_is_asked_for_a_store_file_only_where_its_path_is_relative() {
         [(
             "store.data".to_owned(),
             Layer::Default,
-            "Give `store.data` an absolute path, or start the server in a folder that is there: `.kinegraph/dev.db` is read from the folder that the program was started in, which is gone.".to_owned()
+            "Give `store.data` an absolute path, or start the server in a folder that is there: a relative path is read from the folder that the program was started in, which is gone.".to_owned()
         )]
     );
     assert!(asked.get());

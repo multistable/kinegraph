@@ -105,35 +105,47 @@ const fn is_given(layer: Layer) -> bool {
     }
 }
 
-/// Returns the file that `path`, given by `layer`, names, read from the folder that `folder` gives where it is relative, where the server can read it or it is missing; or none, with its refusal put in `refusals`.
+/// Returns the file that `path`, given by `layer`, names, read from the folder that `folder` gives where it is relative, where it names a file that the server can read or that is missing; or none, with its refusal put in `refusals`. What the path is is asked before anything is opened, so that nothing is opened that is not a regular file. Neither refusal repeats the path: the setting and its layer say where it is.
 fn readable(
     path: &Path,
     layer: Layer,
     folder: &dyn Fn() -> Option<PathBuf>,
     refusals: &mut Vec<Refusal>,
 ) -> Option<PathBuf> {
-    let file = if path.is_absolute() {
-        path.to_owned()
+    let file = if !names_a_file(path) {
+        Err("it names a folder, not a file".to_owned())
+    } else if path.is_absolute() {
+        Ok(path.to_owned())
     } else if let Some(folder) = folder() {
-        folder.join(path)
+        Ok(folder.join(path))
     } else {
-        let change = format!(
-            "Give `store.data` an absolute path, or start the server in a folder that is there: `{}` is read from the folder that the program was started in, which is gone.",
-            path.display()
-        );
-        refusals.push(Refusal::new(STORE_DATA.name, layer, change));
+        let change = "Give `store.data` an absolute path, or start the server in a folder that is there: a relative path is read from the folder that the program was started in, which is gone.";
+        refusals.push(Refusal::new(STORE_DATA.name, layer, change.to_owned()));
         return None;
     };
-    let why = match std::fs::File::open(&file).and_then(|opened| opened.metadata()) {
-        Ok(metadata) if metadata.is_dir() => "it is a folder".to_owned(),
-        Ok(_) => return Some(file),
-        Err(error) if error.kind() == ErrorKind::NotFound => return Some(file),
-        Err(error) => error.to_string(),
+    let why = match file {
+        Ok(file) => match std::fs::metadata(&file) {
+            Err(error) if error.kind() == ErrorKind::NotFound => return Some(file),
+            Err(error) => format!("it is not read: {error}"),
+            Ok(metadata) if metadata.is_dir() => "it is a folder".to_owned(),
+            Ok(metadata) if !metadata.is_file() => "it is not a file".to_owned(),
+            Ok(_) => match std::fs::File::open(&file) {
+                Ok(_) => return Some(file),
+                Err(error) => format!("it is not read: {error}"),
+            },
+        },
+        Err(why) => why,
     };
     let change = format!(
-        "Name in `store.data` a file that this server can read, or one that is not there yet, which is made with the store: `{}` is not read: {why}.",
-        file.display()
+        "Name in `store.data` a file that this server can read, or one that is not there yet, which is made with the store: {why}."
     );
     refusals.push(Refusal::new(STORE_DATA.name, layer, change));
     None
+}
+
+/// Returns whether `path`'s text names a file: whether its last part, after its last separator, is a name, and not empty, `.` or `..`, each of which names a folder.
+fn names_a_file(path: &Path) -> bool {
+    let text = path.as_os_str().as_encoded_bytes();
+    let last = (text.rsplit(|byte| std::path::is_separator(char::from(*byte)))).next();
+    !matches!(last, None | Some(b"" | b"." | b".."))
 }
