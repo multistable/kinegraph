@@ -52,7 +52,7 @@ A command asks the runner for one thing, and carries a key (§4), so that carryi
 
 | Command | What it asks for | What it carries beside its key |
 |---|---|---|
-| `run` | one attempt at a firing's work, at a turn, or at a job that a process asked for | the job's key, the kind and its version, what the work is given, the secrets that it reads, each by its name and its position in what the work is given, how long it may take, and the instant before which it must not start |
+| `run` | one attempt at a firing's work, at a turn, or at a job that a process asked for | the job's key, the attempt's number, the firing's node and its tag, the kind and its version, what the work is given, the secrets that it reads, each by its name and its position in what the work is given, how long it may take, and the instant before which it must not start |
 | `cancel` | that a job still at work be told to stop | |
 | `set_timer`, `cancel_timer` | a timer, and its end | the instant |
 | `start_run` | a run of another workflow | the workflow's name, the arguments, and the caller: this run, the call's node and tag, and the depth |
@@ -85,6 +85,7 @@ No key is made at random. Each is made of parts, in this order, and is written a
 | a message that the work of a mounted process is sent | the job's key and the message's id |
 | an emission that an emit hands over | the run's id and the emit's firing |
 | a stop of an emitter | the called run's key, or the job's, and the port |
+| the end of a run, which is the key of `finish` | the run's id and the word `finish` |
 
 Every token has an id, and it is the id in the tag that the token makes, where it makes one. A token that an arrival made has the arrival's id. A map's item has its index. A turn's emission has the id that §5.4 gives it. Every other token has its firing's key and its port, since a firing emits there once: an effect's result, what the machine works out for a port, and the closing of a call, of an approval node or of a process on `failed`.
 

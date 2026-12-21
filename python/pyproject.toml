@@ -81,8 +81,11 @@ Written from `contracts/schemas/worker.v1.json`, and never by hand, by:
 """
 '''
 
+# Writes the models of a manifest from the lock file's schema, which holds a manifest's whole, so
+# that the lock file that a worker's program writes has its model too. A manifest's one-of is
+# folded into the lock file's `kinds`, as the root models are, and so is no model of its own.
 [tool.datamodel-codegen.profiles.manifest]
-input = "../contracts/schemas/manifest.v1.json"
+input = "../contracts/schemas/lock.v1.json"
 output = "kinegraph/src/kinegraph/graphs/manifest.py"
 # The schema writes each shape inline, with no name; these are the names that the types give them.
 model-name-map = { Manifest1 = "Effect", Manifest2 = "Process", Manifest3 = "Trigger" }
@@ -99,12 +102,33 @@ custom-file-header = '''
 """What a kind states of itself, for one of its versions: its manifest (manifest §1 to §4).
 
 The models are for writing a manifest, through `Model.written`, as a handler's library works one
-out from the kind's code. A manifest that someone else wrote is judged by its schema and never by
-a model.
+out from the kind's code, and the lock file that holds a project's manifests (manifest §5). A
+manifest that someone else wrote is judged by its schema and never by a model.
 
-Written from `contracts/schemas/manifest.v1.json`, and never by hand, by:
+Written from `contracts/schemas/lock.v1.json`, which holds a manifest's schema whole, and never by
+hand, by:
 
     uv run --directory python --locked datamodel-codegen --profile manifest
+"""
+'''
+
+[tool.datamodel-codegen.profiles.problem]
+input = "../contracts/schemas/problem.v1.json"
+output = "kinegraph/src/kinegraph/problem.py"
+use-annotated = true
+untyped-value-type = "pydantic.JsonValue"
+collapse-root-models = true
+collapse-constrained-root-models-as-annotated = true
+base-class = "kinegraph.model.Model"
+custom-file-header = '''
+# SPDX-License-Identifier: Apache-2.0
+"""A problem: the body of a reply that refuses (API §4).
+
+The model is for reading a problem that a server wrote.
+
+Written from `contracts/schemas/problem.v1.json`, and never by hand, by:
+
+    uv run --directory python --locked datamodel-codegen --profile problem
 """
 '''
 
@@ -154,6 +178,9 @@ notice-rgx = "SPDX-License-Identifier[:] Apache-2\\.0"
 # The same, and the generator writes the union of a root model that names itself with
 # `Optional`, whose `X | None` would not run in the generic's brackets (UP045).
 "kinegraph/src/kinegraph/graphs/manifest.py" = ["E501", "D101", "UP045"]
+# A sentence of the schema is written on one line (E501), and a root model's description on its
+# `root` (D101).
+"kinegraph/src/kinegraph/problem.py" = ["E501", "D101"]
 "**/tests/**" = [
     # A test states what it expects with `assert`.
     "S101",
@@ -206,13 +233,15 @@ type = "layers"
 containers = ["kinegraph"]
 exhaustive = true
 layers = [
-    "handlers",
+    "worker",
+    "handlers | server",
+    "manifested",
     "(intake) | (rehearsals)",
     "runs",
     "(releases)",
     "graphs",
     "(access)",
-    "describe",
+    "describe | problem",
     "model",
 ]
 

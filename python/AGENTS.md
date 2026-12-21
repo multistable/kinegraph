@@ -6,7 +6,7 @@
 - **A module imports only what is below it.** `[tool.importlinter]` holds the order, the six contexts as `crates/map.toml` lists them, and a module that no line names is refused: name a new module on its line in the change that adds it. Held by the check `imports`.
 - **Every name has its type:** pyright reads the packages and their tests as strict, and neither `Any` nor `cast` is imported. Held by the check `pyright` and by `ruff/TID251`.
 - **Every family of ruff's rules is on,** and each exception stands in the settings with its reason. Held by the check `ruff`.
-- **A model is written from its schema, never by hand,** by the generator that its head names. Held by the checks `models`, `worker-models` and `manifest-models`.
+- **A model is written from its schema, never by hand,** by the generator that its head names. Held by the checks `models`, `worker-models`, `manifest-models` and `problem-models`.
 - **A model writes a body and reads a reply; its schema judges a body that another wrote,** as a model takes text for a number and reads null as left out. Held by a reader.
 - **A test file mirrors its module,** under `python/kinegraph/`: `tests/test_<module>.py` for `src/kinegraph/<module>.py`, and `tests/<package>/test_<module>.py` for one inside a package; where a file would pass the size limit, more files `test_<module>_<behaviour>.py` stand beside it. Held by a reader.
 - **A test ends within 4 seconds, and a warning fails it.** Held by the settings `timeout` and `filterwarnings` in `[tool.pytest.ini_options]`.
@@ -17,7 +17,8 @@
 
 - `python/pyproject.toml`: the workspace, the lower bound of each tool, and every rule.
 - `python/uv.lock`: the version of each tool and dependency.
-- `python/kinegraph/`: the package, its modules in `src/kinegraph/`, its tests in `tests/`.
+- `python/kinegraph/`: the package, its modules in `src/kinegraph/`, its tests in `tests/`, the test server that they serve in `tests/desk.py`, and in `tests/shop.py` what more than one of the handlers' test files reads.
+- `python/kinegraph/src/kinegraph/manifested.py`: how `kinegraph.handlers` works out a kind's manifest. No name of it is the package's own.
 
 ## Language
 
@@ -34,5 +35,5 @@ cargo xtask verify --member python  # every check of the member
 uv run --directory python --locked pytest kinegraph/tests/test_describe.py  # one file's tests
 uv run --directory python --locked ruff format  # lays the files out
 uv run --directory python --locked ruff rule T201  # what a rule asks, and why
-uv run --directory python --locked datamodel-codegen [--profile worker|manifest]  # writes models again
+uv run --directory python --locked datamodel-codegen [--profile <name>]  # writes models again
 ```
