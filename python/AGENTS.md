@@ -17,7 +17,7 @@
 
 - `python/pyproject.toml`: the workspace, the lower bound of each tool, and every rule.
 - `python/uv.lock`: the version of each tool and dependency.
-- `python/kinegraph/`: the package, its modules in `src/kinegraph/`, its tests in `tests/`.
+- `python/kinegraph/`: the package, its modules in `src/kinegraph/`, its tests in `tests/`, and the test server that they serve in `tests/desk.py`.
 
 ## Language
 
