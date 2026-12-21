@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# A chart that `ci/check.sh` renders, and that no one installs: it reads the chart's
+# schema and the program's, given as the values `chart` and `program`, and says where
+# a credential's words in the two differ.
+apiVersion: v2
+name: words
+description: Says where a credential's words in the chart's schema differ from the program's.
+type: application
+version: 0.0.0

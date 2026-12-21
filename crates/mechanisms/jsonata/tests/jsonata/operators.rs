@@ -12,7 +12,7 @@ fn writes(operator: &str) -> Refusal {
 
 /// An expression that writes `??` or `?:` is refused, wherever it writes it, with the operator that it writes: in each place of the tree that holds another.
 ///
-/// Scenario: `a ?? b` and `a ?: b`, alone, and in each place that a tree holds another, in the order of the texts: an item of a built list and of a list in a path; an argument of a call of a built-in function; the right side of `or` and the left side of `~>`; between a step's brackets; a step in parentheses; a condition's condition, its part if so and its part else; a key and a value of a built object; a grouping's input, its key and its value; a sort's input and its term; a transform's location, its update and what it deletes; a template's slot; an expression of a block; a function's body; the operand of `-`; what a call calls, and an argument of that call.
+/// Scenario: `a ?? b` and `a ?: b`, alone, and in each place that a tree holds another, in the order of the texts: an item of a built list and of a list in a path; an argument of a call of a built-in function; the right side of `or` and the left side of `~>`; between a step's brackets; a step in parentheses; a condition's condition, its part if so and its part else; a key and a value of a built object; a grouping's input, its key and its value; a sort's input and its term; a transform's location, its update and what it deletes; a template's slot; an expression of a block; the operand of `-`; what a call calls, and an argument of that call. A function's body is not among them: no text reaches it, since a function is refused before what it holds.
 ///
 /// Expected behavior:
 /// - each is refused as one that writes its operator.
@@ -43,7 +43,6 @@ fn an_expression_that_writes_either_operator_is_refused() {
             format!("|a|{{}}, b {operator} c|"),
             format!("«x{{a {operator} b}}x»"),
             format!("(1; a {operator} b)"),
-            format!("function($x){{$x {operator} 1}}"),
             format!("-(a {operator} b)"),
             format!("(a {operator} b)(c)"),
             format!("$f(a)(b {operator} c)"),

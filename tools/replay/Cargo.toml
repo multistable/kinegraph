@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "replay"
-description = "The referee: reads the cases of a folder of recorded answers, and refuses each line that is no case or stands out of place, and each list that is missing. It asks this engine nothing."
+description = "The referee: asks this engine, through a slot for each call of each set, the cases of a folder of recorded answers, and judges its answers and the folder's lists."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,3 +14,6 @@ workspace = true
 
 [dependencies]
 jsonc-parser.workspace = true
+serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
+sha2.workspace = true
+toml = { version = "1.2.2", default-features = false, features = ["display", "parse", "serde", "std"] }

@@ -3,7 +3,7 @@
 //!
 //! A line is one object of ASCII JSON, and holds these members and no other:
 //!
-//! - `id`: `<set>/<call>/<digest>`, the digest ten lowercase hexadecimal digits, which the export takes from the question; this program holds their form alone;
+//! - `id`: `<set>/<call>/<digest>`, the digest ten lowercase hexadecimal digits that the question gives (`line.rs`), so that a line whose question was changed by hand is refused; its answer, `moves` and `test` are not covered;
 //! - `call`: what was asked, which names its slot in its set;
 //! - `in`: the question's arguments, by name;
 //! - `out`: the answer, `{"returned": …}` with `left` after it where the call changed an argument, or `{"refused": {"error": …}}` with a `note` after it, which no comparison reads, in that order, as the export writes them;
@@ -13,6 +13,7 @@
 //! - `test`: the test that asked it, by its name, its summary, its scenario and what it expected.
 
 use crate::json::{self, Json};
+use crate::line::{self, DIGEST};
 
 /// The sets, each by its name, in the order of their numbers from 1.
 pub(crate) const SETS: [&str; 10] = [
@@ -28,26 +29,92 @@ pub(crate) const SETS: [&str; 10] = [
     "answers",
 ];
 
-/// What JSON cannot say of a value, as a line's `types` names it.
-const KINDS: [&str; 11] = [
-    "integer",
-    "nan",
-    "inf",
-    "-inf",
-    "date-time",
-    "date",
-    "set",
-    "duration",
-    "bytes",
-    "base64",
-    "pairs",
-];
+/// What JSON cannot say of a value, as a case's `types` names it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Type {
+    /// A whole number past 2 to the 53rd, with all its digits written.
+    Integer,
+    /// Not a number, written as `null`.
+    Nan,
+    /// Infinity, written as `null`.
+    Inf,
+    /// Infinity below zero, written as `null`.
+    NegativeInf,
+    /// A date and a time of day, written as its ISO text.
+    DateTime,
+    /// A date, written as its ISO text.
+    Date,
+    /// A set: an array in the order of its members' lines.
+    Set,
+    /// A span of time, written as its seconds.
+    Duration,
+    /// Bytes that are UTF-8, written as their text.
+    Bytes,
+    /// Bytes that are not UTF-8, written in base 64.
+    Base64,
+    /// A mapping keyed by what no JSON object can be keyed by: an array of `[key, value]` pairs in the order of the keys' lines.
+    Pairs,
+}
 
-/// Why a value moves from one run to the next, as a line's `moves` names it.
-const MOVES: [&str; 3] = ["time", "id", "duration"];
+impl Type {
+    /// Returns the word that a case writes for the type.
+    pub(crate) fn word(self) -> &'static str {
+        match self {
+            Self::Integer => "integer",
+            Self::Nan => "nan",
+            Self::Inf => "inf",
+            Self::NegativeInf => "-inf",
+            Self::DateTime => "date-time",
+            Self::Date => "date",
+            Self::Set => "set",
+            Self::Duration => "duration",
+            Self::Bytes => "bytes",
+            Self::Base64 => "base64",
+            Self::Pairs => "pairs",
+        }
+    }
 
-/// How many hexadecimal digits of the question's digest an id holds.
-const DIGEST: usize = 10;
+    /// Returns the type that `word` names.
+    fn of(word: &str) -> Option<Self> {
+        Some(match word {
+            "integer" => Self::Integer,
+            "nan" => Self::Nan,
+            "inf" => Self::Inf,
+            "-inf" => Self::NegativeInf,
+            "date-time" => Self::DateTime,
+            "date" => Self::Date,
+            "set" => Self::Set,
+            "duration" => Self::Duration,
+            "bytes" => Self::Bytes,
+            "base64" => Self::Base64,
+            "pairs" => Self::Pairs,
+            _ => return None,
+        })
+    }
+}
+
+/// Why a value moves from one run to the next, as a case's `moves` names it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Moving {
+    /// An instant of the run's own clock.
+    Time,
+    /// An id drawn at random.
+    Id,
+    /// A span that the run measured.
+    Duration,
+}
+
+impl Moving {
+    /// Returns why `word` says that a value moves.
+    fn of(word: &str) -> Option<Self> {
+        match word {
+            "time" => Some(Self::Time),
+            "id" => Some(Self::Id),
+            "duration" => Some(Self::Duration),
+            _ => None,
+        }
+    }
+}
 
 /// One case, read from its line.
 pub(crate) struct Case {
@@ -55,6 +122,16 @@ pub(crate) struct Case {
     pub(crate) id: String,
     /// The number of its set.
     pub(crate) set: usize,
+    /// What was asked.
+    pub(crate) call: String,
+    /// The question's arguments: an object.
+    pub(crate) arguments: Json,
+    /// The answer, as `out` holds it.
+    pub(crate) out: Json,
+    /// What JSON cannot say of a value, by place, in the order of `types`.
+    pub(crate) types: Vec<(String, Type)>,
+    /// The places whose value the run made, by place.
+    pub(crate) moves: Vec<(String, Moving)>,
     /// Whether it may never leave the repository it was recorded in.
     pub(crate) company: bool,
 }
@@ -100,12 +177,15 @@ pub(crate) fn read(line: &str) -> Result<Case, NotACase> {
     let call = member("call")?.text().filter(|call| !call.is_empty());
     let call = call.ok_or_else(|| NotACase("its `call` is no text, or an empty one".to_owned()))?;
     let set = set_of_id(id, call)?;
-    if member("in")?.members().is_none() {
+    let arguments = member("in")?;
+    if arguments.members().is_none() {
         return refuse("its `in` is no object".to_owned());
     }
-    out(member("out")?)?;
-    places(member("types")?, "types", &KINDS)?;
-    places(member("moves")?, "moves", &MOVES)?;
+    let out = member("out")?;
+    held_to_its_form(out)?;
+    let written = member("types")?;
+    let types = places(written, "types", Type::of)?;
+    let moves = places(member("moves")?, "moves", Moving::of)?;
     test(member("test")?)?;
     if value
         .get("company")
@@ -115,9 +195,26 @@ pub(crate) fn read(line: &str) -> Result<Case, NotACase> {
             "its `company` is not `true`, which is the one value it may hold".to_owned(),
         );
     }
+    let asked: Vec<(String, Json)> = written
+        .members()
+        .unwrap_or_default()
+        .iter()
+        .filter(|(at, _)| at.starts_with("/in/"))
+        .cloned()
+        .collect();
+    if line::id(set, call, arguments, &asked) != id {
+        return refuse(format!(
+            "its id `{id}` is not the one that its question gives, so the line was changed after it was recorded"
+        ));
+    }
     Ok(Case {
         id: id.to_owned(),
         set,
+        call: call.to_owned(),
+        arguments: arguments.clone(),
+        out: out.clone(),
+        types,
+        moves,
         company: value.get("company").is_some(),
     })
 }
@@ -137,18 +234,12 @@ fn set_of_id(id: &str, call: &str) -> Result<usize, NotACase> {
     let digest = rest
         .strip_prefix(call)
         .and_then(|rest| rest.strip_prefix('/'));
-    let hexadecimal = |digest: &&str| {
-        digest.len() == DIGEST
-            && digest
-                .bytes()
-                .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
-    };
-    set.filter(|_| digest.is_some_and(|digest| hexadecimal(&digest)))
+    set.filter(|_| digest.is_some_and(line::is_digest))
         .ok_or_else(wrong)
 }
 
 /// Holds an answer to its two forms: what was returned, or what refused.
-fn out(answer: &Json) -> Result<(), NotACase> {
+fn held_to_its_form(answer: &Json) -> Result<(), NotACase> {
     let names: Vec<&str> = answer
         .members()
         .unwrap_or_default()
@@ -176,25 +267,30 @@ fn out(answer: &Json) -> Result<(), NotACase> {
     }
 }
 
-/// Holds a list of places to its form: an object whose each key is a pointer into `in` or `out`, and whose each value is one of `allowed`.
-fn places(listed: &Json, name: &str, allowed: &[&str]) -> Result<(), NotACase> {
+/// Returns a list of places, held to its form: an object whose each key is a pointer into `in` or `out`, and whose each value is a word that `of` reads.
+fn places<T>(
+    listed: &Json,
+    name: &str,
+    of: impl Fn(&str) -> Option<T>,
+) -> Result<Vec<(String, T)>, NotACase> {
     let Some(members) = listed.members() else {
         return refuse(format!("its `{name}` is no object"));
     };
+    let mut read = Vec::with_capacity(members.len());
     for (at, what) in members {
         if !(at.starts_with("/in/") || at.starts_with("/out/")) {
             return refuse(format!(
                 "its `{name}` lists `{at}`, which is no place in `in` or in `out`"
             ));
         }
-        if !what.text().is_some_and(|what| allowed.contains(&what)) {
+        let Some(word) = what.text().and_then(&of) else {
             return refuse(format!(
-                "its `{name}` gives `{at}` a value that is none of {}",
-                allowed.join(", ")
+                "its `{name}` gives `{at}` a value that is none of its words"
             ));
-        }
+        };
+        read.push((at.clone(), word));
     }
-    Ok(())
+    Ok(read)
 }
 
 /// Holds the test that asked to its four texts.

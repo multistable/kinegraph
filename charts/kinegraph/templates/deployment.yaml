@@ -13,6 +13,10 @@ spec:
     metadata:
       labels:
         {{- include "kinegraph.selector" . | nindent 8 }}
+      # A server reads its settings once, as it starts: a change to them starts the
+      # pod again.
+      annotations:
+        checksum/settings: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
       # The program calls no Kubernetes API, so no token is mounted.
       automountServiceAccountToken: false
@@ -33,10 +37,12 @@ spec:
       containers:
         - name: kinegraph
           image: {{ printf "%s@%s" .Values.image.repository .Values.image.digest }}
+          # The mode, the address that it listens on and the credentials that it
+          # believes are in the settings' file.
           args:
             - serve
-            - --listen
-            - 0.0.0.0:5463
+            - --config
+            - /etc/kinegraph/settings.toml
           ports:
             - name: http
               containerPort: 5463
@@ -63,10 +69,18 @@ spec:
             capabilities:
               drop:
                 - ALL
+          volumeMounts:
+            - name: settings
+              mountPath: /etc/kinegraph
+              readOnly: true
           {{- with .Values.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+      volumes:
+        - name: settings
+          configMap:
+            name: {{ include "kinegraph.fullname" . }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

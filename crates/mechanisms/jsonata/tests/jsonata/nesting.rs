@@ -22,6 +22,9 @@ fn nested_too_far(refusal: Option<Refusal>) -> bool {
         Some(Refusal::Unread(Unread { code, .. })) => code.as_deref() == Some(PAST_THE_PARSER),
         Some(
             Refusal::Long { characters: _ }
+            | Refusal::WritesFunction
+            | Refusal::AppliesInPart
+            | Refusal::NamesFunction { name: _ }
             | Refusal::WritesOperator { operator: _ }
             | Refusal::NoPath,
         )
