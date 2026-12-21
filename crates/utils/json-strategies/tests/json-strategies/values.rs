@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Across the values that `values` gives, each form that JSON writes occurs, and a value nested three deep.
+//! Across the values that `values` gives, each form that JSON writes occurs, a value nested three deep, and an object whose keys are not in sorted order.
 
 use kinegraph_json_strategies::values;
 use proptest::strategy::{Strategy, ValueTree};
@@ -29,7 +29,7 @@ fn within(value: &Value) -> Vec<&Value> {
     found
 }
 
-/// Across the values each form occurs: null, both booleans, a fraction, a negative integer, an integer past the largest that an `i64` holds, a text and a key beyond ASCII, a list, an object, and a value three deep.
+/// Across the values each form occurs: null, both booleans, a fraction, a negative integer, an integer past the largest that an `i64` holds, a text and a key beyond ASCII, a list, an object, an object whose keys are not in sorted order, and a value three deep.
 ///
 /// Scenario: 256 values are drawn from proptest's fixed seed, and every value in each is judged by its form.
 ///
@@ -69,12 +69,20 @@ fn each_form_occurs_and_a_value_nested_three_deep() {
     for (form, holds) in forms {
         assert!(every.iter().any(|value| holds(value)), "no {form}");
     }
-    let keys = every
-        .iter()
-        .filter_map(|value| value.as_object())
-        .flat_map(|fields| fields.keys());
+    let objects = || every.iter().filter_map(|value| value.as_object());
+    let keys = objects().flat_map(|fields| fields.keys());
     assert!(
         keys.map(String::as_str).any(beyond_ascii),
         "no key beyond ASCII"
+    );
+    let unsorted = |fields: &serde_json::Map<String, Value>| {
+        fields
+            .keys()
+            .zip(fields.keys().skip(1))
+            .any(|(one, next)| one > next)
+    };
+    assert!(
+        objects().any(unsorted),
+        "no object whose keys are not in sorted order"
     );
 }

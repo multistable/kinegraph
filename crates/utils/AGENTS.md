@@ -24,7 +24,7 @@ Owns, each in RFC 6901's sense:
 Owns, in the sense of the checks of properties over JSON:
 
 - **twins**: two values equal by construction: a whole number as `n` or `n.0` on each side, each side chosen on its own, and an object's keys in reverse order on the other side; all else the same.
-- **lookalikes**: pairs of values of two types that a loose equality would take as equal, and the one equality never does: a boolean and a number, a text and the value that it writes, null and a value that is false or empty, a list of one item and the item, and an empty object and an empty list.
+- **lookalikes**: pairs of values of two types that an equality which changes a value's type to compare it would take as equal, and the one equality never does: a boolean and a number, a text and the value that it writes, null and a value that is false or empty, a list of one item and the item, and an empty object and an empty list.
 - **changed**, of a value: changed at one position: a leaf in its type or its value, a list or an object in its length or in one of its items or fields, or any of them in its type. It is equal to the value no more where each number in it is less than 2^53 in size and no object in it holds `"~": null`, as in every value that twins gives, since a number of 2^53 or more may lose the `1.0` added to it, and such an object is the same with `"~": null` added again.
 
 ## Commands

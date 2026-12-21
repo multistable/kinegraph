@@ -62,7 +62,7 @@ fn a_value_changed_at_one_position_is_unequal_by_both_operators() {
 
 /// No value changes its type to be compared: a boolean, a text, null and a list each equal no number, nor a value of another type that reads the same.
 ///
-/// Scenario: the pairs `true` and `1`, `false` and `0`, `"1"` and `1`, `null` and `0`, `null` and `false`, `""` and `null`, `"true"` and `true`, `[1]` and `1`, `{}` and `[]`, and `"null"` and `null`.
+/// Scenario: the ten pairs that `lookalikes()` gives, each of two types that read the same.
 ///
 /// Expected behavior:
 /// - `=` gives false and `!=` gives true, each way round.

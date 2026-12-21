@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The values that the properties are checked over: values of every form, nested three deep; pairs made equal by construction, with each number written as a whole number or as a fraction; pairs of two types that a loose equality would take as equal; and a value changed at one position, in its type or its value.
+//! The values that the properties are checked over: values of every form, nested three deep; pairs made equal by construction, with each number written as a whole number or as a fraction; pairs of two types that an equality which changes a value's type to compare it would take as equal; and a value changed at one position, in its type or its value.
 
 use proptest::collection::{btree_map, vec};
 use proptest::num::f64::{NEGATIVE, NORMAL, POSITIVE, SUBNORMAL, ZERO};
@@ -66,7 +66,7 @@ pub fn twins() -> impl Strategy<Value = (Value, Value)> {
     })
 }
 
-/// Returns ten pairs of values of two types that a loose equality would take as equal, and the one equality never does: a boolean and a number, a text and the value that it writes, null and a value that is false or empty, a list of one item and the item, and an empty object and an empty list.
+/// Returns ten pairs of values of two types that an equality which changes a value's type to compare it would take as equal, and the one equality never does: a boolean and a number, a text and the value that it writes, null and a value that is false or empty, a list of one item and the item, and an empty object and an empty list.
 #[must_use]
 pub fn lookalikes() -> [(Value, Value); 10] {
     [
