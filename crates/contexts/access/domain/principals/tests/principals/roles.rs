@@ -36,12 +36,11 @@ fn each_role_holds_what_the_pages_table_gives_it() {
     let held: Vec<(String, Vec<String>)> = Permission::ALL
         .iter()
         .map(|&permission| {
-            let name = serde_json::to_value(permission).unwrap();
             let roles = (Role::ALL.iter())
                 .filter(|&&role| holds(role, permission))
                 .map(|role| role.name().to_owned())
                 .collect();
-            (name.as_str().unwrap().to_owned(), roles)
+            (permission.name().to_owned(), roles)
         })
         .collect();
 

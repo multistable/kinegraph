@@ -37,25 +37,25 @@ pub struct ListedCredential {
 pub struct Listed {
     /// The credentials, in their order.
     credentials: Vec<ListedCredential>,
-    /// The place of each among them, by its SHA-256.
-    places: BTreeMap<[u8; 32], usize>,
+    /// The ordinal of each among them, by its SHA-256.
+    ordinals: BTreeMap<[u8; 32], usize>,
 }
 
-/// Two credentials of a list that may not stand together (principals §6.4), by their places in it, counted from 0.
+/// Two credentials of a list that may not stand together (principals §6.4), by their ordinals in it, counted from 0.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Repeated {
     /// They have one name, which would be two credentials' principal.
     Name {
-        /// The place of the first with that name.
+        /// The ordinal of the first with that name.
         first: usize,
-        /// The place of a later one with it.
+        /// The ordinal of a later one with it.
         again: usize,
     },
     /// They have one SHA-256, so one presented credential would be both.
     Sha256 {
-        /// The place of the first with that SHA-256.
+        /// The ordinal of the first with that SHA-256.
         first: usize,
-        /// The place of a later one with it.
+        /// The ordinal of a later one with it.
         again: usize,
     },
 }
@@ -90,7 +90,7 @@ impl Listed {
         credentials: impl IntoIterator<Item = ListedCredential>,
     ) -> Result<Self, Vec<Repeated>> {
         let credentials: Vec<ListedCredential> = credentials.into_iter().collect();
-        let mut places = BTreeMap::new();
+        let mut ordinals = BTreeMap::new();
         let mut names = BTreeMap::new();
         let mut repeated = Vec::new();
         for (again, credential) in credentials.iter().enumerate() {
@@ -99,16 +99,16 @@ impl Listed {
             } else {
                 names.insert(credential.name.as_str(), again);
             }
-            if let Some(&first) = places.get(&credential.sha256) {
+            if let Some(&first) = ordinals.get(&credential.sha256) {
                 repeated.push(Repeated::Sha256 { first, again });
             } else {
-                places.insert(credential.sha256, again);
+                ordinals.insert(credential.sha256, again);
             }
         }
         if repeated.is_empty() {
             Ok(Self {
                 credentials,
-                places,
+                ordinals,
             })
         } else {
             Err(repeated)
@@ -125,7 +125,7 @@ impl Listed {
     #[must_use]
     pub fn find(&self, credential: &str) -> Option<Principal> {
         let sha256: [u8; 32] = Sha256::digest(credential.as_bytes()).into();
-        let listed = self.credentials.get(*self.places.get(&sha256)?)?;
+        let listed = self.credentials.get(*self.ordinals.get(&sha256)?)?;
         Some(Principal::listed(
             &listed.name,
             listed.role,
