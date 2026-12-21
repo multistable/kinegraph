@@ -18,7 +18,7 @@
 
 - `python/pyproject.toml`: the workspace, the lower bound of each tool, and every rule.
 - `python/uv.lock`: the version of each tool and dependency.
-- `python/kinegraph/`: the package, its modules in `src/kinegraph/`, its tests in `tests/`, and in `tests/aids/` what more than one test file reads: the test server that they serve in `desk.py`, the generator's check of a copy of a model in `generated.py`, and in `shop.py` what the handlers' test files read.
+- `python/kinegraph/`: the package, its modules in `src/kinegraph/`, its tests in `tests/`, and in `tests/aids/` what more than one test file reads: the test server that they serve in `desk.py`, the generator's check of a copy of a model in `generated.py`, the schemas and their judge, which finds a pattern as the engine does, in `schemas.py`, and in `shop.py` what the handlers' test files read.
 - `python/kinegraph/src/kinegraph/manifested.py`: how `kinegraph.handlers` works out a kind's manifest. No name of it is the package's own.
 
 ## Language

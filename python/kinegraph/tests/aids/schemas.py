@@ -15,7 +15,6 @@ from typing import Annotated
 
 import jsonschema
 import jsonschema.validators
-from jsonschema.exceptions import best_match
 from jsonschema.protocols import Validator
 from pydantic import JsonValue, StringConstraints, TypeAdapter, ValidationError
 
@@ -46,8 +45,8 @@ def _pattern(
         yield jsonschema.ValidationError(f"{instance!r} does not match {pattern!r}")
 
 
-# The library leaves `extend` untyped, and says that it makes a validator's class.
-_JUDGE: type[Validator] = jsonschema.validators.extend(  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType] -- untyped
+# The library leaves `extend` untyped: it makes a class of the 2020-12 validator's own interface.
+_JUDGE: type[jsonschema.Draft202012Validator] = jsonschema.validators.extend(  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType] -- untyped
     jsonschema.Draft202012Validator, {"pattern": _pattern}
 )
 
@@ -55,10 +54,6 @@ _JUDGE: type[Validator] = jsonschema.validators.extend(  # pyright: ignore[repor
 def validate(value: object, schema: Mapping[str, object]) -> None:
     """Judges a value by a schema as the library does, and each pattern as the engine does.
 
-    As `jsonschema.validate` does, it refuses a schema that its dialect refuses, and raises the
-    library's `ValidationError` for the fault that the library judges the best.
+    It raises the library's `ValidationError` for the fault that the library judges the best.
     """
-    _JUDGE.check_schema(schema)
-    refused = best_match(_JUDGE(schema).iter_errors(value))
-    if refused is not None:
-        raise refused
+    jsonschema.validate(value, schema, cls=_JUDGE)

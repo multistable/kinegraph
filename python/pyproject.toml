@@ -21,7 +21,8 @@ dev = [
     # For the types of the hook that `packaging/wheel/` gives it.
     "hatchling>=1.33.0",
     "import-linter>=2.17",
-    # The tests judge a body by its schema, as the engine judges one.
+    # The tests judge a body by its schema, as the engine judges one, through
+    # `kinegraph/tests/aids/schemas.py`.
     "jsonschema>=4.26.0",
     # For what it depends on: the package itself is read from its source.
     "kinegraph",
