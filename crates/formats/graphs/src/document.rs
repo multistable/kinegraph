@@ -7,6 +7,8 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{Map, Value as Json};
 
+use access::ConnectionName;
+
 use crate::{ConfigurationValue, Guard, KindAndVersion, Name, Object, One, Value, WorkflowName};
 
 /// A workflow, as one file states it (document §1).
@@ -70,8 +72,7 @@ pub struct Node {
     pub timeout_seconds: Option<u32>,
     /// The name of the connection that the node acts under, or listens on, where its kind's manifest takes one (providers §3).
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schemars(length(min = 1, max = 128))]
-    pub connection: Option<String>,
+    pub connection: Option<ConnectionName>,
     /// The node's configuration: what its kind takes, as the kind's manifest states it. A field holds an expression where the manifest marks it as taking one, and a guard where the kind takes one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub with: Option<Object<ConfigurationValue>>,

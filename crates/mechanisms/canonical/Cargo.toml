@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-canonical"
+description = "The canonical form of a JSON value, as RFC 8785 writes it: one function from a value to its bytes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# serde_json_canonicalizer writes RFC 8785's form of any value that serde writes, each
+# number by ryu-js as ECMAScript writes the nearest double. Only `canonical` names it. It
+# has no features of its own.
+[dependencies]
+serde_json.workspace = true
+serde_json_canonicalizer = { version = "0.4.1", default-features = false }
+
+# proptest generates the values that the round trip is checked over.
+[dev-dependencies]
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }

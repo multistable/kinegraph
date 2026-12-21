@@ -543,6 +543,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-canonical"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "proptest",
+ "serde_json",
+ "serde_json_canonicalizer",
+]
+
+[[package]]
 name = "kinegraph-deployed-spaces"
 version = "0.1.0-alpha.0"
 dependencies = [
@@ -553,6 +562,7 @@ dependencies = [
 name = "kinegraph-graphs"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-access",
  "schemars",
  "serde",
  "serde_json",
@@ -590,6 +600,7 @@ dependencies = [
  "jsonschema",
  "kinegraph-access",
  "kinegraph-graphs",
+ "kinegraph-runs",
  "schemars",
  "serde",
  "serde_json",
@@ -631,6 +642,17 @@ dependencies = [
  "serde_json",
  "sha2",
  "tokio",
+]
+
+[[package]]
+name = "kinegraph-runs"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+ "kinegraph-graphs",
+ "schemars",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -970,6 +992,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
+name = "ryu-js"
+version = "1.0.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1f232fd0249f55adbe7f15bee58bbbd3d40708000b84e6482066d2ba599e08a9"
+
+[[package]]
 name = "schemars"
 version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1054,6 +1082,17 @@ dependencies = [
  "serde",
  "serde_core",
  "zmij",
+]
+
+[[package]]
+name = "serde_json_canonicalizer"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "87f7bb64f8c7e9f783fdfe883b5fe93a90bee1597c63705baa91842c5f698620"
+dependencies = [
+ "ryu-js",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
