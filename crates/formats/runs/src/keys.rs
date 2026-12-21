@@ -2,21 +2,30 @@
 //! The ids and the keys by which the machine knows a run and its work (machine §2, §4), each a type of its own over the text that the machine writes.
 //!
 //! The machine makes each key of its parts and writes it as the canonical form of the JSON list of those parts. Whoever holds one compares, hashes and sends back its text and never reads its parts out of it, so each is read back as it is written, judging nothing.
+//!
+//! A run's id, a tag and a job's key are in what a worker is handed, so the schema of the worker's calls states each, with its doc as its description: each is a string, and no part of it is read.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// A run's id, which is the id of its `started` too (machine §2).
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+/// A run's id: the text that names one run of a workflow, which is also the id of the occurrence that started the run (machine §2). A worker writes it in its logs as it is written, and reads no part out of it.
+#[derive(
+    Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
 #[serde(transparent)]
 pub struct RunId(pub String);
 
-/// A tag (machine §4): `[]` for the root tag, and else the node, the port and the id of the token that made it.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+/// A firing's tag: the text that tells apart the firings of one node in one run (machine §4). It is `[]` for the root tag, and else the JSON list of the node, the port and the id of the token that made it. A worker writes it in its logs as its SHA-256 (worker §2), and reads no part out of it.
+#[derive(
+    Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
 #[serde(transparent)]
 pub struct Tag(pub String);
 
-/// A job's key (machine §4): the run's id and the firing, the same for every attempt at the job.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+/// A job's key: the text that names one job of a run, the same for every attempt at it (machine §4). It is compared, hashed and sent back as it is written, and no part is read out of it. Work that must happen once is made safe to repeat by it.
+#[derive(
+    Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
 #[serde(transparent)]
 pub struct JobKey(pub String);
 

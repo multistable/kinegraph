@@ -8,6 +8,8 @@ use serde::Serialize;
 
 use graphs::One;
 
+use crate::JobKey;
+
 /// The body of `beat`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]
@@ -15,7 +17,7 @@ pub struct Beat {
     /// The protocol's version, which is `1`.
     pub protocol: One,
     /// The job's key, as the worker was handed it.
-    pub key: String,
+    pub key: JobKey,
     /// The attempt's number, as the worker was handed it.
     pub attempt: NonZeroU32,
 }

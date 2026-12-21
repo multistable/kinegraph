@@ -49,7 +49,8 @@ precedence = "override"
 SPDX-FileCopyrightText = "The Contributor Covenant's authors"
 SPDX-License-Identifier = "CC-BY-SA-4.0"
 
-# Files that a program writes, and files in a form that carries no comment.
+# Files that a program writes, or that are held byte for byte to what one writes,
+# and files in a form that carries no comment.
 [[annotations]]
 path = [
     ".claude/settings.json",
@@ -65,6 +66,7 @@ path = [
     "conformance/passed.txt",
     "conformance/vectors/*.jsonl",
     "contracts/**/*.json",
+    "crates/hosts/kinegraph/tests/kinegraph/chart.toml",
     "crates/mechanisms/validator/tests/validator/referenced.json",
     "python/.python-version",
     "python/uv.lock",

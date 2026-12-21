@@ -8,14 +8,14 @@ use access::Space;
 use found::Found;
 use graphs::{ErrorType, KindAndVersion, KindName, KindVersion, Name, One};
 use kinegraph_runs::{
-    Beat, BeatReply, BeatVerdict, Error, Failure, Job, SecretRead, Settle, SettleReply, Settlement,
-    Take, TakeReply, Violation, Work,
+    Beat, BeatReply, BeatVerdict, Error, Failure, Job, JobKey, RunId, SecretRead, Settle,
+    SettleReply, Settlement, Tag, Take, TakeReply, Violation, Work,
 };
 use pointer::Pointer;
 use serde_json::{Map, json};
 
-/// The key of the job that the values name.
-pub(crate) const KEY: &str = r#"["run-1",["refund",[]]]"#;
+/// The key of the job that the values name: the work of `refund`'s firing under the root tag. The literals of the commands and of the state name it too.
+pub(crate) const JOB: &str = r#"["run-1",["refund",[]]]"#;
 
 /// Returns what a value writes as JSON, or null where it cannot be written.
 pub(crate) fn written<T: serde::Serialize>(value: &T) -> serde_json::Value {
@@ -56,20 +56,20 @@ pub(crate) fn take() -> Take {
 fn job(space: Space, connection: Option<&str>, secrets: Vec<SecretRead>) -> Job {
     let config = json!({"order": "A-1", "amount": 12.5, "key": null});
     Job {
-        key: KEY.to_owned(),
+        key: JobKey(JOB.to_owned()),
         attempt: first(),
         space,
         work: Work::Effect {
             kind: KindName("shop.refund".to_owned()),
             version: KindVersion("1".to_owned()),
-            run: "run-1".to_owned(),
+            run: RunId("run-1".to_owned()),
             node: Name("refund".to_owned()),
-            tag: "[]".to_owned(),
+            tag: Tag("[]".to_owned()),
             config: config.as_object().cloned().unwrap_or_else(Map::new),
             connection: connection.and_then(|name| name.parse().ok()),
             secrets,
         },
-        deadline: "2026-12-20T23:00:30Z".to_owned(),
+        deadline: "2026-12-20T23:00:30Z".parse().unwrap(),
         trace: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01".to_owned(),
     }
 }
@@ -99,7 +99,7 @@ pub(crate) fn take_reply(space: &Space) -> TakeReply {
 pub(crate) fn beat() -> Beat {
     Beat {
         protocol: One,
-        key: KEY.to_owned(),
+        key: JobKey(JOB.to_owned()),
         attempt: first(),
     }
 }
@@ -144,7 +144,7 @@ pub(crate) fn settles() -> [Settle; 3] {
         Settlement::Failure(full_failure()),
     ]
     .map(|settlement| Settle {
-        key: KEY.to_owned(),
+        key: JobKey(JOB.to_owned()),
         attempt: first(),
         settlement,
     })

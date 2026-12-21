@@ -9,8 +9,6 @@ use jsonschema::error::ValidationErrorKind;
 use pointer::Pointer;
 use serde_json::Value;
 
-use crate::pointer::from_path;
-
 /// A keyword of a schema that a value does not meet. It never holds the value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unmet {
@@ -45,8 +43,8 @@ pub(crate) fn unmet(
     error: &ValidationError<'_>,
     value: &Value,
 ) -> Vec<Unmet> {
-    let at = from_path(error.instance_path().as_str());
-    let keyword_at = from_path(error.schema_path().as_str());
+    let at = Pointer::read_leniently(error.instance_path().as_str());
+    let keyword_at = Pointer::read_leniently(error.schema_path().as_str());
     let expected = (schema.and_then(|schema| schema.pointer(keyword_at.as_str()))).cloned();
     let keyword = keyword_at.steps().last().unwrap_or_default();
     let one = |at: Pointer, keyword: String| Unmet {

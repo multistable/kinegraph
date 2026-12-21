@@ -17,3 +17,7 @@ workspace = true
 [dependencies]
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 serde_json.workspace = true
+
+# found says the kind of each side of a pair that looks alike.
+[dev-dependencies]
+found.workspace = true

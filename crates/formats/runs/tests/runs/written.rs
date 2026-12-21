@@ -4,7 +4,7 @@
 use access::Space;
 use serde_json::json;
 
-use crate::calls::{self, KEY, written};
+use crate::calls::{self, JOB, written};
 
 /// A `take` writes the protocol's version and what the worker says, and leaves out a wait that it does not give.
 ///
@@ -46,7 +46,7 @@ fn an_attempt_at_an_effect_carries_its_configuration_and_its_texts() {
     let reply = written(&calls::take_reply(&space));
 
     let bare = json!({
-        "key": KEY,
+        "key": JOB,
         "attempt": 1,
         "kind": "shop.refund",
         "version": "1",
@@ -76,7 +76,7 @@ fn an_attempt_at_an_effect_carries_its_configuration_and_its_texts() {
 fn a_beat_names_its_attempt_and_is_answered_with_a_verdict() {
     assert_eq!(
         written(&calls::beat()),
-        json!({"protocol": 1, "key": KEY, "attempt": 1})
+        json!({"protocol": 1, "key": JOB, "attempt": 1})
     );
     assert_eq!(
         calls::beat_replies().map(|reply| written(&reply)),
@@ -102,13 +102,13 @@ fn a_settle_holds_a_result_or_a_failure() {
 
     assert_eq!(
         result,
-        json!({"protocol": 1, "key": KEY, "attempt": 1, "result": {"refund": "R-9"}})
+        json!({"protocol": 1, "key": JOB, "attempt": 1, "result": {"refund": "R-9"}})
     );
     assert_eq!(
         bare,
         json!({
             "protocol": 1,
-            "key": KEY,
+            "key": JOB,
             "attempt": 1,
             "failure": {"type": "attempt.crashed", "message": "the kind's code ended in an error", "retryable": true},
         })
