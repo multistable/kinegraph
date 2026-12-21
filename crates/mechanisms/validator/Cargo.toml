@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-validator"
+description = "A validator of values against a JSON Schema of the 2020-12 draft or of Draft 7: every keyword that a value does not meet, in one order, and why a schema cannot be read."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# jsonschema validates, with every feature off, so it fetches no schema. serde_json holds
+# the schema and the value.
+[dependencies]
+jsonschema = { version = "0.64.1", default-features = false }
+serde_json.workspace = true
+
+# proptest generates the values that the properties are checked over.
+[dev-dependencies]
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }

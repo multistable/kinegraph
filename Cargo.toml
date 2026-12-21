@@ -16,6 +16,7 @@ members = [
     "crates/hosts/kinegraph",
     "crates/mechanisms/jsonata",
     "crates/mechanisms/predicate",
+    "crates/mechanisms/validator",
     "crates/utils/listen",
     "crates/utils/ui-files",
     "tools/replay",
