@@ -11,11 +11,11 @@ use runs::{
 use serde_json::json;
 
 use crate::phase::advance;
-use crate::{end, ready};
+use crate::ready;
 
-/// Returns the state and the commands of the step that takes the `timer_fired` of `key` at `now`, or none where `key` names no open timer: a timer that has fired, of a firing that is closed, of a run that has ended, or that the run never set. Such an occurrence changes nothing and records no taken id (machine §5.5).
+/// Returns the state and the commands, before its end, of the step that takes the `timer_fired` of `key` at `now`, or none where `key` names no open timer: a timer that has fired, of a firing that is closed, of a run that has ended, or that the run never set. Such an occurrence changes nothing and records no taken id (machine §5.5).
 ///
-/// The timer closes and its key is taken. A wait's firing succeeds, through `advance`, and emits on `main` an object of two members (kinds §4): `resumed_at`, `now`, the instant at which the wait ended; and `waited_seconds`, the instant that the timer was set to less the instant at which it was set, which is the length of the wait that was set and not the time that passed. Every node that then becomes ready fires, and a run that is then quiet ends.
+/// The timer closes and its key is taken. A wait's firing succeeds, through `advance`, and emits on `main` an object of two members (kinds §4): `resumed_at`, `now`, the instant at which the wait ended; and `waited_seconds`, the instant that the timer was set to less the instant at which it was set, which is the length of the wait that was set and not the time that passed. Every node that then becomes ready fires; the step's end comes after, in `apply`, as it does for every step.
 pub(crate) fn timer_fired(
     graph: &Graph,
     state: &State,
@@ -51,7 +51,6 @@ pub(crate) fn timer_fired(
             });
         }
     }
-    let mut commands = ready::fire_ready(graph, &mut state, now);
-    commands.extend(end::end(graph, &mut state));
+    let commands = ready::fire_ready(graph, &mut state, now);
     Some((state, commands))
 }

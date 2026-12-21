@@ -5,7 +5,7 @@ use graphs::{EngineErrorType, Name};
 use runs::{Error, Status};
 use serde_json::{Map, Value, json};
 
-/// Returns the error of a run that stalled: nothing more could happen and a firing was still pending (errors §3.3, law L9). Its `details` hold `nodes`, the ids of the nodes that hold such a firing, in the document's order, as `nodes` is given.
+/// Returns the error of a run that stalled: nothing more could happen and a firing was not settled (errors §3.3, law L9). Its `details` hold `nodes`, the ids of the nodes that hold such a firing, pending or running, in the document's order, as `nodes` is given.
 pub(crate) fn stalled(nodes: &[Name]) -> Error {
     let nodes = nodes
         .iter()
@@ -13,7 +13,7 @@ pub(crate) fn stalled(nodes: &[Name]) -> Error {
         .collect();
     Error {
         error_type: EngineErrorType::RunStalled.error_type(),
-        message: "Nothing more could happen, and a firing was still pending.".to_owned(),
+        message: "Nothing more could happen, and a firing was not settled.".to_owned(),
         details: Some(Map::from_iter([("nodes".to_owned(), Value::Array(nodes))])),
     }
 }

@@ -84,12 +84,19 @@ fn settle_what_is_left(state: &mut State, status: Status) -> Status {
 /// What the end settles of a run that does not complete, over a state built by hand as a step finds it.
 #[cfg(test)]
 mod tests {
+    use std::num::NonZeroU32;
+
     use graphs::{EngineErrorType, Name};
-    use runs::{Command, Ended, Firing, Occurrence, Reached, RunId, State, Status};
+    use runs::{
+        Command, Ended, Firing, Instant, Occurrence, Reached, RunId, State, Status, TimerName,
+    };
     use serde_json::json;
 
     use super::end;
-    use crate::{Revision, apply, finish_key, root_tag};
+    use crate::ready::fire_ready;
+    use crate::start::{Started, start};
+    use crate::timer::timer_fired;
+    use crate::{Revision, apply, finish_key, root_tag, timer_key};
 
     /// Returns the graph of a start, two transforms in a chain, `p` then `r`, and four more transforms after the start, and the state of its run once the step that starts it has completed it.
     fn left_open() -> (check::Graph, State) {
@@ -208,5 +215,92 @@ mod tests {
             error.details,
             json!({"nodes": ["p", "r"]}).as_object().cloned()
         );
+    }
+
+    /// Returns the graph that the check makes of `document`, beside an empty lock file.
+    fn checked(document: &serde_json::Value) -> check::Graph {
+        check::check(
+            &check::parse(&document.to_string(), None).unwrap(),
+            &check::LockFile::empty(),
+        )
+        .unwrap()
+    }
+
+    /// Ends the run of `graph` from `state`, a state as its step leaves it just before its end, and asserts that the run completes and that every firing is as it was before the end.
+    fn ends_completed_as_it_was(graph: &check::Graph, mut state: State) {
+        let before = state.firings.clone();
+        end(graph, &mut state);
+        assert_eq!(state.status, Status::Completed);
+        assert_eq!(state.firings, before);
+    }
+
+    /// Law L10's second half: the end of a run that completes settles no firing, so each firing is in the same phase just before the end as after it.
+    ///
+    /// Scenario: a run of a start and a transform `t`, which completes in the step that starts it; and a run of a start, a wait `hold` of a minute and a transform `done` after it, which completes in the step that takes the wait's `timer_fired`. Each step is taken up to its end, and its end is then called.
+    ///
+    /// Expected behavior:
+    /// - each end completes its run;
+    /// - each firing after each end is as it was just before it.
+    #[test]
+    fn the_end_of_a_run_that_completes_settles_no_firing() {
+        let digest = format!("sha256:{}", "a".repeat(64)).parse().unwrap();
+        let now: Instant = "2026-12-21T09:30:00Z".parse().unwrap();
+        let (run, trigger, event, space) = (
+            RunId("r1".to_owned()),
+            Name("start".to_owned()),
+            json!({}),
+            "shop".parse().unwrap(),
+        );
+        let started = Started {
+            run: &run,
+            trigger: &trigger,
+            event: &event,
+            input: &event,
+            space: &space,
+        };
+        let at_once = checked(&json!({
+            "kinegraph": 1,
+            "name": "at-once",
+            "nodes": [{"id": "start", "kind": "on_start@1"}, {"id": "t", "kind": "transform@1", "with": {"value": 1}}],
+            "edges": [{"from": "start", "to": "t"}]
+        }));
+        let revision = Revision {
+            graph: &at_once,
+            digest: &digest,
+        };
+        let mut state = start(revision, &started, now).unwrap();
+        fire_ready(&at_once, &mut state, now);
+        ends_completed_as_it_was(&at_once, state);
+        let held = checked(&json!({
+            "kinegraph": 1,
+            "name": "held",
+            "nodes": [
+                {"id": "start", "kind": "on_start@1"},
+                {"id": "hold", "kind": "wait@1", "with": {"duration_seconds": 60}},
+                {"id": "done", "kind": "transform@1", "with": {"value": true}}
+            ],
+            "edges": [{"from": "start", "to": "hold"}, {"from": "hold", "to": "done"}]
+        }));
+        let revision = Revision {
+            graph: &held,
+            digest: &digest,
+        };
+        let occurrence = Occurrence::Started {
+            run: run.clone(),
+            trigger,
+            event: json!({}),
+            input: json!({}),
+            space,
+        };
+        let waiting = apply(revision, None, &occurrence, now).unwrap().state;
+        let key = timer_key(
+            &run,
+            &Name("hold".to_owned()),
+            &root_tag(),
+            TimerName::Wait,
+            NonZeroU32::MIN,
+        );
+        let (state, _) = timer_fired(&held, &waiting, &key, now.later_by(60)).unwrap();
+        ends_completed_as_it_was(&held, state);
     }
 }

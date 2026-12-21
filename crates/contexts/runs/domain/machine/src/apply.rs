@@ -101,6 +101,9 @@ pub fn apply(
             state: state.clone(),
             commands: Vec::new(),
         },
-        |(state, commands)| Step { state, commands },
+        |(mut state, mut commands)| {
+            commands.extend(end::end(revision.graph, &mut state));
+            Step { state, commands }
+        },
     ))
 }
