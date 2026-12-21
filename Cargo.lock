@@ -590,6 +590,7 @@ name = "kinegraph-check"
 version = "0.1.0-alpha.0"
 dependencies = [
  "jsonc-parser",
+ "kinegraph-nesting",
  "kinegraph-pointer",
  "proptest",
  "serde_json",
@@ -647,6 +648,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-nesting"
+version = "0.1.0-alpha.0"
+
+[[package]]
 name = "kinegraph-output"
 version = "0.1.0-alpha.0"
 dependencies = [
@@ -701,6 +706,7 @@ dependencies = [
  "kinegraph-access",
  "kinegraph-deployed-spaces",
  "kinegraph-listen",
+ "kinegraph-nesting",
  "kinegraph-output",
  "kinegraph-pointer",
  "kinegraph-principals",

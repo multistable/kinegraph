@@ -14,9 +14,11 @@ workspace = true
 
 # jsonc-parser parses the text into a tree that keeps where each value is written, each
 # key as often as it is written, and each number as its text. `serde_json` holds the value,
-# and `pointer` a finding's `at` and the steps down to a value.
+# `pointer` a finding's `at` and the steps down to a value, and `nesting` counts how deep
+# the text nests before the parser reads it.
 [dependencies]
 jsonc-parser.workspace = true
+nesting.workspace = true
 pointer.workspace = true
 serde_json.workspace = true
 
