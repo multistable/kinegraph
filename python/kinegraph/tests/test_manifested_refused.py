@@ -13,7 +13,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Annotated
 
 import pytest
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, computed_field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, JsonValue, computed_field
 
 from kinegraph import Example, Job, NotAnEffect, StatedFailure
 
@@ -229,23 +229,34 @@ async def counted(job: Job, config: Counted) -> Slip:
     return Slip(slip_id=job.key + str(config.cents))
 
 
-def _flipped(value: object) -> object:
-    """Reads a whole number as its opposite, so that the model makes the value that it judges."""
-    return -value if isinstance(value, int) else value
+def _negated(value: JsonValue) -> JsonValue:
+    """Reads each whole number of a line as its opposite, so that the model makes what it judges."""
+    if not isinstance(value, dict):
+        return value
+    return {key: -held if isinstance(held, int) else held for key, held in value.items()}
 
 
-class Flipped(BaseModel):
-    """What a flipped count takes."""
+class Limited(BaseModel):
+    """A line, with the most that it refunds."""
 
     model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
 
-    cents: Annotated[int, BeforeValidator(_flipped), Field(ge=0)]
-    """How many cents, read as their opposite."""
+    limit: Annotated[int, Field(ge=0)]
+    """The most that the line refunds, in cents."""
 
 
-async def flipped(job: Job, config: Flipped) -> Slip:
-    """Count, flipped."""
-    return Slip(slip_id=job.key + str(config.cents))
+class Negated(BaseModel):
+    """What a negated line takes."""
+
+    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
+
+    line: Annotated[Limited, BeforeValidator(_negated)]
+    """The line, each of whose numbers is read as its opposite."""
+
+
+async def negated(job: Job, config: Negated) -> Slip:
+    """Refund a line, negated."""
+    return Slip(slip_id=job.key + str(config.line.limit))
 
 
 class Either(BaseModel):
@@ -398,9 +409,13 @@ async def blobbed(job: Job, config: Order) -> Blob:
             id="example-of-a-value-no-member-of-a-union-reads",
         ),
         pytest.param(
-            flipped,
-            {"examples": [Example(Flipped.model_construct(cents=5), Slip(slip_id="r"))]},
-            "is not read by `Flipped` at `/cents`: Input should be greater than or equal to 0",
+            negated,
+            {
+                "examples": [
+                    Example(Negated.model_construct(line=Limited(limit=5)), Slip(slip_id="r"))
+                ]
+            },
+            "is not read by `Negated` at `/line/limit`: Input should be greater than or equal to 0",
             id="example-of-a-value-that-the-model-makes",
         ),
         pytest.param(
