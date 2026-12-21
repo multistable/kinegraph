@@ -17,7 +17,7 @@ from typing import Annotated, Literal
 
 from pydantic import ConfigDict, Field, JsonValue, RootModel, StringConstraints
 
-from kinegraph.runs.model import Model
+from kinegraph.model import Model
 
 
 class EffectGiven(Model):
