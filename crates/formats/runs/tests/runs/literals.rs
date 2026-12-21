@@ -4,6 +4,9 @@
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+/// The key of the job that the literals name: the work of `refund`'s firing under the root tag.
+pub(crate) const JOB: &str = r#"["run-1",["refund",[]]]"#;
+
 /// The key of the first attempt at the job that the literals name.
 pub(crate) const ATTEMPT: &str = r#"[["run-1",["refund",[]]],1]"#;
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The published language of runs against its pages: what the worker's calls, a failure and a violation write, a firing's phases, a run's statuses, the edition, and the occurrences, the commands and the instants that are read back as they are written.
+//! The published language of runs against its pages: what the worker's calls, a failure and a violation write, a firing's phases, a run's statuses, the edition, and the occurrences, the commands, the instants and the state that are read back as they are written.
 
 mod calls;
 mod commands;
@@ -10,5 +10,6 @@ mod occurrences;
 mod phases;
 #[cfg(test)]
 mod properties;
+mod states;
 mod statuses;
 mod written;

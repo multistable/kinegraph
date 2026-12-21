@@ -1,0 +1,294 @@
+// SPDX-License-Identifier: Apache-2.0
+//! A run's state, written as a literal and read back from it, refused where it is not written so, and read past a member that it does not know.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::num::NonZeroU32;
+
+use graphs::{ErrorType, Name};
+use kinegraph_runs::{
+    AttemptKey, Edition, Error, Firing, JobKey, OpenJob, OpenTimer, Phase, Reached, RunId,
+    SecretRead, State, Status, Tag, Taken, TimerKey, TimerName, Token, TokenId,
+};
+use serde_json::{Map, Value, json};
+
+use crate::calls::written;
+use crate::literals::{ATTEMPT, JOB, TIMER, read};
+
+/// The digest of the revision that the literal names.
+const REVISION: &str = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+/// Returns the firing of `node` under the root tag.
+fn root(node: &str) -> Firing {
+    Firing {
+        node: Name(node.to_owned()),
+        tag: Tag("[]".to_owned()),
+    }
+}
+
+/// Returns a state with a firing in each of the seven phases, a token, two ids taken, an open job and an open timer, or none where a text in it is not read.
+fn state() -> Option<State> {
+    let declined = Error {
+        error_type: ErrorType("shop.declined".to_owned()),
+        message: "The card was declined.".to_owned(),
+        details: None,
+    };
+    let main = BTreeSet::from([Name("main".to_owned())]);
+    Some(State {
+        edition: Edition::One,
+        revision: REVISION.parse().ok()?,
+        run: RunId("run-1".to_owned()),
+        space: "shop".parse().ok()?,
+        started_at: "2026-12-21T09:30:00Z".parse().ok()?,
+        trigger: Name("on_order".to_owned()),
+        input: json!({"order": "A-1"}),
+        firings: BTreeMap::from([
+            (root("audit"), Reached::Cancelled),
+            (root("check"), Reached::Pending),
+            (root("notify"), Reached::UpstreamFailed),
+            (root("on_order"), Reached::Succeeded { active: main }),
+            (root("on_return"), Reached::Skipped),
+            (root("pause"), Reached::Running),
+            (root("refund"), Reached::Failed { error: declined }),
+        ]),
+        tokens: vec![Token {
+            id: TokenId::Firing,
+            node: Name("on_order".to_owned()),
+            port: Name("main".to_owned()),
+            tag: Tag("[]".to_owned()),
+            payload: json!({"order": "A-1"}),
+        }],
+        taken: BTreeSet::from([
+            Taken::AttemptSettled {
+                key: AttemptKey(ATTEMPT.to_owned()),
+            },
+            Taken::TimerFired {
+                key: TimerKey(TIMER.to_owned()),
+            },
+        ]),
+        jobs: BTreeMap::from([(
+            JobKey(JOB.to_owned()),
+            OpenJob {
+                firing: root("refund"),
+                attempt: NonZeroU32::new(2)?,
+                config: Map::from_iter([
+                    ("amount".to_owned(), json!(12.5)),
+                    ("token".to_owned(), Value::Null),
+                ]),
+                secrets: vec![SecretRead {
+                    name: "shop-key".parse().ok()?,
+                    at: "/token".to_owned(),
+                }],
+            },
+        )]),
+        timers: BTreeMap::from([(
+            TimerKey(TIMER.to_owned()),
+            OpenTimer {
+                name: TimerName::Wait,
+                firing: root("pause"),
+            },
+        )]),
+        status: Status::Running,
+    })
+}
+
+/// Returns the literal that [`state`] is written as.
+fn literal() -> Value {
+    let firing = |node: &str, phase: &str| json!({"node": node, "tag": "[]", "phase": phase});
+    let succeeded =
+        json!({"node": "on_order", "tag": "[]", "phase": "succeeded", "active": ["main"]});
+    let error = json!({"type": "shop.declined", "message": "The card was declined."});
+    let failed = json!({"node": "refund", "tag": "[]", "phase": "failed", "error": error});
+    json!({
+        "edition": 1,
+        "revision": REVISION,
+        "run": "run-1",
+        "space": "shop",
+        "started_at": "2026-12-21T09:30:00Z",
+        "trigger": "on_order",
+        "input": {"order": "A-1"},
+        "firings": [
+            firing("audit", "cancelled"),
+            firing("check", "pending"),
+            firing("notify", "upstream_failed"),
+            succeeded,
+            firing("on_return", "skipped"),
+            firing("pause", "running"),
+            failed,
+        ],
+        "tokens": [
+            {"id": "firing", "node": "on_order", "port": "main", "tag": "[]", "payload": {"order": "A-1"}}
+        ],
+        "taken": [
+            {"occurrence": "attempt_settled", "key": ATTEMPT},
+            {"occurrence": "timer_fired", "key": TIMER}
+        ],
+        "jobs": [{
+            "key": JOB,
+            "node": "refund",
+            "tag": "[]",
+            "attempt": 2,
+            "config": {"amount": 12.5, "token": null},
+            "secrets": [{"name": "shop-key", "at": "/token"}]
+        }],
+        "timers": [{"key": TIMER, "name": "wait", "node": "pause", "tag": "[]"}],
+        "status": "running"
+    })
+}
+
+/// Returns the literal with the value at `at`, a JSON Pointer, put in place of what it held.
+fn with(at: &str, value: Value) -> Value {
+    let mut changed = literal();
+    if let Some(slot) = changed.pointer_mut(at) {
+        *slot = value;
+    }
+    changed
+}
+
+/// A state is written as its literal, and read back from it.
+///
+/// Scenario: a state with a firing in each of the seven phases, a token, an attempt and a timer whose ids were taken, an open job with a secret's read, and an open timer is written, and its literal is read.
+///
+/// Expected behavior:
+/// - it is written as the literal: each list in the order of its keys, a firing's phase beside its node and tag, a token's id as `firing`, a taken id under `occurrence`, and a job and a timer beside their keys;
+/// - the literal is read back as the state.
+#[test]
+fn a_state_is_written_as_its_literal_and_read_back_from_it() {
+    let state = state();
+    assert_eq!(state.as_ref().map(written), Some(literal()));
+    assert_eq!(read::<State>(&literal()), state);
+}
+
+/// What a firing has reached is written under `phase` as the phase that it names.
+///
+/// Scenario: the seven firings of the literal are read, and each is asked for its phase.
+///
+/// Expected behavior:
+/// - each phase is written as the member `phase` of its firing, and the seven are the seven phases.
+#[test]
+fn what_a_firing_has_reached_names_its_phase() {
+    let reached: Vec<Reached> = (state().into_iter())
+        .flat_map(|state| state.firings.into_values())
+        .collect();
+    let phases: BTreeSet<String> = (reached.iter())
+        .map(|reached| written(&reached.phase()).to_string())
+        .collect();
+    assert_eq!(phases.len(), Phase::ALL.len());
+    for reached in &reached {
+        assert_eq!(written(reached)["phase"], written(&reached.phase()));
+    }
+}
+
+/// A state that is not written so is refused.
+///
+/// Scenario: the literal is read with one member changed in each of the ways below.
+///
+/// Expected behavior:
+/// - an edition that the build does not carry, a revision that is no digest and a status of the record's are refused;
+/// - firings out of the order of their nodes, or of their tags, and a firing named twice are refused;
+/// - a phase that the build does not know, a failed firing with no error and active ports out of order or named twice are refused;
+/// - a token's id of a case that the build does not know is refused;
+/// - taken ids out of order, or one taken twice, are refused;
+/// - open jobs out of the order of their keys, a job's key named twice, an attempt numbered 0, and a timer's name that the build does not know are refused.
+#[test]
+fn a_state_that_is_not_written_so_is_refused() {
+    let firing = |node: &str, tag: &str| json!({"node": node, "tag": tag, "phase": "pending"});
+    let attempt = json!({"occurrence": "attempt_settled", "key": ATTEMPT});
+    let timer = json!({"occurrence": "timer_fired", "key": TIMER});
+    let job = |key: &str| json!({"key": key, "node": "refund", "tag": "[]", "attempt": 1, "config": {}, "secrets": []});
+    for (case, refused) in [
+        ("an edition of 2", with("/edition", json!(2))),
+        (
+            "a revision that is no digest",
+            with("/revision", json!("sha256:0")),
+        ),
+        (
+            "a status of the record's",
+            with("/status", json!("terminated")),
+        ),
+        (
+            "firings out of the order of their nodes",
+            with("/firings", json!([firing("b", "[]"), firing("a", "[]")])),
+        ),
+        (
+            "firings out of the order of their tags",
+            with(
+                "/firings",
+                json!([firing("a", "[]"), firing("a", "[\"a\"]")]),
+            ),
+        ),
+        (
+            "a firing named twice",
+            with("/firings", json!([firing("a", "[]"), firing("a", "[]")])),
+        ),
+        (
+            "a phase that the build does not know",
+            with("/firings/0/phase", json!("terminated")),
+        ),
+        (
+            "a failed firing with no error",
+            with("/firings/1/phase", json!("failed")),
+        ),
+        (
+            "active ports out of order",
+            with("/firings/3/active", json!(["main", "a"])),
+        ),
+        (
+            "an active port named twice",
+            with("/firings/3/active", json!(["main", "main"])),
+        ),
+        (
+            "a token's id that the build does not know",
+            with("/tokens/0/id", json!("arrival")),
+        ),
+        (
+            "taken ids out of order",
+            with("/taken", json!([timer, attempt])),
+        ),
+        (
+            "an id taken twice",
+            with("/taken", json!([attempt, attempt])),
+        ),
+        (
+            "jobs out of the order of their keys",
+            with("/jobs", json!([job("b"), job("a")])),
+        ),
+        (
+            "a job's key named twice",
+            with("/jobs", json!([job("a"), job("a")])),
+        ),
+        ("an attempt numbered 0", with("/jobs/0/attempt", json!(0))),
+        (
+            "a timer's name that the build does not know",
+            with("/timers/0/name", json!("hold")),
+        ),
+    ] {
+        assert_eq!(read::<State>(&refused), None, "{case}");
+    }
+}
+
+/// A state is read past a member that it does not know, at the top and in each part that it holds.
+///
+/// Scenario: the literal is read with a member `note` added at the top, to a firing, to the token, to a taken id, to the job and to the timer.
+///
+/// Expected behavior:
+/// - each is read as the state of the literal.
+#[test]
+fn a_state_is_read_past_a_member_that_it_does_not_know() {
+    for at in [
+        "",
+        "/firings/3",
+        "/tokens/0",
+        "/taken/1",
+        "/jobs/0",
+        "/timers/0",
+    ] {
+        let mut noted = literal();
+        if let Some(Value::Object(members)) = noted.pointer_mut(at) {
+            members.insert(
+                "note".to_owned(),
+                json!("a member that the build does not know"),
+            );
+        }
+        assert_eq!(read::<State>(&noted), state(), "a note at {at:?}");
+    }
+}

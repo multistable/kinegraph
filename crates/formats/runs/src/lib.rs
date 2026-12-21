@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The published language of runs: what a worker and the engine say to each other, a failure, a violation, an instant, a firing's phase, a run's status and its edition, and what happens to a run and what its steps ask for.
+//! The published language of runs: what a worker and the engine say to each other, a failure, a violation, an instant, a firing's phase, a run's status and its edition, and what happens to a run, what its steps ask for, and its state.
 //!
 //! The types of the worker's calls are the source of the schema by which a worker's library in another language reads and writes the three calls that `docs/spec/worker.md` states, and of the forms that errors §1 gives a failure and a violation. A schema says what each member holds and in what form; whether an attempt that a call names was handed out, and what a result must pass, is the engine's to judge. The calls' bodies and answers are written and never read here.
 //!
 //! An [`Occurrence`] and a [`Command`] are read back as well as written, since a runner goes on from the occurrences that it recorded (machine §1), and carries out the commands that a step asked for. So is what they hold: an [`Instant`], an [`Error`], the ids and the keys, a [`Settlement`] with its [`Failure`], and a [`SecretRead`]. Neither has a schema yet, since no reader outside Rust reads them. An object is read past a member that it does not know, as this crate reads versions §2 and §3: under one edition a written form grows only by what it adds, and what a build does not know cannot change what it answers. A kind, a command or a member's value in a shape that it does not know is refused, and so is a settlement with a second member, since its one member tells it apart. A reader that serde derives here takes an object written as the list of its members in their order too, so `["timer_fired", "k"]` is read as a timer that fired; nothing writes one. Two refuse a list: a [`Settlement`], which is told apart by its one member and so is read from a text or an object alone, and a [`Failure`], which takes its error's members as its own and so is read from an object alone.
 //!
 //! A firing's [`Phase`], a run's [`Status`] and an [`Edition`] are written as the pages write them and read back as written. A phase or a status that the build does not know is refused, and so is an edition that it does not carry.
+//!
+//! A run's [`State`] holds them, and is written as one object and read back as written, as a runner saves it as a snapshot (machine §7). What it holds by a key is written as a list in the order of the keys' texts, and a list out of that order, or that names a key twice, is refused, so a state has one written form.
 
 mod calls;
 mod command;
@@ -16,6 +18,7 @@ mod instant;
 mod keys;
 mod occurrence;
 mod phase;
+mod state;
 mod status;
 mod violation;
 
@@ -31,5 +34,6 @@ pub use instant::{Instant, NotAnInstant};
 pub use keys::{AttemptKey, FinishKey, JobKey, RunId, Tag, TimerKey};
 pub use occurrence::Occurrence;
 pub use phase::Phase;
+pub use state::{Firing, OpenJob, OpenTimer, Reached, State, Taken, TimerName, Token, TokenId};
 pub use status::Status;
 pub use violation::Violation;
