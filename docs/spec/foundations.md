@@ -157,7 +157,7 @@ An id that is made at random is replaced by the order in which it was first seen
 
 ## 4. Laws
 
-A law is a sentence that must be true of every run. The last column says what holds each law. Where it names a type or a test, the holder is built; where it names a kind of thing, the holder is to come, and the change that builds it names it in this table.
+A law is a sentence that must be true of every run. The last column says what holds each law. Where it gives the name of a type or of a test, the holder is built; where it says only what kind of thing will hold the law, the holder is to come, and the change that builds it names it in this table.
 
 | | Law | Its holder |
 |---|---|---|

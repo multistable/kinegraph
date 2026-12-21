@@ -14,7 +14,7 @@ const SETTLED: [Phase; 5] = [
     Phase::Cancelled,
 ];
 
-/// Returns the phase after `phase` in the order of foundations §2.3, and none after the last. The match names every phase, so a new phase is not built until it has a place here, and the check that walks it then finds the phase in `Phase::ALL` or fails.
+/// Returns the phase after `phase` in the order of foundations §2.3, and none after the last. The match names every phase, so a new phase is not built until it has an arm here. That the walk reaches it is a reader's to see: a phase given `None` beside the last would be left out of the walk, and of `Phase::ALL`, with every test green.
 fn after(phase: Phase) -> Option<Phase> {
     match phase {
         Phase::Pending => Some(Phase::Running),

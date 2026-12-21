@@ -7,8 +7,8 @@ the differences that are listed with their reasons (law L14 of
 engine across. It carries no code: no name of a module or a function, no private
 word and no comment of that engine stands in this repository, and in public text it
 is "the engine that kinegraph replaces". That engine is written in Python, and its
-habits are not Rust's. This guide is what porting the first behaviours taught: a
-join's judgment, an edge's state and a firing's phase, in
+habits are not Rust's. This guide is what porting the first behaviours taught:
+what a join comes to, an edge's state and a firing's phase, in
 `crates/contexts/runs/domain/machine`.
 
 ## The order of porting
