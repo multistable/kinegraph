@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The shop whose kinds the handlers' tests write, and what more than one test file reads.
+"""The shop whose kinds the tests write, and what more than one test file reads.
 
-Each name here stands in two test files or more, and is written once.
+Each name that a test file reads here stands in two test files or more, and is written once.
 """
 
 import json

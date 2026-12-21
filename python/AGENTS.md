@@ -18,14 +18,15 @@
 
 - `python/pyproject.toml`: the workspace, the lower bound of each tool, and every rule.
 - `python/uv.lock`: the version of each tool and dependency.
-- `python/kinegraph/`: the package, its modules in `src/kinegraph/`, its tests in `tests/`, the fixtures that more than one test file takes in `conftest.py`, and in `tests/aids/` what more than one test file reads: the test server that they serve in `desk.py`, the generator's check of a copy of a model in `generated.py`, in `jobs.py` the jobs, replies and calls that the worker's test files read, the schemas and their judge, which finds the `pattern` keyword as the engine does, in `schemas.py`, and in `shop.py` what the handlers' test files read.
-- `python/kinegraph/src/kinegraph/manifested.py`: how `kinegraph.handlers` works out a kind's manifest. No name of it is the package's own.
+- `python/kinegraph/`: the package, its modules in `src/kinegraph/`, its tests in `tests/`, the fixtures that more than one test file takes in `conftest.py`, and in `tests/aids/` what more than one test file reads: the test server that they serve, with a server's problem and its header, in `desk.py`, the generator's check of a copy of a model in `generated.py`, in `jobs.py` the jobs, replies and calls that the worker's test files read, in `programs.py` a worker's program that a test runs in a process of its own and its environment, the schemas and their judge, which finds the `pattern` keyword as the engine does, in `schemas.py`, and in `shop.py` the shop whose kinds the tests write.
+- `python/kinegraph/src/kinegraph/manifested.py`: how `kinegraph.handlers` works out a kind's manifest. No name of it is the package's own but `NotAnEffect`, which `kinegraph.handlers` gives.
+- `python/kinegraph/src/kinegraph/runs/calls.py`: the worker's calls, whose `Job` is a job as `take` hands it out. The package's own `Job`, `kinegraph.Job` of `handlers.py`, is the job that a handler is handed.
 
 ## Language
 
 Owns:
 
-- **handler**: the `async def` that does a kind's work, which `effect` makes a kind of; the pages call it "a kind's code".
+- **handler**: the `async def` that does a kind's work, which `effect` makes a kind of; the pages call it "a kind's code". A `Worker` takes each decorated handler under `handlers`.
 - **not served**: said of a worker whose server refused a call in a way that asking again does not mend; `run()` ends with `NotServed`, which carries the refusal as a leaf says it.
 - **not started**: said of a worker that what it is told would refuse as a leaf of the command line, or whose code gives it no kind or names a number of slots that a `take` cannot ask for; `NotStarted` says why, by the command line's reason.
 - **slot**: room for one attempt that a worker holds at once, which counts until the attempt is over: its settlement answered, or its work ended where it settles nothing; `max_jobs` is how many a worker has.
