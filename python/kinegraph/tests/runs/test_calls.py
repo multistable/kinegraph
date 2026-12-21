@@ -8,6 +8,7 @@ import jsonschema
 import pytest
 from generated import Checked, checked
 from pydantic import JsonValue, TypeAdapter, ValidationError
+from schemas import schema, validate
 
 from kinegraph.model import Model
 from kinegraph.runs import calls
@@ -27,9 +28,7 @@ from kinegraph.runs.calls import (
 
 # The model that the generator writes, and its schema.
 MODEL = Path(calls.__file__)
-SCHEMA = json.loads(
-    (Path(__file__).parents[4] / "contracts/schemas/worker.v1.json").read_text("utf-8")
-)
+SCHEMA = schema("worker.v1.json")
 
 # The key of the job that the values name, in the form of machine §4: the run's id, and the
 # firing, which is the node and the root tag.
@@ -71,7 +70,7 @@ def complaint(definition: str, value: JsonValue) -> str | None:
         "$ref": f"#/$defs/{definition}",
     }
     try:
-        jsonschema.validate(value, alone)
+        validate(value, alone)
     except jsonschema.ValidationError as refused:
         return refused.message
     return None

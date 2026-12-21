@@ -9,6 +9,7 @@ from typing import Annotated
 
 import pytest
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from schemas import validate
 from shop import Busy, handed, same, settled
 
 from kinegraph import Example, Job, StatedFailure, Takes, effect

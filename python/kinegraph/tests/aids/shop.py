@@ -5,10 +5,10 @@ Each name here stands in two test files or more, and is written once.
 """
 
 import json
-from pathlib import Path
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, JsonValue
+from schemas import schema, validate
 
 from kinegraph import Example, Job, StatedFailure, Takes, effect
 from kinegraph.runs.calls import EffectJob, SettleFailure, SettleResult
