@@ -78,14 +78,12 @@ mod finding;
 mod findings;
 mod graph;
 mod kinds;
-mod lines;
 mod lock;
 mod manifested;
 mod names;
 mod parse;
 mod scan;
 mod structure;
-mod syntax;
 
 pub use check::check;
 pub use digest::digest;
