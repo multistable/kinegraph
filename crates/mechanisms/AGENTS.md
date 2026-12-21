@@ -20,18 +20,17 @@
 - **What an expression gives is one case of a closed set, worked out from its tree before it is evaluated:** each case says where it gives no value and what it takes of each operand, and a call of a function, written or made by `~>`, gives anything, with each read that it may make. What an expression reads holds every read that an evaluation can make, or a read of what holds it, as `x` holds `x.a`, and it can hold one that no evaluation makes; a read within a path's brackets shares the path, so what the reads hold grows as the text does. Held by `each_operator_gives_by_its_row`, `a_call_gives_anything_with_each_read_that_it_may_make`, `a_built_object_and_a_built_list_give_what_they_are_built_of`, `a_bound_name_is_no_function_and_a_named_function_gives_a_function`, `a_path_of_keys_and_indexes_is_a_read_of_them`, `an_expression_reads_what_it_is_worked_out_from`, `a_read_is_equal_and_hashes_alike_by_its_keys_and_indexes` and `a_read_within_brackets_shares_the_path_that_it_stands_in`.
 - **A path is read as `JSONata` reads it, from an object:** a negative index counts from the end, an index into a value that is no list reads it as a list of one, and equal paths read the same value and hash alike. Held by `a_path_reads_the_value_at_its_keys`, `an_index_counts_from_the_start_or_from_the_end`, `an_index_into_a_value_that_is_no_list_reads_it_as_a_list_of_one`, and, for equal paths, `equal_paths_hash_alike_and_other_paths_are_unequal`.
 - **What is missing is `None`, and never null,** in every value that a mechanism gives, and inside one it is left out. Held by `a_missing_value_is_none_and_a_null_is_null`, `what_is_missing_inside_a_value_is_left_out` and `a_built_object_or_list_leaves_out_what_is_missing`.
-- **A value has one canonical form, as RFC 8785 writes it, and a canonical form read back is written the same:** a number is written as the double nearest to it, so `1` and `1.0` are written alike and a whole number past 2^53 as that double. Held by `the_sample_of_the_rfc_is_written_as_its_bytes`, `each_double_of_appendix_b_is_written_as_its_row_says`, `keys_are_ordered_by_utf_16_code_units_and_not_by_code_points`, `a_whole_number_past_2_53_is_written_as_the_nearest_double` and `a_canonical_form_read_back_is_written_the_same`.
 - **Change this file in the change that adds a mechanism, or a word to its language.**
 
 ## Map
 
-- `crates/mechanisms/canonical`: RFC 8785's canonical form of a JSON value: one function from a value to its bytes, the only place that names the package that writes them.
+- [`crates/mechanisms/canonical`](canonical/AGENTS.md): RFC 8785's canonical form of a JSON value: one function from a value to its bytes, the only place that names the package that writes them.
 - `crates/mechanisms/jsonata`: `JSONata` and the paths that it writes: the bounds of a text and what an expression may not write, what an expression gives and reads, which expressions are paths, and the evaluation of each over JSON.
 - `crates/mechanisms/predicate`: predicates: tests of subjects joined by `and`, `or` and `not`, the one equality of values, and patterns as the `regex` crate reads them.
 
 ## Language
 
-Owns, each in its language's own sense, `JSONata`'s, the predicates' or RFC 8785's:
+Owns, each in its language's own sense, `JSONata`'s or the predicates':
 
 - **expression**: a text that `JSONata` reads, parsed into a tree within the bounds.
 - **path**: an expression that is one key or more, each with indexes or none. `$` at its start names the whole of what it reads from, and adds no step.
@@ -47,8 +46,6 @@ Owns, each in its language's own sense, `JSONata`'s, the predicates' or RFC 8785
 - **pattern**: a regular expression as the `regex` crate reads one, found anywhere in a text.
 - **refusal**: why a text, a predicate or a pattern is refused, before anything of it is evaluated: it is long, deep, unread, writes a function, calls one in part, names one that it may not, writes an operator that it may not, or is no path, or it is a pattern that builds past its bound.
 - **failure**: why an evaluation gives no value: `JSONata` stopped, or the value holds what JSON cannot hold, a function or a number that is not finite.
-- **canonical form**: the one written form of a JSON value, as RFC 8785 gives it: the sense of document §1, said of any value.
-- **unwritten**: why a value has no canonical form: it holds a number that no finite double holds.
 
 Never says:
 
@@ -58,7 +55,6 @@ Never says:
 ## Commands
 
 ```sh
-cargo test --package kinegraph-canonical  # the checks of the canonical form
 cargo test --package kinegraph-jsonata  # the checks of JSONata and its paths
 cargo test --package kinegraph-predicate  # the checks of predicates
 ```
