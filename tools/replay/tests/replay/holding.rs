@@ -3,8 +3,8 @@
 
 use crate::closing::folder;
 
-/// A page whose heading `Too hot` stands after a block fenced by three backticks, `Just right` after one fenced by four, which a line of three does not close, and `Brewed` after one closed by a line indented two spaces; whose headings `Too cold`, `Too weak`, `Too strong`, `Too sweet`, `Too sour` and `Still brewing` stand only in fenced blocks: of three backticks, of four before and after a line of three, of tildes, of three backticks indented two spaces, and of three backticks after a line of three that text follows; and whose heading `Too far in` is indented one space.
-pub(crate) const PAGE: &str = "# Brewing\n\nHow a pot is brewed.\n\n```text\n## Too cold\n```\n\n## Too hot\n\nThe water boils.\n\n````text\n## Too weak\n```\n## Too strong\n````\n\n## Just right\n\n~~~\n## Too sweet\n~~~\n\n  ```\n## Too sour\n  ```\n\n```\nsteep\n  ```\n\n## Brewed\n\n```\n``` and more\n## Still brewing\n```\n\n ## Too far in\n";
+/// A page whose heading `Too hot` stands after a block fenced by three backticks, `Just right` after one fenced by four, which a line of three does not close, and `Brewed` after one closed by a line indented two spaces; whose headings `Too cold`, `Too weak`, `Too strong`, `Too sweet`, `Too sour` and `Still brewing` stand only in fenced blocks: of three backticks, of four before and after a line of three, of tildes, of three backticks indented two spaces, and of three backticks after a line of three that text follows; whose heading `Too far in` is indented one space; and whose lines `Too deep`, after seven `#`, and `Too close`, after a `#` and no space, are no headings.
+pub(crate) const PAGE: &str = "# Brewing\n\nHow a pot is brewed.\n\n```text\n## Too cold\n```\n\n## Too hot\n\nThe water boils.\n\n````text\n## Too weak\n```\n## Too strong\n````\n\n## Just right\n\n~~~\n## Too sweet\n~~~\n\n  ```\n## Too sour\n  ```\n\n```\nsteep\n  ```\n\n## Brewed\n\n```\n``` and more\n## Still brewing\n```\n\n ## Too far in\n\n####### Too deep\n\n#Too close\n";
 
 /// A file of Rust code: a test; a test under an attribute of more than one line; a test under a comment; a test whose attribute's line ends in a comment; a test under an attribute whose text holds an open bracket, and whose body's text a closing one, and a plain function on the next line; a test in a macro, whose name is the macro's, and a plain function after it; a test whose name is a raw one, and a plain function after it; and names that no test holds, in a plain function, in a comment and in a text.
 pub(crate) const CODE: &str = r##"#[test]
@@ -76,7 +76,7 @@ fn refused_at_the_entry(test: &str, holder: &str, says: &str) {
 
 /// An entry whose holder the repository lacks is refused at the entry.
 ///
-/// Scenario: in turn, an entry names a file that the repository lacks; a file that it ignores; a file that is a link; each heading that its page holds only in a fenced block: of three backticks, of four before and after a line of three, of tildes, of three backticks indented two spaces, and of three backticks after a line of three that text follows; a heading indented one space; and a test that no file of code defines. Then an entry names the heading after the block of four backticks, and one names the heading after the block closed by an indented line.
+/// Scenario: in turn, an entry names a file that the repository lacks; a file that it ignores; a file that is a link; each heading that its page holds only in a fenced block: of three backticks, of four before and after a line of three, of tildes, of three backticks indented two spaces, and of three backticks after a line of three that text follows; a heading indented one space; a line after seven `#`, and one after a `#` and no space; and a test that no file of code defines. Then an entry names the heading after the block of four backticks, and one names the heading after the block closed by an indented line.
 ///
 /// Expected behavior:
 /// - each of the first runs exits 1 with one finding of the rule `closed`, at the entry's first line in `closed.toml`, which says what the repository lacks, or that the file is a link;
@@ -113,6 +113,8 @@ fn an_entry_whose_holder_is_not_there_is_refused() {
         "Too sour",
         "Still brewing",
         "Too far in",
+        "Too deep",
+        "Too close",
     ] {
         let holder = format!("file = \"docs/brewing.md\"\nsection = \"{heading}\"");
         let says = format!("`docs/brewing.md` has no heading `{heading}`");
