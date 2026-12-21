@@ -27,12 +27,13 @@ pub struct Unmet {
     /// package holds, the keyword stands in one of the draft's own schemas, and this is a
     /// pointer into that one.
     pub keyword_at: Pointer,
-    /// What the schema holds at `keyword_at`: the keyword's own value, such as `3`, `["id"]`
-    /// or `false`. Under a `$ref` to a draft's own schema it is null, since the keyword is not
-    /// in this schema.
-    pub expected: Value,
+    /// What the schema holds at `keyword_at`: the keyword's own value, such as `3`, `["id"]`,
+    /// `false` or null. It is `None` under a `$ref` to a draft's own schema, since the keyword
+    /// is not in this schema.
+    pub expected: Option<Value>,
     /// The kind of value at `at`, or `Missing`. Under `propertyNames`, the kind of the key,
-    /// which is a string.
+    /// which is a string, save under `propertyNames: false`, which gives one unmet for the
+    /// object, whatever its keys, with the object's kind.
     pub found: Found,
 }
 
@@ -42,9 +43,7 @@ pub struct Unmet {
 pub(crate) fn unmet(schema: Option<&Value>, error: &ValidationError<'_>) -> Vec<Unmet> {
     let at = from_path(error.instance_path().as_str());
     let keyword_at = from_path(error.schema_path().as_str());
-    let expected = (schema.and_then(|schema| schema.pointer(keyword_at.as_str())))
-        .cloned()
-        .unwrap_or(Value::Null);
+    let expected = (schema.and_then(|schema| schema.pointer(keyword_at.as_str()))).cloned();
     let keyword = keyword_at.steps().last().unwrap_or_default();
     let instance = error.instance();
     let one = |at: Pointer, keyword: String, found: Found| Unmet {

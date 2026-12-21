@@ -33,16 +33,17 @@ impl Validator {
     /// names none.
     ///
     /// `format` is never asserted, and `contentMediaType` and `contentEncoding` refuse no value
-    /// in either draft. A pattern is read as the `regex` crate reads one, which has no
-    /// look-around and no back-reference. Nothing is fetched. The schema is judged against its
-    /// draft's own schema as it is read.
+    /// in either draft. A pattern that the package compiles, where a value can meet it, is read
+    /// as the `regex` crate reads one, which has no look-around and no back-reference. Nothing
+    /// is fetched. The schema is judged against its draft's own schema as it is read, and the
+    /// root's `$id`, where it states one, is read as a URI.
     ///
     /// # Errors
     ///
     /// Returns [`Unread`] where `schema` names a draft other than the 2020-12 draft and Draft 7,
     /// states `$schema` or `$id` below its root, holds a `$ref` or a `$dynamicRef` that does not
-    /// resolve inside it, holds a pattern that the `regex` crate does not read, or is no schema
-    /// of its draft.
+    /// resolve inside it, holds a pattern that the package compiles and the `regex` crate does
+    /// not read, states at its root an `$id` that is no URI, or is no schema of its draft.
     ///
     /// # Examples
     ///
@@ -62,6 +63,17 @@ impl Validator {
                 at: Pointer::root().key("$schema"),
             });
         }
+        let base = match draft.create_resource_ref(schema).id() {
+            Some(id) => match jsonschema::uri::from_str(id) {
+                Ok(uri) => Some(without_fragment(uri.as_str()).to_owned()),
+                Err(_) => {
+                    return Err(Unread::Schema {
+                        at: Pointer::root().key("$id"),
+                    });
+                }
+            },
+            None => None,
+        };
         if let Some(unread) = stated_below_the_root(draft, schema) {
             return Err(unread);
         }
@@ -77,9 +89,6 @@ impl Validator {
             .with_pattern_options(PatternOptions::regex().syntax(PatternSyntax::Engine))
             .build(schema)
             .map_err(|error| Unread::of(&error))?;
-        let base = (draft.create_resource_ref(schema).id())
-            .and_then(|id| jsonschema::uri::from_str(id).ok())
-            .map(|uri| without_fragment(uri.as_str()).to_owned());
         Ok(Self {
             schema: schema.clone(),
             base,
@@ -88,8 +97,10 @@ impl Validator {
     }
 
     /// Returns every keyword of the schema that `value` does not meet, in one order: by `at`,
-    /// then by `keyword_at`, each compared step by step, with an index of a list read as a
-    /// number and a key by its text. An empty list means that `value` passes.
+    /// then by `keyword_at`, each compared step by step: a step written as a whole number with
+    /// no leading zero, a list's index or an object's key alike, is read as that number and
+    /// comes before every other step, and the rest come by their text. An empty list means that
+    /// `value` passes.
     ///
     /// # Examples
     ///

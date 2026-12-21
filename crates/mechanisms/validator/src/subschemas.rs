@@ -13,7 +13,7 @@ use serde_json::Value;
 
 use crate::Unread;
 
-/// Returns the address of `value`, which tells one node of a schema from every other.
+/// Returns the address of `value`, which tells one value of a schema from every other.
 fn address(value: &Value) -> usize {
     std::ptr::from_ref(value).addr()
 }
@@ -27,7 +27,7 @@ fn gather(draft: Draft, schema: &Value, found: &mut BTreeSet<usize>) {
     }
 }
 
-/// Returns why the first node at or below `value`, which stands at `at`, in the order in which
+/// Returns why the first object at or below `value`, which stands at `at`, in the order in which
 /// the schema is written, is not read: a subschema that states `$schema`, which would bring in
 /// a draft of its own, or `$id`, which would start a schema of its own.
 fn first(

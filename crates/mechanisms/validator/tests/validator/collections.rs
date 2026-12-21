@@ -22,7 +22,7 @@ fn unevaluated_items_gives_one_unmet_at_the_list() {
         at: Pointer::root(),
         keyword: "unevaluatedItems".to_owned(),
         keyword_at: crate::at("/unevaluatedItems"),
-        expected: json!(false),
+        expected: Some(json!(false)),
         found: Found::Array,
     };
     assert_eq!(unmet(&schema, &json!(["a"])), []);
@@ -30,14 +30,16 @@ fn unevaluated_items_gives_one_unmet_at_the_list() {
 }
 
 /// `propertyNames` gives, for a key that it does not take, the keyword inside it that the key
-/// does not meet, at the object, with the key's kind, which is text.
+/// does not meet, at the object, with the key's kind, which is text; and `propertyNames: false`
+/// gives one unmet for the object, of its kind, whatever its keys.
 ///
 /// Scenario: an object whose keys are at most one character long is given a key of two, below
-/// `/o`.
+/// `/o`; and `propertyNames: false` is given an object of two keys.
 ///
 /// Expected behavior:
 /// - one unmet, at `/o`, with `maxLength` at `/properties/o/propertyNames/maxLength`, `1`, and
-///   `String`.
+///   `String`;
+/// - one unmet, at the object, with `false` at `/propertyNames`, `false`, and `Object`.
 #[test]
 fn property_names_gives_the_object_and_the_key_s_kind() {
     let schema = json!({"properties": {"o": {"propertyNames": {"maxLength": 1}}}});
@@ -45,9 +47,18 @@ fn property_names_gives_the_object_and_the_key_s_kind() {
         at: crate::at("/o"),
         keyword: "maxLength".to_owned(),
         keyword_at: crate::at("/properties/o/propertyNames/maxLength"),
-        expected: json!(1),
+        expected: Some(json!(1)),
         found: Found::String,
     };
     assert_eq!(unmet(&schema, &json!({"o": {"a": 1}})), []);
     assert_eq!(unmet(&schema, &json!({"o": {"ab": 1}})), [one]);
+    let none = Unmet {
+        at: Pointer::root(),
+        keyword: "false".to_owned(),
+        keyword_at: crate::at("/propertyNames"),
+        expected: Some(json!(false)),
+        found: Found::Object,
+    };
+    let refused = json!({"a": 1, "b": 2});
+    assert_eq!(unmet(&json!({"propertyNames": false}), &refused), [none]);
 }

@@ -29,15 +29,18 @@ pub enum Unread {
     /// document, which is never fetched, or a pointer or an anchor that leads nowhere in the
     /// schema. It carries no pointer, since the package does not say where the reference
     /// stands. A reference to a draft's own schema resolves, since the package holds those
-    /// schemas; what a schema may reference is the check's to refuse.
+    /// schemas; what a schema may reference is the caller's to refuse.
     Reference,
-    /// A pattern that the `regex` crate does not read, at `at`: a `pattern`, or a key of
-    /// `patternProperties`.
+    /// A pattern that the package compiles and that the `regex` crate does not read, at `at`:
+    /// a `pattern`, or a key of `patternProperties`. The package compiles a pattern where a
+    /// value can meet it, and not, for one, in `$defs` where no `$ref` names it, or in an `if`
+    /// with neither `then` nor `else`.
     Pattern {
         /// Where the pattern stands in the schema.
         at: Pointer,
     },
-    /// The schema is no schema of its draft: the draft's own schema refuses it at `at`.
+    /// The schema is no schema of its draft: the draft's own schema refuses it at `at`, or its
+    /// root states an `$id` that is no URI, at `/$id`.
     Schema {
         /// Where in the schema the draft's own schema finds it wrong.
         at: Pointer,

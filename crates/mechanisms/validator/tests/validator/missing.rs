@@ -21,7 +21,7 @@ fn a_required_key_that_is_not_there_is_missing_at_the_key() {
         at: crate::at(at),
         keyword: "required".to_owned(),
         keyword_at: crate::at(keyword_at),
-        expected,
+        expected: Some(expected),
         found: Found::Missing,
     };
     let two = json!({"required": ["a", "b"]});
@@ -63,10 +63,11 @@ fn a_key_that_holds_null_is_there_and_one_that_is_not_fails_only_what_requires_i
     assert_eq!(unmet(&typed, &json!({})), []);
 }
 
-/// A key that another key requires is missing at the key, in either draft.
+/// A key that another key requires is missing at the key, in either draft, and Draft 7's
+/// `dependencies` is judged in a 2020-12 schema too, as the package keeps it.
 ///
-/// Scenario: `dependentRequired`, and Draft 7's `dependencies`, say that `a` requires `b`, and
-/// are given `a` alone.
+/// Scenario: `dependentRequired`, Draft 7's `dependencies`, and `dependencies` in a 2020-12
+/// schema, say that `a` requires `b`, and are given `a` alone.
 ///
 /// Expected behavior:
 /// - each gives one unmet at `/b`, with its own keyword and `Missing`.
@@ -76,12 +77,17 @@ fn a_key_that_another_requires_is_missing_at_the_key() {
     let later = json!({"dependentRequired": needs});
     let draft_7 =
         json!({"$schema": "http://json-schema.org/draft-07/schema#", "dependencies": needs});
-    for (schema, keyword) in [(later, "dependentRequired"), (draft_7, "dependencies")] {
+    let kept = json!({"dependencies": needs});
+    for (schema, keyword) in [
+        (later, "dependentRequired"),
+        (draft_7, "dependencies"),
+        (kept, "dependencies"),
+    ] {
         let one = Unmet {
             at: crate::at("/b"),
             keyword: keyword.to_owned(),
             keyword_at: Pointer::root().key(keyword),
-            expected: needs.clone(),
+            expected: Some(needs.clone()),
             found: Found::Missing,
         };
         assert_eq!(unmet(&schema, &json!({"a": 1})), [one], "{schema}");

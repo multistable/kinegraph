@@ -41,7 +41,7 @@ fn check(rows: &Value) {
             at: crate::at(at.as_str().unwrap()),
             keyword: keyword.as_str().unwrap().to_owned(),
             keyword_at: crate::at(keyword_at.as_str().unwrap()),
-            expected: expected.clone(),
+            expected: Some(expected.clone()),
             found: found(kind),
         };
         assert_eq!(unmet(schema, fails), [one], "{schema} refuses {fails}");
