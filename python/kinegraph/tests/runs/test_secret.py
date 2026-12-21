@@ -367,10 +367,11 @@ def test_withholding_replaces_each_value_in_every_text_and_key_of_a_result() -> 
     """Withholding replaces each value of four characters or more in each text and key of a result.
 
     Scenario: a value is in a text, in a key, deep in an array, and twice in one text; a value of
-    three characters is in a text; numbers and booleans are beside them.
+    three characters and one of four are in a text; numbers and booleans are beside them.
 
     Expected behavior:
-    - each value of four characters or more is `[withheld]`, wherever it stands;
+    - each value of four characters or more is `[withheld]`, wherever it stands, the one of four
+      too;
     - the value of three characters, the numbers and the booleans are as they were.
     """
     result: JsonValue = {
@@ -380,7 +381,7 @@ def test_withholding_replaces_each_value_in_every_text_and_key_of_a_result() -> 
         "number": 2.5,
     }
 
-    left = withheld(body("result", result), [INVENTED, "abc", "invented-too"])
+    left = withheld(body("result", result), [INVENTED, "abc", "abcd", "invented-too"])
 
     assert left == {
         "protocol": 1,
@@ -389,7 +390,7 @@ def test_withholding_replaces_each_value_in_every_text_and_key_of_a_result() -> 
         "result": {
             "said": "the key [withheld] and [withheld]",
             "[withheld]": [1, True, None, ["x[withheld]y"]],
-            "short": "abc and abcd",
+            "short": "abc and [withheld]",
             "number": 2.5,
         },
     }
