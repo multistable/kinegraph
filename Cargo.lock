@@ -646,6 +646,7 @@ name = "kinegraph-machine"
 version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-graphs",
+ "kinegraph-runs",
 ]
 
 [[package]]
@@ -725,6 +726,7 @@ dependencies = [
  "jiff",
  "kinegraph-access",
  "kinegraph-graphs",
+ "kinegraph-pointer",
  "proptest",
  "schemars",
  "serde",
