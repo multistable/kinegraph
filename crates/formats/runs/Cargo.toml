@@ -18,3 +18,5 @@ graphs.workspace = true
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
 serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
 serde_json.workspace = true
+# jiff reads an instant's date and time, so that a day that does not exist is refused.
+jiff.workspace = true

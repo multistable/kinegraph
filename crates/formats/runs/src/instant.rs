@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: Apache-2.0
+//! An instant: text in the form of RFC 3339, in UTC and written with `Z` (types §2.6, worker §2).
+//!
+//! An [`Instant`] is made by reading a text, and only the one form that it writes becomes one, so an instant that is read writes the text that it was read from. It holds the date and the time of day in UTC, from the first instant of the year 0 to the last of the year 9999, which are all that the form can write. The pages are silent on how many digits a fraction of a second holds. An instant holds a second to the nanosecond, and one instant is written as one text, so its fraction holds 1 to 9 digits, the last of them not `0`, and a whole second is written with none. This reader reads what the engine writes; an instant that an author writes may be written in any form of RFC 3339 in UTC (types §2.6), and is read by another.
+
+use std::fmt;
+use std::str::FromStr;
+
+use jiff::civil::DateTime;
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+/// An instant, in UTC, to the nanosecond.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Instant(DateTime);
+
+/// Why a text is not an instant.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotAnInstant {
+    /// The text is not written `YYYY-MM-DDTHH:MM:SSZ`, with a fraction of 1 to 9 digits after the seconds where it has one, the last of them not `0`.
+    Form,
+    /// The text has the form, and names no instant: a day that the calendar does not have, an hour past 23, or a second past 59, a leap second among them.
+    Calendar,
+}
+
+impl FromStr for Instant {
+    type Err = NotAnInstant;
+
+    /// Reads an instant, and refuses a text that is not written in its one form, or that names no instant.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_runs::{Instant, NotAnInstant};
+    ///
+    /// let at: Instant = "2026-12-21T09:30:00.25Z".parse()?;
+    /// assert_eq!(at.to_string(), "2026-12-21T09:30:00.25Z");
+    /// assert_eq!("2026-12-21T09:30:00+00:00".parse::<Instant>(), Err(NotAnInstant::Form));
+    /// assert_eq!("2026-02-30T09:30:00Z".parse::<Instant>(), Err(NotAnInstant::Calendar));
+    /// # Ok::<(), NotAnInstant>(())
+    /// ```
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let Some(written) = text
+            .strip_suffix('Z')
+            .filter(|written| is_written_as_an_instant(written))
+        else {
+            return Err(NotAnInstant::Form);
+        };
+        // jiff reads a leap second as the second before it, so a second of 60 is refused before jiff reads it.
+        if written.get(17..19) == Some("60") {
+            return Err(NotAnInstant::Calendar);
+        }
+        written
+            .parse::<DateTime>()
+            .map(Self)
+            .map_err(|_| NotAnInstant::Calendar)
+    }
+}
+
+/// Returns whether `written`, an instant's text without its `Z`, is written `YYYY-MM-DDTHH:MM:SS`, with a fraction of 1 to 9 digits, the last of them not `0`, where it has one.
+fn is_written_as_an_instant(written: &str) -> bool {
+    let shape = b"0000-00-00T00:00:00";
+    let Some((whole, fraction)) = written.as_bytes().split_at_checked(shape.len()) else {
+        return false;
+    };
+    whole.iter().zip(shape).all(|(byte, shape)| match shape {
+        b'0' => byte.is_ascii_digit(),
+        _ => byte == shape,
+    }) && match fraction {
+        [] => true,
+        [b'.', digits @ ..] => {
+            (1..=9).contains(&digits.len())
+                && digits.iter().all(u8::is_ascii_digit)
+                && digits.last() != Some(&b'0')
+        }
+        [_, ..] => false,
+    }
+}
+
+impl fmt::Display for Instant {
+    /// Writes the instant in its one form.
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}Z", self.0)
+    }
+}
+
+impl Serialize for Instant {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
+impl<'de> Deserialize<'de> for Instant {
+    /// Reads an instant as [`Instant::from_str`] does, so a text that it refuses is refused.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        text.parse().map_err(|why| match why {
+            NotAnInstant::Form => D::Error::custom("not written as an instant"),
+            NotAnInstant::Calendar => D::Error::custom("names no instant"),
+        })
+    }
+}
