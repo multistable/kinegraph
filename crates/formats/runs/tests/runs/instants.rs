@@ -29,7 +29,7 @@ fn an_instant_writes_the_text_that_it_was_read_from() {
 
 /// A text that is not written in an instant's one form is refused for its form.
 ///
-/// Scenario: an offset in place of `Z`, a space or a `t` in place of `T`, a lower-case `z`, no zone, no seconds, a week's date, a fraction of 10 digits, a fraction whose last digit is `0`, a point with no digit, a comma in place of the point, a `Z` inside the fraction, and a year of 5 digits.
+/// Scenario: an offset in place of `Z`, a space or a `t` in place of `T`, a lower-case `z`, no zone, no seconds, a week's date, a day with a space in place of its first digit, a fraction of 10 digits, a fraction whose last digit is `0`, a point with no digit, a comma in place of the point, a `Z` inside the fraction, and a year of 5 digits.
 ///
 /// Expected behavior:
 /// - each is refused with `Form`, as text, and refused as JSON.
@@ -43,6 +43,7 @@ fn a_text_not_written_as_an_instant_is_refused_for_its_form() {
         "2026-12-21T09:30:00",
         "2026-12-21T09:30Z",
         "2026-W51-1T09:30:00Z",
+        "2026-12- 1T09:30:00Z",
         "2026-12-21T09:30:00.1234567891Z",
         "2026-12-21T09:30:00.50Z",
         "2026-12-21T09:30:00.Z",
