@@ -4,12 +4,15 @@
 //! fields that `config` declares, each holding a form that its position takes (manifest §2,
 //! document §4, §7, 1 and 10).
 //!
-//! What this build does not check is refused, never tried: a node of a kind whose manifest
-//! states `non_retryable_error_types` or `connection`; a node's own `non_retryable_error_types`
-//! and `connection`; what a position that takes a template or a secret holds; and a literal at
-//! any position but one that `x-stated-by` names, since the check would read the position's
-//! type to judge it. An expression stands where its position takes one, and its text is kept
-//! as written.
+//! What this build does not check is refused, never tried: a node of a kind whose manifest states
+//! `non_retryable_error_types` or `connection`; a node's own `non_retryable_error_types` and
+//! `connection`; what a position that takes a template or a secret holds; a literal at any position
+//! but one that `x-stated-by` names, since the check would read the position's type to judge it;
+//! and, in a schema that a field named by `x-stated-by` holds, a reference, a base, an anchor,
+//! which would be resolved against the port's whole schema, or `$schema`, since the draft of
+//! such a schema is not the schema's to name. Such a schema holds no `x-stated-by` either: that
+//! keyword marks a position of a manifest's port. An expression stands where its position takes
+//! one, and its text is kept as written.
 
 use std::collections::BTreeSet;
 
@@ -121,10 +124,50 @@ fn configuration(
                 findings.add(at, message.to_owned());
             }
             (None, Form::Literal) if stated_by.contains(field.as_str()) => {
-                findings.schema(&at, value);
+                if let Some(schema) = findings.schema(&at, value) {
+                    stated_schema(findings, &at, &schema);
+                }
             }
             (Some(Takes::Expression) | None, Form::Literal) => literal(findings, at),
         }
+    }
+}
+
+/// Adds a finding at each keyword that `schema`, the schema that a node's field at `at` states
+/// for a position of a port, holds at any of its positions and may not hold once it is put in
+/// whole at that position of `main`'s schema, where types §2.1 reads it on its own, as
+/// [`unstated`] says. A value of `enum`, `const`, `default` or `examples` is no position.
+fn stated_schema(findings: &mut Findings, at: &Pointer, schema: &Map<String, Value>) {
+    schemas::positions(schema, at, &mut |position, at| {
+        for keyword in position.keys() {
+            if let Some(message) = unstated(keyword) {
+                findings.add(at.key(keyword), message);
+            }
+        }
+    });
+}
+
+/// Returns the finding of `keyword` at a position of a schema that a node states for a position of
+/// a port, where it may not stand: a reference, a base or an anchor, which would be resolved
+/// against the port's whole schema; `$schema`, since the draft of such a schema is not the
+/// schema's to name; and `x-stated-by`, which marks a position of a manifest's port. None where
+/// it may.
+fn unstated(keyword: &str) -> Option<String> {
+    let quoted = Value::from(keyword);
+    match keyword {
+        "$ref" | "$dynamicRef" | "$id" | "$anchor" | "$dynamicAnchor" => Some(format!(
+            "This build does not check {quoted} in a schema that a node states for a position of \
+             a port, since it would be resolved against the port's whole schema."
+        )),
+        "$schema" => Some(format!(
+            "This build does not check {quoted} in a schema that a node states for a position of \
+             a port, since the draft of such a schema is not the schema's to name."
+        )),
+        "x-stated-by" => Some(format!(
+            "{quoted} marks a position of a manifest's port that each node states, and this schema \
+             is a node's, where it marks none."
+        )),
+        _ => None,
     }
 }
 
@@ -163,17 +206,37 @@ fn stated_by(stated: &Map<String, Value>) -> BTreeSet<String> {
 }
 
 /// Returns the shape of a node of an effect, `object`, by its kind's `manifest`: its `retry`
-/// and `timeout_seconds` resolved, the manifest's schema of `main` as written, and its
-/// configuration as written. None
-/// where a value that it reads is not of its form, which the check has refused.
+/// and `timeout_seconds` resolved, the schema of what it emits on `main`, and its configuration
+/// as written.
+///
+/// None where a value that it reads is not of its form, and only then: the lock file's check
+/// refuses such a value in the manifest, and [`judge`] in the node, each with a finding, so a
+/// node of no shape always stands beside a finding, and the check never refuses with none.
 pub(crate) fn effect(object: &Map<String, Value>, manifest: &Manifest) -> Option<Shape> {
     let stated = manifest.written();
-    let main_schema = stated
+    let schema = stated
         .get("ports")
         .and_then(|ports| ports.get("main"))
         .and_then(|main| main.get("schema"))
-        .and_then(Value::as_object)?
-        .clone();
+        .and_then(Value::as_object)?;
+    let with = object.get("with").and_then(Value::as_object);
+    let mut formed = true;
+    let main_schema = schemas::replaced(schema, &mut |position| {
+        let field = position.get("x-stated-by")?.as_str()?;
+        match with.and_then(|with| with.get(field)) {
+            None => Some(Map::new()),
+            Some(value) => match (value, expression(value)) {
+                (Value::Object(schema), Form::Literal) => Some(schema.clone()),
+                (_, Form::Literal | Form::Expression | Form::NoExpression) => {
+                    formed = false;
+                    Some(Map::new())
+                }
+            },
+        }
+    });
+    if !formed {
+        return None;
+    }
     Some(Shape::Effect(Effect {
         retry: attempts::resolved(object.get("retry"), stated.get("retry"))?,
         timeout_seconds: attempts::timeout_resolved(
@@ -181,6 +244,6 @@ pub(crate) fn effect(object: &Map<String, Value>, manifest: &Manifest) -> Option
             stated.get("timeout_seconds"),
         )?,
         main_schema,
-        with: object.get("with").and_then(Value::as_object).cloned(),
+        with: with.cloned(),
     }))
 }
