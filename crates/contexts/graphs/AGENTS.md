@@ -12,14 +12,18 @@
 - **A finding is where the text writes what it is of:** a member of an object at its key, any other value where it starts, its line and column each from 1, the column in code points, and a line ended by a line feed, a carriage return and a line feed, or a carriage return alone (types §3). Held by `a_column_counts_code_points`, `a_line_ends_at_each_of_the_three_breaks`, `a_member_is_at_its_key_and_an_item_where_it_starts`, `a_member_whose_number_no_double_holds_is_refused_at_its_key`, `a_finding_s_pointer_escapes_its_key` and `a_text_that_is_no_file_s_is_located_nowhere`.
 - **Findings stand in the order of the text, and of two at one key, the key's before its number's.** Held by `findings_stand_in_the_order_of_the_text`, `of_two_findings_at_one_key_the_key_s_stands_first`, `each_key_named_again_is_a_finding_in_the_order_of_the_text` and `a_number_that_no_double_holds_is_refused_where_it_is_written`.
 - **What the check keeps of a text that it takes grows as the text does:** where each value is written is a tree beside the value, and a pointer is made only for a finding. Held by `a_long_key_over_many_items_is_parsed_and_located`.
+- **Only the check makes a graph, and a document with any finding gives none** (types §1, T1): `Graph` has no public constructor, no `Default` and no `Deserialize`, and is read through its methods, so that what a value holds may change while how a graph is walked does not. Held by `a_document_of_the_four_kinds_is_a_graph_of_its_nodes_in_order` and the type's private fields.
+- **What this build does not check is refused, never tried:** a node of any kind but `on_start`, `transform`, `switch` and `wait`, and a list of message edges that holds one, each with the finding "This build does not check" and the kind with its version or the field by its name. Held by `a_node_of_a_kind_that_this_build_does_not_check_is_refused` and `a_message_edge_is_refused_as_not_checked_and_an_empty_list_is_taken`.
+- **A judgment of structure is made only on what was read:** no port of a node whose kind is not checked, no node found to have no in-edge while an edge's end is unread, and no document found to have no trigger while a node's kind is unread. Held by `what_was_not_read_is_judged_by_nothing`.
+- **A document's findings stand in the order of the places that they point at, as the file writes them, and then by message as text** (types §3). Held by `a_document_s_findings_stand_as_the_file_writes_them`.
 - **Change this file in the change that adds a crate to the context, or a rule of its own.**
 
 ## Map
 
-- `domain/check`: the check, as far as a file's text: the text parsed as strict JSON into one value, with where each value in it is written, or refused with findings.
+- `domain/check`: the check of a workflow's files: a file's text parsed as strict JSON into one value, with where each value in it is written, and a document checked into its graph; or refused with findings.
 
 ## Language
 
-Owns, as its page defines them, the words of [`docs/spec/graphs.md`](../../../docs/spec/graphs.md)'s `## Language`, **check** and **finding** among them.
+Owns, as its page defines them, the words of [`docs/spec/graphs.md`](../../../docs/spec/graphs.md)'s `## Language`, **check** and **finding** among them. A checked graph is `Graph`, the pages' **graph**, since only the check makes one (types §1); a node's **shape**, all that the machine knows of its kind, is `Shape`, of which this build has a trigger, a transform, a choice and a wait.
 
-Reads from below: a space, a principal and a connection from access, and a pointer and its steps from `crates/utils/pointer`. What it never says, and what it says at a boundary instead, are its page's.
+Reads from below: a space, a principal and a connection from access, a pointer and its steps from `crates/utils/pointer`, and the names and joins that its own format states from `crates/formats/graphs`. What it never says, and what it says at a boundary instead, are its page's.

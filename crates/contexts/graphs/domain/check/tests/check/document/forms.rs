@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The forms of what a graph is made of (document §7, 1): the document, its name, its input's
+//! schema, its nodes and edges as lists of objects, a node's id, kind, join and failure, its
+//! configuration as an object, an edge's ends and port, and a switch's cases and their ports.
+
+use serde_json::json;
+
+use crate::document::{changed, document, found, refused, refused_with};
+
+/// The finding of a name that is not one.
+const NOT_A_NAME: &str =
+    "This is not a name, which is one or more of letters, digits, `_` and `-`.";
+
+/// The finding of a field that holds a list, where it holds another value.
+const NOT_A_LIST: &str = "This field holds a list, and this value is not one.";
+
+/// Returns whether `refused` holds a finding at `at` with `message`.
+fn holds(refused: &[(String, String)], at: &str, message: &str) -> bool {
+    refused.contains(&found(at, message))
+}
+
+/// A document that is no object is refused, and one with no name, or a name not of a
+/// workflow's form, is refused at the document or at its name.
+///
+/// Scenario: a list is checked; the document's name is removed; and it is written, in turn,
+/// with a capital, with two hyphens together, with a hyphen first, empty, and as a number.
+///
+/// Expected behavior:
+/// - the list: one finding at the root;
+/// - no name: one finding at the root, which names `name`;
+/// - each other name: one finding at the name.
+#[test]
+fn a_document_and_its_name_are_refused_where_not_of_their_form() {
+    let message = "A document is an object, and this value is not one.";
+    assert_eq!(refused(&json!([])), [found("", message)]);
+    let message = "A document states \"name\", and this one does not.";
+    assert_eq!(refused_with("/name", None), [found("", message)]);
+    let message = "This is not a workflow's name, which is groups of lower-case letters and \
+                   digits joined by single hyphens.";
+    for name in [
+        json!("Refunds"),
+        json!("re--funds"),
+        json!("-refunds"),
+        json!(""),
+        json!(1),
+    ] {
+        assert_eq!(refused_with("/name", Some(name)), [found("/name", message)]);
+    }
+}
+
+/// The input's schema is an object, as the document writes it.
+///
+/// Scenario: `input_schema` is written as `true`.
+///
+/// Expected behavior:
+/// - one finding, at it.
+#[test]
+fn an_input_schema_that_is_no_object_is_refused() {
+    let message = "This field holds a schema, which is an object, and this value is not one.";
+    let refused = refused_with("/input_schema", Some(json!(true)));
+    assert_eq!(refused, [found("/input_schema", message)]);
+}
+
+/// A document's nodes are a list of at least one, and its edges a list.
+///
+/// Scenario: the nodes are removed, written as an object, and emptied; the edges are written
+/// as an object, and the message edges as a text.
+///
+/// Expected behavior:
+/// - no nodes: one finding at the root, which names `nodes`;
+/// - nodes or edges that are no list, and message edges that are none: a finding at each;
+/// - no node: a finding at the list.
+#[test]
+fn nodes_and_edges_that_are_no_list_and_no_node_are_refused() {
+    let message = "A document states \"nodes\", and this one does not.";
+    assert_eq!(refused_with("/nodes", None), [found("", message)]);
+    assert_eq!(
+        refused_with("/nodes", Some(json!({}))),
+        [found("/nodes", NOT_A_LIST)]
+    );
+    let message = "A document holds at least one node, and this list holds none.";
+    assert!(holds(
+        &refused_with("/nodes", Some(json!([]))),
+        "/nodes",
+        message
+    ));
+    assert_eq!(
+        refused_with("/edges", Some(json!({}))),
+        [found("/edges", NOT_A_LIST)]
+    );
+    let messages = refused_with("/messages", Some(json!("none")));
+    assert_eq!(messages, [found("/messages", NOT_A_LIST)]);
+}
+
+/// A node is an object that states its id, a name, and its kind; what it leaves unread is
+/// judged by nothing that reads it.
+///
+/// Scenario: the wait is written as a number; its id is removed, and then written with a
+/// space; its kind is removed.
+///
+/// Expected behavior:
+/// - each is refused at the node, or at the id;
+/// - with no kind, that is the one finding.
+#[test]
+fn a_node_that_is_no_object_or_lacks_an_id_or_a_kind_is_refused() {
+    let message = "A node is an object, and this value is not one.";
+    assert!(holds(
+        &refused_with("/nodes/3", Some(json!(3))),
+        "/nodes/3",
+        message
+    ));
+    let message = "A node states \"id\", and this one does not.";
+    assert!(holds(
+        &refused_with("/nodes/3/id", None),
+        "/nodes/3",
+        message
+    ));
+    let spaced = refused_with("/nodes/3/id", Some(json!("on hold")));
+    assert!(holds(&spaced, "/nodes/3/id", NOT_A_NAME), "{spaced:?}");
+    let message = "A node states \"kind\", and this one does not.";
+    assert_eq!(
+        refused_with("/nodes/3/kind", None),
+        [found("/nodes/3", message)]
+    );
+}
+
+/// A node's join is one of the six, and its `on_error` one of the two.
+///
+/// Scenario: the last transform's join is written `any`, and its `on_error` `ignore`.
+///
+/// Expected behavior:
+/// - one finding at each, which lists the names that it takes.
+#[test]
+fn a_join_and_an_on_error_that_name_none_of_theirs_are_refused() {
+    let document = changed(document(), "/nodes/4/join", Some(json!("any")));
+    let document = changed(document, "/nodes/4/on_error", Some(json!("ignore")));
+    let join = "\"join\" is one of all_success, none_failed_min_one_success, all_done, \
+                any_success, any_failed, all_failed, and this value is none of them.";
+    let on_error = "\"on_error\" is one of fail_run, continue, and this value is none of them.";
+    let expected = [
+        found("/nodes/4/join", join),
+        found("/nodes/4/on_error", on_error),
+    ];
+    assert_eq!(refused(&document), expected);
+}
+
+/// A node's configuration is an object.
+///
+/// Scenario: the wait's configuration is written as a list.
+///
+/// Expected behavior:
+/// - one finding, at it.
+#[test]
+fn a_configuration_that_is_no_object_is_refused() {
+    let message = "The configuration of a wait is an object, and this value is not one.";
+    let refused = refused_with("/nodes/3/with", Some(json!([86400])));
+    assert_eq!(refused, [found("/nodes/3/with", message)]);
+}
+
+/// An edge is an object that states its two ends, each a name, and leaves by a port that is a
+/// name.
+///
+/// Scenario: an edge is written as a text; another has no `from`, another no `to`, and
+/// another a port with a space, and then an empty one.
+///
+/// Expected behavior:
+/// - one finding each, at the edge or at its port.
+#[test]
+fn an_edge_that_is_no_object_or_lacks_an_end_or_whose_port_is_no_name_is_refused() {
+    let message = "An edge is an object, and this value is not one.";
+    assert_eq!(
+        refused_with("/edges/4", Some(json!("hold"))),
+        [found("/edges/4", message)]
+    );
+    let from = refused_with("/edges/4/from", None);
+    let message = "An edge states \"from\", and this one does not.";
+    assert_eq!(from, [found("/edges/4", message)]);
+    let to = refused_with("/edges/4/to", None);
+    let message = "An edge states \"to\", and this one does not.";
+    assert_eq!(to, [found("/edges/4", message)]);
+    for port in ["late main", ""] {
+        let refused = refused_with("/edges/4/port", Some(json!(port)));
+        assert_eq!(refused, [found("/edges/4/port", NOT_A_NAME)]);
+    }
+}
+
+/// A switch's cases are a list of objects, each of which states its port, a name.
+///
+/// Scenario: the cases are written as an object; the case is written as a text; its port is
+/// removed; its port is written with a space; and the default port is written with a space.
+///
+/// Expected behavior:
+/// - one finding at the cases, at the case, or at the port; the edges that leave the switch
+///   are judged by no port, since its ports are unread.
+#[test]
+fn a_switch_s_cases_that_are_no_list_of_cases_each_with_a_port_are_refused() {
+    let at = "/nodes/2/with/cases";
+    let message = "A switch's cases are a list, and this value is not one.";
+    assert_eq!(refused_with(at, Some(json!({}))), [found(at, message)]);
+    let message = "A case of a switch is an object, and this value is not one.";
+    let case = refused_with("/nodes/2/with/cases/0", Some(json!("large")));
+    assert_eq!(case, [found("/nodes/2/with/cases/0", message)]);
+    let message = "A case of a switch states \"port\", and this one does not.";
+    let port = refused_with("/nodes/2/with/cases/0/port", None);
+    assert_eq!(port, [found("/nodes/2/with/cases/0", message)]);
+    let spaced = refused_with("/nodes/2/with/cases/0/port", Some(json!("very large")));
+    assert_eq!(spaced, [found("/nodes/2/with/cases/0/port", NOT_A_NAME)]);
+    let default = refused_with("/nodes/2/with/default_port", Some(json!("very small")));
+    assert_eq!(default, [found("/nodes/2/with/default_port", NOT_A_NAME)]);
+}

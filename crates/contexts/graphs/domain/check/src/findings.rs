@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The findings of a document's check, as they are made, and the readers of its objects'
+//! fields, each of which adds a finding where a field is not of its form.
+
+use graphs::Name;
+use pointer::Pointer;
+use serde_json::{Map, Value};
+
+use crate::finding::Finding;
+use crate::parse::Parsed;
+
+/// What the check has found wrong in a document so far: where, and in one sentence what.
+#[derive(Debug, Default)]
+pub(crate) struct Findings {
+    found: Vec<(Pointer, String)>,
+}
+
+/// An object of a document, as its findings name it.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Object {
+    /// The document.
+    Document,
+    /// A node.
+    Node,
+    /// An edge.
+    Edge,
+    /// A node's configuration, under `with`, by its kind's name.
+    Configuration(&'static str),
+    /// A case of a switch.
+    Case,
+}
+
+impl Object {
+    /// Returns the object's name, as a sentence opens with it.
+    fn named(self) -> String {
+        match self {
+            Self::Document => "A document".to_owned(),
+            Self::Node => "A node".to_owned(),
+            Self::Edge => "An edge".to_owned(),
+            Self::Configuration(kind) => format!("The configuration of a {kind}"),
+            Self::Case => "A case of a switch".to_owned(),
+        }
+    }
+}
+
+impl Findings {
+    /// Adds a finding of the value at `at`.
+    pub(crate) fn add(&mut self, at: Pointer, message: String) {
+        self.found.push((at, message));
+    }
+
+    /// Returns whether nothing has been found.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.found.is_empty()
+    }
+
+    /// Returns the findings, each located in `parsed`, in the order of the places that they
+    /// point at as the file writes them, and then by message as text (types §3).
+    pub(crate) fn located(self, parsed: &Parsed) -> Vec<Finding> {
+        let mut found: Vec<_> = self
+            .found
+            .into_iter()
+            .map(|(at, message)| (parsed.written(&at), at, message))
+            .collect();
+        found.sort_by(|(one, _, first), (other, _, second)| (one, first).cmp(&(other, second)));
+        found
+            .into_iter()
+            .map(|(_, at, message)| Finding {
+                location: parsed.location(&at),
+                at,
+                message,
+            })
+            .collect()
+    }
+
+    /// Returns `value` as an object; none, and a finding, where it is no object.
+    pub(crate) fn object<'v>(
+        &mut self,
+        at: &Pointer,
+        value: &'v Value,
+        what: Object,
+    ) -> Option<&'v Map<String, Value>> {
+        let Some(object) = value.as_object() else {
+            let named = what.named();
+            self.add(
+                at.clone(),
+                format!("{named} is an object, and this value is not one."),
+            );
+            return None;
+        };
+        Some(object)
+    }
+
+    /// Returns the field `key` of `object`, which is at `at`, with a finding at the object where
+    /// it does not state it.
+    pub(crate) fn required<'v>(
+        &mut self,
+        at: &Pointer,
+        object: &'v Map<String, Value>,
+        what: Object,
+        key: &str,
+    ) -> Option<&'v Value> {
+        let field = object.get(key);
+        if field.is_none() {
+            let named = what.named();
+            let quoted = Value::from(key);
+            self.add(
+                at.clone(),
+                format!("{named} states {quoted}, and this one does not."),
+            );
+        }
+        field
+    }
+
+    /// Returns `value` as an object, with a finding where it is none: a schema, as the document
+    /// writes one.
+    pub(crate) fn schema(&mut self, at: &Pointer, value: &Value) -> Option<Map<String, Value>> {
+        let schema = value.as_object().cloned();
+        if schema.is_none() {
+            let message =
+                "This field holds a schema, which is an object, and this value is not one.";
+            self.add(at.clone(), message.to_owned());
+        }
+        schema
+    }
+
+    /// Returns `value` as a name in a document, with a finding where it is none: one or more of
+    /// letters, digits, `_` and `-` (document §2).
+    pub(crate) fn name(&mut self, at: &Pointer, value: &Value) -> Option<Name> {
+        let name = value.as_str().filter(|text| {
+            !text.is_empty()
+                && text
+                    .chars()
+                    .all(|character| character.is_ascii_alphanumeric() || "_-".contains(character))
+        });
+        if name.is_none() {
+            let message =
+                "This is not a name, which is one or more of letters, digits, `_` and `-`.";
+            self.add(at.clone(), message.to_owned());
+        }
+        name.map(|name| Name(name.to_owned()))
+    }
+
+    /// Returns the field `key` of `object`, at `at`, as the one of `names` that it writes, with
+    /// a finding at it where it writes another value; none where it is left out.
+    pub(crate) fn one_of<T: Copy>(
+        &mut self,
+        at: &Pointer,
+        object: &Map<String, Value>,
+        key: &str,
+        names: &[(&str, T)],
+    ) -> Option<T> {
+        let field = object.get(key)?;
+        let found = names
+            .iter()
+            .find(|(name, _)| field.as_str() == Some(name))
+            .map(|(_, value)| *value);
+        if found.is_none() {
+            let listed: Vec<_> = names.iter().map(|(name, _)| *name).collect();
+            let quoted = Value::from(key);
+            let listed = listed.join(", ");
+            let message = format!("{quoted} is one of {listed}, and this value is none of them.");
+            self.add(at.key(key), message);
+        }
+        found
+    }
+}
