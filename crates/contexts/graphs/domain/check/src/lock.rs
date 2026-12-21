@@ -9,14 +9,14 @@
 //! `non_retryable_error_types` names (item 12); of a process's or a trigger's no more is read.
 
 mod effect;
-mod schemas;
+pub(crate) mod schemas;
 
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 
 use graphs::{KindName, KindVersion};
 use pointer::Pointer;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::check::list;
 use crate::finding::Finding;
@@ -36,7 +36,7 @@ const SHAPES: [(&str, Written); 3] = [
 
 /// The shape that a manifest says that it is of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Written {
+pub(crate) enum Written {
     /// An effect, whose manifest is checked whole.
     Effect,
     /// A process, of whose manifest the shape, the kind and the version are read.
@@ -56,12 +56,16 @@ pub struct LockFile {
 }
 
 /// A kind's manifest, for one of its versions, as a lock file holds it (manifest §1).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Manifest {
     /// The kind's name.
     kind: KindName,
     /// The kind's version.
     version: KindVersion,
+    /// The shape that it says that the kind is of.
+    shape: Written,
+    /// The manifest, as written; each number in it the double nearest to it.
+    written: Map<String, Value>,
 }
 
 impl LockFile {
@@ -92,6 +96,16 @@ impl Manifest {
     #[must_use]
     pub fn version(&self) -> &KindVersion {
         &self.version
+    }
+
+    /// Returns the shape that the manifest says that the kind is of.
+    pub(crate) fn shape(&self) -> Written {
+        self.shape
+    }
+
+    /// Returns the manifest, as written.
+    pub(crate) fn written(&self) -> &Map<String, Value> {
+        &self.written
     }
 }
 
@@ -130,11 +144,10 @@ fn lock_file(findings: &mut Findings, value: &Value) -> Option<LockFile> {
     let kinds = findings.required(&at, object, Object::LockFile, "kinds")?;
     let manifests = list(findings, &at.key("kinds"), kinds, manifest)?;
     let mut held = BTreeMap::new();
-    for (at, manifest) in manifests {
-        let Some(manifest) = manifest else {
+    for (at, key, manifest) in manifests {
+        let Some(key) = key else {
             continue;
         };
-        let key = (manifest.kind.0.clone(), manifest.version.0.clone());
         match held.entry(key) {
             Entry::Vacant(vacant) => {
                 vacant.insert(manifest);
@@ -150,16 +163,23 @@ fn lock_file(findings: &mut Findings, value: &Value) -> Option<LockFile> {
             }
         }
     }
-    Some(LockFile { manifests: held })
+    let manifests = held
+        .into_iter()
+        .filter_map(|(key, manifest)| manifest.map(|manifest| (key, manifest)))
+        .collect();
+    Some(LockFile { manifests })
 }
 
-/// Returns where a manifest stands, and the manifest where its kind and version were read,
-/// whatever else is found of it.
-fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> (Pointer, Option<Manifest>) {
+/// A manifest, read: where it stands, its kind's name and version as text where both were read,
+/// and the manifest where its shape was read too, whatever else is found of it.
+type Read = (Pointer, Option<(String, String)>, Option<Manifest>);
+
+/// Returns a manifest, read.
+fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> Read {
     let Some(object) = value.as_object() else {
         let message = "A manifest is an object, and this value is not one.";
         findings.add(at.clone(), message.to_owned());
-        return (at.clone(), None);
+        return (at.clone(), None, None);
     };
     let shape = findings.required(at, object, Object::Manifest, "shape");
     let shape = shape.and(findings.one_of(at, object, "shape", &SHAPES));
@@ -174,10 +194,20 @@ fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> (Pointer, O
         }
         Some(Written::Process | Written::Trigger) | None => {}
     }
+    let key = kind
+        .as_ref()
+        .zip(version.as_ref())
+        .map(|(kind, version)| (kind.0.clone(), version.0.clone()));
     let manifest = kind
         .zip(version)
-        .map(|(kind, version)| Manifest { kind, version });
-    (at.clone(), manifest)
+        .zip(shape)
+        .map(|((kind, version), shape)| Manifest {
+            kind,
+            version,
+            shape,
+            written: object.clone(),
+        });
+    (at.clone(), key, manifest)
 }
 
 /// Returns the kind's name that `value` writes, with a finding where it is none, or a name with
