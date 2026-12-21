@@ -9,6 +9,7 @@ mod classes;
 mod connection_texts;
 mod contexts;
 mod files;
+mod malformed;
 mod pages;
 mod problems;
 mod reasons;
