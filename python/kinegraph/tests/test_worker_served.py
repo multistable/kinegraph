@@ -303,25 +303,29 @@ def test_a_take_said_to_wait_is_said_answered_once_across_the_take_asked_at_once
 ) -> None:
     """A `take` that the worker said it waits for is said answered once, though it held nothing.
 
-    Scenario: a worker's first `take` gets no reply; the second, after the first wait, is refused
-    as `unavailable`; the one that it asks at once holding nothing is answered with no job.
+    Scenario: a worker's first `take` gets no reply; the second is refused as `unavailable`; the
+    one asked at once holding nothing is answered with no job; the next `take` gets no reply, and
+    the one after it is answered with no job.
 
     Expected behavior:
-    - the worker says once that it waits, and once that the call is answered again, after the
-      two refusals from the one that it said.
+    - the worker says once that it waits, and once that it is answered, after the two refusals
+      from the one that it said; then the count starts again, and the next wait is said anew.
     """
     unavailable = answered(503, problem(503, "transient", "unavailable"), PROBLEM)
-    desk.replies += by_call(take=[raw(b""), unavailable, jobs(), ENDING])
+    desk.replies += by_call(take=[raw(b""), unavailable, jobs(), raw(b""), jobs(), ENDING])
 
     served(desk)
 
-    assert calls(desk) == [take(), take(), take(1, 0), take()]
+    assert calls(desk) == [take(), take(), take(1, 0), take(), take(), take()]
+    waits = (
+        "`take` is refused as `server_unreachable`: asking again after 0.01 seconds, and again "
+        "until it is answered"
+    )
     assert [record.getMessage() for record in caplog.records] == [
-        (
-            "`take` is refused as `server_unreachable`: asking again after 0.01 seconds, and "
-            "again until it is answered"
-        ),
+        waits,
         "`take` is answered again, after 2 refusals",
+        waits,
+        "`take` is answered again, after 1 refusals",
     ]
 
 
