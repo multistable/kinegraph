@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The lists beside the vectors that say what the cases came to: `passed.txt` and `differences.toml`.
+//! The lists beside the vectors: `passed.txt` and `differences.toml`, which say what the cases came to, and `closed.toml`, which says what holds each closed row of the recorded lists.
 
 use std::collections::BTreeMap;
 
 use crate::compare::Verdict;
 use crate::folder::Recorded;
 
+pub(crate) mod closed;
 pub(crate) mod differences;
 pub(crate) mod passed;
+
+/// The command that writes `passed.txt` and the tables of the recorded lists.
+pub(crate) const WRITE: &str = "cargo run --package replay -- write conformance";
 
 /// Each case with what it came to, by its id.
 pub(crate) type ById<'a> = BTreeMap<&'a str, (&'a Recorded, &'a Verdict)>;
