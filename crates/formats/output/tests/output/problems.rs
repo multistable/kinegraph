@@ -5,11 +5,13 @@ use std::num::NonZeroU8;
 
 use access::{Check, Permission, Role};
 use found::Found;
+use graphs::WorkflowName;
 use kinegraph_output::{
     CredentialRefusedDetails, ForbiddenDetails, MalformedDetails, MalformedFound, Problem, Reason,
     Refusal, SenderUnprovenDetails, TooLargeDetails, VersionUnspokenDetails, generated,
 };
 use pointer::Pointer;
+use releases::GivenReason;
 use serde_json::{Value, json};
 
 use crate::schemas::complaints_at;
@@ -17,12 +19,8 @@ use crate::schemas::complaints_at;
 /// Where the crate writes the schema of a problem.
 const SCHEMA: &str = "contracts/schemas/problem.v1.json";
 
-/// The reasons that the registry lists and of which no code can make a problem yet, since their details are other contexts' words.
-const NOT_YET: [Reason; 3] = [
-    Reason::StartRefused,
-    Reason::DeploymentRefused,
-    Reason::AnswerRefused,
-];
+/// The reasons that the registry lists and of which no code can make a problem yet: a start's step has no type, and `answer_refused` waits for its route.
+const NOT_YET: [Reason; 2] = [Reason::StartRefused, Reason::AnswerRefused];
 
 /// Returns a refusal for the reason, with every key of details that the reason states, or none where no problem can be made of the reason.
 fn refusal(reason: Reason) -> Option<Refusal> {
@@ -59,7 +57,12 @@ fn refusal(reason: Reason) -> Option<Refusal> {
         }),
         Reason::Unavailable => Refusal::Unavailable,
         Reason::InternalError => Refusal::InternalError,
-        Reason::StartRefused | Reason::DeploymentRefused | Reason::AnswerRefused => return None,
+        Reason::DeploymentRefused => Refusal::DeploymentRefused(releases::Refusal::Given {
+            reasons: vec![GivenReason::NameTwice {
+                workflows: vec![WorkflowName("refund".to_owned())],
+            }],
+        }),
+        Reason::StartRefused | Reason::AnswerRefused => return None,
     })
 }
 
@@ -68,15 +71,15 @@ fn written(reason: Reason) -> Option<Value> {
     serde_json::to_value(Problem::from(refusal(reason)?)).ok()
 }
 
-/// A problem is made of every reason but the three whose details are other contexts' words, and each refusal is of the reason that it is made for.
+/// A problem is made of every reason but the two whose details have no type yet, and each refusal is of the reason that it is made for.
 ///
 /// Scenario: a refusal is made for each reason that the registry lists.
 ///
 /// Expected behavior:
-/// - one is made for each reason but `start_refused`, `deployment_refused` and `answer_refused`;
+/// - one is made for each reason but `start_refused` and `answer_refused`;
 /// - each gives the reason that it was made for, and so does its problem's status.
 #[test]
-fn a_problem_is_made_of_every_reason_but_three() {
+fn a_problem_is_made_of_every_reason_but_two() {
     let mut none = Vec::new();
     for reason in Reason::ALL {
         match refusal(reason) {
@@ -248,7 +251,7 @@ fn a_problem_of_a_later_reason_keeps_the_form_of_its_members() {
 /// Scenario: the clauses of the generated schema that each name one reason are read.
 ///
 /// Expected behavior:
-/// - they name the reasons of which a problem can be made, in the registry's order: every reason but the three.
+/// - they name the reasons of which a problem can be made, in the registry's order: every reason but the two.
 #[test]
 fn the_schema_binds_the_reasons_of_which_a_problem_can_be_made() {
     let schema: Value = serde_json::from_str(

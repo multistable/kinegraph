@@ -357,6 +357,34 @@
       "if": {
         "properties": {
           "reason": {
+            "const": "deployment_refused"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "then": {
+        "properties": {
+          "type": {
+            "const": "/v1/reasons/deployment_refused"
+          },
+          "status": {
+            "const": 422
+          },
+          "code": {
+            "const": "refused"
+          },
+          "details": {
+            "$ref": "#/$defs/DeploymentRefusal"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason": {
             "const": "run_live"
           }
         },
@@ -853,6 +881,399 @@
         "speaks"
       ],
       "description": "The details of `version_unspoken`."
+    },
+    "DeploymentRefusal": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "const": "given"
+            },
+            "reasons": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DeploymentGivenReason"
+              },
+              "description": "Every reason that the stage found: the schema states at least one, and the writer keeps it.",
+              "minItems": 1
+            }
+          },
+          "required": [
+            "stage",
+            "reasons"
+          ],
+          "title": "DeploymentGivenRefusal",
+          "description": "Refused at the first stage, `given`: what the deployment was given, the workflows that it states and the manifests."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "const": "alone"
+            },
+            "reasons": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DeploymentAloneReason"
+              },
+              "description": "Every reason that the stage found: the schema states at least one, and the writer keeps it.",
+              "minItems": 1
+            }
+          },
+          "required": [
+            "stage",
+            "reasons"
+          ],
+          "title": "DeploymentAloneRefusal",
+          "description": "Refused at the second stage, `alone`: each document alone, which the check reads beside the manifests."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "const": "together"
+            },
+            "reasons": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DeploymentTogetherReason"
+              },
+              "description": "Every reason that the stage found: the schema states at least one, and the writer keeps it.",
+              "minItems": 1
+            }
+          },
+          "required": [
+            "stage",
+            "reasons"
+          ],
+          "title": "DeploymentTogetherRefusal",
+          "description": "Refused at the third stage, `together`: the workflows together, over what the deployment would leave."
+        }
+      ],
+      "description": "A deployment that is not made: the stage that refused it, which is the last that judged it, and every reason that the stage found (deployments §3, §8). The schema states that there is at least one, and the writer keeps it."
+    },
+    "DeploymentGivenReason": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "const": "name_twice"
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              },
+              "description": "The name that two of the workflows have: the schema states exactly one, and the writer keeps it.",
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "reason",
+            "workflows"
+          ],
+          "title": "DeploymentNameTwice",
+          "description": "`name_twice`, item 1 of deployments §8: \"two of the workflows that it states have one name\"."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "const": "digest_unknown"
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              },
+              "description": "The workflow that is stated so: the schema states exactly one, and the writer keeps it.",
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "reason",
+            "workflows"
+          ],
+          "title": "DeploymentDigestUnknown",
+          "description": "`digest_unknown`, item 2 of deployments §8: \"a workflow is stated with a digest that is not written as §1 says, or that names no revision of that workflow\"."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "const": "manifest_unasked"
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              },
+              "description": "Empty: the reason is about a manifest, and about no workflow. The schema states none, and the writer keeps it.",
+              "maxItems": 0
+            },
+            "kind": {
+              "$ref": "#/$defs/KindAndVersion",
+              "description": "The manifest's kind with its version, as a node writes them."
+            }
+          },
+          "required": [
+            "reason",
+            "workflows",
+            "kind"
+          ],
+          "title": "DeploymentManifestUnasked",
+          "description": "`manifest_unasked`, item 3 of deployments §8: \"a manifest is given of a kind and version that none of the documents it was given names, or of a kind that is kinegraph's own, or two are given of one kind and version\"."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "const": "manifest_refused"
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              },
+              "description": "Empty: the reason is about a manifest, and about no workflow. The schema states none, and the writer keeps it.",
+              "maxItems": 0
+            },
+            "kind": {
+              "description": "The manifest's kind with its version, as a node writes them. It is left out in one case alone: where the manifest states no kind and version that can be read.",
+              "$ref": "#/$defs/KindAndVersion"
+            },
+            "finding": {
+              "$ref": "#/$defs/Finding",
+              "description": "One of the check's findings of the manifest."
+            }
+          },
+          "required": [
+            "reason",
+            "workflows",
+            "finding"
+          ],
+          "title": "DeploymentManifestRefused",
+          "description": "`manifest_refused`, item 4 of deployments §8: \"a manifest that the check refuses\", with one of the check's findings."
+        }
+      ],
+      "description": "A reason of the first stage, `given`, by its name in deployments §8 (items 1 to 4)."
+    },
+    "WorkflowName": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "A workflow's name in its space: groups of lower-case letters and digits, joined by single hyphens (document §1)."
+    },
+    "KindAndVersion": {
+      "type": "string",
+      "pattern": "^([a-z][a-z0-9_]*\\.[A-Za-z0-9_.-]{1,128}|[A-Za-z0-9_-]{1,128})@[A-Za-z0-9_.-]{1,64}$",
+      "description": "A kind and its version, written `name@version` (document §2). A name with a namespace opens with it and a dot; a name with no namespace is one of kinegraph's own and has no dot."
+    },
+    "Finding": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string",
+          "pattern": "^(/([^~/]|~[01])*)*$",
+          "description": "A JSON Pointer (RFC 6901) into the document, the manifest or the lock file that the finding is of."
+        },
+        "message": {
+          "type": "string",
+          "description": "One sentence that says what is wrong, and the mend where a page states one."
+        }
+      },
+      "required": [
+        "at",
+        "message"
+      ],
+      "description": "One thing that the check finds wrong in a document, a manifest or a lock file, as it reports one: `at`, a JSON Pointer (RFC 6901) into what it is of, and `message`, one sentence that says what is wrong, and the mend where a page states one (types §3).\n\nThe check's own finding is this one with its place in a file, `file`, `line` and `column`, where it read one. A finding of a deployment has no such place, since a deployment gives its documents and its manifests in a request (types §3, deployments §2)."
+    },
+    "DeploymentAloneReason": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "const": "document_refused"
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              },
+              "description": "The workflow that the document names, or none where the document states no name that can be read: the schema states none or one, and the writer keeps it.",
+              "maxItems": 1
+            },
+            "finding": {
+              "$ref": "#/$defs/Finding",
+              "description": "One of the check's findings of the document."
+            }
+          },
+          "required": [
+            "reason",
+            "workflows",
+            "finding"
+          ],
+          "title": "DeploymentDocumentRefused",
+          "description": "`document_refused`, item 5 of deployments §8: \"a document that the check refuses, with the check's findings as the reasons\": one reason for each finding."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "const": "placeholder"
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              },
+              "description": "The workflow that the document names: the schema states exactly one, and the writer keeps it.",
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "reason",
+            "workflows"
+          ],
+          "title": "DeploymentPlaceholder",
+          "description": "`placeholder`, item 6 of deployments §8: \"a document that holds a placeholder\"."
+        }
+      ],
+      "description": "A reason of the second stage, `alone`, by its name in deployments §8 (items 5 and 6)."
+    },
+    "DeploymentTogetherReason": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "const": "callee_not_live"
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              },
+              "description": "The workflows that the reason is about: the schema states at least one, and the writer keeps it.",
+              "minItems": 1
+            }
+          },
+          "required": [
+            "reason",
+            "workflows"
+          ],
+          "title": "DeploymentCalleeNotLive",
+          "description": "`callee_not_live`, item 7 of deployments §8: \"a call whose callee would not be live, or has no `on_call` trigger\"."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "const": "caller_unfit"
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              },
+              "description": "The workflows that the reason is about: the schema states at least one, and the writer keeps it.",
+              "minItems": 1
+            }
+          },
+          "required": [
+            "reason",
+            "workflows"
+          ],
+          "title": "DeploymentCallerUnfit",
+          "description": "`caller_unfit`, item 8 of deployments §8: \"a caller that does not fit its callee: in its `arguments`, in a port that is no emit of the callee, in a read that the callee's interface does not type or that does not fit where it goes, or in a message edge whose `receive` is no receive of the callee or whose payload does not fit it\"."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "const": "call_port_cap"
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              },
+              "description": "The workflows that the reason is about: the schema states at least one, and the writer keeps it.",
+              "minItems": 1
+            }
+          },
+          "required": [
+            "reason",
+            "workflows"
+          ],
+          "title": "DeploymentCallPortCap",
+          "description": "`call_port_cap`, item 9 of deployments §8: \"a call inside a region with a port for an emit whose `cap` is above 1\"."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "const": "call_cycle"
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              },
+              "description": "The workflows that the reason is about: the schema states at least one, and the writer keeps it.",
+              "minItems": 1
+            }
+          },
+          "required": [
+            "reason",
+            "workflows"
+          ],
+          "title": "DeploymentCallCycle",
+          "description": "`call_cycle`, item 10 of deployments §8: \"calls that make a cycle\"."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "const": "slug_twice"
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              },
+              "description": "The workflows that the reason is about: the schema states at least one, and the writer keeps it.",
+              "minItems": 1
+            }
+          },
+          "required": [
+            "reason",
+            "workflows"
+          ],
+          "title": "DeploymentSlugTwice",
+          "description": "`slug_twice`, item 11 of deployments §8: \"two triggers with one slug\"."
+        }
+      ],
+      "description": "A reason of the third stage, `together`, by its name in deployments §8 (items 7 to 11)."
     },
     "SenderUnprovenDetails": {
       "type": "object",

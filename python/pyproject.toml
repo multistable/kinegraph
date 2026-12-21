@@ -114,9 +114,12 @@ hand, by:
 """
 '''
 
+# Writes the model of a problem in the same way. A case of a sum that the schema writes inline
+# carries its name as its title, and the model takes that name.
 [tool.datamodel-codegen.profiles.problem]
 input = "../contracts/schemas/problem.v1.json"
 output = "kinegraph/src/kinegraph/problem.py"
+use-title-as-name = true
 use-annotated = true
 untyped-value-type = "pydantic.JsonValue"
 collapse-root-models = true
