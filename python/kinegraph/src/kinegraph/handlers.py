@@ -117,7 +117,8 @@ class Example(Generic[ConfigT, OutputT]):
     """What a kind gives for a configuration: what its port `main` gave (manifest §4).
 
     A set's members are written in no fixed order, so an example holds a list where its manifest
-    is to read the same each time it is worked out.
+    is to read the same each time it is worked out. A field inside a given one that is left to a
+    `default_factory` is written as that factory made it, so an example gives it.
     """
 
     config: ConfigT
