@@ -97,17 +97,13 @@ pub(super) fn judge(
     object: &Map<String, Value>,
     namespace: Option<&str>,
 ) {
-    let Some(object) = findings.object(at, &Value::Object(object.clone()), Object::Effect, &EFFECT)
-    else {
-        return;
-    };
-    let object = object.clone();
-    let format = findings.required(at, &object, Object::Effect, "manifest");
+    findings.takes(at, object, Object::Effect, &EFFECT);
+    let format = findings.required(at, object, Object::Effect, "manifest");
     if format.is_some_and(|format| format.as_f64() != Some(1.0)) {
         let message = "This format is at version 1, and the manifest states another.";
         findings.add(at.key("manifest"), message.to_owned());
     }
-    if let Some(description) = findings.required(at, &object, Object::Effect, "description") {
+    if let Some(description) = findings.required(at, object, Object::Effect, "description") {
         findings.text(&at.key("description"), description);
     }
     for (field, who) in OF_A_PROCESS {
@@ -117,13 +113,15 @@ pub(super) fn judge(
             findings.add(at.key(field), message);
         }
     }
-    let config = findings.required(at, &object, Object::Effect, "config");
-    let config = config.and_then(|config| findings.schema(&at.key("config"), config));
+    let config_at = at.key("config");
+    let config = findings.required(at, object, Object::Effect, "config");
+    let config = config.and_then(|config| findings.schema(&config_at, config));
     if let Some(config) = &config {
-        configuration(findings, &at.key("config"), config);
+        configuration(findings, &config_at, config);
     }
-    if let Some(ports) = findings.required(at, &object, Object::Effect, "ports") {
-        self::ports(findings, &at.key("ports"), ports, config.as_ref());
+    if let Some(ports) = findings.required(at, object, Object::Effect, "ports") {
+        let config = config.as_ref().map(|config| (&config_at, config));
+        self::ports(findings, &at.key("ports"), ports, config);
     }
     if let Some(failures) = object.get("failures") {
         self::failures(findings, &at.key("failures"), failures, namespace);
@@ -131,14 +129,13 @@ pub(super) fn judge(
     if let Some(retry) = object.get("retry") {
         self::retry(findings, &at.key("retry"), retry);
     }
-    if let Some(timeout) = object.get("timeout_seconds") {
-        if !whole(timeout, 1.0, f64::INFINITY) {
-            let message = "\"timeout_seconds\" is a whole number of seconds of 1 or more, and this \
-                           value is not one.";
-            findings.add(at.key("timeout_seconds"), message.to_owned());
-        }
+    let timeout = object.get("timeout_seconds");
+    if timeout.is_some_and(|timeout| !whole(timeout, 1.0, f64::INFINITY)) {
+        let message = "\"timeout_seconds\" is a whole number of seconds of 1 or more, and this value \
+                       is not one.";
+        findings.add(at.key("timeout_seconds"), message.to_owned());
     }
-    findings.one_of(at, &object, "connection", &CONNECTION);
+    findings.one_of(at, object, "connection", &CONNECTION);
     if let Some(examples) = object.get("examples") {
         list(findings, &at.key("examples"), examples, example);
     }
@@ -162,22 +159,22 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
     let exact = schemas::object(config)
         && config.get("additionalProperties") == Some(&Value::Bool(false))
         && !config.contains_key("patternProperties");
-    if !exact {
+    if !schemas::referred(findings, at, config) && !exact {
         let message = "\"config\" is the schema of an exact object, which says \"type\": \
                        \"object\" and \"additionalProperties\": false, with no \
                        \"patternProperties\", and this schema does not.";
         findings.add(at.clone(), message.to_owned());
     }
     schemas::positions(config, at, &mut |position, at| {
-        let takes = findings.one_of(at, position, "x-takes", &TAKES);
-        let (Some(Takes::Template | Takes::Secret), false) = (takes, schemas::takes_text(position))
-        else {
-            return;
-        };
-        let (quoted, gives) = match takes {
+        let read = match findings.one_of(at, position, "x-takes", &TAKES) {
+            Some(Takes::Template) => ("\"template\"", "a template gives text"),
             Some(Takes::Secret) => ("\"secret\"", "a secret is text"),
-            Some(Takes::Template | Takes::Expression) | None => ("\"template\"", "a template gives text"),
+            Some(Takes::Expression) | None => return,
         };
+        if schemas::referred(findings, at, position) || schemas::takes_text(position) {
+            return;
+        }
+        let (quoted, gives) = read;
         let message =
             format!("\"x-takes\" says {quoted} at a position that text does not fit, and {gives}.");
         findings.add(at.key("x-takes"), message);
@@ -187,7 +184,12 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
 /// Judges an effect's `ports`, at `at`: `main` alone, with the schema of what it emits, and no
 /// `closes` or `cap`; and each `x-stated-by` in that schema, against `config` where it was read
 /// (manifest §3, §7, 5 and 8).
-fn ports(findings: &mut Findings, at: &Pointer, ports: &Value, config: Option<&Map<String, Value>>) {
+fn ports(
+    findings: &mut Findings,
+    at: &Pointer,
+    ports: &Value,
+    config: Option<(&Pointer, &Map<String, Value>)>,
+) {
     let Some(ports) = ports.as_object() else {
         let message = "An effect's \"ports\" is an object of its ports by name, and this value is \
                        not one.";
@@ -214,12 +216,21 @@ fn ports(findings: &mut Findings, at: &Pointer, ports: &Value, config: Option<&M
     }
 }
 
-/// Judges an effect's port `main`, at `at`.
-fn main(findings: &mut Findings, at: &Pointer, port: &Value, config: Option<&Map<String, Value>>) {
+/// Judges an effect's port `main`, at `at`, against `config` and where it stands, where it was
+/// read.
+fn main(
+    findings: &mut Findings,
+    at: &Pointer,
+    port: &Value,
+    config: Option<(&Pointer, &Map<String, Value>)>,
+) {
     let Some(port) = findings.object(at, port, Object::Port, &PORT) else {
         return;
     };
-    for field in ["closes", "cap"].into_iter().filter(|field| port.contains_key(*field)) {
+    for field in ["closes", "cap"]
+        .into_iter()
+        .filter(|field| port.contains_key(*field))
+    {
         let quoted = Value::from(field);
         let message = format!("A port of an effect takes no {quoted}, since it emits once.");
         findings.add(at.key(field), message);
@@ -229,9 +240,9 @@ fn main(findings: &mut Findings, at: &Pointer, port: &Value, config: Option<&Map
         return;
     };
     let declared = config
-        .and_then(|config| config.get("properties"))
+        .and_then(|(_, config)| config.get("properties"))
         .and_then(Value::as_object);
-    let covered = config.is_some_and(|config| config.contains_key("x-takes"));
+    let covered = config.is_some_and(|(_, config)| config.contains_key("x-takes"));
     schemas::positions(&schema, &at.key("schema"), &mut |position, at| {
         let Some(stated_by) = position.get("x-stated-by") else {
             return;
@@ -245,15 +256,21 @@ fn main(findings: &mut Findings, at: &Pointer, port: &Value, config: Option<&Map
         let quoted = Value::from(name);
         let field = declared.and_then(|declared| declared.get(name));
         let Some(field) = field else {
-            let message =
-                format!("\"x-stated-by\" names a field that \"config\" declares, and it declares no {quoted}.");
+            let message = format!(
+                "\"x-stated-by\" names a field that \"config\" declares, and it declares no {quoted}."
+            );
             findings.add(at, message);
             return;
         };
         let field = field.as_object();
-        if !field.is_some_and(schemas::object) {
-            let message =
-                format!("\"x-stated-by\" names a field that holds an object, and {quoted} does not.");
+        let field_at = config.map(|(config, _)| config.key("properties").key(name));
+        let referred = field
+            .zip(field_at.as_ref())
+            .is_some_and(|(field, field_at)| schemas::referred(findings, field_at, field));
+        if !referred && !field.is_some_and(schemas::object) {
+            let message = format!(
+                "\"x-stated-by\" names a field that holds an object, and {quoted} does not."
+            );
             findings.add(at.clone(), message);
         }
         if covered || field.is_some_and(|field| field.contains_key("x-takes")) {
@@ -298,6 +315,8 @@ fn failures(findings: &mut Findings, at: &Pointer, failures: &Value, namespace: 
         }
         let details = failure.get("details");
         let details = details.and_then(|details| findings.schema(&at.key("details"), details));
+        let details =
+            details.filter(|details| !schemas::referred(findings, &at.key("details"), details));
         if details.is_some_and(|details| !schemas::object(&details)) {
             let message = "An error's details are an object, and this schema's \"type\" does not \
                            say \"object\".";
@@ -306,15 +325,30 @@ fn failures(findings: &mut Findings, at: &Pointer, failures: &Value, namespace: 
     }
 }
 
+/// Returns whether a value is of a field's form.
+type Fits = fn(&Value) -> bool;
+
 /// Judges what `retry` holds, at `at`: any of its six fields, each of its form (document §2).
 fn retry(findings: &mut Findings, at: &Pointer, retry: &Value) {
     let Some(retry) = findings.object(at, retry, Object::Retry, &RETRY) else {
         return;
     };
-    let forms: [(&str, fn(&Value) -> bool, &str); 4] = [
-        ("attempts", |value| whole(value, 1.0, f64::INFINITY), "a whole number of 1 or more"),
-        ("first_seconds", |value| at_least(value, 0.0), "a number of 0 or more"),
-        ("factor", |value| at_least(value, 1.0), "a number of 1 or more"),
+    let forms: [(&str, Fits, &str); 4] = [
+        (
+            "attempts",
+            |value| whole(value, 1.0, f64::INFINITY),
+            "a whole number of 1 or more",
+        ),
+        (
+            "first_seconds",
+            |value| at_least(value, 0.0),
+            "a number of 0 or more",
+        ),
+        (
+            "factor",
+            |value| at_least(value, 1.0),
+            "a number of 1 or more",
+        ),
         (
             "hold_seconds",
             |value| whole(value, 60.0, LONGEST_HOLD),
@@ -330,9 +364,14 @@ fn retry(findings: &mut Findings, at: &Pointer, retry: &Value) {
     }
     findings.one_of(at, retry, "exhausted", &EXHAUSTED);
     if let Some(types) = retry.get("non_retryable_error_types") {
-        list(findings, &at.key("non_retryable_error_types"), types, |findings, at, value| {
-            findings.text(at, value);
-        });
+        list(
+            findings,
+            &at.key("non_retryable_error_types"),
+            types,
+            |findings, at, value| {
+                findings.text(at, value);
+            },
+        );
     }
 }
 

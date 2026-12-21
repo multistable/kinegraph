@@ -10,6 +10,7 @@ mod effect;
 mod schemas;
 
 use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 
 use graphs::{KindName, KindVersion};
 use pointer::Pointer;
@@ -131,15 +132,19 @@ fn lock_file(findings: &mut Findings, value: &Value) -> Option<LockFile> {
             continue;
         };
         let key = (manifest.kind.0.clone(), manifest.version.0.clone());
-        if held.contains_key(&key) {
-            let quoted = Value::from(format!("{}@{}", key.0, key.1));
-            let message = format!(
-                "The lock file holds a manifest of {quoted} before this one, and it holds one \
-                 manifest for each kind and version."
-            );
-            findings.add(at, message);
-        } else {
-            held.insert(key, manifest);
+        match held.entry(key) {
+            Entry::Vacant(vacant) => {
+                vacant.insert(manifest);
+            }
+            Entry::Occupied(occupied) => {
+                let (kind, version) = occupied.key();
+                let quoted = Value::from(format!("{kind}@{version}"));
+                let message = format!(
+                    "The lock file holds a manifest of {quoted} before this one, and it holds one \
+                     manifest for each kind and version."
+                );
+                findings.add(at, message);
+            }
         }
     }
     Some(LockFile { manifests: held })
@@ -192,7 +197,9 @@ fn kind_name(findings: &mut Findings, at: &Pointer, value: &Value) -> Option<Kin
 
 /// Returns the kind's version that `value` writes, with a finding where it is none.
 fn kind_version(findings: &mut Findings, at: &Pointer, value: &Value) -> Option<KindVersion> {
-    let version = value.as_str().filter(|version| names::kind_version(version));
+    let version = value
+        .as_str()
+        .filter(|version| names::kind_version(version));
     if version.is_none() {
         let message = "This is not a kind's version, which is 1 to 64 of letters, digits, `_`, \
                        `.` and `-`.";

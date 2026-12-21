@@ -112,12 +112,23 @@ impl Findings {
             );
             return None;
         };
+        self.takes(at, object, what, takes);
+        Some(object)
+    }
+
+    /// Adds a finding at each field of `object`, at `at`, that is not among `takes`.
+    pub(crate) fn takes(
+        &mut self,
+        at: &Pointer,
+        object: &Map<String, Value>,
+        what: Object,
+        takes: &[&str],
+    ) {
         for key in object.keys().filter(|key| !takes.contains(&key.as_str())) {
             let named = what.named();
             let quoted = Value::from(key.as_str());
             self.add(at.key(key), format!("{named} takes no field {quoted}."));
         }
-        Some(object)
     }
 
     /// Returns the field `key` of `object`, which is at `at`, with a finding at the object where

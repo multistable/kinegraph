@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-check"
-description = "The check of a workflow's files: a file's text parsed as strict JSON into one value, with where each value is written, and a document checked into its graph; or refused with findings."
+description = "The check of a workflow's files: a file's text parsed as strict JSON into one value, with where each value is written, a document checked into its graph, and a project's lock file into its manifests; or refused with findings."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

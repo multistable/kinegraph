@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the check reads of a schema in a manifest, which it keeps as written (types §2.1): each
-//! of its positions, and what a position's own keywords say of its type. A `$ref` is not
-//! followed, so a position that is given its type only through one is read as saying nothing of
-//! it.
+//! of its positions, and what a position's own keywords say of its type. This build follows no
+//! `$ref` or `$dynamicRef`, so a position whose type is read and that holds one is refused as
+//! not checked, never read as saying nothing of its type.
 
 use pointer::Pointer;
 use serde_json::{Map, Value};
+
+use crate::findings::Findings;
+
+/// The keywords that give a position a type from elsewhere, which this build does not follow.
+const REFERS: [&str; 2] = ["$ref", "$dynamicRef"];
 
 /// The keywords whose value is one schema, at a position inside the one that holds them.
 const ONE: [&str; 12] = [
@@ -100,5 +105,27 @@ pub(super) fn takes_text(position: &Map<String, Value>) -> bool {
 /// Returns whether `position` is an object's, as its own `type` says: it names `object`, and no
 /// other type.
 pub(super) fn object(position: &Map<String, Value>) -> bool {
-    types(position).is_some_and(|types| !types.is_empty() && types.iter().all(|name| *name == "object"))
+    types(position)
+        .is_some_and(|types| !types.is_empty() && types.iter().all(|name| *name == "object"))
+}
+
+/// Returns whether `position`, at `at`, holds a keyword that gives it a type from elsewhere,
+/// with a finding at each such keyword that this build does not check it.
+pub(super) fn referred(
+    findings: &mut Findings,
+    at: &Pointer,
+    position: &Map<String, Value>,
+) -> bool {
+    let mut referred = false;
+    for keyword in REFERS
+        .into_iter()
+        .filter(|keyword| position.contains_key(*keyword))
+    {
+        let quoted = Value::from(keyword);
+        let message =
+            format!("This build does not check {quoted} where the type of a position is read.");
+        findings.add(at.key(keyword), message);
+        referred = true;
+    }
+    referred
 }

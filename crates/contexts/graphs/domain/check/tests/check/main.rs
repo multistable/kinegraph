@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The checks of a file's text: strict JSON and no more, the characters that it may write, the first fault of a text that is not JSON, how deep it may nest, keys named twice, numbers as doubles, where each finding is and in what order, a text written by `serde_json` parsed back, and a text found to be JSON where `serde_json` finds it so. Then the checks of a document.
+//! The checks of a file's text: strict JSON and no more, the characters that it may write, the first fault of a text that is not JSON, how deep it may nest, keys named twice, numbers as doubles, where each finding is and in what order, a text written by `serde_json` parsed back, and a text found to be JSON where `serde_json` finds it so. Then the checks of a document, and of a lock file.
 
 #[cfg(test)]
 mod characters;
@@ -11,6 +11,8 @@ mod first;
 mod keys;
 #[cfg(test)]
 mod locations;
+#[cfg(test)]
+mod lock;
 #[cfg(test)]
 mod nesting;
 #[cfg(test)]
