@@ -48,6 +48,7 @@
 //! and the error types that `non_retryable_error_types` names (item 12). A schema in a manifest
 //! is kept as written, and a `$ref` where a position's type is read is refused as not checked.
 
+mod attempts;
 mod check;
 mod finding;
 mod findings;
@@ -55,6 +56,7 @@ mod graph;
 mod kinds;
 mod lines;
 mod lock;
+mod manifested;
 mod names;
 mod parse;
 mod scan;

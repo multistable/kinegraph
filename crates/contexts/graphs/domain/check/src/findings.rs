@@ -27,6 +27,8 @@ pub(crate) enum Object {
     Edge,
     /// A node's configuration, under `with`, by its kind's name.
     Configuration(&'static str),
+    /// A node's configuration, under `with`, as its kind's manifest states it.
+    Configured,
     /// A case of a switch.
     Case,
     /// A lock file.
@@ -53,6 +55,7 @@ impl Object {
             Self::Node => "A node".to_owned(),
             Self::Edge => "An edge".to_owned(),
             Self::Configuration(kind) => format!("The configuration of a {kind}"),
+            Self::Configured => "The configuration of a node of this kind".to_owned(),
             Self::Case => "A case of a switch".to_owned(),
             Self::LockFile => "A lock file".to_owned(),
             Self::Manifest => "A manifest".to_owned(),

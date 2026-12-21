@@ -195,12 +195,15 @@ fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> Read {
         .as_ref()
         .zip(version.as_ref())
         .map(|(kind, version)| (kind.0.clone(), version.0.clone()));
-    let manifest = kind.zip(version).zip(shape).map(|((kind, version), shape)| Manifest {
-        kind,
-        version,
-        shape,
-        written: object.clone(),
-    });
+    let manifest = kind
+        .zip(version)
+        .zip(shape)
+        .map(|((kind, version), shape)| Manifest {
+            kind,
+            version,
+            shape,
+            written: object.clone(),
+        });
     (at.clone(), key, manifest)
 }
 

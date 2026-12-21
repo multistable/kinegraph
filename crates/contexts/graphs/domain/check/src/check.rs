@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The check of a document: its fields and their forms (document §7, 1), its kinds, and its
-//! structure, into a graph or refused with findings.
+//! The check of a document beside its project's lock file: its fields and their forms
+//! (document §7, 1), its kinds, and its structure, into a graph or refused with findings.
+
+use std::collections::BTreeMap;
 
 use graphs::{Join, KindName, KindVersion, Name, OnError, WorkflowName};
 use pointer::Pointer;
@@ -9,7 +11,9 @@ use serde_json::{Map, Value};
 use crate::finding::Finding;
 use crate::findings::{Findings, Object};
 use crate::graph::{Edge, Graph, Node};
-use crate::kinds::{Carried, Core, Ports, carried};
+use crate::kinds::{Carried, Checked, Core, Ports, carried};
+use crate::lock::{LockFile, Manifest, Written};
+use crate::manifested;
 use crate::names;
 use crate::parse::Parsed;
 use crate::structure;
@@ -76,8 +80,12 @@ pub(crate) struct ReadNode {
     pub(crate) id: Option<Name>,
     /// Whether it states a join, of whatever form.
     pub(crate) states_join: bool,
+    /// What its failure does, where it was read: `fail_run` where it is left out.
+    pub(crate) on_error: Option<OnError>,
     /// Its kind, where this build checks it, and its ports where its configuration gives them.
-    pub(crate) core: Option<(Core, Option<Ports>)>,
+    pub(crate) checked: Option<(Checked, Option<Ports>)>,
+    /// The manifest that it was checked by, where its kind is an effect.
+    pub(crate) manifest: Option<Manifest>,
     /// The node, where every field that it needs was read.
     pub(crate) node: Option<Node>,
 }
@@ -98,30 +106,35 @@ pub(crate) struct ReadEdge {
     pub(crate) when: Option<Value>,
 }
 
-/// Returns the graph of the document that `parsed` holds, or the findings that refuse it,
-/// in the order of the places that they point at, and then by message as text (types §3).
+/// Returns the graph of the document that `parsed` holds, checked beside its project's
+/// `lock_file`, or the findings that refuse it, in the order of the places that they point at,
+/// and then by message as text (types §3). The graph holds the manifests of the kinds that its
+/// nodes name.
 ///
-/// This build checks a node of `on_start`, `transform`, `switch` or `wait` (kinds §2, §4, §7):
-/// what document §7 refuses of fields and their forms, ids, edges, ports and triggers, that a
-/// node of more than one in-edge names its join (foundations §2.2), and what kinds §9 refuses
-/// of the four. It refuses any other kind, a wait's `until`, and a message edge, which enters a
-/// call, with a finding that says that it does not check them. An expression, a guard and a
-/// schema are kept as written.
+/// This build checks a node of `on_start`, `transform`, `switch` or `wait` (kinds §2, §4, §7),
+/// and of an effect by its kind's manifest in the lock file: what document §7 refuses of fields
+/// and their forms, ids, edges, ports, triggers and an edge on the port `error`, that a node of
+/// more than one in-edge names its join (foundations §2.2), and what kinds §9 refuses of the
+/// four. It refuses a kind with a namespace whose manifest the lock file does not hold, and,
+/// with a finding that says that it does not check them, any other kind, a wait's `until`, a
+/// message edge, which enters a call, and what the effect's own check names. An expression, a
+/// guard and a schema are kept as written.
 ///
 /// # Errors
 ///
 /// Returns every finding of the document; a document with any gives no graph.
-pub fn check(parsed: &Parsed) -> Result<Graph, Vec<Finding>> {
+pub fn check(parsed: &Parsed, lock_file: &LockFile) -> Result<Graph, Vec<Finding>> {
     let mut findings = Findings::default();
-    let graph = document(&mut findings, parsed.value());
+    let graph = document(&mut findings, parsed.value(), lock_file);
     match graph {
         Some(graph) if findings.is_empty() => Ok(graph),
         Some(_) | None => Err(findings.located(parsed)),
     }
 }
 
-/// Returns the graph of `value`, where every field that it needs was read.
-fn document(findings: &mut Findings, value: &Value) -> Option<Graph> {
+/// Returns the graph of `value`, checked beside `lock_file`, where every field that it needs
+/// was read.
+fn document(findings: &mut Findings, value: &Value, lock_file: &LockFile) -> Option<Graph> {
     let at = Pointer::root();
     let document = findings.object(&at, value, Object::Document, &DOCUMENT)?;
     let version = findings.required(&at, document, Object::Document, "kinegraph");
@@ -138,7 +151,12 @@ fn document(findings: &mut Findings, value: &Value) -> Option<Graph> {
         .get("input_schema")
         .and_then(|schema| findings.schema(&at.key("input_schema"), schema));
     let nodes = findings.required(&at, document, Object::Document, "nodes");
-    let nodes = nodes.and_then(|nodes| list(findings, &at.key("nodes"), nodes, node));
+    let nodes = nodes.and_then(|nodes| {
+        let node = |findings: &mut Findings, at: &Pointer, value: &Value| {
+            node(findings, at, value, lock_file)
+        };
+        list(findings, &at.key("nodes"), nodes, node)
+    });
     if nodes.as_ref().is_some_and(Vec::is_empty) {
         let message = "A document holds at least one node, and this list holds none.";
         findings.add(at.key("nodes"), message.to_owned());
@@ -155,13 +173,30 @@ fn document(findings: &mut Findings, value: &Value) -> Option<Graph> {
         }
     }
     structure::judge(findings, nodes.as_deref(), edges.as_deref());
-    let nodes = nodes?
+    let nodes = nodes?;
+    let manifests: BTreeMap<(String, String), Manifest> = nodes
+        .iter()
+        .filter_map(|read| read.manifest.clone())
+        .map(|manifest| {
+            let key = (manifest.kind().0.clone(), manifest.version().0.clone());
+            (key, manifest)
+        })
+        .collect();
+    let nodes = nodes
         .into_iter()
         .map(|read| read.node)
         .collect::<Option<_>>()?;
     let edges = edges?.into_iter().map(graph_edge).collect::<Option<_>>()?;
     let output = document.get("output").cloned();
-    Some(Graph::new(name?, input_schema, output, nodes, edges))
+    let manifests = manifests.into_values().collect();
+    Some(Graph::new(
+        name?,
+        input_schema,
+        output,
+        nodes,
+        edges,
+        manifests,
+    ))
 }
 
 /// Returns each item of `value`, a list at `at`, read by `read`; none, with a finding, where
@@ -202,13 +237,16 @@ fn workflow_name(findings: &mut Findings, at: &Pointer, value: &Value) -> Option
     name.map(|name| WorkflowName(name.to_owned()))
 }
 
-/// Returns a node, read; its graph's node where every field that the node needs was read.
-fn node(findings: &mut Findings, at: &Pointer, value: &Value) -> ReadNode {
+/// Returns a node, read beside `lock_file`; its graph's node where every field that the node
+/// needs was read.
+fn node(findings: &mut Findings, at: &Pointer, value: &Value, lock_file: &LockFile) -> ReadNode {
     let mut read = ReadNode {
         at: at.clone(),
         id: None,
         states_join: false,
-        core: None,
+        on_error: None,
+        checked: None,
+        manifest: None,
         node: None,
     };
     let Some(object) = findings.object(at, value, Object::Node, &NODE) else {
@@ -233,18 +271,92 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value) -> ReadNode {
     read.states_join = object.contains_key("join");
     let join = findings.one_of(at, object, "join", &JOINS);
     let on_error = findings.one_of(at, object, "on_error", &ON_ERROR);
+    read.on_error = if object.contains_key("on_error") {
+        on_error
+    } else {
+        Some(OnError::FailRun)
+    };
     let Some((kind, version, carried)) = kind else {
         return read;
     };
     let written = Value::from(format!("{}@{}", kind.0, version.0));
-    let core = match carried {
-        Carried::Core(core) => core,
+    let (checked, ports) = match carried {
+        Carried::Core(core) => (
+            Checked::Core(core),
+            of_core(findings, at, object, core, &written),
+        ),
         Carried::Unchecked => {
             let message = format!("This build does not check {written}.");
             findings.add(at.key("kind"), message);
             return read;
         }
+        Carried::Manifested => {
+            let Some((manifest, ports)) =
+                of_effect(findings, at, object, lock_file, (&kind, &version), &written)
+            else {
+                return read;
+            };
+            read.manifest = Some(manifest);
+            (Checked::Effect, Some(ports))
+        }
     };
+    read.node = read.id.clone().zip(ports.clone()).map(|(id, ports)| Node {
+        id,
+        kind,
+        version,
+        shape: checked.shape(),
+        ports: ports.into_iter().map(|(port, _)| port).collect(),
+        join: join.unwrap_or(Join::AllSuccess),
+        when: object.get("when").cloned(),
+        on_error: on_error.unwrap_or(OnError::FailRun),
+        with: object.get("with").and_then(Value::as_object).cloned(),
+    });
+    read.checked = Some((checked, ports));
+    read
+}
+
+/// Judges a node, `object` at `at`, whose kind with a namespace is `kind`, written `written`,
+/// by the kind's manifest in `lock_file`, and returns the manifest and the node's ports; none,
+/// with a finding at the kind, where the lock file holds no manifest of the kind, or holds a
+/// process's or a trigger's, which this build does not check (document §2).
+fn of_effect(
+    findings: &mut Findings,
+    at: &Pointer,
+    object: &Map<String, Value>,
+    lock_file: &LockFile,
+    (kind, version): (&KindName, &KindVersion),
+    written: &Value,
+) -> Option<(Manifest, Ports)> {
+    let Some(manifest) = lock_file.manifest(kind, version) else {
+        let message = format!(
+            "The lock file holds no manifest of {written}, which the check needs of a kind with a \
+             namespace: add the manifest that the kind's code gives to the lock file."
+        );
+        findings.add(at.key("kind"), message);
+        return None;
+    };
+    match manifest.shape() {
+        Written::Effect => {}
+        Written::Process | Written::Trigger => {
+            let message = format!("This build does not check {written}.");
+            findings.add(at.key("kind"), message);
+            return None;
+        }
+    }
+    let ports = manifested::judge(findings, at, object, manifest, written);
+    Some((manifest.clone(), ports))
+}
+
+/// Judges what a node of `core`, `object` at `at`, writes beside its configuration, and its
+/// configuration, and returns its ports, as [`Core::configuration`] does. `written` is its kind
+/// and version, as the node writes them.
+fn of_core(
+    findings: &mut Findings,
+    at: &Pointer,
+    object: &Map<String, Value>,
+    core: Core,
+    written: &Value,
+) -> Option<Ports> {
     for field in ["retry", "timeout_seconds"]
         .into_iter()
         .filter(|field| object.contains_key(*field))
@@ -261,23 +373,10 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value) -> ReadNode {
         findings.add(at.key("connection"), message);
     }
     let empty = Value::Object(Map::new());
-    let ports = match object.get("with") {
+    match object.get("with") {
         Some(with) => core.configuration(findings, &at.key("with"), with),
         None => core.configuration(findings, at, &empty),
-    };
-    read.node = read.id.clone().zip(ports.clone()).map(|(id, ports)| Node {
-        id,
-        kind,
-        version,
-        shape: core.shape(),
-        ports: ports.into_iter().map(|(port, _)| port).collect(),
-        join: join.unwrap_or(Join::AllSuccess),
-        when: object.get("when").cloned(),
-        on_error: on_error.unwrap_or(OnError::FailRun),
-        with: object.get("with").and_then(Value::as_object).cloned(),
-    });
-    read.core = Some((core, ports));
-    read
+    }
 }
 
 /// Returns the kind's name and version that `value` writes, `name@version`, and what the
