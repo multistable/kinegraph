@@ -9,6 +9,7 @@ use graphs::Name;
 use runs::{Firing, Phase, Reached, State, Token, TokenId};
 use serde_json::json;
 
+use crate::phase::advance;
 use crate::start::main;
 use crate::{EdgeState, ErrorEdge, Judgment, Port, edge_state, judge, root_tag};
 
@@ -52,8 +53,9 @@ pub(crate) fn fire_ready(graph: &Graph, state: &mut State) {
                 Judgment::Skipped => Reached::Skipped,
                 Judgment::UpstreamFailed => Reached::UpstreamFailed,
             };
-            state.firings.insert(firing, reached);
-            settled = true;
+            if let Some(current) = state.firings.get_mut(&firing) {
+                settled |= advance(current, reached);
+            }
         }
         if !settled {
             return;

@@ -152,7 +152,8 @@ const fn status(ended: &Ended) -> Status {
 /// Scenario: 256 generated cases; each occurrence is applied twice to the state that the steps before it gave.
 ///
 /// Expected behavior:
-/// - the two steps are the same state and the same commands.
+/// - the two steps are the same state and the same commands;
+/// - each is written as the same JSON text, member for member in the same order, since a value's equality does not see the order of an object's members.
 #[test]
 fn the_same_arguments_give_the_same_step() {
     TestRunner::default()
@@ -163,6 +164,9 @@ fn the_same_arguments_give_the_same_step() {
             {
                 let again = step(&case.graph, before.as_ref(), occurrence).ok();
                 prop_assert_eq!(again.as_ref(), Some(made));
+                let written =
+                    |step: &Step| serde_json::to_string(&(&step.state, &step.commands)).ok();
+                prop_assert_eq!(again.as_ref().and_then(written), written(made));
             }
             Ok(())
         })
@@ -174,7 +178,7 @@ fn the_same_arguments_give_the_same_step() {
 /// Scenario: 256 generated cases; the occurrences are applied from the start, and again from each step's state written as JSON and read back, with the occurrences after that step.
 ///
 /// Expected behavior:
-/// - a state written and read back is the same state;
+/// - a state written and read back is the same state, and is written again as the same text;
 /// - each replay ends in the state that the occurrences applied from the start end in.
 #[test]
 fn applying_the_occurrences_again_gives_the_state() {
@@ -192,6 +196,10 @@ fn applying_the_occurrences_again_gives_the_state() {
                 let snapshot: State =
                     serde_json::from_value(serde_json::to_value(&made.state).unwrap()).unwrap();
                 prop_assert_eq!(&snapshot, &made.state);
+                prop_assert_eq!(
+                    serde_json::to_string(&snapshot).ok(),
+                    serde_json::to_string(&made.state).ok()
+                );
                 let rest = case.occurrences.get(index + 1..).unwrap_or_default();
                 let replayed = steps(&case.graph, rest, Some(snapshot.clone()))
                     .last()

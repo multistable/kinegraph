@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How a quiet run ends, against foundations §2.3's list and errors §3.3, over states built by hand as a step finds them before the end settles what is left.
+//! How a quiet run ends, against foundations §2.3's list and errors §3.3, over states built by hand as a step hands them to `ending`: after it has fired all that is ready, and before the end settles what is left.
 
 use std::num::NonZeroU32;
 
@@ -26,34 +26,50 @@ fn chain() -> check::Graph {
     }))
 }
 
-/// Returns the state of the chain's run with the firings of `pending` set back to pending, as a step would find a run that stalled there.
-fn with_pending(graph: &check::Graph, pending: &[&str]) -> State {
-    let mut state = step(graph, None, &started("start", json!({})))
+/// Returns the state of the chain's run after the step that starts it, in which every firing has settled.
+fn settled(graph: &check::Graph) -> State {
+    step(graph, None, &started("start", json!({})))
         .unwrap()
-        .state;
-    for node in pending {
-        state.firings.insert(
-            Firing {
-                node: Name((*node).to_owned()),
-                tag: root_tag(),
-            },
-            Reached::Pending,
-        );
-    }
-    state
+        .state
 }
 
-/// A quiet run with a firing still pending has stalled: it fails with `run.stalled`, naming the nodes that hold such a firing in the document's order.
+/// A quiet run with a firing that has not settled has stalled: it fails with `run.stalled`, naming the nodes that hold such a firing in the document's order.
 ///
-/// Scenario: the chain's state with the firings of `a` and `z` pending, which the state's keys order `a` first and the document orders `z` first.
+/// Scenario: a document of a trigger `start`, a chain of transforms `z`, `m` and `a`, written in that order, and a second trigger `t` written last, which `z` joins with `start` by `all_success`. The run's state is built as the page calls a stall: `start` has succeeded, and `t`, `z`, `m` and `a` are pending, so nothing is ready, since `z` waits for an edge from `t` and a trigger is fired only by a start; and nothing is open. The state's keys order the four `a`, `m`, `t`, `z`.
 ///
 /// Expected behavior:
 /// - the run ends as failed, with the error type `run.stalled`;
-/// - its `details` are `{"nodes": ["z", "a"]}`.
+/// - its `details` are `{"nodes": ["z", "m", "a", "t"]}`, in the document's order.
 #[test]
 fn a_quiet_run_with_a_pending_firing_fails_as_stalled_naming_its_nodes_in_order() {
-    let graph = chain();
-    let Some(Ended::Failed { error }) = ending(&graph, &with_pending(&graph, &["a", "z"])) else {
+    let graph = graph(&json!({
+        "kinegraph": 1,
+        "name": "stalled",
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "z", "kind": "transform@1", "join": "all_success", "with": {"value": 1}},
+            {"id": "m", "kind": "transform@1", "with": {"value": 2}},
+            {"id": "a", "kind": "transform@1", "with": {"value": 3}},
+            {"id": "t", "kind": "on_start@1"}
+        ],
+        "edges": [
+            {"from": "start", "to": "z"},
+            {"from": "t", "to": "z"},
+            {"from": "z", "to": "m"},
+            {"from": "m", "to": "a"}
+        ]
+    }));
+    let mut state = step(&graph, None, &started("start", json!({})))
+        .unwrap()
+        .state;
+    for node in ["t", "z", "m", "a"] {
+        let firing = Firing {
+            node: Name(node.to_owned()),
+            tag: root_tag(),
+        };
+        state.firings.insert(firing, Reached::Pending);
+    }
+    let Some(Ended::Failed { error }) = ending(&graph, &state) else {
         panic!("a stalled run fails");
     };
     assert_eq!(
@@ -62,7 +78,7 @@ fn a_quiet_run_with_a_pending_firing_fails_as_stalled_naming_its_nodes_in_order(
     );
     assert_eq!(
         error.details,
-        Some(json!({"nodes": ["z", "a"]}).as_object().unwrap().clone())
+        json!({"nodes": ["z", "m", "a", "t"]}).as_object().cloned()
     );
 }
 
@@ -77,7 +93,7 @@ fn a_quiet_run_with_a_pending_firing_fails_as_stalled_naming_its_nodes_in_order(
 #[test]
 fn a_quiet_run_with_every_firing_settled_completes() {
     let graph = chain();
-    let mut state = with_pending(&graph, &[]);
+    let mut state = settled(&graph);
     assert_eq!(
         ending(&graph, &state),
         Some(Ended::Completed {

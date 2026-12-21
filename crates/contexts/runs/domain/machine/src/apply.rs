@@ -29,7 +29,7 @@ pub struct Step {
 
 /// Returns the step that `occurrence`, recorded at `now`, makes of the run whose state is `state`, or of a run that has not started where `state` is none (machine §1).
 ///
-/// A `started` starts a run where none has started: its trigger fires (machine §5.1), every node that becomes ready fires, and a run that is then quiet ends (machine §5.10). Where the run has started, every occurrence that this build takes changes nothing: a `started` has the run's id, which is taken (law L4); a run of this build ends in the step that starts it, and an occurrence after its end changes nothing (machine §5.10).
+/// A `started` starts a run where none has started: its trigger fires (machine §5.1), every node that becomes ready fires, and a run that is then quiet ends (machine §5.10). Where a state is given, every occurrence changes nothing: a run of this build ends in the step that starts it, so a state that exists is of a run that has ended, and after a run's end an occurrence changes nothing (machine §5.10). That holds of a `started` whatever run's id it carries; a runner hands a step the state of the run that an occurrence names, so one of this run's id is a duplicate (law L4).
 ///
 /// The function reads nothing but its arguments: no clock, no random source and no network (law L1).
 ///

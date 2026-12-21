@@ -135,11 +135,12 @@ fn things() -> Vec<Thing> {
 
 /// A start is refused where its graph holds what this build does not carry out, and the refusal names each such thing by its place, in the document's order.
 ///
-/// Scenario: one document for each thing: a transform's value that is an expression, one that holds an expression in a list, a transform's `value_schema`, a node's guard, an edge's guard, a switch, a wait, and an output that holds an expression in a list; and one document that holds all of them.
+/// Scenario: one document for each thing: a transform's value that is an expression, one that holds an expression in a list, a transform's `value_schema`, a node's guard, an edge's guard, a switch, a wait, and an output that holds an expression in a list; one document that holds all of them; and one transform `x` that holds four: an expression in `value`, a `value_schema`, its own guard, and an in-edge with a guard.
 ///
 /// Expected behavior:
 /// - each document of one thing is refused with that thing alone, named by its node and field, its edge, its node and kind, or the output;
-/// - the document of all of them is refused with each, in the order of its nodes, each node's own before the guards of the edges that enter it, and the output last.
+/// - the document of all of them is refused with each, in the order of its nodes, each node's own before the guards of the edges that enter it, and the output last;
+/// - `x` is refused with its four in that order: the expression in `value`, the `value_schema`, its guard, and its in-edge's guard.
 #[test]
 fn a_start_is_refused_with_each_thing_that_this_build_does_not_carry_out() {
     let (mut nodes, mut edges, mut output, mut refused) =
@@ -163,6 +164,61 @@ fn a_start_is_refused_with_each_thing_that_this_build_does_not_carry_out() {
     }
     let all = document(&nodes, Some(Value::from(edges)), output);
     assert_eq!(refusal(&all), Some(NotApplied::NotCarriedOut(refused)));
+    let x = json!({
+        "id": "x",
+        "kind": "transform@1",
+        "when": {"$expr": "true"},
+        "with": {"value": {"$expr": "input.a"}, "value_schema": {"type": "number"}}
+    });
+    let guarded = json!([{"from": "start", "to": "x", "when": {"$expr": "true"}}]);
+    assert_eq!(
+        refusal(&document(&[x], Some(guarded), None)),
+        Some(NotApplied::NotCarriedOut(vec![
+            NotCarriedOut::Expression {
+                node: name("x"),
+                field: "value".to_owned(),
+            },
+            NotCarriedOut::ValueSchema { node: name("x") },
+            NotCarriedOut::Guard { node: name("x") },
+            NotCarriedOut::EdgeGuard {
+                from: name("start"),
+                port: name("main"),
+                to: name("x"),
+            },
+        ]))
+    );
+}
+
+/// A start from a graph that holds an effect is refused, naming the effect's node by its kind and version, as a choice and a wait are named.
+///
+/// Scenario: a document of a start and an effect `ping` of `shop.ping@1`, checked beside a lock file that holds the manifest of `shop.ping` at version `1`, is started.
+///
+/// Expected behavior:
+/// - the start is refused with one thing: the node `ping`, of the kind `shop.ping` at version `1`.
+#[test]
+fn a_start_from_a_graph_with_an_effect_is_refused_naming_its_kind() {
+    let manifest = json!({
+        "manifest": 1,
+        "kind": "shop.ping",
+        "version": "1",
+        "shape": "effect",
+        "description": "Do one thing.",
+        "config": {"type": "object", "additionalProperties": false},
+        "ports": {"main": {"schema": {"type": "object"}}}
+    });
+    let lock = json!({"lock": 1, "kinds": [manifest]}).to_string();
+    let lock_file = check::check_lock_file(&check::parse(&lock, None).unwrap()).unwrap();
+    let ping = json!({"id": "ping", "kind": "shop.ping@1"});
+    let text = document(&[ping], None, None).to_string();
+    let graph = check::check(&check::parse(&text, None).unwrap(), &lock_file).unwrap();
+    assert_eq!(
+        step(&graph, None, &started("start", json!({}))).err(),
+        Some(NotApplied::NotCarriedOut(vec![NotCarriedOut::Kind {
+            node: name("ping"),
+            kind: KindName("shop.ping".to_owned()),
+            version: KindVersion("1".to_owned()),
+        }]))
+    );
 }
 
 /// A refusal says the things that it names in one sentence: each after the colon in lower case, separated, and one full stop at the end.

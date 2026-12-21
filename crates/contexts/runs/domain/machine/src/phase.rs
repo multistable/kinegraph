@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The one way in which a firing's phase moves: forward (foundations §2.3, law L3). The phases themselves are runs' [`Phase`].
 //!
-//! A firing is pending, then running or not, then settled in one of five phases, and a settled firing never changes. A move that would go back, or stay where it is, is refused, so no step can undo what an earlier one settled. So is a move from running to `skipped` or `upstream_failed`: each of those says that no work was asked for, and a running firing's work was.
+//! A firing is pending, then running or not, then settled in one of five phases, and a settled firing never changes. Every move of a phase that a step makes goes through [`move_phase`], by `advance`, which leaves a firing where it is where the move is not forward. The start makes firings and moves none. A move that would go back, or stay where it is, is refused, so no step can undo what an earlier one settled. So is a move from running to `skipped` or `upstream_failed`: each of those says that no work was asked for, and a running firing's work was.
 
-use runs::Phase;
+use runs::{Phase, Reached};
 
 /// A move of a firing's phase that is not forward, which is refused (law L3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,4 +55,13 @@ pub const fn move_phase(from: Phase, to: Phase) -> Result<Phase, NotForward> {
     } else {
         Err(NotForward { from, to })
     }
+}
+
+/// Moves the firing at `reached` to `to` where [`move_phase`] lets its phase go forward, and leaves it where it is otherwise; returns whether it moved. Every move of a phase that a step makes goes through it, so a settled firing stays as it is.
+pub(crate) fn advance(reached: &mut Reached, to: Reached) -> bool {
+    let moved = move_phase(reached.phase(), to.phase()).is_ok();
+    if moved {
+        *reached = to;
+    }
+    moved
 }
