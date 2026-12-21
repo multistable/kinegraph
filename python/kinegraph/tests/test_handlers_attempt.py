@@ -7,26 +7,14 @@ import math
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated
 
 import pytest
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from schemas import validate
-from shop import GIVEN, Busy, Keyed, Slip, handed, same, settled
+from shop import GIVEN, Busy, Keyed, Refund, Slip, handed, same, settled
 
-from kinegraph import Example, Job, StatedFailure, Takes, effect
+from kinegraph import Example, Job, StatedFailure, effect
 from kinegraph.runs.secret import NotInForm
-
-
-class Refund(BaseModel):
-    """What a refund takes, which takes no value of another type than its field's."""
-
-    model_config = ConfigDict(extra="forbid", strict=True, use_attribute_docstrings=True)
-
-    order_id: Annotated[str, Takes.expression]
-    """The order to refund."""
-    at: Annotated[datetime, Takes.expression]
-    """When the order was paid."""
 
 
 class Refunded(BaseModel):
