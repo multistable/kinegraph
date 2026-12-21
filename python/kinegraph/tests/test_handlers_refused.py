@@ -1,17 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
-"""What `effect` refuses, with the library's reason: each case of which no manifest is worked out.
+"""What `effect` refuses of a handler itself, with the library's reason.
 
-The cases are many, so they stand beside `test_handlers.py`, which holds what `effect` works out,
-as one file would pass 500 lines.
+That is its form, its parameters, its annotations, its models and its docstring. What it refuses
+of what is given beside a handler is in `test_handlers_given.py`.
 """
 
 import functools
+import wsgiref
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Annotated
 
 import pytest
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, computed_field
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
-from kinegraph import Example, Job, NotAnEffect, StatedFailure, Takes, effect
+from kinegraph import Example, Job, NotAnEffect, Takes, effect
 
 if TYPE_CHECKING:
     from kinegraph import Job as Ticket
@@ -33,12 +35,6 @@ class Slip(BaseModel):
 
     slip_id: str
     """The slip's id."""
-
-
-class Busy(StatedFailure):
-    """The desk is closed."""
-
-    error_type = "shop.busy"
 
 
 EXAMPLES = (Example(Order(order_id="o1"), Slip(slip_id="s1")),)
@@ -174,62 +170,63 @@ async def silent(job: Job, config: Order) -> Slip:  # noqa: D103 -- no descripti
     return Slip(slip_id=job.key + config.order_id)
 
 
-class Stamped(BaseModel):
-    """A configuration that writes a member that it does not read."""
+class Counter:
+    """A counter whose method is written as a handler is."""
+
+    async def handle(self, job: Job, config: Order) -> Slip:
+        """Order at the counter."""
+        return Slip(slip_id=job.key + config.order_id)
+
+
+def annotated(text: str) -> object:
+    """Returns a handler whose configuration is annotated by a text, which is read in this module.
+
+    So `from __future__ import annotations` writes every annotation.
+    """
+
+    async def handler(job: Job, config: Order) -> Slip:
+        """Order by the configuration that its annotation names."""
+        return Slip(slip_id=job.key + config.order_id)
+
+    handler.__annotations__["config"] = text
+    return handler
+
+
+class Calls(BaseModel):
+    """A configuration that holds a function, which JSON does not write."""
 
     model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
 
-    order_id: str
-    """The order."""
-
-    @computed_field
-    @property
-    def stamp(self) -> str:
-        """The order's stamp."""
-        return self.order_id.upper()
+    then: Callable[[], None]
+    """What to call."""
 
 
-async def stamped(job: Job, config: Stamped) -> Slip:
-    """Order a stamped order."""
-    return Slip(slip_id=job.key + config.stamp)
+async def calls(job: Job, config: Calls) -> Slip:
+    """Order and call."""
+    config.then()
+    return Slip(slip_id=job.key)
 
 
-class Renamed(BaseModel):
-    """A configuration whose field is read by one name and written by another."""
+class Thing:
+    """A class that pydantic holds as it is."""
 
-    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
-
-    order_id: str = Field(validation_alias="orderId", serialization_alias="order")
-    """The order."""
-
-
-async def renamed(job: Job, config: Renamed) -> Slip:
-    """Order a renamed order."""
-    return Slip(slip_id=job.key + config.order_id)
+    def __init__(self, name: str) -> None:
+        """Makes a thing of a name."""
+        self.name = name
 
 
-class Elsewhere(StatedFailure):
-    """A failure in another namespace."""
+class Held(BaseModel):
+    """What an order gives, a thing that JSON does not write."""
 
-    error_type = "billing.busy"
+    model_config = ConfigDict(arbitrary_types_allowed=True, use_attribute_docstrings=True)
 
-
-class Shouted(StatedFailure):
-    """A failure whose error type is not in its form."""
-
-    error_type = "shop.Busy"
+    thing: Thing
+    """The thing."""
 
 
-class Unnamed(StatedFailure):
-    """A failure that names no error type."""
-
-
-class Unsaid(StatedFailure):  # noqa: D101 -- a failure with no description is what is refused
-    error_type = "shop.unsaid"
-
-
-class Louder(Busy):  # noqa: D101 -- a docstring that is only its parent's is what is refused
-    error_type = "shop.louder"
+async def held(job: Job, config: Order) -> Held:
+    """Order a thing."""
+    return Held(thing=Thing(job.key + config.order_id))
 
 
 def decorated(handler: object, **given: object) -> None:
@@ -238,12 +235,11 @@ def decorated(handler: object, **given: object) -> None:
     Either may be of a form that the type checker refuses, as `effect` refuses it too.
     """
     keywords: dict[str, object] = {"examples": EXAMPLES, **given}
-    kind = str(keywords.pop("kind", "shop.refund@1"))
-    effect(kind, **keywords)(handler)  # pyright: ignore[reportArgumentType] -- refused forms
+    effect("shop.refund@1", **keywords)(handler)  # pyright: ignore[reportArgumentType] -- refused forms
 
 
-# What a node writes for its kind, and why a kind is refused that is not written so.
-KIND = "as in `shop.refund@1`"
+# What a reason says of a name that an annotation reads, and where it is to be.
+AT_THE_TOP = "at the top of its module, outside `if TYPE_CHECKING:`"
 
 
 @pytest.mark.parametrize(
@@ -257,13 +253,41 @@ KIND = "as in `shop.refund@1`"
         pytest.param(keywords_alone, {}, "`job` is not a positional", id="keywords-alone"),
         pytest.param(variadic, {}, "`jobs` is not a positional", id="variadic"),
         pytest.param(variadic_configs, {}, "`configs` is not a positional", id="variadic-configs"),
-        pytest.param(ticketed, {}, "name `Ticket`, which cannot be imported", id="type-checking"),
-        pytest.param(with_a_local_model(), {}, "name `Local`, which cannot be", id="local-model"),
+        pytest.param(Counter().handle, {}, "a handler is a function", id="a-method"),
+        pytest.param(
+            ticketed,
+            {},
+            f"name `Ticket`, which is not a name of its module where the handler is decorated: "
+            f"define or import it {AT_THE_TOP}",
+            id="type-checking",
+        ),
+        pytest.param(
+            with_a_local_model(), {}, "name `Local`, which is not a name of", id="local-model"
+        ),
+        pytest.param(
+            annotated("functools.Nope"),
+            {},
+            f"read `Nope` of `functools`, which does not hold it where the handler is decorated: "
+            f"import the module that defines it {AT_THE_TOP}",
+            id="not-in-its-package",
+        ),
+        pytest.param(
+            annotated(f"{wsgiref.__name__}.validate.Thing"),
+            {},
+            "read `validate` of `wsgiref`, which does not hold it",
+            id="not-imported",
+        ),
+        pytest.param(annotated("Order["), {}, "annotations cannot be read: ", id="not-python"),
+        pytest.param(annotated("Order[int]"), {}, "annotations cannot be read: ", id="not-generic"),
         pytest.param(keyed, {}, "takes the `Job`", id="a-key"),
         pytest.param(loose, {}, "configuration is not a pydantic model", id="a-mapping"),
         pytest.param(loose_output, {}, "output is not a pydantic model", id="a-mapping-output"),
         pytest.param(open_config, {}, 'says `extra="forbid"`', id="open"),
         pytest.param(bare, {}, "`slip_id` has none", id="undescribed"),
+        pytest.param(
+            calls, {}, "Calls: a field's type has no JSON schema", id="configuration-not-json"
+        ),
+        pytest.param(held, {}, "Held: a field's type has no JSON schema", id="output-not-json"),
         pytest.param(
             deliver,
             {"examples": [Example(Delivery(to=Street(street_name="s")), Slip(slip_id="r"))]},
@@ -271,58 +295,6 @@ KIND = "as in `shop.refund@1`"
             id="undescribed-inside",
         ),
         pytest.param(silent, {}, "in its handler's docstring", id="no-docstring"),
-        pytest.param(plain, {"kind": "refund@1"}, KIND, id="no-namespace"),
-        pytest.param(plain, {"kind": "shop.refund"}, KIND, id="no-version"),
-        pytest.param(plain, {"kind": "shop.refund@"}, KIND, id="empty-version"),
-        pytest.param(plain, {"kind": "shop.refund@1.0+b"}, KIND, id="version-form"),
-        pytest.param(plain, {"kind": "Shop.refund@1"}, KIND, id="namespace-form"),
-        pytest.param(plain, {"kind": ".refund@1"}, KIND, id="empty-namespace"),
-        pytest.param(plain, {"kind": "shop.@1"}, KIND, id="empty-name"),
-        pytest.param(plain, {"timeout_seconds": 0}, "1 at least", id="timeout"),
-        pytest.param(
-            plain, {"connection": "x"}, "`connection` is `required` or `optional`", id="connection"
-        ),
-        pytest.param(
-            plain,
-            {"retry": {"attempts": 0}},
-            "the manifest does not pass its schema: ",
-            id="what-the-schema-refuses",
-        ),
-        pytest.param(plain, {"failures": [Shouted]}, "two parts or more", id="error-type-form"),
-        pytest.param(plain, {"failures": [Unnamed]}, "in `error_type`", id="no-error-type"),
-        pytest.param(plain, {"failures": [Elsewhere]}, "opens with its namespace", id="elsewhere"),
-        pytest.param(plain, {"failures": [Busy, Busy]}, "is stated twice", id="stated-twice"),
-        pytest.param(
-            plain, {"failures": [Unsaid]}, "a docstring of its own", id="undescribed-failure"
-        ),
-        pytest.param(
-            plain, {"failures": [Louder]}, "a docstring of its own", id="parent-docstring"
-        ),
-        pytest.param(plain, {"examples": ()}, "one example at least", id="no-example"),
-        pytest.param(
-            plain,
-            {"examples": [Example(Delivery(to=Street(street_name="s")), Slip(slip_id="r"))]},
-            "configuration is a `Order`",
-            id="example-of-another-configuration",
-        ),
-        pytest.param(
-            plain,
-            {"examples": [Example(Order(order_id="o"), Bare(slip_id="r"))]},
-            "output is a `Slip`",
-            id="example-of-another-output",
-        ),
-        pytest.param(
-            stamped,
-            {"examples": [Example(Stamped(order_id="o"), Slip(slip_id="r"))]},
-            "is not read by `Stamped` at `stamp`",
-            id="example-with-a-computed-field",
-        ),
-        pytest.param(
-            renamed,
-            {"examples": [Example(Renamed.model_validate({"orderId": "o"}), Slip(slip_id="r"))]},
-            "is not read by `Renamed` at `orderId`",
-            id="example-with-two-aliases",
-        ),
     ],
 )
 def test_a_handler_of_which_no_manifest_can_be_worked_out_is_refused(
@@ -330,9 +302,8 @@ def test_a_handler_of_which_no_manifest_can_be_worked_out_is_refused(
 ) -> None:
     """A handler of which no manifest can be worked out is refused, in the library's words.
 
-    Scenario: one fault at a time, each named by its case: the handler's form and its parameters,
-    its annotations, its models, its docstring, the kind's text, the keywords, the failures, and
-    the examples.
+    Scenario: one fault of the handler at a time, each named by its case: its form and its
+    parameters, its annotations, its models and their fields, and its docstring.
 
     Expected behavior:
     - each is refused as `NotAnEffect`, with its reason.

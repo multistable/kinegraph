@@ -19,6 +19,12 @@
 - `python/uv.lock`: the version of each tool and dependency.
 - `python/kinegraph/`: the package, its modules in `src/kinegraph/`, its tests in `tests/`.
 
+## Language
+
+Owns:
+
+- **handler**: the `async def` that does a kind's work, which `effect` makes a kind of; the pages call it "a kind's code".
+
 ## Commands
 
 Put `target/tools/bin` first on your `PATH`, so that `uv` is the pinned one.

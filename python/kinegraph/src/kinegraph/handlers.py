@@ -9,12 +9,14 @@ refused where the handler is decorated, with its reason.
 """
 
 import inspect
+import json
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from typing import ClassVar, Generic, Literal, TypeVar, get_type_hints
 
-from pydantic import BaseModel, GetJsonSchemaHandler, JsonValue, ValidationError
+from pydantic import BaseModel, GetJsonSchemaHandler, JsonValue, TypeAdapter, ValidationError
+from pydantic.errors import PydanticInvalidForJsonSchema
 from pydantic.json_schema import GenerateJsonSchema, JsonSchemaMode, JsonSchemaValue
 from pydantic_core import CoreSchema
 
@@ -193,7 +195,7 @@ def effect(  # noqa: PLR0913 -- a keyword for each field of a manifest that its 
                         {"schema": _schema(output, "serialization")}
                     )
                 ),
-                failures=_failures(name, failures) or None,
+                failures=_failures(failures) or None,
                 retry=retry,
                 timeout_seconds=timeout_seconds,
                 connection=connected,
@@ -201,6 +203,7 @@ def effect(  # noqa: PLR0913 -- a keyword for each field of a manifest that its 
             )
         except ValidationError as error:
             raise NotAnEffect(_refused(kind, error)) from error
+        _namespaced(stated)
         return Effect(handler, config, output, stated)
 
     return made
@@ -225,14 +228,7 @@ def _models_of(handler: Callable[..., object]) -> tuple[type[BaseModel], type[Ba
     if not inspect.iscoroutinefunction(handler):
         why = f"{handler.__qualname__}: a handler is an `async def`"
         raise NotAnEffect(why)
-    try:
-        hints = get_type_hints(handler)
-    except NameError as error:
-        why = (
-            f"{handler.__qualname__}: its annotations name `{error.name}`, which cannot be "
-            "imported where the handler is decorated: import it at the top of its module"
-        )
-        raise NotAnEffect(why) from error
+    hints = _hints(handler)
     parameters = list(inspect.signature(handler).parameters.values())
     if len(parameters) != len(_PARAMETERS):
         why = f"{handler.__qualname__}: a handler takes {' and then '.join(_PARAMETERS)}"
@@ -257,6 +253,33 @@ def _models_of(handler: Callable[..., object]) -> tuple[type[BaseModel], type[Ba
         )
         raise NotAnEffect(why)
     return config, output
+
+
+# Where a name that an annotation reads is to be, for the library to read it.
+_AT_THE_TOP = "at the top of its module, outside `if TYPE_CHECKING:`"
+
+
+def _hints(handler: Callable[..., object]) -> dict[str, object]:
+    """Returns what a handler's annotations name, or refuses those that cannot be read."""
+    try:
+        return get_type_hints(handler)
+    except NameError as error:
+        why = (
+            f"{handler.__qualname__}: its annotations name `{error.name}`, which is not a name of "
+            f"its module where the handler is decorated: define or import it {_AT_THE_TOP}"
+        )
+        raise NotAnEffect(why) from error
+    except AttributeError as error:
+        holder = getattr(error.obj, "__name__", type(error.obj).__name__)
+        why = (
+            f"{handler.__qualname__}: its annotations read `{error.name}` of `{holder}`, which "
+            f"does not hold it where the handler is decorated: import the module that defines "
+            f"it {_AT_THE_TOP}"
+        )
+        raise NotAnEffect(why) from error
+    except (SyntaxError, TypeError) as error:
+        why = f"{handler.__qualname__}: its annotations cannot be read: {error}"
+        raise NotAnEffect(why) from error
 
 
 def _model(handler: Callable[..., object], role: str, hint: object) -> type[BaseModel]:
@@ -304,7 +327,7 @@ def _refused(kind: str, error: ValidationError) -> str:
         return f"{kind}: {_KIND}"
     if first[0] == "timeout_seconds":
         return f"{kind}: `timeout_seconds` is a whole number of seconds, 1 at least"
-    if first[0] == "failures" and first[-1] == "[key]":
+    if first[0] == "failures":
         return (
             f"{first[1]}: an error type is two parts or more joined by dots, each a lower-case "
             "letter and then lower-case letters, digits and `_` (errors §2)"
@@ -321,24 +344,23 @@ def _described(handler: Callable[..., object]) -> str:
     return description
 
 
-def _failures(
-    name: str, failures: Sequence[type[StatedFailure]]
-) -> dict[str, manifest.StatedFailure]:
-    """Returns what the kind states of each failure of its own code, by its error type."""
-    namespace = name.split(".", 1)[0]
+def _failures(failures: Sequence[object]) -> dict[str, manifest.StatedFailure]:
+    """Returns what the kind states of each failure of its own code, by its error type.
+
+    That each error type opens with the kind's namespace is judged once the kind is.
+    """
     stated: dict[str, manifest.StatedFailure] = {}
     for failure in failures:
+        if not (isinstance(failure, type) and issubclass(failure, StatedFailure)):
+            why = (
+                f"{failure!r}: a failure is stated by its class, which derives from `StatedFailure`"
+            )
+            raise NotAnEffect(why)
         error_type: object = getattr(failure, "error_type", None)
         if not isinstance(error_type, str):
             why = (
-                f"{failure.__qualname__}: a failure names its error type in `error_type`, "
-                f"such as `{namespace}.busy`"
-            )
-            raise NotAnEffect(why)
-        if not error_type.startswith(f"{namespace}."):
-            why = (
-                f"{failure.__qualname__}: a kind's error type opens with its namespace, "
-                f"`{namespace}.`, and `{error_type}` does not"
+                f"{failure.__qualname__}: a failure names its error type in `error_type`, which "
+                "opens with the kind's namespace"
             )
             raise NotAnEffect(why)
         if error_type in stated:
@@ -354,6 +376,18 @@ def _failures(
         details = None if failure.Details is None else _schema(failure.Details, "serialization")
         stated[error_type] = manifest.StatedFailure(description=description, details=details)
     return stated
+
+
+def _namespaced(stated: manifest.Effect) -> None:
+    """Refuses an error type that does not open with the kind's namespace (errors §2)."""
+    namespace = stated.kind.split(".", 1)[0]
+    for error_type in stated.failures or {}:
+        if not error_type.startswith(f"{namespace}."):
+            why = (
+                f"{error_type}: a kind's error type opens with its namespace, `{namespace}.`, and "
+                "this one does not"
+            )
+            raise NotAnEffect(why)
 
 
 def _examples(
@@ -373,18 +407,24 @@ def _examples(
         if not isinstance(example.output, output):
             why = f"an example's output is a `{output.__qualname__}`, as the handler gives"
             raise NotAnEffect(why)
-        given = example.config.model_dump(mode="json", by_alias=True, exclude_unset=True)
         try:
-            config.model_validate(given)
+            given = example.config.model_dump(mode="json", by_alias=True, exclude_unset=True)
+            gave = example.output.model_dump(mode="json", by_alias=True)
+        except ValueError as error:
+            why = f"an example cannot be written as JSON: {error}"
+            raise NotAnEffect(why) from error
+        # Read as a node's configuration arrives: as JSON.
+        try:
+            config.model_validate_json(json.dumps(given))
         except ValidationError as error:
-            at = "/".join(str(part) for part in error.errors()[0]["loc"])
+            first = error.errors()[0]
+            at = "/".join(str(part) for part in first["loc"])
             why = (
                 f"an example's configuration, as the manifest writes it, is not read by "
-                f"`{config.__qualname__}` at `{at}`: its model writes a member that it does not "
-                "read, as a computed field does, or one whose two aliases differ"
+                f"`{config.__qualname__}` at `{at}`: {first['msg']}. A model may write what it "
+                "does not read, such as a computed field or a field whose two aliases differ"
             )
             raise NotAnEffect(why) from error
-        gave = example.output.model_dump(mode="json", by_alias=True)
         held.append(
             manifest.Example.model_validate({"with": given, "port": "main", "output": gave})
         )
@@ -392,26 +432,38 @@ def _examples(
 
 
 class _Untitled(GenerateJsonSchema):
-    """Writes a model's schema with no `title`, which no reader of a manifest reads."""
+    """Writes a model's schema with no field's `title`, which no reader of a manifest reads."""
 
     def field_title_should_be_set(self, schema: object) -> bool:  # noqa: ARG002 -- pydantic's hook names it
         """Sets no field's title."""
         return False
 
-    def generate(self, schema: CoreSchema, mode: JsonSchemaMode = "validation") -> JsonSchemaValue:
-        """Returns the schema, with no model's title."""
-        written = super().generate(schema, mode)
-        for model in (written, *written.get("$defs", {}).values()):
-            model.pop("title", None)
-        return written
+
+# Reads the schema that pydantic gives as a mapping of anything, once, as the JSON that it is.
+_JSON = TypeAdapter(dict[str, JsonValue])
 
 
 def _schema(model: type[BaseModel], mode: JsonSchemaMode) -> dict[str, JsonValue]:
-    """Returns a model's schema, whole on its own (types §2.1), with a description on each field."""
-    schema = model.model_json_schema(schema_generator=_Untitled, mode=mode)
-    for each in (schema, *schema.get("$defs", {}).values()):
-        for field, position in each.get("properties", {}).items():
-            if "description" not in position:
+    """Returns a model's schema, whole on its own (types §2.1), with a description on each field.
+
+    No model's `title` is written, the root's or one in `$defs`.
+    """
+    try:
+        written = model.model_json_schema(schema_generator=_Untitled, mode=mode)
+    except PydanticInvalidForJsonSchema as error:
+        why = (
+            f"{model.__qualname__}: a field's type has no JSON schema, so no manifest can state "
+            f"it: {error.message}"
+        )
+        raise NotAnEffect(why) from error
+    schema = _JSON.validate_python(written)
+    defined = schema.get("$defs", {})
+    models = [schema, *(defined.values() if isinstance(defined, dict) else ())]
+    for each in (one for one in models if isinstance(one, dict)):
+        each.pop("title", None)
+        properties = each.get("properties", {})
+        for field, position in properties.items() if isinstance(properties, dict) else ():
+            if not (isinstance(position, dict) and "description" in position):
                 why = f"{model.__qualname__}: every field has a description, and `{field}` has none"
                 raise NotAnEffect(why)
     return schema

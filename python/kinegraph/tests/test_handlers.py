@@ -1,15 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
-"""What a handler is written with: the manifest that `effect` works out, and what it refuses."""
+"""What a handler is written with, and the manifest that `effect` works out from it.
+
+What `effect` refuses is in `test_handlers_refused.py` and `test_handlers_given.py`.
+"""
 
 import asyncio
 import json
 from decimal import Decimal
+from enum import Enum
 from pathlib import Path
 from typing import Annotated
 
 import jsonschema
 import pytest
-from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from pydantic import BaseModel, ConfigDict, Field
 
 from kinegraph import Example, Job, StatedFailure, Takes, effect
 from kinegraph.graphs.manifest import Retry
@@ -20,13 +24,12 @@ SCHEMA = json.loads(
 )
 
 
-def read(text: str) -> JsonValue:
-    """Reads a manifest's text, with each number that has a fraction or an exponent marked.
+def same(written: object, expected: object) -> bool:
+    """Returns whether two values are one JSON value, each number and each boolean of its type.
 
-    So a comparison tells `500.0` from `500`.
+    The standard library writes `500` and `500.0`, `true` and `1`, and `-0.0` and `0` apart.
     """
-    marked: JsonValue = json.loads(text, parse_float=lambda written: {"float": written})
-    return marked
+    return json.dumps(written, sort_keys=True) == json.dumps(expected, sort_keys=True)
 
 
 class Refund(BaseModel):
@@ -133,9 +136,9 @@ def test_the_example_kind_states_what_its_code_says() -> None:
     - it passes the schema;
     - the kind's name and version are those of the text that the handler was decorated with.
     """
-    stated = read(refund.manifest())
+    stated = json.loads(refund.manifest())
 
-    assert stated == MANIFEST
+    assert same(stated, MANIFEST)
     jsonschema.validate(stated, SCHEMA)
     assert (refund.kind, refund.version) == ("shop.refund", "1")
 
@@ -163,12 +166,12 @@ def test_an_example_keeps_each_integer_as_it_is() -> None:
         """Count."""
         return Receipt(refund_id=f"{job.key}/{config.count}")
 
-    stated = read(tally.manifest())
+    stated = json.loads(tally.manifest())
 
-    assert isinstance(stated, dict)
-    assert stated["examples"] == [
-        {"with": {"count": 9007199254740993}, "port": "main", "output": {"refund_id": "r"}}
-    ]
+    assert same(
+        stated["examples"],
+        [{"with": {"count": 9007199254740993}, "port": "main", "output": {"refund_id": "r"}}],
+    )
 
 
 def test_what_the_code_cannot_say_is_stated_by_keywords_and_nothing_else() -> None:
@@ -309,7 +312,10 @@ def test_a_configuration_states_what_is_read_and_an_output_what_is_written() -> 
 
 
 class Late(StatedFailure):
-    """The parcel missed the carrier's last round."""
+    """The parcel missed the carrier's last round.
+
+    It goes with the next.
+    """
 
     error_type = "shop.late"
 
@@ -331,8 +337,8 @@ def test_a_failure_is_stated_with_the_schema_of_its_details() -> None:
     raised with details.
 
     Expected behavior:
-    - the manifest states the failure with its description and its details' schema, as the model
-      writes them, so a decimal is a text;
+    - the manifest states the failure with its description, its docstring with the indent of its
+      lines taken off, and its details' schema, as the model writes them, so a decimal is a text;
     - the raised failure holds its error type, its message, its details and whether another
       attempt could help.
     """
@@ -347,7 +353,10 @@ def test_a_failure_is_stated_with_the_schema_of_its_details() -> None:
     with pytest.raises(Late) as raised:
         asyncio.run(late(Job(key="k"), Refund(order_id="o", cents=1)))
 
-    assert stated["description"] == "The parcel missed the carrier's last round."
+    assert (
+        stated["description"]
+        == "The parcel missed the carrier's last round.\n\nIt goes with the next."
+    )
     assert stated["details"]["required"] == ["next_round", "fee"]
     assert stated["details"]["properties"]["fee"]["type"] == "string"
     assert (raised.value.error_type, raised.value.message, raised.value.retryable) == (
@@ -356,3 +365,108 @@ def test_a_failure_is_stated_with_the_schema_of_its_details() -> None:
         True,
     )
     assert raised.value.details == Late.Details(next_round="t", fee=Decimal(1))
+
+
+class Line(BaseModel):
+    """A line of a basket."""
+
+    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
+
+    item_id: str = Field(alias="item")
+    """The item's id."""
+
+
+class Basket(BaseModel):
+    """What a basket takes."""
+
+    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
+
+    first_line: Annotated[Line, Takes.expression] = Field(alias="first")
+    """The basket's first line."""
+
+
+class Total(BaseModel):
+    """What a basket gives."""
+
+    model_config = ConfigDict(use_attribute_docstrings=True)
+
+    sum_cents: int = Field(alias="sum")
+    """The sum, in cents."""
+    last_line: Line = Field(alias="last")
+    """The basket's last line."""
+
+
+def test_each_member_is_stated_by_its_name_in_the_schema_inside_models_too() -> None:
+    """A field is written by its alias, a model inside has no title, and both may be positional.
+
+    Scenario: a handler that takes its two parameters by position alone, and whose configuration
+    and output each have a field with an alias and a model inside with another, has its manifest
+    worked out, and is called.
+
+    Expected behavior:
+    - the example's `with` and `output` hold each member by its alias;
+    - the example's output passes its port's schema;
+    - no model in a schema's `$defs` has a title;
+    - the handler does its work.
+    """
+    basket_example = Example(Basket(first=Line(item="i1")), Total(sum=1, last=Line(item="i2")))
+
+    @effect("shop.basket@1", examples=[basket_example])
+    async def basket(job: Job, config: Basket, /) -> Total:
+        """Total a basket."""
+        return Total(sum=len(job.key), last=config.first_line)
+
+    stated = json.loads(basket.manifest())
+    port = stated["ports"]["main"]["schema"]
+    given = asyncio.run(basket(Job(key="k"), Basket(first=Line(item="i3"))))
+
+    assert same(
+        stated["examples"],
+        [
+            {
+                "with": {"first": {"item": "i1"}},
+                "port": "main",
+                "output": {"sum": 1, "last": {"item": "i2"}},
+            }
+        ],
+    )
+    jsonschema.validate(stated["examples"][0]["output"], port)
+    assert [
+        model
+        for model in [*stated["config"]["$defs"].values(), *port["$defs"].values()]
+        if "title" in model
+    ] == []
+    assert given == Total(sum=1, last=Line(item="i3"))
+
+
+class Color(Enum):
+    """A color."""
+
+    red = "red"
+
+
+class Paint(BaseModel):
+    """What a paint job takes, read strictly."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, use_attribute_docstrings=True)
+
+    color: Color
+    """The color to paint with."""
+
+
+def test_an_example_is_read_back_as_a_node_s_configuration_arrives() -> None:
+    """An example's `with` is read back as JSON, as a node's configuration arrives.
+
+    Scenario: a kind whose configuration is read strictly, and takes a member of an enumeration,
+    has an example that gives it one.
+
+    Expected behavior:
+    - the kind is made, and its example's `with` holds the member's value.
+    """
+
+    @effect("shop.paint@1", examples=[Example(Paint(color=Color.red), Receipt(refund_id="r"))])
+    async def paint(job: Job, config: Paint) -> Receipt:
+        """Paint."""
+        return Receipt(refund_id=job.key + config.color.value)
+
+    assert json.loads(paint.manifest())["examples"][0]["with"] == {"color": "red"}
