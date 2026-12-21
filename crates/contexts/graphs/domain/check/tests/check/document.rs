@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The checks of a document: what its graph shows, the forms of its fields, its kinds, its
+//! structure, what each of the four kinds takes, and the order of its findings; and what they share: a document of
+//! the four kinds that this build checks, changed in one place, and what the check makes of it.
+
+mod configurations;
+mod fields;
+mod forms;
+mod graph;
+mod kinds;
+mod places;
+mod structure;
+
+use kinegraph_check::{Graph, check, parse};
+use serde_json::{Value, json};
+
+/// Returns a document of the four kinds: a start, a transform, a switch of two ports, a wait on
+/// one of them, and a transform that both reach.
+pub(crate) fn document() -> Value {
+    json!({
+        "kinegraph": 1,
+        "name": "refunds",
+        "input_schema": {"type": "object"},
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "amount", "kind": "transform@1", "with": {"value": {"$expr": "input.cents"}}},
+            {"id": "route", "kind": "switch@1", "with": {
+                "cases": [{"port": "large", "when": {"$expr": "steps.amount.output.value > 100"}}],
+                "default_port": "small"
+            }},
+            {"id": "hold", "kind": "wait@1", "with": {"duration_seconds": 86400}},
+            {"id": "done", "kind": "transform@1", "join": "any_success", "with": {"value": true}}
+        ],
+        "edges": [
+            {"from": "start", "to": "amount"},
+            {"from": "amount", "to": "route"},
+            {"from": "route", "port": "large", "to": "hold"},
+            {"from": "route", "port": "small", "to": "done"},
+            {"from": "hold", "to": "done"}
+        ],
+        "output": {"done": {"$expr": "steps.done.output.value"}}
+    })
+}
+
+/// Returns `document` with `value` at `at`, a pointer whose last step is a key of an object or
+/// an index of a list, one past its last item to add one; with nothing there where `value` is
+/// none.
+pub(crate) fn changed(mut document: Value, at: &str, value: Option<Value>) -> Value {
+    let (parent, last) = at.rsplit_once('/').unwrap();
+    match (document.pointer_mut(parent).unwrap(), value) {
+        (Value::Object(object), Some(value)) => {
+            object.insert(last.to_owned(), value);
+        }
+        (Value::Object(object), None) => {
+            object.shift_remove(last).unwrap();
+        }
+        (Value::Array(items), Some(value)) if last.parse::<usize>().unwrap() == items.len() => {
+            items.push(value);
+        }
+        (Value::Array(items), Some(value)) => items[last.parse::<usize>().unwrap()] = value,
+        (Value::Array(items), None) => {
+            items.remove(last.parse().unwrap());
+        }
+        (_, _) => panic!("{at} is in no object and no list"),
+    }
+    document
+}
+
+/// Returns the graph that the check makes of `document`, written out and parsed, or its
+/// findings, each as its `at` and its message.
+pub(crate) fn checked(document: &Value) -> Result<Graph, Vec<(String, String)>> {
+    let parsed = parse(&document.to_string(), None).unwrap();
+    check(&parsed).map_err(|findings| {
+        findings
+            .into_iter()
+            .map(|finding| (finding.at.to_string(), finding.message))
+            .collect()
+    })
+}
+
+/// Returns the findings that refuse `document`.
+pub(crate) fn refused(document: &Value) -> Vec<(String, String)> {
+    checked(document).unwrap_err()
+}
+
+/// Returns the findings that refuse the [`document`] with `value` at `at`, or with nothing
+/// there where `value` is none.
+pub(crate) fn refused_with(at: &str, value: Option<Value>) -> Vec<(String, String)> {
+    refused(&changed(document(), at, value))
+}
+
+/// Returns a finding at `at` with `message`, as [`refused`] gives one.
+pub(crate) fn found(at: &str, message: &str) -> (String, String) {
+    (at.to_owned(), message.to_owned())
+}

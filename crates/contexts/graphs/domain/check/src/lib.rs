@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The check, as far as a file's text: the text parsed into one JSON value, with where each
-//! value in it is written, or refused with findings.
+//! The check of a workflow's files: a file's text parsed into one JSON value, with where each
+//! value in it is written, and a document checked into its graph; or refused with findings.
 //!
 //! The text is JSON as RFC 8259 writes it, and no more: no comment, no comma after the last
 //! item, no text in single quotes, no number in hexadecimal or with a plus sign, no control
@@ -26,13 +26,32 @@
 //! member of an object is written at its key, and any other value where it starts. Findings
 //! stand in the order of the text, and of two at one key, the key's before its number's.
 //! The check opens no file: it is given the text and the file's name.
+//!
+//! [`check`] makes the [`Graph`] of the document that a parsed text holds, or refuses the
+//! document with every finding of it. Only the check makes a graph, and a document with any
+//! finding gives none (types §1). This build checks a node of `on_start`, `transform`, `switch`
+//! and `wait`: the fields of the document, of its nodes and of its edges, and their forms; its
+//! ids, edges, ports and triggers (document §7, 1 to 6); that a node of more than one in-edge
+//! names its join (foundations §2.2); and what kinds §9 refuses of the four. It refuses a node
+//! of any other kind, a wait's `until` and a message edge with a finding that says "This build
+//! does not check" and what: the kind with its version, or the field by its name. An
+//! expression, a guard and a schema are kept as written. A document's findings stand in the
+//! order of the places that they point at, as the file writes them, and then by message as
+//! text (types §3).
 
+mod check;
 mod finding;
+mod findings;
+mod graph;
+mod kinds;
 mod lines;
 mod parse;
 mod scan;
+mod structure;
 mod syntax;
 
+pub use check::check;
 pub use finding::{Finding, Location};
+pub use graph::{Edge, Graph, Node, Shape};
 pub use parse::{Parsed, parse};
 pub use scan::MOST_NESTING;

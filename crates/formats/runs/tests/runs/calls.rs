@@ -7,8 +7,8 @@ use std::time::Duration;
 use access::Space;
 use graphs::{ErrorType, KindAndVersion, KindName, KindVersion, Name, One};
 use kinegraph_runs::{
-    Beat, BeatReply, BeatVerdict, Failure, Job, SecretRead, Settle, SettleReply, Settlement, Take,
-    TakeReply, Violation, Work,
+    Beat, BeatReply, BeatVerdict, Error, Failure, Job, SecretRead, Settle, SettleReply, Settlement,
+    Take, TakeReply, Violation, Work,
 };
 use serde_json::{Map, json};
 
@@ -111,9 +111,11 @@ pub(crate) fn beat_replies() -> [BeatReply; 3] {
 /// Returns a failure with what may be left out left out.
 pub(crate) fn bare_failure() -> Failure {
     Failure {
-        error_type: ErrorType("attempt.crashed".to_owned()),
-        message: "the kind's code ended in an error".to_owned(),
-        details: None,
+        error: Error {
+            error_type: ErrorType("attempt.crashed".to_owned()),
+            message: "the kind's code ended in an error".to_owned(),
+            details: None,
+        },
         retryable: true,
         retry_after_seconds: None,
     }
@@ -122,9 +124,11 @@ pub(crate) fn bare_failure() -> Failure {
 /// Returns a failure with every field given.
 pub(crate) fn full_failure() -> Failure {
     Failure {
-        error_type: ErrorType("shop.busy".to_owned()),
-        message: "the shop asked to wait".to_owned(),
-        details: json!({"queue": 3}).as_object().cloned(),
+        error: Error {
+            error_type: ErrorType("shop.busy".to_owned()),
+            message: "the shop asked to wait".to_owned(),
+            details: json!({"queue": 3}).as_object().cloned(),
+        },
         retryable: true,
         retry_after_seconds: Some(Duration::from_millis(1500)),
     }
