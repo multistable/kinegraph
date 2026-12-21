@@ -8,7 +8,7 @@
 - **Every family of ruff's rules is on,** and each exception stands in the settings with its reason. Held by the check `ruff`.
 - **A model is written from its schema, never by hand,** by the generator that its head names. Held by the checks `models`, `worker-models` and `manifest-models`.
 - **A model writes a body and reads a reply; its schema judges a body that another wrote,** as a model takes text for a number and reads null as left out. Held by a reader.
-- **A test file mirrors its module:** `python/kinegraph/tests/test_<module>.py` for `python/kinegraph/src/kinegraph/<module>.py`, and `python/kinegraph/tests/<package>/test_<module>.py` for a module inside a package. Held by a reader.
+- **A test file mirrors its module,** under `python/kinegraph/`: `tests/test_<module>.py` for `src/kinegraph/<module>.py`, and `tests/<package>/test_<module>.py` for one inside a package; where a file would pass the size limit, more files `test_<module>_<behaviour>.py` stand beside it. Held by a reader.
 - **A test ends within 4 seconds, and a warning fails it.** Held by the settings `timeout` and `filterwarnings` in `[tool.pytest.ini_options]`.
 - **The code is read as Python 3.11,** the oldest that the packages support. Held by the setting `pythonVersion` in `[tool.pyright]`.
 - **Change this file in the change that adds a package, or a rule that is Python's alone.**
@@ -17,7 +17,7 @@
 
 - `python/pyproject.toml`: the workspace, the lower bound of each tool, and every rule.
 - `python/uv.lock`: the version of each tool and dependency.
-- `python/kinegraph/`: the package, with its modules under `python/kinegraph/src/kinegraph/` and its tests under `python/kinegraph/tests/`.
+- `python/kinegraph/`: the package, its modules in `src/kinegraph/`, its tests in `tests/`.
 
 ## Commands
 
