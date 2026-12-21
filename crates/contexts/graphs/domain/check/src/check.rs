@@ -10,6 +10,7 @@ use crate::finding::Finding;
 use crate::findings::{Findings, Object};
 use crate::graph::{Edge, Graph, Node};
 use crate::kinds::{Carried, Core, Ports, carried};
+use crate::names;
 use crate::parse::Parsed;
 use crate::structure;
 
@@ -60,7 +61,7 @@ const ON_ERROR: [(&str, OnError); 2] = [
 ];
 
 /// The finding of a field that holds a list, where it holds another value.
-const NOT_A_LIST: &str = "This field holds a list, and this value is not one.";
+pub(crate) const NOT_A_LIST: &str = "This field holds a list, and this value is not one.";
 
 /// The most characters of a node's label (document §2).
 const LONGEST_LABEL: usize = 120;
@@ -165,7 +166,7 @@ fn document(findings: &mut Findings, value: &Value) -> Option<Graph> {
 
 /// Returns each item of `value`, a list at `at`, read by `read`; none, with a finding, where
 /// it is no list.
-fn list<T>(
+pub(crate) fn list<T>(
     findings: &mut Findings,
     at: &Pointer,
     value: &Value,
@@ -287,27 +288,9 @@ fn kind_of(
     at: &Pointer,
     value: &Value,
 ) -> Option<(KindName, KindVersion, Carried)> {
-    let some = |text: &str, most: usize| {
-        (1..=most).contains(&text.len())
-            && text
-                .chars()
-                .all(|character| character.is_ascii_alphanumeric() || "_.-".contains(character))
-    };
-    let namespace = |text: &str| {
-        let mut characters = text.chars();
-        characters
-            .next()
-            .is_some_and(|first| first.is_ascii_lowercase())
-            && characters.all(|character| {
-                character.is_ascii_lowercase() || character.is_ascii_digit() || character == '_'
-            })
-    };
-    let name = |name: &str| match name.split_once('.') {
-        Some((space, rest)) => namespace(space) && some(rest, 128),
-        None => some(name, 128),
-    };
     let written = value.as_str().and_then(|text| text.split_once('@'));
-    let Some((kind, version)) = written.filter(|(kind, version)| name(kind) && some(version, 64))
+    let Some((kind, version)) =
+        written.filter(|(kind, version)| names::kind_name(kind) && names::kind_version(version))
     else {
         let message = "This is not a kind and its version, written `name@version` in letters, \
                        digits, `_`, `.` and `-`.";

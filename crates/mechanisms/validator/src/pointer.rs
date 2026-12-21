@@ -7,49 +7,35 @@ use std::cmp::Ordering;
 
 use pointer::{Pointer, Step, array_index};
 
-use crate::{Found, Unmet};
+use crate::Unmet;
 
 /// Compares two unmets in the one order of what a value does not meet: by `at`, then by
-/// `keyword_at`, then by `keyword`'s text, then a keyword that this schema writes before one
-/// that a draft's own schema writes, and then by what was found. Every member is compared, so
-/// two unmets that tie are equal, and no order of keys changes the list. `expected` is compared
-/// as held or not: two unmets that hold one at the same `keyword_at` hold the same value, this
-/// schema's at that pointer. Each unmet is taken apart by name, so that a member added later
-/// does not build until it has its place here.
+/// `keyword_at`, then by `keyword`'s text, and then a keyword that this schema writes before one
+/// that a draft's own schema writes. Two unmets that tie there are equal, and no order of keys
+/// changes the list: `expected` is compared as held or not, since two unmets that hold one at
+/// the same `keyword_at` hold the same value, this schema's at that pointer; and `found` is not
+/// compared, since it is read from the value at `at`, so two unmets with one `at` find alike.
+/// Each unmet is taken apart by name, so that a member added later does not build until it has
+/// its place here.
 pub(crate) fn in_order(one: &Unmet, other: &Unmet) -> Ordering {
     let Unmet {
         at,
         keyword,
         keyword_at,
         expected,
-        found,
+        found: _,
     } = one;
     let Unmet {
         at: other_at,
         keyword: other_keyword,
         keyword_at: other_keyword_at,
         expected: other_expected,
-        found: other_found,
+        found: _,
     } = other;
     compare(at, other_at)
         .then_with(|| compare(keyword_at, other_keyword_at))
         .then_with(|| keyword.cmp(other_keyword))
         .then_with(|| expected.is_none().cmp(&other_expected.is_none()))
-        .then_with(|| rank(*found).cmp(&rank(*other_found)))
-}
-
-/// Returns where a kind found comes among the others: JSON's six in the order in which [`Found`]
-/// lists them, and then `Missing`.
-const fn rank(found: Found) -> u8 {
-    match found {
-        Found::Null => 0,
-        Found::Boolean => 1,
-        Found::Number => 2,
-        Found::String => 3,
-        Found::Array => 4,
-        Found::Object => 5,
-        Found::Missing => 6,
-    }
 }
 
 /// One step of a pointer as it is compared: a step written as a whole number with no leading
