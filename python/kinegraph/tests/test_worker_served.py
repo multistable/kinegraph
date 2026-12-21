@@ -372,6 +372,31 @@ def test_a_settlement_refused_for_good_ends_the_worker(desk: Desk) -> None:
     assert [asked for asked in calls(desk) if asked[0] == "take"] == [take(2), take(1)]
 
 
+def test_a_beat_refused_for_good_cancels_the_work_and_ends_the_worker(
+    desk: Desk, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A beat refused for good ends the worker, and the work of its attempt is cancelled.
+
+    Scenario: a worker's attempt waits, and its first beat is refused as `forbidden`.
+
+    Expected behavior:
+    - `run()` raises `NotServed` with the beat's refusal, and nothing is settled;
+    - the work is cancelled once, and the worker says that its beat was refused for good.
+    """
+    forbidden = answered(403, problem(403, "refused", "forbidden"), PROBLEM)
+    desk.replies += by_call(
+        take=[jobs(job("k1", "shop.wait@1")), late(1, jobs())], beat=[forbidden]
+    )
+
+    ended = served(desk, waits)
+
+    assert (ended.code, ended.reason, CANCELLED) == ("refused", "forbidden", ["k1"])
+    assert "settle" not in {name for name, _ in calls(desk)}
+    assert [record.getMessage() for record in caplog.records] == [
+        f"the work of the attempt at {NAMED} is cancelled: its beat was refused for good"
+    ]
+
+
 def test_a_job_of_a_kind_that_the_worker_does_not_carry_is_said_and_not_settled(
     desk: Desk, caplog: pytest.LogCaptureFixture
 ) -> None:
