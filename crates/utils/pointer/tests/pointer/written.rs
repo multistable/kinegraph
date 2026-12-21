@@ -2,7 +2,6 @@
 //! A pointer is written as its text, read through the parse, and its schema is a string with the RFC's pattern, which takes what the parse reads and nothing else.
 
 use kinegraph_pointer::Pointer;
-use proptest::prelude::{Strategy, prop_oneof};
 use proptest::prop_assert_eq;
 use proptest::test_runner::TestRunner;
 use regex::Regex;
@@ -52,7 +51,7 @@ fn the_schema_is_a_string_with_the_rfc_s_pattern() {
 
 /// The schema's pattern takes a text where the parse reads one, and refuses it where the parse refuses it.
 ///
-/// Scenario: 256 generated texts, of any characters or of `/`, `~`, `0`, `1` and `a` alone, are each matched by the pattern and parsed.
+/// Scenario: every text of at most five characters of `/`, `~`, `0`, `1` and `a`, 3,906 in all, then 256 generated texts of any characters, are each matched by the pattern and parsed.
 ///
 /// Expected behavior:
 /// - the pattern matches a text where the parse reads it, and no other.
@@ -60,9 +59,24 @@ fn the_schema_is_a_string_with_the_rfc_s_pattern() {
 fn the_pattern_takes_what_the_parse_reads() {
     let schema = schemars::schema_for!(Pointer);
     let pattern = Regex::new(schema.get("pattern").and_then(Value::as_str).unwrap()).unwrap();
-    let texts = prop_oneof!["(?s).{0,8}", "[/~01a]{0,8}"];
+    let mut texts = vec![String::new()];
+    let mut longest = vec![String::new()];
+    for _ in 0..5 {
+        longest = (longest.iter())
+            .flat_map(|text| "/~01a".chars().map(move |next| format!("{text}{next}")))
+            .collect();
+        texts.extend(longest.iter().cloned());
+    }
+    assert_eq!(texts.len(), 3_906);
+    for text in texts {
+        assert_eq!(
+            pattern.is_match(&text),
+            text.parse::<Pointer>().is_ok(),
+            "{text}"
+        );
+    }
     TestRunner::default()
-        .run(&texts.boxed(), |text| {
+        .run(&"(?s).{0,8}", |text| {
             prop_assert_eq!(pattern.is_match(&text), text.parse::<Pointer>().is_ok());
             Ok(())
         })
