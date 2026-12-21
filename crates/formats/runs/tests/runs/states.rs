@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A run's state, written as a literal and read back from it, refused where it is not written so, and read past a member that it does not know.
+//! A run's state, written as a literal and read back from it, and refused where its value is not one that this build writes, a member that it does not know among them.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
@@ -195,7 +195,8 @@ fn what_a_firing_has_reached_names_its_phase() {
 /// - an edition that the build does not carry, a revision that is no digest and a status of the record's are refused;
 /// - a phase that the build does not know, a failed firing with no error and active ports out of order or named twice are refused;
 /// - a token's id of a case that the build does not know is refused;
-/// - an attempt numbered 0, and a timer's name that the build does not know, are refused.
+/// - an attempt numbered 0, and a timer's name that the build does not know, are refused;
+/// - a whole-number member written otherwise, an attempt's number with a fraction and an edition with an exponent, is refused.
 #[test]
 fn a_state_that_is_not_written_so_is_refused() {
     for (case, refused) in [
@@ -230,6 +231,17 @@ fn a_state_that_is_not_written_so_is_refused() {
         ),
         ("an attempt numbered 0", with("/jobs/0/attempt", json!(0))),
         (
+            "an attempt's number written with a fraction",
+            with("/jobs/0/attempt", json!(1.0)),
+        ),
+        (
+            "an edition written with an exponent",
+            with(
+                "/edition",
+                serde_json::from_str("1e0").expect("an exponent is JSON"),
+            ),
+        ),
+        (
             "a timer's name that the build does not know",
             with("/timers/0/name", json!("hold")),
         ),
@@ -243,7 +255,7 @@ fn a_state_that_is_not_written_so_is_refused() {
 /// Scenario: the literal is read with each list that is held by a key put out of order, and with a key named twice in it, with equal members and with unequal ones.
 ///
 /// Expected behavior:
-/// - out of order, each is refused at the first entry's member that its order goes by and that differs: a firing's node or tag, a taken id's key, a job's or a timer's key;
+/// - out of order, each is refused, in the first entry that differs, at the first member that differs in the order of the members' names: a firing's node or tag, a taken id's key though its order goes by kind first, a job's or a timer's key;
 /// - a key named twice with equal members is refused at the second entry's place, which nothing is written back at;
 /// - a key named twice with unequal members is refused at the first member that differs from the last, which is what is read: a job's attempt, a timer's instant.
 #[test]
@@ -385,25 +397,55 @@ fn a_state_is_read_only_where_this_build_writes_its_value() {
     }
 }
 
-/// The value of a state is judged and not its text, so a member named twice is read as its last.
+/// The value of a state is judged and not its text: the order of members, white space, how a text is spelled and how a number inside a payload is spelled are not judged, and a member named twice is read as its last.
 ///
-/// Scenario: the literal is written as text with its members in another order, with white space between, and with a status `failed` named before the literal's own.
+/// Scenario: the literal, with a number `12.5` in its input, is written as text with the members of every object in the reverse order and on lines of their own, the input's number spelled `1.25e1`, the status `running` spelled with an escape, `\u0072unning`, and a status `failed` named before it.
 ///
 /// Expected behavior:
-/// - it is read as the state of the literal, whose status is the last named.
+/// - it is read as the state of the literal with that input, whose status is the last named.
 #[test]
 fn a_member_named_twice_is_read_as_its_last() {
-    let mut text = String::from("{ \"status\": \"failed\",\n");
-    if let Value::Object(members) = literal() {
-        let written: Vec<String> = (members.iter().rev())
-            .map(|(name, value)| format!("  {}: {value}", Value::String(name.clone())))
-            .collect();
-        text.push_str(&written.join(",\n"));
+    let mut value = literal();
+    if let Some(Value::Object(input)) = value.pointer_mut("/input") {
+        input.insert("total".to_owned(), json!(12.5));
     }
-    text.push_str("\n}");
+    let spread = spread(&value, 0)
+        .replace("\"total\": 12.5", "\"total\": 1.25e1")
+        .replace("\"status\": \"running\"", "\"status\": \"\\u0072unning\"");
+    assert!(spread.contains("1.25e1") && spread.contains("\\u0072unning"));
+    let text = format!(
+        "{{ \"status\": \"failed\",{}",
+        spread.trim_start_matches('{')
+    );
     let twice = serde_json::from_str::<State>(&text).ok();
-    assert_eq!(twice, read::<State>(&literal()));
+    assert_eq!(twice, read::<State>(&value));
     assert_eq!(twice.map(|state| state.status), Some(Status::Running));
+}
+
+/// Returns `value` as text with the members of every object in the reverse order, each on a line of its own, indented by `depth`.
+fn spread(value: &Value, depth: usize) -> String {
+    let indent = "  ".repeat(depth.saturating_add(1));
+    match value {
+        Value::Object(members) => {
+            let written: Vec<String> = (members.iter().rev())
+                .map(|(name, member)| {
+                    let name = Value::String(name.clone());
+                    format!(
+                        "{indent}{name}: {}",
+                        spread(member, depth.saturating_add(1))
+                    )
+                })
+                .collect();
+            format!("{{\n{}\n}}", written.join(",\n"))
+        }
+        Value::Array(items) => {
+            let written: Vec<String> = (items.iter())
+                .map(|item| spread(item, depth.saturating_add(1)))
+                .collect();
+            format!("[ {} ]", written.join(" , "))
+        }
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => value.to_string(),
+    }
 }
 
 /// Firings come by node, then by tag, each by its text.
