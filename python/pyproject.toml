@@ -108,6 +108,26 @@ Written from `contracts/schemas/manifest.v1.json`, and never by hand, by:
 """
 '''
 
+[tool.datamodel-codegen.profiles.problem]
+input = "../contracts/schemas/problem.v1.json"
+output = "kinegraph/src/kinegraph/problem.py"
+use-annotated = true
+untyped-value-type = "pydantic.JsonValue"
+collapse-root-models = true
+collapse-constrained-root-models-as-annotated = true
+base-class = "kinegraph.model.Model"
+custom-file-header = '''
+# SPDX-License-Identifier: Apache-2.0
+"""A problem: the body of a reply that refuses (API §4).
+
+The model is for reading a problem that a server wrote.
+
+Written from `contracts/schemas/problem.v1.json`, and never by hand, by:
+
+    uv run --directory python --locked datamodel-codegen --profile problem
+"""
+'''
+
 [tool.ruff]
 line-length = 100
 src = ["kinegraph/src"]
@@ -154,6 +174,9 @@ notice-rgx = "SPDX-License-Identifier[:] Apache-2\\.0"
 # The same, and the generator writes the union of a root model that names itself with
 # `Optional`, whose `X | None` would not run in the generic's brackets (UP045).
 "kinegraph/src/kinegraph/graphs/manifest.py" = ["E501", "D101", "UP045"]
+# A sentence of the schema is written on one line (E501), and a root model's description on its
+# `root` (D101).
+"kinegraph/src/kinegraph/problem.py" = ["E501", "D101"]
 "**/tests/**" = [
     # A test states what it expects with `assert`.
     "S101",
@@ -212,7 +235,7 @@ layers = [
     "(releases)",
     "graphs",
     "(access)",
-    "describe",
+    "describe | problem",
     "model",
 ]
 
