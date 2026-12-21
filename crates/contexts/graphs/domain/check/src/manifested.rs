@@ -9,10 +9,10 @@
 //! `connection`; what a position that takes a template or a secret holds; a literal at any position
 //! but one that `x-stated-by` names, since the check would read the position's type to judge it;
 //! and, in a schema that a field named by `x-stated-by` holds, a reference, a base, an anchor,
-//! which would be resolved against the port's whole schema, or `$schema`, since, put in at its
-//! position, the schema is read as 2020-12 whatever draft it names. Such a schema holds no
-//! `x-stated-by` either: that keyword marks a position of a manifest's port. An expression stands
-//! where its position takes one, and its text is kept as written.
+//! which would be resolved against the port's whole schema, or `$schema`, since the draft of
+//! such a schema is not the schema's to name. Such a schema holds no `x-stated-by` either: that
+//! keyword marks a position of a manifest's port. An expression stands where its position takes
+//! one, and its text is kept as written.
 
 use std::collections::BTreeSet;
 
@@ -149,9 +149,9 @@ fn stated_schema(findings: &mut Findings, at: &Pointer, schema: &Map<String, Val
 
 /// Returns the finding of `keyword` at a position of a schema that a node states for a position of
 /// a port, where it may not stand: a reference, a base or an anchor, which would be resolved
-/// against the port's whole schema; `$schema`, since, put in at its position, the schema is read as
-/// 2020-12 whatever draft it names; and `x-stated-by`, which marks a position of a manifest's port.
-/// None where it may.
+/// against the port's whole schema; `$schema`, since the draft of such a schema is not the
+/// schema's to name; and `x-stated-by`, which marks a position of a manifest's port. None where
+/// it may.
 fn unstated(keyword: &str) -> Option<String> {
     let quoted = Value::from(keyword);
     match keyword {
@@ -161,8 +161,7 @@ fn unstated(keyword: &str) -> Option<String> {
         )),
         "$schema" => Some(format!(
             "This build does not check {quoted} in a schema that a node states for a position of \
-             a port, since, put in at its position, the schema is read as 2020-12 whatever draft \
-             it names."
+             a port, since the draft of such a schema is not the schema's to name."
         )),
         "x-stated-by" => Some(format!(
             "{quoted} marks a position of a manifest's port that each node states, and this schema \
