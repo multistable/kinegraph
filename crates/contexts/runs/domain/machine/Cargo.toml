@@ -13,6 +13,10 @@ publish.workspace = true
 workspace = true
 
 # The machine reads no clock, draws nothing at random and opens no connection (law L1),
-# so it takes only what is pure. `graphs` states a node's join (document §2).
+# so it takes only what is pure. `graphs` states a node's join (document §2), `runs` the
+# types of the keys, and `canonical` writes each key as the canonical form of the list of its
+# parts (machine §4).
 [dependencies]
+canonical.workspace = true
 graphs.workspace = true
+runs.workspace = true
