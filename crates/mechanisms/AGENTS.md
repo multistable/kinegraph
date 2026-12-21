@@ -4,9 +4,9 @@
 
 - **A mechanism knows no word of kinegraph:** its code, the code that checks it and its examples speak its own language, of keys, indexes and values. Held by a reader.
 - **A mechanism imports `utils` alone,** and no other mechanism. Held by the check `map`.
-- **Values are equal in one way, and none changes its type to be compared,** by a predicate's tests and by `=`, `!=` and `in` in an expression, `in` with a left side that is neither a list nor an object, as `Gives::Membership` says that its left side takes: `true` equals no number, `"1"` equals no number, and `1` equals `1.0`. Held by `values_made_equal_are_equal_by_every_test_that_compares`, `a_value_changed_at_one_position_is_equal_by_no_test`, `no_value_changes_its_type_to_be_compared`, `values_made_equal_are_equal_by_both_operators`, `a_value_changed_at_one_position_is_unequal_by_both_operators`, `no_value_changes_its_type_for_either_operator` and `a_test_of_membership_compares_by_the_one_equality`, and the crate's value of today for an object on the left by `the_crate_compares_an_object_in_a_list_by_what_it_is`.
+- **Values are equal in one way, and none changes its type to be compared,** by a predicate's tests and by `=`, `!=` and `in` in an expression, `in` with a left side that is neither a list nor an object, as `Gives::Membership` says that its left side takes: `true` equals no number, `"1"` equals no number, and `1` equals `1.0`. Held by `values_made_equal_are_equal_by_every_test_that_compares`, `a_value_changed_at_one_position_is_equal_by_no_test`, `no_value_changes_its_type_to_be_compared`, `values_made_equal_are_equal_by_both_operators`, `a_value_changed_at_one_position_is_unequal_by_both_operators`, `no_value_changes_its_type_for_either_operator` and `a_test_of_membership_compares_by_the_one_equality`, and jsonata-core's value of today for an object on the left by `the_crate_compares_an_object_in_a_list_by_what_it_is`.
 - **What is missing is `None`, and never null,** in every value that a mechanism gives, and inside one it is left out. Held by `a_missing_value_is_none_and_a_null_is_null`, `what_is_missing_inside_a_value_is_left_out` and `a_built_object_or_list_leaves_out_what_is_missing`.
-- **Change this file in the change that adds a mechanism, or a word to its language.**
+- **Change this file in the change that adds a mechanism, a rule of the row or of two mechanisms, or a word that two mechanisms share;** a mechanism's own rules and words go in the hub in its folder.
 
 ## Map
 
@@ -15,7 +15,7 @@
 
 ## Language
 
-Owns, each in its language's own sense, `JSONata`'s or the predicates':
+Owns, each in the one sense that the mechanisms share:
 
 - **missing**: no value at all, which `JSONata` calls undefined.
 - **refusal**: why a text, a predicate or a pattern is refused, before anything of it is evaluated: it is long, deep, unread, writes a function, calls one in part, names one that it may not, writes an operator that it may not, or is no path, or it is a pattern that builds past its bound.
