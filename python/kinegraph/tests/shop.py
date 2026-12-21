@@ -5,11 +5,14 @@ Each name here stands in two test files or more, and is written once.
 """
 
 import json
+from pathlib import Path
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict
+import jsonschema
+from pydantic import BaseModel, ConfigDict, JsonValue
 
 from kinegraph import Example, Job, StatedFailure, Takes, effect
+from kinegraph.runs.calls import EffectJob, SettleFailure, SettleResult
 
 
 def same(written: object, expected: object) -> bool:
@@ -73,3 +76,37 @@ def decorated(handler: object, **given: object) -> None:
 
 # What a node writes for its kind, and why a kind is refused that is not written so.
 KIND = "as in `shop.refund@1`"
+
+
+# The definitions of the worker's calls, by which a body of `settle` is judged.
+CALLS = json.loads(
+    (Path(__file__).parents[3] / "contracts/schemas/worker.v1.json").read_text("utf-8")
+)
+
+
+def settled(body: SettleResult | SettleFailure) -> dict[str, JsonValue]:
+    """Returns a body of `settle` as a worker writes it, once it has passed its definition."""
+    written = json.loads(body.written())
+    name = "SettleResult" if isinstance(body, SettleResult) else "SettleFailure"
+    jsonschema.validate(written, {**CALLS, "$ref": f"#/$defs/{name}"})
+    return written
+
+
+def handed(config: dict[str, JsonValue]) -> EffectJob:
+    """Returns the second attempt at a job of the kind `shop.refund@1`, with its configuration."""
+    return EffectJob.model_validate(
+        {
+            "key": "k1",
+            "attempt": 2,
+            "kind": "shop.refund",
+            "version": "1",
+            "run": "r1",
+            "node": "refund",
+            "tag": "t1",
+            "space": "shop",
+            "given": {"config": config},
+            "secrets": [],
+            "deadline": "2026-12-21T10:00:00Z",
+            "trace": f"00-{'1' * 32}-{'2' * 16}-01",
+        }
+    )

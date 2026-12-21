@@ -590,6 +590,7 @@ name = "kinegraph-check"
 version = "0.1.0-alpha.0"
 dependencies = [
  "jsonc-parser",
+ "kinegraph-graphs",
  "kinegraph-pointer",
  "proptest",
  "serde_json",

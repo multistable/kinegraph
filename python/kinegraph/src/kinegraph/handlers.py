@@ -6,15 +6,21 @@ from the handler's code, never by hand (manifest §5): its configuration from th
 handler takes, its port `main` from the model that it gives, its description from its docstring,
 and its failures from the classes that state them. What the library cannot work out of the code is
 refused where the handler is decorated, with its reason.
+
+`Effect.attempt` does one attempt at a job as a worker is handed it, and returns what the worker
+settles it with: the result, or the failure that the kind's code or the library made (worker §2 to
+§4, errors §3.1).
 """
 
 import inspect
+import json
+import traceback
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from typing import ClassVar, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, GetJsonSchemaHandler, ValidationError
+from pydantic import BaseModel, GetJsonSchemaHandler, JsonValue, ValidationError
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import CoreSchema
 
@@ -28,6 +34,7 @@ from kinegraph.manifested import (
     refusal,
     schema_of,
 )
+from kinegraph.runs.calls import EffectJob, Failure, SettleFailure, SettleResult, Violation
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -79,7 +86,8 @@ class StatedFailure(Exception):  # noqa: N818 -- runs' word for what an attempt 
     A class that derives from it states one failure, and `effect` lists it among the kind's
     `failures`: `error_type` names it, and opens with the kind's namespace; the class's docstring
     is its description; and the model `Details`, where the error holds details, gives their schema.
-    A raised one is an attempt's failure of that type.
+    One that the handler itself raises is an attempt's failure of that type; one inside an
+    exception group is not looked for, and the group fails the attempt as crashed.
     """
 
     error_type: ClassVar[str]
@@ -160,6 +168,70 @@ class Effect(Generic[ConfigT, OutputT]):
     async def __call__(self, job: Job, config: ConfigT) -> OutputT:
         """Does the handler's work for an attempt at a job, as a test or a worker asks for it."""
         return await self._handler(job, config)
+
+    async def attempt(self, handed: EffectJob) -> SettleResult | SettleFailure:
+        """Does one attempt at a job as a worker is handed it, and returns what it settles with.
+
+        The configuration is read as JSON, as it arrives, by the model that the handler takes. One
+        that the model refuses fails the attempt with `config.violated`, whose details are the
+        first violation that the model found. What the handler gives is the result, as the port's
+        schema writes it. A `StatedFailure` that the handler raises fails the attempt with its own
+        error type. Any other error fails it with `attempt.crashed`, which another attempt may
+        mend (errors §3.1): an error of the kind's code, and one of a body that the library's
+        models refuse or cannot write, such as a stated failure whose wait is negative or a result
+        that holds `inf`. So every error gives a body. A cancel is not caught, and the attempt then
+        settles nothing.
+        """
+        try:
+            body = await self._attempted(handed)
+            # The body is written once here, so that one that cannot be written fails its attempt
+            # where the worker would fail to send it.
+            body.written()
+        except Exception as error:  # noqa: BLE001 -- every error fails the attempt, as it says
+            failure = Failure(type="attempt.crashed", message=_said(error), retryable=True)
+            return SettleFailure(
+                protocol=1, key=handed.key, attempt=handed.attempt, failure=failure
+            )
+        return body
+
+    async def _attempted(self, handed: EffectJob) -> SettleResult | SettleFailure:
+        """Does one attempt, and returns what it settles with, or raises where no body holds it."""
+        given = handed.given.config
+        try:
+            config = self.config.model_validate_json(json.dumps(given))
+        except ValidationError as error:
+            violation = _violation(error, given)
+            message = (
+                f"The configuration is refused by the model of `{self.kind}@{self.version}`: "
+                f"{violation.expected}, at `{violation.at}`."
+            )
+            failure = Failure(
+                type="config.violated",
+                message=message,
+                details=violation.model_dump(),
+                retryable=False,
+            )
+            return SettleFailure(
+                protocol=1, key=handed.key, attempt=handed.attempt, failure=failure
+            )
+        try:
+            # `config` is of the model that the handler's annotation names, as `effect` read it
+            # there: the type that the handler states for it is not known before it runs.
+            output = await self._handler(Job(key=handed.key), config)  # pyright: ignore[reportArgumentType] -- read from the annotation
+        except StatedFailure as stated:
+            details = stated.details
+            failure = Failure(
+                type=stated.error_type,
+                message=stated.message,
+                details=None if details is None else details.model_dump(mode="json", by_alias=True),
+                retryable=stated.retryable,
+                retry_after_seconds=stated.retry_after_seconds,
+            )
+            return SettleFailure(
+                protocol=1, key=handed.key, attempt=handed.attempt, failure=failure
+            )
+        result = output.model_dump(mode="json", by_alias=True)
+        return SettleResult(protocol=1, key=handed.key, attempt=handed.attempt, result=result)
 
 
 def effect(  # noqa: PLR0913 -- a keyword for each field of a manifest that its code cannot say
@@ -332,3 +404,83 @@ def _namespaced(stated: manifest.Effect) -> None:
                 "this one does not"
             )
             raise NotAnEffect(why)
+
+
+def _said(error: Exception) -> str:
+    """Returns an error as Python says it in a traceback, as text that UTF-8 can always write.
+
+    The standard library says `<exception str() failed>` for a text that cannot be read, and a lone
+    surrogate is written as its escape. The crashed body that holds it is one that the models
+    cannot refuse: its type is a constant, it holds no details and no wait, and `message` has no
+    bound.
+    """
+    said = "".join(traceback.format_exception_only(error)).rstrip("\n")
+    return said.encode("utf-8", "backslashreplace").decode("utf-8")
+
+
+def _violation(error: ValidationError, given: JsonValue) -> Violation:
+    """Returns the first place where a configuration does not pass its model, as a violation.
+
+    `at` is the place of each reading of pydantic's `loc` against the configuration that holds
+    the value that pydantic refused, as JSON writes it, or one past it where a member is missing,
+    and where more than one place is left, or none, the deepest place that they share. So `at` is
+    the fault's place where the value refused is the fault's own and no other reading's place
+    holds one equal to it, and one above the fault where another does. Where the value refused is
+    not the fault's own, such as a value that the model made or the text of a key that it
+    refuses, `at` is the whole configuration where no place holds one equal to it, and can be
+    beside the fault where one does, as pydantic's `input` does not say whose the value is.
+    `expected` is pydantic's message, and `found` the kind of what `at` holds, or `missing`
+    (errors §1).
+    """
+    first = error.errors()[0]
+    loc = list(first["loc"])
+    reached = _reached(given, loc)
+    try:
+        refused = json.dumps(first["input"])
+    except TypeError:
+        # A value that the model made, such as a validator's, which is not JSON.
+        refused = None
+    held = [place for place, value in reached.items() if json.dumps(value) == refused]
+    if first["type"] == "missing":
+        # The value refused is the object or the array that lacks the member that `loc` ends with.
+        held = [(*place, loc[-1]) for place in held]
+    shared: list[str | int] = []
+    for steps in zip(*held, strict=False):
+        if any(step != steps[0] for step in steps):
+            break
+        shared.append(steps[0])
+    at = tuple(shared)
+    pointer = "".join("/" + str(step).replace("~", "~0").replace("/", "~1") for step in at)
+    found = _kind(reached[at]) if at in reached else "missing"
+    return Violation(at=pointer, expected=first["msg"], found=found)
+
+
+def _reached(
+    given: JsonValue, steps: Sequence[str | int]
+) -> dict[tuple[str | int, ...], JsonValue]:
+    """Returns each place of a configuration that a reading of `steps` names, and what it holds.
+
+    A step is read as a key of an object or an index of an array, where the value holds it, or as
+    a label, such as the name of a union's member, which names no place.
+    """
+    reached: dict[tuple[str | int, ...], JsonValue] = {(): given}
+    for step in steps:
+        for place, value in list(reached.items()):
+            if isinstance(value, dict) and isinstance(step, str) and step in value:
+                reached[(*place, step)] = value[step]
+            if isinstance(value, list) and isinstance(step, int) and step < len(value):
+                reached[(*place, step)] = value[step]
+    return reached
+
+
+def _kind(value: object) -> str:
+    """Returns the kind of a JSON value, as a violation says what it found."""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, int | float):
+        return "number"
+    if isinstance(value, str):
+        return "string"
+    return "array" if isinstance(value, list) else "object"
