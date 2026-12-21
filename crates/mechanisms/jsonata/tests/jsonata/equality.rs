@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Values are equal in one way: `=` and `!=` say the same of a pair whichever side each stands on, and neither changes a value's type to compare it.
 
-use json_strategies::{changed, twins};
+use json_strategies::{changed, lookalikes, twins};
 use kinegraph_jsonata::Expression;
 use proptest::prelude::any;
 use proptest::test_runner::TestRunner;
@@ -62,24 +62,13 @@ fn a_value_changed_at_one_position_is_unequal_by_both_operators() {
 
 /// No value changes its type to be compared: a boolean, a text, null and a list each equal no number, nor a value of another type that reads the same.
 ///
-/// Scenario: the pairs `true` and `1`, `false` and `0`, `"1"` and `1`, `null` and `0`, `null` and `false`, `""` and `null`, `"true"` and `true`, `[1]` and `1`, `{}` and `[]`, and `"null"` and `null`.
+/// Scenario: the ten pairs that `lookalikes()` gives, each of two types that read the same.
 ///
 /// Expected behavior:
 /// - `=` gives false and `!=` gives true, each way round.
 #[test]
 fn no_value_changes_its_type_for_either_operator() {
-    let pairs = [
-        (json!(true), json!(1)),
-        (json!(false), json!(0)),
-        (json!("1"), json!(1)),
-        (json!(null), json!(0)),
-        (json!(null), json!(false)),
-        (json!(""), json!(null)),
-        (json!("true"), json!(true)),
-        (json!([1]), json!(1)),
-        (json!({}), json!([])),
-        (json!("null"), json!(null)),
-    ];
+    let pairs = lookalikes();
 
     for (one, other) in pairs {
         assert_eq!(

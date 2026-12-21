@@ -11,7 +11,7 @@
 
 ## Map
 
-- `crates/utils/json-strategies`: the values that properties over JSON are checked over: pairs made equal by construction, and a value changed at one position.
+- `crates/utils/json-strategies`: the values that properties over JSON are checked over: values of every form, nested three deep; pairs made equal by construction; pairs of two types that look alike; and a value changed at one position.
 - `crates/utils/listen`: the HTTP listener that holds every caller to its bounds.
 - `crates/utils/nesting`: how deep JSON's bytes nest: the bracket or the brace that opens the first level past a bound, counted outside texts in double quotes.
 - `crates/utils/pointer`: a JSON Pointer, as RFC 6901 writes one: built from keys and indexes, read from its text, and read back as its steps.
@@ -29,7 +29,8 @@ Reads **nests**, of a value, as the [bounds](../../docs/spec/bounds.md) page def
 Owns, in the sense of the checks of properties over JSON:
 
 - **twins**: two values equal by construction: a whole number as `n` or `n.0` on each side, each side chosen on its own, and an object's keys in reverse order on the other side; all else the same.
-- **changed**, of a value: changed at one position, so that it is equal to it no more: a leaf in its type or its value, a list or an object in its length or in one of its items or fields, or any of them in its type.
+- **lookalikes**: pairs of values of two types that an equality which changes a value's type to compare it would take as equal, and the one equality never does: a boolean and a number, a text and the value that it writes, null and a value that is false or empty, a list of one item and the item, and an empty object and an empty list.
+- **changed**, of a value: changed at one position: a leaf in its type or its value, a list or an object in its length or in one of its items or fields, or any of them in its type. It is equal to the value no more where each number in it is less than 2^53 in size and no object in it holds `"~": null`, as in every value that twins gives, since a number of 2^53 or more may lose the `1.0` added to it, and such an object is the same with `"~": null` added again.
 
 ## Commands
 

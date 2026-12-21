@@ -1,9 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The values that the properties are checked over: pairs made equal by construction, with each number written as a whole number or as a fraction, and a value changed at one position, in its type or its value.
+//! The values that the properties are checked over: values of every form, nested three deep; pairs made equal by construction, with each number written as a whole number or as a fraction; pairs of two types that an equality which changes a value's type to compare it would take as equal; and a value changed at one position, in its type or its value.
 
 use proptest::collection::{btree_map, vec};
+use proptest::num::f64::{NEGATIVE, NORMAL, POSITIVE, SUBNORMAL, ZERO};
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
+
+/// Returns values of every form, nested three deep at most: any finite double, any 64-bit integer, texts and keys of any characters, and objects whose keys stand in no order.
+pub fn values() -> impl Strategy<Value = Value> {
+    let leaf = prop_oneof![
+        Just(Value::Null),
+        any::<bool>().prop_map(Value::Bool),
+        (POSITIVE | NEGATIVE | NORMAL | SUBNORMAL | ZERO).prop_map(Value::from),
+        any::<i64>().prop_map(Value::from),
+        any::<u64>().prop_map(Value::from),
+        "(?s).{0,6}".prop_map(Value::String),
+    ];
+    leaf.prop_recursive(3, 32, 4, |inner| {
+        prop_oneof![
+            vec(inner.clone(), 0..4).prop_map(Value::Array),
+            vec(("(?s).{0,4}", inner), 0..4)
+                .prop_map(|fields| Value::Object(fields.into_iter().collect::<Map<_, _>>())),
+        ]
+    })
+}
 
 /// Returns pairs of values that are equal by construction. A whole number is written on each side as `1` or as `1.0`, each side chosen on its own, and an object's keys stand in one order on one side and in the reverse order on the other; all else is the same on both sides.
 pub fn twins() -> impl Strategy<Value = (Value, Value)> {
@@ -46,7 +66,24 @@ pub fn twins() -> impl Strategy<Value = (Value, Value)> {
     })
 }
 
-/// Returns `value` changed at one position, which `seed` chooses, so that it is equal to it no more: a leaf in its type or its value, a list or an object in its length or in one of its items or fields, or any of them in its type.
+/// Returns ten pairs of values of two types that an equality which changes a value's type to compare it would take as equal, and the one equality never does: a boolean and a number, a text and the value that it writes, null and a value that is false or empty, a list of one item and the item, and an empty object and an empty list.
+#[must_use]
+pub fn lookalikes() -> [(Value, Value); 10] {
+    [
+        (json!(true), json!(1)),
+        (json!(false), json!(0)),
+        (json!("1"), json!(1)),
+        (json!(null), json!(0)),
+        (json!(null), json!(false)),
+        (json!(""), json!(null)),
+        (json!("true"), json!(true)),
+        (json!([1]), json!(1)),
+        (json!({}), json!([])),
+        (json!("null"), json!(null)),
+    ]
+}
+
+/// Returns `value` changed at one position, which `seed` chooses: a leaf in its type or its value, a list or an object in its length or in one of its items or fields, or any of them in its type. It is equal to `value` no more where each number in `value` is less than 2^53 in size and no object in it holds `"~": null`, as in every value that [`twins`] gives: a number of 2^53 or more may lose the `1.0` that is added to it, and such an object is the same with `"~": null` added again.
 #[must_use]
 pub fn changed(value: &Value, seed: u64) -> Value {
     let choice = seed % 4;
