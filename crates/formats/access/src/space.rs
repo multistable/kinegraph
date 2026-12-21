@@ -6,7 +6,8 @@
 use std::str::FromStr;
 
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
 
 /// The pattern that the schema states for a space's name, and for each name of its form, such as a secret's. [`is_named_as_a_space`] reads the same form.
 pub(crate) const NAMED_AS_A_SPACE: &str = r"^[a-z0-9]+([-_][a-z0-9]+)*$";
@@ -66,6 +67,15 @@ pub(crate) fn is_named_as_a_space(text: &str) -> bool {
         }
     }
     !after_separator
+}
+
+impl<'de> Deserialize<'de> for Space {
+    /// Reads a space's name as it is written, through [`Space::from_str`], so a text that it refuses is refused.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        text.parse()
+            .map_err(|NotASpace| D::Error::custom("not a space's name"))
+    }
 }
 
 /// A text that is not a space's name, as principals §1 writes one.

@@ -6,7 +6,8 @@
 use std::str::FromStr;
 
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::Space;
 use crate::space::{NAMED_AS_A_SPACE, is_named_as_a_space};
@@ -44,6 +45,15 @@ impl FromStr for SecretName {
         } else {
             Err(NotASecretName)
         }
+    }
+}
+
+impl<'de> Deserialize<'de> for SecretName {
+    /// Reads a secret's name as it is written, through [`SecretName::from_str`], so a text that it refuses is refused.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        text.parse()
+            .map_err(|NotASecretName| D::Error::custom("not a secret's name"))
     }
 }
 
