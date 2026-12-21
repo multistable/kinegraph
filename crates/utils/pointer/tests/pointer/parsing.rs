@@ -57,13 +57,14 @@ fn a_tilde_that_escapes_nothing_is_refused_at_its_byte() {
 }
 
 /// The lenient reading takes each step as the parse does, reads a `~` that escapes nothing as
-/// itself, and holds the RFC's text of the steps.
+/// itself with the character after it, and holds the RFC's text of the steps.
 ///
-/// Scenario: `/$defs/a~b/type`, `/~`, `/~0~1/~2`, the empty text, `/` and `a/b` are read
-/// leniently.
+/// Scenario: `/$defs/a~b/type`, `/~`, `/~0~1/~2`, `/~~0`, `/~~1`, `/~01`, the empty text, `/`
+/// and `a/b` are read leniently.
 ///
 /// Expected behavior:
-/// - they hold `/$defs/a~0b/type`, `/~0`, `/~0~1/~02`, the empty text, `/` and `/b`;
+/// - they hold `/$defs/a~0b/type`, `/~0`, `/~0~1/~02`, `/~0~00`, `/~0~01`, `/~01`, the empty
+///   text, `/` and `/b`;
 /// - a text that the parse reads is read alike: `/~0~1` holds itself.
 #[test]
 fn the_lenient_reading_takes_a_tilde_that_escapes_nothing_as_itself() {
@@ -71,6 +72,9 @@ fn the_lenient_reading_takes_a_tilde_that_escapes_nothing_as_itself() {
         ("/$defs/a~b/type", "/$defs/a~0b/type"),
         ("/~", "/~0"),
         ("/~0~1/~2", "/~0~1/~02"),
+        ("/~~0", "/~0~00"),
+        ("/~~1", "/~0~01"),
+        ("/~01", "/~01"),
         ("", ""),
         ("/", "/"),
         ("a/b", "/b"),

@@ -25,6 +25,7 @@ Owns, each in RFC 6901's sense:
 
 - **pointer**: a JSON Pointer, from the whole of a value down to one value in it. The empty pointer is the whole value.
 - **step**, of a pointer: one key of an object or one index of a list, which the RFC calls a reference token. Its text does not tell a key from an index.
+- **lenient reading**, of a pointer's text: its steps read as the RFC reads them, but for a `~` that escapes nothing, which is read as itself with the character after it. It is for the text that a validator writes, and for no other.
 
 Owns, in JSON's sense:
 

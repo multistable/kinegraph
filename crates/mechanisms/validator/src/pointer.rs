@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The one order of what a value does not meet, with the order in which two pointers are
-//! compared. A pointer that the package's path text writes is read by
-//! [`Pointer::read_leniently`], since the package writes a reference's target as the schema
-//! wrote it, a `~` that escapes nothing among it. Every other pointer is built from the root, a
-//! step at a time.
+//! compared. A pointer that the package's path text writes is read where an unmet or an unread
+//! is made, by [`Pointer::read_leniently`], since the package writes a reference's target as the
+//! schema wrote it, a `~` that escapes nothing among it. Every other pointer is built from the
+//! root, a step at a time.
 
 use std::cmp::Ordering;
 

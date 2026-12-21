@@ -80,16 +80,20 @@ fn each_keyword_of_the_language_passes_its_type_and_refuses_another() {
 /// and the keyword reached through it stands at the key written as the RFC writes it.
 ///
 /// Scenario: a property refers to the named type `a~b` under `$defs`, once by `#/$defs/a~0b`, as
-/// RFC 6901 writes the key, and once by `#/$defs/a~b`, with the `~` as the schema wrote it; each
-/// is given text where the named type is an integer.
+/// RFC 6901 writes the key, and once by `#/$defs/a~b`, with the `~` as the schema wrote it; and
+/// a property refers to the named type `~~0` by `#/$defs/~~0`, whose second `~` begins no
+/// escape. Each is given text where the named type is an integer.
 ///
 /// Expected behavior:
-/// - each refuses the text by `type`, at `/$defs/a~0b/type` in the schema, which holds `integer`.
+/// - each of the first two refuses the text by `type`, at `/$defs/a~0b/type` in the schema,
+///   which holds `integer`;
+/// - the third refuses it by `type`, at `/$defs/~0~00/type`, which holds `integer`.
 #[test]
 fn a_reference_to_a_key_that_holds_a_tilde_is_followed_however_it_is_written() {
     check(&json!([
         [{"$defs": {"a~b": {"type": "integer"}}, "properties": {"a": {"$ref": "#/$defs/a~0b"}}}, {"a": 1}, {"a": "1"}, "/a", "type", "/$defs/a~0b/type", "integer", "string"],
         [{"$defs": {"a~b": {"type": "integer"}}, "properties": {"a": {"$ref": "#/$defs/a~b"}}}, {"a": 1}, {"a": "1"}, "/a", "type", "/$defs/a~0b/type", "integer", "string"],
+        [{"$defs": {"~~0": {"type": "integer"}}, "properties": {"a": {"$ref": "#/$defs/~~0"}}}, {"a": 1}, {"a": "1"}, "/a", "type", "/$defs/~0~00/type", "integer", "string"],
     ]));
 }
 
