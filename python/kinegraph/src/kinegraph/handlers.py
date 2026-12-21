@@ -1,0 +1,330 @@
+# SPDX-License-Identifier: Apache-2.0
+"""What an author writes a kind's handler with: `effect`, and what a handler states and is given.
+
+`effect` makes a kind whose work is done in attempts and settles once, and works out its manifest
+from the handler's code, never by hand (manifest §5): its configuration from the model that the
+handler takes, its port `main` from the model that it gives, its description from its docstring,
+and its failures from the classes that state them. What the library cannot work out of the code is
+refused where the handler is decorated, with its reason.
+"""
+
+import inspect
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
+from enum import Enum
+from typing import ClassVar, Generic, Literal, TypeVar, get_type_hints
+
+from pydantic import BaseModel, GetJsonSchemaHandler, JsonValue
+from pydantic.json_schema import GenerateJsonSchema, JsonSchemaMode, JsonSchemaValue
+from pydantic_core import CoreSchema
+
+from kinegraph.graphs import manifest
+
+
+@dataclass(frozen=True, kw_only=True)
+class Job:
+    """The job of which a handler does one attempt.
+
+    A test makes one as `Job(key=...)`.
+    """
+
+    key: str
+    """The text that is the same for every attempt of the job (machine §4), by which a handler
+    makes its effect safe to repeat."""
+
+
+class Takes(Enum):
+    """What a position of a configuration takes, which its schema says with `x-takes`.
+
+    A field marks its position by holding a member in its `Annotated`, as in
+    `Annotated[str, Takes.expression]`, and the mark covers every position inside it. A position
+    that no mark covers takes a literal alone.
+    """
+
+    expression = "expression"
+    """A literal or an expression."""
+    template = "template"
+    """A literal, a template or an expression. A template gives text, so text fits the position."""
+    secret = "secret"  # noqa: S105 -- the mark's own name, and no secret
+    """The read of a secret, alone."""
+
+    def __get_pydantic_json_schema__(
+        self, core_schema: CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        """Returns the position's schema, with the mark."""
+        schema = handler(core_schema)
+        schema["x-takes"] = self.value
+        return schema
+
+
+class StatedFailure(Exception):  # noqa: N818 -- runs' word for what an attempt settles with
+    """A failure of a kind's own code, of an error type that the kind states.
+
+    A class that derives from it states one failure, and `effect` lists it among the kind's
+    `failures`: `error_type` names it, and opens with the kind's namespace; the class's docstring
+    is its description; and the model `Details`, where the error holds details, gives their schema.
+    A raised one is an attempt's failure of that type.
+    """
+
+    error_type: ClassVar[str]
+    """The error type, such as `shop.busy`."""
+    Details: ClassVar[type[BaseModel] | None] = None
+    """The model of the error's details, or none where the error holds none."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        retryable: bool,
+        details: BaseModel | None = None,
+        retry_after_seconds: float | None = None,
+    ) -> None:
+        """Makes the failure.
+
+        Args:
+            message: Text for a person. Nothing decides by it.
+            retryable: False where another attempt could not help.
+            details: The error's details, a `Details`, where it holds any.
+            retry_after_seconds: How long to wait before another attempt, where the code knows.
+
+        """
+        super().__init__(message)
+        self.message = message
+        self.retryable = retryable
+        self.details = details
+        self.retry_after_seconds = retry_after_seconds
+
+
+ConfigT = TypeVar("ConfigT", bound=BaseModel)
+OutputT = TypeVar("OutputT", bound=BaseModel)
+
+
+class NotAnEffect(TypeError):  # noqa: N818 -- named as the package names a text of no form, `NotASpace`
+    """A handler from which no manifest of an effect can be worked out, with the reason."""
+
+
+@dataclass(frozen=True)
+class Example(Generic[ConfigT, OutputT]):
+    """What a kind gives for what it is given: a configuration, and what `main` gave (§4)."""
+
+    config: ConfigT
+    """A configuration, as a node writes one with its reads resolved."""
+    output: OutputT
+    """What the kind gives for it."""
+
+
+class Effect(Generic[ConfigT, OutputT]):
+    """A kind of shape `effect`: its handler, and the manifest worked out from its code."""
+
+    def __init__(
+        self,
+        handler: Callable[[Job, ConfigT], Awaitable[OutputT]],
+        config: type[BaseModel],
+        output: type[BaseModel],
+        stated: manifest.Effect,
+    ) -> None:
+        """Holds a handler that `effect` has read, with what it worked out."""
+        self.kind = stated.kind
+        """The kind's name, as a document writes it before the `@`."""
+        self.version = stated.version
+        """The kind's version, as a document writes it after the `@`."""
+        self.config = config
+        """The model of the configuration that the handler takes."""
+        self.output = output
+        """The model of what the handler gives on `main`."""
+        self._handler = handler
+        self._stated = stated
+
+    def manifest(self) -> str:
+        """Returns the kind's manifest, as JSON text."""
+        return self._stated.written()
+
+    async def __call__(self, job: Job, config: ConfigT) -> OutputT:
+        """Does the handler's work for an attempt at a job, as a test or a worker asks for it."""
+        return await self._handler(job, config)
+
+
+def effect(  # noqa: PLR0913 -- a keyword for each field of a manifest that its code cannot say
+    kind: str,
+    *,
+    examples: Sequence[Example[ConfigT, OutputT]],
+    failures: Sequence[type[StatedFailure]] = (),
+    retry: manifest.Retry | None = None,
+    timeout_seconds: int | None = None,
+    connection: Literal["required", "optional"] | None = None,
+) -> Callable[[Callable[[Job, ConfigT], Awaitable[OutputT]]], Effect[ConfigT, OutputT]]:
+    """Makes a kind of shape `effect` of a handler, and works out its manifest.
+
+    The handler is an `async def` that takes the job and then its configuration, and gives what
+    its port `main` emits, each a model whose every field has a description. Its docstring says
+    what a node of the kind does:
+
+        @effect("shop.refund@1", examples=[Example(Refund(order_id="o1", cents=500), ...)])
+        async def refund(job: Job, config: Refund) -> Receipt: ...
+
+    Args:
+        kind: The kind and its version, as a node writes them, such as `shop.refund@1`.
+        examples: What the kind gives for what it is given, one at least.
+        failures: The classes that state the failures of the kind's own code.
+        retry: What a node of the kind takes where it leaves `retry` out.
+        timeout_seconds: What a node of the kind takes where it leaves `timeout_seconds` out.
+        connection: Whether a node of the kind names a connection. Left out, it names none.
+
+    Raises:
+        NotAnEffect: Where the handler is not of that form, or what is given beside it is not
+            what a manifest states, with the reason.
+
+    """
+
+    def made(handler: Callable[[Job, ConfigT], Awaitable[OutputT]]) -> Effect[ConfigT, OutputT]:
+        config, output = _models_of(handler)
+        name, version = _named(kind)
+        stated = manifest.Effect(
+            shape="effect",
+            manifest=1,
+            kind=name,
+            version=version,
+            description=_described(handler),
+            config=_schema(config, "validation"),
+            ports=manifest.EffectPorts(
+                main=manifest.EffectPort.model_validate(
+                    {"schema": _schema(output, "serialization")}
+                )
+            ),
+            failures=_failures(name, failures) or None,
+            retry=retry,
+            timeout_seconds=timeout_seconds,
+            connection=None if connection is None else manifest.ConnectionField(connection),
+            examples=_examples(examples, config, output),
+        )
+        return Effect(handler, config, output, stated)
+
+    return made
+
+
+# What a handler takes, in its order.
+_PARAMETERS = ("the job", "its configuration")
+
+
+def _models_of(handler: Callable[..., object]) -> tuple[type[BaseModel], type[BaseModel]]:
+    """Returns the model that a handler takes and the one that it gives, or refuses its form."""
+    if not inspect.iscoroutinefunction(handler):
+        why = f"{handler.__qualname__}: a handler is an `async def`"
+        raise NotAnEffect(why)
+    hints = get_type_hints(handler)
+    parameters = list(inspect.signature(handler).parameters)
+    if len(parameters) != len(_PARAMETERS):
+        why = f"{handler.__qualname__}: a handler takes {' and then '.join(_PARAMETERS)}"
+        raise NotAnEffect(why)
+    if hints.get(parameters[0]) is not Job:
+        why = f"{handler.__qualname__}: its first parameter takes the `Job`"
+        raise NotAnEffect(why)
+    config = _model(handler, "configuration", hints.get(parameters[1]))
+    output = _model(handler, "output", hints.get("return"))
+    if config.model_config.get("extra") != "forbid":
+        why = (
+            f"{config.__qualname__}: a configuration is an exact object, "
+            'so its model says `extra="forbid"`'
+        )
+        raise NotAnEffect(why)
+    return config, output
+
+
+def _model(handler: Callable[..., object], role: str, hint: object) -> type[BaseModel]:
+    """Returns the model that a handler's hint names, or refuses a hint that names none."""
+    if not (isinstance(hint, type) and issubclass(hint, BaseModel)):
+        why = f"{handler.__qualname__}: its {role} is not a pydantic model"
+        raise NotAnEffect(why)
+    return hint
+
+
+def _named(kind: str) -> tuple[str, str]:
+    """Returns a kind's name and version, or refuses a text that a document does not write so."""
+    name, at, version = kind.rpartition("@")
+    if not at or "." not in name:
+        why = (
+            f"{kind}: a kind is written as a node writes it, its namespace, its name and its "
+            "version, as in `shop.refund@1`"
+        )
+        raise NotAnEffect(why)
+    return name, version
+
+
+def _described(handler: Callable[..., object]) -> str:
+    """Returns what a node of the kind does, from the handler's docstring."""
+    description = inspect.getdoc(handler)
+    if not description:
+        why = f"{handler.__qualname__}: a kind says what its node does, in its handler's docstring"
+        raise NotAnEffect(why)
+    return description
+
+
+def _failures(
+    name: str, failures: Sequence[type[StatedFailure]]
+) -> dict[str, manifest.StatedFailure]:
+    """Returns what the kind states of each failure of its own code, by its error type."""
+    namespace = name.split(".", 1)[0]
+    stated: dict[str, manifest.StatedFailure] = {}
+    for failure in failures:
+        error_type = failure.error_type
+        description = inspect.getdoc(failure)
+        if not error_type.startswith(f"{namespace}.") or error_type in stated:
+            why = (
+                f"{failure.__qualname__}: a kind states each failure once, by an error type that "
+                f"opens with its namespace, `{namespace}.`, and not `{error_type}`"
+            )
+            raise NotAnEffect(why)
+        if not description or description == inspect.getdoc(StatedFailure):
+            why = f"{failure.__qualname__}: a failure is described by its docstring"
+            raise NotAnEffect(why)
+        details = None if failure.Details is None else _schema(failure.Details, "serialization")
+        stated[error_type] = manifest.StatedFailure(description=description, details=details)
+    return stated
+
+
+def _examples(
+    examples: Sequence[Example[ConfigT, OutputT]],
+    config: type[BaseModel],
+    output: type[BaseModel],
+) -> list[manifest.Example]:
+    """Returns the examples as a manifest holds them, one at least."""
+    if not examples:
+        why = "a kind of a handler's library holds one example at least (manifest §4)"
+        raise NotAnEffect(why)
+    held: list[manifest.Example] = []
+    for example in examples:
+        if not (isinstance(example.config, config) and isinstance(example.output, output)):
+            why = f"an example gives a `{config.__qualname__}` and a `{output.__qualname__}`"
+            raise NotAnEffect(why)
+        given = example.config.model_dump(mode="json", by_alias=True, exclude_unset=True)
+        gave = example.output.model_dump(mode="json", by_alias=True)
+        held.append(
+            manifest.Example.model_validate({"with": given, "port": "main", "output": gave})
+        )
+    return held
+
+
+class _Untitled(GenerateJsonSchema):
+    """Writes a model's schema with no `title`, which no reader of a manifest reads."""
+
+    def field_title_should_be_set(self, schema: object) -> bool:  # noqa: ARG002 -- pydantic's hook names it
+        """Sets no field's title."""
+        return False
+
+    def generate(self, schema: CoreSchema, mode: JsonSchemaMode = "validation") -> JsonSchemaValue:
+        """Returns the schema, with no model's title."""
+        written = super().generate(schema, mode)
+        for model in (written, *written.get("$defs", {}).values()):
+            model.pop("title", None)
+        return written
+
+
+def _schema(model: type[BaseModel], mode: JsonSchemaMode) -> dict[str, JsonValue]:
+    """Returns a model's schema, whole on its own (types §2.1), with a description on each field."""
+    schema = model.model_json_schema(schema_generator=_Untitled, mode=mode)
+    for each in (schema, *schema.get("$defs", {}).values()):
+        for field, position in each.get("properties", {}).items():
+            if "description" not in position:
+                why = f"{model.__qualname__}: every field has a description, and `{field}` has none"
+                raise NotAnEffect(why)
+    return schema
