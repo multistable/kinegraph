@@ -37,22 +37,22 @@ fn a_second_node_of_one_id_is_refused_at_its_id() {
 /// An edge that leaves the port of one node for another, as an edge before it does, is
 /// refused; one that differs from it in its port alone is not.
 ///
-/// Scenario: the edge from the start to the transform is written a second time, once with
-/// its port `main` written out; and, in another document, the edge from the switch's `large`
-/// port is written again from its `small` port. The node that each enters names its join, as a
-/// node of two in-edges does.
+/// Scenario: the edge from the start to the transform, which names no join, is written a
+/// second time, with its port `main` written out; and, in another document, the edge from the
+/// switch's `large` port is written again from its `small` port, and the wait that both enter
+/// names its join, as a node of two in-edges does.
 ///
 /// Expected behavior:
-/// - the second edge is refused, with the port `main`;
+/// - the second edge is refused, with the port `main`, and it is no second in-edge of the
+///   transform, which needs no join: one finding;
 /// - an edge from another port of the same two nodes is not refused as the same edge.
 #[test]
 fn a_second_edge_of_one_port_and_two_nodes_is_refused() {
-    let joined = changed(document(), "/nodes/1/join", Some(json!("all_done")));
     let again = json!({"from": "start", "port": "main", "to": "amount"});
     let message = "Another edge leaves the port \"main\" of \"start\" for \"amount\", and no two \
                    edges share all three.";
     assert_eq!(
-        refused(&changed(joined, "/edges/5", Some(again))),
+        refused_with("/edges/5", Some(again)),
         [found("/edges/5", message)]
     );
     let joined = changed(document(), "/nodes/3/join", Some(json!("any_success")));
@@ -83,10 +83,13 @@ fn an_edge_s_end_that_names_no_node_is_refused() {
 
 /// An edge that leaves and enters one node is refused, and is no cycle of the graph's.
 ///
-/// Scenario: an edge leaves the last transform and enters it.
+/// Scenario: an edge leaves the last transform and enters it; and, in a second document, an
+/// edge leaves the first transform, which one other edge enters and which names no join, and
+/// enters it.
 ///
 /// Expected behavior:
-/// - one finding, at the edge.
+/// - one finding, at the edge, each time: the edge is no second in-edge of the first transform,
+///   which needs no join.
 #[test]
 fn an_edge_that_leaves_and_enters_one_node_is_refused() {
     let edge = json!({"from": "done", "to": "done"});
@@ -96,27 +99,33 @@ fn an_edge_that_leaves_and_enters_one_node_is_refused() {
         refused_with("/edges/5", Some(edge)),
         [found("/edges/5", message)]
     );
+    let edge = json!({"from": "amount", "to": "amount"});
+    let message = "This edge leaves and enters \"amount\", and an edge enters another node than \
+                   it leaves.";
+    assert_eq!(
+        refused_with("/edges/5", Some(edge)),
+        [found("/edges/5", message)]
+    );
 }
 
 /// The edge that closes a cycle is refused, with the nodes that the cycle runs through, whether
 /// or not a trigger reaches the cycle.
 ///
-/// Scenario: an edge leaves the last transform and enters the first, which names its join, as
-/// a node of two in-edges does; and, in a second document, two transforms `x` and `y` each
-/// enter the other, beside a start that leads nowhere.
+/// Scenario: an edge leaves the last transform and enters the first, which names no join; and,
+/// in a second document, two transforms `x` and `y` each enter the other, beside a start that
+/// leads nowhere.
 ///
 /// Expected behavior:
 /// - one finding at that edge, which names the cycle from `amount` around to `amount`, the
-///   longer way through the wait;
+///   longer way through the wait: the edge that closes it is no second in-edge of `amount`;
 /// - one finding at the edge from `y` to `x`, which names the cycle `x` → `y` → `x`.
 #[test]
 fn the_edge_that_closes_a_cycle_is_refused() {
-    let joined = changed(document(), "/nodes/1/join", Some(json!("any_success")));
     let edge = json!({"from": "done", "to": "amount"});
     let message = "This edge closes a cycle, \"amount\" → \"route\" → \"hold\" → \"done\" → \
                    \"amount\", and a graph has none.";
     assert_eq!(
-        refused(&changed(joined, "/edges/5", Some(edge))),
+        refused_with("/edges/5", Some(edge)),
         [found("/edges/5", message)]
     );
     let apart = json!({
@@ -161,18 +170,32 @@ fn a_port_that_the_node_does_not_have_is_refused() {
 /// An edge into a trigger is refused where it names the trigger.
 ///
 /// Scenario: a second start, `again`, is added, with an edge from it into the first, which
-/// closes no cycle.
+/// closes no cycle; and, in a second document, a third start, `other`, with an edge from it
+/// into the first too.
 ///
 /// Expected behavior:
-/// - one finding, at the edge's `to`.
+/// - one finding, at the edge's `to`;
+/// - one at each of the two edges' `to`, and none that more than one edge enters the start,
+///   which names no join: an edge into a trigger is no in-edge of it.
 #[test]
 fn an_edge_into_a_trigger_is_refused() {
     let again = json!({"id": "again", "kind": "on_start@1"});
     let document = changed(document(), "/nodes/5", Some(again));
     let edge = json!({"from": "again", "to": "start"});
     let message = "The node \"start\" is a trigger, and no edge enters a trigger.";
-    let refused = refused(&changed(document, "/edges/5", Some(edge)));
-    assert_eq!(refused, [found("/edges/5/to", message)]);
+    let into = changed(document, "/edges/5", Some(edge));
+    assert_eq!(refused(&into), [found("/edges/5/to", message)]);
+    let other = changed(
+        into,
+        "/nodes/6",
+        Some(json!({"id": "other", "kind": "on_start@1"})),
+    );
+    let edge = json!({"from": "other", "to": "start"});
+    let twice = refused(&changed(other, "/edges/6", Some(edge)));
+    assert_eq!(
+        twice,
+        [found("/edges/5/to", message), found("/edges/6/to", message)]
+    );
 }
 
 /// A node that is no trigger, and that no edge enters, is refused.
@@ -266,7 +289,7 @@ fn what_was_not_read_is_judged_by_nothing() {
 }
 
 /// A node that more than one edge enters names its join, and one that one edge enters may leave
-/// it out (foundations §2.2). It is judged where every edge's `to` was read.
+/// it out (foundations §2.2). Two `to`s that were read settle it, whatever `to` is unread.
 ///
 /// Scenario: the last transform, which two edges enter, leaves its join out; in a second
 /// document it writes a join that names none of the six; in a third it leaves its join out
@@ -275,8 +298,8 @@ fn what_was_not_read_is_judged_by_nothing() {
 /// Expected behavior:
 /// - one finding, at the transform;
 /// - one finding, at the join that names none, and none that the transform names no join;
-/// - one finding, at the `to` that is no name: two edges still enter the transform, but the
-///   in-edges are not counted while one `to` is unread.
+/// - two findings: at the transform, which two read edges enter, and at the `to` that is no
+///   name.
 #[test]
 fn a_node_that_more_than_one_edge_enters_names_its_join() {
     let message = "More than one edge enters this node, and such a node names its join.";
@@ -293,7 +316,7 @@ fn a_node_that_more_than_one_edge_enters_names_its_join() {
     let unread = changed(document(), "/nodes/4/join", None);
     assert_eq!(
         refused(&changed(unread, "/edges/0/to", Some(json!(7)))),
-        [found("/edges/0/to", NOT_A_NAME)]
+        [found("/nodes/4", message), found("/edges/0/to", NOT_A_NAME)]
     );
 }
 
@@ -325,9 +348,8 @@ fn a_judgment_is_made_where_what_it_does_not_read_is_unread() {
     let cycle = "This edge closes a cycle, \"amount\" → \"route\" → \"hold\" → \"done\" → \
                  \"amount\", and a graph has none.";
     let back = json!({"from": "done", "to": "amount"});
-    let joined = changed(port(), "/nodes/1/join", Some(json!("any_success")));
     assert_eq!(
-        refused(&changed(joined, "/edges/5", Some(back.clone()))),
+        refused(&changed(port(), "/edges/5", Some(back.clone()))),
         [found("/edges/2/port", NOT_A_NAME), found("/edges/5", cycle)]
     );
     let itself = json!({"from": "done", "port": 7, "to": "done"});
