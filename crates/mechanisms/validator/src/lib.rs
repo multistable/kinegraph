@@ -11,7 +11,8 @@
 //!
 //! The keywords that a value does not meet come in one order: by where they stand in the value,
 //! then by where they stand in the schema, each compared step by step, with an index of a list
-//! read as a number. The first of them is the one that describes the value.
+//! read as a number and a key by its text. The first of them is the one that describes the
+//! value.
 
 mod found;
 mod pointer;

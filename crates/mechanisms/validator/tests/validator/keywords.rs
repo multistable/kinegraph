@@ -52,7 +52,7 @@ fn check(rows: &Value) {
 /// the pointers into the value and into the schema where it stands.
 ///
 /// Scenario: a schema for each row of the language's table: null, boolean, integer, number,
-/// text, fixed values with `enum` and with `const`, a list with `items`, an object with
+/// text, an object given null, fixed values with `enum` and with `const`, a list with `items`, an object with
 /// `properties`, `required` and `additionalProperties`, a type or null in both forms, a tagged
 /// union with `oneOf`, a named type with `$ref` into `$defs`, and an object under a root that
 /// states `$id`, absolute or relative.
@@ -69,6 +69,7 @@ fn each_keyword_of_the_language_passes_its_type_and_refuses_another() {
         [{"type": "integer"}, 1, 1.5, "", "type", "/type", "integer", "Number"],
         [{"type": "number"}, 1.5, "1", "", "type", "/type", "number", "String"],
         [{"type": "string"}, "a", 1, "", "type", "/type", "string", "Number"],
+        [{"type": "object"}, {}, null, "", "type", "/type", "object", "Null"],
         [{"enum": ["a", "b"]}, "b", "c", "", "enum", "/enum", ["a", "b"], "String"],
         [{"const": "a"}, "a", "b", "", "const", "/const", "a", "String"],
         [{"type": "array", "items": {"type": "integer"}}, [1, 2], [1, "2"], "/1", "type", "/items/type", "integer", "String"],

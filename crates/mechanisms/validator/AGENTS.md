@@ -1,8 +1,8 @@
-`crates/mechanisms/validator/` is the mechanism of JSON Schema's validation: a schema of the 2020-12 draft or of Draft 7 is read once, and a value is given every keyword of it that it does not meet. It is the only place that names the package that validates. [`crates/mechanisms/AGENTS.md`](../AGENTS.md) and the hubs above it hold for it too.
+`crates/mechanisms/validator/` is the mechanism of JSON Schema's validation, as the row's map says: a schema of the 2020-12 draft or of Draft 7 is read once, and a value is given every keyword of it that it does not meet. It is the only place that names the package that validates. The row's hub, [`crates/mechanisms/AGENTS.md`](../AGENTS.md), holds for it too.
 
 ## Rules
 
-- **What a value does not meet comes in one order, and the first is the one that describes the value:** by `at`, then by `keyword_at`, each compared step by step, with an index of a list read as a number, so that no order of keys, in the schema or in the value, changes it. Held by `what_a_value_does_not_meet_comes_by_pointer_into_the_value_then_into_the_schema` and `no_order_of_keys_changes_what_a_value_does_not_meet`.
+- **What a value does not meet comes in one order, and the first is the one that describes the value:** by `at`, then by `keyword_at`, each compared step by step, with an index of a list read as a number and a key by its text, so that no order of keys, in the schema or in the value, changes it. Held by `what_a_value_does_not_meet_comes_by_pointer_into_the_value_then_into_the_schema` and `no_order_of_keys_changes_what_a_value_does_not_meet`.
 - **Each keyword is validated as JSON Schema says, and an unmet one carries where it stands in the value and in the schema, the keyword's own value and the kind of value found, and never the value:** under `propertyNames`, `at` is the object and `found` is the key's kind, and `unevaluatedItems` gives one unmet at the list. Held by `each_keyword_of_the_language_passes_its_type_and_refuses_another`, `each_refinement_passes_a_value_within_it_and_refuses_one_past_it`, `each_other_keyword_passes_a_value_and_refuses_another`, `a_schema_that_names_no_type_takes_every_value`, `property_names_gives_the_object_and_the_key_s_kind` and `unevaluated_items_gives_one_unmet_at_the_list`.
 - **A key that is not there is missing at the key, and a key that holds null is there.** Held by `a_required_key_that_is_not_there_is_missing_at_the_key`, `a_key_that_holds_null_is_there_and_one_that_is_not_fails_only_what_requires_it` and `a_key_that_another_requires_is_missing_at_the_key`.
 - **`1` and `1.0` are one value, and no value changes its type to be validated.** Held by `a_whole_number_written_with_a_fraction_is_an_integer`, `one_and_one_point_zero_are_one_value` and `no_value_changes_its_type_to_be_validated`.
@@ -14,11 +14,11 @@
 - **A schema that its draft's own schema refuses is unread,** which the package judges as it reads it. Held by `a_schema_that_its_draft_refuses_is_unread`.
 - **The package's kinds of error are matched in full,** where a schema is read and where a value is validated, so that a version that adds one is not built until it has its case. Held by the compiler.
 - **A value's size and depth are not judged here:** a caller judges its bounds before it asks. Held by a reader.
-- **Change this file in the change that adds a rule of the crate's own, or a word to its language.**
+- **Change this file in the change that adds a rule or a word of the validator's.**
 
 ## Language
 
-Owns, in JSON Schema's sense:
+Owns, in the validator's sense:
 
 - **validator**: a schema read once, against which values are validated.
 - **unmet**, of a keyword: one that a value does not meet, with where it stands in the value and in the schema, what the schema holds there and the kind of value found.

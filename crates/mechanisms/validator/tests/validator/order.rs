@@ -28,13 +28,14 @@ fn reversed(value: &Value) -> Value {
 /// What a value does not meet comes by its pointer into the value, then by the keyword's pointer
 /// into the schema, and the first of them is the one that describes the value.
 ///
-/// Scenario: an object is given a key of the wrong type, no key that it requires, a list with
-/// items of the wrong type at indexes 2 and 10, and a number that meets neither of two
-/// refinements.
+/// Scenario: an object is given a key of the wrong type, two more named `a/b` and `a~b`, no key
+/// that it requires, a list with items of the wrong type at indexes 2 and 10, and a number that
+/// meets neither of two refinements.
 ///
 /// Expected behavior:
-/// - the six come as `/a`, `/c`, `/list/2`, `/list/10`, and `/n` twice, by `minimum` before
-///   `multipleOf`: index 2 before index 10, read as numbers;
+/// - the eight come as `/a`, `/a~1b`, `/a~0b`, `/c`, `/list/2`, `/list/10`, and `/n` twice, by
+///   `minimum` before `multipleOf`: a key compared by its text, so `a/b` before `a~b`, and
+///   index 2 before index 10, read as numbers;
 /// - the first is the type at `/a`.
 #[test]
 fn what_a_value_does_not_meet_comes_by_pointer_into_the_value_then_into_the_schema() {
@@ -43,15 +44,25 @@ fn what_a_value_does_not_meet_comes_by_pointer_into_the_value_then_into_the_sche
         "properties": {
             "n": {"multipleOf": 2, "minimum": 5},
             "list": {"items": {"type": "integer"}},
+            "a~b": {"type": "integer"},
+            "a/b": {"type": "integer"},
             "a": {"type": "integer"}
         }
     });
-    let value = json!({"n": 3, "list": [0, 1, "2", 3, 4, 5, 6, 7, 8, 9, "10"], "a": "x"});
+    let value = json!({
+        "n": 3,
+        "list": [0, 1, "2", 3, 4, 5, 6, 7, 8, 9, "10"],
+        "a~b": "y",
+        "a/b": "z",
+        "a": "x"
+    });
     let pointers: Vec<(String, String)> = (unmet(&schema, &value).into_iter())
         .map(|each| (each.at, each.keyword_at))
         .collect();
     let expected = [
         ("/a", "/properties/a/type"),
+        ("/a~1b", "/properties/a~1b/type"),
+        ("/a~0b", "/properties/a~0b/type"),
         ("/c", "/required"),
         ("/list/2", "/properties/list/items/type"),
         ("/list/10", "/properties/list/items/type"),

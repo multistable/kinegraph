@@ -88,7 +88,7 @@ impl Validator {
 
     /// Returns every keyword of the schema that `value` does not meet, in one order: by `at`,
     /// then by `keyword_at`, each compared step by step, with an index of a list read as a
-    /// number. An empty list means that `value` passes.
+    /// number and a key by its text. An empty list means that `value` passes.
     ///
     /// # Examples
     ///
