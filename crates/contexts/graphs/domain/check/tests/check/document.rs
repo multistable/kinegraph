@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The checks of a document: what its graph shows, the forms of its fields, its kinds, its
-//! structure, what each of the four kinds takes, a node of an effect by its manifest, a schema
-//! that a node states for a position of `main`, and the order of its findings; and what they share: a document of the four kinds that this build
-//! checks, changed in one place, and what the check makes of it beside a lock file.
+//! structure, what each of the four kinds takes, a node of an effect by its manifest, a schema that
+//! a node states for a position of `main`, and the order of its findings; and what they share: a
+//! document of the four kinds that this build checks, changed in one place, and what the check
+//! makes of it beside a lock file.
 
 mod configurations;
 mod effects;
@@ -15,7 +16,8 @@ mod stated;
 mod structure;
 mod work;
 
-use kinegraph_check::{Graph, LockFile, check, parse};
+use graphs::Name;
+use kinegraph_check::{Effect, Graph, LockFile, Shape, check, parse};
 use serde_json::{Value, json};
 
 /// Returns a document of the four kinds: a start, a transform, a switch of two ports, a wait on
@@ -90,6 +92,46 @@ pub(crate) fn checked_beside(
             .map(|finding| (finding.at.to_string(), finding.message))
             .collect()
     })
+}
+
+/// Returns the graph of a start and a node of `shop.ping@1`, whose node states `node` beside
+/// its kind and whose manifest states `manifest` beside its own fields, each an object of fields
+/// to add; or its findings.
+pub(crate) fn pinged(node: &Value, manifest: &Value) -> Result<Graph, Vec<(String, String)>> {
+    let mut ping = json!({"id": "ping", "kind": "shop.ping@1"});
+    ping.as_object_mut()
+        .unwrap()
+        .extend(node.as_object().unwrap().clone());
+    let mut stated = json!({
+        "manifest": 1,
+        "kind": "shop.ping",
+        "version": "1",
+        "shape": "effect",
+        "description": "Ping a desk.",
+        "config": {"type": "object", "additionalProperties": false},
+        "ports": {"main": {"schema": {"type": "object", "required": ["pong"]}}}
+    });
+    stated
+        .as_object_mut()
+        .unwrap()
+        .extend(manifest.as_object().unwrap().clone());
+    let document = json!({
+        "kinegraph": 1,
+        "name": "pings",
+        "nodes": [{"id": "start", "kind": "on_start@1"}, ping],
+        "edges": [{"from": "start", "to": "ping"}]
+    });
+    let lock_file = json!({"lock": 1, "kinds": [stated]});
+    let lock_file: LockFile = crate::lock::checked(&lock_file).unwrap();
+    checked_beside(&document, &lock_file)
+}
+
+/// Returns the effect of the node of `id` in `graph`.
+pub(crate) fn effect<'g>(graph: &'g Graph, id: &str) -> &'g Effect {
+    let Shape::Effect(effect) = graph.node(&Name(id.to_owned())).unwrap().shape() else {
+        panic!("{id} is no effect");
+    };
+    effect
 }
 
 /// Returns the findings that refuse `document`.

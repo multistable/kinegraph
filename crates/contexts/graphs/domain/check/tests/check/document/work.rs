@@ -7,11 +7,11 @@ use std::num::NonZeroU32;
 
 use graphs::{Exhausted, Name};
 use kinegraph_check::{
-    Choice, DurationSeconds, Effect, Graph, LockFile, Mode, Shape, Transform, Trigger, Wait,
+    Choice, DurationSeconds, Effect, Graph, Mode, Shape, Transform, Trigger, Wait,
 };
 use serde_json::{Value, json};
 
-use crate::document::{changed, checked, checked_beside, document};
+use crate::document::{changed, checked, document, effect, pinged};
 
 /// Returns the name of a node or a port.
 fn name(name: &str) -> Name {
@@ -53,46 +53,6 @@ fn wait<'g>(graph: &'g Graph, id: &str) -> &'g Wait {
         panic!("{id} is no wait");
     };
     wait
-}
-
-/// Returns the effect of the node of `id` in `graph`.
-fn effect<'g>(graph: &'g Graph, id: &str) -> &'g Effect {
-    let Shape::Effect(effect) = shape(graph, id) else {
-        panic!("{id} is no effect");
-    };
-    effect
-}
-
-/// Returns the graph of a start and a node of `shop.ping@1`, whose node states `node` beside
-/// its kind and whose manifest states `manifest` beside its own fields, each an object of fields
-/// to add.
-fn pinged(node: &Value, manifest: &Value) -> Graph {
-    let mut ping = json!({"id": "ping", "kind": "shop.ping@1"});
-    ping.as_object_mut()
-        .unwrap()
-        .extend(node.as_object().unwrap().clone());
-    let mut stated = json!({
-        "manifest": 1,
-        "kind": "shop.ping",
-        "version": "1",
-        "shape": "effect",
-        "description": "Ping a desk.",
-        "config": {"type": "object", "additionalProperties": false},
-        "ports": {"main": {"schema": {"type": "object", "required": ["pong"]}}}
-    });
-    stated
-        .as_object_mut()
-        .unwrap()
-        .extend(manifest.as_object().unwrap().clone());
-    let document = json!({
-        "kinegraph": 1,
-        "name": "pings",
-        "nodes": [{"id": "start", "kind": "on_start@1"}, ping],
-        "edges": [{"from": "start", "to": "ping"}]
-    });
-    let lock_file = json!({"lock": 1, "kinds": [stated]});
-    let lock_file: LockFile = crate::lock::checked(&lock_file).unwrap();
-    checked_beside(&document, &lock_file).unwrap()
 }
 
 /// Each node of kinegraph's own kinds gives its work by its shape, each value that may be an
@@ -188,7 +148,7 @@ fn each_of_kinegraph_s_own_kinds_gives_its_work_by_its_shape() {
 ///   object written.
 #[test]
 fn an_effect_gives_its_work_by_its_kind_s_manifest() {
-    let graph = pinged(&json!({}), &json!({}));
+    let graph = pinged(&json!({}), &json!({})).unwrap();
     let ping = effect(&graph, "ping");
     let retry = ping.retry();
     assert_eq!(
@@ -207,24 +167,22 @@ fn an_effect_gives_its_work_by_its_kind_s_manifest() {
     let schema = json!({"type": "object", "required": ["pong"]});
     assert_eq!(ping.main_schema(), schema.as_object().unwrap());
     assert_eq!(ping.with(), None);
-    let graph = pinged(&json!({"with": {}}), &json!({}));
+    let graph = pinged(&json!({"with": {}}), &json!({})).unwrap();
     assert_eq!(effect(&graph, "ping").with(), Some(&serde_json::Map::new()));
 }
 
 /// Each position of `main`'s schema that the manifest leaves to the node is the schema that the
-/// node's field holds, or `{}`, the schema of `unknown`, where the node leaves the field out;
-/// a node's own schema is not walked, and every other position stays as written (manifest §3,
-/// types §2.1).
+/// node's field holds, or `{}`, the schema of `unknown`, where the node leaves the field out,
+/// and every other position stays as written (manifest §3, types §2.1).
 ///
 /// Scenario: `main` emits an object whose `data` is stated by `data_schema`, whose `list` holds
 /// items stated by `item_schema`, whose `rest` is stated by `rest_schema`, and whose `plain` is
-/// text; the node writes `data_schema`, a schema that itself says `x-stated-by`, and
+/// text; the node writes `data_schema`, an object's schema with a property `inner`, and
 /// `item_schema`, and leaves out `rest_schema`. Then `main`'s whole schema is stated by
 /// `data_schema`, and the node writes that field alone.
 ///
 /// Expected behavior:
-/// - `data` is the node's schema as written, its own `x-stated-by` in it; the items are the
-///   node's; `rest` is `{}`; `plain`, `list`'s `type` and `required` are the manifest's;
+/// - `data` is the node's schema as written; the items are the node's; `rest` is `{}`; `plain`, `list`'s `type` and `required` are the manifest's;
 /// - then the whole schema is the node's.
 #[test]
 fn a_position_that_the_node_states_is_the_node_s_schema() {
@@ -244,10 +202,10 @@ fn a_position_that_the_node_states_is_the_node_s_schema() {
         },
         "required": ["data"]
     });
-    let own = json!({"type": "object", "properties": {"inner": {"x-stated-by": "other"}}});
+    let own = json!({"type": "object", "properties": {"inner": {"type": "string"}}});
     let with = json!({"data_schema": own, "item_schema": {"type": "integer"}});
     let manifest = json!({"config": config, "ports": {"main": {"schema": main}}});
-    let graph = pinged(&json!({"with": with}), &manifest);
+    let graph = pinged(&json!({"with": with}), &manifest).unwrap();
     let resolved = json!({
         "type": "object",
         "properties": {
@@ -264,7 +222,7 @@ fn a_position_that_the_node_states_is_the_node_s_schema() {
     );
     let whole = json!({"x-stated-by": "data_schema"});
     let manifest = changed(manifest, "/ports/main/schema", Some(whole));
-    let graph = pinged(&json!({"with": {"data_schema": own}}), &manifest);
+    let graph = pinged(&json!({"with": {"data_schema": own}}), &manifest).unwrap();
     assert_eq!(
         effect(&graph, "ping").main_schema(),
         own.as_object().unwrap()
@@ -343,21 +301,22 @@ fn each_field_is_the_node_s_else_the_manifest_s_else_the_document_page_s() {
                 json!({"retry": {field: value}})
             }
         };
-        let both = pinged(&stated(&node), &stated(&manifest));
+        let both = pinged(&stated(&node), &stated(&manifest)).unwrap();
         assert_eq!(read(effect(&both, "ping")), node, "{field}: both");
-        let only = pinged(&json!({}), &stated(&manifest));
+        let only = pinged(&json!({}), &stated(&manifest)).unwrap();
         assert_eq!(
             read(effect(&only, "ping")),
             manifest,
             "{field}: the manifest"
         );
-        let neither = pinged(&json!({}), &json!({}));
+        let neither = pinged(&json!({}), &json!({})).unwrap();
         assert_eq!(read(effect(&neither, "ping")), left_out, "{field}: neither");
     }
     let both = pinged(
         &json!({"retry": {"factor": 3}}),
         &json!({"retry": {"attempts": 4}}),
-    );
+    )
+    .unwrap();
     let retry = effect(&both, "ping").retry();
     assert_eq!((retry.attempts().get(), retry.factor()), (4, 3.0));
 }

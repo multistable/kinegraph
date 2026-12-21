@@ -196,9 +196,13 @@ impl Effect {
     /// Returns the schema of what the node emits on its port `main`: its kind's manifest's, in
     /// which each position that the manifest leaves to the node with `x-stated-by` is the
     /// schema that the node's field of that name holds, or, where the node leaves the field
-    /// out, `{}`, the schema of `unknown` (manifest §3, types §2.1). A schema that the node states
-    /// holds no reference, base, anchor or `$schema`, which the check refuses, since here they
-    /// would be resolved against the root of this whole schema and not of the node's own.
+    /// out, `{}`, the schema of `unknown` (manifest §3, types §2.1).
+    ///
+    /// The check refuses what would read the node's schema otherwise than on its own, as types
+    /// §2.1 reads it: in it, a reference, a base or an anchor, which would be resolved against
+    /// the root of this whole schema, and `$schema`; and, in the manifest's, a `$schema` that
+    /// names another draft than 2020-12. It refuses `x-stated-by` in the node's schema too, so
+    /// that this schema holds no position left to a node, whatever the node wrote.
     #[must_use]
     pub fn main_schema(&self) -> &Map<String, Value> {
         &self.main_schema

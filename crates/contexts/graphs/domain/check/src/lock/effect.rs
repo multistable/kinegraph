@@ -137,7 +137,8 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
 
 /// Judges an effect's `ports`, at `at`: `main` alone, with the schema of what it emits, and no
 /// `closes` or `cap`; and each `x-stated-by` in that schema, alone in its position, against
-/// `config` where its fields were read (manifest §3, §7, 5 and 8).
+/// `config` where its fields were read (manifest §3, §7, 5 and 8). A schema that leaves a
+/// position to the node names no draft but 2020-12, by which the node's schema is read.
 fn ports(
     findings: &mut Findings,
     at: &Pointer,
@@ -193,10 +194,12 @@ fn main(
     let Some(schema) = schema.and_then(|schema| findings.schema(&at.key("schema"), schema)) else {
         return;
     };
+    let mut marked = false;
     schemas::positions(&schema, &at.key("schema"), &mut |position, at| {
         let Some(stated_by) = position.get("x-stated-by") else {
             return;
         };
+        marked = true;
         for keyword in position.keys().filter(|keyword| *keyword != "x-stated-by") {
             let quoted = Value::from(keyword.as_str());
             let message = format!(
@@ -238,6 +241,28 @@ fn main(
                 "\"x-stated-by\" names a field that takes no expression, and {quoted} takes one."
             );
             findings.add(at, message);
+        }
+    });
+    if marked {
+        drafted(findings, &at.key("schema"), &schema);
+    }
+}
+
+/// The draft that a schema that a node states is read by (types §2.1).
+const DRAFT: &str = "https://json-schema.org/draft/2020-12/schema";
+
+/// Adds a finding at each `$schema` of `schema`, a port's schema at `at` that leaves a position
+/// to the node, that names another draft than [`DRAFT`]: the node's schema, put in at that
+/// position, would be read by the draft that the port's schema names.
+fn drafted(findings: &mut Findings, at: &Pointer, schema: &Map<String, Value>) {
+    schemas::positions(schema, at, &mut |position, at| {
+        if position.get("$schema").is_some_and(|named| *named != DRAFT) {
+            let message = format!(
+                "This build does not check a port's schema that leaves a position to the node and \
+                 names another draft than {}, by which the node's schema is read.",
+                Value::from(DRAFT)
+            );
+            findings.add(at.key("$schema"), message);
         }
     });
 }

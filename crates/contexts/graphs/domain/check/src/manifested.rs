@@ -4,13 +4,15 @@
 //! fields that `config` declares, each holding a form that its position takes (manifest §2,
 //! document §4, §7, 1 and 10).
 //!
-//! What this build does not check is refused, never tried: a node of a kind whose manifest
-//! states `non_retryable_error_types` or `connection`; a node's own `non_retryable_error_types`
-//! and `connection`; what a position that takes a template or a secret holds; a literal at any
-//! position but one that `x-stated-by` names, since the check would read the position's type to
-//! judge it; and, in a schema that a field named by `x-stated-by` holds, a reference, a base, an
-//! anchor or `$schema`, which would be resolved against the port's whole schema. An expression stands where its position takes one, and its text is kept
-//! as written.
+//! What this build does not check is refused, never tried: a node of a kind whose manifest states
+//! `non_retryable_error_types` or `connection`; a node's own `non_retryable_error_types` and
+//! `connection`; what a position that takes a template or a secret holds; a literal at any position
+//! but one that `x-stated-by` names, since the check would read the position's type to judge it;
+//! and, in a schema that a field named by `x-stated-by` holds, a reference, a base, an anchor,
+//! which would be resolved against the port's whole schema, or `$schema`, since the port's schema
+//! names the draft that reads it. Such a schema holds no `x-stated-by` either: that keyword marks a
+//! position of a manifest's port. An expression stands where its position takes one, and its text
+//! is kept as written.
 
 use std::collections::BTreeSet;
 
@@ -123,7 +125,7 @@ fn configuration(
             }
             (None, Form::Literal) if stated_by.contains(field.as_str()) => {
                 if let Some(schema) = findings.schema(&at, value) {
-                    referring(findings, &at, &schema);
+                    stated_schema(findings, &at, &schema);
                 }
             }
             (Some(Takes::Expression) | None, Form::Literal) => literal(findings, at),
@@ -131,35 +133,42 @@ fn configuration(
     }
 }
 
-/// The keywords that a schema resolves against the root of the whole that it stands in: a
-/// reference, a base, an anchor and the dialect.
-const REFERRING: [&str; 6] = [
-    "$ref",
-    "$dynamicRef",
-    "$id",
-    "$anchor",
-    "$dynamicAnchor",
-    "$schema",
-];
-
-/// Adds a finding at each keyword of [`REFERRING`] at a position of `schema`, the schema that a
-/// node's field at `at` states for a position of a port: put in whole at that position of
-/// `main`'s schema, it would be resolved against the port's whole schema, where types §2.1
-/// reads it on its own. A value of `enum`, `const`, `default` or `examples` is no position.
-fn referring(findings: &mut Findings, at: &Pointer, schema: &Map<String, Value>) {
+/// Adds a finding at each keyword that `schema`, the schema that a node's field at `at` states
+/// for a position of a port, holds at any of its positions and may not hold once it is put in
+/// whole at that position of `main`'s schema, where types §2.1 reads it on its own, as
+/// [`unstated`] says. A value of `enum`, `const`, `default` or `examples` is no position.
+fn stated_schema(findings: &mut Findings, at: &Pointer, schema: &Map<String, Value>) {
     schemas::positions(schema, at, &mut |position, at| {
-        for keyword in REFERRING
-            .into_iter()
-            .filter(|keyword| position.contains_key(*keyword))
-        {
-            let quoted = Value::from(keyword);
-            let message = format!(
-                "This build does not check {quoted} in a schema that a node states for a position \
-                 of a port, since it would be resolved against the port's whole schema."
-            );
-            findings.add(at.key(keyword), message);
+        for keyword in position.keys() {
+            if let Some(message) = unstated(keyword) {
+                findings.add(at.key(keyword), message);
+            }
         }
     });
+}
+
+/// Returns the finding of `keyword` at a position of a schema that a node states for a position
+/// of a port, where it may not stand: a reference, a base or an anchor, which would be resolved
+/// against the port's whole schema; `$schema`, since the port's schema names the draft that
+/// reads the node's; and `x-stated-by`, which marks a position of a manifest's port. None where
+/// it may.
+fn unstated(keyword: &str) -> Option<String> {
+    let quoted = Value::from(keyword);
+    match keyword {
+        "$ref" | "$dynamicRef" | "$id" | "$anchor" | "$dynamicAnchor" => Some(format!(
+            "This build does not check {quoted} in a schema that a node states for a position of \
+             a port, since it would be resolved against the port's whole schema."
+        )),
+        "$schema" => Some(format!(
+            "This build does not check {quoted} in a schema that a node states for a position of \
+             a port, since the port's schema names the draft that reads it."
+        )),
+        "x-stated-by" => Some(format!(
+            "{quoted} marks a position of a manifest's port that each node states, and this schema \
+             is a node's, where it marks none."
+        )),
+        _ => None,
+    }
 }
 
 /// Adds the finding, at `at`, of what a position that takes `what`, a template or a secret,
