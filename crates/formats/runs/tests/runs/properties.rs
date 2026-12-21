@@ -16,6 +16,7 @@ use proptest::collection::{btree_map, btree_set, vec};
 use proptest::option::of;
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
 use proptest::prop_assert_eq;
+use proptest::sample::select;
 use proptest::test_runner::TestRunner;
 use serde_json::{Map, Value};
 
@@ -219,15 +220,16 @@ fn names() -> impl Strategy<Value = Name> {
     "[A-Za-z0-9_-]{1,8}".prop_map(Name)
 }
 
-/// Returns firings of three nodes, so that firings share a node, each under a tag in the machine's form: a list of up to three steps, each a port's name or an item's index.
+/// Returns firings of three nodes, so that firings share a node, whose names hold an upper-case letter, a digit, `-` and `_` among them, each under a tag that is a text which looks like a written list: a flat list of up to three names and indexes. The format holds a tag as text and does not know its form.
 fn firings() -> impl Strategy<Value = Firing> {
     let step = prop_oneof![
         "[a-z]{1,4}".prop_map(Value::from),
         (0_u32..20).prop_map(Value::from),
     ];
     let tag = vec(step, 0..4).prop_map(|steps| Value::Array(steps).to_string());
-    ("[abc]", tag).prop_map(|(node, tag)| Firing {
-        node: Name(node),
+    let node = select(vec!["Check_2", "a-b", "z"]);
+    (node, tag).prop_map(|(node, tag)| Firing {
+        node: Name(node.to_owned()),
         tag: Tag(tag),
     })
 }
@@ -327,7 +329,7 @@ fn states() -> impl Strategy<Value = State> {
 
 /// Each state is read back from what it writes as itself.
 ///
-/// Scenario: 256 generated states are written as JSON text and read back from it. Each holds up to eight firings, of three nodes so that firings share a node, in any phase, under tags in the machine's form; up to eight tokens, taken ids, open jobs and open timers, keys of any characters; and one of the five statuses.
+/// Scenario: 256 generated states are written as JSON text and read back from it. Each holds up to eight firings, of three nodes so that firings share a node, in any phase, under tags that are texts which look like written lists of names and indexes; up to eight tokens, taken ids, open jobs and open timers, keys of any characters; and one of the five statuses.
 ///
 /// Expected behavior:
 /// - each is read back from its text, which the exact reader takes, as the state that was written.

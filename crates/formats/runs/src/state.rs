@@ -3,7 +3,7 @@
 //!
 //! These are the parts that the three occurrences here make: the run's edition and revision, its id, space and start, its trigger and input; every firing with its phase; the log of tokens; the ids that were taken; the jobs and the timers that are open; and the run's status. Each other part comes with the occurrence that makes it, and the run's caller with calls.
 //!
-//! A state is written as an object, and what it holds by a key as a list in the order of the keys: firings by node, then by tag, each by its text, and the rest by the key's text. A state has one written form, and is read only from it. An edition fixes how a state is written (versions §2), and a runner reads a snapshot to save the next one, so a member that the build does not know would be lost, and a list out of order would be saved in another order. The reader reads the value, reads the state from it, writes the state again, and refuses the value where the two differ, with the place of the first difference as a pointer and never a value. Inside what is data, the input, a payload and a configuration, nothing can differ: a value is written as it was read.
+//! A state is written as an object, and what it holds by a key as a list in the order of the keys: firings by node, then by tag, each by its text, and the rest by the key's text. A state is read only where its value is one that this build writes. An edition fixes how a state is written (versions §2), and a runner reads a snapshot to save the next one, so a member that the build does not know would be lost, and a list out of order would be saved in another order. The reader reads the value, reads the state from it, writes the state again, and refuses the value where the two differ, with the place of the first difference as a pointer and never a value. It judges the value, never the text: the order of an object's members, white space, and how a number or a text is spelled are not judged, and of a member named twice the last is read. What a state holds is read so within it; a part read alone is read as serde derives its reader, past a member that it does not know. Inside what is data, the input, a payload and a configuration, nothing can differ: a value is written as it was read.
 //!
 //! That costs a state's reading one pass more over the value: it is read as a value, read from that value, and written again to be compared.
 
@@ -24,7 +24,7 @@ use crate::{
     AttemptKey, Edition, Error, Instant, JobKey, Phase, RunId, SecretRead, Status, Tag, TimerKey,
 };
 
-/// A run's state, of the parts that the three occurrences here make (machine §7). It is read only as this build writes it.
+/// A run's state, of the parts that the three occurrences here make (machine §7). It is read only where its value is one that this build writes.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct State {
@@ -209,7 +209,7 @@ impl Serialize for State {
 }
 
 impl<'de> Deserialize<'de> for State {
-    /// Reads a state only as this build writes it: the value is read, the state is read from it and written again, and the value is refused where the two differ.
+    /// Reads a state only where its value is one that this build writes: the value is read, the state is read from it and written again, and the value is refused where the two differ.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let read = Value::deserialize(deserializer)?;
         let state = Self::deserialize(&read).map_err(D::Error::custom)?;
@@ -217,7 +217,8 @@ impl<'de> Deserialize<'de> for State {
         match exact::first_difference(&read, &written) {
             None => Ok(state),
             Some(at) => Err(D::Error::custom(format!(
-                "a state that this build does not write so: it differs first at the pointer \"{at}\""
+                "a state that this build does not write so: it differs first at the pointer {}",
+                Value::String(at.to_string())
             ))),
         }
     }

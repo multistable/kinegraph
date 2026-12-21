@@ -238,75 +238,93 @@ fn a_state_that_is_not_written_so_is_refused() {
     }
 }
 
-/// A state whose list held by a key is out of order, or names a key twice, is refused.
+/// A state whose list held by a key is out of order, or names a key twice, is refused, at the place where what it writes back first differs.
 ///
-/// Scenario: the literal is read with each list that is held by a key put out of order, and with a key named twice in it.
+/// Scenario: the literal is read with each list that is held by a key put out of order, and with a key named twice in it, with equal members and with unequal ones.
 ///
 /// Expected behavior:
-/// - firings out of the order of their nodes, or of their tags, and a firing named twice are refused;
-/// - taken ids out of order, or one taken twice, are refused;
-/// - open jobs out of the order of their keys, and a job's key named twice, are refused;
-/// - open timers out of the order of their keys, and a timer's key named twice, are refused.
+/// - out of order, each is refused at the first entry's member that its order goes by and that differs: a firing's node or tag, a taken id's key, a job's or a timer's key;
+/// - a key named twice with equal members is refused at the second entry's place, which nothing is written back at;
+/// - a key named twice with unequal members is refused at the first member that differs from the last, which is what is read: a job's attempt, a timer's instant.
 #[test]
 fn a_list_out_of_order_or_with_a_key_twice_is_refused() {
     let firing = |node: &str, tag: &str| json!({"node": node, "tag": tag, "phase": "pending"});
     let attempt = json!({"occurrence": "attempt_settled", "key": ATTEMPT});
     let timer = json!({"occurrence": "timer_fired", "key": TIMER});
-    let job = |key: &str| json!({"key": key, "node": "refund", "tag": "[]", "attempt": 1, "config": {}, "secrets": []});
-    let open = |key: &str| json!({"key": key, "name": "wait", "node": "pause", "tag": "[]", "set_at": "2026-12-21T09:30:00Z", "at": "2026-12-21T09:31:00Z"});
-    for (case, refused) in [
+    let job = |key: &str, attempt: u32| json!({"key": key, "node": "refund", "tag": "[]", "attempt": attempt, "config": {}, "secrets": []});
+    let open = |key: &str, at: &str| json!({"key": key, "name": "wait", "node": "pause", "tag": "[]", "set_at": "2026-12-21T09:30:00Z", "at": at});
+    let (early, late) = ("2026-12-21T09:31:00Z", "2026-12-21T09:32:00Z");
+    for (case, refused, place) in [
         (
-            "firings out of the order of their nodes",
+            "firings out of the order of their nodes: the first's node differs",
             with("/firings", json!([firing("b", "[]"), firing("a", "[]")])),
+            "/firings/0/node",
         ),
         (
-            "firings out of the order of their tags",
+            "firings of one node out of the order of their tags: the first's tag differs",
             with(
                 "/firings",
                 json!([firing("a", "[\"b\"]"), firing("a", "[\"a\"]")]),
             ),
+            "/firings/0/tag",
         ),
         (
-            "a firing named twice",
+            "a firing named twice, alike: one is written back, so the second's place differs",
             with("/firings", json!([firing("a", "[]"), firing("a", "[]")])),
+            "/firings/1",
         ),
         (
-            "taken ids out of order",
+            "taken ids out of order: the first's key differs",
             with("/taken", json!([timer, attempt])),
+            "/taken/0/key",
         ),
         (
-            "an id taken twice",
+            "an id taken twice: one is written back, so the second's place differs",
             with("/taken", json!([attempt, attempt])),
+            "/taken/1",
         ),
         (
-            "jobs out of the order of their keys",
-            with("/jobs", json!([job("b"), job("a")])),
+            "jobs out of the order of their keys: the first's key differs",
+            with("/jobs", json!([job("b", 1), job("a", 1)])),
+            "/jobs/0/key",
         ),
         (
-            "a job's key named twice",
-            with("/jobs", json!([job("a"), job("a")])),
+            "a job's key named twice, unlike: the last is read, so the first's attempt differs",
+            with("/jobs", json!([job("a", 1), job("a", 2)])),
+            "/jobs/0/attempt",
         ),
         (
-            "timers out of the order of their keys",
-            with("/timers", json!([open("b"), open("a")])),
+            "timers out of the order of their keys: the first's key differs",
+            with("/timers", json!([open("b", early), open("a", early)])),
+            "/timers/0/key",
         ),
         (
-            "a timer's key named twice",
-            with("/timers", json!([open("a"), open("a")])),
+            "a timer's key named twice, unlike: the last is read, so the first's instant differs",
+            with("/timers", json!([open("a", early), open("a", late)])),
+            "/timers/0/at",
         ),
     ] {
-        assert_eq!(read::<State>(&refused), None, "{case}");
+        let read = serde_json::from_value::<State>(refused).map_err(|refusal| refusal.to_string());
+        assert_eq!(read, Err(differs_at(place)), "{case}");
     }
 }
 
-/// A state is read only as this build writes it, and the refusal names the place of the first difference.
+/// Returns the refusal of a state that differs first at `place`, with the place written as a JSON text.
+fn differs_at(place: &str) -> String {
+    format!(
+        "a state that this build does not write so: it differs first at the pointer {}",
+        Value::String(place.to_owned())
+    )
+}
+
+/// A state is read only where its value is one that this build writes, and the refusal names the place of the first difference.
 ///
-/// Scenario: the literal is read with a member `note` added at each depth, at the top, to a firing, to the token, to a taken id, to the job, to the timer and to the error of the failed firing; with an error added to a pending firing; and written as the list of its members' values, in their order.
+/// Scenario: the literal is read with a member `note` added at each depth, at the top, to a firing, to the token, to a taken id, to the job, to the timer and to the error of the failed firing; with a member whose name holds a quote, a slash and a tilde, at the top; with an error added to a pending firing; and written as the list of its members' values, in their order.
 ///
 /// Expected behavior:
-/// - each is refused, and the refusal names the place of the first difference as a pointer, the whole state for the list.
+/// - each is refused, and the refusal names the place of the first difference as a pointer written as a JSON text, so that a quote in a member's name is escaped, and the whole state for the list.
 #[test]
-fn a_state_is_read_only_as_this_build_writes_it() {
+fn a_state_is_read_only_where_this_build_writes_its_value() {
     let refusal = |value: Value| {
         serde_json::from_value::<State>(value).map_err(|refusal| refusal.to_string())
     };
@@ -339,6 +357,11 @@ fn a_state_is_read_only_as_this_build_writes_it() {
         );
     }
     cases.push((pending, "/firings/1/error"));
+    let mut quoted = literal();
+    if let Value::Object(members) = &mut quoted {
+        members.insert("a\"b/c~d".to_owned(), json!(1));
+    }
+    cases.push((quoted, "/a\"b~1c~0d"));
     let whole = literal();
     let members = [
         "edition",
@@ -358,11 +381,29 @@ fn a_state_is_read_only_as_this_build_writes_it() {
     .map(|member| whole[member].clone());
     cases.push((Value::Array(members.to_vec()), ""));
     for (value, place) in cases {
-        let expected = format!(
-            "a state that this build does not write so: it differs first at the pointer \"{place}\""
-        );
-        assert_eq!(refusal(value), Err(expected), "{place}");
+        assert_eq!(refusal(value), Err(differs_at(place)), "{place}");
     }
+}
+
+/// The value of a state is judged and not its text, so a member named twice is read as its last.
+///
+/// Scenario: the literal is written as text with its members in another order, with white space between, and with a status `failed` named before the literal's own.
+///
+/// Expected behavior:
+/// - it is read as the state of the literal, whose status is the last named.
+#[test]
+fn a_member_named_twice_is_read_as_its_last() {
+    let mut text = String::from("{ \"status\": \"failed\",\n");
+    if let Value::Object(members) = literal() {
+        let written: Vec<String> = (members.iter().rev())
+            .map(|(name, value)| format!("  {}: {value}", Value::String(name.clone())))
+            .collect();
+        text.push_str(&written.join(",\n"));
+    }
+    text.push_str("\n}");
+    let twice = serde_json::from_str::<State>(&text).ok();
+    assert_eq!(twice, read::<State>(&literal()));
+    assert_eq!(twice.map(|state| state.status), Some(Status::Running));
 }
 
 /// Firings come by node, then by tag, each by its text.
