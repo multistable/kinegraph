@@ -83,7 +83,7 @@ pub fn lookalikes() -> [(Value, Value); 10] {
     ]
 }
 
-/// Returns `value` changed at one position, which `seed` chooses, so that it is equal to it no more: a leaf in its type or its value, a list or an object in its length or in one of its items or fields, or any of them in its type.
+/// Returns `value` changed at one position, which `seed` chooses: a leaf in its type or its value, a list or an object in its length or in one of its items or fields, or any of them in its type. It is equal to `value` no more where each number in `value` is less than 2^53 in size and no object in it holds `"~": null`, as in every value that [`twins`] gives: a number of 2^53 or more may lose the `1.0` that is added to it, and such an object is the same with `"~": null` added again.
 #[must_use]
 pub fn changed(value: &Value, seed: u64) -> Value {
     let choice = seed % 4;
