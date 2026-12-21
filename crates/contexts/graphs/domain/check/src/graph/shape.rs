@@ -67,15 +67,15 @@ pub enum Mode {
 /// How long a wait lasts (kinds §4).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Wait {
-    pub(crate) duration_seconds: Duration,
+    pub(crate) duration_seconds: DurationSeconds,
 }
 
 /// How long a wait lasts, as its node writes `duration_seconds` (kinds §4): a literal, which the
 /// check has read, or an expression, which a run works out.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Duration {
+pub enum DurationSeconds {
     /// A literal: a whole number of seconds, from 1 to 2,592,000.
-    Seconds(NonZeroU32),
+    Literal(NonZeroU32),
     /// An expression, as written, which gives the number of seconds in a run.
     Expression(Value),
 }
@@ -174,7 +174,7 @@ impl Wait {
     /// Returns how long the wait lasts: a whole number of seconds from 1 to 2,592,000, or an
     /// expression as written.
     #[must_use]
-    pub fn duration_seconds(&self) -> &Duration {
+    pub fn duration_seconds(&self) -> &DurationSeconds {
         &self.duration_seconds
     }
 }

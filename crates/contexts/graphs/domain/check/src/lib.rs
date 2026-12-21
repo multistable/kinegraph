@@ -82,7 +82,8 @@ mod syntax;
 pub use check::check;
 pub use finding::{Finding, Location};
 pub use graph::{
-    Case, Choice, Duration, Edge, Effect, Graph, Mode, Node, Retry, Shape, Transform, Trigger, Wait,
+    Case, Choice, DurationSeconds, Edge, Effect, Graph, Mode, Node, Retry, Shape, Transform,
+    Trigger, Wait,
 };
 pub use lock::{LockFile, Manifest, check_lock_file};
 pub use parse::{Parsed, parse};

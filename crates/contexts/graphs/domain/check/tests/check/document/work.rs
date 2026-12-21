@@ -7,7 +7,7 @@ use std::num::NonZeroU32;
 
 use graphs::{Exhausted, Name};
 use kinegraph_check::{
-    Choice, Duration, Effect, Graph, LockFile, Mode, Shape, Transform, Trigger, Wait,
+    Choice, DurationSeconds, Effect, Graph, LockFile, Mode, Shape, Transform, Trigger, Wait,
 };
 use serde_json::{Value, json};
 
@@ -133,7 +133,7 @@ fn each_of_kinegraph_s_own_kinds_gives_its_work_by_its_shape() {
     let day = NonZeroU32::new(86_400).unwrap();
     assert_eq!(
         wait(&graph, "hold").duration_seconds(),
-        &Duration::Seconds(day)
+        &DurationSeconds::Literal(day)
     );
     let schema = json!({"type": "object"});
     let mapping = json!({"order_id": {"$expr": "event.order_id"}});
@@ -169,7 +169,7 @@ fn each_of_kinegraph_s_own_kinds_gives_its_work_by_its_shape() {
     assert_eq!(cases, [(&name("small"), &small), (&name("large"), &guard)]);
     assert_eq!(
         wait(&graph, "hold").duration_seconds(),
-        &Duration::Expression(seconds)
+        &DurationSeconds::Expression(seconds)
     );
 }
 

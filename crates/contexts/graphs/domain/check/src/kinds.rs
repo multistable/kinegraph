@@ -10,7 +10,7 @@ use pointer::Pointer;
 use serde_json::{Map, Value};
 
 use crate::findings::{Findings, Form, NO_EXPRESSION, Object, expression};
-use crate::graph::{Case, Choice, Duration, Mode, Shape, Transform, Trigger, Wait};
+use crate::graph::{Case, Choice, DurationSeconds, Mode, Shape, Transform, Trigger, Wait};
 
 /// A node's ports, each once, with where a finding of it points.
 pub(crate) type Ports = Vec<(Name, Pointer)>;
@@ -216,13 +216,13 @@ fn choice(with: &Map<String, Value>) -> Option<Choice> {
     clippy::cast_sign_loss,
     reason = "a whole number from 1 to 2,592,000 is a u32 exactly"
 )]
-fn duration(value: &Value) -> Option<Duration> {
+fn duration(value: &Value) -> Option<DurationSeconds> {
     match expression(value) {
         Form::Literal => {
             let seconds = value.as_f64().filter(|seconds| within(*seconds))?;
-            NonZeroU32::new(seconds as u32).map(Duration::Seconds)
+            NonZeroU32::new(seconds as u32).map(DurationSeconds::Literal)
         }
-        Form::Expression => Some(Duration::Expression(value.clone())),
+        Form::Expression => Some(DurationSeconds::Expression(value.clone())),
         Form::NoExpression => None,
     }
 }
