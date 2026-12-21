@@ -2,17 +2,14 @@
 //! A list's form is made of its items' forms, and a text's and a whole number's forms are those that `canonical` writes.
 
 use json_strategies::values;
-use kinegraph_canonical::{canonical, list, text, whole};
+use kinegraph_canonical::{list, text, whole};
 use proptest::collection::vec;
 use proptest::prelude::any;
 use proptest::prop_assert_eq;
 use proptest::test_runner::TestRunner;
 use serde_json::Value;
 
-/// Returns the canonical form of `value` as text.
-fn form(value: &Value) -> String {
-    String::from_utf8(canonical(value).unwrap()).unwrap()
-}
+use crate::written::form;
 
 /// The form of a list made from its items' forms is the canonical form of the list.
 ///

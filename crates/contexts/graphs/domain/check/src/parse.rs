@@ -2,6 +2,9 @@
 //! A file's text parsed into one JSON value, with where the text writes each value in it, or
 //! refused with the findings of what is wrong.
 
+mod lines;
+mod syntax;
+
 use std::collections::BTreeMap;
 
 use jsonc_parser::ast::{Array, Object, Value as Tree};
@@ -10,10 +13,9 @@ use jsonc_parser::{CollectOptions, ParseOptions};
 use pointer::{Pointer, Step, array_index};
 use serde_json::{Map, Number, Value};
 
+use self::lines::Lines;
 use crate::finding::{Finding, Location};
-use crate::lines::Lines;
 use crate::scan;
-use crate::syntax;
 
 /// JSON as RFC 8259 writes it: every allowance of the parser is off.
 const STRICT: ParseOptions = ParseOptions {
@@ -191,10 +193,10 @@ impl Walk<'_> {
         (value, written)
     }
 
-    /// Returns a number as the double nearest to what is written; null, and a finding where
-    /// it is written from, where no finite double holds it.
+    /// Returns a number as the double nearest to what is written, kept as a whole number where
+    /// it is one; null, and a finding where it is written from, where no finite double holds it.
     fn number(&mut self, written: &str, from: usize) -> Value {
-        if let Some(number) = written.parse::<f64>().ok().and_then(Number::from_f64) {
+        if let Some(number) = written.parse::<f64>().ok().and_then(kept) {
             return Value::Number(number);
         }
         self.wrong(
@@ -252,5 +254,27 @@ impl Walk<'_> {
             location: located(self.file, line, column),
             message,
         });
+    }
+}
+
+/// The largest magnitude to which every whole number is a double: 2^53 (types §2.6).
+const MOST_WHOLE: f64 = 9_007_199_254_740_992.0;
+
+/// Returns `double` as a number: a whole number where it has no fraction and its magnitude is
+/// at most 2^53, so that it is written with no fraction, `-0` as `0`; else the double itself,
+/// where it is finite. Either is one value with the double, as the canonical form writes it (types §2.6).
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a double with no fraction and a magnitude of at most 2^53 is held exactly by an integer of 64 bits, of its sign"
+)]
+fn kept(double: f64) -> Option<Number> {
+    if double.fract() != 0.0 || double.abs() > MOST_WHOLE {
+        return Number::from_f64(double);
+    }
+    if double >= 0.0 {
+        Some(Number::from(double as u64))
+    } else {
+        Some(Number::from(double as i64))
     }
 }

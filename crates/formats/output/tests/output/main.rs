@@ -11,6 +11,8 @@ mod connection_texts;
 mod contexts;
 mod deployment;
 mod files;
+#[path = "../../../runs/tests/runs/instant_texts.rs"]
+mod instant_texts;
 mod malformed;
 mod pages;
 mod problems;
@@ -27,6 +29,7 @@ mod tables;
 mod values;
 mod whoami;
 mod worker;
+#[cfg(test)]
 #[path = "../../../runs/tests/runs/calls.rs"]
 mod worker_values;
 mod written;

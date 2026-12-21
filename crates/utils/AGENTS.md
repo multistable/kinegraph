@@ -13,10 +13,10 @@
 ## Map
 
 - `crates/utils/found`: the kind of value found at a position: one of JSON's six, or missing, each written as its word.
-- `crates/utils/json-strategies`: the values that properties over JSON are checked over: values of every form, nested three deep; pairs made equal by construction; pairs of two types that look alike; and a value changed at one position.
+- `crates/utils/json-strategies`: the values that properties over JSON are checked over: values of every form (null, booleans, finite doubles, whole numbers of 64 bits, texts, lists and objects), nested three deep; pairs made equal by construction; pairs of two types that look alike; and a value changed at one position.
 - `crates/utils/listen`: the HTTP listener that holds every caller to its bounds.
 - `crates/utils/nesting`: how deep JSON's bytes nest: the bracket or the brace that opens the first level past a bound, counted outside texts in double quotes.
-- `crates/utils/pointer`: a JSON Pointer, as RFC 6901 writes one: built from keys and indexes, read from its text, and read back as its steps.
+- `crates/utils/pointer`: a JSON Pointer, as RFC 6901 writes one: built from keys and indexes, read from its text (or leniently, as a validator writes one), and read back as its steps.
 - `crates/utils/ui-files`: the files of the web page, embedded when the program is built.
 
 ## Language
@@ -25,6 +25,7 @@ Owns, each in RFC 6901's sense:
 
 - **pointer**: a JSON Pointer, from the whole of a value down to one value in it. The empty pointer is the whole value.
 - **step**, of a pointer: one key of an object or one index of a list, which the RFC calls a reference token. Its text does not tell a key from an index.
+- **lenient reading**, of a pointer's text: its steps read as the RFC reads them, but for a `~` that escapes nothing, which is read as itself with the character after it. It is for the text that a validator writes, and for no other.
 
 Owns, in JSON's sense:
 

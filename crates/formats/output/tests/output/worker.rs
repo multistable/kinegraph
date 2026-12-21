@@ -2,9 +2,11 @@
 //! The worker's calls, against the schema that the crate writes for them. The values are the runs crate's, whose own test holds the exact JSON that they write.
 
 use access::{ConnectionName, SecretName, Space};
+use kinegraph_runs::Instant;
 use serde_json::{Value, json};
 
 use crate::connection_texts::{admitted, refused};
+use crate::instant_texts::{ADMITTED as INSTANTS, REFUSED_FOR_CALENDAR, REFUSED_FOR_FORM};
 use crate::schemas::{complaints_at, complaints_of_at};
 use crate::space_texts::{ADMITTED, REFUSED};
 use crate::worker_values::{self as calls, written};
@@ -180,6 +182,36 @@ fn a_planted_body_or_reply_is_refused() {
     }
 }
 
+/// A deadline with an offset is refused where it stands. What `take` answers states an attempt as one of the cases of `Job`, and a validator names the attempt, at `/jobs/0`, as matching none of them; the definition of the case names the member.
+///
+/// Scenario: the first attempt in what `take` answers is given the deadline `2026-12-20T23:00:30+00:00`, and validated against `TakeReply` and, alone, against `EffectJob`.
+///
+/// Expected behavior:
+/// - against `TakeReply`, it has a complaint at `/jobs/0`;
+/// - against `EffectJob`, it has one complaint, at `/deadline`.
+#[test]
+fn a_deadline_with_an_offset_is_refused_where_it_stands() {
+    let space: Space = "team-a".parse().unwrap();
+    let mut reply = written(&calls::take_reply(&space));
+    plant(
+        &mut reply,
+        "/jobs/0/deadline",
+        Some(json!("2026-12-20T23:00:30+00:00")),
+    );
+    let at = |found: Result<Vec<String>, String>| -> Vec<String> {
+        found
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|complaint| complaint.rsplit_once(" at ").map(|(_, at)| at.to_owned()))
+            .collect()
+    };
+    assert_eq!(at(complaints("TakeReply", &reply)), ["/jobs/0"]);
+    assert_eq!(
+        at(complaints("EffectJob", &reply["jobs"][0])),
+        ["/deadline"]
+    );
+}
+
 /// Puts a fault at a JSON Pointer, in place of what stands there or as a member more of the object above it, or takes out what stands there where there is no fault. The pointer `""` with no fault leaves the value as it is.
 fn plant(value: &mut Value, pointer: &str, fault: Option<Value>) {
     if let (Some(there), Some(fault)) = (value.pointer_mut(pointer), fault.as_ref()) {
@@ -234,6 +266,42 @@ fn the_readers_and_the_schema_admit_the_same_names() {
         assert!(text.parse::<ConnectionName>().is_err(), "{text:?}");
         assert_ne!(
             complaints("ConnectionName", &json!(text)),
+            Ok(Vec::new()),
+            "{text:?}"
+        );
+    }
+}
+
+/// The reader of an instant and the schema's definition answer alike over the texts of a form, and the definition takes a text of the form that names no instant, since a pattern cannot know the calendar.
+///
+/// Scenario: each text of `instant_texts.rs` is read as an instant and validated against the definition `Instant` of `contracts/schemas/worker.v1.json`, read alone: the admitted, those refused for their form, among them one with a closing line feed, and those refused for the calendar.
+///
+/// Expected behavior:
+/// - each admitted text is an instant, and passes the definition;
+/// - each text refused for its form is none, and has a complaint, the one with a closing line feed among them, since this validator's `$` is the end of the text;
+/// - each text refused for the calendar is none, and passes the definition all the same: the reader refuses it, and the pattern cannot.
+#[test]
+fn the_reader_and_the_schema_admit_the_same_instants() {
+    for text in INSTANTS {
+        assert!(text.parse::<Instant>().is_ok(), "{text:?}");
+        assert_eq!(
+            complaints("Instant", &json!(text)),
+            Ok(Vec::new()),
+            "{text:?}"
+        );
+    }
+    for text in REFUSED_FOR_FORM {
+        assert!(text.parse::<Instant>().is_err(), "{text:?}");
+        assert_ne!(
+            complaints("Instant", &json!(text)),
+            Ok(Vec::new()),
+            "{text:?}"
+        );
+    }
+    for text in REFUSED_FOR_CALENDAR {
+        assert!(text.parse::<Instant>().is_err(), "{text:?}");
+        assert_eq!(
+            complaints("Instant", &json!(text)),
             Ok(Vec::new()),
             "{text:?}"
         );

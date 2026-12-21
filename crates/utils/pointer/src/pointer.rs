@@ -96,6 +96,27 @@ impl Pointer {
         (self.0.split('/').skip(1)).map(|step| step.replace("~1", "/").replace("~0", "~"))
     }
 
+    /// Returns the pointer whose steps `text` writes, each step read after its `/`, from its start, as RFC 6901 reads one, but for a `~` that neither `0` nor `1` follows: the parse refuses it, and this reads it as itself, with the character after it, which begins no escape. The pointer holds the RFC's text of the steps that were read; text before the first `/`, which no pointer holds, is not read.
+    ///
+    /// A validator writes such a text as the place of a keyword reached through a reference: it writes the reference's target as the schema wrote it, and a schema may name a key that holds `~` with the `~` unescaped, which the validator still resolves. This reading is for that text alone: a pointer's text from anywhere else is read by the parse, which refuses what is no pointer.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_pointer::Pointer;
+    ///
+    /// let pointer = Pointer::read_leniently("/$defs/a~b/~1c");
+    /// assert_eq!(pointer.as_str(), "/$defs/a~0b/~1c");
+    /// assert_eq!(pointer.steps().collect::<Vec<_>>(), ["$defs", "a~b", "/c"]);
+    /// ```
+    #[must_use]
+    pub fn read_leniently(text: &str) -> Self {
+        let steps: Vec<Step> = (text.split('/').skip(1))
+            .map(|step| Step::Key(read_step_leniently(step)))
+            .collect();
+        Self::of(&steps)
+    }
+
     /// Returns the pointer that `text` writes, which it keeps, or why it writes none.
     fn written(text: String) -> Result<Self, NotAPointer> {
         if !text.is_empty() && !text.starts_with('/') {
@@ -109,6 +130,24 @@ impl Pointer {
         }
         Ok(Self(text))
     }
+}
+
+/// Returns a step's text with its escapes read from its start: `~0` as `~`, `~1` as `/`, and a `~` that neither follows as itself, with the character after it, which begins no escape.
+fn read_step_leniently(step: &str) -> String {
+    let mut read = String::with_capacity(step.len());
+    let mut characters = step.chars();
+    while let Some(character) = characters.next() {
+        if character != '~' {
+            read.push(character);
+            continue;
+        }
+        match characters.next() {
+            Some('0') | None => read.push('~'),
+            Some('1') => read.push('/'),
+            Some(other) => read.extend(['~', other]),
+        }
+    }
+    read
 }
 
 impl fmt::Display for Pointer {

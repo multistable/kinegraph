@@ -7,8 +7,9 @@ handler takes, its port `main` from the model that it gives, its description fro
 and its failures from the classes that state them. What the library cannot work out of the code is
 refused where the handler is decorated, with its reason.
 
-`Effect.attempt` does one attempt at a job as a worker is handed it, and returns what the worker
-settles it with: the result, or the failure that the kind's code or the library made (worker §2 to
+`Effect.attempt` does one attempt at a job as a worker is handed it, with its secrets in, and
+returns the body that the worker settles it with, each secret's value withheld where it stands as
+it was given: the result, or the failure that the kind's code or the library made (worker §2 to
 §4, errors §3.1).
 """
 
@@ -18,11 +19,12 @@ import traceback
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from enum import Enum
+from pathlib import Path
 from typing import ClassVar, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, GetJsonSchemaHandler, ValidationError
+from pydantic import BaseModel, GetJsonSchemaHandler, JsonValue, ValidationError
 from pydantic.json_schema import JsonSchemaValue
-from pydantic_core import CoreSchema
+from pydantic_core import CoreSchema, SchemaValidator
 
 from kinegraph.graphs import manifest
 from kinegraph.manifested import (
@@ -36,6 +38,7 @@ from kinegraph.manifested import (
     violation_of,
 )
 from kinegraph.runs.calls import EffectJob, Failure, SettleFailure, SettleResult
+from kinegraph.runs.secret import NotInForm, filled, withheld
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -107,7 +110,8 @@ class StatedFailure(Exception):  # noqa: N818 -- runs' word for what an attempt 
         """Makes the failure.
 
         Args:
-            message: Text for a person. Nothing decides by it.
+            message: Text for a person. Nothing decides by it. It holds no secret: that rule is
+                the code's to keep, and withholding is the net under it (worker §2).
             retryable: False where another attempt could not help.
             details: The error's details, a `Details`, where it holds any.
             retry_after_seconds: How long to wait before another attempt, where the code knows.
@@ -161,6 +165,11 @@ class Effect(Generic[ConfigT, OutputT]):
         """The model of what the handler gives on `main`."""
         self._handler = handler
         self._stated = stated
+        # Reads a configuration as JSON by the model's schema, which carries how the model reads,
+        # with the JSON reader's cache of strings off, which would hold a secret's value past its
+        # attempt. It does not take what the model sets for the text of its errors, its title and
+        # `hide_input_in_errors`: the library reads an error's details, never its text.
+        self._reader = SchemaValidator(config.__pydantic_core_schema__, {"cache_strings": False})
 
     def manifest(self) -> str:
         """Returns the kind's manifest, as JSON text."""
@@ -170,34 +179,68 @@ class Effect(Generic[ConfigT, OutputT]):
         """Does the handler's work for an attempt at a job, as a test or a worker asks for it."""
         return await self._handler(job, config)
 
-    async def attempt(self, handed: EffectJob) -> SettleResult | SettleFailure:
-        """Does one attempt at a job as a worker is handed it, and returns what it settles with.
+    async def attempt(
+        self, handed: EffectJob, *, secrets: Path | None = None
+    ) -> dict[str, JsonValue]:
+        """Does one attempt at a job as a worker is handed it, and returns the body it settles with.
 
-        The configuration is read as JSON, as it arrives, by the model that the handler takes. One
-        that the model refuses fails the attempt with `config.violated`, whose details are the
-        first violation that the model found. What the handler gives is the result, as the port's
-        schema writes it. A `StatedFailure` that the handler raises fails the attempt with its own
-        error type. Any other error fails it with `attempt.crashed`, which another attempt may
-        mend (errors §3.1): an error of the kind's code, and one of a body that the library's
-        models refuse or cannot write, such as a stated failure whose wait is negative or a result
-        that holds `inf`. So every error gives a body. A cancel is not caught: where the worker
-        asked for it, the attempt settles nothing, and where it did not, as a handler that raises
-        `CancelledError` itself does, the worker fails the attempt as `attempt.crashed`.
+        `secrets` is the folder of secrets, as `KINEGRAPH_SECRETS` names it. Each secret that the
+        configuration reads is found in its file there, now, and put at its position; the first
+        that is not found fails the attempt with `secret.not_found`, and the kind's code is not
+        run (worker §2). The configuration with its secrets in is read as JSON, as it arrives, by
+        the model that the handler takes, and none of its texts is kept in the JSON reader's cache
+        of strings. One that the model refuses fails the attempt with
+        `config.violated`, whose details are the first violation that the model found. What the
+        handler gives is the result, as the port's schema writes it. A `StatedFailure` that the
+        handler raises fails the attempt with its own error type. Any other error fails it with
+        `attempt.crashed`, which another attempt may mend (errors §3.1): an error of the kind's
+        code, and one of a body that the library's models refuse or cannot write, such as a stated
+        failure whose wait is negative or a result that holds `inf`. So every error gives a body.
+        A cancel is not caught: where the worker asked for it, the attempt settles nothing, and
+        where it did not, as a handler that raises `CancelledError` itself does, the worker fails
+        the attempt as `attempt.crashed`.
+
+        The body is given back as the JSON object that the worker writes: written by its model,
+        which judges it, and read back, and then each secret's value that the attempt was given is
+        withheld from its texts and its keys, where it stands as it was given; one that a text
+        holds escaped or cut, as an error's text may, is not found (worker §2). It is not judged
+        again: once a value was withheld,
+        it may no longer be in its model's form, as where an error type held one, and the engine
+        judges it, as it judges every body.
+
+        Raises:
+            NotInForm: Where a read of a secret names no position of the configuration that holds
+                null, which is not a job as worker §2 writes one: nothing is filled, and the
+                kind's code is not run. A `NotInForm` that the kind's code raises crashes the
+                attempt, as any other error does.
+
         """
         try:
-            body = await self._attempted(handed)
-            # The body is written once here, so that one that cannot be written fails its attempt
-            # where the worker would fail to send it.
-            body.written()
+            made = filled(handed, secrets)
+        except NotInForm:
+            raise
         except Exception as error:  # noqa: BLE001 -- every error fails the attempt, as it says
-            return crashed(handed, _said(error))
-        return body
-
-    async def _attempted(self, handed: EffectJob) -> SettleResult | SettleFailure:
-        """Does one attempt, and returns what it settles with, or raises where no body holds it."""
-        given = handed.given.config
+            return withheld(crashed(handed, _said(error)), ())
+        values = () if isinstance(made, Failure) else made.values
         try:
-            config = self.config.model_validate_json(json.dumps(given))
+            if isinstance(made, Failure):
+                body = SettleFailure(
+                    protocol=1, key=handed.key, attempt=handed.attempt, failure=made
+                )
+            else:
+                body = await self._attempted(handed, made.config)
+            settled = withheld(body, values)
+        except Exception as error:  # noqa: BLE001 -- every error fails the attempt, as it says
+            settled = withheld(crashed(handed, _said(error)), values)
+        return settled
+
+    async def _attempted(self, handed: EffectJob, given: JsonValue) -> SettleResult | SettleFailure:
+        """Does one attempt with its configuration given, and returns what it settles with.
+
+        It raises where no body holds what happened.
+        """
+        try:
+            config: BaseModel = self._reader.validate_json(json.dumps(given))
         except ValidationError as error:
             violation = violation_of(error, given)
             message = (
@@ -250,6 +293,9 @@ def effect(  # noqa: PLR0913 -- a keyword for each field of a manifest that its 
 
         @effect("shop.refund@1", examples=[Example(Refund(order_id="o1", cents=500), ...)])
         async def refund(job: Job, config: Refund) -> Receipt: ...
+
+    The handler puts no secret in what it gives back, and lets no error that holds one leave it:
+    that rule is the code's to keep, and withholding is the net under it (worker §2).
 
     Args:
         kind: The kind and its version, as a node writes them, such as `shop.refund@1`.
@@ -419,7 +465,10 @@ def _said(error: Exception) -> str:
     """Returns an error as Python says it in a traceback, as text that UTF-8 can always write.
 
     The standard library says `<exception str() failed>` for a text that cannot be read, and a lone
-    surrogate is written as its escape.
+    surrogate is written as its escape. Only the line feed that closes what it says is dropped, so
+    an error's own text is kept whole. A secret's value that stands in it as it was given is found
+    and withheld; one that the error's text holds escaped, as a `KeyError` writes its key, or cut,
+    as the model library writes a long input, is not (worker §2).
     """
-    said = "".join(traceback.format_exception_only(error)).rstrip("\n")
+    said = "".join(traceback.format_exception_only(error)).removesuffix("\n")
     return said.encode("utf-8", "backslashreplace").decode("utf-8")
