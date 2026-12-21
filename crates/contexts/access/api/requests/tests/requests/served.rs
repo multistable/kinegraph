@@ -2,12 +2,10 @@
 //! What the suites serve: planted calls, a listed credential of each role for one space and for every space, and a reply checked as a problem.
 
 use std::collections::BTreeSet;
-use std::future::{Future, ready};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::time::Duration;
 
 use access::{Permission, Role, Space};
-use deployed_spaces::{DeployedSpaces, Unavailable};
 use http_body_util::{BodyExt as _, Full};
 use hyper::Request;
 use hyper::body::{Body, Bytes};
@@ -21,6 +19,8 @@ use output::{Context, Reason};
 use principals::{Gate, Listed, ListedCredential, Mode, OwnAddresses, Spaces};
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
+
+use crate::answering::Answering;
 
 /// The most bytes of a planted call's body.
 pub(crate) const PLANTED: usize = 1_024;
@@ -143,15 +143,6 @@ pub(crate) fn development() -> Option<Judging> {
     judge(Mode::Development(OwnAddresses::local(address)))
 }
 
-/// An adapter of the port that answers with what it was given.
-pub(crate) struct Deployed(pub(crate) Result<BTreeSet<Space>, Unavailable>);
-
-impl DeployedSpaces for Deployed {
-    fn spaces(&self) -> impl Future<Output = Result<BTreeSet<Space>, Unavailable>> + Send {
-        ready(self.0.clone())
-    }
-}
-
 /// A request, as a suite writes it.
 #[derive(Clone, Debug)]
 pub(crate) struct Asked {
@@ -231,14 +222,14 @@ impl Replied {
 }
 
 /// Returns the reply to `asked`, judged by `judge` and answered as the suites' program answers it, with `deployed` for `whoami`; or none where the request is cut off.
-pub(crate) fn served(judge: &Judging, deployed: &Deployed, asked: &Asked) -> Option<Replied> {
+pub(crate) fn served(judge: &Judging, deployed: &Answering, asked: &Asked) -> Option<Replied> {
     served_with(judge, deployed, asked.request()?)
 }
 
 /// Returns the reply to `request`, judged by `judge` and answered as the suites' program answers it, with `deployed` for `whoami`; or none where the request is cut off.
 pub(crate) fn served_with<B: Body>(
     judge: &Judging,
-    deployed: &Deployed,
+    deployed: &Answering,
     request: Request<B>,
 ) -> Option<Replied> {
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -286,12 +277,12 @@ pub(crate) fn served_with<B: Body>(
 
 /// Returns the reply to `asked` by the judge of a server in production mode, with no space deployed.
 pub(crate) fn in_production(asked: &Asked) -> Option<Replied> {
-    served(&production()?, &Deployed(Ok(BTreeSet::new())), asked)
+    served(&production()?, &Answering::new(Ok(BTreeSet::new())), asked)
 }
 
 /// Returns the reply to `asked` by the judge of a server in development mode, with no space deployed.
 pub(crate) fn as_dev(asked: &Asked) -> Option<Replied> {
-    served(&development()?, &Deployed(Ok(BTreeSet::new())), asked)
+    served(&development()?, &Answering::new(Ok(BTreeSet::new())), asked)
 }
 
 /// Returns the reason of a reply that is a problem as API §4 writes one, or none where it is not: as `application/problem+json`, with the seven members and no other, its reason's address, status, class, title and fix, details under its reason's keys alone, and `WWW-Authenticate: Bearer` where its status is 401 and nowhere else (the judge gives no 401 of the door's).

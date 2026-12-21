@@ -14,9 +14,10 @@ use hyper::body::{Body, Bytes, Frame};
 use output::Reason;
 use serde_json::json;
 
+use crate::answering::Answering;
 use crate::served::{
-    Asked, Deployed, For, OTHER, OWN, PLANTED, Replied, address, as_dev, bearer, problem_of,
-    production, served_with,
+    Asked, For, OTHER, OWN, PLANTED, Replied, address, as_dev, bearer, problem_of, production,
+    served_with,
 };
 
 /// Returns the reply to the planted call that needs `read`, asked in `north` with `body`.
@@ -256,7 +257,7 @@ fn a_refused_requests_body_is_read_off_and_changes_nothing_of_the_reply() {
         }
         let replied = served_with(
             &judge,
-            &Deployed(Ok(BTreeSet::new())),
+            &Answering::new(Ok(BTreeSet::new())),
             request.body(body).unwrap(),
         )
         .unwrap();

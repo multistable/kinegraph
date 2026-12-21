@@ -8,13 +8,12 @@ use deployed_spaces::Unavailable;
 use output::Reason;
 use serde_json::json;
 
+use crate::answering::Answering;
 use crate::by_name::spaces;
-use crate::served::{
-    Asked, Deployed, For, Replied, bearer, development, problem_of, production, served,
-};
+use crate::served::{Asked, For, Replied, bearer, development, problem_of, production, served};
 
 /// Returns the reply to `whoami`, sent with `header` where there is one and `body`, by a server in production mode whose deployments are `deployed`.
-fn whoami(header: Option<&str>, body: &str, deployed: &Deployed) -> Option<Replied> {
+fn whoami(header: Option<&str>, body: &str, deployed: &Answering) -> Option<Replied> {
     let asked = Asked::post("/v1/access/whoami").body(body);
     let asked = match header {
         Some(header) => asked.with("authorization", header),
@@ -33,7 +32,7 @@ fn whoami(header: Option<&str>, body: &str, deployed: &Deployed) -> Option<Repli
 /// - the development identity: `dev`, `every_space` dev, and both spaces as dev.
 #[test]
 fn whoami_answers_each_kind_of_principal() {
-    let deployed = Deployed(Ok(spaces(&["south", "north"]).unwrap()));
+    let deployed = Answering::new(Ok(spaces(&["south", "north"]).unwrap()));
     let both =
         |role: &str| json!([{"space": "north", "role": role}, {"space": "south", "role": role}]);
 
@@ -70,7 +69,7 @@ fn whoami_answers_each_kind_of_principal() {
 /// - the second is `unknown_route`.
 #[test]
 fn whoami_takes_nothing_and_is_asked_with_post() {
-    let deployed = Deployed(Ok(BTreeSet::new()));
+    let deployed = Answering::new(Ok(BTreeSet::new()));
     let admin = bearer(Role::Admin, For::Every);
 
     let member = whoami(Some(&admin), r#"{"space": 1}"#, &deployed).unwrap();
@@ -98,7 +97,7 @@ fn whoami_takes_nothing_and_is_asked_with_post() {
 /// - the second is answered with `north`.
 #[test]
 fn whoami_is_unavailable_where_the_deployments_cannot_be_read() {
-    let deployed = Deployed(Err(Unavailable));
+    let deployed = Answering::new(Err(Unavailable));
 
     let every = whoami(Some(&bearer(Role::Admin, For::Every)), "", &deployed).unwrap();
     assert_eq!(problem_of(&every), Some(Reason::Unavailable));

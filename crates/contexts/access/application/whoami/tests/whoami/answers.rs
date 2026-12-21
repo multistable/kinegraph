@@ -1,51 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `whoami` answers a principal with its name and its role in each space that its credential is for.
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::future::{Future, ready};
-use std::pin::pin;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::task::{Context, Poll, Waker};
+use std::collections::BTreeMap;
+use std::sync::atomic::Ordering;
 
-use access::{Role, Space, Whoami};
-use deployed_spaces::{DeployedSpaces, Unavailable};
+use access::{Role, Whoami};
+use deployed_spaces::{Unavailable, at_once};
 use kinegraph_whoami::whoami;
 use principals::{Principal, Spaces};
 
+use crate::answering::Answering;
 use crate::by_name::{space, spaces};
-
-/// An adapter that answers with what it was given, and counts how often it is asked.
-struct Answering {
-    /// What it answers.
-    answer: Result<BTreeSet<Space>, Unavailable>,
-    /// How often it was asked.
-    asked: AtomicUsize,
-}
-
-impl Answering {
-    /// Returns an adapter that answers `answer`.
-    const fn new(answer: Result<BTreeSet<Space>, Unavailable>) -> Self {
-        Self {
-            answer,
-            asked: AtomicUsize::new(0),
-        }
-    }
-}
-
-impl DeployedSpaces for Answering {
-    fn spaces(&self) -> impl Future<Output = Result<BTreeSet<Space>, Unavailable>> + Send {
-        self.asked.fetch_add(1, Ordering::Relaxed);
-        ready(self.answer.clone())
-    }
-}
-
-/// Returns the output of a future that is ready when it is first asked, or none where it is not.
-fn at_once<F: Future>(future: F) -> Option<F::Output> {
-    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(output) => Some(output),
-        Poll::Pending => None,
-    }
-}
 
 /// A credential for one space is answered with that space and its role, and the port is not asked.
 ///
@@ -75,7 +40,8 @@ fn a_credential_for_one_space_is_answered_with_it() {
 ///
 /// Expected behavior:
 /// - the viewer: `every_space` viewer, and the two spaces as viewer;
-/// - the development identity: its own case, with the two spaces.
+/// - the development identity: its own case, with the two spaces;
+/// - the port was asked once for each.
 #[test]
 fn a_credential_for_every_space_is_answered_with_what_was_deployed() {
     let deployed = Answering::new(Ok(spaces(&["south", "north"]).unwrap()));
@@ -96,6 +62,7 @@ fn a_credential_for_every_space_is_answered_with_what_was_deployed() {
         Ok(Whoami::Development { deployed: both })
     );
     assert_eq!(dev.name(), "dev");
+    assert_eq!(deployed.asked.load(Ordering::Relaxed), 2);
 }
 
 /// A credential for every space is not answered where the port does not answer.
