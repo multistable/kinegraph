@@ -16,6 +16,18 @@ pub enum Refusal {
     Deep,
     /// `JSONata` reads no expression in the text.
     Unread(Unread),
+    /// The expression writes a function, with `function` or `λ`.
+    WritesFunction,
+    /// The expression calls a function with `?` for an argument, which makes a function.
+    AppliesInPart,
+    /// The expression names a function of `JSONata`'s that it may not: one that evaluates
+    /// a text, reads the clock or draws at random, or `$toMillis` where it is not called
+    /// with one argument alone, written between its parentheses, or stands in the right
+    /// operand of a `~>`.
+    NamesFunction {
+        /// The function's name, with its `$`.
+        name: String,
+    },
     /// The expression writes an operator that it may not: `??` or `?:`, which
     /// `jsonata-core` groups otherwise than `JSONata`'s grammar does, so that one text
     /// would give two values. A condition in parentheses says what either would:

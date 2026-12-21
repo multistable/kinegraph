@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The base that a change is judged against: the merge-base of `HEAD` with `origin/main`, read by git in the repository that holds the folder.
+//! What git says of the repository that holds the folder: the base that a change is judged against, the merge-base of `HEAD` with `origin/main`; and the files that the repository holds.
 
-use std::path::Path;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::folder::Unjudged;
@@ -24,7 +25,8 @@ pub(crate) fn at_base(root: &Path, name: &str) -> Result<AtBase, Unjudged> {
         root,
         &["merge-base", "HEAD", "origin/main"],
         "`HEAD` and `origin/main` share no history",
-    )?;
+    )
+    .map_err(Unjudged::Base)?;
     let commit = commit.trim().to_owned();
     let path = format!("{commit}:./{name}");
     let held = command(root)
@@ -35,7 +37,8 @@ pub(crate) fn at_base(root: &Path, name: &str) -> Result<AtBase, Unjudged> {
         return Ok(AtBase { commit, text: None });
     }
     let blob = String::from_utf8_lossy(&held.stdout).trim().to_owned();
-    let text = git(root, &["cat-file", "blob", &blob], "it said nothing of why")?;
+    let text = git(root, &["cat-file", "blob", &blob], "it said nothing of why")
+        .map_err(Unjudged::Base)?;
     Ok(AtBase {
         commit,
         text: Some(text),
@@ -62,12 +65,12 @@ fn command(root: &Path) -> Command {
 ///
 /// # Errors
 ///
-/// Where git cannot be run, or fails: with what it said, or `silent` where it said nothing.
-fn git(root: &Path, words: &[&str], silent: &str) -> Result<String, Unjudged> {
+/// Where git cannot be run, or fails: what it said, or `silent` where it said nothing.
+fn git(root: &Path, words: &[&str], silent: &str) -> Result<String, String> {
     let output = command(root)
         .args(words)
         .output()
-        .map_err(|error| Unjudged::Base(format!("git could not be run: {error}")))?;
+        .map_err(|error| format!("git could not be run: {error}"))?;
     if output.status.success() {
         return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
     }
@@ -75,8 +78,42 @@ fn git(root: &Path, words: &[&str], silent: &str) -> Result<String, Unjudged> {
     let said = Some(said.trim())
         .filter(|said| !said.is_empty())
         .unwrap_or(silent);
-    Err(Unjudged::Base(format!(
-        "`git {}` failed: {said}",
-        words.join(" ")
-    )))
+    Err(format!("`git {}` failed: {said}", words.join(" ")))
+}
+
+/// The repository that holds the folder: its root, and the files it holds.
+pub(crate) struct Repository {
+    /// Its root.
+    pub(crate) top: PathBuf,
+    /// Each file that it tracks, or that it would track and does not ignore, from its root.
+    pub(crate) files: BTreeSet<String>,
+}
+
+/// Returns the repository that holds the folder `root`.
+///
+/// # Errors
+///
+/// Where git cannot say which files it holds.
+pub(crate) fn repository(root: &Path) -> Result<Repository, Unjudged> {
+    let top = git(
+        root,
+        &["rev-parse", "--show-toplevel"],
+        "it said nothing of why",
+    )
+    .map_err(Unjudged::Repository)?;
+    let top = PathBuf::from(top.trim_end_matches('\n'));
+    let listed = git(
+        &top,
+        &[
+            "ls-files",
+            "-z",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+        ],
+        "it said nothing of why",
+    )
+    .map_err(Unjudged::Repository)?;
+    let files = listed.split_terminator('\0').map(str::to_owned).collect();
+    Ok(Repository { top, files })
 }

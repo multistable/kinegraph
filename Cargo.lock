@@ -572,6 +572,7 @@ name = "kinegraph-jsonata"
 version = "0.1.0-alpha.0"
 dependencies = [
  "jsonata-core",
+ "proptest",
  "serde_json",
 ]
 
