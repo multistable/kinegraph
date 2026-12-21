@@ -8,7 +8,6 @@ How an example is written is in `test_manifested_examples.py`, and what `effect`
 import asyncio
 import json
 from decimal import Decimal
-from pathlib import Path
 from typing import Annotated
 
 import pytest
