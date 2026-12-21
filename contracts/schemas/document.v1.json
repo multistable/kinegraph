@@ -104,10 +104,8 @@
           "minimum": 1
         },
         "connection": {
-          "type": "string",
           "description": "The name of the connection that the node acts under, or listens on, where its kind's manifest takes one (providers §3).",
-          "minLength": 1,
-          "maxLength": 128
+          "$ref": "#/$defs/ConnectionName"
         },
         "with": {
           "type": "object",
@@ -844,6 +842,12 @@
         }
       ],
       "description": "What follows the last failed attempt of a node's work (document §2)."
+    },
+    "ConnectionName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "The name of a connection: a text of 1 to 128 characters (providers §3)."
     },
     "ConfigurationValue": {
       "anyOf": [

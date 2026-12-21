@@ -2,8 +2,11 @@
 //! The published language against what it must agree with: the map of the workspace, the committed files, the pages' examples, and the faults that its schemas refuse.
 
 extern crate graphs as kinegraph_graphs;
+extern crate runs as kinegraph_runs;
 
 mod classes;
+#[path = "../../../access/tests/access/connection_texts.rs"]
+mod connection_texts;
 mod contexts;
 mod files;
 mod pages;
@@ -18,4 +21,7 @@ mod tables;
 #[path = "../../../graphs/tests/graphs/values.rs"]
 mod values;
 mod whoami;
+mod worker;
+#[path = "../../../runs/tests/runs/calls.rs"]
+mod worker_values;
 mod written;

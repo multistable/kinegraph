@@ -562,6 +562,7 @@ dependencies = [
 name = "kinegraph-graphs"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-access",
  "schemars",
  "serde",
  "serde_json",
@@ -586,12 +587,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-machine"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-graphs",
+]
+
+[[package]]
 name = "kinegraph-output"
 version = "0.1.0-alpha.0"
 dependencies = [
  "jsonschema",
  "kinegraph-access",
  "kinegraph-graphs",
+ "kinegraph-runs",
  "schemars",
  "serde",
  "serde_json",
@@ -633,6 +642,17 @@ dependencies = [
  "serde_json",
  "sha2",
  "tokio",
+]
+
+[[package]]
+name = "kinegraph-runs"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+ "kinegraph-graphs",
+ "schemars",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
