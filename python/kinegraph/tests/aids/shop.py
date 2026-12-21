@@ -8,7 +8,6 @@ import json
 from pathlib import Path
 from typing import Annotated
 
-import jsonschema
 from pydantic import BaseModel, ConfigDict, JsonValue
 
 from kinegraph import Example, Job, StatedFailure, Takes, effect
@@ -79,16 +78,14 @@ KIND = "as in `shop.refund@1`"
 
 
 # The definitions of the worker's calls, by which a body of `settle` is judged.
-CALLS = json.loads(
-    (Path(__file__).parents[4] / "contracts/schemas/worker.v1.json").read_text("utf-8")
-)
+CALLS = schema("worker.v1.json")
 
 
 def settled(body: SettleResult | SettleFailure) -> dict[str, JsonValue]:
     """Returns a body of `settle` as a worker writes it, once it has passed its definition."""
     written = json.loads(body.written())
     name = "SettleResult" if isinstance(body, SettleResult) else "SettleFailure"
-    jsonschema.validate(written, {**CALLS, "$ref": f"#/$defs/{name}"})
+    validate(written, {**CALLS, "$ref": f"#/$defs/{name}"})
     return written
 
 

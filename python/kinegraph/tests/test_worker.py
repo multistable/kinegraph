@@ -12,8 +12,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-import jsonschema
 import pytest
+from schemas import schema, validate
 from shop import EXAMPLES, plain
 
 from kinegraph import effect
@@ -21,9 +21,7 @@ from kinegraph.server import NotStarted
 from kinegraph.worker import Worker
 
 # The schema that every lock file passes.
-SCHEMA = json.loads(
-    (Path(__file__).parents[3] / "contracts/schemas/lock.v1.json").read_text("utf-8")
-)
+SCHEMA = schema("lock.v1.json")
 
 # A description that holds a letter outside ASCII.
 SERVED = "Serve an order at the café."
@@ -76,7 +74,7 @@ def test_the_manifests_are_written_as_one_lock_file_sorted_as_text(
     assert (ended.value.code, written.err) == (0, "")
     assert written.out.count("\n") == 1
     assert written.out.endswith("\n")
-    jsonschema.validate(lock, SCHEMA)
+    validate(lock, SCHEMA)
     assert [(kind["kind"], kind["version"]) for kind in lock["kinds"]] == [
         ("shop.order", "10"),
         ("shop.order", "2"),

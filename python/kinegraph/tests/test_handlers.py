@@ -11,18 +11,16 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Annotated
 
-import jsonschema
 import pytest
 from pydantic import BaseModel, ConfigDict, Field
+from schemas import schema, validate
 from shop import Busy, Receipt, same
 
 from kinegraph import Example, Job, StatedFailure, Takes, effect
 from kinegraph.graphs.manifest import Retry
 
 # The schema that every manifest passes.
-SCHEMA = json.loads(
-    (Path(__file__).parents[3] / "contracts/schemas/manifest.v1.json").read_text("utf-8")
-)
+SCHEMA = schema("manifest.v1.json")
 
 
 class Refund(BaseModel):
@@ -117,7 +115,7 @@ def test_the_example_kind_states_what_its_code_says() -> None:
     stated = json.loads(refund.manifest())
 
     assert same(stated, MANIFEST)
-    jsonschema.validate(stated, SCHEMA)
+    validate(stated, SCHEMA)
     assert (refund.kind, refund.version) == ("shop.refund", "1")
 
 
@@ -255,7 +253,7 @@ def test_a_configuration_states_what_is_read_and_an_output_what_is_written() -> 
         {"type": "string"},
     ]
     assert stated["ports"]["main"]["schema"]["properties"]["amount"]["type"] == "string"
-    jsonschema.validate(stated, SCHEMA)
+    validate(stated, SCHEMA)
 
 
 class Late(StatedFailure):
@@ -377,7 +375,7 @@ def test_each_member_is_stated_by_its_name_in_the_schema_inside_models_too() -> 
             }
         ],
     )
-    jsonschema.validate(stated["examples"][0]["output"], port)
+    validate(stated["examples"][0]["output"], port)
     assert [
         model
         for model in [*stated["config"]["$defs"].values(), *port["$defs"].values()]
