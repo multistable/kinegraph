@@ -41,6 +41,11 @@ publish = false
 # every crate, because another dependency may switch it on for a build of the
 # whole workspace and not for a build of one crate, and the two would then write
 # two different schemas.
+#
+# `float_roundtrip` reads each number as the double nearest to its text. It is
+# stated here for the same reason: the package that writes the canonical form
+# switches it on in every build that holds that crate, and a number must be read
+# alike whatever a build links.
 [workspace.dependencies]
 access = { package = "kinegraph-access", path = "crates/formats/access" }
 deployed-spaces = { package = "kinegraph-deployed-spaces", path = "crates/contexts/access/ports/deployed-spaces" }
@@ -51,7 +56,7 @@ principals = { package = "kinegraph-principals", path = "crates/contexts/access/
 requests = { package = "kinegraph-requests", path = "crates/contexts/access/api/requests" }
 ui-files = { package = "kinegraph-ui-files", path = "crates/utils/ui-files" }
 whoami = { package = "kinegraph-whoami", path = "crates/contexts/access/application/whoami" }
-serde_json = { version = "1.0.157", default-features = false, features = ["preserve_order", "std"] }
+serde_json = { version = "1.0.157", default-features = false, features = ["float_roundtrip", "preserve_order", "std"] }
 # The one reader of JSON whose tree keeps each number's text and each key in its place.
 jsonc-parser = { version = "0.34.2", default-features = false }
 sha2 = { version = "0.11.3", default-features = false }

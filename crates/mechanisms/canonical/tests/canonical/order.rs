@@ -48,16 +48,17 @@ fn keys_are_ordered_by_utf_16_code_units_and_not_by_code_points() {
 
 /// The keys of an object inside a list, and of one inside an object, are ordered too, and the list keeps its order.
 ///
-/// Scenario: a list of a number and an object, whose keys are out of order and one of which holds another such object, is written.
+/// Scenario: a list of a number and an object is written: the object's keys are out of order, and one of them holds an object whose keys are out of order and which holds another such object.
 ///
 /// Expected behavior:
 /// - the list's items stand as they were;
-/// - each object's keys stand in order: the empty key first, then by code unit, `"10"` before `"d"` and `"A"` before `"a"`.
+/// - each object's keys stand in order: the empty key first, then by code unit, `"2"` before `"20"`, `"Q"` before `"q"` and `"Z"` before `"z"`.
 #[test]
 fn keys_are_ordered_at_every_depth_and_a_list_keeps_its_order() {
-    let text = r#"[56, {"d": true, "10": null, "": {"a": [], "A": 0}, "1": []}]"#;
+    let text =
+        r#"[3.5, {"q": [1], "Q": {"m": null, "": {"z": 1, "Z": 2}}, "20": true, "2": "two"}]"#;
     assert_eq!(
         written(text),
-        r#"[56,{"":{"A":0,"a":[]},"1":[],"10":null,"d":true}]"#
+        r#"[3.5,{"2":"two","20":true,"Q":{"":{"Z":2,"z":1},"m":null},"q":[1]}]"#
     );
 }

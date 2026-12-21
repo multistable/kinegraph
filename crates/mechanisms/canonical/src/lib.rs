@@ -22,7 +22,9 @@ pub enum Unwritten {
     NumberNotFinite,
 }
 
-/// Returns the canonical form of `value`.
+/// Returns the canonical form of `value`. A caller bounds how deep `value` nests before it
+/// asks: the writer walks it by recursion with no bound of its own, so a value some thousands
+/// deep ends the process with no error.
 ///
 /// # Errors
 ///

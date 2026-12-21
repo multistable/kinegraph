@@ -13,10 +13,11 @@ publish.workspace = true
 workspace = true
 
 # serde_json_canonicalizer writes RFC 8785's form of any value that serde writes, each
-# number by ryu-js as ECMAScript writes the nearest double. Only `canonical` names it.
+# number by ryu-js as ECMAScript writes the nearest double. Only `canonical` names it. It
+# has no features of its own.
 [dependencies]
 serde_json.workspace = true
-serde_json_canonicalizer = "0.4.1"
+serde_json_canonicalizer = { version = "0.4.1", default-features = false }
 
 # proptest generates the values that the round trip is checked over.
 [dev-dependencies]
