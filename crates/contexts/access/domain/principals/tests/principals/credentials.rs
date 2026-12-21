@@ -88,34 +88,41 @@ fn a_listed_credential_is_found_by_its_sha256() {
     );
 }
 
-/// Credentials are listed only where no two have one SHA-256, and each repeat is said with the place of the first: one presented credential would otherwise be either.
+/// Credentials are listed only where no two have one name or one SHA-256 (principals §6.4), and each repeat is said with the place of the first: a principal would otherwise be two credentials', or one presented credential either of two.
 ///
-/// Scenario: a list of four credentials, the third and the fourth with the SHA-256 of the first, though with other names and roles, is listed; then a list with no repeat is.
+/// Scenario: a list of five credentials is listed: the third and the fourth with the SHA-256 of the first, under other names, and the fifth under the second's name, with a SHA-256 of its own; then the first two alone, in their order.
 ///
 /// Expected behavior:
-/// - the first list is refused with two repeats: 0 and 2, then 0 and 3;
-/// - the second is listed, and finds each of its credentials.
+/// - the first list is refused with three repeats, in its order: the SHA-256 of 0 at 2 and at 3, and the name of 1 at 4;
+/// - the second is listed, holds the two in their order, and finds each by its credential.
 #[test]
-fn credentials_of_one_sha256_are_not_listed() {
+fn credentials_of_one_name_or_one_sha256_are_not_listed() {
     let repeated = Listed::new([
         listed("runner", Role::Worker, WORKER),
         listed("longer", Role::Operator, LONGER),
         listed("again", Role::Admin, WORKER),
         listed("once-more", Role::Viewer, WORKER),
+        listed(
+            "longer",
+            Role::Viewer,
+            "another-credential_of-forty-three-characters",
+        ),
     ]);
 
     assert_eq!(
         repeated,
         Err(vec![
-            Repeated { first: 0, again: 2 },
-            Repeated { first: 0, again: 3 },
+            Repeated::Sha256 { first: 0, again: 2 },
+            Repeated::Sha256 { first: 0, again: 3 },
+            Repeated::Name { first: 1, again: 4 },
         ])
     );
-    let once = Listed::new([
+    let both = [
         listed("runner", Role::Worker, WORKER),
         listed("longer", Role::Operator, LONGER),
-    ])
-    .unwrap();
+    ];
+    let once = Listed::new(both.clone()).unwrap();
+    assert_eq!(once.in_order(), both);
     assert_eq!(
         once.find(WORKER),
         Some(Principal::listed("runner", Role::Worker, Spaces::Every))

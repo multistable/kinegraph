@@ -6,9 +6,16 @@
 # - The values that the schema takes, those of `values.yaml` and those of
 #   `ci/default-values.yaml` are the same ones, and each is in what the chart renders:
 #   so none is taken and then ignored.
-# - With every value set, with the image alone, and as a part of another chart, it
-#   renders a Deployment and a Service and nothing else: so no Secret, above all. The
-#   Service is of the type `ClusterIP`.
+# - With every value set, with the image and a credential alone, and as a part of
+#   another chart, it renders a ConfigMap, a Deployment and a Service and nothing
+#   else: so no Secret, above all. The Service is of the type `ClusterIP`.
+# - Rendered with two lists of credentials, the Deployment carries the settings'
+#   checksum both times, and the two differ: so a pod whose settings change is
+#   started again.
+# - A credential's `name`, `space` and `role` are written in the schema as the
+#   program writes a space and a role, in `$defs` of what `whoami` answers. The
+#   chart `ci/words/`, which no one installs, reads both schemas and says where
+#   they differ.
 # - Each file of `ci/refused/`, laid over those values, is refused with the words
 #   that its line "Helm says" gives, so that it is refused for its own fault.
 #
@@ -16,6 +23,7 @@
 set -euo pipefail
 
 chart=$(cd "$(dirname "$0")/.." && pwd)
+root=$(cd "$chart/../.." && pwd)
 values=$chart/ci/default-values.yaml
 wrong=0
 
@@ -34,8 +42,8 @@ renders() {
     return
   fi
   kinds=$(sed -n 's/^kind: //p' <<< "$rendered" | sort | xargs)
-  if [ "$kinds" != "Deployment Service" ]; then
-    finding templates/ "with $how, the chart renders '$kinds', and it renders a Deployment and a Service alone"
+  if [ "$kinds" != "ConfigMap Deployment Service" ]; then
+    finding templates/ "with $how, the chart renders '$kinds', and it renders a ConfigMap, a Deployment and a Service alone"
   fi
   if ! grep --quiet --line-regexp '  type: ClusterIP' <<< "$rendered"; then
     finding templates/service.yaml "with $how, the Service is not of the type ClusterIP"
@@ -59,11 +67,37 @@ while read -r value; do
   fi
 done < <(sed -nE 's/^[^#]*: ([^ ]+)$/\1/p' "$values")
 
-# The second repository is of the hardest form that a registry takes.
+# The second repository is of the hardest form that a registry takes. A server in
+# production does not start with no credential, so one is required.
 image=(--set "image.digest=sha256:$(printf '%064d' 0)")
+credential=(
+  --set "access.credentials[0].name=ci" --set "access.credentials[0].role=viewer"
+  --set "access.credentials[0].space=*" --set "access.credentials[0].sha256=$(printf '%064d' 0)"
+)
 renders "every value set" --values "$values"
-renders "the image alone" "${image[@]}" --set image.repository=registry.example:5000/a__b/c--d.e
+renders "the image and a credential alone" "${image[@]}" "${credential[@]}" --set image.repository=registry.example:5000/a__b/c--d.e
 renders "the values that Helm gives a part of another chart" --values "$values" --set global.any=thing
+
+# The settings' checksum, as the Deployment carries it, with the other arguments.
+checksum() {
+  helm template kinegraph "$chart" --values "$values" "${credential[@]}" "$@" |
+    sed -n 's/^ *checksum\/settings: //p'
+}
+first=$(checksum)
+second=$(checksum --set "access.credentials[0].name=another")
+if [ -z "$first" ] || [ -z "$second" ]; then
+  finding templates/deployment.yaml "the Deployment carries no 'checksum/settings'"
+elif [ "$first" = "$second" ]; then
+  finding templates/deployment.yaml "two lists of credentials give one 'checksum/settings', so a pod whose settings change is not started again"
+fi
+
+if ! said=$(helm template words "$chart/ci/words" --set-file "program=$root/contracts/schemas/whoami.v1.json" \
+  --set-file "chart=$chart/values.schema.json" 2>&1); then
+  finding ci/words/ "the program's words and the chart's are not compared: ${said//$'\n'/ }"
+fi
+while read -r differs; do
+  finding values.schema.json "$differs"
+done < <(sed -n 's/^# differs: //p' <<< "$said")
 
 for refused in "$chart"/ci/refused/*.yaml; do
   name=ci/refused/$(basename "$refused")

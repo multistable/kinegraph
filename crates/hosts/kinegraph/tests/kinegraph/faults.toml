@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+# Settings with two faults: a key that no setting names, and a credential whose
+# role is none of the four.
+moed = "production"
+
+[[access.credentials]]
+name = "ci"
+role = "boss"
+space = "north"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
