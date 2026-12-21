@@ -179,8 +179,9 @@ class Effect(Generic[ConfigT, OutputT]):
         error type. Any other error fails it with `attempt.crashed`, which another attempt may
         mend (errors §3.1): an error of the kind's code, and one of a body that the library's
         models refuse or cannot write, such as a stated failure whose wait is negative or a result
-        that holds `inf`. So every error gives a body. A cancel is not caught, and the attempt then
-        settles nothing.
+        that holds `inf`. So every error gives a body. A cancel is not caught: where the worker
+        asked for it, the attempt settles nothing, and where it did not, as a handler that raises
+        `CancelledError` itself does, the worker fails the attempt as `attempt.crashed`.
         """
         try:
             body = await self._attempted(handed)
@@ -188,10 +189,7 @@ class Effect(Generic[ConfigT, OutputT]):
             # where the worker would fail to send it.
             body.written()
         except Exception as error:  # noqa: BLE001 -- every error fails the attempt, as it says
-            failure = Failure(type="attempt.crashed", message=_said(error), retryable=True)
-            return SettleFailure(
-                protocol=1, key=handed.key, attempt=handed.attempt, failure=failure
-            )
+            return crashed(handed, _said(error))
         return body
 
     async def _attempted(self, handed: EffectJob) -> SettleResult | SettleFailure:
@@ -406,13 +404,21 @@ def _namespaced(stated: manifest.Effect) -> None:
             raise NotAnEffect(why)
 
 
+def crashed(handed: EffectJob, message: str) -> SettleFailure:
+    """Returns the body that fails an attempt as `attempt.crashed`, with the message given.
+
+    It is one that the models cannot refuse: its type is a constant, it holds no details and no
+    wait, and `message` has no bound.
+    """
+    failure = Failure(type="attempt.crashed", message=message, retryable=True)
+    return SettleFailure(protocol=1, key=handed.key, attempt=handed.attempt, failure=failure)
+
+
 def _said(error: Exception) -> str:
     """Returns an error as Python says it in a traceback, as text that UTF-8 can always write.
 
     The standard library says `<exception str() failed>` for a text that cannot be read, and a lone
-    surrogate is written as its escape. The crashed body that holds it is one that the models
-    cannot refuse: its type is a constant, it holds no details and no wait, and `message` has no
-    bound.
+    surrogate is written as its escape.
     """
     said = "".join(traceback.format_exception_only(error)).rstrip("\n")
     return said.encode("utf-8", "backslashreplace").decode("utf-8")

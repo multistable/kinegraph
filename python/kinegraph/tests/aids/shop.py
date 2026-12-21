@@ -80,7 +80,7 @@ KIND = "as in `shop.refund@1`"
 
 # The definitions of the worker's calls, by which a body of `settle` is judged.
 CALLS = json.loads(
-    (Path(__file__).parents[3] / "contracts/schemas/worker.v1.json").read_text("utf-8")
+    (Path(__file__).parents[4] / "contracts/schemas/worker.v1.json").read_text("utf-8")
 )
 
 
