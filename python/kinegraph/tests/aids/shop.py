@@ -5,11 +5,10 @@ Each name here stands in two test files or more, and is written once.
 """
 
 import json
-from pathlib import Path
 from typing import Annotated
 
-import jsonschema
 from pydantic import BaseModel, ConfigDict, JsonValue
+from schemas import schema, validate
 
 from kinegraph import Example, Job, StatedFailure, Takes, effect
 from kinegraph.runs.calls import EffectJob, SettleFailure, SettleResult
@@ -79,17 +78,20 @@ KIND = "as in `shop.refund@1`"
 
 
 # The definitions of the worker's calls, by which a body of `settle` is judged.
-CALLS = json.loads(
-    (Path(__file__).parents[4] / "contracts/schemas/worker.v1.json").read_text("utf-8")
-)
+CALLS = schema("worker.v1.json")
 
 
 def settled(body: SettleResult | SettleFailure) -> dict[str, JsonValue]:
     """Returns a body of `settle` as a worker writes it, once it has passed its definition."""
     written = json.loads(body.written())
     name = "SettleResult" if isinstance(body, SettleResult) else "SettleFailure"
-    jsonschema.validate(written, {**CALLS, "$ref": f"#/$defs/{name}"})
+    validate(written, {**CALLS, "$ref": f"#/$defs/{name}"})
     return written
+
+
+# The configuration of a refund that a job of the handlers' tests is handed: the order, and when
+# it was paid.
+GIVEN: dict[str, JsonValue] = {"order_id": "o1", "at": "2026-12-01T09:30:00Z"}
 
 
 def handed(config: dict[str, JsonValue]) -> EffectJob:

@@ -2,15 +2,14 @@
 """The models of the worker's calls: what they read, what they write, and that they are current."""
 
 import json
-import shutil
-import subprocess
 from pathlib import Path
 
 import jsonschema
 import pytest
+from generated import Checked, checked
 from pydantic import JsonValue, TypeAdapter, ValidationError
+from schemas import schema, validate
 
-from kinegraph import model
 from kinegraph.model import Model
 from kinegraph.runs import calls
 from kinegraph.runs.calls import (
@@ -27,11 +26,9 @@ from kinegraph.runs.calls import (
     TakeReply,
 )
 
-# The folder of the generator's configuration, the model that it writes, its base, and its schema.
-PYTHON = Path(__file__).parents[3]
+# The model that the generator writes, and its schema.
 MODEL = Path(calls.__file__)
-BASE = Path(model.__file__)
-SCHEMA = json.loads((PYTHON.parent / "contracts/schemas/worker.v1.json").read_text("utf-8"))
+SCHEMA = schema("worker.v1.json")
 
 # The key of the job that the values name, in the form of machine §4: the run's id, and the
 # firing, which is the node and the root tag.
@@ -65,15 +62,15 @@ TAKEN = json.dumps(
 )
 
 
+def alone(definition: str) -> dict[str, JsonValue]:
+    """Returns one definition of the schema, to be read alone."""
+    return {"$schema": SCHEMA["$schema"], "$defs": SCHEMA["$defs"], "$ref": f"#/$defs/{definition}"}
+
+
 def complaint(definition: str, value: JsonValue) -> str | None:
-    """Returns a complaint of one definition of the schema, read alone, about a value, or none."""
-    alone = {
-        "$schema": SCHEMA["$schema"],
-        "$defs": SCHEMA["$defs"],
-        "$ref": f"#/$defs/{definition}",
-    }
+    """Returns the tests' judge's complaint of one definition about a value, or none."""
     try:
-        jsonschema.validate(value, alone)
+        validate(value, alone(definition))
     except jsonschema.ValidationError as refused:
         return refused.message
     return None
@@ -206,6 +203,55 @@ def test_a_wait_that_is_not_finite_is_refused() -> None:
         assert [error["loc"] for error in refused.value.errors()] == [("retry_after_seconds",)]
 
 
+@pytest.mark.parametrize(
+    ("definition", "model", "body"),
+    [
+        pytest.param(
+            "Take",
+            Take,
+            {
+                "protocol": 1,
+                "name": "refunds-1",
+                "build": "4fc4313",
+                "kinds": ["shop.refund@1\n"],
+                "max_jobs": 1,
+            },
+            id="a-kind",
+        ),
+        pytest.param(
+            "SettleFailure",
+            SettleFailure,
+            {
+                "protocol": 1,
+                "key": KEY,
+                "attempt": 1,
+                "failure": {"type": "shop.busy\n", "message": "", "retryable": True},
+            },
+            id="an-error-type",
+        ),
+    ],
+)
+def test_a_line_feed_after_what_a_pattern_ends_with_is_refused(
+    definition: str, model: type[Model], body: JsonValue
+) -> None:
+    """A text that a pattern ends with, and then a line feed, is refused, as the engine refuses it.
+
+    Scenario: a body of `take` whose kind, and one of `settle` whose error type, ends with a line
+    feed is read by its model, judged by its definition through the tests' judge, and judged by
+    the schema library alone.
+
+    Expected behavior:
+    - the model refuses it;
+    - the tests' judge refuses it, at the pattern;
+    - the library alone takes it, as Python's `re.search` finds `$` before a final line feed.
+    """
+    with pytest.raises(ValidationError):
+        model.model_validate(body)
+    assert "does not match" in (complaint(definition, body) or "")
+    # The library alone raises nothing.
+    jsonschema.validate(body, alone(definition))
+
+
 def test_the_replies_are_read_and_read_past_a_member_more() -> None:
     """A reply is read past a member that the models lack, and `violated` needs its violation.
 
@@ -248,25 +294,10 @@ def test_a_model_that_the_schema_does_not_say_is_stale(
     """A model that was edited by hand, or left behind by a change of its schema, fails the check.
 
     Scenario: the generator checks a copy of the committed model with the worker's profile, first
-    as it is, then with a field taken out. The copy and its base stand where they stand in the
-    package, under a copy of the settings, as the formatter sorts an import by the files it finds.
+    as it is, then with a field taken out.
 
     Expected behavior:
     - the copy as it is passes;
     - the other fails, and the check leaves it as it was.
     """
-    shutil.copy(PYTHON / "pyproject.toml", tmp_path)
-    copy = tmp_path / MODEL.relative_to(PYTHON)
-    copy.parent.mkdir(parents=True)
-    shutil.copy(BASE, tmp_path / BASE.relative_to(PYTHON))
-    text = MODEL.read_text(encoding="utf-8").replace(there, planted)
-    copy.write_text(text, encoding="utf-8")
-    command = shutil.which("datamodel-codegen")
-    assert command is not None
-
-    ran = subprocess.run(
-        [command, "--profile", "worker", "--check", "--output", copy], cwd=PYTHON, check=False
-    )
-
-    assert ran.returncode == exits
-    assert copy.read_text(encoding="utf-8") == text
+    assert checked(tmp_path, MODEL, "worker", there, planted) == Checked(exits=exits, left=True)

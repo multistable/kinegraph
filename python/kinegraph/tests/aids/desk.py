@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The test server on this machine, the standard library's, and a beat asked of a server.
+"""What the tests of a worker's server share: the test server on this machine, and more.
 
-The test server answers each request with the next reply that its test gives it, and keeps what it
-was asked. Each file of the server's tests serves it.
+The test server, the standard library's, answers each request with the next reply that its test
+gives it, and keeps what it was asked. Each file of the server's tests serves it. Beside it stand a
+beat asked of a server, and the variable that names a credential's file.
 """
 
 import asyncio
@@ -23,6 +24,9 @@ Reply = Callable[[BaseHTTPRequestHandler], None]
 
 BEAT = Beat(protocol=1, key="k1", attempt=1)
 
+# The variable of the environment that names the file which holds a worker's credential.
+CREDENTIAL_FILE = "KINEGRAPH_CREDENTIAL_FILE"
+
 
 @dataclass(frozen=True)
 class Asked:
@@ -38,7 +42,7 @@ class Desk(ThreadingHTTPServer):
 
     def __init__(self, tls: ssl.SSLContext | None) -> None:
         """Listens on a port that the system picks, over TLS where a context is given."""
-        super().__init__(("127.0.0.1", 0), Handler)
+        super().__init__(("127.0.0.1", 0), Clerk)
         if tls is not None:
             self.socket = tls.wrap_socket(self.socket, server_side=True)
         self.replies: list[Reply] = []
@@ -54,8 +58,8 @@ class Desk(ThreadingHTTPServer):
         """Says nothing of a connection that a client gave up, as one that does not verify it."""
 
 
-class Handler(BaseHTTPRequestHandler):
-    """Takes a `POST`, keeps it, and answers with the test server's next reply."""
+class Clerk(BaseHTTPRequestHandler):
+    """The test server's clerk: takes a `POST`, keeps it, and answers with the next reply."""
 
     protocol_version = "HTTP/1.1"
 
@@ -74,13 +78,13 @@ class Handler(BaseHTTPRequestHandler):
 def written(status: int, content: bytes, *headers: tuple[str, str]) -> Reply:
     """Returns a reply of a status and a body, with its length and the headers given."""
 
-    def write(handler: BaseHTTPRequestHandler) -> None:
-        handler.send_response(status)
+    def write(clerk: BaseHTTPRequestHandler) -> None:
+        clerk.send_response(status)
         for name, value in headers:
-            handler.send_header(name, value)
-        handler.send_header("Content-Length", str(len(content)))
-        handler.end_headers()
-        handler.wfile.write(content)
+            clerk.send_header(name, value)
+        clerk.send_header("Content-Length", str(len(content)))
+        clerk.end_headers()
+        clerk.wfile.write(content)
 
     return write
 
@@ -93,8 +97,8 @@ def answered(status: int, value: JsonValue, *headers: tuple[str, str]) -> Reply:
 def raw(data: bytes) -> Reply:
     """Returns a reply of the bytes given and nothing else, after which the connection closes."""
 
-    def write(handler: BaseHTTPRequestHandler) -> None:
-        handler.wfile.write(data)
+    def write(clerk: BaseHTTPRequestHandler) -> None:
+        clerk.wfile.write(data)
 
     return write
 
@@ -102,9 +106,9 @@ def raw(data: bytes) -> Reply:
 def late(seconds: float, reply: Reply) -> Reply:
     """Returns a reply that is written after a wait."""
 
-    def write(handler: BaseHTTPRequestHandler) -> None:
+    def write(clerk: BaseHTTPRequestHandler) -> None:
         threading.Event().wait(seconds)
-        reply(handler)
+        reply(clerk)
 
     return write
 
