@@ -2,15 +2,13 @@
 """The models of the worker's calls: what they read, what they write, and that they are current."""
 
 import json
-import shutil
-import subprocess
 from pathlib import Path
 
 import jsonschema
 import pytest
+from generated import Checked, checked
 from pydantic import JsonValue, TypeAdapter, ValidationError
 
-from kinegraph import model
 from kinegraph.model import Model
 from kinegraph.runs import calls
 from kinegraph.runs.calls import (
@@ -27,11 +25,11 @@ from kinegraph.runs.calls import (
     TakeReply,
 )
 
-# The folder of the generator's configuration, the model that it writes, its base, and its schema.
-PYTHON = Path(__file__).parents[3]
+# The model that the generator writes, and its schema.
 MODEL = Path(calls.__file__)
-BASE = Path(model.__file__)
-SCHEMA = json.loads((PYTHON.parent / "contracts/schemas/worker.v1.json").read_text("utf-8"))
+SCHEMA = json.loads(
+    (Path(__file__).parents[4] / "contracts/schemas/worker.v1.json").read_text("utf-8")
+)
 
 # The key of the job that the values name, in the form of machine §4: the run's id, and the
 # firing, which is the node and the root tag.
@@ -248,25 +246,10 @@ def test_a_model_that_the_schema_does_not_say_is_stale(
     """A model that was edited by hand, or left behind by a change of its schema, fails the check.
 
     Scenario: the generator checks a copy of the committed model with the worker's profile, first
-    as it is, then with a field taken out. The copy and its base stand where they stand in the
-    package, under a copy of the settings, as the formatter sorts an import by the files it finds.
+    as it is, then with a field taken out.
 
     Expected behavior:
     - the copy as it is passes;
     - the other fails, and the check leaves it as it was.
     """
-    shutil.copy(PYTHON / "pyproject.toml", tmp_path)
-    copy = tmp_path / MODEL.relative_to(PYTHON)
-    copy.parent.mkdir(parents=True)
-    shutil.copy(BASE, tmp_path / BASE.relative_to(PYTHON))
-    text = MODEL.read_text(encoding="utf-8").replace(there, planted)
-    copy.write_text(text, encoding="utf-8")
-    command = shutil.which("datamodel-codegen")
-    assert command is not None
-
-    ran = subprocess.run(
-        [command, "--profile", "worker", "--check", "--output", copy], cwd=PYTHON, check=False
-    )
-
-    assert ran.returncode == exits
-    assert copy.read_text(encoding="utf-8") == text
+    assert checked(tmp_path, MODEL, "worker", there, planted) == Checked(exits=exits, left=True)

@@ -9,6 +9,7 @@
 - **A model is written from its schema, never by hand,** by the generator that its head names. Held by the checks `models`, `worker-models`, `manifest-models` and `problem-models`.
 - **A model writes a body and reads a reply; its schema judges a body that another wrote,** as a model takes text for a number and reads null as left out. Held by a reader.
 - **A test file mirrors its module,** under `python/kinegraph/`: `tests/test_<module>.py` for `src/kinegraph/<module>.py`, and `tests/<package>/test_<module>.py` for one inside a package; where a file would pass the size limit, more files `test_<module>_<behaviour>.py` stand beside it. Held by a reader.
+- **What more than one test file reads is written once, in a file of its own in `tests/aids/`,** which a test imports by its module's name from any folder of the tests, as the settings `pythonpath` and `extraPaths` name the folder; a test file holds what it alone reads. Held by a reader.
 - **A test ends within 4 seconds, and a warning fails it.** Held by the settings `timeout` and `filterwarnings` in `[tool.pytest.ini_options]`.
 - **The code is read as Python 3.11,** the oldest that the packages support. Held by the setting `pythonVersion` in `[tool.pyright]`.
 - **Change this file in the change that adds a package, or a rule that is Python's alone.**
@@ -17,7 +18,7 @@
 
 - `python/pyproject.toml`: the workspace, the lower bound of each tool, and every rule.
 - `python/uv.lock`: the version of each tool and dependency.
-- `python/kinegraph/`: the package, its modules in `src/kinegraph/`, its tests in `tests/`, and in `tests/aids/` what more than one test file reads, which every test imports by its module's name: the test server that they serve in `desk.py`, and in `shop.py` what the handlers' test files read.
+- `python/kinegraph/`: the package, its modules in `src/kinegraph/`, its tests in `tests/`, and in `tests/aids/` what more than one test file reads: the test server that they serve in `desk.py`, the generator's check of a copy of a model in `generated.py`, and in `shop.py` what the handlers' test files read.
 - `python/kinegraph/src/kinegraph/manifested.py`: how `kinegraph.handlers` works out a kind's manifest. No name of it is the package's own.
 
 ## Language

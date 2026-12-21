@@ -1,18 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """The model of the answer of `describe`: what it reads, and that it is what its schema says."""
 
-import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
+from generated import Checked, checked
 from pydantic import ValidationError
 
 from kinegraph import describe
 from kinegraph.describe import Context, Description
 
-# The folder of the generator's configuration, and the file that it writes.
-PYTHON = Path(__file__).parents[2]
+# The model that the generator writes.
 MODEL = Path(describe.__file__)
 
 # A line that the program prints.
@@ -77,20 +75,11 @@ def test_a_model_that_the_schema_does_not_say_is_stale(
 ) -> None:
     """A model that was edited by hand, or left behind by a change of its schema, fails the check.
 
-    Scenario: the generator checks a copy of the committed model, first as it is, then with one
-    fault at a time: a value changed, and a field taken out.
+    Scenario: the generator checks a copy of the committed model with its default settings, first
+    as it is, then with one fault at a time: a value changed, and a field taken out.
 
     Expected behavior:
     - the copy as it is passes;
     - each of the others fails, and the check leaves it as it was.
     """
-    copy = tmp_path / MODEL.name
-    text = MODEL.read_text(encoding="utf-8").replace(there, planted)
-    copy.write_text(text, encoding="utf-8")
-    command = shutil.which("datamodel-codegen")
-    assert command is not None
-
-    ran = subprocess.run([command, "--check", "--output", copy], cwd=PYTHON, check=False)
-
-    assert ran.returncode == exits
-    assert copy.read_text(encoding="utf-8") == text
+    assert checked(tmp_path, MODEL, None, there, planted) == Checked(exits=exits, left=True)
