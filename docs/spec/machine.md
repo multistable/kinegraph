@@ -109,7 +109,7 @@ A node fires under a tag once its join is satisfied there and its own guard hold
 | an effect | asks `run` for attempt 1 |
 | a process that takes turns | asks `run` for turn 1, with its start as the event |
 | a mounted process | asks `run` for its work, which is tried once (§5.3) |
-| a wait | asks `set_timer` |
+| a wait | asks `set_timer`; or, where its `until` has passed, settles the firing itself (kinds §4) |
 | a call | asks `start_run` |
 | an approval node | asks `ask`, and `set_timer` for its window |
 | an emit | asks `emit_to_caller` where the run has a caller with a port of that name whose emitting has not been stopped, and settles the firing either way |

@@ -100,15 +100,15 @@ impl Validator {
     /// then by `keyword_at`, each compared step by step: a step written as a whole number with
     /// no leading zero, a list's index or an object's key alike, is read as that number and
     /// comes before every other step, and the rest come by their text; then by `keyword`'s
-    /// text, then a keyword that this schema writes before one that a draft's own schema writes,
-    /// and then by what was found, in the order of [`Found`](crate::Found)'s kinds. Every member
-    /// is compared, so two unmets that tie are equal, and no order of keys changes the list. An
-    /// empty list means that `value` passes.
+    /// text, and then a keyword that this schema writes before one that a draft's own schema
+    /// writes. Two unmets that tie there are equal, since `found` is read from the value at
+    /// `at`, and no order of keys changes the list. An empty list means that `value` passes.
     ///
     /// # Examples
     ///
     /// ```
-    /// use kinegraph_validator::{Found, Validator};
+    /// use found::Found;
+    /// use kinegraph_validator::Validator;
     /// use serde_json::json;
     ///
     /// let validator = Validator::new(&json!({"required": ["id"]})).unwrap();
@@ -123,7 +123,7 @@ impl Validator {
                 let held = (error.absolute_keyword_location())
                     .map(|uri| without_fragment(uri.as_str()))
                     .is_none_or(|uri| Some(uri) == self.base.as_deref());
-                unmet(held.then_some(&self.schema), &error)
+                unmet(held.then_some(&self.schema), &error, value)
             })
             .collect();
         unmet.sort_by(in_order);

@@ -128,7 +128,10 @@ fn occurrences() -> impl Strategy<Value = Occurrence> {
 
 /// Returns reads of a secret, each at a key of the configuration.
 fn secrets() -> impl Strategy<Value = SecretRead> {
-    (named_as_a_space(), "/[a-z]{1,4}").prop_map(|(name, at)| SecretRead { name, at })
+    (named_as_a_space(), "/[a-z]{1,4}")
+        .prop_filter_map("a position inside the configuration", |(name, at)| {
+            SecretRead::new(name, at.parse().ok()?)
+        })
 }
 
 /// Returns attempts at a firing's work, each read of a secret at a key of the configuration.

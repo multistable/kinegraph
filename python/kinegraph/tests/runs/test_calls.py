@@ -17,6 +17,7 @@ from kinegraph.runs.calls import (
     BeatReply,
     BeatVerdict,
     Failure,
+    SecretRead,
     SettleFailure,
     SettleReplyVerdict,
     SettleReplyViolated,
@@ -24,6 +25,7 @@ from kinegraph.runs.calls import (
     SettleVerdict,
     Take,
     TakeReply,
+    Violation,
 )
 
 # The model that the generator writes, and its schema.
@@ -186,6 +188,70 @@ def test_the_bodies_write_what_the_worker_says(
 
     assert json.loads(text) == written
     assert complaint(definition, json.loads(text)) is None
+
+
+@pytest.mark.parametrize(
+    ("definition", "model_type", "value"),
+    [
+        pytest.param(
+            "Violation",
+            Violation,
+            {"at": "/refund", "expected": "text", "found": "integer"},
+            id="a-kind-that-is-none-of-the-seven",
+        ),
+        pytest.param(
+            "Violation",
+            Violation,
+            {"at": "refund", "expected": "text", "found": "number"},
+            id="a-place-that-is-no-pointer",
+        ),
+        pytest.param(
+            "SecretRead",
+            SecretRead,
+            {"name": "shop_key", "at": ""},
+            id="a-secret-at-the-whole-configuration",
+        ),
+        pytest.param(
+            "SecretRead",
+            SecretRead,
+            {"name": "shop_key", "at": "/a~2"},
+            id="a-secret-at-no-pointer",
+        ),
+    ],
+)
+def test_a_place_or_a_kind_that_is_not_written_so_is_refused(
+    definition: str, model_type: type[Model], value: JsonValue
+) -> None:
+    """A violation's kind is one of seven and its place a pointer, and a secret's place is inside.
+
+    Scenario: a violation whose kind is `integer`, which is no kind of value, one whose place has
+    no slash first, a read of a secret at the empty pointer, and one at an escape of no form are
+    validated against their definitions and read by the models.
+
+    Expected behavior:
+    - the schema has a complaint about each;
+    - the models refuse each, as pydantic's `ValidationError`.
+    """
+    assert complaint(definition, value) is not None
+    with pytest.raises(ValidationError):
+        model_type.model_validate(value)
+
+
+def test_each_kind_found_is_its_word() -> None:
+    """A violation's kind is read and written as its word, each of the seven.
+
+    Scenario: a violation is read with each of the seven words as its kind, and written again.
+
+    Expected behavior:
+    - each passes the definition and is read as the member of `Found` of that word;
+    - each is written back with that word.
+    """
+    for word in ["null", "boolean", "number", "string", "array", "object", "missing"]:
+        value: JsonValue = {"at": "", "expected": "text", "found": word}
+        assert complaint("Violation", value) is None
+        read = Violation.model_validate(value)
+        assert read.found is calls.Found(word)
+        assert json.loads(read.written())["found"] == word
 
 
 def test_a_wait_that_is_not_finite_is_refused() -> None:
