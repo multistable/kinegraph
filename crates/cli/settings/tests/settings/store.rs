@@ -255,7 +255,7 @@ fn a_sqlite_store_has_its_file_and_a_store_of_another_kind_has_none() {
 
 /// A store's file that the server cannot read is refused, saying why and not repeating its path, and one that is missing is not, since whatever makes the store makes it, with the folders above it (settings §4.8). What the path is is asked before it is opened, and a path that names a folder is refused whether or not anything is there.
 ///
-/// Scenario: `store.data` is given, by its variable, a folder; the null device, which is no regular file; a file that no one may read, which is let be read again once it has been tried; a path under a file, as though it were a folder; a path that ends in a separator, where nothing is, and then where a folder is; a path that ends in `/.`, and one that ends in `/..`, each where nothing is; a file that is there; and a file under folders that are not there.
+/// Scenario: `store.data` is given, by its variable, a folder; the null device, which is no regular file; a file that no one may read, which is let be read again once it has been tried; a path under a file, as though it were a folder; a path that ends in a separator, where nothing is, and then where a folder is; a path that ends in `/.`, and one that ends in `/..`, each where nothing is; a file that is there; and a file under folders that are not there, by its absolute path.
 ///
 /// Expected behavior:
 /// - the first eight are each refused as `store.data`, from the variable, with the change that names a file and says why: a folder; not a file; what the system says as the file is opened, and as the path under a file is asked; a folder's name, not a file's, four times; no change repeats the path;

@@ -8,7 +8,7 @@ helm install kinegraph charts/kinegraph --namespace kinegraph \
   --values credentials.yaml
 ```
 
-The server runs in production mode, and believes the listed credentials of `access.credentials` alone, which `credentials.yaml` gives here. It answers inside the cluster alone, on port 5463 of its Service: the web page at `/`, and what the program says of itself at `/v1/describe`.
+The server runs in production mode, and believes the listed credentials of `access.credentials` alone, which `credentials.yaml` gives here. A server in production states where its store is, so the chart's settings name a SQLite store in `/data/kinegraph/store.db`. No value changes that, and the chart mounts no volume for the store. It answers inside the cluster alone, on port 5463 of its Service: the web page at `/`, and what the program says of itself at `/v1/describe`.
 
 The chart is [munus](https://github.com/multistable/munus)'s at `eb1d956e0904efbd6d0225760ed756fecdb49b23`, cut to what the program has today.
 
@@ -28,7 +28,7 @@ The chart is [munus](https://github.com/multistable/munus)'s at `eb1d956e0904efb
 - **The number of replicas.** There is one server.
 - **How long a stop takes.** A stopped server serves on for 5 seconds while `/readyz` fails, then lets each call in flight end within 10. Kubernetes waits for 30.
 - **The port**, which is 5463. A pod has its own network, so nothing else there can hold that port.
-- **A service account, a store, a network policy, a priority class, and labels or annotations of your own.**
+- **A service account, a volume for the store, a network policy, a priority class, and labels or annotations of your own.**
 
 ## The probes
 

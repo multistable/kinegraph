@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # The server's settings, which it reads once as it starts: it runs in production,
-# listens on production's own `0.0.0.0:5463`, and believes the credentials that the
-# file lists, each by its SHA-256, which is no secret.
+# listens on production's own `0.0.0.0:5463`, keeps a SQLite store in a file that
+# the chart names, and believes the credentials that the file lists, each by its
+# SHA-256, which is no secret. A server in production states its store.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -11,6 +12,10 @@ metadata:
 data:
   settings.toml: |
     mode = "production"
+
+    [store]
+    kind = "sqlite"
+    data = "/data/kinegraph/store.db"
     {{- range .Values.access.credentials }}
 
     [[access.credentials]]
