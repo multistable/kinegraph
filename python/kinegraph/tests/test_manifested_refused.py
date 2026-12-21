@@ -337,25 +337,25 @@ async def blobbed(job: Job, config: Order) -> Blob:
         pytest.param(
             stamped,
             {"examples": [Example(Stamped(order_id="o"), Slip(slip_id="r"))]},
-            "is not read by `Stamped` at `stamp`",
+            "is not read by `Stamped` at `/stamp`",
             id="example-with-a-computed-field",
         ),
         pytest.param(
             renamed,
             {"examples": [Example(Renamed.model_validate({"orderId": "o"}), Slip(slip_id="r"))]},
-            "is not read by `Renamed` at `orderId`",
+            "is not read by `Renamed` at `/orderId`",
             id="example-with-two-aliases",
         ),
         pytest.param(
             hidden,
             {"examples": [Example(Hidden(order_id="o"), Slip(slip_id="r"))]},
-            "is not read by `Hidden` at `order_id`: Field required",
+            "is not read by `Hidden` at `/order_id`: Field required",
             id="example-without-an-excluded-field",
         ),
         pytest.param(
             counted,
             {"examples": [Example(Counted.model_construct(cents=0), Slip(slip_id="r"))]},
-            "is not read by `Counted` at `cents`: Input should be greater than or equal to 1",
+            "is not read by `Counted` at `/cents`: Input should be greater than or equal to 1",
             id="example-of-a-refused-value",
         ),
         pytest.param(

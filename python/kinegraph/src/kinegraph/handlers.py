@@ -31,6 +31,7 @@ from kinegraph.manifested import (
     examples_of,
     hints_of,
     kind_named,
+    pointer,
     refusal,
     schema_of,
 )
@@ -456,9 +457,8 @@ def _violation(error: ValidationError, given: JsonValue) -> Violation:
             break
         shared.append(steps[0])
     at = tuple(shared)
-    pointer = "".join("/" + str(step).replace("~", "~0").replace("/", "~1") for step in at)
     found = _kind(reached[at]) if at in reached else "missing"
-    return Violation(at=pointer, expected=first["msg"], found=found)
+    return Violation(at=pointer(at), expected=first["msg"], found=found)
 
 
 def _reached(

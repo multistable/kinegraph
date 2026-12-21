@@ -79,6 +79,11 @@ def connection_of(kind: str, connection: object) -> manifest.ConnectionField | N
     return named[connection]
 
 
+def pointer(steps: Sequence[str | int]) -> str:
+    """Returns the JSON Pointer of the steps of a place, such as pydantic's `loc`, each escaped."""
+    return "".join("/" + str(step).replace("~", "~0").replace("/", "~1") for step in steps)
+
+
 def refusal(kind: str, error: ValidationError) -> str:
     """Returns why a manifest whose fields do not pass its schema is refused."""
     first = error.errors()[0]["loc"]
@@ -139,7 +144,7 @@ def examples_of(
             config.model_validate_json(json.dumps(given))
         except ValidationError as error:
             first = error.errors()[0]
-            at = "/".join(str(part) for part in first["loc"])
+            at = pointer(first["loc"])
             why = (
                 f"an example's configuration, as the manifest writes it, is not read by "
                 f"`{config.__qualname__}` at `{at}`: {first['msg']}. A model may write what it "
