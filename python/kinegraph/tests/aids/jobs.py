@@ -11,7 +11,7 @@ import time
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler
 
-from desk import PROBLEM, Desk, Reply, answered, problem
+from desk import BEAT, PROBLEM, Desk, Reply, answered, problem
 from pydantic import JsonValue
 
 # When the test server was asked each call that `by_call` answers, in order.
@@ -81,3 +81,8 @@ def take(max_jobs: int = 1, wait_seconds: int = 60, *kinds: str) -> tuple[str, J
         "wait_seconds": wait_seconds,
     }
     return ("take", body)
+
+
+def beat() -> tuple[str, JsonValue]:
+    """Returns a `beat` as a worker asks it for the attempt at the job `k1`, which `BEAT` holds."""
+    return ("beat", BEAT.model_dump(mode="json"))

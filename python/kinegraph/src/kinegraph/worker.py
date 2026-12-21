@@ -70,14 +70,24 @@ _LOG = logging.getLogger(__name__)
 
 
 def _bounds(field: str) -> tuple[int, int]:
-    """Returns the least and the most that a field of `take`'s body takes, as its model states."""
-    stated = {
-        bound: getattr(held, bound)
-        for held in Take.model_fields[field].metadata
-        for bound in ("ge", "le")
-        if hasattr(held, bound)
-    }
-    return stated["ge"], stated["le"]
+    """Returns the least and the most that a field of `take`'s body takes, as its model states.
+
+    Raises:
+        TypeError: Where the model states no whole number for either, which is a fault of
+            the package's own, found as the module is imported.
+
+    """
+    stated: dict[str, object] = {}
+    for held in Take.model_fields[field].metadata:
+        for bound in ("ge", "le"):
+            value: object = getattr(held, bound, None)
+            if value is not None:
+                stated[bound] = value
+    least, most = stated.get("ge"), stated.get("le")
+    if not (isinstance(least, int) and isinstance(most, int)):
+        why = f"`Take.{field}` states no whole least and most, as `ge` and `le`, for the worker"
+        raise TypeError(why)
+    return least, most
 
 
 # How often a worker beats for an attempt, in seconds; worker §4 asks for every 30 at least.
@@ -166,7 +176,8 @@ class Worker:
             handlers: The kinds, one for each kind and version.
             server: The server's address, which wins over `KINEGRAPH_SERVER`.
             space: The space whose jobs the worker takes, which wins over `KINEGRAPH_SPACE`.
-            max_jobs: How many attempts the worker holds at once, from 1 to 100.
+            max_jobs: How many attempts the worker holds at once, within the bounds that `Take`
+                states for its `max_jobs`.
 
         """
         self._handlers = tuple(handlers)
@@ -188,9 +199,9 @@ class Worker:
         Started otherwise, it is a worker until `SIGINT` or `SIGTERM` stops it, and then returns.
 
         Raises:
-            NotStarted: Where it carries no kind, or `max_jobs` is not from 1 to 100, each as
-                `invalid_argument`, or where what the worker is told would refuse a leaf of the
-                command line.
+            NotStarted: Where it carries no kind, or `max_jobs` is not within the bounds that
+                `Take` states for it, each as `invalid_argument`, or where what the worker is
+                told would refuse a leaf of the command line.
             NotServed: Where the server refused a call in a way that asking again does not mend.
 
         """

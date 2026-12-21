@@ -12,8 +12,8 @@ import time
 from pathlib import Path
 
 import pytest
-from desk import BEAT, Desk, answered, raw
-from jobs import NAMED, by_call, calls, job, jobs, take
+from desk import Desk, answered, raw
+from jobs import NAMED, beat, by_call, calls, job, jobs, take
 from programs import environment, program
 
 # A program that carries `shop.wait@1`, whose work waits until it is cancelled, and says on its
@@ -172,4 +172,4 @@ def test_a_signal_stops_a_worker_whose_beat_waits_to_be_asked_again(
 
     assert (status, out) == (0, ["started", "cancelled", "returned"])
     assert err == [WAITS.format("beat"), STOPPED]
-    assert calls(desk) == [take(1, 60, "shop.wait@1"), ("beat", BEAT.model_dump(mode="json"))]
+    assert calls(desk) == [take(1, 60, "shop.wait@1"), beat()]

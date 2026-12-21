@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-"""A worker's program that a test runs in a process of its own, and the environment it runs in.
+"""How a program's text, which each test file holds, is written and run in a process of its own.
+
+It holds the environment that the program runs in too.
 
 The program reads the package from its source and the aids by their modules' names, as the tests
 do, and is told none of kinegraph's variables of this environment.

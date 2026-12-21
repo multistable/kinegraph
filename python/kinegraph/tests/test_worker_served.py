@@ -12,8 +12,8 @@ import time
 from http.server import BaseHTTPRequestHandler
 
 import pytest
-from desk import BEAT, PROBLEM, Desk, Reply, answered, late, problem, raw
-from jobs import ASKED_AT, ENDING, NAMED, by_call, calls, instant, job, jobs, take
+from desk import PROBLEM, Desk, Reply, answered, late, problem, raw
+from jobs import ASKED_AT, ENDING, NAMED, beat, by_call, calls, instant, job, jobs, take
 from pydantic import JsonValue
 from shop import EXAMPLES, Order, Slip, plain
 
@@ -166,8 +166,7 @@ def test_an_attempt_that_its_beat_ends_is_cancelled_and_holds_its_slot_until_its
 
     served(desk, waits)
 
-    beat = ("beat", BEAT.model_dump(mode="json"))
-    assert calls(desk) == [take(1, 60, "shop.wait@1"), beat, beat, take(1, 60, "shop.wait@1")]
+    assert calls(desk) == [take(1, 60, "shop.wait@1"), beat(), beat(), take(1, 60, "shop.wait@1")]
     assert CANCELLED == ["k1"]
     assert [record.getMessage() for record in caplog.records] == [
         f"the work of the attempt at {NAMED} is cancelled: its beat was answered `{verdict}`"

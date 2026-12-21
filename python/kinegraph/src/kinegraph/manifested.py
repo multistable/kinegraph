@@ -80,7 +80,7 @@ def connection_of(kind: str, connection: object) -> manifest.ConnectionField | N
 
 
 def pointer(steps: Sequence[str | int]) -> str:
-    """Returns the JSON Pointer of the steps of a place, such as pydantic's `loc`, each escaped."""
+    """Returns the JSON Pointer of the steps of a place, each escaped."""
     return "".join("/" + str(step).replace("~", "~0").replace("/", "~1") for step in steps)
 
 
