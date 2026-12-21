@@ -42,8 +42,10 @@
 //! an effect's node `non_retryable_error_types`, `connection`, what a template's or a secret's
 //! position holds and a literal whose position's type it would read, with a finding that says
 //! "This build does not check" and what: the kind with its version, or the field by its name.
-//! An expression, a guard and a schema are kept as written. A document's findings stand in the
-//! order of the places that they point at, as the file writes them, and then by message as
+//! An expression, a guard and a schema are kept as written. Where an expression may stand, an
+//! object with the key `$expr` that is no expression, one with another key or whose `$expr` is
+//! not text, is refused: it is no literal either (document §4). A document's findings stand in
+//! the order of the places that they point at, as the file writes them, and then by message as
 //! text (types §3).
 //!
 //! [`check_lock_file`] makes the [`LockFile`] that a project's parsed `kinds.lock.json` holds,

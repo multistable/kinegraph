@@ -11,6 +11,10 @@ use serde_json::{Value, json};
 use crate::document::{changed, checked, checked_beside, document, found};
 use crate::lock::{lock_file, pick, refund};
 
+/// The finding of an object with the key `$expr` that is no expression.
+const NO_EXPRESSION: &str = "An expression is an object with the one key \"$expr\", whose value \
+                             is text, and this object, which holds \"$expr\", is not one.";
+
 /// Returns the name of a node or a port.
 fn name(name: &str) -> Name {
     Name(name.to_owned())
@@ -301,17 +305,21 @@ fn an_effect_s_configuration_holds_the_fields_that_config_declares() {
 /// document §4), and what this build does not check of it is refused as not checked.
 ///
 /// Scenario: of `shop.refund@1`, the template `note` holds text, and an expression; `order_id`,
-/// which takes an expression, holds a literal. Of `shop.label@1`, whose `size` says nothing of
-/// what it takes, whose `data_schema` is a field that `x-stated-by` names, and whose `address`
-/// takes a secret: `size` holds an expression, and a literal; `data_schema` holds a schema, a
-/// number, and an expression; `address` holds text. Of `shop.tag@1`, whose `config` takes an
-/// expression at every position: `tag` holds one.
+/// which takes an expression, holds a literal, and each of three objects with the key `$expr`
+/// that are no expression: one whose `$expr` is a number, one with another key, and a guard's
+/// form in CEL. Of `shop.label@1`, whose `size` says nothing of what it takes, whose
+/// `data_schema` is a field that `x-stated-by` names, and whose `address` takes a secret: `size`
+/// holds an expression, a literal, and an object whose `$expr` is a number; `data_schema` holds
+/// a schema, a number, and an expression; `address` holds text. Of `shop.tag@1`, whose `config`
+/// takes an expression at every position: `tag` holds one.
 ///
 /// Expected behavior:
 /// - what a position that takes a template or a secret holds is refused as not checked, at the
 ///   field, whatever it holds;
 /// - a literal where an expression may stand, and a literal where none may, are refused as not
 ///   checked, at the field;
+/// - an object with the key `$expr` that is no expression is refused at the field, with what an
+///   expression is, where an expression may stand and where none may;
 /// - an expression where none may stand is refused at the field, with the mend: a literal;
 /// - the schema that the field of `x-stated-by` holds is taken, a number there is refused as no
 ///   schema, and an expression there as one where none may stand;
@@ -347,6 +355,14 @@ fn each_field_holds_a_form_that_its_position_takes() {
         refund("order_id", &json!("o1")),
         [found(&at("order_id"), literal)]
     );
+    for value in [
+        json!({"$expr": 5}),
+        json!({"$expr": "input.cents", "junk": true}),
+        json!({"$expr": "input.cents > 1", "lang": "cel"}),
+    ] {
+        let refused = refund("order_id", &value);
+        assert_eq!(refused, [found(&at("order_id"), NO_EXPRESSION)], "{value}");
+    }
     let config = json!({
         "type": "object",
         "properties": {
@@ -371,6 +387,8 @@ fn each_field_holds_a_form_that_its_position_takes() {
         |field: &str, value: &Value| configured("shop.label@1", &json!({field: value}), &labels);
     assert_eq!(label("size", &expression), [found(&at("size"), none)]);
     assert_eq!(label("size", &json!(3)), [found(&at("size"), literal)]);
+    let refused = label("size", &json!({"$expr": 5}));
+    assert_eq!(refused, [found(&at("size"), NO_EXPRESSION)]);
     assert_eq!(label("data_schema", &json!({"type": "string"})), []);
     assert_eq!(
         label("data_schema", &json!(3)),
@@ -440,13 +458,16 @@ fn an_edge_leaves_the_port_error_only_of_a_node_that_says_on_error_continue() {
 /// name and no others, so that it equals another only where both were checked against the same.
 ///
 /// Scenario: the thin path's document is checked beside the page's lock file; beside a lock
-/// file of the refund alone; and beside one whose refund has another description.
+/// file of the refund alone; and beside one whose refund has another description; and the
+/// document with a second refund after the first, beside the page's lock file.
 ///
 /// Expected behavior:
 /// - the first two graphs are equal: the process, which no node names, is held by neither;
 /// - the third differs from them, though its document is the same;
 /// - the document of the four kinds, checked beside the page's lock file and beside none, gives
-///   equal graphs.
+///   equal graphs;
+/// - the graph of two refunds holds the refund's manifest once, as its written form shows: the
+///   manifest's description stands in it once.
 #[test]
 fn a_graph_holds_the_manifests_of_the_kinds_that_its_nodes_name() {
     let page = checked_beside(&refunds(), &lock()).unwrap();
@@ -457,4 +478,15 @@ fn a_graph_holds_the_manifests_of_the_kinds_that_its_nodes_name() {
     assert_ne!(page, other);
     let four = checked_beside(&document(), &lock()).unwrap();
     assert_eq!(four, checked(&document()).unwrap());
+    let with = json!({"order_id": {"$expr": "input.order_id"}, "cents": {"$expr": "input.cents"}});
+    let again = json!({"id": "again", "kind": "shop.refund@1", "with": with});
+    let twice = changed(refunds(), "/nodes/5", Some(again));
+    let twice = changed(
+        twice,
+        "/edges/5",
+        Some(json!({"from": "done", "to": "again"})),
+    );
+    let twice = format!("{:?}", checked_beside(&twice, &lock()).unwrap());
+    let description = "Refund an order at the shop's payment desk.";
+    assert_eq!(twice.matches(description).count(), 1, "{twice}");
 }

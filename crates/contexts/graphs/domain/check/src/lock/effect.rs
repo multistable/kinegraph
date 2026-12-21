@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 use super::schemas::{self, TAKES, Takes};
 use crate::attempts;
 use crate::check::list;
-use crate::findings::{Findings, Object, expression};
+use crate::findings::{Findings, Form, NO_EXPRESSION, Object, expression};
 use crate::names;
 
 /// The fields that an effect's manifest takes, and the five of a process that it is refused
@@ -319,11 +319,18 @@ fn example(findings: &mut Findings, at: &Pointer, value: &Value) {
 /// Adds a finding at each object in `value`, at `at`, that is written as an expression is: an
 /// example's configuration has its reads resolved, so it holds literals alone (manifest §4).
 fn literals(findings: &mut Findings, at: &Pointer, value: &Value) {
-    if expression(value) {
-        let message = "An example's configuration holds literals alone, and this object is \
-                       written as an expression is.";
-        findings.add(at.clone(), message.to_owned());
-        return;
+    match expression(value) {
+        Form::Literal => {}
+        Form::Expression => {
+            let message = "An example's configuration holds literals alone, and this object is \
+                           written as an expression is.";
+            findings.add(at.clone(), message.to_owned());
+            return;
+        }
+        Form::NoExpression => {
+            findings.add(at.clone(), NO_EXPRESSION.to_owned());
+            return;
+        }
     }
     match value {
         Value::Object(object) => {

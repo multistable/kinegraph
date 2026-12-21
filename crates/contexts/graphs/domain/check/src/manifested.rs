@@ -18,7 +18,7 @@ use pointer::Pointer;
 use serde_json::{Map, Value};
 
 use crate::attempts;
-use crate::findings::{Findings, Object, expression};
+use crate::findings::{Findings, Form, NO_EXPRESSION, Object, expression};
 use crate::kinds::Ports;
 use crate::lock::Manifest;
 use crate::lock::schemas::{self, Takes};
@@ -107,23 +107,22 @@ fn configuration(
         };
         let takes = position.as_object().and_then(schemas::takes).or(whole);
         let at = at.key(field);
-        match takes {
-            Some(Takes::Template) => unchecked(findings, at, "\"template\""),
-            Some(Takes::Secret) => unchecked(findings, at, "\"secret\""),
-            Some(Takes::Expression) => {
-                if !expression(value) {
-                    literal(findings, at);
-                }
+        match (takes, expression(value)) {
+            (Some(Takes::Template), _) => unchecked(findings, at, "\"template\""),
+            (Some(Takes::Secret), _) => unchecked(findings, at, "\"secret\""),
+            (Some(Takes::Expression) | None, Form::NoExpression) => {
+                findings.add(at, NO_EXPRESSION.to_owned());
             }
-            None if expression(value) => {
+            (Some(Takes::Expression), Form::Expression) => {}
+            (None, Form::Expression) => {
                 let message = "This position takes no expression, as the kind's manifest leaves \
                                it without \"x-takes\", and this value is one: write a literal.";
                 findings.add(at, message.to_owned());
             }
-            None if stated_by.contains(field.as_str()) => {
+            (None, Form::Literal) if stated_by.contains(field.as_str()) => {
                 findings.schema(&at, value);
             }
-            None => literal(findings, at),
+            (Some(Takes::Expression) | None, Form::Literal) => literal(findings, at),
         }
     }
 }
