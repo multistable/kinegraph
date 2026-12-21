@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The findings of a document's check, as they are made, and the readers of its objects'
-//! fields, each of which adds a finding where a field is not of its form (document §7, 1).
+//! The findings of a document's check, or of a lock file's, as they are made, and the readers
+//! of its objects' fields, each of which adds a finding where a field is not of its form
+//! (document §7, 1; manifest §7, 1).
 
 use graphs::Name;
 use pointer::Pointer;
@@ -28,6 +29,20 @@ pub(crate) enum Object {
     Configuration(&'static str),
     /// A case of a switch.
     Case,
+    /// A lock file.
+    LockFile,
+    /// A manifest in a lock file, of any shape.
+    Manifest,
+    /// The manifest of an effect.
+    Effect,
+    /// An effect's port.
+    Port,
+    /// A failure that a manifest states.
+    Failure,
+    /// What `retry` holds.
+    Retry,
+    /// An example in a manifest.
+    Example,
 }
 
 impl Object {
@@ -39,6 +54,13 @@ impl Object {
             Self::Edge => "An edge".to_owned(),
             Self::Configuration(kind) => format!("The configuration of a {kind}"),
             Self::Case => "A case of a switch".to_owned(),
+            Self::LockFile => "A lock file".to_owned(),
+            Self::Manifest => "A manifest".to_owned(),
+            Self::Effect => "The manifest of an effect".to_owned(),
+            Self::Port => "A port of an effect".to_owned(),
+            Self::Failure => "A failure".to_owned(),
+            Self::Retry => "The field \"retry\"".to_owned(),
+            Self::Example => "An example".to_owned(),
         }
     }
 }
@@ -55,7 +77,8 @@ impl Findings {
     }
 
     /// Returns the findings, each located in `parsed`, in the order of the places that they
-    /// point at as the file writes them, and then by message as text (types §3).
+    /// point at as the file writes them, and then by message as text (types §3). A finding
+    /// equal to the one before it is dropped, so that a fault that two judgments meet has one.
     pub(crate) fn located(self, parsed: &Parsed) -> Vec<Finding> {
         let mut found: Vec<_> = self
             .found
@@ -63,6 +86,7 @@ impl Findings {
             .map(|(at, message)| (parsed.written(&at), at, message))
             .collect();
         found.sort_by(|(one, _, first), (other, _, second)| (one, first).cmp(&(other, second)));
+        found.dedup_by(|(_, at, message), (_, before, said)| at == before && message == said);
         found
             .into_iter()
             .map(|(_, at, message)| Finding {
@@ -90,12 +114,23 @@ impl Findings {
             );
             return None;
         };
+        self.takes(at, object, what, takes);
+        Some(object)
+    }
+
+    /// Adds a finding at each field of `object`, at `at`, that is not among `takes`.
+    pub(crate) fn takes(
+        &mut self,
+        at: &Pointer,
+        object: &Map<String, Value>,
+        what: Object,
+        takes: &[&str],
+    ) {
         for key in object.keys().filter(|key| !takes.contains(&key.as_str())) {
             let named = what.named();
             let quoted = Value::from(key.as_str());
             self.add(at.key(key), format!("{named} takes no field {quoted}."));
         }
-        Some(object)
     }
 
     /// Returns the field `key` of `object`, which is at `at`, with a finding at the object where
