@@ -1,30 +1,40 @@
 # SPDX-License-Identifier: Apache-2.0
 """How a worker takes jobs, beats for their attempts and settles them, against the test server.
 
-What its program gives where it is asked for its manifests is in `test_worker.py`. Each worker
-here ends where the test server refuses a `take` for good, or where it is stopped by a signal.
+What its program gives where it is asked for its manifests is in `test_worker.py`, and how a
+signal stops it in `test_worker_stopped.py`. Each worker here ends where the test server refuses a
+`take` for good.
 """
 
 import asyncio
 import itertools
-import os
-import signal
-import socket
-import threading
 import time
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler
 
 import pytest
 from desk import Desk, Reply, answered, late, raw, serving
+from jobs import (
+    ASKED_AT,
+    BEAT,
+    ENDING,
+    NAMED,
+    PROBLEM,
+    by_call,
+    calls,
+    instant,
+    job,
+    jobs,
+    problem,
+    take,
+)
 from pydantic import JsonValue
 from shop import EXAMPLES, Order, Slip, plain
 
 from kinegraph import Effect, Job, NotServed, Worker, effect, worker
 
-# What every refusal of the test server sends beside its problem.
-PROBLEM = ("Content-Type", "application/problem+json")
+# The first wait before a refused call is asked again, as the tests make it.
+FIRST_WAIT = 0.01
 
 # The kinds that the workers carry, and what each test's work did.
 ORDER = effect("shop.order@1", examples=EXAMPLES)(plain)
@@ -34,9 +44,6 @@ ENDED: list[float] = []
 
 # Whether each attempt of `pairs` had another beside it.
 TOGETHER: list[bool] = []
-
-# When the test server was asked each call, in order.
-ASKED_AT: list[float] = []
 
 
 @effect("shop.wait@1", examples=EXAMPLES)
@@ -71,83 +78,6 @@ async def quits(_job: Job, _config: Order) -> Slip:
     raise asyncio.CancelledError
 
 
-def problem(status: int, code: str, reason: str) -> JsonValue:
-    """Returns a server's problem of a class and a reason."""
-    return {
-        "type": f"/v1/reasons/{reason}",
-        "status": status,
-        "title": f"The {reason} title.",
-        "code": code,
-        "reason": reason,
-        "details": {},
-        "fix": f"The {reason} fix.",
-    }
-
-
-# The refusal of a `take` that ends each test's worker.
-ENDING = answered(400, problem(400, "invalid_input", "malformed"), PROBLEM)
-
-
-def instant(seconds: float) -> str:
-    """Returns the instant that is the seconds given away, as a job's deadline is written."""
-    return (datetime.now(UTC) + timedelta(seconds=seconds)).isoformat().replace("+00:00", "Z")
-
-
-def job(key: str, kind: str = "shop.order@1", deadline: str | None = None) -> JsonValue:
-    """Returns the first attempt at a job of a kind, whose deadline is half a minute away."""
-    name, version = kind.split("@")
-    return {
-        "key": key,
-        "attempt": 1,
-        "kind": name,
-        "version": version,
-        "run": "r1",
-        "node": "n1",
-        "tag": "t1",
-        "space": "shop",
-        "given": {"config": {"order_id": "o1"}},
-        "secrets": [],
-        "deadline": deadline or instant(30),
-        "trace": f"00-{'1' * 32}-{'2' * 16}-01",
-    }
-
-
-def jobs(*handed: JsonValue) -> Reply:
-    """Returns the reply to a `take` that hands out the jobs given."""
-    return answered(200, {"jobs": list(handed)})
-
-
-def by_call(**replies: list[Reply]) -> list[Reply]:
-    """Returns the test server's replies that answer each call with the next reply given for it."""
-
-    def reply(clerk: BaseHTTPRequestHandler) -> None:
-        ASKED_AT.append(time.monotonic())
-        replies[clerk.path.rsplit("/", 1)[1]].pop(0)(clerk)
-
-    return [reply] * sum(len(given) for given in replies.values())
-
-
-def calls(desk: Desk) -> list[tuple[str, JsonValue]]:
-    """Returns each call that the test server was asked, by its name and its body."""
-    return [(asked.path.rsplit("/", 1)[1], asked.body) for asked in desk.asked]
-
-
-def take(max_jobs: int = 1, wait_seconds: int = 60, *kinds: str) -> tuple[str, JsonValue]:
-    """Returns a `take` as a worker that carries the kinds given, or `shop.order@1`, asks it."""
-    body: JsonValue = {
-        "protocol": 1,
-        "name": socket.gethostname(),
-        "build": "",
-        "kinds": list(kinds or ["shop.order@1"]),
-        "max_jobs": max_jobs,
-        "wait_seconds": wait_seconds,
-    }
-    return ("take", body)
-
-
-BEAT = ("beat", {"protocol": 1, "key": "k1", "attempt": 1})
-
-
 @pytest.fixture
 def desk() -> Iterator[Desk]:
     """Serves the test server for the test's length."""
@@ -158,7 +88,7 @@ def desk() -> Iterator[Desk]:
 def quick(monkeypatch: pytest.MonkeyPatch) -> None:
     """Makes a worker's beats and waits short, and starts its program with no argument."""
     monkeypatch.setattr(worker, "_BEAT_SECONDS", 0.05)
-    monkeypatch.setattr(worker, "_FIRST_WAIT", 0.01)
+    monkeypatch.setattr(worker, "_FIRST_WAIT", FIRST_WAIT)
     monkeypatch.setattr(worker, "_LAST_WAIT", 0.02)
     monkeypatch.setattr("sys.argv", ["worker"])
     for listed in (STARTED, CANCELLED, ENDED, TOGETHER, ASKED_AT):
@@ -185,8 +115,8 @@ def served(desk: Desk, *carried: Effect[Order, Slip], max_jobs: int = 1) -> NotS
             },
             [
                 (
-                    "the settlement of attempt 1 at `k1` did not pass, and the attempt failed: a "
-                    "text at `/slip_id`, and number found"
+                    f"the settlement of the attempt at {NAMED} did not pass, and the attempt "
+                    "failed: a text at `/slip_id`, and number found"
                 )
             ],
             id="violated",
@@ -245,7 +175,7 @@ def test_an_attempt_that_its_beat_ends_is_cancelled_and_holds_its_slot_until_its
     assert calls(desk) == [take(1, 60, "shop.wait@1"), BEAT, BEAT, take(1, 60, "shop.wait@1")]
     assert CANCELLED == ["k1"]
     assert [record.getMessage() for record in caplog.records] == [
-        f"the work of attempt 1 at `k1` is cancelled: its beat was answered `{verdict}`"
+        f"the work of the attempt at {NAMED} is cancelled: its beat was answered `{verdict}`"
     ]
     assert ASKED_AT[-1] >= ENDED[0]
 
@@ -255,22 +185,26 @@ def test_an_attempt_past_its_deadline_is_cancelled(
 ) -> None:
     """The work of an attempt whose deadline passes is cancelled, and it settles nothing.
 
-    Scenario: a worker is handed a job whose work waits, with a deadline a fifth of a second
-    away, and each beat is answered `go_on`.
+    Scenario: a worker is handed a job whose work waits, with a deadline a fifth of a second after
+    it is handed out, and each beat is answered `go_on`; the `take` is answered a fifth of a second
+    late, as on a busy machine.
 
     Expected behavior:
     - nothing is settled, and the work is cancelled once, for its deadline.
     """
-    deadline = instant(0.2)
+
+    def handed_out(clerk: BaseHTTPRequestHandler) -> None:
+        jobs(job("k1", "shop.wait@1", instant(0.2)))(clerk)
+
     go_on = [answered(200, {"verdict": "go_on"})] * 40
-    desk.replies += by_call(take=[jobs(job("k1", "shop.wait@1", deadline)), ENDING], beat=go_on)
+    desk.replies += by_call(take=[late(0.2, handed_out), ENDING], beat=go_on)
 
     served(desk, waits)
 
-    assert {name for name, _ in calls(desk)} == {"take", "beat"}
+    assert "settle" not in {name for name, _ in calls(desk)}
     assert CANCELLED == ["k1"]
     assert [record.getMessage() for record in caplog.records] == [
-        f"the work of attempt 1 at `k1` is cancelled: its deadline, {deadline}, passed"
+        f"the work of the attempt at {NAMED} is cancelled: its deadline passed"
     ]
 
 
@@ -317,6 +251,35 @@ def test_a_take_that_the_server_has_no_room_for_is_asked_at_once_without_a_hold(
 
     assert calls(desk) == [take(), take(1, 0), take()]
     assert ASKED_AT[2] - ASKED_AT[0] >= 1
+
+
+def test_a_take_that_holds_nothing_and_is_refused_as_unavailable_waits_as_any_refusal(
+    desk: Desk, caplog: pytest.LogCaptureFixture
+) -> None:
+    """One `take` that holds nothing is asked for each `unavailable` of one that holds (worker §5).
+
+    Scenario: a worker's first `take` is refused as `unavailable`, with no wait given, and so is
+    the one that it asks at once holding nothing; then one is answered with no job.
+
+    Expected behavior:
+    - the second `take` holds nothing, at once, and the third holds nothing, after the first wait;
+    - the worker says once that it waits, and once that the call is answered again;
+    - the fourth holds again.
+    """
+    unavailable = answered(503, problem(503, "transient", "unavailable"), PROBLEM)
+    desk.replies += by_call(take=[unavailable, unavailable, jobs(), ENDING])
+
+    served(desk)
+
+    assert calls(desk) == [take(), take(1, 0), take(1, 0), take()]
+    assert ASKED_AT[2] - ASKED_AT[1] >= FIRST_WAIT
+    assert [record.getMessage() for record in caplog.records] == [
+        (
+            "`take` is refused as `unavailable`: asking again after 0.01 seconds, and again until "
+            "it is answered"
+        ),
+        "`take` is answered again, after 1 refusals",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -409,6 +372,31 @@ def test_a_settlement_refused_for_good_ends_the_worker(desk: Desk) -> None:
     assert [asked for asked in calls(desk) if asked[0] == "take"] == [take(2), take(1)]
 
 
+def test_a_beat_refused_for_good_cancels_the_work_and_ends_the_worker(
+    desk: Desk, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A beat refused for good ends the worker, and the work of its attempt is cancelled.
+
+    Scenario: a worker's attempt waits, and its first beat is refused as `forbidden`.
+
+    Expected behavior:
+    - `run()` raises `NotServed` with the beat's refusal, and nothing is settled;
+    - the work is cancelled once, and the worker says that its beat was refused for good.
+    """
+    forbidden = answered(403, problem(403, "refused", "forbidden"), PROBLEM)
+    desk.replies += by_call(
+        take=[jobs(job("k1", "shop.wait@1")), late(1, jobs())], beat=[forbidden]
+    )
+
+    ended = served(desk, waits)
+
+    assert (ended.code, ended.reason, CANCELLED) == ("refused", "forbidden", ["k1"])
+    assert "settle" not in {name for name, _ in calls(desk)}
+    assert [record.getMessage() for record in caplog.records] == [
+        f"the work of the attempt at {NAMED} is cancelled: its beat was refused for good"
+    ]
+
+
 def test_a_job_of_a_kind_that_the_worker_does_not_carry_is_said_and_not_settled(
     desk: Desk, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -419,7 +407,7 @@ def test_a_job_of_a_kind_that_the_worker_does_not_carry_is_said_and_not_settled(
 
     Expected behavior:
     - it neither beats for them nor settles them, and takes again;
-    - it says each job's key and its kind.
+    - it says so of each, naming the attempt by its run, its node and its tag's SHA-256 alone.
     """
     handed = jobs(job("k1", "shop.other@1"), job("k2", "shop.order@2"))
     desk.replies += by_call(take=[handed, ENDING])
@@ -429,11 +417,10 @@ def test_a_job_of_a_kind_that_the_worker_does_not_carry_is_said_and_not_settled(
     assert calls(desk) == [take(), take()]
     assert [record.getMessage() for record in caplog.records] == [
         (
-            f"the job `{key}` is of `{kind}`, which the worker does not carry: it settles "
-            "nothing, and its attempt ends as lost"
+            f"the job of the attempt at {NAMED} is of a kind that the worker does not carry: it "
+            "settles nothing, and its attempt ends as lost"
         )
-        for key, kind in (("k1", "shop.other@1"), ("k2", "shop.order@2"))
-    ]
+    ] * 2
 
 
 def test_work_cancelled_where_the_worker_did_not_ask_fails_its_attempt_as_crashed(
@@ -460,38 +447,7 @@ def test_work_cancelled_where_the_worker_did_not_ask_fails_its_attempt_as_crashe
     assert calls(desk) == [take(1, 60, "shop.quit@1"), settled, take(1, 60, "shop.quit@1")]
     assert [record.getMessage() for record in caplog.records] == [
         (
-            "the work of attempt 1 at `k1` ended cancelled, which the worker did not ask for: "
-            "the attempt fails as `attempt.crashed`"
+            f"the work of the attempt at {NAMED} ended cancelled, which the worker did not ask "
+            "for: the attempt fails as `attempt.crashed`"
         )
-    ]
-
-
-@pytest.mark.parametrize("stop", [signal.SIGINT, signal.SIGTERM], ids=["SIGINT", "SIGTERM"])
-def test_a_signal_stops_the_worker_which_cancels_its_work_and_settles_nothing(
-    desk: Desk, stop: signal.Signals, caplog: pytest.LogCaptureFixture
-) -> None:
-    """`SIGINT` and `SIGTERM` stop a worker: its work is cancelled, and `run()` returns.
-
-    Scenario: a worker's attempt waits, its beats are answered `go_on`, and the program is sent
-    the signal once the work has started.
-
-    Expected behavior:
-    - `run()` returns once the work has ended;
-    - the work is cancelled, the worker says so, and nothing is settled.
-    """
-    go_on = [answered(200, {"verdict": "go_on"})] * 40
-    desk.replies += by_call(take=[jobs(job("k1", "shop.wait@1"))], beat=go_on)
-
-    def signalled() -> None:
-        while not STARTED:
-            time.sleep(0.01)
-        os.kill(os.getpid(), stop)
-
-    threading.Thread(target=signalled, daemon=True).start()
-    Worker([waits], server=desk.address, space="shop").run()
-
-    assert CANCELLED == ["k1"]
-    assert "settle" not in {name for name, _ in calls(desk)}
-    assert [record.getMessage() for record in caplog.records] == [
-        "the work of attempt 1 at `k1` is cancelled: the worker stopped"
     ]

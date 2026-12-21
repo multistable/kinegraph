@@ -18,7 +18,7 @@
 
 - `python/pyproject.toml`: the workspace, the lower bound of each tool, and every rule.
 - `python/uv.lock`: the version of each tool and dependency.
-- `python/kinegraph/`: the package, its modules in `src/kinegraph/`, its tests in `tests/`, and in `tests/aids/` what more than one test file reads: the test server that they serve in `desk.py`, the generator's check of a copy of a model in `generated.py`, the schemas and their judge, which finds a pattern as the engine does, in `schemas.py`, and in `shop.py` what the handlers' test files read.
+- `python/kinegraph/`: the package, its modules in `src/kinegraph/`, its tests in `tests/`, and in `tests/aids/` what more than one test file reads: the test server that they serve in `desk.py`, the generator's check of a copy of a model in `generated.py`, in `jobs.py` the jobs, replies and calls that the worker's test files read, the schemas and their judge, which finds a pattern as the engine does, in `schemas.py`, and in `shop.py` what the handlers' test files read.
 - `python/kinegraph/src/kinegraph/manifested.py`: how `kinegraph.handlers` works out a kind's manifest. No name of it is the package's own.
 
 ## Language
@@ -28,7 +28,7 @@ Owns:
 - **handler**: the `async def` that does a kind's work, which `effect` makes a kind of; the pages call it "a kind's code".
 - **not served**: said of a worker whose server refused a call in a way that asking again does not mend; `run()` ends with `NotServed`, which carries the refusal as a leaf says it.
 - **not started**: said of a worker that what it is told would refuse as a leaf of the command line, or whose code names a number of slots that a `take` cannot ask for; `NotStarted` says why, by the command line's reason.
-- **slot**: room for one attempt that a worker holds at once, which counts until the attempt's work has ended; `max_jobs` is how many a worker has.
+- **slot**: room for one attempt that a worker holds at once, which counts until the attempt is over: its settlement answered, or its work ended where it settles nothing; `max_jobs` is how many a worker has.
 
 ## Commands
 
