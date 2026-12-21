@@ -82,6 +82,8 @@ RAISED: list[BaseException] = []
 
 # Whether the handler ran.
 RAN: list[Refund] = []
+# The jobs that the handler was handed.
+HANDED: list[Job] = []
 
 
 @effect(
@@ -91,6 +93,7 @@ RAN: list[Refund] = []
 )
 async def refund(job: Job, config: Refund) -> Refunded:
     """Refund an order at the shop's payment desk."""
+    HANDED.append(job)
     RAN.append(config)
     if RAISED:
         raise RAISED[0]
@@ -111,6 +114,7 @@ async def weigh(_job: Job, _config: Refund) -> Weighed:
 def fresh() -> None:
     """Makes the handler give a receipt, as nothing has run yet."""
     RAISED.clear()
+    HANDED.clear()
     RAN.clear()
     WEIGHED.clear()
 
@@ -139,8 +143,8 @@ def test_an_attempt_that_succeeds_settles_its_result_as_the_port_writes_it() -> 
     what holds a field of another name in JSON.
 
     Expected behavior:
-    - the handler is given the job's key, and the configuration read by its model, the instant
-      as one;
+    - the handler is given the job's key and the trace that it was handed under, and the
+      configuration read by its model, the instant as one;
     - the body of `settle` holds the job's key and the attempt's number, and passes its
       definition;
     - its result is what the handler gave as the port's schema writes it, and passes that schema.
@@ -148,6 +152,8 @@ def test_an_attempt_that_succeeds_settles_its_result_as_the_port_writes_it() -> 
     body = settled(asyncio.run(refund.attempt(handed(GIVEN))))
 
     (given,) = RAN
+    (job,) = HANDED
+    assert job == Job(key="k1", trace=f"00-{'1' * 32}-{'2' * 16}-01")
     assert given == Refund(order_id="o1", at=PAID_AT)
     result = {"refund_id": "k1/o1", "paidAt": "2026-12-01T09:30:00Z"}
     assert same(body, {"protocol": 1, "key": "k1", "attempt": 2, "result": result})
