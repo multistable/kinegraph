@@ -157,9 +157,9 @@ An id that is made at random is replaced by the order in which it was first seen
 
 ## 4. Laws
 
-A law is a sentence that must be true of every run. The machine is not built yet, so no law has its holder. The last column says what kind of thing will hold it, and the change that builds a holder names it in this table.
+A law is a sentence that must be true of every run. The last column says what holds each law. Where it gives the name of a type or of a test, the holder is built; where it says only what kind of thing will hold the law, the holder is to come, and the change that builds it names it in this table.
 
-| | Law | Its holder, to come |
+| | Law | Its holder |
 |---|---|---|
 | L1 | **Same in, same out.** `apply` reads no clock, no random source and no network: the same graph, state, occurrence and instant always give the same state and commands, and make the same of a message or an answer | the types, and a suite of properties |
 | L2 | **Replay equals live.** Applying a run's occurrences from the start gives its state, and so does a snapshot with the occurrences that came after it | a suite of properties, and a stop at every step of each runner that keeps state |
@@ -168,7 +168,7 @@ A law is a sentence that must be true of every run. The machine is not built yet
 | L5 | **At most once.** A node fires at most once for each tag. A port that emits once takes one emission of a firing, a closed firing takes none, and a port at its cap takes none and stops its emitter. An emission is given the first refusal that applies, in this order: the run has ended or was asked to stop; its firing is closed; the run has no such firing or port; its payload does not pass its port's schema; it is a duplicate; its port has emitted its once; its port is at its cap. Only the last asks for a command | a suite of properties |
 | L6 | **A payload passes its schema.** Every token's payload passes the schema that the checked graph gives its port | one check when running, and a suite of properties |
 | L7 | **Independence.** Two independent occurrences (§2.4) give the same run in either order: the same firings and tokens, with the same phases and payloads, the same verdicts and receipts, and the same commands, whose order may differ | a suite of properties |
-| L8 | **A join is local and total.** Its answer depends only on one state for each in-edge, and every combination of states has an answer | the types, and a test of every combination up to four in-edges |
+| L8 | **A join is local and total.** Its answer depends only on one state for each in-edge, and every combination of states has an answer | the types of `judge`, `EdgeState` and `Judgment`, and `every_join_judges_every_combination_of_up_to_four_in_edges` |
 | L9 | **No silent stall.** A run that is not final has something open that its state names: a job, a timer, a process, a called run, an approval or a held firing. These six kinds are all there are. A run that is quiet while a firing is not settled has stalled, in whichever region, and fails, saying so | a suite of properties over generated graphs |
 | L10 | **Nothing left open.** In a final run every firing is settled, and in a run that completed none was settled by the run's end | a suite of properties |
 | L11 | **Status is worked out.** Working a run's status out again from its state gives the status that is stored, wherever the machine wrote it | one function, and a suite of properties |

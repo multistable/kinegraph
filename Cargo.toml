@@ -10,6 +10,7 @@ members = [
     "crates/contexts/access/application/whoami",
     "crates/contexts/access/domain/principals",
     "crates/contexts/access/ports/deployed-spaces",
+    "crates/contexts/runs/domain/machine",
     "crates/formats/access",
     "crates/formats/graphs",
     "crates/formats/output",
@@ -20,6 +21,7 @@ members = [
     "crates/mechanisms/predicate",
     "crates/utils/json-strategies",
     "crates/utils/listen",
+    "crates/utils/pointer",
     "crates/utils/ui-files",
     "tools/replay",
     "tools/xtask",
@@ -57,6 +59,7 @@ graphs = { package = "kinegraph-graphs", path = "crates/formats/graphs" }
 json-strategies = { package = "kinegraph-json-strategies", path = "crates/utils/json-strategies" }
 listen = { package = "kinegraph-listen", path = "crates/utils/listen" }
 output = { package = "kinegraph-output", path = "crates/formats/output" }
+pointer = { package = "kinegraph-pointer", path = "crates/utils/pointer" }
 principals = { package = "kinegraph-principals", path = "crates/contexts/access/domain/principals" }
 requests = { package = "kinegraph-requests", path = "crates/contexts/access/api/requests" }
 runs = { package = "kinegraph-runs", path = "crates/formats/runs" }

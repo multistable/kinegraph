@@ -8,10 +8,11 @@ use http_body_util::Full;
 use hyper::Response;
 use hyper::body::Bytes;
 use output::{MalformedDetails, Refusal};
+use pointer::Pointer;
 use principals::Principal;
 use serde_json::{Map, Value};
 
-use crate::body::{kind, pointer};
+use crate::body::kind;
 use crate::{BODY, Method, Outside, Row, json, problem};
 
 /// The row of `whoami`.
@@ -34,7 +35,7 @@ pub async fn answer_whoami(
 ) -> Response<Full<Bytes>> {
     if let Some((member, value)) = body.iter().next() {
         return problem(Refusal::Malformed(MalformedDetails {
-            at: pointer(member),
+            at: Pointer::root().key(member),
             expected: "no member".to_owned(),
             found: kind(value).to_owned(),
         }));
