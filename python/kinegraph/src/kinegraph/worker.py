@@ -69,11 +69,15 @@ from kinegraph.server import Answered, NotStarted, Refused, Server
 _LOG = logging.getLogger(__name__)
 
 
+class _UnboundedError(TypeError):
+    """A field of `take`'s body whose model states no whole bounds: a fault of the package's own."""
+
+
 def _bounds(field: str) -> tuple[int, int]:
     """Returns the least and the most that a field of `take`'s body takes, as its model states.
 
     Raises:
-        TypeError: Where the model states no whole number for either, which is a fault of
+        _UnboundedError: Where the model states no whole number for either, which is a fault of
             the package's own, found as the module is imported.
 
     """
@@ -86,7 +90,7 @@ def _bounds(field: str) -> tuple[int, int]:
     least, most = stated.get("ge"), stated.get("le")
     if not (isinstance(least, int) and isinstance(most, int)):
         why = f"`Take.{field}` states no whole least and most, as `ge` and `le`, for the worker"
-        raise TypeError(why)
+        raise _UnboundedError(why)
     return least, most
 
 
