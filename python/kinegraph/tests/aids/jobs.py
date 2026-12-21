@@ -8,6 +8,7 @@ in `desk.py`.
 import hashlib
 import socket
 import time
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler
 
@@ -43,8 +44,18 @@ def instant(seconds: float) -> str:
     return written(datetime.now(UTC) + timedelta(seconds=seconds))
 
 
-def job(key: str, kind: str = "shop.order@1", deadline: str | None = None) -> JsonValue:
-    """Returns the first attempt at a job of a kind, whose deadline is half a minute away."""
+def job(
+    key: str,
+    kind: str = "shop.order@1",
+    deadline: str | None = None,
+    config: dict[str, JsonValue] | None = None,
+    reads: Sequence[tuple[str, str]] = (),
+) -> JsonValue:
+    """Returns the first attempt at a job of a kind, whose deadline is half a minute away.
+
+    Its configuration is the one given, or an order's, and each read given is a secret's name and
+    the position that it fills.
+    """
     name, version = kind.split("@")
     return {
         "key": key,
@@ -55,8 +66,8 @@ def job(key: str, kind: str = "shop.order@1", deadline: str | None = None) -> Js
         "node": "n1",
         "tag": "t1",
         "space": "shop",
-        "given": {"config": {"order_id": "o1"}},
-        "secrets": [],
+        "given": {"config": config or {"order_id": "o1"}},
+        "secrets": [{"name": name, "at": at} for name, at in reads],
         "deadline": deadline or instant(30),
         "trace": f"00-{'1' * 32}-{'2' * 16}-01",
     }

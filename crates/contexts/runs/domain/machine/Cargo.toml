@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-machine"
-description = "The machine's pure core: what a join comes to, the state of an edge, how the phase of a firing moves (only forward), and the keys that the machine makes."
+description = "The machine's pure core: `apply`, the one step that takes an occurrence into a run's state; what a join comes to, the state of an edge, how the phase of a firing moves (only forward), and the keys that the machine makes."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,11 +13,22 @@ publish.workspace = true
 workspace = true
 
 # The machine reads no clock, draws nothing at random and opens no connection (law L1),
-# so it takes only what is pure. `graphs` states a node's join (document §2) and gives a
-# node's `Name`; `runs` gives a firing's phase (foundations §2.3), the run's id and the types of
-# the keys; and `canonical` writes each key as the canonical form of the list of its parts
-# (machine §4).
+# so it takes only what is pure. `check` gives the checked graph that a run follows;
+# `graphs` states a node's join (document §2) and gives a node's `Name`, a revision's
+# `Digest` and the engine's error types; `runs` gives a firing's phase (foundations §2.3),
+# the occurrences, the commands and the state, the run's id and the types of the keys;
+# `access` gives a run's space; `canonical` writes each key as the canonical form of the
+# list of its parts (machine §4); and `serde_json` holds the values that a run carries.
 [dependencies]
+access.workspace = true
 canonical.workspace = true
+check.workspace = true
 graphs.workspace = true
 runs.workspace = true
+serde_json.workspace = true
+
+# proptest generates the documents whose runs the laws are checked over, and
+# json-strategies the literal values that their transforms give.
+[dev-dependencies]
+json-strategies.workspace = true
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }

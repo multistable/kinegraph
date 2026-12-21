@@ -6,10 +6,12 @@
 use std::fmt;
 use std::str::FromStr;
 
+use jiff::SignedDuration;
 use jiff::civil::DateTime;
 use schemars::JsonSchema;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde_json::Number;
 
 /// The pattern that the schema states for an instant: the form that [`Instant::from_str`] reads, and no other. `$` is the end of the text, and a validator whose `$` also stands before a closing line feed takes an instant with one, which the reader refuses. A pattern cannot know the calendar, so a text of the form that names no instant matches it, and the reader refuses it.
 const WRITTEN_AS_AN_INSTANT: &str =
@@ -26,6 +28,70 @@ pub enum NotAnInstant {
     Form,
     /// The text has the form, and names no instant: a day that the calendar does not have, an hour past 23, or a second past 59, a leap second among them.
     Calendar,
+}
+
+impl Instant {
+    /// Returns the instant `seconds` later, or the last instant that can be written, the last nanosecond of the year 9999, where that would be past it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_runs::{Instant, NotAnInstant};
+    ///
+    /// let at: Instant = "2026-12-21T09:30:00.25Z".parse()?;
+    /// assert_eq!(at.later_by(86_400).to_string(), "2026-12-22T09:30:00.25Z");
+    /// # Ok::<(), NotAnInstant>(())
+    /// ```
+    #[must_use]
+    pub fn later_by(self, seconds: u32) -> Self {
+        Self(
+            self.0
+                .saturating_add(SignedDuration::from_secs(i64::from(seconds))),
+        )
+    }
+
+    /// Returns the seconds from `earlier` to this instant, as a number (types §2.6), less than 0 where `earlier` is after this instant. Where the two are a whole number of seconds apart it is that integer. Otherwise it is the nearest double to the seconds, so that past about 104 days apart a fraction of some nanoseconds is lost; and where that double has no fraction, it is given as the integer that it is, since `1` and `1.0` are one value.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_runs::{Instant, NotAnInstant};
+    ///
+    /// let set_at: Instant = "2026-12-21T09:30:00Z".parse()?;
+    /// let at: Instant = "2026-12-22T09:30:00.5Z".parse()?;
+    /// assert_eq!(at.seconds_since(set_at).to_string(), "86400.5");
+    /// # Ok::<(), NotAnInstant>(())
+    /// ```
+    #[must_use]
+    pub fn seconds_since(self, earlier: Self) -> Number {
+        let between = self.0.duration_since(earlier.0);
+        let nanos = between.subsec_nanos();
+        if nanos == 0 {
+            return Number::from(between.as_secs());
+        }
+        // The nearest double to the seconds is read from their exact decimal, the whole seconds and the nine digits of the nanoseconds, which rounds once; adding the nanoseconds over 10^9 to the seconds would round twice.
+        let decimal = format!(
+            "{}.{:09}",
+            between.as_secs().unsigned_abs(),
+            nanos.unsigned_abs()
+        );
+        let negative = between.is_negative();
+        if let Some(magnitude) = decimal
+            .parse::<f64>()
+            .ok()
+            .filter(|seconds| seconds.fract() != 0.0)
+            && let Some(number) = Number::from_f64(if negative { -magnitude } else { magnitude })
+        {
+            return number;
+        }
+        // The nearest double has no fraction, so it is the nearest integer to the seconds: the whole seconds, carried by one where the nanoseconds are half a second or more.
+        let carry = match nanos {
+            500_000_000.. => 1,
+            ..=-500_000_000 => -1,
+            _ => 0,
+        };
+        Number::from(between.as_secs() + carry)
+    }
 }
 
 impl FromStr for Instant {

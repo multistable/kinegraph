@@ -58,6 +58,13 @@
 //! of the places that they point at, as the file writes them, and then by message as text (types
 //! §3).
 //!
+//! [`digest`] gives the digest of a value: the SHA-256 of its canonical form, as RFC 8785
+//! writes it (document §1, deployments §1). The check makes every digest: a graph's is of its
+//! document as written, in which a field that is left out is not filled in and the order of
+//! `nodes` is kept, and a manifest's of the manifest as written (manifest §5). A graph gives the
+//! manifests of the kinds that its document names and that are not kinegraph's own, each once,
+//! by kind and then by version, which a revision holds beside the document (deployments §1).
+//!
 //! [`check_lock_file`] makes the [`LockFile`] that a project's parsed `kinds.lock.json` holds,
 //! its manifests each by its kind and version, or refuses it with every finding of it; a lock
 //! file with any finding gives none, and [`LockFile::empty`] is the one of a project of no kinds
@@ -71,20 +78,20 @@
 
 mod attempts;
 mod check;
+mod digest;
 mod finding;
 mod findings;
 mod graph;
 mod kinds;
-mod lines;
 mod lock;
 mod manifested;
 mod names;
 mod parse;
 mod scan;
 mod structure;
-mod syntax;
 
 pub use check::check;
+pub use digest::digest;
 pub use finding::{Finding, Location};
 pub use graph::{
     Case, Choice, DurationSeconds, Edge, Effect, Graph, Mode, Node, Retry, Shape, Transform,
