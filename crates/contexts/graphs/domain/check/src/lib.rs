@@ -20,7 +20,8 @@
 //! thing wrong in it: each number that no finite double holds, and the second of two keys of
 //! one name in an object (document §7). Each number is taken as the double nearest to it, so
 //! `1` and `1.0` are one value and a whole number past 2^53 is the double nearest to it
-//! (types §2.6).
+//! (types §2.6). A number with no fraction whose magnitude is at most 2^53 is kept as a whole
+//! number, so that it is written with none, and `-0` as `0`: the same value, as the canonical form writes it (types §2.6).
 //!
 //! A finding says where it is: `at`, a JSON Pointer, and, where the text is a file's, the file,
 //! the line and the column, each counted from 1 and the column in code points (types §3). A
