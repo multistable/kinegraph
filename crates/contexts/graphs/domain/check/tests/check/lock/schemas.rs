@@ -317,54 +317,76 @@ fn a_position_that_the_node_states_holds_x_stated_by_alone() {
     );
 }
 
-/// A port's schema that leaves a position to the node names no draft but 2020-12, by which the
-/// node's schema is read (types §2.1); one that leaves none may name another.
+/// A port's schema that leaves a position to the node writes each `$schema` in it as the one
+/// text `https://json-schema.org/draft/2020-12/schema`, by which the node's schema is read
+/// (types §2.1); every other text is refused, whatever draft it names. One that leaves no
+/// position may write another.
 ///
 /// Scenario: the port's `data`, stated by `data_schema`, stands in a schema whose root names
-/// Draft 7; in one that names Draft 7 and holds a `$ref` beside `properties`; and in one that
-/// names 2019-09 and says `$recursiveAnchor`. Then a Draft 7 schema leaves no position to the
-/// node, and a 2020-12 one leaves `data`.
+/// Draft 7; in one that names Draft 7 and holds a `$ref` beside `properties`; in one that names
+/// 2019-09 and says `$recursiveAnchor`; in one that writes 2020-12's text with a closing `#`;
+/// and below a property `wrap` that holds `$id` and Draft 7's `$schema`. Then a Draft 7 schema
+/// leaves no position to the node, and one of the one text leaves `data`.
 ///
 /// Expected behavior:
-/// - each of the first three has one finding, at its `$schema`;
+/// - each of the first five has one finding, at its `$schema`, the last at `wrap`'s;
 /// - the last two are taken.
 #[test]
-fn a_port_s_schema_that_leaves_a_position_to_the_node_names_draft_2020_12_alone() {
+fn a_port_s_schema_that_leaves_a_position_to_the_node_writes_schema_as_the_one_text() {
     let lock_file = |schema: Value| {
         let stated = stated_by(Some(json!({"type": "object"})), None);
         changed(stated, "/kinds/0/ports/main/schema", Some(schema))
     };
     let draft_7 = "http://json-schema.org/draft-07/schema#";
+    let current = "https://json-schema.org/draft/2020-12/schema";
     let data = json!({"data": {"x-stated-by": "data_schema"}});
-    let refused_drafts = [
-        json!({"$schema": draft_7, "type": "object", "properties": data}),
-        json!({
-            "$schema": draft_7,
-            "$ref": "#/definitions/base",
-            "definitions": {"base": {"type": "object"}},
-            "properties": data
-        }),
-        json!({
-            "$schema": "https://json-schema.org/draft/2019-09/schema",
-            "$recursiveAnchor": true,
-            "type": "object",
-            "properties": data
-        }),
+    let root = "/kinds/0/ports/main/schema/$schema";
+    let refused_texts = [
+        (
+            json!({"$schema": draft_7, "type": "object", "properties": data}),
+            root,
+        ),
+        (
+            json!({
+                "$schema": draft_7,
+                "$ref": "#/definitions/base",
+                "definitions": {"base": {"type": "object"}},
+                "properties": data
+            }),
+            root,
+        ),
+        (
+            json!({
+                "$schema": "https://json-schema.org/draft/2019-09/schema",
+                "$recursiveAnchor": true,
+                "type": "object",
+                "properties": data
+            }),
+            root,
+        ),
+        (
+            json!({"$schema": format!("{current}#"), "properties": data}),
+            root,
+        ),
+        (
+            json!({
+                "type": "object",
+                "properties": {"wrap": {
+                    "$id": "w", "$schema": draft_7, "type": "object", "properties": data
+                }}
+            }),
+            "/kinds/0/ports/main/schema/properties/wrap/$schema",
+        ),
     ];
     let message = "This build does not check a port's schema that leaves a position to the node \
-                   and names another draft than \"https://json-schema.org/draft/2020-12/schema\", \
+                   and whose \"$schema\" is not \"https://json-schema.org/draft/2020-12/schema\", \
                    by which the node's schema is read.";
-    for schema in refused_drafts {
-        let at = "/kinds/0/ports/main/schema/$schema";
-        assert_eq!(
-            refused(&lock_file(schema.clone())),
-            [found(at, message)],
-            "{schema}"
-        );
+    for (schema, at) in refused_texts {
+        let refused = refused(&lock_file(schema.clone()));
+        assert_eq!(refused, [found(at, message)], "{schema}");
     }
     let alone = json!({"$schema": draft_7, "type": "object"});
     assert!(super::checked(&lock_file(alone)).is_ok());
-    let current = "https://json-schema.org/draft/2020-12/schema";
     let named = json!({"$schema": current, "type": "object", "properties": data});
     assert!(super::checked(&lock_file(named)).is_ok());
 }

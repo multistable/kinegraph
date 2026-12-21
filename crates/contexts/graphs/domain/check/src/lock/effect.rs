@@ -137,8 +137,8 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
 
 /// Judges an effect's `ports`, at `at`: `main` alone, with the schema of what it emits, and no
 /// `closes` or `cap`; and each `x-stated-by` in that schema, alone in its position, against
-/// `config` where its fields were read (manifest §3, §7, 5 and 8). A schema that leaves a
-/// position to the node names no draft but 2020-12, by which the node's schema is read.
+/// `config` where its fields were read (manifest §3, §7, 5 and 8). Where that schema leaves a
+/// position to the node, each `$schema` in it is the one text of [`DRAFT`].
 fn ports(
     findings: &mut Findings,
     at: &Pointer,
@@ -248,18 +248,21 @@ fn main(
     }
 }
 
-/// The draft that a schema that a node states is read by (types §2.1).
+/// The one text of `$schema` that this build takes in a port's schema that leaves a position to
+/// the node: 2020-12's, by which a schema that a node states is read (types §2.1). Which other
+/// texts name that draft is not asked: every other text is refused, whatever draft it names.
 const DRAFT: &str = "https://json-schema.org/draft/2020-12/schema";
 
 /// Adds a finding at each `$schema` of `schema`, a port's schema at `at` that leaves a position
-/// to the node, that names another draft than [`DRAFT`]: the node's schema, put in at that
-/// position, would be read by the draft that the port's schema names.
+/// to the node, at any of its positions, that is not the one text [`DRAFT`]: the node's schema,
+/// put in at that position, is read by 2020-12, and this build does not ask which draft another
+/// text names.
 fn drafted(findings: &mut Findings, at: &Pointer, schema: &Map<String, Value>) {
     schemas::positions(schema, at, &mut |position, at| {
         if position.get("$schema").is_some_and(|named| *named != DRAFT) {
             let message = format!(
                 "This build does not check a port's schema that leaves a position to the node and \
-                 names another draft than {}, by which the node's schema is read.",
+                 whose \"$schema\" is not {}, by which the node's schema is read.",
                 Value::from(DRAFT)
             );
             findings.add(at.key("$schema"), message);
