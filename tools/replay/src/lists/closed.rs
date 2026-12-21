@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `closed.toml`: each row of the recorded lists that a change closes, by its kind and its id, and what holds it. An entry is a table `[[closed]]` that names the kind of its rows in `kind`, their ids in `ids`, and one holder:
 //!
-//! - `file`: a file of the repository, from its root, and no link; with `section`, where the file is a page (`.md`) and a section of it holds the rows, a heading of it: a line that opens with one to six `#` and a space, outside a fence; a fence opens at a line whose first marks, after its indentation, are three or more backticks or tildes, and closes at a line that, after its indentation, holds at least as many of the same and nothing else but white space;
+//! - `file`: a file of the repository, from its root, and no link; with `section`, where the file is a page (`.md`) and a section of it holds the rows, a heading of it: a line that opens with one to six `#` and a space, outside a fence; a fence opens at a line whose first marks, after its indentation, are three or more backticks or tildes, and closes at a line that, after its indentation, opens with a run of at least as many of the same mark, and holds nothing after that run but white space;
 //! - `test`: a test, by its name, in Rust or in Python, as `tests` finds one: a test is found by its lines: a line `#[test]`, or one of an attribute that ends in `::test]`, with a trailing `//` comment cut, and the next line that opens with `fn`, after `pub`, `pub(…)`, `async`, `unsafe` or `const`, which ends the mark whether or not a name can be read from it; or a line `def test_…` or `async def test_…` in a file `test_*.py`. A comment or a string that spans lines is read as code. No row is held by a TypeScript test yet: that form is added in the change whose row needs one;
 //! - `dropped`: why the rows were dropped, for rows of explanations alone.
 //!
@@ -277,7 +277,7 @@ fn lacking(holder: &Holder, repository: &Repository, tests: &BTreeSet<String>) -
     }
 }
 
-/// Returns the headings of a page, each without its `#`: a line that opens with one to six `#` and a space, outside a fence; a fence opens at a line whose first marks, after its indentation, are three or more backticks or tildes, and closes at a line that, after its indentation, holds at least as many of the same and nothing else but white space.
+/// Returns the headings of a page, each without its `#`: a line that opens with one to six `#` and a space, outside a fence; a fence opens at a line whose first marks, after its indentation, are three or more backticks or tildes, and closes at a line that, after its indentation, opens with a run of at least as many of the same mark, and holds nothing after that run but white space.
 fn headings(text: &str) -> impl Iterator<Item = &str> {
     let mut fence: Option<(char, usize)> = None;
     text.lines().filter_map(move |line| {
