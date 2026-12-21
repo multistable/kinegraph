@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the checks share: a text parsed as a file's, and the findings that refuse one.
 
-use kinegraph_check::{Finding, Location, Pointer, parse};
+use kinegraph_check::{Finding, Location, parse};
+use pointer::Pointer;
 
 /// The name of the file that each text is given as.
 pub(crate) const FILE: &str = "flows/refund.json";
@@ -24,13 +25,7 @@ pub(crate) fn finding(at: &str, line: usize, column: usize, message: &str) -> Fi
     }
 }
 
-/// Returns the pointer that RFC 6901 writes as `written`, whose keys hold neither `~` nor `/`.
+/// Returns the pointer that RFC 6901 writes as `written`.
 pub(crate) fn pointer(written: &str) -> Pointer {
-    written
-        .split('/')
-        .skip(1)
-        .fold(Pointer::root(), |at, step| match step.parse::<usize>() {
-            Ok(index) => at.index(index),
-            Err(_) => at.key(step),
-        })
+    written.parse().unwrap()
 }

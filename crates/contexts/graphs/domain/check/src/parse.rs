@@ -7,11 +7,11 @@ use std::collections::BTreeMap;
 use jsonc_parser::ast::{Array, Object, Value as Tree};
 use jsonc_parser::common::Ranged;
 use jsonc_parser::{CollectOptions, ParseOptions};
+use pointer::{Pointer, Step, array_index};
 use serde_json::{Map, Number, Value};
 
 use crate::finding::{Finding, Location};
 use crate::lines::Lines;
-use crate::pointer::{Pointer, Step};
 use crate::scan;
 use crate::syntax;
 
@@ -73,7 +73,7 @@ impl Parsed {
         let mut written = &self.written;
         for step in at.steps() {
             written = match &written.within {
-                Within::Items(items) => items.get(index(&step)?)?,
+                Within::Items(items) => items.get(array_index(&step)?)?,
                 Within::Members(members) => members.get(&step)?,
                 Within::Nothing => return None,
             };
@@ -84,13 +84,6 @@ impl Parsed {
             column: written.column,
         })
     }
-}
-
-/// Returns the index that a pointer's step writes, where it writes one as RFC 6901 does.
-fn index(step: &str) -> Option<usize> {
-    step.parse::<usize>()
-        .ok()
-        .filter(|index| index.to_string() == step)
 }
 
 /// Returns the one value that `text` holds, or the findings that refuse it, in the order of the

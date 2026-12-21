@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A finding, and where in a file it is (types §3).
 
-use crate::pointer::Pointer;
+use pointer::Pointer;
 
 /// What the check reports of a file that it refuses: where, and what is wrong.
 #[derive(Debug, Clone, PartialEq, Eq)]

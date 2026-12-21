@@ -13,9 +13,11 @@ publish.workspace = true
 workspace = true
 
 # jsonc-parser parses the text into a tree that keeps where each value is written, each
-# key as often as it is written, and each number as its text. `serde_json` holds the value.
+# key as often as it is written, and each number as its text. `serde_json` holds the value,
+# and `pointer` a finding's `at` and the steps down to a value.
 [dependencies]
 jsonc-parser.workspace = true
+pointer.workspace = true
 serde_json.workspace = true
 
 # proptest generates the values that the round trip is checked over.

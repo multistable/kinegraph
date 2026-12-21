@@ -22,4 +22,4 @@
 
 Owns, as its page defines them, the words of [`docs/spec/graphs.md`](../../../docs/spec/graphs.md)'s `## Language`, **check** and **finding** among them.
 
-Reads from below: a space and a principal from access. What it never says, and what it says at a boundary instead, are its page's.
+Reads from below: a space, a principal and a connection from access, and a pointer and its steps from `crates/utils/pointer`. What it never says, and what it says at a boundary instead, are its page's.

@@ -29,11 +29,9 @@
 mod finding;
 mod lines;
 mod parse;
-mod pointer;
 mod scan;
 mod syntax;
 
 pub use finding::{Finding, Location};
 pub use parse::{Parsed, parse};
-pub use pointer::Pointer;
 pub use scan::MOST_NESTING;

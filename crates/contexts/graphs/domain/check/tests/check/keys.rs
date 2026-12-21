@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An object names each key once (document §7): each key named again is a finding at the key that names it again.
 
-use kinegraph_check::{Finding, Location, Pointer};
+use kinegraph_check::{Finding, Location};
+use pointer::Pointer;
 
 use crate::parsing::{FILE, finding, refused};
 
