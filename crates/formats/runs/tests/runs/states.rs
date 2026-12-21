@@ -187,25 +187,17 @@ fn what_a_firing_has_reached_names_its_phase() {
     }
 }
 
-/// A state that is not written so is refused.
+/// A state whose member is not written so is refused.
 ///
 /// Scenario: the literal is read with one member changed in each of the ways below.
 ///
 /// Expected behavior:
 /// - an edition that the build does not carry, a revision that is no digest and a status of the record's are refused;
-/// - firings out of the order of their nodes, or of their tags, and a firing named twice are refused;
 /// - a phase that the build does not know, a failed firing with no error and active ports out of order or named twice are refused;
 /// - a token's id of a case that the build does not know is refused;
-/// - taken ids out of order, or one taken twice, are refused;
-/// - open jobs out of the order of their keys, a job's key named twice, an attempt numbered 0, and a timer's name that the build does not know are refused;
-/// - open timers out of the order of their keys, and a timer's key named twice, are refused.
+/// - an attempt numbered 0, and a timer's name that the build does not know, are refused.
 #[test]
 fn a_state_that_is_not_written_so_is_refused() {
-    let firing = |node: &str, tag: &str| json!({"node": node, "tag": tag, "phase": "pending"});
-    let attempt = json!({"occurrence": "attempt_settled", "key": ATTEMPT});
-    let timer = json!({"occurrence": "timer_fired", "key": TIMER});
-    let job = |key: &str| json!({"key": key, "node": "refund", "tag": "[]", "attempt": 1, "config": {}, "secrets": []});
-    let open = |key: &str| json!({"key": key, "name": "wait", "node": "pause", "tag": "[]", "set_at": "2026-12-21T09:30:00Z", "at": "2026-12-21T09:31:00Z"});
     for (case, refused) in [
         ("an edition of 2", with("/edition", json!(2))),
         (
@@ -215,21 +207,6 @@ fn a_state_that_is_not_written_so_is_refused() {
         (
             "a status of the record's",
             with("/status", json!("terminated")),
-        ),
-        (
-            "firings out of the order of their nodes",
-            with("/firings", json!([firing("b", "[]"), firing("a", "[]")])),
-        ),
-        (
-            "firings out of the order of their tags",
-            with(
-                "/firings",
-                json!([firing("a", "[]"), firing("a", "[\"a\"]")]),
-            ),
-        ),
-        (
-            "a firing named twice",
-            with("/firings", json!([firing("a", "[]"), firing("a", "[]")])),
         ),
         (
             "a phase that the build does not know",
@@ -251,6 +228,48 @@ fn a_state_that_is_not_written_so_is_refused() {
             "a token's id that the build does not know",
             with("/tokens/0/id", json!("arrival")),
         ),
+        ("an attempt numbered 0", with("/jobs/0/attempt", json!(0))),
+        (
+            "a timer's name that the build does not know",
+            with("/timers/0/name", json!("hold")),
+        ),
+    ] {
+        assert_eq!(read::<State>(&refused), None, "{case}");
+    }
+}
+
+/// A state whose list held by a key is out of order, or names a key twice, is refused.
+///
+/// Scenario: the literal is read with each list that is held by a key put out of order, and with a key named twice in it.
+///
+/// Expected behavior:
+/// - firings out of the order of their nodes, or of their tags, and a firing named twice are refused;
+/// - taken ids out of order, or one taken twice, are refused;
+/// - open jobs out of the order of their keys, and a job's key named twice, are refused;
+/// - open timers out of the order of their keys, and a timer's key named twice, are refused.
+#[test]
+fn a_list_out_of_order_or_with_a_key_twice_is_refused() {
+    let firing = |node: &str, tag: &str| json!({"node": node, "tag": tag, "phase": "pending"});
+    let attempt = json!({"occurrence": "attempt_settled", "key": ATTEMPT});
+    let timer = json!({"occurrence": "timer_fired", "key": TIMER});
+    let job = |key: &str| json!({"key": key, "node": "refund", "tag": "[]", "attempt": 1, "config": {}, "secrets": []});
+    let open = |key: &str| json!({"key": key, "name": "wait", "node": "pause", "tag": "[]", "set_at": "2026-12-21T09:30:00Z", "at": "2026-12-21T09:31:00Z"});
+    for (case, refused) in [
+        (
+            "firings out of the order of their nodes",
+            with("/firings", json!([firing("b", "[]"), firing("a", "[]")])),
+        ),
+        (
+            "firings out of the order of their tags",
+            with(
+                "/firings",
+                json!([firing("a", "[\"b\"]"), firing("a", "[\"a\"]")]),
+            ),
+        ),
+        (
+            "a firing named twice",
+            with("/firings", json!([firing("a", "[]"), firing("a", "[]")])),
+        ),
         (
             "taken ids out of order",
             with("/taken", json!([timer, attempt])),
@@ -266,11 +285,6 @@ fn a_state_that_is_not_written_so_is_refused() {
         (
             "a job's key named twice",
             with("/jobs", json!([job("a"), job("a")])),
-        ),
-        ("an attempt numbered 0", with("/jobs/0/attempt", json!(0))),
-        (
-            "a timer's name that the build does not know",
-            with("/timers/0/name", json!("hold")),
         ),
         (
             "timers out of the order of their keys",

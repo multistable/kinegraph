@@ -719,6 +719,7 @@ dependencies = [
  "jiff",
  "kinegraph-access",
  "kinegraph-graphs",
+ "kinegraph-pointer",
  "proptest",
  "schemars",
  "serde",
