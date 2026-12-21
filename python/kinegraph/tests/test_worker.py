@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""What a worker's program gives where it is asked for its manifests, before it takes any job.
+"""What a worker's program gives where it is asked for its manifests, or refuses to start.
 
 How a worker takes jobs and settles them is in `test_worker_served.py`.
 
@@ -189,3 +189,26 @@ def test_the_program_writes_its_manifests_or_nothing_and_needs_nothing_it_is_tol
             ("shop.order", SERVED),
             ("shop.refund", SERVED),
         ]
+
+
+@pytest.mark.parametrize("max_jobs", [0, 101])
+def test_a_worker_of_no_slot_or_more_than_take_asks_for_does_not_start(
+    max_jobs: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A worker holds from 1 to 100 attempts at once, as a `take` asks for.
+
+    Scenario: a worker is made with 0 slots, and with 101, and run with no argument.
+
+    Expected behavior:
+    - its start is refused as `invalid_argument`, whose details name `max_jobs`.
+    """
+    monkeypatch.setattr(sys, "argv", ["worker"])
+
+    with pytest.raises(NotStarted) as refused:
+        Worker([effect("shop.refund@1", examples=EXAMPLES)(plain)], max_jobs=max_jobs).run()
+
+    assert refused.value.reason == "invalid_argument"
+    assert refused.value.details == {
+        "argument": "max_jobs",
+        "expected": "a whole number from 1 to 100",
+    }

@@ -12,7 +12,9 @@ Laws:
 - a job is asked for only where a slot is free, and a slot counts until the work of its attempt
   has ended, cancelled or not;
 - the work of an attempt whose beat is answered `stop` or `unknown`, or whose deadline passes, is
-  cancelled, and the attempt settles nothing (worker §3, §4);
+  cancelled, and the attempt settles nothing (worker §3, §4); work that ends cancelled where the
+  worker did not cancel it, as a handler that raises `CancelledError` does, settles nothing either,
+  and the worker says so and goes on;
 - a call that is refused as `transient` or `unauthenticated`, or that no reply came to, is asked
   again, after the refusal's wait or else a wait that doubles from 1 second to 30; any other
   refusal ends `run()` with `NotServed`;
@@ -313,6 +315,14 @@ class _Serving:
         try:
             async with asyncio.timeout(left):
                 said = await self._beaten(job, work)
+                if said is None and work.cancelled():
+                    _LOG.warning(
+                        "the work of attempt %s at `%s` ended cancelled, which the worker did not "
+                        "ask for: it settles nothing, and its attempt ends as lost",
+                        job.attempt,
+                        job.key,
+                    )
+                    return
                 if said is None:
                     await self._settled(job, work.result())
                     return

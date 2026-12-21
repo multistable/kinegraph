@@ -21,7 +21,7 @@ from desk import Desk, Reply, answered, late, raw, serving
 from pydantic import JsonValue
 from shop import EXAMPLES, Order, Slip, plain
 
-from kinegraph import Effect, Job, NotServed, NotStarted, Worker, effect, worker
+from kinegraph import Effect, Job, NotServed, Worker, effect, worker
 
 # What every refusal of the test server sends beside its problem.
 PROBLEM = ("Content-Type", "application/problem+json")
@@ -63,6 +63,12 @@ async def pairs(job: Job, config: Order) -> Slip:
         await asyncio.sleep(0.01)
     TOGETHER.append(len(STARTED) > 1)
     return Slip(slip_id=job.key + config.order_id)
+
+
+@effect("shop.quit@1", examples=EXAMPLES)
+async def quits(_job: Job, _config: Order) -> Slip:
+    """Give up the order, as code that is cancelled from within does."""
+    raise asyncio.CancelledError
 
 
 def problem(status: int, code: str, reason: str) -> JsonValue:
@@ -408,31 +414,57 @@ def test_a_settlement_refused_for_good_ends_the_worker(desk: Desk) -> None:
     assert (ended.code, ended.reason) == ("refused", "forbidden")
 
 
-def test_a_job_of_a_kind_that_the_worker_does_not_carry_is_said_and_not_settled(
-    desk: Desk, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize(
+    ("carried", "handed", "said"),
+    [
+        pytest.param(
+            ORDER,
+            [job("k1", "shop.other@1"), job("k2", "shop.order@2")],
+            [
+                (
+                    f"the job `{key}` is of `{kind}`, which the worker does not carry: it settles "
+                    "nothing, and its attempt ends as lost"
+                )
+                for key, kind in (("k1", "shop.other@1"), ("k2", "shop.order@2"))
+            ],
+            id="of-a-kind-that-it-does-not-carry",
+        ),
+        pytest.param(
+            quits,
+            [job("k1", "shop.quit@1")],
+            [
+                (
+                    "the work of attempt 1 at `k1` ended cancelled, which the worker did not ask "
+                    "for: it settles nothing, and its attempt ends as lost"
+                )
+            ],
+            id="whose-work-is-cancelled-from-within",
+        ),
+    ],
+)
+def test_a_job_that_the_worker_settles_nothing_for_is_said_and_the_worker_goes_on(
+    desk: Desk,
+    carried: Effect[Order, Slip],
+    handed: list[JsonValue],
+    said: list[str],
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A job of a kind that the worker does not carry is left to end as lost, and said.
+    """A job whose attempt the worker cannot settle is left to end as lost, and said.
 
-    Scenario: a worker that carries `shop.order@1` is handed a job of `shop.other@1`, of
-    another kind, and one of `shop.order@2`, of another version.
+    Scenario: a worker that carries `shop.order@1` is handed a job of `shop.other@1`, of another
+    kind, and one of `shop.order@2`, of another version; and a worker that carries `shop.quit@1`,
+    whose handler raises `CancelledError` itself, is handed a job of it.
 
     Expected behavior:
-    - it neither beats for them nor settles them, and takes again;
-    - it says each job's key and its kind.
+    - nothing is beaten for or settled, and the worker takes again until it is refused for good;
+    - it says each job's key, with the kind that it does not carry or the attempt's number.
     """
-    handed = jobs(job("k1", "shop.other@1"), job("k2", "shop.order@2"))
-    desk.replies += by_call(take=[handed, ENDING])
+    desk.replies += by_call(take=[jobs(*handed), ENDING])
 
-    served(desk)
+    served(desk, carried)
 
-    assert calls(desk) == [take(), take()]
-    assert [record.getMessage() for record in caplog.records] == [
-        (
-            f"the job `{key}` is of `{kind}`, which the worker does not carry: it settles "
-            "nothing, and its attempt ends as lost"
-        )
-        for key, kind in (("k1", "shop.other@1"), ("k2", "shop.order@2"))
-    ]
+    assert calls(desk) == [take(1, 60, f"{carried.kind}@{carried.version}")] * 2
+    assert [record.getMessage() for record in caplog.records] == said
 
 
 @pytest.mark.parametrize("stop", [signal.SIGINT, signal.SIGTERM], ids=["SIGINT", "SIGTERM"])
@@ -464,22 +496,3 @@ def test_a_signal_stops_the_worker_which_cancels_its_work_and_settles_nothing(
     assert [record.getMessage() for record in caplog.records] == [
         "the work of attempt 1 at `k1` is cancelled: the worker stopped"
     ]
-
-
-@pytest.mark.parametrize("max_jobs", [0, 101])
-def test_a_worker_of_no_slot_or_more_than_take_asks_for_does_not_start(max_jobs: int) -> None:
-    """A worker holds from 1 to 100 attempts at once, as a `take` asks for.
-
-    Scenario: a worker is made with 0 slots, and with 101.
-
-    Expected behavior:
-    - its start is refused as `invalid_argument`, whose details name `max_jobs`.
-    """
-    with pytest.raises(NotStarted) as refused:
-        Worker([ORDER], space="shop", max_jobs=max_jobs).run()
-
-    assert refused.value.reason == "invalid_argument"
-    assert refused.value.details == {
-        "argument": "max_jobs",
-        "expected": "a whole number from 1 to 100",
-    }
