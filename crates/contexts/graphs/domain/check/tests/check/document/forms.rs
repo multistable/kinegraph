@@ -186,17 +186,21 @@ fn an_edge_that_is_no_object_or_lacks_an_end_or_whose_port_is_no_name_is_refused
 
 /// A switch's cases are a list of objects, each of which states its port, a name.
 ///
-/// Scenario: the cases are written as an object; the case is written as a text; its port is
-/// removed; its port is written with a space; and the default port is written with a space.
+/// Scenario: the cases are written as an object; they are left out, beside the default port;
+/// the case is written as a text; its port is removed; its port is written with a space; and
+/// the default port is written with a space.
 ///
 /// Expected behavior:
-/// - one finding at the cases, at the case, or at the port; the edges that leave the switch
-///   are judged by no port, since its ports are unread.
+/// - one finding at the cases, at the configuration, at the case, or at the port; the edges
+///   that leave the switch are judged by no port, since its ports are unread, though its
+///   default names one.
 #[test]
 fn a_switch_s_cases_that_are_no_list_of_cases_each_with_a_port_are_refused() {
     let at = "/nodes/2/with/cases";
     let message = "A switch's cases are a list, and this value is not one.";
     assert_eq!(refused_with(at, Some(json!({}))), [found(at, message)]);
+    let message = "The configuration of a switch states \"cases\", and this one does not.";
+    assert_eq!(refused_with(at, None), [found("/nodes/2/with", message)]);
     let message = "A case of a switch is an object, and this value is not one.";
     let case = refused_with("/nodes/2/with/cases/0", Some(json!("large")));
     assert_eq!(case, [found("/nodes/2/with/cases/0", message)]);

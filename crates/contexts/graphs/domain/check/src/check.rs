@@ -73,6 +73,8 @@ pub(crate) struct ReadNode {
     pub(crate) at: Pointer,
     /// Its id, where it is a name.
     pub(crate) id: Option<Name>,
+    /// Whether it states a join, of whatever form.
+    pub(crate) states_join: bool,
     /// Its kind, where this build checks it, and its ports where its configuration gives them.
     pub(crate) core: Option<(Core, Option<Ports>)>,
     /// The node, where every field that it needs was read.
@@ -99,10 +101,11 @@ pub(crate) struct ReadEdge {
 /// in the order of the places that they point at, and then by message as text (types §3).
 ///
 /// This build checks a node of `on_start`, `transform`, `switch` or `wait` (kinds §2, §4, §7):
-/// what document §7 refuses of fields and their forms, ids, edges, ports and triggers, and what
-/// kinds §9 refuses of the four. It refuses any other kind, a wait's `until`, and a message
-/// edge, which enters a call, with a finding that says that it does not check them. An
-/// expression, a guard and a schema are kept as written.
+/// what document §7 refuses of fields and their forms, ids, edges, ports and triggers, that a
+/// node of more than one in-edge names its join (foundations §2.2), and what kinds §9 refuses
+/// of the four. It refuses any other kind, a wait's `until`, and a message edge, which enters a
+/// call, with a finding that says that it does not check them. An expression, a guard and a
+/// schema are kept as written.
 ///
 /// # Errors
 ///
@@ -203,6 +206,7 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value) -> ReadNode {
     let mut read = ReadNode {
         at: at.clone(),
         id: None,
+        states_join: false,
         core: None,
         node: None,
     };
@@ -225,16 +229,20 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value) -> ReadNode {
     if let Some(description) = object.get("description") {
         findings.text(&at.key("description"), description);
     }
+    read.states_join = object.contains_key("join");
     let join = findings.one_of(at, object, "join", &JOINS);
     let on_error = findings.one_of(at, object, "on_error", &ON_ERROR);
     let Some((kind, version, carried)) = kind else {
         return read;
     };
     let written = Value::from(format!("{}@{}", kind.0, version.0));
-    let Carried::Core(core) = carried else {
-        let message = format!("This build does not check {written}.");
-        findings.add(at.key("kind"), message);
-        return read;
+    let core = match carried {
+        Carried::Core(core) => core,
+        Carried::Unchecked => {
+            let message = format!("This build does not check {written}.");
+            findings.add(at.key("kind"), message);
+            return read;
+        }
     };
     for field in ["retry", "timeout_seconds"]
         .into_iter()
@@ -262,9 +270,9 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value) -> ReadNode {
         version,
         shape: core.shape(),
         ports: ports.into_iter().map(|(port, _)| port).collect(),
-        join,
+        join: join.unwrap_or(Join::AllSuccess),
         when: object.get("when").cloned(),
-        on_error,
+        on_error: on_error.unwrap_or(OnError::FailRun),
         with: object.get("with").and_then(Value::as_object).cloned(),
     });
     read.core = Some((core, ports));

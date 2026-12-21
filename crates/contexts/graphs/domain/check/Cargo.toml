@@ -14,8 +14,8 @@ workspace = true
 
 # jsonc-parser parses the text into a tree that keeps where each value is written, each
 # key as often as it is written, and each number as its text. `serde_json` holds the value,
-# `pointer` a finding's `at` and the steps down to a value, and `graphs` the names and the
-# joins that a graph gives as the document states them.
+# `pointer` a finding's `at` and the steps down to a value, and `graphs` the names, the
+# joins and what a failure does, which a graph gives in its format's own types.
 [dependencies]
 graphs.workspace = true
 jsonc-parser.workspace = true

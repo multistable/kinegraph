@@ -27,9 +27,9 @@ pub struct Node {
     pub(crate) version: KindVersion,
     pub(crate) shape: Shape,
     pub(crate) ports: Vec<Name>,
-    pub(crate) join: Option<Join>,
+    pub(crate) join: Join,
     pub(crate) when: Option<Value>,
-    pub(crate) on_error: Option<OnError>,
+    pub(crate) on_error: OnError,
     pub(crate) with: Option<Map<String, Value>>,
 }
 
@@ -85,13 +85,17 @@ impl Graph {
         &self.name
     }
 
-    /// Returns the schema of a run's input, as the document writes it, where it writes one.
+    /// Returns the schema of a run's input, as the document writes it, where it writes one;
+    /// each number in it the double nearest to it, as the check reads every number, so a
+    /// holder reads a number as a number: `86400` is held as `86400.0`.
     #[must_use]
     pub fn input_schema(&self) -> Option<&Map<String, Value>> {
         self.input_schema.as_ref()
     }
 
-    /// Returns what a run that completes returns, as the document writes it, where it writes it.
+    /// Returns what a run that completes returns, as the document writes it, where it writes
+    /// it; each number in it the double nearest to it, as the check reads every number, so a
+    /// holder reads a number as a number: `86400` is held as `86400.0`.
     #[must_use]
     pub fn output(&self) -> Option<&Value> {
         self.output.as_ref()
@@ -170,9 +174,11 @@ impl Node {
         &self.ports
     }
 
-    /// Returns the node's join, where the document states one.
+    /// Returns the node's join: the one that the document states, or `all_success` where it
+    /// leaves it out (document §2), which only a node of one in-edge or none may do
+    /// (foundations §2.2).
     #[must_use]
-    pub fn join(&self) -> Option<Join> {
+    pub fn join(&self) -> Join {
         self.join
     }
 
@@ -182,13 +188,16 @@ impl Node {
         self.when.as_ref()
     }
 
-    /// Returns what the node's failure does to its run, where the document states it.
+    /// Returns what the node's failure does to its run: what the document states, or
+    /// `fail_run` where it leaves it out (document §2).
     #[must_use]
-    pub fn on_error(&self) -> Option<OnError> {
+    pub fn on_error(&self) -> OnError {
         self.on_error
     }
 
-    /// Returns the node's configuration, as the document writes it, where it writes one.
+    /// Returns the node's configuration, as the document writes it, where it writes one; each
+    /// number in it the double nearest to it, as the check reads every number, so a holder
+    /// reads a number as a number: `86400` is held as `86400.0`.
     #[must_use]
     pub fn with(&self) -> Option<&Map<String, Value>> {
         self.with.as_ref()
