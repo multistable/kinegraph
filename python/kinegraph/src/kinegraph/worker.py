@@ -396,7 +396,8 @@ class _Serving:
 
         The refusals are counted from the one that the worker said it waits after: a `take` asked
         at once after `unavailable` starts from the count of the one before it, so that across it
-        the worker says once that it waits, and once that the call is answered again.
+        the worker says once that it waits, and once that the call is answered again; where it is
+        refused, its wait, if the refusal gives none, goes on doubling from that count.
 
         Raises:
             NotServed: Where the server refused it in a way that asking again does not mend.
