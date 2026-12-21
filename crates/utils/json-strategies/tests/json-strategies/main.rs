@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Every pair that `twins` gives differs as it says: each whole number written as a whole number or as a fraction, on each side on its own, and an object's keys in the reverse order on the other side.
+//! Every pair that `twins` gives differs as it says: each whole number written as a whole number or as a fraction, on each side on its own, and an object's keys in the reverse order on the other side. Then the values that `values` gives.
+
+#[cfg(test)]
+mod values;
 
 use kinegraph_json_strategies::twins;
 use proptest::strategy::{Strategy, ValueTree};

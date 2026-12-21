@@ -546,6 +546,7 @@ dependencies = [
 name = "kinegraph-canonical"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-json-strategies",
  "proptest",
  "serde_json",
  "serde_json_canonicalizer",
@@ -557,6 +558,7 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "jsonc-parser",
  "kinegraph-graphs",
+ "kinegraph-json-strategies",
  "kinegraph-pointer",
  "proptest",
  "serde_json",

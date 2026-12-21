@@ -1,9 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The values that the properties are checked over: pairs made equal by construction, with each number written as a whole number or as a fraction, and a value changed at one position, in its type or its value.
+//! The values that the properties are checked over: values of every form, nested three deep; pairs made equal by construction, with each number written as a whole number or as a fraction; and a value changed at one position, in its type or its value.
 
 use proptest::collection::{btree_map, vec};
+use proptest::num::f64::{NEGATIVE, NORMAL, POSITIVE, SUBNORMAL, ZERO};
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
 use serde_json::{Map, Value};
+
+/// Returns values of every form, nested three deep at most: any finite double, any 64-bit integer, texts and keys of any characters, and objects whose keys stand in no order.
+pub fn values() -> impl Strategy<Value = Value> {
+    let leaf = prop_oneof![
+        Just(Value::Null),
+        any::<bool>().prop_map(Value::Bool),
+        (POSITIVE | NEGATIVE | NORMAL | SUBNORMAL | ZERO).prop_map(Value::from),
+        any::<i64>().prop_map(Value::from),
+        any::<u64>().prop_map(Value::from),
+        "(?s).{0,6}".prop_map(Value::String),
+    ];
+    leaf.prop_recursive(3, 32, 4, |inner| {
+        prop_oneof![
+            vec(inner.clone(), 0..4).prop_map(Value::Array),
+            vec(("(?s).{0,4}", inner), 0..4)
+                .prop_map(|fields| Value::Object(fields.into_iter().collect::<Map<_, _>>())),
+        ]
+    })
+}
 
 /// Returns pairs of values that are equal by construction. A whole number is written on each side as `1` or as `1.0`, each side chosen on its own, and an object's keys stand in one order on one side and in the reverse order on the other; all else is the same on both sides.
 pub fn twins() -> impl Strategy<Value = (Value, Value)> {
