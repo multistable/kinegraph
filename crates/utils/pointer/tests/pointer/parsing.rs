@@ -55,3 +55,30 @@ fn a_tilde_that_escapes_nothing_is_refused_at_its_byte() {
         );
     }
 }
+
+/// The lenient reading takes each step as the parse does, reads a `~` that escapes nothing as
+/// itself, and holds the RFC's text of the steps.
+///
+/// Scenario: `/$defs/a~b/type`, `/~`, `/~0~1/~2`, the empty text, `/` and `a/b` are read
+/// leniently.
+///
+/// Expected behavior:
+/// - they hold `/$defs/a~0b/type`, `/~0`, `/~0~1/~02`, the empty text, `/` and `/b`;
+/// - a text that the parse reads is read alike: `/~0~1` holds itself.
+#[test]
+fn the_lenient_reading_takes_a_tilde_that_escapes_nothing_as_itself() {
+    let read = [
+        ("/$defs/a~b/type", "/$defs/a~0b/type"),
+        ("/~", "/~0"),
+        ("/~0~1/~2", "/~0~1/~02"),
+        ("", ""),
+        ("/", "/"),
+        ("a/b", "/b"),
+        ("/~0~1", "/~0~1"),
+    ];
+    for (text, held) in read {
+        assert_eq!(Pointer::read_leniently(text).as_str(), held, "{text}");
+    }
+    let parsed: Pointer = "/~0~1".parse().unwrap();
+    assert_eq!(Pointer::read_leniently("/~0~1"), parsed);
+}

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The one order of what a value does not meet, with the order in which two pointers are
-//! compared, and the pointer that the package's path text writes. Every other pointer is built
-//! from the root, a step at a time.
+//! compared. A pointer that the package's path text writes is read by
+//! [`Pointer::read_leniently`], since the package writes a reference's target as the schema
+//! wrote it, a `~` that escapes nothing among it. Every other pointer is built from the root, a
+//! step at a time.
 
 use std::cmp::Ordering;
 
-use pointer::{Pointer, Step, array_index};
+use pointer::{Pointer, array_index};
 
 use crate::Unmet;
 
@@ -60,13 +62,4 @@ fn order(step: String) -> Order {
 /// Compares two pointers step by step, so that a pointer comes before every pointer below it.
 fn compare(one: &Pointer, other: &Pointer) -> Ordering {
     one.steps().map(order).cmp(other.steps().map(order))
-}
-
-/// Returns the pointer that the package's path text writes, which is a pointer as RFC 6901
-/// writes one: each of its steps, read back as the RFC reads one, written again.
-pub(crate) fn from_path(text: &str) -> Pointer {
-    let steps: Vec<Step> = (text.split('/').skip(1))
-        .map(|step| Step::Key(step.replace("~1", "/").replace("~0", "~")))
-        .collect();
-    Pointer::of(&steps)
 }

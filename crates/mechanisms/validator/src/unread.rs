@@ -7,8 +7,6 @@ use jsonschema::ValidationError;
 use jsonschema::error::ValidationErrorKind;
 use pointer::Pointer;
 
-use crate::pointer::from_path;
-
 /// Why a schema cannot be read, with a pointer (RFC 6901) into the schema where one is known.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Unread {
@@ -50,7 +48,7 @@ pub enum Unread {
 impl Unread {
     /// Returns why the package could not build a validator of a schema, from its error.
     pub(crate) fn of(error: &ValidationError<'_>) -> Self {
-        let at = from_path(error.instance_path().as_str());
+        let at = Pointer::read_leniently(error.instance_path().as_str());
         match error.kind() {
             ValidationErrorKind::Referencing(reference) => match reference {
                 ReferencingError::UnknownSpecification { specification: _ }

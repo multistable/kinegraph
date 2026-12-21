@@ -96,6 +96,27 @@ impl Pointer {
         (self.0.split('/').skip(1)).map(|step| step.replace("~1", "/").replace("~0", "~"))
     }
 
+    /// Returns the pointer whose steps `text` writes, each step read after its `/` as RFC 6901 reads one, but for a `~` that neither `0` nor `1` follows, which is read as itself where the parse refuses it. The pointer holds the RFC's text of the steps that were read; text before the first `/`, which no pointer holds, is not read.
+    ///
+    /// A validator writes such a text as the place of a keyword reached through a reference: it writes the reference's target as the schema wrote it, and a schema may name a key that holds `~` with the `~` unescaped, which the validator still resolves.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_pointer::Pointer;
+    ///
+    /// let pointer = Pointer::read_leniently("/$defs/a~b/~1c");
+    /// assert_eq!(pointer.as_str(), "/$defs/a~0b/~1c");
+    /// assert_eq!(pointer.steps().collect::<Vec<_>>(), ["$defs", "a~b", "/c"]);
+    /// ```
+    #[must_use]
+    pub fn read_leniently(text: &str) -> Self {
+        let steps: Vec<Step> = (text.split('/').skip(1))
+            .map(|step| Step::Key(step.replace("~1", "/").replace("~0", "~")))
+            .collect();
+        Self::of(&steps)
+    }
+
     /// Returns the pointer that `text` writes, which it keeps, or why it writes none.
     fn written(text: String) -> Result<Self, NotAPointer> {
         if !text.is_empty() && !text.starts_with('/') {
