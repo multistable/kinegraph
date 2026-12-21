@@ -4,7 +4,7 @@
 //! line feed after it, or at a carriage return alone.
 
 /// Turns the byte offsets of one text into lines and columns, going forward from the last
-/// offset asked, so that offsets asked in the order of the text are counted once.
+/// offset asked, so that each character is counted once.
 pub(crate) struct Lines<'t> {
     text: &'t str,
     offset: usize,
@@ -23,12 +23,9 @@ impl<'t> Lines<'t> {
         }
     }
 
-    /// Returns the line and the column of the character at `offset`. An offset before the last
-    /// one asked is counted again from the start of the text.
+    /// Returns the line and the column of the character at `offset`, which is at or after the
+    /// last offset asked, as a walk in the order of the text asks them.
     pub(crate) fn at(&mut self, offset: usize) -> (usize, usize) {
-        if offset < self.offset {
-            *self = Self::new(self.text);
-        }
         let passed = self.text.get(self.offset..offset).unwrap_or_default();
         for (index, character) in passed.char_indices() {
             let next = self.text.as_bytes().get(self.offset + index + 1);
@@ -42,7 +39,7 @@ impl<'t> Lines<'t> {
                 _ => self.column += 1,
             }
         }
-        self.offset = offset.max(self.offset);
+        self.offset = offset;
         (self.line, self.column)
     }
 }
