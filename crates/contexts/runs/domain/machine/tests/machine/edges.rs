@@ -3,7 +3,8 @@
 
 use std::convert::Infallible;
 
-use kinegraph_machine::{EdgeState, ErrorEdge, Phase, Port, edge_state};
+use kinegraph_machine::{EdgeState, ErrorEdge, Port, edge_state};
+use runs::Phase;
 
 /// The ports that an edge may leave, as its state reads them.
 const PORTS: [Port; 5] = [
