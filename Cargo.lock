@@ -718,6 +718,7 @@ dependencies = [
  "jiff",
  "kinegraph-access",
  "kinegraph-graphs",
+ "proptest",
  "schemars",
  "serde",
  "serde_json",
