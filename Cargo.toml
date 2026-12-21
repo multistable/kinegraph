@@ -23,6 +23,7 @@ members = [
     "crates/mechanisms/validator",
     "crates/utils/json-strategies",
     "crates/utils/listen",
+    "crates/utils/nesting",
     "crates/utils/pointer",
     "crates/utils/ui-files",
     "tools/replay",
@@ -61,6 +62,7 @@ deployed-spaces = { package = "kinegraph-deployed-spaces", path = "crates/contex
 graphs = { package = "kinegraph-graphs", path = "crates/formats/graphs" }
 json-strategies = { package = "kinegraph-json-strategies", path = "crates/utils/json-strategies" }
 listen = { package = "kinegraph-listen", path = "crates/utils/listen" }
+nesting = { package = "kinegraph-nesting", path = "crates/utils/nesting" }
 output = { package = "kinegraph-output", path = "crates/formats/output" }
 pointer = { package = "kinegraph-pointer", path = "crates/utils/pointer" }
 principals = { package = "kinegraph-principals", path = "crates/contexts/access/domain/principals" }

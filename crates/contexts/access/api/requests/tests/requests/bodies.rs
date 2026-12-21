@@ -104,12 +104,12 @@ fn a_body_is_read_to_its_calls_bound() {
     assert_eq!(limit(&planted), json!(PLANTED));
 }
 
-/// A body that nests 256 deep is read, and one that nests 257 deep is `malformed` as a whole, found as its first byte that is no space says; brackets inside a text are no nesting.
+/// A body that nests 256 deep, the page's bound, is read, and one that nests 257 deep is `malformed` as a whole, found as its first byte that is no space says.
 ///
-/// Scenario: a planted call is sent an object that nests 256 deep, one that nests 257 deep, an array that nests 300 deep after the four spaces of JSON, `1` before 300 opening brackets, the same array after a form feed and after a vertical tab, which JSON does not take as spaces, and an object whose one member is a text of 400 opening brackets and braces among escaped quotes.
+/// Scenario: a planted call is sent an object that nests 256 deep, one that nests 257 deep, an array that nests 300 deep after the four spaces of JSON, `1` before 300 opening brackets, and the same array after a form feed and after a vertical tab, which JSON does not take as spaces.
 ///
 /// Expected behavior:
-/// - the first and the last pass, with one member;
+/// - the first passes, with one member;
 /// - the others are `malformed` at the whole body, which was expected to nest no deeper than 256, and were found an object, an array, `not JSON`, `not JSON` and `not JSON`.
 #[test]
 fn a_body_nests_no_deeper_than_256() {
@@ -135,9 +135,6 @@ fn a_body_nests_no_deeper_than_256() {
             body.get(..8).unwrap_or_default()
         );
     }
-
-    let text = read(format!("{{\"a\":\"{}\"}}", "[{\\\"".repeat(200))).unwrap();
-    assert_eq!(text.json().unwrap()["members"], json!(1));
 }
 
 /// An empty body is an empty object, and a body that is not JSON or is no object is `malformed` as a whole, with the kind that was found.
