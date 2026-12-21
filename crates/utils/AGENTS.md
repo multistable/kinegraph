@@ -9,6 +9,7 @@
 
 ## Map
 
+- `crates/utils/json-strategies`: the values that properties over JSON are checked over: pairs made equal by construction, and a value changed at one position.
 - `crates/utils/listen`: the HTTP listener that holds every caller to its bounds.
 - `crates/utils/pointer`: a JSON Pointer, as RFC 6901 writes one: built from keys and indexes, read from its text, and read back as its steps.
 - `crates/utils/ui-files`: the files of the web page, embedded when the program is built.
