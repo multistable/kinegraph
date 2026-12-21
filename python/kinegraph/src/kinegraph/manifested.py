@@ -3,8 +3,9 @@
 
 `kinegraph.handlers` is the package's one surface for a handler, and imports what this module
 works out: the schemas of a configuration and of an output, the examples, a kind's text and its
-connection, and the reasons for what no manifest can state. No name here is the package's own,
-but `NotAnEffect`, which `kinegraph.handlers` gives.
+connection, the reasons for what no manifest can state, and the place where a configuration
+that its model refuses is at. No name here is the package's own, but `NotAnEffect`, which
+`kinegraph.handlers` gives.
 """
 
 import json
@@ -16,6 +17,7 @@ from pydantic.errors import PydanticInvalidForJsonSchema
 from pydantic.json_schema import GenerateJsonSchema, JsonSchemaMode
 
 from kinegraph.graphs import manifest
+from kinegraph.runs.calls import Found, Violation
 
 
 class NotAnEffect(TypeError):  # noqa: N818 -- named as the package names a text of no form, `NotASpace`
@@ -79,6 +81,11 @@ def connection_of(kind: str, connection: object) -> manifest.ConnectionField | N
     return named[connection]
 
 
+def _pointer(steps: Sequence[str | int]) -> str:
+    """Returns the JSON Pointer of the steps of a place, each escaped."""
+    return "".join("/" + str(step).replace("~", "~0").replace("/", "~1") for step in steps)
+
+
 def refusal(kind: str, error: ValidationError) -> str:
     """Returns why a manifest whose fields do not pass its schema is refused."""
     first = error.errors()[0]["loc"]
@@ -138,12 +145,15 @@ def examples_of(
         try:
             config.model_validate_json(json.dumps(given))
         except ValidationError as error:
+            # Where the model says the fault is, as pydantic writes its location in its own error:
+            # its steps, keys and the labels of union members among them, joined by `.`.
             first = error.errors()[0]
-            at = "/".join(str(part) for part in first["loc"])
+            where = ".".join(str(step) for step in first["loc"])
             why = (
                 f"an example's configuration, as the manifest writes it, is not read by "
-                f"`{config.__qualname__}` at `{at}`: {first['msg']}. A model may write what it "
-                "does not read, such as a computed field or a field whose two aliases differ"
+                f"`{config.__qualname__}`, which pydantic refuses at its location `{where}`: "
+                f"{first['msg']}. A model may write what it does not read, such as a computed "
+                "field or a field whose two aliases differ"
             )
             raise NotAnEffect(why) from error
         held.append(
@@ -195,3 +205,70 @@ def schema_of(model: type[BaseModel], mode: JsonSchemaMode) -> dict[str, JsonVal
                 why = f"{model.__qualname__}: every field has a description, and `{field}` has none"
                 raise NotAnEffect(why)
     return schema
+
+
+def violation_of(error: ValidationError, given: JsonValue) -> Violation:
+    """Returns the first place where a configuration does not pass its model, as a violation.
+
+    `at` is the place of each reading of pydantic's `loc` against the configuration that holds
+    the value that pydantic refused, as JSON writes it, or one past it where a member is missing,
+    and where more than one place is left, or none, the deepest place that they share. So `at` is
+    the fault's place where the value refused is the fault's own and no other reading's place
+    holds one equal to it, and one above the fault where another does. Where the value refused is
+    not the fault's own, such as a value that the model made or the text of a key that it
+    refuses, `at` is the whole configuration where no place holds one equal to it, and can be
+    beside the fault where one does, as pydantic's `input` does not say whose the value is.
+    `expected` is pydantic's message, and `found` the kind of what `at` holds, or `missing`
+    (errors §1).
+    """
+    first = error.errors()[0]
+    loc = list(first["loc"])
+    reached = _reached(given, loc)
+    try:
+        refused = json.dumps(first["input"])
+    except TypeError:
+        # A value that the model made, such as a validator's, which is not JSON.
+        refused = None
+    held = [place for place, value in reached.items() if json.dumps(value) == refused]
+    if first["type"] == "missing":
+        # The value refused is the object or the array that lacks the member that `loc` ends with.
+        held = [(*place, loc[-1]) for place in held]
+    shared: list[str | int] = []
+    for steps in zip(*held, strict=False):
+        if any(step != steps[0] for step in steps):
+            break
+        shared.append(steps[0])
+    at = tuple(shared)
+    found = _kind(reached[at]) if at in reached else Found.missing
+    return Violation(at=_pointer(at), expected=first["msg"], found=found)
+
+
+def _reached(
+    given: JsonValue, steps: Sequence[str | int]
+) -> dict[tuple[str | int, ...], JsonValue]:
+    """Returns each place of a configuration that a reading of `steps` names, and what it holds.
+
+    A step is read as a key of an object or an index of an array, where the value holds it, or as
+    a label, such as the name of a union's member, which names no place.
+    """
+    reached: dict[tuple[str | int, ...], JsonValue] = {(): given}
+    for step in steps:
+        for place, value in list(reached.items()):
+            if isinstance(value, dict) and isinstance(step, str) and step in value:
+                reached[(*place, step)] = value[step]
+            if isinstance(value, list) and isinstance(step, int) and step < len(value):
+                reached[(*place, step)] = value[step]
+    return reached
+
+
+def _kind(value: object) -> Found:
+    """Returns the kind of a JSON value, as a violation says what it found."""
+    if value is None:
+        return Found.null
+    if isinstance(value, bool):
+        return Found.boolean
+    if isinstance(value, int | float):
+        return Found.number
+    if isinstance(value, str):
+        return Found.string
+    return Found.array if isinstance(value, list) else Found.object

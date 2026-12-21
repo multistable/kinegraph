@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import ClassVar, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, GetJsonSchemaHandler, JsonValue, ValidationError
+from pydantic import BaseModel, GetJsonSchemaHandler, ValidationError
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import CoreSchema
 
@@ -33,8 +33,9 @@ from kinegraph.manifested import (
     kind_named,
     refusal,
     schema_of,
+    violation_of,
 )
-from kinegraph.runs.calls import EffectJob, Failure, Found, SettleFailure, SettleResult, Violation
+from kinegraph.runs.calls import EffectJob, Failure, SettleFailure, SettleResult
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -198,7 +199,7 @@ class Effect(Generic[ConfigT, OutputT]):
         try:
             config = self.config.model_validate_json(json.dumps(given))
         except ValidationError as error:
-            violation = _violation(error, given)
+            violation = violation_of(error, given)
             message = (
                 f"The configuration is refused by the model of `{self.kind}@{self.version}`: "
                 f"{violation.expected}, at `{violation.at}`."
@@ -422,71 +423,3 @@ def _said(error: Exception) -> str:
     """
     said = "".join(traceback.format_exception_only(error)).rstrip("\n")
     return said.encode("utf-8", "backslashreplace").decode("utf-8")
-
-
-def _violation(error: ValidationError, given: JsonValue) -> Violation:
-    """Returns the first place where a configuration does not pass its model, as a violation.
-
-    `at` is the place of each reading of pydantic's `loc` against the configuration that holds
-    the value that pydantic refused, as JSON writes it, or one past it where a member is missing,
-    and where more than one place is left, or none, the deepest place that they share. So `at` is
-    the fault's place where the value refused is the fault's own and no other reading's place
-    holds one equal to it, and one above the fault where another does. Where the value refused is
-    not the fault's own, such as a value that the model made or the text of a key that it
-    refuses, `at` is the whole configuration where no place holds one equal to it, and can be
-    beside the fault where one does, as pydantic's `input` does not say whose the value is.
-    `expected` is pydantic's message, and `found` the kind of what `at` holds, or `missing`
-    (errors §1).
-    """
-    first = error.errors()[0]
-    loc = list(first["loc"])
-    reached = _reached(given, loc)
-    try:
-        refused = json.dumps(first["input"])
-    except TypeError:
-        # A value that the model made, such as a validator's, which is not JSON.
-        refused = None
-    held = [place for place, value in reached.items() if json.dumps(value) == refused]
-    if first["type"] == "missing":
-        # The value refused is the object or the array that lacks the member that `loc` ends with.
-        held = [(*place, loc[-1]) for place in held]
-    shared: list[str | int] = []
-    for steps in zip(*held, strict=False):
-        if any(step != steps[0] for step in steps):
-            break
-        shared.append(steps[0])
-    at = tuple(shared)
-    pointer = "".join("/" + str(step).replace("~", "~0").replace("/", "~1") for step in at)
-    found = _kind(reached[at]) if at in reached else Found.missing
-    return Violation(at=pointer, expected=first["msg"], found=found)
-
-
-def _reached(
-    given: JsonValue, steps: Sequence[str | int]
-) -> dict[tuple[str | int, ...], JsonValue]:
-    """Returns each place of a configuration that a reading of `steps` names, and what it holds.
-
-    A step is read as a key of an object or an index of an array, where the value holds it, or as
-    a label, such as the name of a union's member, which names no place.
-    """
-    reached: dict[tuple[str | int, ...], JsonValue] = {(): given}
-    for step in steps:
-        for place, value in list(reached.items()):
-            if isinstance(value, dict) and isinstance(step, str) and step in value:
-                reached[(*place, step)] = value[step]
-            if isinstance(value, list) and isinstance(step, int) and step < len(value):
-                reached[(*place, step)] = value[step]
-    return reached
-
-
-def _kind(value: object) -> Found:
-    """Returns the kind of a JSON value, as a violation says what it found."""
-    if value is None:
-        return Found.null
-    if isinstance(value, bool):
-        return Found.boolean
-    if isinstance(value, int | float):
-        return Found.number
-    if isinstance(value, str):
-        return Found.string
-    return Found.array if isinstance(value, list) else Found.object
