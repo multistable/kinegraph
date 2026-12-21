@@ -115,7 +115,7 @@ pub(crate) fn unchanged_reply() -> DeployReply {
 }
 
 /// Returns a `workflows` with what may be left out left out.
-pub(crate) fn bare_workflows() -> WorkflowsBody {
+pub(crate) fn bare_workflows_body() -> WorkflowsBody {
     WorkflowsBody {
         limit: None,
         after: None,
@@ -123,7 +123,7 @@ pub(crate) fn bare_workflows() -> WorkflowsBody {
 }
 
 /// Returns a `workflows` with every member given.
-pub(crate) fn workflows() -> WorkflowsBody {
+pub(crate) fn workflows_body() -> WorkflowsBody {
     WorkflowsBody {
         limit: Some(100),
         after: Some("next-1".to_owned()),
@@ -156,7 +156,7 @@ pub(crate) fn empty_workflows_reply() -> WorkflowsReply {
 }
 
 /// Returns a `revision` that names the first digest of the workflow `refunds`, or none where that digest is written as none is.
-pub(crate) fn revision() -> Option<RevisionBody> {
+pub(crate) fn revision_body() -> Option<RevisionBody> {
     Some(RevisionBody {
         workflow: workflow("refunds"),
         revision: digest(FIRST)?,
@@ -173,6 +173,22 @@ pub(crate) fn node_only_reply() -> Option<DeployReply> {
             differs: Differs {
                 nodes: vec![Name("refund".to_owned())],
                 fields: Vec::new(),
+                kinds: Vec::new(),
+            },
+        }],
+    })
+}
+
+/// Returns what a deployment answers that changed one workflow in one field of its document alone, so that no node differs, or none where a digest of the values is written as none is.
+pub(crate) fn field_only_reply() -> Option<DeployReply> {
+    Some(DeployReply {
+        number: NonZeroU32::MIN,
+        changes: vec![Change::Changed {
+            workflow: workflow("orders"),
+            revision: digest(SECOND)?,
+            differs: Differs {
+                nodes: Vec::new(),
+                fields: vec!["output".to_owned()],
                 kinds: Vec::new(),
             },
         }],

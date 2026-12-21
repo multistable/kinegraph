@@ -41,18 +41,18 @@ fn properties(object: &Value) -> Vec<&str> {
 #[test]
 fn a_body_takes_its_calls_members_and_no_other() {
     let deploy = schema::<Deploy>();
-    let workflows = schema::<WorkflowsBody>();
-    let revision = schema::<RevisionBody>();
+    let workflows_body = schema::<WorkflowsBody>();
+    let revision_body = schema::<RevisionBody>();
 
-    for body in [&deploy, &workflows, &revision] {
+    for body in [&deploy, &workflows_body, &revision_body] {
         assert_eq!(body["additionalProperties"], json!(false));
     }
     assert_eq!(properties(&deploy), ["workflows", "manifests"]);
     assert_eq!(deploy["required"], json!(["workflows"]));
-    assert_eq!(properties(&workflows), ["limit", "after"]);
-    assert_eq!(workflows.get("required"), None);
-    assert_eq!(properties(&revision), ["workflow", "revision"]);
-    assert_eq!(revision["required"], json!(["workflow", "revision"]));
+    assert_eq!(properties(&workflows_body), ["limit", "after"]);
+    assert_eq!(workflows_body.get("required"), None);
+    assert_eq!(properties(&revision_body), ["workflow", "revision"]);
+    assert_eq!(revision_body["required"], json!(["workflow", "revision"]));
 }
 
 /// A workflow is stated in one of two ways, each closed, and a revision stated by its name is a text of any form.

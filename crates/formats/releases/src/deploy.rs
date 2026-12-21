@@ -10,7 +10,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-/// The body of `deploy`: `workflows` and `manifests`, the rows of API §7.2's table of what a deployment is given that this build takes. Its third row, `prune`, waits until pruning is built.
+/// The body of `deploy`: `workflows` and `manifests`, of the rows of API §7.2's table of what a deployment is given; the table's other three rows, `prune`, `labels` and `evidence`, are not taken by this build.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]
 pub struct Deploy {
@@ -76,7 +76,7 @@ pub enum Change {
 pub struct Differs {
     /// Each node, by its id, that only one of the two documents has, and each that both have and whose objects differ.
     pub nodes: Vec<Name>,
-    /// Each other field of the document that differs, by its name: one of the fields of document §1 other than `nodes`, such as `edges` or `output` (deployments §6). It is a text until graphs' formats state the list of a document's fields, and then takes that type.
+    /// Each other field of the document that differs, by its name: one of the fields of document §1 other than `nodes`, such as `edges` or `output` (deployments §6). It is a text until graphs' formats give a field's name a type, and then takes it.
     pub fields: Vec<String>,
     /// Each kind, with its version, that only one of the two names, and each whose manifest differs.
     pub kinds: Vec<KindAndVersion>,
