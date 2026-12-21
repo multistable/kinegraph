@@ -306,16 +306,20 @@ def test_a_read_that_names_no_null_position_is_a_job_not_in_form(tmp_path: Path,
     assert job.given.config == config
 
 
-def test_a_job_not_in_form_is_judged_before_any_file_is_read() -> None:
-    """The positions are judged before any value is looked for.
+def test_a_job_not_in_form_is_judged_before_any_file_is_read(tmp_path: Path) -> None:
+    """Every position is judged before any value is looked for.
 
-    Scenario: no folder of secrets is named, and the one read names no position.
+    Scenario: no folder of secrets is named, and the one read names no position; then the first
+    of two reads names a good position whose file is missing, and the second names no position.
 
     Expected behavior:
-    - `NotInForm` is raised, and not the failure of a missing folder.
+    - `NotInForm` is raised each time, and not the failure of a missing folder or file.
     """
     with pytest.raises(NotInForm):
         filled(handed({"key": 1}, ("shop_key", "/key")), None)
+    two = handed({"order_id": "o1", "key": None}, ("none_key", "/key"), ("shop_key", "/order_id"))
+    with pytest.raises(NotInForm):
+        filled(two, tmp_path)
 
 
 @pytest.mark.parametrize("name", ["a/b", "..", "a.b", "Shop_key", "-a", "a" * 64])
