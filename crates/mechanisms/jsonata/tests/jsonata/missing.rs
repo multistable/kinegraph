@@ -3,9 +3,9 @@
 
 use kinegraph_jsonata::Expression;
 use proptest::prop_assert_eq;
+use proptest::test_runner::TestRunner;
 use serde_json::{Value, json};
 
-use crate::equality::runner;
 use crate::values::twins;
 
 /// Returns what `text` gives over `data`.
@@ -21,7 +21,7 @@ fn evaluated(text: &str, data: &Value) -> Option<Value> {
 /// - each of the four gives false.
 #[test]
 fn equality_and_difference_are_false_where_an_operand_is_missing() {
-    runner()
+    TestRunner::default()
         .run(&twins(), |(there, _)| {
             let data = json!({"there": there});
             let given = [
