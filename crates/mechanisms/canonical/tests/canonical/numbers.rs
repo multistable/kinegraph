@@ -64,7 +64,7 @@ fn a_whole_number_is_written_alike_however_it_was_written() {
 
 /// A number is written with an exponent where ECMAScript writes one, in lower case and with its sign.
 ///
-/// Scenario: `1e21` and `1E-7` are written: `1e21` is the least number that ECMAScript writes with an exponent, and `1E-7` the greatest power of ten below 1 that it writes with one.
+/// Scenario: `1e21` and `1E-7` are written: `1e21` is the least number of 1 or more that ECMAScript writes with an exponent, and `1E-7` the greatest power of ten below 1 that it writes with one.
 ///
 /// Expected behavior:
 /// - `1e21` is written `1e+21`;

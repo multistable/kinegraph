@@ -43,10 +43,11 @@ publish = false
 # whole workspace and not for a build of one crate, and the two would then write
 # two different schemas.
 #
-# `float_roundtrip` reads each number as the double nearest to its text. It is
-# stated here for the same reason: the package that writes the canonical form
-# switches it on in every build that holds that crate, and a number must be read
-# alike whatever a build links.
+# `float_roundtrip` reads each number that has a fraction or an exponent, or is
+# too long for 64 bits, as the double nearest to its text. It is stated here for
+# the same reason: the package that writes the canonical form switches it on in
+# every build that holds that crate, and a number must be read alike whatever a
+# build links.
 [workspace.dependencies]
 access = { package = "kinegraph-access", path = "crates/formats/access" }
 deployed-spaces = { package = "kinegraph-deployed-spaces", path = "crates/contexts/access/ports/deployed-spaces" }
