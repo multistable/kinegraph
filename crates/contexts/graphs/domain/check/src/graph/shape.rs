@@ -3,9 +3,10 @@
 //! fields, typed where the check has read them, and as the document writes them where a value
 //! may be an expression or a guard.
 
+use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
-use graphs::{Exhausted, Name};
+use graphs::{ErrorType, Exhausted, Name, StatedFailure};
 use serde_json::{Map, Value};
 
 /// How a node's work is done, which is all that the machine knows of its kind, with what the
@@ -80,14 +81,35 @@ pub enum DurationSeconds {
     Expression(Value),
 }
 
+/// A value by the form in which it is written (document §4), as the check judged it by what its
+/// position takes (manifest §2).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Formed {
+    /// A literal, which gives itself: the check took it at a position that takes no expression.
+    Literal(Value),
+    /// An expression, which a run evaluates: the check took it at a position that takes one.
+    Expression(Expression),
+}
+
+/// An expression: its text as written, which the check has judged to be an expression's form,
+/// an object with the one key `$expr` whose value is text (document §4), and has not parsed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Expression {
+    pub(crate) text: String,
+}
+
 /// What an effect's node does, by its kind's manifest: how its work is tried, the schema of
-/// what it emits on its port `main`, and its configuration (document §2, manifest §1, §3).
+/// what it emits on its port `main`, its configuration by form, the schema that its
+/// configuration is held to, and the failures that its kind states (document §2, manifest §1,
+/// §2, §3, errors §4).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Effect {
     pub(crate) retry: Retry,
     pub(crate) timeout_seconds: NonZeroU32,
     pub(crate) main_schema: Map<String, Value>,
-    pub(crate) with: Option<Map<String, Value>>,
+    pub(crate) configuration: BTreeMap<String, Formed>,
+    pub(crate) config_schema: Map<String, Value>,
+    pub(crate) failures: BTreeMap<ErrorType, StatedFailure>,
 }
 
 /// How an effect's work is tried again, resolved once: each field as the node states it, else
@@ -209,10 +231,39 @@ impl Effect {
         &self.main_schema
     }
 
-    /// Returns the node's configuration, as the document writes it, where it writes one.
+    /// Returns each field of the node's configuration, under `with`, by its form: a literal or an
+    /// expression, as the check judged it by the `x-takes` of the field's position in its kind's
+    /// `config`, else of `config` itself (manifest §2). A field that the node leaves out is not
+    /// here, and a node that writes no `with` has none. The fields stand by name, not in the
+    /// order written, so nothing that reads them may lean on that order.
     #[must_use]
-    pub fn with(&self) -> Option<&Map<String, Value>> {
-        self.with.as_ref()
+    pub fn configuration(&self) -> &BTreeMap<String, Formed> {
+        &self.configuration
+    }
+
+    /// Returns the kind's `config`, as its manifest writes it: the schema of an exact object, which
+    /// the configuration is validated against once its expressions are resolved (types §2.5).
+    #[must_use]
+    pub fn config_schema(&self) -> &Map<String, Value> {
+        &self.config_schema
+    }
+
+    /// Returns the failures of the kind's own code that its manifest states, each by its error
+    /// type, with its description and the schema of its details where it states one; none where
+    /// the manifest states none (errors §4). The check refuses an error type that is not of its
+    /// form, that does not open with the kind's namespace or that the engine makes, and details
+    /// that are not the schema of an object (manifest §7, 11).
+    #[must_use]
+    pub fn failures(&self) -> &BTreeMap<ErrorType, StatedFailure> {
+        &self.failures
+    }
+}
+
+impl Expression {
+    /// Returns the expression's text, the value of its `$expr`, as written.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.text
     }
 }
 

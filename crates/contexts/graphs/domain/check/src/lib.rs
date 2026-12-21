@@ -54,9 +54,10 @@
 //! trigger's event, a transform's value, a choice's cases, default and mode, a wait's length, and
 //! an effect's `retry` and `timeout_seconds`, each field the node's, else its manifest's, else
 //! document §2's, with the schema of its `main`, in which a position that the manifest leaves to
-//! the node is the node's schema, and its configuration. A document's findings stand in the order
-//! of the places that they point at, as the file writes them, and then by message as text (types
-//! §3).
+//! the node is the node's schema; its configuration, each field [`Formed`] as a literal or an
+//! [`Expression`] by what its position takes, the schema of its kind's `config`, and the failures
+//! that its kind states. A document's findings stand in the order of the places that they point at,
+//! as the file writes them, and then by message as text (types §3).
 //!
 //! [`digest`] gives the digest of a value: the SHA-256 of its canonical form, as RFC 8785
 //! writes it (document §1, deployments §1). The check makes every digest: a graph's is of its
@@ -65,16 +66,15 @@
 //! manifests of the kinds that its document names and that are not kinegraph's own, each once,
 //! by kind and then by version, which a revision holds beside the document (deployments §1).
 //!
-//! [`check_lock_file`] makes the [`LockFile`] that a project's parsed `kinds.lock.json` holds,
-//! its manifests each by its kind and version, or refuses it with every finding of it; a lock
-//! file with any finding gives none, and [`LockFile::empty`] is the one of a project of no kinds
-//! of its own (manifest §5). It refuses two manifests of one kind and version, at the second,
-//! and a manifest's kind with no namespace. Of a process's manifest and a trigger's it reads the
-//! shape, the kind and the version alone. An effect's it checks as manifest §7 refuses it, but
-//! for its examples' ports and values (item 10), an error type that the engine makes (item 11)
-//! and the error types that `non_retryable_error_types` names (item 12). Where it reads the type
-//! of a position in a manifest's schema, a `$ref`, a `$dynamicRef`, an `anyOf` and a `oneOf` are
-//! refused as not checked, since it reads none of them.
+//! [`check_lock_file`] makes the [`LockFile`] that a project's parsed `kinds.lock.json` holds, its
+//! manifests each by its kind and version, or refuses it with every finding of it; a lock file with
+//! any finding gives none, and [`LockFile::empty`] is the one of a project of no kinds of its own
+//! (manifest §5). It refuses two manifests of one kind and version, at the second, and a manifest's
+//! kind with no namespace. Of a process's manifest and a trigger's it reads the shape, the kind and
+//! the version alone. An effect's it checks as manifest §7 refuses it, but for its examples' ports
+//! and values (item 10) and the error types that `non_retryable_error_types` names (item 12). Where
+//! it reads the type of a position in a manifest's schema, a `$ref`, a `$dynamicRef`, an `anyOf`
+//! and a `oneOf` are refused as not checked, since it reads none of them.
 //!
 //! [`check_manifest`] judges one manifest alone, as [`check_lock_file`] judges each in its list,
 //! its findings pointing into the manifest, and gives beside them the manifest's kind and
@@ -102,8 +102,8 @@ pub use check::check;
 pub use digest::digest;
 pub use finding::{Finding, Location};
 pub use graph::{
-    Case, Choice, DurationSeconds, Edge, Effect, Graph, Mode, Node, Retry, Shape, Transform,
-    Trigger, Wait,
+    Case, Choice, DurationSeconds, Edge, Effect, Expression, Formed, Graph, Mode, Node, Retry,
+    Shape, Transform, Trigger, Wait,
 };
 pub use lock::{LockFile, Manifest, ManifestFindings, check_lock_file, check_manifest};
 pub use names::{Named, named};

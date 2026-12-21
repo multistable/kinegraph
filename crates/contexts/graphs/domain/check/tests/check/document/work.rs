@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a graph gives of each node's work, by its shape: a trigger's event, a transform's value,
 //! a choice's cases, default and mode, a wait's length, and an effect's `retry` and
-//! `timeout_seconds` resolved once, the schema of its `main` and its configuration.
+//! `timeout_seconds` resolved once, the schema of its `main`, its configuration and its failures.
 
 use std::num::NonZeroU32;
 
@@ -144,8 +144,9 @@ fn each_of_kinegraph_s_own_kinds_gives_its_work_by_its_shape() {
 /// Expected behavior:
 /// - each field of the retry is document §2's: 3 attempts, 1 second, a factor of 2, `fail`,
 ///   and 259,200 seconds; `timeout_seconds` is 60;
-/// - the schema of `main` is the manifest's; the configuration is none, and then the empty
-///   object written.
+/// - the schema of `main` and the configuration's schema are the manifest's;
+/// - the configuration holds no field, with no `with` and with the empty object written;
+/// - the kind states no failure.
 #[test]
 fn an_effect_gives_its_work_by_its_kind_s_manifest() {
     let graph = pinged(&json!({}), &json!({})).unwrap();
@@ -166,9 +167,12 @@ fn an_effect_gives_its_work_by_its_kind_s_manifest() {
     assert_eq!(ping.timeout_seconds().get(), 60);
     let schema = json!({"type": "object", "required": ["pong"]});
     assert_eq!(ping.main_schema(), schema.as_object().unwrap());
-    assert_eq!(ping.with(), None);
+    let config = json!({"type": "object", "additionalProperties": false});
+    assert_eq!(ping.config_schema(), config.as_object().unwrap());
+    assert!(ping.configuration().is_empty());
+    assert!(ping.failures().is_empty());
     let graph = pinged(&json!({"with": {}}), &json!({})).unwrap();
-    assert_eq!(effect(&graph, "ping").with(), Some(&serde_json::Map::new()));
+    assert!(effect(&graph, "ping").configuration().is_empty());
 }
 
 /// Each position of `main`'s schema that the manifest leaves to the node is the schema that the
