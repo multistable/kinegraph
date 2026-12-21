@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-canonical"
-description = "The canonical form of a JSON value, as RFC 8785 writes it: one function from a value to its bytes."
+description = "The canonical form of a JSON value, as RFC 8785 writes it: a value's bytes, a text's and a whole number's form, and a list's from its items' forms."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-machine"
-description = "The machine's pure core: what a join comes to, the state of an edge, and the phase of a firing, which moves only forward."
+description = "The machine's pure core: what a join comes to, the state of an edge, the phase of a firing, which moves only forward, and the keys that the machine makes."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
