@@ -6,9 +6,13 @@ use std::collections::BTreeMap;
 use graphs::{Join, KindName, KindVersion, Name, OnError, WorkflowName};
 use serde_json::{Map, Value};
 
+use crate::lock::Manifest;
+
 /// A workflow's graph: its document, checked. Only [`check`](crate::check) makes one, so what
 /// takes a graph takes nothing that the check did not take (types §1). It is read through its
-/// methods: what a value holds may change while how a graph is walked does not.
+/// methods: what a value holds may change while how a graph is walked does not. It holds the
+/// manifests that it was checked against, those of the kinds that its nodes name, so that no
+/// lock file can be paired with it but its own.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Graph {
     name: WorkflowName,
@@ -17,6 +21,7 @@ pub struct Graph {
     nodes: Vec<Node>,
     ids: BTreeMap<Name, usize>,
     edges: Vec<Edge>,
+    manifests: Vec<Manifest>,
 }
 
 /// A node of a graph.
@@ -53,16 +58,19 @@ pub enum Shape {
     Choice,
     /// A wait for a time (kinds §4).
     Wait,
+    /// Work done in attempts that settles once, by a kind's code (manifest §1).
+    Effect,
 }
 
 impl Graph {
-    /// Returns a graph of `nodes` and `edges`, which the check took.
+    /// Returns a graph of `nodes` and `edges`, which the check took against `manifests`.
     pub(crate) fn new(
         name: WorkflowName,
         input_schema: Option<Map<String, Value>>,
         output: Option<Value>,
         nodes: Vec<Node>,
         edges: Vec<Edge>,
+        manifests: Vec<Manifest>,
     ) -> Self {
         let ids = nodes
             .iter()
@@ -76,6 +84,7 @@ impl Graph {
             nodes,
             ids,
             edges,
+            manifests,
         }
     }
 
@@ -169,7 +178,7 @@ impl Node {
     }
 
     /// Returns the node's ports, each once: of a choice, its cases' in their order, then its
-    /// default; of any other node, `main`.
+    /// default; of an effect, `main` and then `error` (manifest §3); of any other node, `main`.
     #[must_use]
     pub fn ports(&self) -> &[Name] {
         &self.ports
