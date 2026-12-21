@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: Apache-2.0
+//! Each command, written as a literal and read back from it: an attempt, a timer, and a run's end, completed and failed.
+
+use std::num::NonZeroU32;
+
+use graphs::{ErrorType, KindName, KindVersion, Name};
+use kinegraph_runs::{
+    AttemptKey, Command, Ended, Error, FinishKey, JobKey, Run, SecretRead, Tag, TimerKey,
+};
+use serde_json::{Map, Value, json};
+
+use crate::calls::{KEY, written};
+use crate::occurrences::{ATTEMPT, TIMER, read};
+
+/// The key of the end of the run that the literals name.
+const FINISH: &str = r#"["run-1","finish"]"#;
+
+/// Returns a first attempt at a refund, with its configuration and its one read of a secret, or none where a text in it is not read.
+fn run() -> Option<Run> {
+    let config = json!({"order": "A-1", "key": null}).as_object().cloned()?;
+    Some(Run {
+        key: AttemptKey(ATTEMPT.to_owned()),
+        job: JobKey(KEY.to_owned()),
+        attempt: NonZeroU32::MIN,
+        node: Name("refund".to_owned()),
+        tag: Tag("[]".to_owned()),
+        kind: KindName("shop.refund".to_owned()),
+        version: KindVersion("1".to_owned()),
+        config,
+        secrets: vec![SecretRead {
+            name: "shop_key".parse().ok()?,
+            at: "/key".to_owned(),
+        }],
+        timeout_seconds: NonZeroU32::new(60)?,
+        not_before: "2026-12-21T09:30:00Z".parse().ok()?,
+    })
+}
+
+/// Returns each command, with the literal that it is written as, or none where a text in one is not read.
+fn literals() -> Option<[(Command, Value); 4]> {
+    let mut details = Map::new();
+    details.insert("nodes".to_owned(), json!(["refund"]));
+    Some([
+        (
+            Command::Run(run()?),
+            json!({
+                "command": "run",
+                "key": ATTEMPT,
+                "job": KEY,
+                "attempt": 1,
+                "node": "refund",
+                "tag": "[]",
+                "kind": "shop.refund",
+                "version": "1",
+                "config": {"order": "A-1", "key": null},
+                "secrets": [{"name": "shop_key", "at": "/key"}],
+                "timeout_seconds": 60,
+                "not_before": "2026-12-21T09:30:00Z",
+            }),
+        ),
+        (
+            Command::SetTimer {
+                key: TimerKey(TIMER.to_owned()),
+                at: "2026-12-21T10:30:00.5Z".parse().ok()?,
+            },
+            json!({"command": "set_timer", "key": TIMER, "at": "2026-12-21T10:30:00.5Z"}),
+        ),
+        (
+            Command::Finish {
+                key: FinishKey(FINISH.to_owned()),
+                ended: Ended::Completed {
+                    output: json!({"refunded": true}),
+                },
+            },
+            json!({"command": "finish", "key": FINISH, "ended": {"status": "completed", "output": {"refunded": true}}}),
+        ),
+        (
+            Command::Finish {
+                key: FinishKey(FINISH.to_owned()),
+                ended: Ended::Failed {
+                    error: Error {
+                        error_type: ErrorType("run.unanswered_failure".to_owned()),
+                        message: "A firing failed, and nothing answered for it.".to_owned(),
+                        details: Some(details),
+                    },
+                },
+            },
+            json!({
+                "command": "finish",
+                "key": FINISH,
+                "ended": {
+                    "status": "failed",
+                    "error": {"type": "run.unanswered_failure", "message": "A firing failed, and nothing answered for it.", "details": {"nodes": ["refund"]}},
+                },
+            }),
+        ),
+    ])
+}
+
+/// Each command is written as its literal, and its literal is read back as the command.
+///
+/// Scenario: a first attempt at a refund that reads one secret, a timer that ends at an instant with a fraction, a run's end that completed with its output, and one that failed with its error and its details.
+///
+/// Expected behavior:
+/// - each writes its literal, its name under `command` and its key under `key`, and a run's end its status under `ended`;
+/// - each literal reads back as the command that wrote it.
+#[test]
+fn each_command_is_written_as_its_literal_and_read_back_from_it() {
+    for (command, literal) in literals().unwrap() {
+        assert_eq!(written(&command), literal);
+        assert_eq!(read::<Command>(&literal), Some(command), "{literal}");
+    }
+}
+
+/// A command is read past a member that it does not know, as a build reads what the next version of its store writes.
+///
+/// Scenario: the literal of an attempt and that of a failed run's end, each with a member `note` added, at the top and inside the error.
+///
+/// Expected behavior:
+/// - each reads back as the command that wrote the literal.
+#[test]
+fn a_command_is_read_past_a_member_that_it_does_not_know() {
+    let [
+        (attempt, mut attempt_literal),
+        _,
+        _,
+        (failed, mut failed_literal),
+    ] = literals().unwrap();
+    attempt_literal["note"] = json!(1);
+    failed_literal["ended"]["error"]["note"] = json!(1);
+    assert_eq!(read::<Command>(&attempt_literal), Some(attempt));
+    assert_eq!(read::<Command>(&failed_literal), Some(failed));
+}
+
+/// A command that is not written as one is refused: a command that the build does not know, a member that it knows in another shape, a member that it needs and is not there, and a number or a name that its type refuses.
+///
+/// Scenario: each case below, read as a command, the first of them changed from the literal of an attempt.
+///
+/// Expected behavior:
+/// - each is refused.
+#[test]
+fn a_command_that_is_not_written_so_is_refused() {
+    let [(_, attempt), _, _, _] = literals().unwrap();
+    let changed = |member: &str, value: Option<Value>| {
+        let mut attempt = attempt.clone();
+        let members = attempt.as_object_mut().unwrap();
+        match value {
+            Some(value) => members.insert(member.to_owned(), value),
+            None => members.remove(member),
+        };
+        attempt
+    };
+    let mut bad_secret = attempt.clone();
+    bad_secret["secrets"][0]["name"] = json!("Shop_Key");
+    for (case, refused) in [
+        (
+            "a command that the build does not know",
+            changed("command", Some(json!("cancel"))),
+        ),
+        (
+            "a time to take that is text",
+            changed("timeout_seconds", Some(json!("60"))),
+        ),
+        (
+            "an attempt with no instant to wait for",
+            changed("not_before", None),
+        ),
+        ("an attempt with no key", changed("key", None)),
+        ("an attempt numbered 0", changed("attempt", Some(json!(0)))),
+        (
+            "an attempt that may take 0 seconds",
+            changed("timeout_seconds", Some(json!(0))),
+        ),
+        ("a secret that is no secret's name", bad_secret),
+        (
+            "a timer whose instant has an offset",
+            json!({"command": "set_timer", "key": TIMER, "at": "2026-12-21T10:30:00+00:00"}),
+        ),
+        (
+            "an end whose status is not one",
+            json!({"command": "finish", "key": FINISH, "ended": {"status": "cancelled"}}),
+        ),
+        (
+            "a failed end with no error",
+            json!({"command": "finish", "key": FINISH, "ended": {"status": "failed"}}),
+        ),
+    ] {
+        assert_eq!(read::<Command>(&refused), None, "{case}: {refused}");
+    }
+}

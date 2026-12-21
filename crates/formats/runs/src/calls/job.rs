@@ -7,7 +7,7 @@ use std::borrow::Cow;
 use std::num::NonZeroU32;
 
 use schemars::{JsonSchema, Schema, SchemaGenerator};
-use serde::{Serialize, Serializer};
+use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{Map, Value};
 
 use access::{ConnectionName, SecretName, Space};
@@ -55,7 +55,7 @@ pub enum Work {
 }
 
 /// A read of a secret: the secret's name, and the position in the configuration that its value fills.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SecretRead {
     /// The secret's name.
     pub name: SecretName,

@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: Apache-2.0
+//! Each occurrence, written as a literal and read back from it: a start, an attempt that settled with a result and with a failure, and a timer that fired.
+
+use std::time::Duration;
+
+use graphs::{ErrorType, Name};
+use kinegraph_runs::{AttemptKey, Error, Failure, Occurrence, RunId, Settlement, TimerKey};
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+
+use crate::calls::written;
+
+/// The key of the first attempt at the job that the literals name.
+pub(crate) const ATTEMPT: &str = r#"[["run-1",["refund",[]]],1]"#;
+
+/// The key of the first timer `wait` of the firing of `pause` under the root tag.
+pub(crate) const TIMER: &str = r#"["run-1",["pause",[]],"wait",1]"#;
+
+/// Returns `value` read as `T`, or none where it is refused.
+pub(crate) fn read<T: DeserializeOwned>(value: &Value) -> Option<T> {
+    serde_json::from_value(value.clone()).ok()
+}
+
+/// Returns a failure that names its wait.
+fn busy() -> Failure {
+    Failure {
+        error: Error {
+            error_type: ErrorType("shop.busy".to_owned()),
+            message: "The shop is busy.".to_owned(),
+            details: None,
+        },
+        retryable: true,
+        retry_after_seconds: Some(Duration::from_millis(1500)),
+    }
+}
+
+/// Returns each occurrence, with the literal that it is written as, or none where a text in one is not read.
+fn literals() -> Option<[(Occurrence, Value); 4]> {
+    Some([
+        (
+            Occurrence::Started {
+                run: RunId("run-1".to_owned()),
+                trigger: Name("on_order".to_owned()),
+                event: json!({"order": "A-1"}),
+                input: json!({"order": "A-1", "amount": 12.5}),
+                space: "shop".parse().ok()?,
+            },
+            json!({
+                "occurrence": "started",
+                "run": "run-1",
+                "trigger": "on_order",
+                "event": {"order": "A-1"},
+                "input": {"order": "A-1", "amount": 12.5},
+                "space": "shop",
+            }),
+        ),
+        (
+            Occurrence::AttemptSettled {
+                key: AttemptKey(ATTEMPT.to_owned()),
+                settlement: Settlement::Result(json!({"refunded": true})),
+            },
+            json!({"occurrence": "attempt_settled", "key": ATTEMPT, "settlement": {"result": {"refunded": true}}}),
+        ),
+        (
+            Occurrence::AttemptSettled {
+                key: AttemptKey(ATTEMPT.to_owned()),
+                settlement: Settlement::Failure(busy()),
+            },
+            json!({
+                "occurrence": "attempt_settled",
+                "key": ATTEMPT,
+                "settlement": {"failure": {"type": "shop.busy", "message": "The shop is busy.", "retryable": true, "retry_after_seconds": 1.5}},
+            }),
+        ),
+        (
+            Occurrence::TimerFired {
+                key: TimerKey(TIMER.to_owned()),
+            },
+            json!({"occurrence": "timer_fired", "key": TIMER}),
+        ),
+    ])
+}
+
+/// Each occurrence is written as its literal, and its literal is read back as the occurrence.
+///
+/// Scenario: a start, an attempt that settled with a result, one that settled with a failure that names its wait, and a timer that fired.
+///
+/// Expected behavior:
+/// - each writes its literal, its kind under `occurrence`, and the run's id under `run` or the key that it names under `key`;
+/// - each literal reads back as the occurrence that wrote it, the wait of 1.5 seconds among it.
+#[test]
+fn each_occurrence_is_written_as_its_literal_and_read_back_from_it() {
+    for (occurrence, literal) in literals().unwrap() {
+        assert_eq!(written(&occurrence), literal);
+        assert_eq!(read::<Occurrence>(&literal), Some(occurrence), "{literal}");
+    }
+}
+
+/// An occurrence is read past a member that it does not know, as a build reads what the next version of its store writes.
+///
+/// Scenario: the literal of a start and that of a failed attempt, each with a member `note` added, at the top and inside the failure.
+///
+/// Expected behavior:
+/// - each reads back as the occurrence that wrote the literal.
+#[test]
+fn an_occurrence_is_read_past_a_member_that_it_does_not_know() {
+    let [
+        (started, mut started_literal),
+        _,
+        (failed, mut failed_literal),
+        _,
+    ] = literals().unwrap();
+    started_literal["note"] = json!(1);
+    failed_literal["settlement"]["failure"]["note"] = json!(1);
+    assert_eq!(read::<Occurrence>(&started_literal), Some(started));
+    assert_eq!(read::<Occurrence>(&failed_literal), Some(failed));
+}
+
+/// An occurrence that is not written as one is refused: a kind that the build does not know, a member that it knows in another shape, a member that it needs and is not there, and a wait that no wait is.
+///
+/// Scenario: each case below, read as an occurrence, beside the start that each of the first is changed from.
+///
+/// Expected behavior:
+/// - the start is read, and each case is refused.
+#[test]
+fn an_occurrence_that_is_not_written_so_is_refused() {
+    let start = json!({"occurrence": "started", "run": "run-1", "trigger": "on_order", "event": null, "input": null, "space": "shop"});
+    let failure = json!({"type": "shop.busy", "message": "Busy.", "retryable": true});
+    let settled = |settlement: Value| json!({"occurrence": "attempt_settled", "key": ATTEMPT, "settlement": settlement});
+    let waiting = |seconds: f64| {
+        let mut failure = failure.clone();
+        failure["retry_after_seconds"] = json!(seconds);
+        settled(json!({"failure": failure}))
+    };
+    let changed = |member: &str, value: Option<Value>| {
+        let mut start = start.clone();
+        let members = start.as_object_mut().unwrap();
+        match value {
+            Some(value) => members.insert(member.to_owned(), value),
+            None => members.remove(member),
+        };
+        start
+    };
+    assert!(read::<Occurrence>(&start).is_some());
+    for (case, refused) in [
+        (
+            "a kind that the build does not know",
+            changed("occurrence", Some(json!("message"))),
+        ),
+        (
+            "a run's id that is a number",
+            changed("run", Some(json!(1))),
+        ),
+        (
+            "a space that is no space's name",
+            changed("space", Some(json!("Shop"))),
+        ),
+        ("a start with no run's id", changed("run", None)),
+        ("a start with no space", changed("space", None)),
+        ("a settlement that is a text", settled(json!("result"))),
+        ("a settlement with neither", settled(json!({}))),
+        (
+            "a settlement with both",
+            settled(json!({"result": 1, "failure": failure})),
+        ),
+        (
+            "a failure with no type",
+            settled(json!({"failure": {"message": "Busy.", "retryable": true}})),
+        ),
+        ("a wait below 0", waiting(-1.0)),
+        ("a wait too long for a wait", waiting(1e20)),
+    ] {
+        assert_eq!(read::<Occurrence>(&refused), None, "{case}: {refused}");
+    }
+}
