@@ -10,7 +10,7 @@ import pytest
 from generated import Checked, checked
 from jobs import written
 from pydantic import JsonValue, TypeAdapter, ValidationError
-from schemas import schema, validate
+from schemas import definition, validate
 
 from kinegraph.model import Model
 from kinegraph.runs import calls
@@ -30,9 +30,8 @@ from kinegraph.runs.calls import (
     Violation,
 )
 
-# The model that the generator writes, and its schema.
+# The model that the generator writes.
 MODEL = Path(calls.__file__)
-SCHEMA = schema("worker.v1.json")
 
 # The key of the job that the values name, in the form of machine §4: the run's id, and the
 # firing, which is the node and the root tag.
@@ -66,15 +65,10 @@ TAKEN = json.dumps(
 )
 
 
-def alone(definition: str) -> dict[str, JsonValue]:
-    """Returns one definition of the schema, to be read alone."""
-    return {"$schema": SCHEMA["$schema"], "$defs": SCHEMA["$defs"], "$ref": f"#/$defs/{definition}"}
-
-
-def complaint(definition: str, value: JsonValue) -> str | None:
+def complaint(defined: str, value: JsonValue) -> str | None:
     """Returns the tests' judge's complaint of one definition about a value, or none."""
     try:
-        validate(value, alone(definition))
+        validate(value, definition("worker.v1.json", defined))
     except jsonschema.ValidationError as refused:
         return refused.message
     return None
@@ -104,7 +98,7 @@ CRASHED = Failure(type="attempt.crashed", message="the code ended", retryable=Tr
 
 
 @pytest.mark.parametrize(
-    ("definition", "body", "written"),
+    ("defined", "body", "written"),
     [
         (
             "Take",
@@ -170,7 +164,7 @@ CRASHED = Failure(type="attempt.crashed", message="the code ended", retryable=Tr
     ],
 )
 def test_the_bodies_write_what_the_worker_says(
-    definition: str, body: Model, written: JsonValue
+    defined: str, body: Model, written: JsonValue
 ) -> None:
     """Each body writes its members, a null that is its value among them, and leaves out the rest.
 
@@ -189,11 +183,11 @@ def test_the_bodies_write_what_the_worker_says(
     text = body.written()
 
     assert json.loads(text) == written
-    assert complaint(definition, json.loads(text)) is None
+    assert complaint(defined, json.loads(text)) is None
 
 
 @pytest.mark.parametrize(
-    ("definition", "model_type", "value"),
+    ("defined", "model_type", "value"),
     [
         pytest.param(
             "Violation",
@@ -222,7 +216,7 @@ def test_the_bodies_write_what_the_worker_says(
     ],
 )
 def test_a_place_or_a_kind_that_is_not_written_so_is_refused(
-    definition: str, model_type: type[Model], value: JsonValue
+    defined: str, model_type: type[Model], value: JsonValue
 ) -> None:
     """A violation's kind is one of seven and its place a pointer, and a secret's place is inside.
 
@@ -234,7 +228,7 @@ def test_a_place_or_a_kind_that_is_not_written_so_is_refused(
     - the schema has a complaint about each;
     - the models refuse each, as pydantic's `ValidationError`.
     """
-    assert complaint(definition, value) is not None
+    assert complaint(defined, value) is not None
     with pytest.raises(ValidationError):
         model_type.model_validate(value)
 
@@ -272,7 +266,7 @@ def test_a_wait_that_is_not_finite_is_refused() -> None:
 
 
 @pytest.mark.parametrize(
-    ("definition", "model", "body"),
+    ("defined", "model", "body"),
     [
         pytest.param(
             "Take",
@@ -300,7 +294,7 @@ def test_a_wait_that_is_not_finite_is_refused() -> None:
     ],
 )
 def test_a_line_feed_after_what_a_pattern_ends_with_is_refused(
-    definition: str, model: type[Model], body: JsonValue
+    defined: str, model: type[Model], body: JsonValue
 ) -> None:
     """A text that a pattern ends with, and then a line feed, is refused, as the engine refuses it.
 
@@ -315,9 +309,9 @@ def test_a_line_feed_after_what_a_pattern_ends_with_is_refused(
     """
     with pytest.raises(ValidationError):
         model.model_validate(body)
-    assert "does not match" in (complaint(definition, body) or "")
+    assert "does not match" in (complaint(defined, body) or "")
     # The library alone raises nothing.
-    jsonschema.validate(body, alone(definition))
+    jsonschema.validate(body, definition("worker.v1.json", defined))
 
 
 def test_the_replies_are_read_and_read_past_a_member_more() -> None:
