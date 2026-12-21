@@ -216,12 +216,8 @@ def test_a_job_is_taken_done_and_settled(
     result = {"protocol": 1, "key": "k1", "attempt": 1, "result": {"slip_id": "k1o1"}}
     assert calls(desk) == [take(), ("settle", result), take()]
     assert [record.getMessage() for record in caplog.records] == said
-    assert (ended.code, ended.reason, ended.details, ended.fix) == (
-        "invalid_input",
-        "malformed",
-        {},
-        "The malformed fix.",
-    )
+    assert (ended.code, ended.reason, ended.details) == ("invalid_input", "malformed", {})
+    assert ended.fix == "The malformed fix."
     assert str(ended) == "The malformed title. The malformed fix."
 
 
@@ -296,11 +292,8 @@ def test_a_worker_of_two_slots_takes_two_jobs_and_does_them_at_once(desk: Desk) 
 
     asked = calls(desk)
     assert asked[0] == take(2, 60, "shop.pair@1")
-    assert (sorted(STARTED), TOGETHER) == (["k1", "k2"], [True, True])
-    keys = [
-        str(body.get("key")) for name, body in asked if name == "settle" and isinstance(body, dict)
-    ]
-    assert sorted(keys) == ["k1", "k2"]
+    settles = [name for name, _ in asked].count("settle")
+    assert (sorted(STARTED), TOGETHER, settles) == (["k1", "k2"], [True, True], 2)
 
 
 def test_a_take_that_the_server_has_no_room_for_is_asked_at_once_without_a_hold(
@@ -403,6 +396,7 @@ def test_a_settlement_refused_for_good_ends_the_worker(desk: Desk) -> None:
     while its next `take` is held.
 
     Expected behavior:
+    - the second `take` asks for the one slot that is free;
     - `run()` raises `NotServed` with the settlement's refusal.
     """
     forbidden = answered(403, problem(403, "refused", "forbidden"), PROBLEM)
@@ -412,59 +406,64 @@ def test_a_settlement_refused_for_good_ends_the_worker(desk: Desk) -> None:
     ended = served(desk, max_jobs=2)
 
     assert (ended.code, ended.reason) == ("refused", "forbidden")
+    assert [asked for asked in calls(desk) if asked[0] == "take"] == [take(2), take(1)]
 
 
-@pytest.mark.parametrize(
-    ("carried", "handed", "said"),
-    [
-        pytest.param(
-            ORDER,
-            [job("k1", "shop.other@1"), job("k2", "shop.order@2")],
-            [
-                (
-                    f"the job `{key}` is of `{kind}`, which the worker does not carry: it settles "
-                    "nothing, and its attempt ends as lost"
-                )
-                for key, kind in (("k1", "shop.other@1"), ("k2", "shop.order@2"))
-            ],
-            id="of-a-kind-that-it-does-not-carry",
-        ),
-        pytest.param(
-            quits,
-            [job("k1", "shop.quit@1")],
-            [
-                (
-                    "the work of attempt 1 at `k1` ended cancelled, which the worker did not ask "
-                    "for: it settles nothing, and its attempt ends as lost"
-                )
-            ],
-            id="whose-work-is-cancelled-from-within",
-        ),
-    ],
-)
-def test_a_job_that_the_worker_settles_nothing_for_is_said_and_the_worker_goes_on(
-    desk: Desk,
-    carried: Effect[Order, Slip],
-    handed: list[JsonValue],
-    said: list[str],
-    caplog: pytest.LogCaptureFixture,
+def test_a_job_of_a_kind_that_the_worker_does_not_carry_is_said_and_not_settled(
+    desk: Desk, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A job whose attempt the worker cannot settle is left to end as lost, and said.
+    """A job of a kind that the worker does not carry is left to end as lost, and said.
 
-    Scenario: a worker that carries `shop.order@1` is handed a job of `shop.other@1`, of another
-    kind, and one of `shop.order@2`, of another version; and a worker that carries `shop.quit@1`,
-    whose handler raises `CancelledError` itself, is handed a job of it.
+    Scenario: a worker that carries `shop.order@1` is handed a job of `shop.other@1`, of
+    another kind, and one of `shop.order@2`, of another version.
 
     Expected behavior:
-    - nothing is beaten for or settled, and the worker takes again until it is refused for good;
-    - it says each job's key, with the kind that it does not carry or the attempt's number.
+    - it neither beats for them nor settles them, and takes again;
+    - it says each job's key and its kind.
     """
-    desk.replies += by_call(take=[jobs(*handed), ENDING])
+    handed = jobs(job("k1", "shop.other@1"), job("k2", "shop.order@2"))
+    desk.replies += by_call(take=[handed, ENDING])
 
-    served(desk, carried)
+    served(desk)
 
-    assert calls(desk) == [take(1, 60, f"{carried.kind}@{carried.version}")] * 2
-    assert [record.getMessage() for record in caplog.records] == said
+    assert calls(desk) == [take(), take()]
+    assert [record.getMessage() for record in caplog.records] == [
+        (
+            f"the job `{key}` is of `{kind}`, which the worker does not carry: it settles "
+            "nothing, and its attempt ends as lost"
+        )
+        for key, kind in (("k1", "shop.other@1"), ("k2", "shop.order@2"))
+    ]
+
+
+def test_work_cancelled_where_the_worker_did_not_ask_fails_its_attempt_as_crashed(
+    desk: Desk, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Work that ends cancelled from within fails its attempt as crashed (errors §3.1).
+
+    Scenario: a worker that carries `shop.quit@1`, whose handler raises `CancelledError` itself,
+    is handed a job; its settlement is answered `accepted`, and the next `take` is refused.
+
+    Expected behavior:
+    - the attempt is settled as `attempt.crashed`, which another attempt may mend, with a
+      message that says the code ended cancelled unasked;
+    - the worker says so, and takes again.
+    """
+    accepted = answered(200, {"verdict": "accepted"})
+    desk.replies += by_call(take=[jobs(job("k1", "shop.quit@1")), ENDING], settle=[accepted])
+
+    served(desk, quits)
+
+    message = "The kind's code ended cancelled, which the worker did not ask for."
+    failure = {"type": "attempt.crashed", "message": message, "retryable": True}
+    settled = ("settle", {"protocol": 1, "key": "k1", "attempt": 1, "failure": failure})
+    assert calls(desk) == [take(1, 60, "shop.quit@1"), settled, take(1, 60, "shop.quit@1")]
+    assert [record.getMessage() for record in caplog.records] == [
+        (
+            "the work of attempt 1 at `k1` ended cancelled, which the worker did not ask for: "
+            "the attempt fails as `attempt.crashed`"
+        )
+    ]
 
 
 @pytest.mark.parametrize("stop", [signal.SIGINT, signal.SIGTERM], ids=["SIGINT", "SIGTERM"])

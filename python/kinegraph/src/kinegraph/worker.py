@@ -12,9 +12,9 @@ Laws:
 - a job is asked for only where a slot is free, and a slot counts until the work of its attempt
   has ended, cancelled or not;
 - the work of an attempt whose beat is answered `stop` or `unknown`, or whose deadline passes, is
-  cancelled, and the attempt settles nothing (worker §3, §4); work that ends cancelled where the
-  worker did not cancel it, as a handler that raises `CancelledError` does, settles nothing either,
-  and the worker says so and goes on;
+  cancelled, and the attempt settles nothing (worker §3, §4);
+- work that ends cancelled where the worker did not cancel it, as a handler that raises
+  `CancelledError` does, fails its attempt as `attempt.crashed` (errors §3.1);
 - a call that is refused as `transient` or `unauthenticated`, or that no reply came to, is asked
   again, after the refusal's wait or else a wait that doubles from 1 second to 30; any other
   refusal ends `run()` with `NotServed`;
@@ -43,6 +43,7 @@ from typing import Protocol, TypeVar
 from pydantic import TypeAdapter
 
 from kinegraph.graphs import manifest
+from kinegraph.handlers import crashed
 from kinegraph.model import Model
 from kinegraph.problem import Class
 from kinegraph.runs.calls import (
@@ -79,6 +80,9 @@ _ENDING = frozenset({Class.not_found, Class.refused, Class.invalid_input, Class.
 _SETTLED: TypeAdapter[SettleReplyVerdict | SettleReplyViolated] = TypeAdapter(
     SettleReplyVerdict | SettleReplyViolated
 )
+
+# The message of an attempt whose work ended cancelled where the worker did not cancel it.
+_UNASKED = "The kind's code ended cancelled, which the worker did not ask for."
 
 # The most attempts that a worker holds at once: the most that `take` asks for.
 _MOST_JOBS = 100
@@ -318,10 +322,11 @@ class _Serving:
                 if said is None and work.cancelled():
                     _LOG.warning(
                         "the work of attempt %s at `%s` ended cancelled, which the worker did not "
-                        "ask for: it settles nothing, and its attempt ends as lost",
+                        "ask for: the attempt fails as `attempt.crashed`",
                         job.attempt,
                         job.key,
                     )
+                    await self._settled(job, crashed(job, _UNASKED))
                     return
                 if said is None:
                     await self._settled(job, work.result())

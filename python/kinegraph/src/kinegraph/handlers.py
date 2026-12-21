@@ -188,10 +188,7 @@ class Effect(Generic[ConfigT, OutputT]):
             # where the worker would fail to send it.
             body.written()
         except Exception as error:  # noqa: BLE001 -- every error fails the attempt, as it says
-            failure = Failure(type="attempt.crashed", message=_said(error), retryable=True)
-            return SettleFailure(
-                protocol=1, key=handed.key, attempt=handed.attempt, failure=failure
-            )
+            return crashed(handed, _said(error))
         return body
 
     async def _attempted(self, handed: EffectJob) -> SettleResult | SettleFailure:
@@ -406,12 +403,21 @@ def _namespaced(stated: manifest.Effect) -> None:
             raise NotAnEffect(why)
 
 
+def crashed(handed: EffectJob, message: str) -> SettleFailure:
+    """Returns the body that fails an attempt as `attempt.crashed`, with the message given.
+
+    It cannot be refused, and is written where its message is text that UTF-8 writes: its type
+    is a constant, it holds no details and no wait, and `message` has no bound.
+    """
+    failure = Failure(type="attempt.crashed", message=message, retryable=True)
+    return SettleFailure(protocol=1, key=handed.key, attempt=handed.attempt, failure=failure)
+
+
 def _said(error: Exception) -> str:
     """Returns an error's class and text as a traceback says them, in text that UTF-8 writes.
 
     The standard library says `<exception str() failed>` for a text that cannot be read, and a lone
-    surrogate is written as its escape. So a crashed body cannot be refused or fail to be written:
-    its type is a constant, it holds no details and no wait, and `message` has no bound.
+    surrogate is written as its escape, so the crashed body that holds it can be written.
     """
     said = "".join(traceback.format_exception_only(error)).rstrip("\n")
     return said.encode("utf-8", "backslashreplace").decode("utf-8")
