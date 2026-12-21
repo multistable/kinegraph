@@ -34,4 +34,17 @@ impl Context {
         Self::Graphs,
         Self::Access,
     ];
+
+    /// Returns the context's name, as the program, the map and an address write it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Intake => "intake",
+            Self::Rehearsals => "rehearsals",
+            Self::Runs => "runs",
+            Self::Releases => "releases",
+            Self::Graphs => "graphs",
+            Self::Access => "access",
+        }
+    }
 }

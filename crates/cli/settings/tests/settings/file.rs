@@ -122,7 +122,7 @@ fn a_file_that_is_not_read_is_said_with_its_path() {
         Unread::Unreadable {
             path: folder().join("."),
             why: "it is a folder".to_owned(),
-            at: None,
+            place: None,
         }
     );
     assert_eq!(
@@ -130,10 +130,10 @@ fn a_file_that_is_not_read_is_said_with_its_path() {
         Unread::Unreadable {
             path: folder().join(&not_utf8),
             why: "it is not UTF-8".to_owned(),
-            at: None,
+            place: None,
         }
     );
-    let Unread::Unreadable { path, why, at } = unread(&not_toml) else {
+    let Unread::Unreadable { path, why, place } = unread(&not_toml) else {
         panic!("no TOML is read");
     };
     assert_eq!(path, folder().join(&not_toml));
@@ -142,13 +142,18 @@ fn a_file_that_is_not_read_is_said_with_its_path() {
         "{why}"
     );
     assert_eq!(
-        at,
+        place,
         Some(Place {
             line: 2,
             column: 10
         })
     );
-    let Unread::Unreadable { path: _, why, at } = unread(&wide) else {
+    let Unread::Unreadable {
+        path: _,
+        why,
+        place,
+    } = unread(&wide)
+    else {
         panic!("no TOML is read");
     };
     assert!(
@@ -156,7 +161,7 @@ fn a_file_that_is_not_read_is_said_with_its_path() {
         "{why}"
     );
     assert_eq!(
-        at,
+        place,
         Some(Place {
             line: 1,
             column: 12
