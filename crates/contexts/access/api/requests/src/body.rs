@@ -5,6 +5,7 @@
 
 use hyper::header::HeaderValue;
 use output::MalformedDetails;
+use pointer::Pointer;
 use serde::Deserialize as _;
 use serde_json::{Map, Value};
 
@@ -94,7 +95,7 @@ fn nests(bytes: &[u8]) -> usize {
 /// Returns the details of a body that is not taken as a whole.
 fn whole(expected: &str, found: &str) -> MalformedDetails {
     MalformedDetails {
-        at: String::new(),
+        at: Pointer::root(),
         expected: expected.to_owned(),
         found: found.to_owned(),
     }
@@ -110,9 +111,4 @@ pub(crate) const fn kind(value: &Value) -> &'static str {
         Value::Array(_) => "array",
         Value::Object(_) => "object",
     }
-}
-
-/// Returns the JSON Pointer (RFC 6901) to the member `key` of an object at the top.
-pub(crate) fn pointer(key: &str) -> String {
-    format!("/{}", key.replace('~', "~0").replace('/', "~1"))
 }
