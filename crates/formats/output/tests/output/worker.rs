@@ -101,7 +101,7 @@ fn a_body_takes_no_member_more_and_a_reply_is_read_past_one() {
 
 /// The schema refuses what the pages do not admit in a body or a reply.
 ///
-/// Scenario: what the types write is planted with one fault at a time: a `take` with no kind, a kind with no version, 0 and 101 jobs, a wait of 61 seconds and the protocol 2; an attempt numbered 0, in a space in upper case, with a connection of no character and of 129, a secret named in upper case and by 64 characters, a position that is no pointer, a deadline with an offset and a trace of version `01`; a `beat` with no key; a `settle` with both a result and a failure, and with neither; a failure whose error type has one part, that waits -1 seconds, or has no `retryable`; a `beat` answered `go`; and `settle` answered `violated` with no violation, and with a violation that has no `found`.
+/// Scenario: what the types write is planted with one fault at a time: a `take` with no kind, a kind with no version, 0 and 101 jobs, a wait of 61 seconds and the protocol 2; an attempt numbered 0, in a space in upper case, with a connection of no character and of 129, a secret named in upper case and by 64 characters, a position that is no pointer, a deadline with an offset and a trace of version `01`; a `beat` with no key; a `settle` with both a result and a failure, and with neither; a failure whose error type has one part, that waits -1 seconds, or has no `retryable`; a `beat` answered `go`; and `settle` answered `violated` with no violation, with a violation that has no `found`, and with a violation beside `go_on`, which is no verdict of `settle`.
 ///
 /// Expected behavior:
 /// - each has a complaint.
@@ -170,6 +170,7 @@ fn a_planted_body_or_reply_is_refused() {
         ("BeatReply", &go, "", None),
         ("SettleReply", &violated, "/violation", None),
         ("SettleReply", &violated, "/violation/found", None),
+        ("SettleReply", &violated, "/verdict", Some(json!("go_on"))),
     ];
     for (definition, value, pointer, fault) in planted {
         let mut planted = value.clone();

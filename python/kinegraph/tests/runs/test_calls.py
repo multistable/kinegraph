@@ -117,6 +117,24 @@ CRASHED = Failure(type="attempt.crashed", message="the code ended", retryable=Tr
                 "max_jobs": 1,
             },
         ),
+        (
+            "Take",
+            Take(
+                protocol=1,
+                name="refunds-1",
+                build="4fc4313",
+                kinds=["shop.refund@1"],
+                max_jobs=1,
+                wait_seconds=None,
+            ),
+            {
+                "protocol": 1,
+                "name": "refunds-1",
+                "build": "4fc4313",
+                "kinds": ["shop.refund@1"],
+                "max_jobs": 1,
+            },
+        ),
         ("Beat", Beat(protocol=1, key=KEY, attempt=1), {"protocol": 1, "key": KEY, "attempt": 1}),
         (
             "Settle",
@@ -154,14 +172,15 @@ def test_the_bodies_write_what_the_worker_says(
 ) -> None:
     """Each body writes its members, a null that is its value among them, and leaves out the rest.
 
-    Scenario: a `take` that waits for no job, a `beat`, and a `settle` with a result that holds a
+    Scenario: a `take` that waits for no job, one given its wait as None, a `beat`, and a `settle`
+    with a result that holds a
     null, with the result null, with the result 0 and with a bare failure are written through the
     models' writer, and validated against their definitions in `contracts/schemas/worker.v1.json`,
     each read alone.
 
     Expected behavior:
-    - the `take` holds no `wait_seconds`, and the failure holds `type`, `message` and `retryable`
-      alone;
+    - neither `take` holds `wait_seconds`, and the failure holds `type`, `message` and
+      `retryable` alone;
     - a result of null or 0 is written, and so is a null inside a result;
     - each passes its definition.
     """
@@ -189,11 +208,13 @@ def test_a_wait_that_is_not_finite_is_refused() -> None:
 def test_the_replies_are_read_and_read_past_a_member_more() -> None:
     """A reply is read past a member that the models lack, and `violated` needs its violation.
 
-    Scenario: what `beat` and `settle` reply are read with a member more, and `settle`'s reply
-    `violated` is read without its violation, and validated against `SettleReply`.
+    Scenario: what `beat` and `settle` reply are read with a member more, `settle`'s reply
+    `violated` is read without its violation, and validated against `SettleReply`, and `accepted`
+    is read beside a violation.
 
     Expected behavior:
     - the replies' verdicts are `stop` and `violated`, with the violation's position;
+    - `accepted` beside a violation reads as the verdict's form, as only `violated` is the other;
     - `violated` with no violation is refused by the models and by the schema.
     """
     beaten = BeatReply.model_validate_json('{"verdict":"stop","note":1}')
@@ -208,6 +229,9 @@ def test_the_replies_are_read_and_read_past_a_member_more() -> None:
     assert SETTLE_REPLY.validate_json('{"verdict":"ended"}') == SettleReplyVerdict(
         verdict=SettleVerdict.ended
     )
+    assert SETTLE_REPLY.validate_json(
+        '{"verdict":"accepted","violation":{"at":"/refund","expected":"text","found":"number"}}'
+    ) == SettleReplyVerdict(verdict=SettleVerdict.accepted)
     with pytest.raises(ValidationError):
         SETTLE_REPLY.validate_json('{"verdict":"violated"}')
     assert complaint("SettleReply", {"verdict": "violated"}) is not None

@@ -10,7 +10,7 @@ use serde::Serialize;
 
 /// The name of a connection: a text of 1 to 128 characters (providers §3).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
-pub struct ConnectionName(#[schemars(length(min = 1, max = 128))] String);
+pub struct ConnectionName(#[schemars(length(min = 1, max = ConnectionName::LONGEST))] String);
 
 impl ConnectionName {
     /// The most characters that a connection's name holds.
