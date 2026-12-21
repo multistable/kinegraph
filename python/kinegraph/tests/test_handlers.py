@@ -8,6 +8,7 @@ How an example is written is in `test_manifested_examples.py`, and what `effect`
 import asyncio
 import json
 from decimal import Decimal
+from pathlib import Path
 from typing import Annotated
 
 import pytest
@@ -15,11 +16,15 @@ from pydantic import BaseModel, ConfigDict, Field
 from schemas import schema, validate
 from shop import Busy, Receipt, same
 
-from kinegraph import Example, Job, StatedFailure, Takes, effect
+from kinegraph import Example, Job, StatedFailure, Takes, Worker, effect
 from kinegraph.graphs.manifest import Retry
 
 # The schema that every manifest passes.
 SCHEMA = schema("manifest.v1.json")
+
+# The line that a program carrying the example kind alone writes where it is asked for its
+# manifests, as it was written when it was pinned, byte for byte.
+PINNED = Path(__file__).with_name("refund.lock.json")
 
 
 class Refund(BaseModel):
@@ -116,6 +121,30 @@ def test_the_example_kind_states_what_its_code_says() -> None:
     assert same(stated, MANIFEST)
     validate(stated, SCHEMA)
     assert (refund.kind, refund.version) == ("shop.refund", "1")
+
+
+def test_the_example_kinds_manifest_is_written_as_it_was_pinned(
+    capsysbinary: pytest.CaptureFixture[bytes], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The manifest of manifest §1's example is written byte for byte as its pin holds it.
+
+    Scenario: a program that carries `shop.refund@1` alone is asked for its manifests, and writes
+    its lock file, the one form in which the package writes a manifest.
+
+    Expected behavior:
+    - the program ends with status 0;
+    - what it writes is the pinned text, byte for byte, and its one kind is the kind's manifest
+      as the kind writes it.
+    """
+    monkeypatch.setattr("sys.argv", ["worker", "--manifests"])
+
+    with pytest.raises(SystemExit) as ended:
+        Worker([refund]).run()
+
+    written = capsysbinary.readouterr().out
+    assert ended.value.code == 0
+    assert written == PINNED.read_bytes()
+    assert written == b'{"lock":1,"kinds":[' + refund.manifest().encode() + b"]}\n"
 
 
 def test_what_the_code_cannot_say_is_stated_by_keywords_and_nothing_else() -> None:
