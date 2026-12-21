@@ -8,9 +8,12 @@ use std::str::FromStr;
 use schemars::JsonSchema;
 use serde::Serialize;
 
+/// The pattern that the schema states for a space's name, and for each name of its form, such as a secret's. [`is_named_as_a_space`] reads the same form.
+pub(crate) const NAMED_AS_A_SPACE: &str = r"^[a-z0-9]+([-_][a-z0-9]+)*$";
+
 /// The name of a space: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most (principals §1).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
-pub struct Space(#[schemars(pattern(r"^[a-z0-9]+([-_][a-z0-9]+)*$"), length(max = 63))] String);
+pub struct Space(#[schemars(pattern(NAMED_AS_A_SPACE), length(max = Space::LONGEST))] String);
 
 impl Space {
     /// The most characters that a space's name holds.
