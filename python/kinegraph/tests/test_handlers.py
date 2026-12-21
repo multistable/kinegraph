@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a handler is written with, and the manifest that `effect` works out from it.
 
-How an example is written is in `test_handlers_examples.py`, and what `effect` refuses in
-`test_handlers_refused.py` and `test_handlers_given.py`.
+How an example is written is in `test_manifested_examples.py`, and what `effect` refuses in
+`test_handlers_refused.py` and `test_manifested_refused.py`.
 """
 
 import asyncio
@@ -14,6 +14,7 @@ from typing import Annotated
 import jsonschema
 import pytest
 from pydantic import BaseModel, ConfigDict, Field
+from shop import Busy, Receipt, same
 
 from kinegraph import Example, Job, StatedFailure, Takes, effect
 from kinegraph.graphs.manifest import Retry
@@ -22,14 +23,6 @@ from kinegraph.graphs.manifest import Retry
 SCHEMA = json.loads(
     (Path(__file__).parents[3] / "contracts/schemas/manifest.v1.json").read_text("utf-8")
 )
-
-
-def same(written: object, expected: object) -> bool:
-    """Returns whether two values are one JSON value, each number and each boolean of its type.
-
-    The standard library writes `500` and `500.0`, `true` and `1`, and `-0.0` and `0` apart.
-    """
-    return json.dumps(written, sort_keys=True) == json.dumps(expected, sort_keys=True)
 
 
 class Refund(BaseModel):
@@ -43,21 +36,6 @@ class Refund(BaseModel):
     """How much to refund, in cents."""
     note: Annotated[str, Takes.template] = ""
     """A note for the customer, which is empty where a node writes none."""
-
-
-class Receipt(BaseModel):
-    """What a refund gives."""
-
-    model_config = ConfigDict(use_attribute_docstrings=True)
-
-    refund_id: str
-    """The refund's id at the payment desk."""
-
-
-class Busy(StatedFailure):
-    """The payment desk is closed, and opens again."""
-
-    error_type = "shop.busy"
 
 
 EXAMPLES = (Example(Refund(order_id="o1", cents=500), Receipt(refund_id="r1")),)
