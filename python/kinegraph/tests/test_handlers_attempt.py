@@ -13,7 +13,6 @@ from schemas import validate
 from shop import GIVEN, Busy, handed, same, settled
 
 from kinegraph import Example, Job, StatedFailure, Takes, effect
-from kinegraph.runs.calls import SettleFailure, SettleResult
 
 
 class Refund(BaseModel):
@@ -125,7 +124,7 @@ def fresh() -> None:
     WEIGHED.clear()
 
 
-def crashed(body: SettleResult | SettleFailure) -> str:
+def crashed(body: str) -> str:
     """Returns the message of a body that fails its attempt as crashed, once the rest is judged.
 
     The body holds the job's key and the attempt's number, and passes its definition. A message

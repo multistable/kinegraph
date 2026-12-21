@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """A secret's value: found in its file at each attempt, put at its position, and withheld."""
 
+import json
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
@@ -15,7 +16,7 @@ from kinegraph.runs.secret import Filled, NotInForm, filled, withheld
 INVENTED = "an-invented-key"
 
 
-def handed(config: JsonValue, *reads: tuple[str, str], space: str = "shop") -> EffectJob:
+def handed(config: dict[str, JsonValue], *reads: tuple[str, str], space: str = "shop") -> EffectJob:
     """Returns an attempt at a job of the space given, whose configuration reads the secrets."""
     return EffectJob(
         key="k1",
@@ -260,7 +261,7 @@ def test_each_value_is_put_at_its_position_and_the_job_keeps_its_null(tmp_path: 
     - the job's own configuration still holds null at each position.
     """
     folder = secrets(tmp_path, {"shop/a_key": b"invented-a\n", "shop/b_key": b"invented-b"})
-    config: JsonValue = {
+    config: dict[str, JsonValue] = {
         "a": None,
         "list": [1, {"inner": None}, None],
         "a/b": {"m~n": None},
@@ -309,7 +310,7 @@ def test_a_read_that_names_no_null_position_is_a_job_not_in_form(tmp_path: Path,
     - `NotInForm` is raised, which names no position, and nothing is filled.
     """
     folder = secrets(tmp_path, {"shop/shop_key": INVENTED.encode()})
-    config: JsonValue = {"key": None, "kept": "text", "list": [None, None]}
+    config: dict[str, JsonValue] = {"key": None, "kept": "text", "list": [None, None]}
     job = handed(config, ("shop_key", "/key"), ("shop_key", at))
 
     with pytest.raises(NotInForm) as raised:
@@ -346,8 +347,13 @@ def test_a_secret_name_out_of_form_is_refused_by_the_model(name: str) -> None:
         SecretRead.model_validate({"name": name, "at": "/key"})
 
 
-def test_withholding_replaces_each_value_in_every_text_and_key() -> None:
-    """Withholding replaces each value of four characters or more in each text and each key.
+def body(part: str, settled: JsonValue, key: str = "k1") -> str:
+    """Returns the text of a body of `settle` that settles with what is given, as its part."""
+    return json.dumps({"protocol": 1, "key": key, "attempt": 1, part: settled})
+
+
+def test_withholding_replaces_each_value_in_every_text_and_key_of_a_result() -> None:
+    """Withholding replaces each value of four characters or more in each text and key of a result.
 
     Scenario: a value is in a text, in a key, deep in an array, and twice in one text; a value of
     three characters is in a text; numbers and booleans are beside them.
@@ -356,20 +362,58 @@ def test_withholding_replaces_each_value_in_every_text_and_key() -> None:
     - each value of four characters or more is `[withheld]`, wherever it stands;
     - the value of three characters, the numbers and the booleans are as they were.
     """
-    given: JsonValue = {
+    result: JsonValue = {
         "said": f"the key {INVENTED} and {INVENTED}",
         INVENTED: [1, True, None, [f"x{INVENTED}y"]],
         "short": "abc and abcd",
         "number": 2.5,
     }
 
-    left = withheld(given, [INVENTED, "abc", "invented-too"])
+    left = json.loads(withheld(body("result", result), [INVENTED, "abc", "invented-too"]))
 
     assert left == {
-        "said": "the key [withheld] and [withheld]",
-        "[withheld]": [1, True, None, ["x[withheld]y"]],
-        "short": "abc and abcd",
-        "number": 2.5,
+        "protocol": 1,
+        "key": "k1",
+        "attempt": 1,
+        "result": {
+            "said": "the key [withheld] and [withheld]",
+            "[withheld]": [1, True, None, ["x[withheld]y"]],
+            "short": "abc and abcd",
+            "number": 2.5,
+        },
+    }
+
+
+def test_withholding_reads_every_text_of_a_failure_and_nothing_else_of_the_body() -> None:
+    """Withholding reads the failure's type, message and details, and not the job's key.
+
+    Scenario: a failure holds a value in its type, its message and its details, and the job's
+    key holds it too.
+
+    Expected behavior:
+    - the failure's texts hold `[withheld]`, though its type no longer passes, as it is not
+      judged again;
+    - the key and the attempt's number are as they were.
+    """
+    failure: JsonValue = {
+        "type": "shop.invented",
+        "message": "no invented thing",
+        "details": {"invented": ["invented"]},
+        "retryable": False,
+    }
+
+    left = json.loads(withheld(body("failure", failure, "k-invented"), ["invented"]))
+
+    assert left == {
+        "protocol": 1,
+        "key": "k-invented",
+        "attempt": 1,
+        "failure": {
+            "type": "shop.[withheld]",
+            "message": "no [withheld] thing",
+            "details": {"[withheld]": ["[withheld]"]},
+            "retryable": False,
+        },
     }
 
 
@@ -382,11 +426,11 @@ def test_withholding_finds_the_longer_of_two_values_first_and_reads_nothing_agai
     - the longer value is one `[withheld]`, and the shorter is withheld where it stands alone;
     - what is put in is not withheld again.
     """
-    left = withheld(
-        "invented-key-long, invented-key", ["invented-key", "invented-key-long", "held]"]
-    )
+    values = ["invented-key", "invented-key-long", "held]"]
 
-    assert left == "[withheld], [withheld]"
+    left = json.loads(withheld(body("result", "invented-key-long, invented-key"), values))
+
+    assert left["result"] == "[withheld], [withheld]"
 
 
 def test_two_keys_withheld_into_one_keep_the_later() -> None:
@@ -398,21 +442,22 @@ def test_two_keys_withheld_into_one_keep_the_later() -> None:
     - the object holds one key, `[withheld]`, with the later key's value.
     """
     values = ["first-invented", "second-invented"]
+    result: JsonValue = {"first-invented": 1, "second-invented": 2}
 
-    left = withheld({"first-invented": 1, "second-invented": 2}, values)
+    left = json.loads(withheld(body("result", result), values))
 
-    assert left == {"[withheld]": 2}
+    assert left["result"] == {"[withheld]": 2}
 
 
-def test_withholding_with_no_value_long_enough_gives_what_it_was_given() -> None:
-    """With no value of four characters or more, what leaves is what was given.
+def test_withholding_with_no_value_long_enough_gives_the_text_it_was_given() -> None:
+    """With no value of four characters or more, what leaves is the very text given.
 
     Scenario: the values given are none, and one of three characters.
 
     Expected behavior:
-    - the very value given is returned each time.
+    - the text given is returned each time, as it is.
     """
-    given: JsonValue = {"abc": "abc"}
+    given = body("result", {"abc": "abc"})
 
     assert withheld(given, []) is given
     assert withheld(given, ["abc"]) is given

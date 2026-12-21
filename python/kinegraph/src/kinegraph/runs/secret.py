@@ -3,8 +3,8 @@
 
 A job carries each read of a secret as a name and a position, and its configuration holds null
 at that position (worker §2). `filled` finds each value in its file, at every attempt, and gives
-the configuration with the values in; `withheld` replaces each value in what leaves the worker by
-`[withheld]`.
+the configuration with the values in; `withheld` replaces each value in the body of `settle` that
+leaves the worker by `[withheld]`.
 
 Laws:
 - a value is the text of the file `<folder>/<space>/<name>`, opened by that path at every attempt
@@ -21,6 +21,7 @@ is: a file that is slow to read holds the beats of every attempt for as long.
 
 import copy
 import functools
+import json
 import os
 import re
 import stat
@@ -30,12 +31,15 @@ from enum import Enum
 from pathlib import Path
 from typing import assert_never
 
-from pydantic import JsonValue
+from pydantic import JsonValue, TypeAdapter
 
 from kinegraph.runs.calls import EffectJob, Failure
 
 # The text that stands in for a value in what leaves a worker.
 _WITHHELD = "[withheld]"
+
+# Reads the text of a body of `settle`, which is an object, as the JSON that it is.
+_BODY = TypeAdapter(dict[str, JsonValue])
 
 # The fewest characters that a value has for withholding to find it (worker §2).
 _SHORTEST = 4
@@ -103,17 +107,20 @@ def filled(handed: EffectJob, folder: Path | None) -> Filled | Failure:
     return Filled(config=config, values=tuple(values))
 
 
-def withheld(given: JsonValue, values: Sequence[str]) -> JsonValue:
-    """Returns what leaves the worker, with each value given replaced by `[withheld]`.
+def withheld(body: str, values: Sequence[str]) -> str:
+    """Returns the text of a body of `settle` with each value given withheld from what it settles.
 
-    Every text is read, each key of an object among them, and each value of four characters or
-    more is found as it was given. Where two values overlap, the longer is found first, and what
-    is put in is not read again. Where two keys of one object are one once withheld, the one that
-    is later in the object's order stays, with its value.
+    Every text of its `result` or its `failure` is read, each key of an object among them, and
+    each value of four characters or more is found as it was given and replaced by `[withheld]`.
+    Where two values overlap, the longer is found first, and what is put in is not read again.
+    Where two keys of one object are one once withheld, the one that is later in the object's
+    order stays, with its value. The rest of the body, the job's key and the attempt's number, is
+    as it was, and with no value to find the text is given back as it is. What is given back is
+    not judged again: it is what leaves the worker.
     """
     found = sorted({value for value in values if len(value) >= _SHORTEST}, key=len, reverse=True)
     if not found:
-        return given
+        return body
     pattern = re.compile("|".join(re.escape(value) for value in found))
 
     def kept(value: JsonValue) -> JsonValue:
@@ -125,7 +132,11 @@ def withheld(given: JsonValue, values: Sequence[str]) -> JsonValue:
             return {pattern.sub(_WITHHELD, key): kept(item) for key, item in value.items()}
         return value
 
-    return kept(given)
+    read = _BODY.validate_json(body)
+    for settled in ("result", "failure"):
+        if settled in read:
+            read[settled] = kept(read[settled])
+    return json.dumps(read, ensure_ascii=False, separators=(",", ":"))
 
 
 def _place(config: JsonValue, at: str) -> Callable[[str], None]:

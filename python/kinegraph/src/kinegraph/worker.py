@@ -42,6 +42,8 @@ import socket
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from http import HTTPStatus
+from pathlib import Path
 from typing import Protocol, TypeVar, assert_never
 
 from pydantic import TypeAdapter
@@ -56,14 +58,13 @@ from kinegraph.runs.calls import (
     BeatReply,
     BeatVerdict,
     EffectJob,
-    SettleFailure,
     SettleReplyVerdict,
     SettleReplyViolated,
-    SettleResult,
     Take,
     TakeReply,
 )
-from kinegraph.server import Answered, NotStarted, Refused, Server
+from kinegraph.runs.secret import NotInForm
+from kinegraph.server import Answered, NotStarted, Refused, Server, unread
 
 # What the worker says of a wait and of an attempt that it ends.
 _LOG = logging.getLogger(__name__)
@@ -136,8 +137,13 @@ class _Carried(Protocol):
         """Returns the kind's manifest, as JSON text."""
         ...
 
-    async def attempt(self, handed: EffectJob) -> SettleResult | SettleFailure:
-        """Does one attempt at a job, and returns what it settles with."""
+    async def attempt(self, handed: EffectJob, *, secrets: Path | None = None) -> str:
+        """Does one attempt at a job, with the folder of secrets, and returns the body it settles.
+
+        Raises:
+            NotInForm: Where the job is not one as worker §2 writes it.
+
+        """
         ...
 
 
@@ -201,12 +207,18 @@ class Worker:
         thread alone, and a program that carries two of one kind ends with status 0 and no word.
 
         Started otherwise, it is a worker until `SIGINT` or `SIGTERM` stops it, and then returns.
+        It finds the secrets of its jobs under the folder that `KINEGRAPH_SECRETS` names, read once
+        here, and a path that is not absolute from the folder that the program runs in now; what is
+        named is judged at each attempt that reads a secret, and none is named where the variable
+        is unset or empty (worker §2).
 
         Raises:
             NotStarted: Where it carries no kind, or `max_jobs` is not within the bounds that
                 `Take` states for it, each as `invalid_argument`, or where what the worker is
                 told would refuse a leaf of the command line.
-            NotServed: Where the server refused a call in a way that asking again does not mend.
+            NotServed: Where the server refused a call in a way that asking again does not mend,
+                or handed out a job that is not one as worker §2 writes it, which is refused as
+                a reply that is not read is.
 
         """
         carried = _carried(self._handlers)
@@ -229,7 +241,9 @@ class Worker:
             details = {"argument": "max_jobs", "expected": expected}
             raise NotStarted(why, reason="invalid_argument", details=details)
         told = Server.told(self._server, self._space, os.environ)
-        asyncio.run(_Serving(told, carried, self._max_jobs).served())
+        named = os.environ.get("KINEGRAPH_SECRETS")
+        secrets = Path.cwd() / named if named else None
+        asyncio.run(_Serving(told, carried, self._max_jobs, secrets).served())
 
 
 def _carried(handlers: Sequence[_Carried]) -> list[_Carried]:
@@ -261,9 +275,12 @@ class _Unavailable(Exception):  # noqa: N818 -- a `take` that the server holds n
 class _Serving:
     """One run of a worker on its event loop: the attempts that it holds, and how it ends."""
 
-    def __init__(self, told: Server, carried: Sequence[_Carried], max_jobs: int) -> None:
-        """Holds what the worker was told, the kinds that it carries, and its slots."""
+    def __init__(
+        self, told: Server, carried: Sequence[_Carried], max_jobs: int, secrets: Path | None
+    ) -> None:
+        """Holds what the worker was told, the kinds that it carries, its slots and its secrets."""
         self._told = told
+        self._secrets = secrets
         self._carried = {(handler.kind, handler.version): handler for handler in carried}
         self._take = Take(
             protocol=1,
@@ -317,7 +334,7 @@ class _Serving:
             quick = False
             body = self._take.model_copy(update={"max_jobs": free, "wait_seconds": hold})
             try:
-                taken = await self._called("take", body, TakeReply, hold, refusals)
+                taken = await self._called("take", body.written(), TakeReply, hold, refusals)
             except _Unavailable as refused:
                 quick = True
                 refusals = refused.refusals
@@ -352,7 +369,7 @@ class _Serving:
         """Does one attempt at a job: its work, a beat while it runs, and its settlement."""
         # The deadline is read before the work starts, so that one that cannot be read starts none.
         deadline = datetime.fromisoformat(job.deadline).astimezone(UTC)
-        work = asyncio.create_task(handler.attempt(job))
+        work = asyncio.create_task(handler.attempt(job, secrets=self._secrets))
         why = "the worker stopped"
         left = (deadline - datetime.now(UTC)).total_seconds()
         try:
@@ -364,10 +381,14 @@ class _Serving:
                         "ask for: the attempt fails as `attempt.crashed`",
                         _named(job),
                     )
-                    await self._settled(job, crashed(job, _UNASKED))
+                    await self._settled(job, crashed(job, _UNASKED).written())
                     return
                 if said is None:
-                    await self._settled(job, work.result())
+                    try:
+                        body = work.result()
+                    except NotInForm as unformed:
+                        raise NotServed(unread(HTTPStatus.OK)) from unformed
+                    await self._settled(job, body)
                     return
                 why = f"its beat was answered `{said}`"
         except TimeoutError:
@@ -381,11 +402,9 @@ class _Serving:
                 _LOG.warning("the work of the attempt at %s is cancelled: %s", _named(job), why)
                 await asyncio.wait({work})
 
-    async def _beaten(
-        self, job: EffectJob, work: asyncio.Task[SettleResult | SettleFailure]
-    ) -> BeatVerdict | None:
+    async def _beaten(self, job: EffectJob, work: asyncio.Task[str]) -> BeatVerdict | None:
         """Beats for an attempt until its work ends, and returns none then, or what ended it."""
-        beat = Beat(protocol=1, key=job.key, attempt=job.attempt)
+        beat = Beat(protocol=1, key=job.key, attempt=job.attempt).written()
         while True:
             done, _ = await asyncio.wait({work}, timeout=_BEAT_SECONDS)
             if done:
@@ -399,7 +418,7 @@ class _Serving:
                 case _:
                     assert_never(answered.verdict)
 
-    async def _settled(self, job: EffectJob, body: SettleResult | SettleFailure) -> None:
+    async def _settled(self, job: EffectJob, body: str) -> None:
         """Settles an attempt, and says so where what was settled did not pass."""
         answered = await self._called("settle", body, _SETTLED)
         if isinstance(answered, SettleReplyViolated):
@@ -417,7 +436,7 @@ class _Serving:
     async def _called(
         self,
         name: str,
-        body: Model,
+        body: str,
         reply: type[ReplyT] | TypeAdapter[ReplyT],
         hold: int = 0,
         refusals: int = 0,

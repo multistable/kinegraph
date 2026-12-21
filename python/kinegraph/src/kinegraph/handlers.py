@@ -7,9 +7,9 @@ handler takes, its port `main` from the model that it gives, its description fro
 and its failures from the classes that state them. What the library cannot work out of the code is
 refused where the handler is decorated, with its reason.
 
-`Effect.attempt` does one attempt at a job as a worker is handed it, and returns what the worker
-settles it with: the result, or the failure that the kind's code or the library made (worker §2 to
-§4, errors §3.1).
+`Effect.attempt` does one attempt at a job as a worker is handed it, with its secrets in, and
+returns the body that the worker settles it with, each secret's value withheld: the result, or the
+failure that the kind's code or the library made (worker §2 to §4, errors §3.1).
 """
 
 import inspect
@@ -18,9 +18,10 @@ import traceback
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from enum import Enum
+from pathlib import Path
 from typing import ClassVar, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, GetJsonSchemaHandler, ValidationError
+from pydantic import BaseModel, GetJsonSchemaHandler, JsonValue, ValidationError
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import CoreSchema
 
@@ -36,6 +37,7 @@ from kinegraph.manifested import (
     violation_of,
 )
 from kinegraph.runs.calls import EffectJob, Failure, SettleFailure, SettleResult
+from kinegraph.runs.secret import NotInForm, filled, withheld
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -170,32 +172,56 @@ class Effect(Generic[ConfigT, OutputT]):
         """Does the handler's work for an attempt at a job, as a test or a worker asks for it."""
         return await self._handler(job, config)
 
-    async def attempt(self, handed: EffectJob) -> SettleResult | SettleFailure:
-        """Does one attempt at a job as a worker is handed it, and returns what it settles with.
+    async def attempt(self, handed: EffectJob, *, secrets: Path | None = None) -> str:
+        """Does one attempt at a job as a worker is handed it, and returns the body it settles with.
 
-        The configuration is read as JSON, as it arrives, by the model that the handler takes. One
-        that the model refuses fails the attempt with `config.violated`, whose details are the
-        first violation that the model found. What the handler gives is the result, as the port's
-        schema writes it. A `StatedFailure` that the handler raises fails the attempt with its own
-        error type. Any other error fails it with `attempt.crashed`, which another attempt may
-        mend (errors §3.1): an error of the kind's code, and one of a body that the library's
-        models refuse or cannot write, such as a stated failure whose wait is negative or a result
-        that holds `inf`. So every error gives a body. A cancel is not caught: where the worker
-        asked for it, the attempt settles nothing, and where it did not, as a handler that raises
-        `CancelledError` itself does, the worker fails the attempt as `attempt.crashed`.
+        `secrets` is the folder of secrets, as `KINEGRAPH_SECRETS` names it. Each secret that the
+        configuration reads is found in its file there, now, and put at its position; the first
+        that is not found fails the attempt with `secret.not_found`, and the kind's code is not
+        run (worker §2). The configuration with its secrets in is read as JSON, as it arrives, by
+        the model that the handler takes. One that the model refuses fails the attempt with
+        `config.violated`, whose details are the first violation that the model found. What the
+        handler gives is the result, as the port's schema writes it. A `StatedFailure` that the
+        handler raises fails the attempt with its own error type. Any other error fails it with
+        `attempt.crashed`, which another attempt may mend (errors §3.1): an error of the kind's
+        code, and one of a body that the library's models refuse or cannot write, such as a stated
+        failure whose wait is negative or a result that holds `inf`. So every error gives a body.
+        A cancel is not caught: where the worker asked for it, the attempt settles nothing, and
+        where it did not, as a handler that raises `CancelledError` itself does, the worker fails
+        the attempt as `attempt.crashed`.
+
+        The body is written, and judged by its model, and then each secret's value that the
+        attempt was given is withheld from it; what is given back is not judged again, as it is
+        what leaves the worker.
+
+        Raises:
+            NotInForm: Where a read of a secret names no position of the configuration that holds
+                null, which is not a job as worker §2 writes one: nothing is filled, and the
+                kind's code is not run.
+
         """
+        values: tuple[str, ...] = ()
         try:
-            body = await self._attempted(handed)
-            # The body is written once here, so that one that cannot be written fails its attempt
-            # where the worker would fail to send it.
-            body.written()
+            made = filled(handed, secrets)
+            if isinstance(made, Failure):
+                body = SettleFailure(
+                    protocol=1, key=handed.key, attempt=handed.attempt, failure=made
+                )
+            else:
+                values = made.values
+                body = await self._attempted(handed, made.config)
+            written = body.written()
+        except NotInForm:
+            raise
         except Exception as error:  # noqa: BLE001 -- every error fails the attempt, as it says
-            return crashed(handed, _said(error))
-        return body
+            written = crashed(handed, _said(error)).written()
+        return withheld(written, values)
 
-    async def _attempted(self, handed: EffectJob) -> SettleResult | SettleFailure:
-        """Does one attempt, and returns what it settles with, or raises where no body holds it."""
-        given = handed.given.config
+    async def _attempted(self, handed: EffectJob, given: JsonValue) -> SettleResult | SettleFailure:
+        """Does one attempt with its configuration given, and returns what it settles with.
+
+        It raises where no body holds what happened.
+        """
         try:
             config = self.config.model_validate_json(json.dumps(given))
         except ValidationError as error:

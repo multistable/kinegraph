@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, JsonValue
 from schemas import schema, validate
 
 from kinegraph import Example, Job, StatedFailure, Takes, effect
-from kinegraph.runs.calls import EffectJob, SettleFailure, SettleResult
+from kinegraph.runs.calls import EffectJob
 
 
 def same(written: object, expected: object) -> bool:
@@ -81,10 +81,10 @@ KIND = "as in `shop.refund@1`"
 CALLS = schema("worker.v1.json")
 
 
-def settled(body: SettleResult | SettleFailure) -> dict[str, JsonValue]:
+def settled(body: str) -> dict[str, JsonValue]:
     """Returns a body of `settle` as a worker writes it, once it has passed its definition."""
-    written = json.loads(body.written())
-    name = "SettleResult" if isinstance(body, SettleResult) else "SettleFailure"
+    written = json.loads(body)
+    name = "SettleResult" if "result" in written else "SettleFailure"
     validate(written, {**CALLS, "$ref": f"#/$defs/{name}"})
     return written
 

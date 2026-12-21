@@ -230,20 +230,21 @@ class Server:
         self,
         context: Literal[Context.intake, Context.runs, Context.releases, Context.access],
         name: str,
-        body: Model,
+        body: str,
         reply: type[ReplyT] | TypeAdapter[ReplyT],
         *,
         hold_seconds: int = 0,
     ) -> Answered[ReplyT] | Refused:
         """Returns what the server answers to one call: the call's reply, or the refusal.
 
-        `context` is one of the contexts that take a call (API §1). `reply` reads the call's reply:
-        its model, or an adapter of the models of which it is one.
+        `context` is one of the contexts that take a call (API §1). `body` is the call's body, as
+        its model's `written` gives it, or as what the worker settles with gives it. `reply` reads
+        the call's reply: its model, or an adapter of the models of which it is one.
         `hold_seconds` is how long the call asks the server to hold it (API §6), beyond which a
         reply is waited for 60 seconds.
         """
         path = f"/v1/spaces/{quote(self.space, safe='')}/{context}/{name}"
-        exchanged = await self._exchanged(path, body.written().encode(), hold_seconds)
+        exchanged = await self._exchanged(path, body.encode(), hold_seconds)
         if isinstance(exchanged, Refused):
             return exchanged
         status, headers, given = exchanged
@@ -254,7 +255,7 @@ class Server:
                 else:
                     read = reply.model_validate_json(given)
             except ValidationError:
-                return self._unread(status)
+                return unread(status)
             return Answered(read)
         wait = _retry_after(headers)
         try:
@@ -262,7 +263,7 @@ class Server:
         except ValidationError:
             if status in _IN_FRONT:
                 return self._unreachable(f"status {status}, with no problem", wait)
-            return self._unread(status)
+            return unread(status)
         return Refused(
             code=problem.code,
             reason=problem.reason,
@@ -287,7 +288,7 @@ class Server:
         except (OSError, asyncio.IncompleteReadError, _NoReplyError) as error:
             return self._unreachable(f"the connection failed: {error}")
         except _UnreadError as error:
-            return self._unread(error.status)
+            return unread(error.status)
 
     async def _exchange(
         self, path: str, content: bytes
@@ -338,15 +339,20 @@ class Server:
             ),
         )
 
-    def _unread(self, status: int | None) -> Refused:
-        """Returns the refusal of a reply that is neither the call's nor a problem."""
-        return Refused(
-            code=Class.generic,
-            reason="reply_unread",
-            message="The server's reply is neither what the call answers nor a problem.",
-            details={} if status is None else {"status": status},
-            fix="Ask whoever runs the server, or what stands in front of it, why it answers so.",
-        )
+
+def unread(status: int | None) -> Refused:
+    """Returns the refusal of a reply that is neither the call's nor a problem.
+
+    A worker refuses so too a reply to `take` that hands out a job that is not one as worker §2
+    writes it, where a read of a secret names no position of its configuration that holds null.
+    """
+    return Refused(
+        code=Class.generic,
+        reason="reply_unread",
+        message="The server's reply is neither what the call answers nor a problem.",
+        details={} if status is None else {"status": status},
+        fix="Ask whoever runs the server, or what stands in front of it, why it answers so.",
+    )
 
 
 def _address(text: str) -> SplitResult | None:
