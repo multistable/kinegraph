@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The schemas in an effect's manifest, as far as the check reads them (manifest §2, §3, §7;
 //! types §2.1): `config` is an exact object's, `x-takes` says one of three and `template` or
-//! `secret` stands only where text fits, `x-stated-by` names an object field of `config` that
-//! takes no expression, and a `$ref`, a `$dynamicRef`, an `anyOf` or a `oneOf` where a
+//! `secret` stands only where text fits, `x-stated-by` stands alone in its position and names
+//! an object field of `config` that takes no expression, and a `$ref`, a `$dynamicRef`, an `anyOf` or a `oneOf` where a
 //! position's type is read is refused as not checked.
 
 use serde_json::{Value, json};
@@ -282,5 +282,37 @@ fn x_stated_by_is_not_judged_where_the_fields_of_config_were_not_read() {
     assert_eq!(
         refused(&referred),
         [found(&format!("{CONFIG}/$ref"), message)]
+    );
+}
+
+/// A position that `x-stated-by` leaves to the node holds that keyword and no other, since the
+/// node's schema replaces it whole (manifest §3, §7, 5).
+///
+/// Scenario: the port's `data`, stated by `data_schema`, an object field of the configuration,
+/// also says `type: object` and a `description`.
+///
+/// Expected behavior:
+/// - one finding at each keyword beside `x-stated-by`, which names it, in the order written.
+#[test]
+fn a_position_that_the_node_states_holds_x_stated_by_alone() {
+    let data = "/kinds/0/ports/main/schema/properties/data";
+    let beside = changed(
+        stated_by(Some(json!({"type": "object"})), None),
+        &format!("{data}/type"),
+        Some(json!("object")),
+    );
+    let beside = changed(beside, &format!("{data}/description"), Some(json!("Data.")));
+    let message = |keyword: &str| {
+        format!(
+            "A position that \"x-stated-by\" leaves to the node holds that keyword and no other, \
+             and \"{keyword}\" stands beside it."
+        )
+    };
+    assert_eq!(
+        refused(&beside),
+        [
+            found(&format!("{data}/type"), &message("type")),
+            found(&format!("{data}/description"), &message("description"))
+        ]
     );
 }

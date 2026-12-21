@@ -50,7 +50,8 @@
 //! (document §4). A node's [`Shape`] holds its work: a trigger's event, a transform's value, a
 //! choice's cases, default and mode, a wait's length, and an effect's `retry` and
 //! `timeout_seconds`, each field the node's, else its manifest's, else document §2's, with the
-//! schema of its `main` and its configuration. A document's findings stand in the order of the
+//! schema of its `main`, in which a position that the manifest leaves to the node is the node's
+//! schema, and its configuration. A document's findings stand in the order of the
 //! places that they point at, as the file writes them, and then by message as text (types §3).
 //!
 //! [`check_lock_file`] makes the [`LockFile`] that a project's parsed `kinds.lock.json` holds,

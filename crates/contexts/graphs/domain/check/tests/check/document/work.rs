@@ -174,7 +174,8 @@ fn each_of_kinegraph_s_own_kinds_gives_its_work_by_its_shape() {
 }
 
 /// An effect's node gives its work by its kind's manifest: its `retry` and `timeout_seconds`
-/// resolved, the schema of `main` as the manifest writes it, and its configuration as written.
+/// resolved, the schema of `main`, which leaves no position to the node, as the manifest writes
+/// it, and its configuration as written.
 ///
 /// Scenario: a start and a node of `shop.ping@1` that states no `retry`, no `timeout_seconds`
 /// and no `with`, beside a manifest that states none of them either; then the node is given a
@@ -208,6 +209,66 @@ fn an_effect_gives_its_work_by_its_kind_s_manifest() {
     assert_eq!(ping.with(), None);
     let graph = pinged(&json!({"with": {}}), &json!({}));
     assert_eq!(effect(&graph, "ping").with(), Some(&serde_json::Map::new()));
+}
+
+/// Each position of `main`'s schema that the manifest leaves to the node is the schema that the
+/// node's field holds, or `{}`, the schema of `unknown`, where the node leaves the field out;
+/// a node's own schema is not walked, and every other position stays as written (manifest §3,
+/// types §2.1).
+///
+/// Scenario: `main` emits an object whose `data` is stated by `data_schema`, whose `list` holds
+/// items stated by `item_schema`, whose `rest` is stated by `rest_schema`, and whose `plain` is
+/// text; the node writes `data_schema`, a schema that itself says `x-stated-by`, and
+/// `item_schema`, and leaves out `rest_schema`. Then `main`'s whole schema is stated by
+/// `data_schema`, and the node writes that field alone.
+///
+/// Expected behavior:
+/// - `data` is the node's schema as written, its own `x-stated-by` in it; the items are the
+///   node's; `rest` is `{}`; `plain`, `list`'s `type` and `required` are the manifest's;
+/// - then the whole schema is the node's.
+#[test]
+fn a_position_that_the_node_states_is_the_node_s_schema() {
+    let field = json!({"type": "object"});
+    let config = json!({
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"data_schema": field, "item_schema": field, "rest_schema": field}
+    });
+    let main = json!({
+        "type": "object",
+        "properties": {
+            "data": {"x-stated-by": "data_schema"},
+            "list": {"type": "array", "items": {"x-stated-by": "item_schema"}},
+            "rest": {"x-stated-by": "rest_schema"},
+            "plain": {"type": "string"}
+        },
+        "required": ["data"]
+    });
+    let own = json!({"type": "object", "properties": {"inner": {"x-stated-by": "other"}}});
+    let with = json!({"data_schema": own, "item_schema": {"type": "integer"}});
+    let manifest = json!({"config": config, "ports": {"main": {"schema": main}}});
+    let graph = pinged(&json!({"with": with}), &manifest);
+    let resolved = json!({
+        "type": "object",
+        "properties": {
+            "data": own,
+            "list": {"type": "array", "items": {"type": "integer"}},
+            "rest": {},
+            "plain": {"type": "string"}
+        },
+        "required": ["data"]
+    });
+    assert_eq!(
+        effect(&graph, "ping").main_schema(),
+        resolved.as_object().unwrap()
+    );
+    let whole = json!({"x-stated-by": "data_schema"});
+    let manifest = changed(manifest, "/ports/main/schema", Some(whole));
+    let graph = pinged(&json!({"with": {"data_schema": own}}), &manifest);
+    assert_eq!(
+        effect(&graph, "ping").main_schema(),
+        own.as_object().unwrap()
+    );
 }
 
 /// Each field of an effect's `retry`, and its `timeout_seconds`, is the node's where the node

@@ -94,7 +94,7 @@ The keyword covers its position and every position inside it. A position inside 
 
 **A kind states its own failures.** `failures` gives each error type that the kind's code fails with a `description` and, where such an error holds any, the schema of its `details` ([errors](errors.md) §4). A process states there the errors that it closes on `failed` with, too.
 
-**A position that the node states.** A manifest may leave a position of a port's schema to each node, with the keyword `x-stated-by` and the name of a field of `config`:
+**A position that the node states.** A manifest may leave a position of a port's schema to each node, with the keyword `x-stated-by` and the name of a field of `config`. The position holds that keyword and no other:
 
 ```json
 {"schema": {"type": "object", "properties": {"data": {"x-stated-by": "data_schema"}}, "required": ["data"]}}
@@ -265,7 +265,7 @@ The check refuses a manifest in which:
 2. `kind` or `version` is not written as a document writes one, or a kind that is not kinegraph's own has no namespace;
 3. `config` is not the schema of an exact object;
 4. `x-takes` holds another value, or says `template` or `secret` at a position that text does not fit;
-5. `x-stated-by` names a field that is not declared where it is looked for, in `config`, or among an item's fields inside `node_ports`; or the field is not an object there, or takes an expression;
+5. `x-stated-by` names a field that is not declared where it is looked for, in `config`, or among an item's fields inside `node_ports`; or the field is not an object there, or takes an expression; or another keyword stands beside it in its position;
 6. an effect holds `node_ports`; or `stated_by` names a field that `config` does not declare, that is not there a list of objects whose schema requires `name`, a text, and declares `cap`, an integer, or that takes an expression;
 7. an effect, or a process that names a runner, holds `node_kinds`; or its `stated_by` names a field that `config` does not declare, that is not there a list of objects whose schema requires `kind`, a text, and declares `with`, an object, and `connection`, a text, or that takes an expression or holds a position that carries `x-takes`;
 8. an effect states a port other than `main`, or gives it `closes` or `cap`; a process states no port that closes, or gives a `cap` to one that does; or a port is named `error` or `failed`;

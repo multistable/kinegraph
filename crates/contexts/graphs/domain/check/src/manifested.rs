@@ -163,17 +163,33 @@ fn stated_by(stated: &Map<String, Value>) -> BTreeSet<String> {
 }
 
 /// Returns the shape of a node of an effect, `object`, by its kind's `manifest`: its `retry`
-/// and `timeout_seconds` resolved, the manifest's schema of `main` as written, and its
-/// configuration as written. None
-/// where a value that it reads is not of its form, which the check has refused.
+/// and `timeout_seconds` resolved, the schema of what it emits on `main`, and its configuration
+/// as written. None where a value that it reads is not of its form, which the check has refused.
 pub(crate) fn effect(object: &Map<String, Value>, manifest: &Manifest) -> Option<Shape> {
     let stated = manifest.written();
-    let main_schema = stated
+    let schema = stated
         .get("ports")
         .and_then(|ports| ports.get("main"))
         .and_then(|main| main.get("schema"))
-        .and_then(Value::as_object)?
-        .clone();
+        .and_then(Value::as_object)?;
+    let with = object.get("with").and_then(Value::as_object);
+    let mut formed = true;
+    let main_schema = schemas::replaced(schema, &mut |position| {
+        let field = position.get("x-stated-by")?.as_str()?;
+        match with.and_then(|with| with.get(field)) {
+            None => Some(Map::new()),
+            Some(value) => match (value, expression(value)) {
+                (Value::Object(schema), Form::Literal) => Some(schema.clone()),
+                (_, Form::Literal | Form::Expression | Form::NoExpression) => {
+                    formed = false;
+                    Some(Map::new())
+                }
+            },
+        }
+    });
+    if !formed {
+        return None;
+    }
     Some(Shape::Effect(Effect {
         retry: attempts::resolved(object.get("retry"), stated.get("retry"))?,
         timeout_seconds: attempts::timeout_resolved(
@@ -181,6 +197,6 @@ pub(crate) fn effect(object: &Map<String, Value>, manifest: &Manifest) -> Option
             stated.get("timeout_seconds"),
         )?,
         main_schema,
-        with: object.get("with").and_then(Value::as_object).cloned(),
+        with: with.cloned(),
     }))
 }

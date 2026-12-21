@@ -136,8 +136,8 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
 }
 
 /// Judges an effect's `ports`, at `at`: `main` alone, with the schema of what it emits, and no
-/// `closes` or `cap`; and each `x-stated-by` in that schema, against `config` and where it
-/// stands, where its fields were read (manifest §3, §7, 5 and 8).
+/// `closes` or `cap`; and each `x-stated-by` in that schema, alone in its position, against
+/// `config` where its fields were read (manifest §3, §7, 5 and 8).
 fn ports(
     findings: &mut Findings,
     at: &Pointer,
@@ -197,6 +197,14 @@ fn main(
         let Some(stated_by) = position.get("x-stated-by") else {
             return;
         };
+        for keyword in position.keys().filter(|keyword| *keyword != "x-stated-by") {
+            let quoted = Value::from(keyword.as_str());
+            let message = format!(
+                "A position that \"x-stated-by\" leaves to the node holds that keyword and no \
+                 other, and {quoted} stands beside it."
+            );
+            findings.add(at.key(keyword), message);
+        }
         let at = at.key("x-stated-by");
         let Some(name) = stated_by.as_str() else {
             let message = "\"x-stated-by\" names a field of \"config\", and this value is no text.";

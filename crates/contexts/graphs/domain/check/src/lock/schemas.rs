@@ -102,6 +102,49 @@ pub(crate) fn positions(
     }
 }
 
+/// Returns `schema` with each position for which `replace` gives a schema replaced by it,
+/// whole: nothing inside the replaced position, nor inside what replaces it, is walked. Every
+/// other position is rebuilt of what it holds, those inside it walked as [`positions`] walks
+/// them, and each value that is not a position kept as written.
+pub(crate) fn replaced(
+    schema: &Map<String, Value>,
+    replace: &mut impl FnMut(&Map<String, Value>) -> Option<Map<String, Value>>,
+) -> Map<String, Value> {
+    if let Some(schema) = replace(schema) {
+        return schema;
+    }
+    let mut inside = |value: &Value| match value {
+        Value::Object(schema) => Value::Object(replaced(schema, replace)),
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) => {
+            value.clone()
+        }
+    };
+    schema
+        .iter()
+        .map(|(keyword, value)| {
+            let value = match value {
+                Value::Object(_) if ONE.contains(&keyword.as_str()) => inside(value),
+                Value::Object(object) if BY_KEY.contains(&keyword.as_str()) => Value::Object(
+                    object
+                        .iter()
+                        .map(|(key, value)| (key.clone(), inside(value)))
+                        .collect(),
+                ),
+                Value::Array(items) if LISTED.contains(&keyword.as_str()) => {
+                    Value::Array(items.iter().map(&mut inside).collect())
+                }
+                Value::Null
+                | Value::Bool(_)
+                | Value::Number(_)
+                | Value::String(_)
+                | Value::Array(_)
+                | Value::Object(_) => value.clone(),
+            };
+            (keyword.clone(), value)
+        })
+        .collect()
+}
+
 /// Returns the types that `position`'s own `type` names, as written; none where it names none.
 fn types(position: &Map<String, Value>) -> Option<Vec<&str>> {
     match position.get("type")? {
