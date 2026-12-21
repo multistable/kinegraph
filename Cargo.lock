@@ -609,6 +609,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-deployments"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-check",
+ "kinegraph-graphs",
+ "kinegraph-json-strategies",
+ "kinegraph-releases",
+ "proptest",
+ "serde_json",
+]
+
+[[package]]
 name = "kinegraph-found"
 version = "0.1.0-alpha.0"
 dependencies = [
