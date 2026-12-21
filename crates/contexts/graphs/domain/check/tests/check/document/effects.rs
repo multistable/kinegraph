@@ -394,11 +394,11 @@ fn each_field_holds_a_form_that_its_position_takes() {
 /// 7; foundations §2.3), and that is judged where the node's `on_error` was read.
 ///
 /// Scenario: an edge from the refund's port `error` enters a new transform, `notify`, while the
-/// refund leaves `on_error` out; says `continue`; and names neither of the two.
+/// refund leaves `on_error` out; says `fail_run`; says `continue`; and names neither of the two.
 ///
 /// Expected behavior:
-/// - one finding, at the edge's port, which says that only a node that says `continue` has an
-///   edge on its port `error`;
+/// - where it leaves it out or says `fail_run`, one finding, at the edge's port, which says that
+///   only a node that says `continue` has an edge on its port `error`;
 /// - the document where the refund says `continue` is a graph;
 /// - one finding, at the refund's `on_error`, and none at the edge.
 #[test]
@@ -411,6 +411,15 @@ fn an_edge_leaves_the_port_error_only_of_a_node_that_says_on_error_continue() {
                 says so has an edge on its port \"error\".";
     assert_eq!(
         checked_beside(&document, &lock()).unwrap_err(),
+        [found("/edges/5/port", says)]
+    );
+    let fails = changed(
+        document.clone(),
+        "/nodes/4/on_error",
+        Some(json!("fail_run")),
+    );
+    assert_eq!(
+        checked_beside(&fails, &lock()).unwrap_err(),
         [found("/edges/5/port", says)]
     );
     let continues = changed(
