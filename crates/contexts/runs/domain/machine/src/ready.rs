@@ -95,7 +95,7 @@ fn read(graph: &Graph, state: &State, edge: &Edge) -> Option<EdgeState> {
         Reached::Succeeded { active } => active.contains(edge.port()),
         Reached::Pending
         | Reached::Running
-        | Reached::Failed { .. }
+        | Reached::Failed { error: _ }
         | Reached::Skipped
         | Reached::UpstreamFailed
         | Reached::Cancelled => false,

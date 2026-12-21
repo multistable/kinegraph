@@ -137,8 +137,8 @@ fn steps(
 /// Returns the status that an ending gives.
 const fn status(ended: &Ended) -> Status {
     match ended {
-        Ended::Completed { .. } => Status::Completed,
-        Ended::Failed { .. } => Status::Failed,
+        Ended::Completed { output: _ } => Status::Completed,
+        Ended::Failed { error: _ } => Status::Failed,
         Ended::Cancelled => Status::Cancelled,
     }
 }

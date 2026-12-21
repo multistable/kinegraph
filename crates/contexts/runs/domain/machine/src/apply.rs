@@ -64,18 +64,29 @@ pub fn apply(
                 let commands = end::end(revision.graph, &mut state);
                 Ok(Step { state, commands })
             }
-            Occurrence::AttemptSettled { .. } | Occurrence::TimerFired { .. } => {
-                Err(NotApplied::NoRun)
+            Occurrence::AttemptSettled {
+                key: _,
+                settlement: _,
             }
+            | Occurrence::TimerFired { key: _ } => Err(NotApplied::NoRun),
         };
     };
     if state.revision != *revision.digest {
         return Err(NotApplied::OtherRevision);
     }
     match occurrence {
-        Occurrence::Started { .. }
-        | Occurrence::AttemptSettled { .. }
-        | Occurrence::TimerFired { .. } => Ok(Step {
+        Occurrence::Started {
+            run: _,
+            trigger: _,
+            event: _,
+            input: _,
+            space: _,
+        }
+        | Occurrence::AttemptSettled {
+            key: _,
+            settlement: _,
+        }
+        | Occurrence::TimerFired { key: _ } => Ok(Step {
             state: state.clone(),
             commands: Vec::new(),
         }),

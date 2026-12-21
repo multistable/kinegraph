@@ -49,8 +49,8 @@ pub(crate) fn end(graph: &Graph, state: &mut State) -> Vec<Command> {
         return Vec::new();
     };
     let status = match ended {
-        Ended::Completed { .. } => Status::Completed,
-        Ended::Failed { .. } => Status::Failed,
+        Ended::Completed { output: _ } => Status::Completed,
+        Ended::Failed { error: _ } => Status::Failed,
         Ended::Cancelled => Status::Cancelled,
     };
     if status != Status::Completed {
@@ -62,8 +62,8 @@ pub(crate) fn end(graph: &Graph, state: &mut State) -> Vec<Command> {
                         error: errors::ended(status),
                     }
                 }
-                Reached::Succeeded { .. }
-                | Reached::Failed { .. }
+                Reached::Succeeded { active: _ }
+                | Reached::Failed { error: _ }
                 | Reached::Skipped
                 | Reached::UpstreamFailed
                 | Reached::Cancelled => {}
