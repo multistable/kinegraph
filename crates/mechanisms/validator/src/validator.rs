@@ -99,11 +99,11 @@ impl Validator {
     /// Returns every keyword of the schema that `value` does not meet, in one order: by `at`,
     /// then by `keyword_at`, each compared step by step: a step written as a whole number with
     /// no leading zero, a list's index or an object's key alike, is read as that number and
-    /// comes before every other step, and the rest come by their text; then a keyword that this
-    /// schema writes before one that a draft's own schema writes, and then by what was found, in
-    /// the order of [`Found`](crate::Found)'s kinds. Two unmets that tie on all four are equal in every member,
-    /// since the keyword is the last step of `keyword_at`, and `expected` is this schema's value
-    /// there or none. An empty list means that `value` passes.
+    /// comes before every other step, and the rest come by their text; then by `keyword`'s
+    /// text, then a keyword that this schema writes before one that a draft's own schema writes,
+    /// and then by what was found, in the order of [`Found`](crate::Found)'s kinds. Every member
+    /// is compared, so two unmets that tie are equal, and no order of keys changes the list. An
+    /// empty list means that `value` passes.
     ///
     /// # Examples
     ///

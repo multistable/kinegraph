@@ -10,15 +10,32 @@ use pointer::{Pointer, Step, array_index};
 use crate::{Found, Unmet};
 
 /// Compares two unmets in the one order of what a value does not meet: by `at`, then by
-/// `keyword_at`, then a keyword that this schema writes before one that a draft's own schema
-/// writes, and then by what was found. Two unmets that tie on all four are equal in every
-/// member, since the keyword is the last step of `keyword_at`, and `expected` is this schema's
-/// value there or none, so the order is total.
+/// `keyword_at`, then by `keyword`'s text, then a keyword that this schema writes before one
+/// that a draft's own schema writes, and then by what was found. Every member is compared, so
+/// two unmets that tie are equal, and no order of keys changes the list. `expected` is compared
+/// as held or not: two unmets that hold one at the same `keyword_at` hold the same value, this
+/// schema's at that pointer. Each unmet is taken apart by name, so that a member added later
+/// does not build until it has its place here.
 pub(crate) fn in_order(one: &Unmet, other: &Unmet) -> Ordering {
-    compare(&one.at, &other.at)
-        .then_with(|| compare(&one.keyword_at, &other.keyword_at))
-        .then_with(|| one.expected.is_none().cmp(&other.expected.is_none()))
-        .then_with(|| rank(one.found).cmp(&rank(other.found)))
+    let Unmet {
+        at,
+        keyword,
+        keyword_at,
+        expected,
+        found,
+    } = one;
+    let Unmet {
+        at: other_at,
+        keyword: other_keyword,
+        keyword_at: other_keyword_at,
+        expected: other_expected,
+        found: other_found,
+    } = other;
+    compare(at, other_at)
+        .then_with(|| compare(keyword_at, other_keyword_at))
+        .then_with(|| keyword.cmp(other_keyword))
+        .then_with(|| expected.is_none().cmp(&other_expected.is_none()))
+        .then_with(|| rank(*found).cmp(&rank(*other_found)))
 }
 
 /// Returns where a kind found comes among the others: JSON's six in the order in which [`Found`]

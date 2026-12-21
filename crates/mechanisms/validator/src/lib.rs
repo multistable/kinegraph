@@ -13,11 +13,10 @@
 //! The keywords that a value does not meet come in one order: by where they stand in the value,
 //! then by where they stand in the schema, each compared step by step: a step written as a
 //! whole number with no leading zero, a list's index or an object's key alike, is read as that
-//! number and comes before every other step, and the rest come by their text; then a keyword that
-//! this schema writes before one that a draft's own schema writes, and then by what was found.
-//! Two that tie on all four are equal in every member, since the keyword is the last step of
-//! where it stands and what the schema holds there is this schema's value or none, so no order
-//! of keys changes the list. The first of them is the one that describes the value.
+//! number and comes before every other step, and the rest come by their text; then by the
+//! keyword's text, then a keyword that this schema writes before one that a draft's own schema
+//! writes, and then by what was found. Every member is compared, so two that tie are equal, and
+//! no order of keys changes the list. The first of them is the one that describes the value.
 //!
 //! In a 2020-12 schema, Draft 7's `dependencies` is judged too, as the package keeps it: the
 //! 2020-12 draft lists the keyword as deprecated, and an implementation may keep it.
