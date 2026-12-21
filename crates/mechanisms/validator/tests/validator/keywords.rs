@@ -55,7 +55,8 @@ fn check(rows: &Value) {
 /// text, an object given null, fixed values with `enum` and with `const`, a list with `items`, an object with
 /// `properties`, `required` and `additionalProperties`, a type or null in both forms, a tagged
 /// union with `oneOf`, a named type with `$ref` into `$defs`, and an object under a root that
-/// states `$id`, absolute or relative.
+/// states `$id`: absolute, relative, or absolute and written in a form that the package
+/// normalizes.
 ///
 /// Expected behavior:
 /// - a value of the type passes;
@@ -83,7 +84,8 @@ fn each_keyword_of_the_language_passes_its_type_and_refuses_another() {
             "", "oneOf", "/oneOf", [{"properties": {"k": {"const": "a"}}, "required": ["k"]}, {"properties": {"k": {"const": "b"}}, "required": ["k"]}], "Object"],
         [{"$defs": {"id": {"type": "integer"}}, "properties": {"a": {"$ref": "#/$defs/id"}}}, {"a": 1}, {"a": "1"}, "/a", "type", "/$defs/id/type", "integer", "String"],
         [{"$id": "https://example.com/root.json", "properties": {"a": {"type": "integer"}}}, {"a": 1}, {"a": "1"}, "/a", "type", "/properties/a/type", "integer", "String"],
-        [{"$id": "root.json", "properties": {"a": {"type": "integer"}}}, {"a": 1}, {"a": "1"}, "/a", "type", "/properties/a/type", "integer", "String"]
+        [{"$id": "root.json", "properties": {"a": {"type": "integer"}}}, {"a": 1}, {"a": "1"}, "/a", "type", "/properties/a/type", "integer", "String"],
+        [{"$id": "HTTPS://Example.com/a/../root.json", "properties": {"a": {"type": "integer"}}}, {"a": 1}, {"a": "1"}, "/a", "type", "/properties/a/type", "integer", "String"]
     ]));
 }
 

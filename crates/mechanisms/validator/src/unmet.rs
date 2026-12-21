@@ -67,12 +67,7 @@ pub(crate) fn unmet(schema: Option<&Value>, error: &ValidationError<'_>) -> Vec<
                 one(below(&at, key), keyword.clone(), found)
             })
             .collect(),
-        ValidationErrorKind::PropertyNames { error: name } => (unmet(schema, name).into_iter())
-            .map(|each| Unmet {
-                at: at.clone(),
-                ..each
-            })
-            .collect(),
+        ValidationErrorKind::PropertyNames { error: name } => unmet(schema, name),
         ValidationErrorKind::FalseSchema => {
             vec![one(at.clone(), "false".to_owned(), Found::of(instance))]
         }
