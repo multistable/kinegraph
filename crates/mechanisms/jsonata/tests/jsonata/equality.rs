@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Values are equal in one way: `=` and `!=` say the same of a pair whichever side each stands on, and neither changes a value's type to compare it.
 
+use json_strategies::{changed, twins};
 use kinegraph_jsonata::Expression;
 use proptest::prelude::any;
 use proptest::test_runner::{Config, TestRunner};
 use proptest::{prop_assert, prop_assert_eq};
 use serde_json::{Value, json};
-
-use crate::values::{changed, twins};
 
 /// Returns a runner of 256 cases that writes no file of the cases that failed.
 pub(crate) fn runner() -> TestRunner {
