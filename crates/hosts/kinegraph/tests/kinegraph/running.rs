@@ -83,7 +83,16 @@ impl Running {
     ///
     /// Where it listens on any other address: it would be open to other machines.
     pub(crate) fn ready() -> (Self, SocketAddr) {
-        let running = Self::start(&["--listen", "127.0.0.1:0"]);
+        Self::ready_given(&["--listen", "127.0.0.1:0"])
+    }
+
+    /// Runs `kinegraph serve` followed by `words`, which give it a port of `127.0.0.1` that the system chooses, and returns it with its address, once it says that it listens there.
+    ///
+    /// # Panics
+    ///
+    /// Where it listens on any other address: it would be open to other machines.
+    pub(crate) fn ready_given(words: &[&str]) -> (Self, SocketAddr) {
+        let running = Self::start(words);
         let line = running.lines.recv_timeout(PATIENCE).unwrap();
         let ready: serde_json::Value = serde_json::from_str(&line).unwrap();
         assert_eq!(ready["event"], "server.ready");

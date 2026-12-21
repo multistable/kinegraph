@@ -32,25 +32,40 @@ pub struct ListedCredential {
     pub sha256: [u8; 32],
 }
 
-/// The listed credentials of a server, each found by its SHA-256. The default lists none.
+/// The listed credentials of a server, in the order that they were listed, each found by its SHA-256. The default lists none.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Listed(BTreeMap<[u8; 32], ListedCredential>);
+pub struct Listed {
+    /// The credentials, in their order.
+    credentials: Vec<ListedCredential>,
+    /// The place of each among them, by its SHA-256.
+    places: BTreeMap<[u8; 32], usize>,
+}
 
-/// Two credentials of a list with one SHA-256, by their places in it, counted from 0: one presented credential would be both.
+/// Two credentials of a list that may not stand together (principals §6.4), by their places in it, counted from 0.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Repeated {
-    /// The place of the first with that SHA-256.
-    pub first: usize,
-    /// The place of a later one with it.
-    pub again: usize,
+pub enum Repeated {
+    /// They have one name, which would be two credentials' principal.
+    Name {
+        /// The place of the first with that name.
+        first: usize,
+        /// The place of a later one with it.
+        again: usize,
+    },
+    /// They have one SHA-256, so one presented credential would be both.
+    Sha256 {
+        /// The place of the first with that SHA-256.
+        first: usize,
+        /// The place of a later one with it.
+        again: usize,
+    },
 }
 
 impl Listed {
-    /// Lists `credentials`, each to be found by its SHA-256.
+    /// Lists `credentials`, in their order, each to be found by its SHA-256.
     ///
     /// # Errors
     ///
-    /// Each [`Repeated`], in the list's order, where a credential has the SHA-256 of an earlier one: none is then listed, since neither may win.
+    /// Each [`Repeated`], in the list's order, where a credential has the name or the SHA-256 of an earlier one: none is then listed, since neither may win.
     ///
     /// # Examples
     ///
@@ -58,46 +73,59 @@ impl Listed {
     /// use access::Role;
     /// use kinegraph_principals::{Listed, ListedCredential, Repeated, Spaces};
     ///
-    /// let credential = |name: &str| ListedCredential {
+    /// let credential = |name: &str, sha256| ListedCredential {
     ///     name: name.to_owned(),
     ///     role: Role::Viewer,
     ///     spaces: Spaces::Every,
-    ///     sha256: [7; 32],
+    ///     sha256,
     /// };
     /// assert_eq!(
-    ///     Listed::new([credential("ci"), credential("watch")]),
-    ///     Err(vec![Repeated { first: 0, again: 1 }])
+    ///     Listed::new([credential("ci", [7; 32]), credential("watch", [7; 32])]),
+    ///     Err(vec![Repeated::Sha256 { first: 0, again: 1 }])
     /// );
+    /// let listed = Listed::new([credential("ci", [7; 32]), credential("watch", [8; 32])]).unwrap();
+    /// assert_eq!(listed.in_order().len(), 2);
     /// ```
     pub fn new(
         credentials: impl IntoIterator<Item = ListedCredential>,
     ) -> Result<Self, Vec<Repeated>> {
-        let mut listed: BTreeMap<[u8; 32], (usize, ListedCredential)> = BTreeMap::new();
+        let credentials: Vec<ListedCredential> = credentials.into_iter().collect();
+        let mut places = BTreeMap::new();
+        let mut names = BTreeMap::new();
         let mut repeated = Vec::new();
-        for (again, credential) in credentials.into_iter().enumerate() {
-            match listed.get(&credential.sha256) {
-                Some(&(first, _)) => repeated.push(Repeated { first, again }),
-                None => {
-                    listed.insert(credential.sha256, (again, credential));
-                }
+        for (again, credential) in credentials.iter().enumerate() {
+            if let Some(&first) = names.get(credential.name.as_str()) {
+                repeated.push(Repeated::Name { first, again });
+            } else {
+                names.insert(credential.name.as_str(), again);
+            }
+            if let Some(&first) = places.get(&credential.sha256) {
+                repeated.push(Repeated::Sha256 { first, again });
+            } else {
+                places.insert(credential.sha256, again);
             }
         }
         if repeated.is_empty() {
-            Ok(Self(
-                (listed.into_iter())
-                    .map(|(sha256, (_, credential))| (sha256, credential))
-                    .collect(),
-            ))
+            Ok(Self {
+                credentials,
+                places,
+            })
         } else {
             Err(repeated)
         }
+    }
+
+    /// Returns the credentials, in the order that they were listed.
+    #[must_use]
+    pub fn in_order(&self) -> &[ListedCredential] {
+        &self.credentials
     }
 
     /// Returns the principal of the listed credential that `credential` is, or none where the settings list none with its SHA-256.
     #[must_use]
     pub fn find(&self, credential: &str) -> Option<Principal> {
         let sha256: [u8; 32] = Sha256::digest(credential.as_bytes()).into();
-        let listed = self.0.get(&sha256)?;
+        let listed = self.credentials.get(*self.places.get(&sha256)?)?;
         Some(Principal::listed(
             &listed.name,
             listed.role,

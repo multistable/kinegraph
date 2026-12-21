@@ -4,6 +4,13 @@
 image:
   repository: registry.example/kinegraph
   digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+# The SHA-256 of the text `the chart's test credential`.
+access:
+  credentials:
+    - name: the-credential
+      role: viewer
+      space: the-space
+      sha256: 04b8a65f934484e824b1ca62af4dcf8adc5b0e9ac61a075e2e81754a8b1589da
 resources:
   requests:
     cpu: 11m

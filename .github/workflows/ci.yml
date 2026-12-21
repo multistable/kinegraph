@@ -93,8 +93,10 @@ jobs:
       matrix:
         member: ${{ fromJSON(needs.members.outputs.names) }}
     steps:
+      # The referee reads `conformance/passed.txt` as it stood at the merge-base with `main`.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: ${{ matrix.member == 'conformance' && '0' || '1' }}
           persist-credentials: false
       - name: Install the toolchain that rust-toolchain.toml names
         if: matrix.member == 'crates' || matrix.member == 'conformance'
@@ -432,7 +434,7 @@ jobs:
         run: |
           kubectl create namespace kinegraph
           kubectl label namespace kinegraph pod-security.kubernetes.io/enforce=restricted
-          helm install kinegraph charts/kinegraph --namespace kinegraph --set "image.repository=$IMAGE" --set "image.digest=$DIGEST" --wait --timeout 90s
+          helm install kinegraph charts/kinegraph --namespace kinegraph --set "image.repository=$IMAGE" --set "image.digest=$DIGEST" --set "access.credentials[0].name=ci" --set "access.credentials[0].role=viewer" --set "access.credentials[0].space=*" --set "access.credentials[0].sha256=$(printf '%064d' 0)" --wait --timeout 90s
       # Of this, the `restricted` profile asks the user, the seccomp profile and the
       # capabilities alone. `pod.jq` prints each thing that is not as it says.
       - name: Hold the running pod to what the chart's page says of it
