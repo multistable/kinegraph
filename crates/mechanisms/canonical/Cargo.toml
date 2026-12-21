@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-canonical"
-description = "The canonical form of a JSON value, as RFC 8785 writes it: one function from a value to its bytes."
+description = "The canonical form of a JSON value, as RFC 8785 writes it: a value's bytes, a text's and a whole number's form, and a list's from its items' forms."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,14 +13,14 @@ publish.workspace = true
 workspace = true
 
 # serde_json_canonicalizer writes RFC 8785's form of any value that serde writes, each
-# number by ryu-js as ECMAScript writes the nearest double. Only `canonical` names it. It
+# number by ryu-js as ECMAScript writes the nearest double. Only `canonical` and `text` name it. It
 # has no features of its own.
 [dependencies]
 serde_json.workspace = true
 serde_json_canonicalizer = { version = "0.4.1", default-features = false }
 
-# proptest runs the properties, and json-strategies generates the values that
-# they are checked over.
+# proptest runs the properties and generates the texts and whole numbers of the parts;
+# json-strategies generates the values that the round trip and a list's parts are checked over.
 [dev-dependencies]
 json-strategies.workspace = true
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }

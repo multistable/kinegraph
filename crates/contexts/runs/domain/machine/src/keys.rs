@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The keys that the machine makes (machine §4): each is made of its parts, in the page's order, and written as the canonical form of the JSON list of those parts. A part that is a key or a tag stands as the list of its own parts, which its text is, and never as a text of it. So two runners that take the same occurrences make the same keys, whatever characters a run's id holds.
+
+use std::num::NonZeroU32;
+
+use canonical::{list, text, whole};
+use graphs::Name;
+use runs::{AttemptKey, FinishKey, JobKey, RunId, Tag};
+
+/// Returns the root tag, which has no parts: `[]`.
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(kinegraph_machine::root_tag().0, "[]");
+/// ```
+#[must_use]
+pub fn root_tag() -> Tag {
+    Tag(list([]))
+}
+
+/// Returns the key of the job of the firing of `node` under `tag`, in the run `run`: the run's id and the firing. It is the same for every attempt at the job. A process's turn number, which machine §4 adds to the job of a process that takes turns, is no part yet.
+///
+/// `tag` must be a tag that the machine wrote: the key is canonical only where the tag is, and the tag's text is not checked.
+///
+/// # Examples
+///
+/// ```
+/// use graphs::Name;
+/// use kinegraph_machine::{job_key, root_tag};
+/// use runs::RunId;
+///
+/// let job = job_key(&RunId("r1".to_owned()), &Name("restock".to_owned()), &root_tag());
+/// assert_eq!(job.0, r#"["r1",["restock",[]]]"#);
+/// ```
+#[must_use]
+pub fn job_key(run: &RunId, node: &Name, tag: &Tag) -> JobKey {
+    JobKey(list([text(&run.0).as_str(), firing(node, tag).as_str()]))
+}
+
+/// Returns the key of the attempt numbered `number` at the job `job`: the job's key, as the list of its parts, and the number. It is the key of `run`.
+///
+/// `job` must be a key that [`job_key`] made: its text is not checked.
+#[must_use]
+pub fn attempt_key(job: &JobKey, number: NonZeroU32) -> AttemptKey {
+    AttemptKey(list([job.0.as_str(), whole(number.get()).as_str()]))
+}
+
+/// Returns the key of the end of the run `run`: the run's id and the word `finish`. It is the key of `finish`.
+#[must_use]
+pub fn finish_key(run: &RunId) -> FinishKey {
+    FinishKey(list([text(&run.0).as_str(), text("finish").as_str()]))
+}
+
+/// Returns a firing as a part of a key: the list of its node's id and its tag.
+fn firing(node: &Name, tag: &Tag) -> String {
+    list([text(&node.0).as_str(), tag.0.as_str()])
+}
