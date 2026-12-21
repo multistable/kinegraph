@@ -115,15 +115,16 @@ def withheld(body: Model, values: Sequence[str]) -> dict[str, JsonValue]:
 
     The body is written by its model, which judges it, and read back as the object that it wrote.
     Then every text of its `result` or its `failure` is read, each key of an object among them,
-    and each value given of four characters or more is found as it was given and replaced by
-    `[withheld]`. Where two values overlap, the longer is found first, and what is put in is not
-    read again. Where two keys of one object are one once withheld, the one that is later in the
+    and each value given of four characters or more is found where it stands as it was given and
+    replaced by `[withheld]`. Where values overlap in a text, all that they cover is withheld as
+    one, and values that only touch are withheld each (worker §2); what is put in is not read
+    again. Where two keys of one object are one once withheld, the one that is later in the
     object's order stays, with its value. The rest of the body, the job's key and the attempt's
     number, is as it was. What is given back is not judged again: once a value was withheld, it
     may no longer be in its model's form, and the engine judges it, as it judges every body.
     """
     read = _BODY.validate_json(body.written())
-    found = sorted({value for value in values if len(value) >= _SHORTEST}, key=len, reverse=True)
+    found = [value for value in dict.fromkeys(values) if len(value) >= _SHORTEST]
     if not found:
         return read
 
@@ -143,24 +144,33 @@ def withheld(body: Model, values: Sequence[str]) -> dict[str, JsonValue]:
 
 
 def _hidden(text: str, found: Sequence[str]) -> str:
-    """Returns a text with each value found in it replaced, trying the values in the order given.
+    """Returns a text with each stretch that the values given cover in it replaced by one stand-in.
 
-    It is read from its start: where a value begins, the first that does is replaced, and the
-    reading goes on after it, and elsewhere a character is kept. No regular expression is built:
-    the `re` module keeps each pattern that it compiles, which would keep the values it holds.
+    Every place where a value stands in the text is found, those of one value that overlap each
+    other too, and the places that overlap are one stretch, which is one `[withheld]`; places
+    that only touch are a stretch each. So the order of the values does not matter, and what is
+    put in is not read. No regular expression is built: the `re` module keeps each pattern that
+    it compiles, which would keep the values that it holds.
     """
-    if not any(value in text for value in found):
+    covered: list[tuple[int, int]] = []
+    for value in found:
+        at = text.find(value)
+        while at != -1:
+            covered.append((at, at + len(value)))
+            at = text.find(value, at + 1)
+    if not covered:
         return text
+    covered.sort()
     kept: list[str] = []
-    at = 0
-    while at < len(text):
-        value = next((value for value in found if text.startswith(value, at)), None)
-        if value is None:
-            kept.append(text[at])
-            at += 1
+    written = 0
+    start, end = covered[0]
+    for begins, ends in covered[1:]:
+        if begins < end:
+            end = max(end, ends)
         else:
-            kept.append(_WITHHELD)
-            at += len(value)
+            kept += [text[written:start], _WITHHELD]
+            written, (start, end) = end, (begins, ends)
+    kept += [text[written:start], _WITHHELD, text[end:]]
     return "".join(kept)
 
 

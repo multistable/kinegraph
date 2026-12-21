@@ -405,20 +405,48 @@ def test_withholding_reads_every_text_of_a_failure_and_nothing_else_of_the_body(
     }
 
 
-def test_withholding_finds_the_longer_of_two_values_first_and_reads_nothing_again() -> None:
-    """Where two values overlap, the longer is withheld whole, and what is put in is not read.
+@pytest.mark.parametrize(
+    ("text", "values", "left"),
+    [
+        pytest.param(
+            "inv1-invented-secret-long",
+            ["inv1-", "-invented-secret-long"],
+            "[withheld]",
+            id="the-shorter-begins-first",
+        ),
+        pytest.param(
+            "first-invented-AB-second-invented-value-much-longer",
+            ["first-invented-AB", "AB-second-invented-value-much-longer"],
+            "[withheld]",
+            id="the-first-ends-inside-the-second",
+        ),
+        pytest.param(
+            "invented-key-long, invented-key",
+            ["invented-key", "invented-key-long"],
+            "[withheld], [withheld]",
+            id="one-inside-another",
+        ),
+        pytest.param("x aaaaaa x", ["aaaa"], "x [withheld] x", id="a-value-over-itself"),
+        pytest.param("abcdwxyz", ["abcd", "wxyz"], "[withheld][withheld]", id="two-that-touch"),
+        pytest.param(
+            "x invented-abc x", ["invented-abc", "held]"], "x [withheld] x", id="nothing-read-again"
+        ),
+    ],
+)
+def test_values_that_overlap_are_withheld_as_one(text: str, values: list[str], left: str) -> None:
+    """Where values overlap in a text, all that they cover is withheld as one (worker §2).
 
-    Scenario: one value holds another; a third is `held]`, a part of what is put in.
+    Scenario: two values overlap, the shorter beginning first, or the first ending inside the
+    second; one value is inside another; a value overlaps itself; two values only touch; and a
+    value is a part of what is put in.
 
     Expected behavior:
-    - the longer value is one `[withheld]`, and the shorter is withheld where it stands alone;
-    - what is put in is not withheld again.
+    - each stretch that overlapping values cover is one `[withheld]`, whatever the order of the
+      values given;
+    - values that only touch are withheld each, and what is put in is not read again.
     """
-    values = ["invented-key", "invented-key-long", "held]"]
-
-    left = withheld(body("result", "invented-key-long, invented-key"), values)
-
-    assert left["result"] == "[withheld], [withheld]"
+    assert withheld(body("result", text), values)["result"] == left
+    assert withheld(body("result", text), values[::-1])["result"] == left
 
 
 def test_withholding_leaves_no_pattern_of_a_value_in_the_regular_expressions_cache() -> None:
