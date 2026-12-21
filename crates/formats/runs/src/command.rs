@@ -36,7 +36,7 @@ pub enum Command {
 
 /// One attempt at an effect's work: what the runner hands a worker (worker §2), and when it may.
 ///
-/// Beside what machine §3 lists, it carries the attempt's number and the firing, its node and its tag, since a runner hands the worker both and reads no part out of a key.
+/// It carries the attempt's number and the firing, its node and its tag, since a runner hands the worker both and reads no part out of a key.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Run {
     /// The attempt's key, which is the command's.
@@ -63,7 +63,7 @@ pub struct Run {
     pub not_before: Instant,
 }
 
-/// How a run ended, as `finish` says it.
+/// How a run ended, as `finish` says it: one of the three statuses that the machine ends a run with (foundations §2.3). A runner writes the others.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum Ended {
@@ -77,4 +77,6 @@ pub enum Ended {
         /// The run's error.
         error: Error,
     },
+    /// The run was asked to stop, and stopped (machine §5.10).
+    Cancelled,
 }

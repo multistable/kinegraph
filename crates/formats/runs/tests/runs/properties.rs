@@ -19,7 +19,7 @@ use proptest::test_runner::TestRunner;
 use serde_json::{Map, Value};
 
 use crate::calls::written;
-use crate::occurrences::read;
+use crate::literals::read;
 
 /// Returns JSON values of every kind, two deep.
 fn values() -> impl Strategy<Value = Value> {
@@ -48,7 +48,7 @@ fn texts() -> impl Strategy<Value = String> {
     "\\PC{0,12}"
 }
 
-/// Returns instants from the year 0 to the year 9999, to the nanosecond, each read from its text.
+/// Returns instants from the year 0 to the year 9999, to the nanosecond, each read from its text, which the reader must read.
 fn instants() -> impl Strategy<Value = Instant> {
     let date = (0..=9999u16, 1..=12u8, 1..=28u8);
     let time = (
@@ -62,13 +62,12 @@ fn instants() -> impl Strategy<Value = Instant> {
         let fraction = fraction.trim_end_matches('0').trim_end_matches('.');
         format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}{fraction}Z")
     });
-    text.prop_filter_map("an instant's text", |text| text.parse().ok())
+    text.prop_map(|text| text.parse().unwrap())
 }
 
-/// Returns names of the form of a space's, read as `T`: a space's name or a secret's.
-fn named_as_a_space<T: FromStr + Debug>() -> impl Strategy<Value = T> {
-    "[a-z0-9]{1,4}([-_][a-z0-9]{1,4}){0,2}"
-        .prop_filter_map("a space's name", |text| text.parse().ok())
+/// Returns names of the form of a space's, read as `T`, a space's name or a secret's, which the reader must read.
+fn named_as_a_space<T: FromStr<Err: Debug> + Debug>() -> impl Strategy<Value = T> {
+    "[a-z0-9]{1,4}([-_][a-z0-9]{1,4}){0,2}".prop_map(|text| text.parse().unwrap())
 }
 
 /// Returns error types of two or three parts.
@@ -159,7 +158,7 @@ fn runs() -> impl Strategy<Value = Run> {
     )
 }
 
-/// Returns commands of the three kinds, and a run's end of both statuses.
+/// Returns commands of the three kinds, and a run's end of each of its three statuses.
 fn commands() -> impl Strategy<Value = Command> {
     let timer = (texts(), instants()).prop_map(|(key, at)| Command::SetTimer {
         key: TimerKey(key),
@@ -168,7 +167,8 @@ fn commands() -> impl Strategy<Value = Command> {
     let error = errors().prop_map(|error| Ended::Failed { error });
     let ended = prop_oneof![
         values().prop_map(|output| Ended::Completed { output }),
-        error
+        error,
+        Just(Ended::Cancelled),
     ];
     let finish = (texts(), ended).prop_map(|(key, ended)| Command::Finish {
         key: FinishKey(key),
@@ -195,7 +195,7 @@ fn each_occurrence_reads_back_as_it_was_written() {
 
 /// Each command is read back from what it writes as itself.
 ///
-/// Scenario: 256 generated commands of the three kinds, with instants from the year 0 to 9999 to the nanosecond, and a run's end of both statuses, are written as JSON and read back.
+/// Scenario: 256 generated commands of the three kinds, with instants from the year 0 to 9999 to the nanosecond, and a run's end of each of its three statuses, are written as JSON and read back.
 ///
 /// Expected behavior:
 /// - each reads back as the command that was written.

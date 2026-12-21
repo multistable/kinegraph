@@ -23,7 +23,7 @@ pub struct Settle {
     pub settlement: Settlement,
 }
 
-/// How an attempt ended, as its worker says. Outside `settle`'s body, such as in `attempt_settled`, it is written as an object of exactly one member, either a `result` or a `failure`, as worker §3 gives `settle` one of the two.
+/// How an attempt ended, as its worker says. Outside `settle`'s body, such as in `attempt_settled`, it is written as an object of exactly one member, either a `result` or a `failure`, as worker §3 gives `settle` one of the two. It is told apart by that one member, so it is not read past a second one, known or not: an object of two members is refused.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Settlement {

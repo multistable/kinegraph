@@ -5,24 +5,13 @@ use std::time::Duration;
 
 use graphs::{ErrorType, Name};
 use kinegraph_runs::{AttemptKey, Error, Failure, Occurrence, RunId, Settlement, TimerKey};
-use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::calls::written;
+use crate::literals::{ATTEMPT, TIMER, read};
 
-/// The key of the first attempt at the job that the literals name.
-pub(crate) const ATTEMPT: &str = r#"[["run-1",["refund",[]]],1]"#;
-
-/// The key of the first timer `wait` of the firing of `pause` under the root tag.
-pub(crate) const TIMER: &str = r#"["run-1",["pause",[]],"wait",1]"#;
-
-/// Returns `value` read as `T`, or none where it is refused.
-pub(crate) fn read<T: DeserializeOwned>(value: &Value) -> Option<T> {
-    serde_json::from_value(value.clone()).ok()
-}
-
-/// Returns a failure that names its wait.
-fn busy() -> Failure {
+/// Returns a failure, with the wait that it names where it names one.
+fn busy(retry_after_seconds: Option<Duration>) -> Failure {
     Failure {
         error: Error {
             error_type: ErrorType("shop.busy".to_owned()),
@@ -30,12 +19,12 @@ fn busy() -> Failure {
             details: None,
         },
         retryable: true,
-        retry_after_seconds: Some(Duration::from_millis(1500)),
+        retry_after_seconds,
     }
 }
 
 /// Returns each occurrence, with the literal that it is written as, or none where a text in one is not read.
-fn literals() -> Option<[(Occurrence, Value); 4]> {
+fn literals() -> Option<[(Occurrence, Value); 5]> {
     Some([
         (
             Occurrence::Started {
@@ -64,12 +53,23 @@ fn literals() -> Option<[(Occurrence, Value); 4]> {
         (
             Occurrence::AttemptSettled {
                 key: AttemptKey(ATTEMPT.to_owned()),
-                settlement: Settlement::Failure(busy()),
+                settlement: Settlement::Failure(busy(Some(Duration::from_millis(1500)))),
             },
             json!({
                 "occurrence": "attempt_settled",
                 "key": ATTEMPT,
                 "settlement": {"failure": {"type": "shop.busy", "message": "The shop is busy.", "retryable": true, "retry_after_seconds": 1.5}},
+            }),
+        ),
+        (
+            Occurrence::AttemptSettled {
+                key: AttemptKey(ATTEMPT.to_owned()),
+                settlement: Settlement::Failure(busy(None)),
+            },
+            json!({
+                "occurrence": "attempt_settled",
+                "key": ATTEMPT,
+                "settlement": {"failure": {"type": "shop.busy", "message": "The shop is busy.", "retryable": true}},
             }),
         ),
         (
@@ -83,11 +83,11 @@ fn literals() -> Option<[(Occurrence, Value); 4]> {
 
 /// Each occurrence is written as its literal, and its literal is read back as the occurrence.
 ///
-/// Scenario: a start, an attempt that settled with a result, one that settled with a failure that names its wait, and a timer that fired.
+/// Scenario: a start, an attempt that settled with a result, one that settled with a failure that names its wait, one with a failure that names none, and a timer that fired.
 ///
 /// Expected behavior:
 /// - each writes its literal, its kind under `occurrence`, and the run's id under `run` or the key that it names under `key`;
-/// - each literal reads back as the occurrence that wrote it, the wait of 1.5 seconds among it.
+/// - each literal reads back as the occurrence that wrote it, the wait of 1.5 seconds among it, and a wait that is left out as none.
 #[test]
 fn each_occurrence_is_written_as_its_literal_and_read_back_from_it() {
     for (occurrence, literal) in literals().unwrap() {
@@ -109,6 +109,7 @@ fn an_occurrence_is_read_past_a_member_that_it_does_not_know() {
         _,
         (failed, mut failed_literal),
         _,
+        _,
     ] = literals().unwrap();
     started_literal["note"] = json!(1);
     failed_literal["settlement"]["failure"]["note"] = json!(1);
@@ -116,7 +117,7 @@ fn an_occurrence_is_read_past_a_member_that_it_does_not_know() {
     assert_eq!(read::<Occurrence>(&failed_literal), Some(failed));
 }
 
-/// An occurrence that is not written as one is refused: a kind that the build does not know, a member that it knows in another shape, a member that it needs and is not there, and a wait that no wait is.
+/// An occurrence that is not written as one is refused: a kind that the build does not know, a member that it knows in another shape, a member that it needs and is not there, a settlement with a second member, a wait that no wait is, and null where errors §1 leaves a member out.
 ///
 /// Scenario: each case below, read as an occurrence, beside the start that each of the first is changed from.
 ///
@@ -127,9 +128,9 @@ fn an_occurrence_that_is_not_written_so_is_refused() {
     let start = json!({"occurrence": "started", "run": "run-1", "trigger": "on_order", "event": null, "input": null, "space": "shop"});
     let failure = json!({"type": "shop.busy", "message": "Busy.", "retryable": true});
     let settled = |settlement: Value| json!({"occurrence": "attempt_settled", "key": ATTEMPT, "settlement": settlement});
-    let waiting = |seconds: f64| {
+    let with = |member: &str, value: Value| {
         let mut failure = failure.clone();
-        failure["retry_after_seconds"] = json!(seconds);
+        failure[member] = value;
         settled(json!({"failure": failure}))
     };
     let changed = |member: &str, value: Option<Value>| {
@@ -164,11 +165,23 @@ fn an_occurrence_that_is_not_written_so_is_refused() {
             settled(json!({"result": 1, "failure": failure})),
         ),
         (
+            "a settlement with a second member that it does not know",
+            settled(json!({"result": 1, "note": 1})),
+        ),
+        (
             "a failure with no type",
             settled(json!({"failure": {"message": "Busy.", "retryable": true}})),
         ),
-        ("a wait below 0", waiting(-1.0)),
-        ("a wait too long for a wait", waiting(1e20)),
+        ("a wait below 0", with("retry_after_seconds", json!(-1.0))),
+        (
+            "a wait too long for a wait",
+            with("retry_after_seconds", json!(1e20)),
+        ),
+        (
+            "a wait that is null",
+            with("retry_after_seconds", Value::Null),
+        ),
+        ("details that are null", with("details", Value::Null)),
     ] {
         assert_eq!(read::<Occurrence>(&refused), None, "{case}: {refused}");
     }

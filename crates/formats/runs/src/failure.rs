@@ -40,12 +40,10 @@ fn in_seconds<S: Serializer>(wait: &Option<Duration>, serializer: S) -> Result<S
     wait.map(|wait| wait.as_secs_f64()).serialize(serializer)
 }
 
-/// Reads a wait from its number of seconds, as [`in_seconds`] writes it, and refuses one below 0 or too long for a wait to hold, about 584 billion years.
+/// Reads a wait from its number of seconds, as [`in_seconds`] writes it, and refuses null, which errors §1 does not write, and a wait below 0 or too long for a wait to hold, about 584 billion years. A wait that is left out is none.
 fn from_seconds<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Duration>, D::Error> {
-    Option::<f64>::deserialize(deserializer)?
-        .map(|seconds| {
-            Duration::try_from_secs_f64(seconds)
-                .map_err(|_| D::Error::custom("not a wait in seconds"))
-        })
-        .transpose()
+    let seconds = f64::deserialize(deserializer)?;
+    Duration::try_from_secs_f64(seconds)
+        .map(Some)
+        .map_err(|_| D::Error::custom("not a wait in seconds"))
 }

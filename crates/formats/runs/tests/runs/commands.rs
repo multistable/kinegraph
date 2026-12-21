@@ -10,10 +10,7 @@ use kinegraph_runs::{
 use serde_json::{Map, Value, json};
 
 use crate::calls::{KEY, written};
-use crate::occurrences::{ATTEMPT, TIMER, read};
-
-/// The key of the end of the run that the literals name.
-const FINISH: &str = r#"["run-1","finish"]"#;
+use crate::literals::{ATTEMPT, FINISH, TIMER, read};
 
 /// Returns a first attempt at a refund, with its configuration and its one read of a secret, or none where a text in it is not read.
 fn run() -> Option<Run> {
@@ -37,7 +34,7 @@ fn run() -> Option<Run> {
 }
 
 /// Returns each command, with the literal that it is written as, or none where a text in one is not read.
-fn literals() -> Option<[(Command, Value); 4]> {
+fn literals() -> Option<[(Command, Value); 5]> {
     let mut details = Map::new();
     details.insert("nodes".to_owned(), json!(["refund"]));
     Some([
@@ -94,12 +91,19 @@ fn literals() -> Option<[(Command, Value); 4]> {
                 },
             }),
         ),
+        (
+            Command::Finish {
+                key: FinishKey(FINISH.to_owned()),
+                ended: Ended::Cancelled,
+            },
+            json!({"command": "finish", "key": FINISH, "ended": {"status": "cancelled"}}),
+        ),
     ])
 }
 
 /// Each command is written as its literal, and its literal is read back as the command.
 ///
-/// Scenario: a first attempt at a refund that reads one secret, a timer that ends at an instant with a fraction, a run's end that completed with its output, and one that failed with its error and its details.
+/// Scenario: a first attempt at a refund that reads one secret, a timer that ends at an instant with a fraction, a run's end that completed with its output, one that failed with its error and its details, and one that was cancelled.
 ///
 /// Expected behavior:
 /// - each writes its literal, its name under `command` and its key under `key`, and a run's end its status under `ended`;
@@ -114,7 +118,7 @@ fn each_command_is_written_as_its_literal_and_read_back_from_it() {
 
 /// A command is read past a member that it does not know, as a build reads what the next version of its store writes.
 ///
-/// Scenario: the literal of an attempt and that of a failed run's end, each with a member `note` added, at the top and inside the error.
+/// Scenario: each literal, with a member `note` added: to an attempt, at the top and inside its read of a secret; to a timer; to a completed run's end, at the top and inside how it ended; to a failed one, inside its error; and to a cancelled one, inside how it ended.
 ///
 /// Expected behavior:
 /// - each reads back as the command that wrote the literal.
@@ -122,14 +126,27 @@ fn each_command_is_written_as_its_literal_and_read_back_from_it() {
 fn a_command_is_read_past_a_member_that_it_does_not_know() {
     let [
         (attempt, mut attempt_literal),
-        _,
-        _,
+        (timer, mut timer_literal),
+        (completed, mut completed_literal),
         (failed, mut failed_literal),
+        (cancelled, mut cancelled_literal),
     ] = literals().unwrap();
     attempt_literal["note"] = json!(1);
+    attempt_literal["secrets"][0]["note"] = json!(1);
+    timer_literal["note"] = json!(1);
+    completed_literal["note"] = json!(1);
+    completed_literal["ended"]["note"] = json!(1);
     failed_literal["ended"]["error"]["note"] = json!(1);
-    assert_eq!(read::<Command>(&attempt_literal), Some(attempt));
-    assert_eq!(read::<Command>(&failed_literal), Some(failed));
+    cancelled_literal["ended"]["note"] = json!(1);
+    for (command, literal) in [
+        (attempt, attempt_literal),
+        (timer, timer_literal),
+        (completed, completed_literal),
+        (failed, failed_literal),
+        (cancelled, cancelled_literal),
+    ] {
+        assert_eq!(read::<Command>(&literal), Some(command), "{literal}");
+    }
 }
 
 /// A command that is not written as one is refused: a command that the build does not know, a member that it knows in another shape, a member that it needs and is not there, and a number or a name that its type refuses.
@@ -140,7 +157,7 @@ fn a_command_is_read_past_a_member_that_it_does_not_know() {
 /// - each is refused.
 #[test]
 fn a_command_that_is_not_written_so_is_refused() {
-    let [(_, attempt), _, _, _] = literals().unwrap();
+    let [(_, attempt), _, _, _, _] = literals().unwrap();
     let changed = |member: &str, value: Option<Value>| {
         let mut attempt = attempt.clone();
         let members = attempt.as_object_mut().unwrap();
@@ -178,7 +195,7 @@ fn a_command_that_is_not_written_so_is_refused() {
         ),
         (
             "an end whose status is not one",
-            json!({"command": "finish", "key": FINISH, "ended": {"status": "cancelled", "output": {"refunded": false}}}),
+            json!({"command": "finish", "key": FINISH, "ended": {"status": "terminated", "output": {"refunded": false}}}),
         ),
         (
             "a failed end with no error",

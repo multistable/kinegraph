@@ -4,6 +4,8 @@
 mod calls;
 mod commands;
 mod instants;
+mod literals;
 mod occurrences;
+#[cfg(test)]
 mod properties;
 mod written;
