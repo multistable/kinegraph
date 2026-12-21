@@ -191,6 +191,6 @@ fn every_form_of_json_is_parsed_into_its_value() {
     let parsed = parse(text, None).unwrap();
     assert_eq!(
         parsed.value(),
-        &json!({"a": null, "b": [true, false, -150.0, "é\n\"", [], {}]})
+        &json!({"a": null, "b": [true, false, -150, "é\n\"", [], {}]})
     );
 }

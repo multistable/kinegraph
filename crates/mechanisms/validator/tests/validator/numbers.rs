@@ -2,6 +2,7 @@
 //! Numbers are one kind of value: `1` and `1.0` are the same value, and no value changes its
 //! type to be validated.
 
+use json_strategies::lookalikes;
 use serde_json::json;
 
 use crate::unmet;
@@ -46,20 +47,27 @@ fn one_and_one_point_zero_are_one_value() {
     );
 }
 
-/// No value changes its type to be validated: text that writes a number is not a number, and a
-/// boolean is neither a number nor text.
+/// No value changes its type to be validated: text that writes a number is not a number, a
+/// boolean is neither a number nor text, and no side of a pair that looks alike is the other.
 ///
-/// Scenario: a number, `const` 1 and `"type": "boolean"` are given text and booleans that would
-/// pass if they were read as another type.
+/// Scenario: `"type": "number"`, `"type": "boolean"`, `"type": "string"` and `"type": "null"` are
+/// given text, a number, a boolean and an empty text that would pass if they were read as
+/// another type; and for each of the ten pairs of `json_strategies::lookalikes`, a `const` of
+/// each side is given the other.
 ///
 /// Expected behavior:
 /// - each is refused.
 #[test]
 fn no_value_changes_its_type_to_be_validated() {
+    for (one, other) in lookalikes() {
+        for (constant, value) in [(&one, &other), (&other, &one)] {
+            let schema = json!({"const": constant});
+
+            assert_eq!(unmet(&schema, value).len(), 1, "{schema} refuses {value}");
+        }
+    }
     for (schema, value) in [
         (json!({"type": "number"}), json!("1")),
-        (json!({"const": 1}), json!(true)),
-        (json!({"const": 1}), json!("1")),
         (json!({"type": "boolean"}), json!(1)),
         (json!({"type": "string"}), json!(false)),
         (json!({"type": "null"}), json!("")),

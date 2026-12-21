@@ -1,18 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An instant: text in the form of RFC 3339, in UTC and written with `Z` (types §2.6, worker §2).
+//! An instant as the engine writes it: text in the form of RFC 3339, in UTC, in the one form that types §2.6 gives what the engine writes (worker §2).
 //!
-//! An [`Instant`] is made by reading a text, and only the one form that it writes becomes one, so an instant that is read writes the text that it was read from. It holds the date and the time of day in UTC, from the first instant of the year 0 to the last of the year 9999, which are all that the form can write. The pages are silent on how many digits a fraction of a second holds. An instant holds a second to the nanosecond, and one instant is written as one text, so its fraction holds 1 to 9 digits, the last of them not `0`, and a whole second is written with none. This reader reads what the engine writes; an instant that an author writes may be written in any form of RFC 3339 in UTC (types §2.6), and is read by another.
+//! An [`Instant`] is made by reading a text, and only the one form that it writes becomes one, so an instant that is read writes the text that it was read from. It holds the date and the time of day in UTC, from the first instant of the year 0 to the last of the year 9999, which are all that the form can write. An instant holds a second to the nanosecond, and is written as one text (types §2.6): its fraction holds 1 to 9 digits, the last of them not `0`, a whole second is written with none, and its seconds are `00` to `59`. This reader reads what the engine writes; an instant that an author writes may be written in any form of RFC 3339 in UTC (types §2.6), and is read by another.
 
 use std::fmt;
 use std::str::FromStr;
 
 use jiff::civil::DateTime;
+use schemars::JsonSchema;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// An instant, in UTC, to the nanosecond.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Instant(DateTime);
+/// The pattern that the schema states for an instant: the form that [`Instant::from_str`] reads, and no other. `$` is the end of the text, and a validator whose `$` also stands before a closing line feed takes an instant with one, which the reader refuses. A pattern cannot know the calendar, so a text of the form that names no instant matches it, and the reader refuses it.
+const WRITTEN_AS_AN_INSTANT: &str =
+    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{0,8}[1-9])?Z$";
+
+/// An instant, as the engine writes it: text in the form of RFC 3339, in UTC, written `YYYY-MM-DDTHH:MM:SSZ`, with a fraction of a second of 1 to 9 digits, the last of them not `0`, after the seconds where it has one; its seconds are `00` to `59` (types §2.6). It names an instant to the nanosecond.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, JsonSchema)]
+pub struct Instant(#[schemars(with = "String", pattern(WRITTEN_AS_AN_INSTANT))] DateTime);
 
 /// Why a text is not an instant.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

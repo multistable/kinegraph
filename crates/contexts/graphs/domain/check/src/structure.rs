@@ -29,7 +29,6 @@ use serde_json::Value;
 
 use crate::check::{ReadEdge, ReadNode};
 use crate::findings::Findings;
-use crate::graph::Shape;
 use crate::kinds::{Checked, Core, Ports};
 
 /// Adds a finding of each fault of structure in `nodes` and `edges`, each where it was read as
@@ -60,7 +59,7 @@ pub(crate) fn judge(
     let closed = |id: &Name| {
         ids.get(id)
             .and_then(|read| read.checked.as_ref())
-            .is_some_and(|(checked, _)| !entered_by_edges(checked.shape()))
+            .is_some_and(|(checked, _)| !entered_by_edges(*checked))
     };
     let mut joined = BTreeSet::new();
     let mut refused = BTreeSet::new();
@@ -106,7 +105,7 @@ pub(crate) fn judge(
     let trigger = nodes.iter().any(|read| {
         read.checked
             .as_ref()
-            .is_some_and(|(checked, _)| checked.shape() == Shape::Trigger)
+            .is_some_and(|(checked, _)| checked.trigger())
     });
     if checked && !trigger && !nodes.is_empty() {
         let message = "The document holds no trigger, and a run starts from one.";
@@ -145,13 +144,10 @@ fn ends(findings: &mut Findings, ids: &BTreeMap<&Name, &ReadNode>, edge: &ReadEd
     }
 }
 
-/// Returns whether edges enter a node of `shape`: every shape's but a trigger's (document §7,
-/// 5).
-fn entered_by_edges(shape: Shape) -> bool {
-    match shape {
-        Shape::Trigger => false,
-        Shape::Transform | Shape::Choice | Shape::Wait | Shape::Effect => true,
-    }
+/// Returns whether edges enter a node of the kind that it was `checked` by: every shape's but a
+/// trigger's (document §7, 5).
+fn entered_by_edges(checked: Checked) -> bool {
+    !checked.trigger()
 }
 
 /// Adds a finding of each node that edges enter and that has no in-edge (document §7, 5), where
@@ -170,7 +166,7 @@ fn entered(
             continue;
         };
         let entering = edges.iter().filter(|edge| edge.to.as_ref() == Some(id));
-        if every_to && entered_by_edges(checked.shape()) && entering.count() == 0 {
+        if every_to && entered_by_edges(*checked) && entering.count() == 0 {
             let message = "No edge enters this node, and every node but a trigger and a receive \
                            has one.";
             findings.add(read.at.clone(), message.to_owned());
