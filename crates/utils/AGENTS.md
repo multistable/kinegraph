@@ -2,7 +2,7 @@
 
 ## Rules
 
-- **A `Pointer` holds a text that RFC 6901 writes, and no other:** empty, or steps each led by `/`, with `~` followed by `0` or `1` alone. It is built from keys and indexes, or read through its parse, which serde reads it with too, and its schema's pattern, as ECMA-262 reads it, takes the texts that the parse reads. Held by `a_text_that_does_not_start_with_a_slash_is_refused`, `a_tilde_that_escapes_nothing_is_refused_at_its_byte`, `a_pointer_is_written_as_its_text_and_read_through_the_parse` and `the_pattern_takes_what_the_parse_reads`.
+- **A `Pointer` holds a text that RFC 6901 writes, and no other:** empty, or steps each led by `/`, with `~` followed by `0` or `1` alone. It is built from keys and indexes, read through its parse, which serde reads it with too, or read leniently, which holds the RFC's text of the steps that it read; and its schema's pattern, as ECMA-262 reads it, takes the texts that the parse reads. Held by `a_text_that_does_not_start_with_a_slash_is_refused`, `a_tilde_that_escapes_nothing_is_refused_at_its_byte`, `a_pointer_is_written_as_its_text_and_read_through_the_parse`, `the_lenient_reading_takes_a_tilde_that_escapes_nothing_as_itself` and `the_pattern_takes_what_the_parse_reads`.
 - **A pointer reads back as the steps that built it, as text,** `~1` read before `~0`, as the RFC orders them. Held by `a_pointer_reads_back_as_its_steps_and_is_read_from_its_text` and `a_step_reads_its_escapes_in_the_rfc_s_order`.
 - **A kind found is one of seven, each written as its word and read back from it:** JSON's six, `null`, `boolean`, `number`, `string`, `array` and `object`, and `missing`. A value is found as its own kind, and a word that is none of the seven is refused. Held by `each_value_is_found_as_its_kind`, `each_kind_is_written_as_its_word_and_read_back`, `a_word_that_is_none_of_the_seven_is_refused` and `the_schema_lists_the_seven_words`.
 - **A step is an index only as the RFC writes one:** `0`, or digits with no sign and no leading zero. Held by `a_text_that_the_rfc_writes_as_no_index_is_none`.
@@ -16,7 +16,7 @@
 - `crates/utils/json-strategies`: the values that properties over JSON are checked over: values of every form (null, booleans, finite doubles, whole numbers of 64 bits, texts, lists and objects), nested three deep; pairs made equal by construction; pairs of two types that look alike; and a value changed at one position.
 - `crates/utils/listen`: the HTTP listener that holds every caller to its bounds.
 - `crates/utils/nesting`: how deep JSON's bytes nest: the bracket or the brace that opens the first level past a bound, counted outside texts in double quotes.
-- `crates/utils/pointer`: a JSON Pointer, as RFC 6901 writes one: built from keys and indexes, read from its text (or leniently, as a validator writes one), and read back as its steps.
+- `crates/utils/pointer`: a JSON Pointer, as RFC 6901 writes one: built from keys and indexes, read from its text (or leniently, as a JSON Schema package writes a reference's target), and read back as its steps.
 - `crates/utils/ui-files`: the files of the web page, embedded when the program is built.
 
 ## Language
@@ -25,7 +25,7 @@ Owns, each in RFC 6901's sense:
 
 - **pointer**: a JSON Pointer, from the whole of a value down to one value in it. The empty pointer is the whole value.
 - **step**, of a pointer: one key of an object or one index of a list, which the RFC calls a reference token. Its text does not tell a key from an index.
-- **lenient reading**, of a pointer's text: its steps read as the RFC reads them, but for a `~` that escapes nothing, which is read as itself with the character after it. It is for the text that a validator writes, and for no other.
+- **lenient reading**, of a pointer's text: its steps read as the RFC reads them, but for a `~` that escapes nothing, which is read as itself with the character after it. It is for the text in which a JSON Schema package writes a reference's target, and for no other.
 
 Owns, in JSON's sense:
 
