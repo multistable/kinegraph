@@ -6,6 +6,12 @@ use serde_json::json;
 
 use crate::parsing::{finding, refused};
 
+/// What is wrong where a value follows another with no comma between them.
+const NO_COMMA: &str = "a value follows an item or a member with no comma between them, as the digits after a number's leading 0 do";
+
+/// What is wrong where something follows the one value.
+const FOLLOWS: &str = "something follows the one value that it holds";
+
 /// Each of the parser's allowances beyond JSON is refused, with one finding at the whole file, where the parser stopped.
 ///
 /// Scenario: thirteen texts, each JSON but for one allowance: a comment, a comma after the last item, a text in single quotes, a key with no quotes, a number in hexadecimal, with a plus sign, with no digit before or after its point, `NaN`, a word that JSON does not write, two items with no comma, two values, and an escape that JSON does not write.
@@ -44,18 +50,48 @@ fn each_allowance_beyond_json_is_refused_where_it_is_written() {
             7,
             "it writes what JSON does not, such as a word but true, false and null",
         ),
-        (
-            r#"{"a": 1 "b": 2}"#,
-            8,
-            "two items have no comma between them",
-        ),
-        (r#"{"a": 1} {"b": 2}"#, 10, "it holds more than one value"),
+        (r#"{"a": 1 "b": 2}"#, 8, NO_COMMA),
+        (r#"{"a": 1} {"b": 2}"#, 10, FOLLOWS),
         (
             r#"{"a": "\x41"}"#,
             8,
             "a text holds an escape that JSON does not write",
         ),
         (r#"{"a": [1, 2"#, 7, "a list is never closed"),
+    ];
+    for (text, column, wrong) in cases {
+        let message = format!("The file is not JSON: {wrong}.");
+        assert_eq!(refused(text), [finding("", 1, column, &message)], "{text}");
+    }
+}
+
+/// What stands out of its place is told in a sentence that is true of every text where the parser stops so.
+///
+/// Scenario: a closing bracket and a comma after the one value; a closing brace and a closing bracket after a key's colon; a number that opens with 0 before another digit; and a closing bracket after a member, are each parsed.
+///
+/// Expected behavior:
+/// - each is refused with one finding at the whole file, where the parser stopped, in a sentence true of it: something follows the one value; a closing brace or bracket stands where no object or list can close; a value follows an item with no comma, as the digits after a leading 0 do; something stands in an object where a key, a comma or its closing brace belongs.
+#[test]
+fn what_stands_out_of_its_place_is_told_as_it_stands() {
+    let cases: [(&str, usize, &str); 6] = [
+        ("[1]]", 4, FOLLOWS),
+        ("[1],", 4, FOLLOWS),
+        (
+            r#"{"a": }"#,
+            7,
+            "a closing brace stands where no object can close",
+        ),
+        (
+            r#"{"a": ]}"#,
+            7,
+            "a closing bracket stands where no list can close",
+        ),
+        ("[01]", 3, NO_COMMA),
+        (
+            r#"{"a": 1 ]}"#,
+            9,
+            "something stands in an object where a key, a comma or its closing brace belongs",
+        ),
     ];
     for (text, column, wrong) in cases {
         let message = format!("The file is not JSON: {wrong}.");

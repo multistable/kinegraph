@@ -27,9 +27,16 @@ fn nested(depth: usize) -> String {
     text
 }
 
+/// Returns objects nested `depth` levels, each holding the next under the key `k`, and the innermost the number 1.
+fn members(depth: usize) -> String {
+    format!("{}1{}", "{\"k\":".repeat(depth), "}".repeat(depth))
+}
+
 /// Returns the sentence of a file that nests past the bound.
 fn too_deep() -> String {
-    format!("The file nests deeper than {MOST_NESTING} levels, the most that a file may.")
+    format!(
+        "The file opens more than {MOST_NESTING} brackets and braces outside its texts in double quotes before it closes them, and a file nests {MOST_NESTING} levels at most."
+    )
 }
 
 /// A file that nests as deep as the bound is parsed.
@@ -50,7 +57,7 @@ fn a_file_nested_as_deep_as_the_bound_is_parsed() {
 /// Scenario: lists and objects, alternately, nested 257 levels, are parsed.
 ///
 /// Expected behavior:
-/// - one finding, at the whole file, at the line and column of the 257th opening bracket, which says that the file nests deeper than 256 levels.
+/// - one finding, at the whole file, at the line and column of the 257th opening bracket, which says that the file opens more than 256 brackets and braces before it closes them.
 #[test]
 fn a_file_nested_one_level_past_the_bound_is_refused_where_that_level_opens() {
     let text = nested(257);
@@ -68,6 +75,17 @@ fn a_file_nested_one_level_past_the_bound_is_refused_where_that_level_opens() {
 fn a_file_nested_past_the_parser_s_own_bound_is_refused_alike() {
     let column = opened(257).chars().count();
     assert_eq!(refused(&opened(600)), [finding("", 1, column, &too_deep())]);
+}
+
+/// A file of objects nested as deep as the bound, each a member of the one above, is parsed: the parser's own bound, with no room to spare here, is never what refuses a file.
+///
+/// Scenario: objects nested 256 levels, each holding the next under the key `k` and the innermost the number 1, are parsed. The parser holds a range for each object and each member, 512 in all, when it reaches the 1, and refuses only more than 512.
+///
+/// Expected behavior:
+/// - the text is parsed.
+#[test]
+fn a_file_of_members_nested_as_deep_as_the_bound_is_parsed() {
+    assert!(parse(&members(256), None).is_ok());
 }
 
 /// A bracket inside a text opens no level, nor does one after an escaped quote inside a text.

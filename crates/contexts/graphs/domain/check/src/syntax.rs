@@ -6,14 +6,14 @@
 use jsonc_parser::ParseStringErrorKind as Text;
 use jsonc_parser::errors::ParseErrorKind as Kind;
 
-use crate::nesting;
+use crate::scan;
 
 /// Returns the sentence of a finding where the parser stopped with `kind`.
 pub(crate) fn message(kind: &Kind) -> String {
     let wrong = match kind {
         // The nesting is judged before the text is parsed, so the parser's own bound of 512
         // is never met; were it met, the file nests past the bound all the same.
-        Kind::NestingDepthExceeded => return nesting::message(),
+        Kind::NestingDepthExceeded => return scan::too_deep(),
         Kind::BareDecimalPointNumbersNotAllowed => {
             "a number has no digit before or after its decimal point"
         }
@@ -25,8 +25,11 @@ pub(crate) fn message(kind: &Kind) -> String {
         Kind::ExpectedPlusMinusOrDigitInNumberLiteral => "the exponent of a number has no digit",
         Kind::ExpectedStringObjectProperty => "a key is not a text in double quotes",
         Kind::HexadecimalNumbersNotAllowed => "a number is written in hexadecimal",
-        Kind::ExpectedComma => "two items have no comma between them",
-        Kind::MultipleRootJsonValues => "it holds more than one value",
+        Kind::ExpectedComma => {
+            "a value follows an item or a member with no comma between them, as the digits \
+             after a number's leading 0 do"
+        }
+        Kind::MultipleRootJsonValues => "something follows the one value that it holds",
         Kind::NonFiniteNumbersNotAllowed => "a number is written as Infinity or NaN",
         Kind::SingleQuotedStringsNotAllowed => "a text is in single quotes",
         Kind::String(
@@ -44,8 +47,8 @@ pub(crate) fn message(kind: &Kind) -> String {
         Kind::String(Text::UnterminatedStringLiteral) => "a text has no closing double quote",
         Kind::TrailingCommasNotAllowed => "a comma follows the last item of a list or an object",
         Kind::UnaryPlusNumbersNotAllowed => "a number opens with a plus sign",
-        Kind::UnexpectedCloseBrace => "a closing brace closes no object",
-        Kind::UnexpectedCloseBracket => "a closing bracket closes no list",
+        Kind::UnexpectedCloseBrace => "a closing brace stands where no object can close",
+        Kind::UnexpectedCloseBracket => "a closing bracket stands where no list can close",
         Kind::UnexpectedColon => "a colon follows no key",
         Kind::UnexpectedComma => "a comma follows no item",
         Kind::UnexpectedWord => {
@@ -54,7 +57,9 @@ pub(crate) fn message(kind: &Kind) -> String {
         Kind::UnexpectedToken => {
             "it writes what JSON does not, such as a word but true, false and null"
         }
-        Kind::UnexpectedTokenInObject => "an object holds something where a key should stand",
+        Kind::UnexpectedTokenInObject => {
+            "something stands in an object where a key, a comma or its closing brace belongs"
+        }
         Kind::UnterminatedArray => "a list is never closed",
         Kind::UnterminatedCommentBlock => "a comment is never closed, and JSON has no comments",
         Kind::UnterminatedObject => "an object is never closed",

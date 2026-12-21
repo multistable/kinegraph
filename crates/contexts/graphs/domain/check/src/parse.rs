@@ -4,15 +4,15 @@
 
 use std::collections::BTreeMap;
 
-use jsonc_parser::ast::{Object, Value as Tree};
+use jsonc_parser::ast::{Array, Object, Value as Tree};
 use jsonc_parser::common::Ranged;
 use jsonc_parser::{CollectOptions, ParseOptions};
 use serde_json::{Map, Number, Value};
 
 use crate::finding::{Finding, Location};
 use crate::lines::Lines;
-use crate::nesting;
-use crate::pointer::Pointer;
+use crate::pointer::{Pointer, Step};
+use crate::scan;
 use crate::syntax;
 
 /// JSON as RFC 8259 writes it: every allowance of the parser is off.
@@ -33,8 +33,28 @@ const STRICT: ParseOptions = ParseOptions {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Parsed {
     value: Value,
-    written: BTreeMap<Pointer, (usize, usize)>,
+    written: Written,
     file: Option<String>,
+}
+
+/// Where a text writes one value, and each value in it, kept beside the value as a tree of
+/// the same shape, so that what is kept grows as the text does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Written {
+    line: usize,
+    column: usize,
+    within: Within,
+}
+
+/// Where a text writes the values in one value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Within {
+    /// A value that is no list and no object holds none.
+    Nothing,
+    /// A list's items, in order.
+    Items(Vec<Written>),
+    /// An object's members, by key.
+    Members(BTreeMap<String, Written>),
 }
 
 impl Parsed {
@@ -46,27 +66,41 @@ impl Parsed {
 
     /// Returns where the file writes the value at `at`: a member of an object at its key, and
     /// any other value where it starts. None where the text is no file's, or no value is at
-    /// `at`.
+    /// `at`; an index is one as RFC 6901 writes it, with no sign and no leading 0.
     #[must_use]
     pub fn location(&self, at: &Pointer) -> Option<Location> {
         let file = self.file.as_ref()?;
-        let &(line, column) = self.written.get(at)?;
+        let mut written = &self.written;
+        for step in at.steps() {
+            written = match &written.within {
+                Within::Items(items) => items.get(index(&step)?)?,
+                Within::Members(members) => members.get(&step)?,
+                Within::Nothing => return None,
+            };
+        }
         Some(Location {
             file: file.clone(),
-            line,
-            column,
+            line: written.line,
+            column: written.column,
         })
     }
 }
 
-/// Returns the one value that `text` holds, or the findings that refuse it, in the order in
-/// which the text writes what each is of. `file` is the name of the file whose text it is,
-/// where it is a file's.
+/// Returns the index that a pointer's step writes, where it writes one as RFC 6901 does.
+fn index(step: &str) -> Option<usize> {
+    step.parse::<usize>()
+        .ok()
+        .filter(|index| index.to_string() == step)
+}
+
+/// Returns the one value that `text` holds, or the findings that refuse it, by line, then by
+/// column, then by message as text. `file` is the name of the file whose text it is, where it
+/// is a file's.
 ///
 /// # Errors
 ///
-/// Returns one finding where the text nests deeper than [`crate::MOST_NESTING`], is not
-/// JSON, or holds no value; else one for each number that no finite double holds, and one for
+/// Returns one finding where the text is not JSON, which says why, or nests deeper than
+/// [`crate::MOST_NESTING`]; else one for each number that no finite double holds, and one for
 /// each key that an object names a second time.
 pub fn parse(text: &str, file: Option<&str>) -> Result<Parsed, Vec<Finding>> {
     let mut lines = Lines::new(text);
@@ -78,8 +112,8 @@ pub fn parse(text: &str, file: Option<&str>) -> Result<Parsed, Vec<Finding>> {
             message,
         }]
     };
-    if let Some(offset) = nesting::past_bound(text) {
-        return Err(refusal(offset, nesting::message()));
+    if let Some((offset, message)) = scan::refused(text) {
+        return Err(refusal(offset, message));
     }
     let tree = match jsonc_parser::parse_to_ast(text, &CollectOptions::default(), &STRICT) {
         Ok(parsed) => parsed.value,
@@ -91,17 +125,25 @@ pub fn parse(text: &str, file: Option<&str>) -> Result<Parsed, Vec<Finding>> {
     let mut walk = Walk {
         lines: Lines::new(text),
         file,
-        written: BTreeMap::new(),
+        steps: Vec::new(),
         findings: Vec::new(),
     };
     let start = tree.start();
-    let value = walk.value(tree, &Pointer::root(), start);
+    let (value, written) = walk.value(tree, start);
     if !walk.findings.is_empty() {
-        return Err(walk.findings);
+        let mut findings = walk.findings;
+        findings.sort_by(|one, other| {
+            (one.line, one.column, &one.finding.message).cmp(&(
+                other.line,
+                other.column,
+                &other.finding.message,
+            ))
+        });
+        return Err(findings.into_iter().map(|found| found.finding).collect());
     }
     Ok(Parsed {
         value,
-        written: walk.written,
+        written,
         file: file.map(str::to_owned),
     })
 }
@@ -115,82 +157,110 @@ fn located(file: Option<&str>, line: usize, column: usize) -> Option<Location> {
     })
 }
 
-/// A walk of the parser's tree, in the order of the text, that makes its value, and its
-/// findings in that order.
+/// A finding, with the line and the column that it is ordered by where the text is no file's.
+struct Found {
+    line: usize,
+    column: usize,
+    finding: Finding,
+}
+
+/// A walk of the parser's tree, in the order of the text, that makes its value and where each
+/// value in it is written. It keeps the steps down to the value that it is at, and makes a
+/// pointer of them only for a finding.
 struct Walk<'t> {
     lines: Lines<'t>,
     file: Option<&'t str>,
-    written: BTreeMap<Pointer, (usize, usize)>,
-    findings: Vec<Finding>,
+    steps: Vec<Step>,
+    findings: Vec<Found>,
 }
 
 impl Walk<'_> {
-    /// Returns the value of `tree`, which stands at `at` and is written from `from`: its key's
-    /// start where it is a member of an object.
-    fn value(&mut self, tree: Tree<'_>, at: &Pointer, from: usize) -> Value {
-        let written = self.lines.at(from);
-        self.written.insert(at.clone(), written);
-        match tree {
-            Tree::NullKeyword(_) => Value::Null,
-            Tree::BooleanLit(literal) => Value::Bool(literal.value),
-            Tree::StringLit(literal) => Value::String(literal.value.into_owned()),
-            Tree::NumberLit(literal) => self.number(literal.value, literal.range.start, at),
-            Tree::Array(list) => Value::Array(
-                list.elements
-                    .into_iter()
-                    .enumerate()
-                    .map(|(index, item)| {
-                        let start = item.start();
-                        self.value(item, &at.index(index), start)
-                    })
-                    .collect(),
-            ),
-            Tree::Object(object) => self.object(object, at),
-        }
+    /// Returns the value of `tree`, and where it and each value in it are written. It is
+    /// written from `from`: its key's start where it is a member of an object.
+    fn value(&mut self, tree: Tree<'_>, from: usize) -> (Value, Written) {
+        let (line, column) = self.lines.at(from);
+        let (value, within) = match tree {
+            Tree::NullKeyword(_) => (Value::Null, Within::Nothing),
+            Tree::BooleanLit(literal) => (Value::Bool(literal.value), Within::Nothing),
+            Tree::StringLit(literal) => {
+                (Value::String(literal.value.into_owned()), Within::Nothing)
+            }
+            Tree::NumberLit(literal) => (self.number(literal.value, from), Within::Nothing),
+            Tree::Array(list) => self.list(list),
+            Tree::Object(object) => self.object(object),
+        };
+        let written = Written {
+            line,
+            column,
+            within,
+        };
+        (value, written)
     }
 
-    /// Returns a number as the double nearest to what is written; null, and a finding, where
-    /// no finite double holds it.
-    fn number(&mut self, written: &str, offset: usize, at: &Pointer) -> Value {
+    /// Returns a number as the double nearest to what is written; null, and a finding where
+    /// it is written from, where no finite double holds it.
+    fn number(&mut self, written: &str, from: usize) -> Value {
         if let Some(number) = written.parse::<f64>().ok().and_then(Number::from_f64) {
             return Value::Number(number);
         }
         self.wrong(
-            offset,
-            at,
+            from,
             format!("The number {written} is too large for any double to hold."),
         );
         Value::Null
     }
 
-    /// Returns an object, with a finding for each key that it names a second time.
-    fn object(&mut self, object: Object<'_>, at: &Pointer) -> Value {
+    /// Returns a list, and where each item is written.
+    fn list(&mut self, list: Array<'_>) -> (Value, Within) {
+        let mut items = Vec::with_capacity(list.elements.len());
+        let mut written = Vec::with_capacity(list.elements.len());
+        for (index, item) in list.elements.into_iter().enumerate() {
+            let from = item.start();
+            self.steps.push(Step::Index(index));
+            let (value, at) = self.value(item, from);
+            self.steps.pop();
+            items.push(value);
+            written.push(at);
+        }
+        (Value::Array(items), Within::Items(written))
+    }
+
+    /// Returns an object, and where each member is written, with a finding for each key that
+    /// it names a second time.
+    fn object(&mut self, object: Object<'_>) -> (Value, Within) {
         let mut members = Map::new();
+        let mut written = BTreeMap::new();
         for property in object.properties {
             let from = property.name.start();
             let key = property.name.into_string();
-            let member = at.key(&key);
+            self.steps.push(Step::Key(key.clone()));
             if members.contains_key(&key) {
-                let written = Value::from(key.as_str());
+                let named = Value::from(key.as_str());
                 let message = format!(
-                    "The key {written} is named a second time in this object, and an object \
+                    "The key {named} is named a second time in this object, and an object \
                      names each key once."
                 );
-                self.wrong(from, &member, message);
+                self.wrong(from, message);
             }
-            let value = self.value(property.value, &member, from);
+            let (value, at) = self.value(property.value, from);
+            self.steps.pop();
+            written.insert(key.clone(), at);
             members.insert(key, value);
         }
-        Value::Object(members)
+        (Value::Object(members), Within::Members(written))
     }
 
-    /// Adds a finding of the value at `at`, written at `offset`.
-    fn wrong(&mut self, offset: usize, at: &Pointer, message: String) {
+    /// Adds a finding of the value that the walk is at, written at `offset`.
+    fn wrong(&mut self, offset: usize, message: String) {
         let (line, column) = self.lines.at(offset);
-        self.findings.push(Finding {
-            at: at.clone(),
-            location: located(self.file, line, column),
-            message,
+        self.findings.push(Found {
+            line,
+            column,
+            finding: Finding {
+                at: Pointer::of(&self.steps),
+                location: located(self.file, line, column),
+                message,
+            },
         });
     }
 }
