@@ -19,24 +19,24 @@ fn node(id: &str) -> Name {
 
 /// Each key is written as the list of its parts, as machine §4's table gives them, each part that is a key or a tag as the list of its own parts.
 ///
-/// Scenario: in the run `r1`, the keys are made of the root tag, of the job of the node `restock` under the root tag and under a tag that a map's item made, of that job's second attempt, and of the run's end.
+/// Scenario: in the run `r1`, the keys are made of the root tag, of the job of the node `restock` under the root tag and under a tag that is not the root's, of that job's second attempt, and of the run's end.
 ///
 /// Expected behavior:
 /// - the root tag is `[]`;
-/// - the job under the root tag is `["r1",["restock",[]]]`, the text of the page's own example, whose parts are a job's;
-/// - the job under the item's tag is `["r1",["restock",["fan","item",3]]]`, the tag standing as its list;
+/// - the job under the root tag is `["r1",["restock",[]]]`: the page's own example is the key of a called run, and a job's key of the same parts is the same text;
+/// - the job under the other tag is `["r1",["restock",["fan","each",3]]]`, the tag standing as its list;
 /// - the second attempt is `[["r1",["restock",[]]],2]`, the job's key standing as its list;
 /// - the run's end is `["r1","finish"]`.
 #[test]
 fn each_key_is_written_as_the_list_of_its_parts() {
     let job = job_key(&run("r1"), &node("restock"), &root_tag());
-    let item = Tag(r#"["fan","item",3]"#.to_owned());
+    let other = Tag(r#"["fan","each",3]"#.to_owned());
     let second = NonZeroU32::new(2).map(|number| attempt_key(&job, number));
     assert_eq!(root_tag().0, "[]");
     assert_eq!(job.0, r#"["r1",["restock",[]]]"#);
     assert_eq!(
-        job_key(&run("r1"), &node("restock"), &item).0,
-        r#"["r1",["restock",["fan","item",3]]]"#
+        job_key(&run("r1"), &node("restock"), &other).0,
+        r#"["r1",["restock",["fan","each",3]]]"#
     );
     assert_eq!(
         second.map(|key| key.0),

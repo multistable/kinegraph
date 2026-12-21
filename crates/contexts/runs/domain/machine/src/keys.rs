@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The keys that the machine makes (machine §4): each is made of its parts, in the page's order, and written as the canonical form of the JSON list of those parts. A part that is a key or a tag stands as the list of its own parts, which its text is, and never as a text of it. So two runners that take the same occurrences make the same keys, whatever characters a run's id holds.
-//!
-//! A key is canonical where the tag that it nests is: the machine writes every tag, the root tag here and each other with what makes it.
 
 use std::num::NonZeroU32;
 
@@ -21,7 +19,9 @@ pub fn root_tag() -> Tag {
     Tag(list([]))
 }
 
-/// Returns the key of the job of the firing of `node` under `tag`, in the run `run`: the run's id and the firing. It is the same for every attempt at the job.
+/// Returns the key of the job of the firing of `node` under `tag`, in the run `run`: the run's id and the firing. It is the same for every attempt at the job. A process's turn number, which machine §4 adds to the job of a process that takes turns, is no part yet.
+///
+/// `tag` must be a tag that the machine wrote: the key is canonical only where the tag is, and the tag's text is not checked.
 ///
 /// # Examples
 ///
@@ -39,6 +39,8 @@ pub fn job_key(run: &RunId, node: &Name, tag: &Tag) -> JobKey {
 }
 
 /// Returns the key of the attempt numbered `number` at the job `job`: the job's key, as the list of its parts, and the number. It is the key of `run`.
+///
+/// `job` must be a key that [`job_key`] made: its text is not checked.
 #[must_use]
 pub fn attempt_key(job: &JobKey, number: NonZeroU32) -> AttemptKey {
     AttemptKey(list([job.0.as_str(), whole(number.get()).as_str()]))

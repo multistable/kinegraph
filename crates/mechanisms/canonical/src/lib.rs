@@ -10,9 +10,9 @@
 //! is written `9007199254740992`.
 //!
 //! A list's form is made of its items' forms: `[`, each item's form with `,` between, and
-//! `]`. So [`list`] makes the form of a list from forms already written, such as a key that
-//! stands as a part of another key, and [`text`] and [`whole`] give the forms of a text and of
-//! a whole number with no error, since neither can fail.
+//! `]`. So [`list`] makes the form of a list from forms already written, such as the form of a
+//! list that stands as an item of another list, and [`text`] and [`whole`] give the forms of a
+//! text and of a whole number with no error, since neither can fail.
 //!
 //! `serde_json_canonicalizer` writes the form. [`canonical`] and [`text`] are the only places
 //! that name it, so that another writer may take its place behind them.
@@ -45,8 +45,8 @@ pub fn canonical(value: &Value) -> Result<Vec<u8>, Unwritten> {
 ///
 /// # Panics
 ///
-/// Never: the package refuses only a number that no finite double holds, and a text holds no
-/// number.
+/// Never: a text goes through the package's writer of texts into memory, which refuses
+/// nothing.
 ///
 /// # Examples
 ///
@@ -56,7 +56,7 @@ pub fn canonical(value: &Value) -> Result<Vec<u8>, Unwritten> {
 #[must_use]
 #[expect(
     clippy::expect_used,
-    reason = "the package refuses only a number that no finite double holds, and a text holds no number"
+    reason = "a text goes through the package's writer of texts into memory, which refuses nothing"
 )]
 pub fn text(text: &str) -> String {
     serde_json_canonicalizer::to_string(&text).expect("a text has a canonical form")
@@ -84,8 +84,8 @@ pub fn whole(number: u32) -> String {
 /// ```
 /// use kinegraph_canonical::{list, text, whole};
 ///
-/// let inner = list([text("restock").as_str(), list([]).as_str()]);
-/// assert_eq!(list([text("r1").as_str(), inner.as_str(), whole(2).as_str()]), r#"["r1",["restock",[]],2]"#);
+/// let inner = list([text("a").as_str(), list([]).as_str()]);
+/// assert_eq!(list([text("x").as_str(), inner.as_str(), whole(2).as_str()]), r#"["x",["a",[]],2]"#);
 /// ```
 #[must_use]
 pub fn list<'a>(items: impl IntoIterator<Item = &'a str>) -> String {

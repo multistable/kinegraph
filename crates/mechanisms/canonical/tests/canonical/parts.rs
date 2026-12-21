@@ -58,11 +58,12 @@ fn a_list_s_form_is_made_of_its_items_forms() {
 
 /// A text's form is the form that `canonical` writes of the text as a value.
 ///
-/// Scenario: 256 generated texts of any characters, and a text of a quote, a backslash, U+0001 and U+1F600, are written.
+/// Scenario: 256 generated texts of any characters, a text of a quote, a backslash, U+0001 and U+1F600, and a text of every control below U+0020, `/`, U+007F, U+2028 and U+2029 are written.
 ///
 /// Expected behavior:
 /// - each is written as `canonical` writes it;
-/// - the quote and the backslash are escaped, U+0001 is written `\u0001`, and U+1F600 as it is.
+/// - the quote and the backslash are escaped, U+0001 is written `\u0001`, and U+1F600 as it is;
+/// - the text of every control, `/`, U+007F, U+2028 and U+2029 is written as `canonical` writes it as a value.
 #[test]
 fn a_text_s_form_is_the_form_of_the_text_as_a_value() {
     TestRunner::default()
@@ -72,6 +73,11 @@ fn a_text_s_form_is_the_form_of_the_text_as_a_value() {
         })
         .unwrap();
     assert_eq!(text("\"\\\u{1}\u{1f600}"), "\"\\\"\\\\\\u0001\u{1f600}\"");
+    let every: String = (0..0x20_u32)
+        .filter_map(char::from_u32)
+        .chain(['/', '\u{7f}', '\u{2028}', '\u{2029}'])
+        .collect();
+    assert_eq!(text(&every), form(&Value::from(every.as_str())));
 }
 
 /// A whole number's form is its decimal digits, as `canonical` writes it.
