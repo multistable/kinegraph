@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-graphs"
-description = "The published language of graphs: the document, the manifest and the lock file, the schemas by which other languages read them, the digest that names a revision, and the error types that the engine makes."
+description = "The published language of graphs: the document, the manifest and the lock file, the schemas by which other languages read them, the digest that names a revision, a finding of the check, and the error types that the engine makes."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,6 +14,7 @@ workspace = true
 
 [dependencies]
 access.workspace = true
+pointer.workspace = true
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
 serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
 serde_json.workspace = true

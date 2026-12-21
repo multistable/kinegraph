@@ -70,6 +70,7 @@ nesting = { package = "kinegraph-nesting", path = "crates/utils/nesting" }
 output = { package = "kinegraph-output", path = "crates/formats/output" }
 pointer = { package = "kinegraph-pointer", path = "crates/utils/pointer" }
 principals = { package = "kinegraph-principals", path = "crates/contexts/access/domain/principals" }
+releases = { package = "kinegraph-releases", path = "crates/formats/releases" }
 requests = { package = "kinegraph-requests", path = "crates/contexts/access/api/requests" }
 runs = { package = "kinegraph-runs", path = "crates/formats/runs" }
 settings = { package = "kinegraph-settings", path = "crates/cli/settings" }
