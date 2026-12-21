@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A firing's phases against foundations §2.3: seven, in the page's order, five of them settled.
+//! A firing's phases against foundations §2.3: seven, in the page's order, five of them settled, each written as the page writes it.
 
 use kinegraph_runs::Phase;
+use serde_json::json;
+
+use crate::literals::read;
 
 /// The five settled phases.
 const SETTLED: [Phase; 5] = [
@@ -51,4 +54,38 @@ fn five_phases_are_settled() {
         .filter(|phase| phase.is_settled())
         .collect();
     assert_eq!(settled, SETTLED);
+}
+
+/// Each phase is written as the page writes it, and read back from that.
+///
+/// Scenario: each of the seven phases is written, and the text is read; then texts that name no phase are read.
+///
+/// Expected behavior:
+/// - each is written as foundations §2.3 writes it, in the page's order, and read back as itself;
+/// - a phase in another case, one with a space, one that a firing has never had and one that is not text are refused.
+#[test]
+fn each_phase_is_written_as_the_page_writes_it_and_read_back() {
+    let written: Vec<_> = Phase::ALL.into_iter().map(|phase| json!(phase)).collect();
+    assert_eq!(
+        written,
+        [
+            "pending",
+            "running",
+            "succeeded",
+            "failed",
+            "skipped",
+            "upstream_failed",
+            "cancelled"
+        ]
+    );
+    let read_back: Vec<Option<Phase>> = written.iter().map(read).collect();
+    assert_eq!(read_back, Phase::ALL.map(Some));
+    for refused in [
+        json!("Succeeded"),
+        json!("upstream failed"),
+        json!("terminated"),
+        json!(2),
+    ] {
+        assert_eq!(read::<Phase>(&refused), None, "{refused}");
+    }
 }

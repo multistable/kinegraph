@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A firing's phase (foundations §2.3): pending, then running or not, then settled in one of five phases, and a settled firing never changes. How a phase moves is the machine's (law L3).
+//!
+//! A phase is written as the page writes it, such as `upstream_failed`, and read back as written; a phase that the build does not know is refused.
+
+use serde::{Deserialize, Serialize};
 
 /// Where a firing stands (foundations §2.3): `pending`, `running`, or one of the five settled phases.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Phase {
     /// The firing waits for its work to start.
     Pending,

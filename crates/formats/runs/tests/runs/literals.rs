@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the literals of the occurrences and of the commands share: the keys that they name, and the reader that reads a literal back.
+//! What the tests' literals share: the keys that the occurrences and the commands name, and the reader that reads a literal back.
 
 use serde::de::DeserializeOwned;
 use serde_json::Value;
