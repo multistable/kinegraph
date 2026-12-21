@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: Apache-2.0
+//! Numbers are one kind of value: `1` and `1.0` are the same value, and no value changes its
+//! type to be validated.
+
+use serde_json::json;
+
+use crate::unmet;
+
+/// A whole number written with a fraction is an integer, and one with a fraction is not.
+///
+/// Scenario: `"type": "integer"`, in the 2020-12 draft and in Draft 7, is given `1.0` and `1.5`.
+///
+/// Expected behavior:
+/// - `1.0` passes both;
+/// - `1.5` passes neither.
+#[test]
+fn a_whole_number_written_with_a_fraction_is_an_integer() {
+    let draft_7 = json!({"$schema": "http://json-schema.org/draft-07/schema#", "type": "integer"});
+    for schema in [json!({"type": "integer"}), draft_7] {
+        assert_eq!(unmet(&schema, &json!(1.0)), [], "{schema} takes 1.0");
+        assert_eq!(unmet(&schema, &json!(1.5)).len(), 1, "{schema} refuses 1.5");
+    }
+}
+
+/// `1` and `1.0` are one value wherever values are compared.
+///
+/// Scenario: `const` and `enum` that write one form are given the other, and `uniqueItems` is
+/// given a list of the two.
+///
+/// Expected behavior:
+/// - `const` and `enum` pass either form;
+/// - `uniqueItems` refuses the list, whose two items are one value.
+#[test]
+fn one_and_one_point_zero_are_one_value() {
+    for (schema, value) in [
+        (json!({"const": 1}), json!(1.0)),
+        (json!({"const": 1.0}), json!(1)),
+        (json!({"enum": [1, "a"]}), json!(1.0)),
+        (json!({"enum": [1.0]}), json!(1)),
+    ] {
+        assert_eq!(unmet(&schema, &value), [], "{schema} takes {value}");
+    }
+    assert_eq!(
+        unmet(&json!({"uniqueItems": true}), &json!([1, 1.0])).len(),
+        1
+    );
+}
+
+/// No value changes its type to be validated: text that writes a number is not a number, and a
+/// boolean is neither a number nor text.
+///
+/// Scenario: a number, `const` 1 and `"type": "boolean"` are given text and booleans that would
+/// pass if they were read as another type.
+///
+/// Expected behavior:
+/// - each is refused.
+#[test]
+fn no_value_changes_its_type_to_be_validated() {
+    for (schema, value) in [
+        (json!({"type": "number"}), json!("1")),
+        (json!({"const": 1}), json!(true)),
+        (json!({"const": 1}), json!("1")),
+        (json!({"type": "boolean"}), json!(1)),
+        (json!({"type": "string"}), json!(false)),
+        (json!({"type": "null"}), json!("")),
+    ] {
+        assert_eq!(unmet(&schema, &value).len(), 1, "{schema} refuses {value}");
+    }
+}

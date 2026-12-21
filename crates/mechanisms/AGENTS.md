@@ -13,6 +13,7 @@
 - [`crates/mechanisms/canonical`](canonical/AGENTS.md): RFC 8785's canonical form of a JSON value: one function from a value to its bytes, the only place that names the package that writes them.
 - [`crates/mechanisms/jsonata`](jsonata/AGENTS.md): `JSONata` and the paths that it writes: the bounds of a text and what an expression may not write, what an expression gives and reads, which expressions are paths, and the evaluation of each over JSON.
 - [`crates/mechanisms/predicate`](predicate/AGENTS.md): predicates: tests of subjects joined by `and`, `or` and `not`, the one equality of values, and patterns as the `regex` crate reads them.
+- [`crates/mechanisms/validator`](validator/AGENTS.md): JSON Schema's validation, in the 2020-12 draft and Draft 7: what a value does not meet, and why a schema is not read.
 
 ## Language
 
