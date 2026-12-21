@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The judge: one order for every request (API §3), over the table that the program hands it.
+//! The judge: one order for every request (API §3), over the calls that the program hands it.
 //!
 //! The first four steps read the head alone, so no byte of a body is read for a request that is refused by them: its body is read off and thrown away within the listener's bounds, and its caller reads the refusal. A refused body stays unparsed because `read_off` hands back no byte, which a reader holds: a suite sees no more than the reply. The fifth reads the body with the bound of the call that the request names. A request that fails two steps is refused by the earlier, and what a later step would say changes nothing of its reply (API §10, H1).
 
@@ -12,15 +12,15 @@ use output::{CredentialRefusedDetails, ForbiddenDetails, Refusal, TooLargeDetail
 use principals::{Authorization, Denied, Gate, NoPrincipal, Principal};
 use serde_json::{Map, Value};
 
-use crate::Table;
+use crate::Calls;
 use crate::body::{DEEPEST, names_json, object};
-use crate::row::Named;
+use crate::calls::Named;
 
-/// What judges every request that a server takes, but those of the routes that ask no credential (API §2), over a table whose calls in a space are answered by `S` and those outside every space by `O`.
+/// What judges every request that a server takes, but those of the routes that ask no credential (API §2), over calls of which those in a space are answered by `S` and those outside every space by `O`.
 #[derive(Clone, Debug)]
 pub struct Judge<S, O> {
     /// The calls that the server serves.
-    table: Table<S, O>,
+    calls: Calls<S, O>,
     /// What the server knows of credentials.
     gate: Gate,
     /// The listener's bounds, within which a refused request's body is read off.
@@ -42,7 +42,7 @@ pub enum Admitted<S, O> {
     /// A call in a space.
     InSpace {
         /// What the program answers its call by.
-        call: S,
+        answered: S,
         /// Who asks.
         principal: Principal,
         /// The space that its address names.
@@ -53,7 +53,7 @@ pub enum Admitted<S, O> {
     /// A call outside every space.
     Outside {
         /// What the program answers its call by.
-        call: O,
+        answered: O,
         /// Who asks.
         principal: Principal,
         /// Its body: one JSON object.
@@ -66,13 +66,13 @@ impl<S, O> Admitted<S, O> {
     const fn body_mut(&mut self) -> &mut Map<String, Value> {
         match self {
             Self::InSpace {
-                call: _,
+                answered: _,
                 principal: _,
                 space: _,
                 body,
             }
             | Self::Outside {
-                call: _,
+                answered: _,
                 principal: _,
                 body,
             } => body,
@@ -89,11 +89,11 @@ struct Passed<S, O> {
 }
 
 impl<S: Clone, O: Clone> Judge<S, O> {
-    /// Returns the judge of the calls of `table`, which knows credentials by `gate` and reads a refused request's body off within `bounds`.
+    /// Returns the judge of `calls`, which knows credentials by `gate` and reads a refused request's body off within `bounds`.
     #[must_use]
-    pub const fn new(table: Table<S, O>, gate: Gate, bounds: Bounds) -> Self {
+    pub const fn new(calls: Calls<S, O>, gate: Gate, bounds: Bounds) -> Self {
         Self {
-            table,
+            calls,
             gate,
             bounds,
         }
@@ -159,31 +159,31 @@ impl<S: Clone, O: Clone> Judge<S, O> {
                 NoPrincipal::ForeignOrigin => Refusal::ForeignOrigin,
             })?;
         let named = self
-            .table
+            .calls
             .named(&head.method, head.uri.path())
             .ok_or(Refusal::UnknownRoute)?;
         Ok(match named {
-            Named::InSpace(row, call, segment) => {
+            Named::InSpace(stated, answered, segment) => {
                 let space: Space = segment.parse().map_err(|_| Refusal::NotFound)?;
-                (principal.in_space(&space, row.route.permission)).map_err(denied)?;
+                (principal.in_space(&space, stated.route.permission)).map_err(denied)?;
                 Passed {
-                    body: row.body,
+                    body: stated.body,
                     admitted: Admitted::InSpace {
-                        call: call.clone(),
+                        answered: answered.clone(),
                         principal,
                         space,
                         body: Map::new(),
                     },
                 }
             }
-            Named::Outside(row, call) => {
-                if let Some(permission) = row.route.permission {
+            Named::Outside(stated, answered) => {
+                if let Some(permission) = stated.route.permission {
                     principal.outside(permission).map_err(denied)?;
                 }
                 Passed {
-                    body: row.body,
+                    body: stated.body,
                     admitted: Admitted::Outside {
-                        call: call.clone(),
+                        answered: answered.clone(),
                         principal,
                         body: Map::new(),
                     },

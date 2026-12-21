@@ -3,10 +3,13 @@
 //!
 //! Other languages read these files and never the Rust source, so a committed file that differs from its type would tell them something false. Writing and checking share one answer, [`Generated::stale`]: the example `schemas` writes the files, and CI and the tests ask whether one is stale.
 
+use std::borrow::Cow;
+
 use access::Whoami;
 use graphs::{Document, LockFile, Manifest};
+use runs::{Beat, BeatReply, Settle, SettleReply, Take, TakeReply};
 use schemars::transform::RecursiveTransform;
-use schemars::{JsonSchema, Schema, generate::SchemaSettings};
+use schemars::{JsonSchema, Schema, SchemaGenerator, generate::SchemaSettings, json_schema};
 use serde_json::{Map, Value, json};
 
 use crate::{Description, Problem, Reasons};
@@ -61,10 +64,37 @@ pub fn generated() -> Vec<Generated> {
             text: schema::<Whoami>(),
         },
         Generated {
+            path: "contracts/schemas/worker.v1.json",
+            text: schema::<WorkerCalls>(),
+        },
+        Generated {
             path: "contracts/reasons.json",
             text: format!("{:#}\n", json!(Reasons::all())),
         },
     ]
+}
+
+/// The worker's three calls, which one file states: the body of each and its reply, each under `$defs`, where a reader takes the one that it reads or writes.
+struct WorkerCalls;
+
+impl JsonSchema for WorkerCalls {
+    fn schema_name() -> Cow<'static, str> {
+        "WorkerCalls".into()
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "description": "What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and its reply, each under `$defs`. A body or a reply is judged by the definition of its own; any of them passes this one.",
+            "anyOf": [
+                generator.subschema_for::<Take>(),
+                generator.subschema_for::<TakeReply>(),
+                generator.subschema_for::<Beat>(),
+                generator.subschema_for::<BeatReply>(),
+                generator.subschema_for::<Settle>(),
+                generator.subschema_for::<SettleReply>(),
+            ],
+        })
+    }
 }
 
 /// Returns the JSON Schema of `T`, of the 2020-12 draft, as a file holds it.

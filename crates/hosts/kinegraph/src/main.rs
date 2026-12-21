@@ -78,7 +78,7 @@ const fn class(unread: &Unread) -> u8 {
         Unread::Unreadable {
             path: _,
             why: _,
-            at: _,
+            place: _,
         } => INVALID_INPUT,
     }
 }

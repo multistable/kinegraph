@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The table of calls: what each context states of each of its calls, and the call that a request's method and address name (API §3, step 2).
+//! The calls (API §7): what each context states of each of its calls, and the call that a request's method and address name (API §3, step 2).
 //!
-//! A call in a space and one outside every space are rows of two kinds, so that what answers a call in a space is always handed its space, and what answers one outside is handed none.
+//! A call in a space and one outside every space are calls of two kinds, so that what answers a call in a space is always handed its space, and what answers one outside is handed none.
 
 use access::Permission;
 use output::Context;
@@ -39,7 +39,7 @@ pub struct Outside {
 
 /// One call, as its context states it: how it is asked, [`InSpace`] or [`Outside`], and the most bytes that its body takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Row<R> {
+pub struct Call<R> {
     /// How it is asked, and the permission that it needs.
     pub route: R,
     /// The most bytes that its body takes: [`BODY`], but for a call that says more.
@@ -51,27 +51,27 @@ pub const BODY: usize = 2_097_152;
 
 /// Every call that a server serves: those in a space, each with what the program answers it by, `S`, and those outside every space, each with what it answers it by, `O`.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Table<S, O> {
+pub struct Calls<S, O> {
     /// The calls in a space.
-    in_space: Vec<(Row<InSpace>, S)>,
+    in_space: Vec<(Call<InSpace>, S)>,
     /// The calls outside every space.
-    outside: Vec<(Row<Outside>, O)>,
+    outside: Vec<(Call<Outside>, O)>,
 }
 
-/// A call of the table, `'t`, that a request's method and address, `'p`, name.
+/// One of the calls, `'t`, that a request's method and address, `'p`, name.
 pub(crate) enum Named<'t, 'p, S, O> {
     /// A call in the space whose segment of the address is the text, which is not yet known to be a space's name.
-    InSpace(&'t Row<InSpace>, &'t S, &'p str),
+    InSpace(&'t Call<InSpace>, &'t S, &'p str),
     /// A call outside every space.
-    Outside(&'t Row<Outside>, &'t O),
+    Outside(&'t Call<Outside>, &'t O),
 }
 
-impl<S, O> Table<S, O> {
-    /// Returns the table of the calls `in_space` and `outside`, each with what the program answers it by.
+impl<S, O> Calls<S, O> {
+    /// Returns the calls `in_space` and `outside`, each with what the program answers it by.
     #[must_use]
     pub fn new(
-        in_space: impl IntoIterator<Item = (Row<InSpace>, S)>,
-        outside: impl IntoIterator<Item = (Row<Outside>, O)>,
+        in_space: impl IntoIterator<Item = (Call<InSpace>, S)>,
+        outside: impl IntoIterator<Item = (Call<Outside>, O)>,
     ) -> Self {
         Self {
             in_space: in_space.into_iter().collect(),
@@ -80,13 +80,13 @@ impl<S, O> Table<S, O> {
     }
 
     /// Returns each call in a space, in the order given.
-    pub fn in_space(&self) -> impl Iterator<Item = &Row<InSpace>> {
-        self.in_space.iter().map(|(row, _)| row)
+    pub fn in_space(&self) -> impl Iterator<Item = &Call<InSpace>> {
+        self.in_space.iter().map(|(call, _)| call)
     }
 
     /// Returns each call outside every space, in the order given.
-    pub fn outside(&self) -> impl Iterator<Item = &Row<Outside>> {
-        self.outside.iter().map(|(row, _)| row)
+    pub fn outside(&self) -> impl Iterator<Item = &Call<Outside>> {
+        self.outside.iter().map(|(call, _)| call)
     }
 
     /// Returns the call that `method` and `path` name, or none where they name no route.
@@ -108,19 +108,19 @@ impl<S, O> Table<S, O> {
             Some((space, context, call))
         });
         let in_space = in_space.and_then(|(space, context, call)| {
-            let (row, answered) = self.in_space.iter().find(|(row, _)| {
+            let (stated, answered) = self.in_space.iter().find(|(stated, _)| {
                 *method == hyper::Method::POST
-                    && context == segment(row.route.context)
-                    && call == row.route.call
+                    && context == stated.route.context.name()
+                    && call == stated.route.call
             })?;
-            Some(Named::InSpace(row, answered, space))
+            Some(Named::InSpace(stated, answered, space))
         });
         in_space.or_else(|| {
-            let (row, answered) = self
+            let (stated, answered) = self
                 .outside
                 .iter()
-                .find(|(row, _)| is(row.route.method, method) && row.route.path == path)?;
-            Some(Named::Outside(row, answered))
+                .find(|(stated, _)| is(stated.route.method, method) && stated.route.path == path)?;
+            Some(Named::Outside(stated, answered))
         })
     }
 }
@@ -130,17 +130,5 @@ fn is(routed: Method, method: &hyper::Method) -> bool {
     match routed {
         Method::Get => *method == hyper::Method::GET,
         Method::Post => *method == hyper::Method::POST,
-    }
-}
-
-/// Returns the segment of an address that names a context.
-const fn segment(context: Context) -> &'static str {
-    match context {
-        Context::Intake => "intake",
-        Context::Rehearsals => "rehearsals",
-        Context::Runs => "runs",
-        Context::Releases => "releases",
-        Context::Graphs => "graphs",
-        Context::Access => "access",
     }
 }

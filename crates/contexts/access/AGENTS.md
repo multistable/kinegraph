@@ -10,9 +10,9 @@
 
 ## Map
 
-- `api/requests`: the judge of every request, in API §3's order, over the table that a host puts together from each context's rows; the replies of a refusal; and access's own row, `whoami`.
+- `api/requests`: the judge of every request, in API §3's order, over the calls that a host puts together from each context's; the replies of a refusal; and access's own call, `whoami`.
 - `application/whoami`: what `whoami` answers each kind of principal (principals §3).
-- `ports/deployed-spaces`: the port by which access learns the spaces in which something was deployed, with which a credential for every space is answered (principals §3), and the suite that each adapter passes.
+- `ports/deployed-spaces`: the port by which access learns the spaces in which something was deployed, with which a credential for every space is answered (principals §3); the suite that each adapter passes, and `at_once`, which runs it with no runtime; and, in its tests, `answering.rs`, the adapter that the tests of its callers include by its path.
 - `domain/principals`: a credential read into its principal, with the origin rule, and the principal judged in a space by the table of roles (principals §2 to §4).
 
 ## Language

@@ -8,6 +8,7 @@ use kinegraph_output::{
     CredentialRefusedDetails, ForbiddenDetails, MalformedDetails, Problem, Reason, Refusal,
     SenderUnprovenDetails, TooLargeDetails, VersionUnspokenDetails, generated,
 };
+use pointer::Pointer;
 use serde_json::{Value, json};
 
 use crate::schemas::complaints_at;
@@ -42,7 +43,7 @@ fn refusal(reason: Reason) -> Option<Refusal> {
             limit_bytes: 2_097_152,
         }),
         Reason::Malformed => Refusal::Malformed(MalformedDetails {
-            at: "/limit".to_owned(),
+            at: Pointer::root().key("limit"),
             expected: "an integer from 1 to 100".to_owned(),
             found: "string".to_owned(),
         }),
