@@ -106,32 +106,51 @@ fn a_file_of_members_nested_as_deep_as_the_bound_is_parsed() {
     assert!(parse(&members(256), None).is_ok());
 }
 
-/// A level that is closed is counted no more, by a closing bracket or a closing brace: a list of many empty lists, or of many empty objects, nests 2 deep.
+/// Of a character that JSON does not take and a level past the bound, the one written first is the finding, as the two are judged in two passes.
 ///
-/// Scenario: a list of 300 empty lists, and a list of 300 empty objects, each side by side, are parsed.
+/// Scenario: a form feed before lists and objects, alternately, opened 300 levels; and the same 300 levels with a form feed after them.
 ///
 /// Expected behavior:
-/// - each text is parsed, though it opens 301 brackets and braces.
+/// - the first is refused at the form feed, column 1, as a control character outside a text;
+/// - the second is refused at the 257th opening bracket, as a file nested past the bound.
 #[test]
-fn a_closed_level_is_counted_no_more() {
-    for empty in ["[]", "{}"] {
-        let text = format!("[{}]", vec![empty; 300].join(","));
-        assert!(parse(&text, None).is_ok(), "{empty}");
-    }
+fn of_a_character_and_a_level_past_the_bound_the_first_written_is_found() {
+    let feed = "The file is not JSON: U+000C, a control character, stands outside its texts in double quotes, where JSON's only white space is the space, the tab, the line feed and the carriage return.";
+    let before = format!("\u{c}{}", opened(300));
+    assert_eq!(refused(&before), [finding("", 1, 1, feed)]);
+    let after = format!("{}\u{c}", opened(300));
+    let column = opened(257).chars().count();
+    assert_eq!(refused(&after), [finding("", 1, column, &too_deep())]);
 }
 
-/// A bracket inside a text opens no level, nor does one after an escaped quote inside a text.
+/// Of a fault that the parser refuses and a level past the bound, the one written first is the finding, as the depth is judged apart from the parser.
 ///
-/// Scenario: lists nested 256 levels, the innermost holding the texts `"[[[{{{"` and `"\"[{"`, are parsed.
+/// Scenario: a list whose items miss a comma, a list whose item is a bare word, and a comment, each before lists and objects, alternately, opened 300 levels; and the same 300 levels with a comment after them.
 ///
 /// Expected behavior:
-/// - the text is parsed.
+/// - the first three are refused where the parser stopped, in its sentence: after the first item, where its comma belongs, at column 3; at the word, column 2; at the comment, column 1;
+/// - the last is refused at the 257th opening bracket, as a file nested past the bound.
 #[test]
-fn a_bracket_inside_a_text_opens_no_level() {
-    let text = format!(
-        "{}\"[[[{{{{{{\", \"\\\"[{{\"{}",
-        "[".repeat(256),
-        "]".repeat(256)
+fn of_a_fault_of_the_parser_and_a_level_past_the_bound_the_first_written_is_found() {
+    let comma = "The file is not JSON: a value follows an item or a member with no comma between them, as the digits after a number's leading 0 do.";
+    let word = "The file is not JSON: it writes what JSON does not, such as a word but true, false and null.";
+    let comment = "The file is not JSON: it holds a comment, and JSON has none.";
+    let levels = opened(300);
+    for (before, column, message) in [
+        ("[1 2, ", 3, comma),
+        ("[a, ", 2, word),
+        ("// c\n", 1, comment),
+    ] {
+        let text = format!("{before}{levels}");
+        assert_eq!(
+            refused(&text),
+            [finding("", 1, column, message)],
+            "{before:?}"
+        );
+    }
+    let column = opened(257).chars().count();
+    assert_eq!(
+        refused(&format!("{levels}// c")),
+        [finding("", 1, column, &too_deep())]
     );
-    assert!(parse(&text, None).is_ok(), "{text}");
 }

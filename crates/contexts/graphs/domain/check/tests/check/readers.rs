@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The check finds a text to be JSON exactly where `serde_json`'s reader does, but for a key named twice, and nesting from 128 levels to 256, where `serde_json`'s default reader stops.
 
+use json_strategies::values;
 use kinegraph_check::parse;
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
 use proptest::prop_assert;
 use proptest::sample::{Index, select};
 use proptest::test_runner::TestRunner;
 use serde_json::Value;
-
-use crate::values::values;
 
 /// How one character changes a text.
 #[derive(Debug, Clone, Copy)]

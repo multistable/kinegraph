@@ -13,14 +13,17 @@ publish.workspace = true
 workspace = true
 
 # hyper's types of a request and a reply, and `http-body-util` for a reply's body.
-# `serde_json` reads a body with its own bound on depth switched off, as the
-# body's nesting is counted first (`unbounded_depth`).
+# `found` says the kind of value that a body that is not taken holds.
+# `nesting` counts a body's nesting first, so `serde_json` reads it with its own
+# bound on depth switched off (`unbounded_depth`).
 [dependencies]
 access.workspace = true
 deployed-spaces.workspace = true
+found.workspace = true
 http-body-util = { version = "0.1.5", default-features = false }
 hyper = { version = "1.12.0", default-features = false }
 listen.workspace = true
+nesting.workspace = true
 output.workspace = true
 pointer.workspace = true
 principals.workspace = true

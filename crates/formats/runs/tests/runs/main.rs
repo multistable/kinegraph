@@ -10,6 +10,7 @@ mod occurrences;
 mod phases;
 #[cfg(test)]
 mod properties;
+mod secret_reads;
 mod states;
 mod statuses;
 mod written;

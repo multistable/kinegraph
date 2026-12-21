@@ -7,6 +7,7 @@ use graphs::{ErrorType, KindName, KindVersion, Name};
 use kinegraph_runs::{
     AttemptKey, Command, Ended, Error, FinishKey, JobKey, Run, SecretRead, Tag, TimerKey,
 };
+use pointer::Pointer;
 use serde_json::{Map, Value, json};
 
 use crate::calls::{KEY, written};
@@ -24,10 +25,10 @@ fn run() -> Option<Run> {
         kind: KindName("shop.refund".to_owned()),
         version: KindVersion("1".to_owned()),
         config,
-        secrets: vec![SecretRead {
-            name: "shop_key".parse().ok()?,
-            at: "/key".to_owned(),
-        }],
+        secrets: vec![SecretRead::new(
+            "shop_key".parse().ok()?,
+            Pointer::root().key("key"),
+        )?],
         timeout_seconds: NonZeroU32::new(60)?,
         not_before: "2026-12-21T09:30:00Z".parse().ok()?,
     })

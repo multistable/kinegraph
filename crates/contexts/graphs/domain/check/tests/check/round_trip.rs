@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A value that `serde_json` writes is parsed back into itself, each number as the double nearest to it, and every value in it is located.
 
+use json_strategies::values;
 use kinegraph_check::parse;
 use pointer::Pointer;
 use proptest::test_runner::TestRunner;
@@ -8,7 +9,6 @@ use proptest::{prop_assert, prop_assert_eq};
 use serde_json::{Number, Value};
 
 use crate::parsing::FILE;
-use crate::values::values;
 
 /// Returns `value` with each number as the double nearest to it.
 fn doubles(value: &Value) -> Value {

@@ -3,7 +3,8 @@
 //! that the `regex` crate does not read, a schema that its draft's own schema refuses, and a
 //! `$schema` or an `$id` below the root; and the references that resolve.
 
-use kinegraph_validator::{Found, Unmet, Unread, Validator};
+use found::Found;
+use kinegraph_validator::{Unmet, Unread, Validator};
 use serde_json::{Value, json};
 
 use crate::unmet;

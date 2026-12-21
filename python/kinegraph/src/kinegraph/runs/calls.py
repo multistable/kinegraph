@@ -79,18 +79,23 @@ class SettleVerdict(StrEnum):
     """The engine never handed the attempt out, and the settlement changes nothing."""
 
 
-class Violation(Model):
-    """Where a value does not pass, what was expected there, and the kind of value that was found."""
+class Found(StrEnum):
+    """The kind of value that stands at a position, or `missing` where no value stands, as at a key that a schema requires. It is written as its word, such as `boolean`."""
 
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    at: str
-    """A JSON Pointer (RFC 6901) to the position in the value, empty where the whole value is meant, as for a bound."""
-    expected: str
-    """What the schema, the bound or the rule expected there."""
-    found: str
-    """The kind of value that was found there, or `missing` where a required key, or the whole value, is not there."""
+    null = "null"
+    """`null`."""
+    boolean = "boolean"
+    """`true` or `false`."""
+    number = "number"
+    """A number, whole or not."""
+    string = "string"
+    """A string."""
+    array = "array"
+    """An array."""
+    object = "object"
+    """An object."""
+    missing = "missing"
+    """No value at all: a key that is required and not there, or no value where the whole value is meant."""
 
 
 class Take(Model):
@@ -124,12 +129,12 @@ class Take(Model):
 
 
 class SecretRead(Model):
-    """A read of a secret: the secret's name, and the position in the configuration that its value fills."""
+    """A read of a secret: the secret's name, and the position in the configuration that its value fills, which is never the whole configuration, so a read at the whole is refused."""
 
     name: Annotated[str, Field(max_length=63, pattern="^[a-z0-9]+([-_][a-z0-9]+)*$")]
     """The secret's name."""
-    at: Annotated[str, Field(pattern="^(/([^/~]|~[01])*)+$")]
-    """A JSON Pointer (RFC 6901) into `config` to the position that the value fills: a `/` and a key for each step, with `~0` for `~` and `~1` for `/`."""
+    at: Annotated[str, Field(min_length=1, pattern="^(/([^~/]|~[01])*)*$")]
+    """A JSON Pointer (RFC 6901) into `config` to the position that the value fills, which is never the whole configuration, and so never empty."""
 
 
 class BeatReply(Model):
@@ -164,13 +169,18 @@ class SettleReplyVerdict(Model):
     """What became of the settlement."""
 
 
-class SettleReplyViolated(Model):
-    """What `settle` answers where what was settled did not pass."""
+class Violation(Model):
+    """Where a value does not pass, what was expected there, and the kind of value that was found."""
 
-    verdict: Literal["violated"]
-    """`violated`: what was settled did not pass, and the attempt failed."""
-    violation: Violation
-    """Why what was settled did not pass."""
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    at: Annotated[str, Field(pattern="^(/([^~/]|~[01])*)*$")]
+    """A JSON Pointer (RFC 6901) to the position in the value, empty where the whole value is meant, as for a bound."""
+    expected: str
+    """What the schema, the bound or the rule expected there."""
+    found: Found
+    """The kind of value that was found there, or `missing` where a required key, or the whole value, is not there."""
 
 
 class EffectJob(Model):
@@ -222,6 +232,15 @@ class SettleFailure(Model):
     """The attempt's number, as the worker was handed it."""
     failure: Failure
     """Why the work did not succeed."""
+
+
+class SettleReplyViolated(Model):
+    """What `settle` answers where what was settled did not pass."""
+
+    verdict: Literal["violated"]
+    """`violated`: what was settled did not pass, and the attempt failed."""
+    violation: Violation
+    """Why what was settled did not pass."""
 
 
 class Job(RootModel[EffectJob]):

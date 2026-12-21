@@ -5,10 +5,11 @@
 //! The text is JSON as RFC 8259 writes it, and no more: no comment, no comma after the last
 //! item, no text in single quotes, no number in hexadecimal or with a plus sign, no control
 //! character in a text, outside a text no white space but JSON's four and no character beyond
-//! ASCII, and one value. One pass over the text judges each character that JSON writes nowhere
-//! or in a text only as an escape, and how deep the text nests: one that nests deeper than
-//! [`MOST_NESTING`] is refused at the bracket that opens the level past it, however deep it goes
-//! (bounds §1). The parser judges the rest. A `\u` escape that writes half of a surrogate pair
+//! ASCII, and one value. A pass over the text judges, apart, each character that JSON writes
+//! nowhere or in a text only as an escape, and how deep the text nests, as `nesting` counts it:
+//! one that nests deeper than [`MOST_NESTING`] is refused at the bracket that opens the level
+//! past it, however deep it goes (bounds §1). Of the two faults, the pass's is the one written
+//! first. The parser judges the rest. A `\u` escape that writes half of a surrogate pair
 //! alone, which RFC 8259's grammar writes, is refused too, as `serde_json` refuses it: no
 //! Unicode text can hold it.
 //!
@@ -37,6 +38,17 @@
 //! expression, a guard and a schema are kept as written. A document's findings stand in the
 //! order of the places that they point at, as the file writes them, and then by message as
 //! text (types §3).
+//!
+//! [`check_lock_file`] makes the [`LockFile`] that a project's parsed `kinds.lock.json` holds,
+//! its manifests each by its kind and version, or refuses it with every finding of it; a lock
+//! file with any finding gives none, and [`LockFile::empty`] is the one of a project of no kinds
+//! of its own (manifest §5). It refuses two manifests of one kind and version, at the second,
+//! and a manifest's kind with no namespace. Of a process's manifest and a trigger's it reads the
+//! shape, the kind and the version alone. An effect's it checks as manifest §7 refuses it, but
+//! for its examples' ports and values (item 10), an error type that the engine makes (item 11)
+//! and the error types that `non_retryable_error_types` names (item 12). Where it reads the type
+//! of a position in a manifest's schema, a `$ref`, a `$dynamicRef`, an `anyOf` and a `oneOf` are
+//! refused as not checked, since it reads none of them.
 
 mod check;
 mod finding;
@@ -44,6 +56,8 @@ mod findings;
 mod graph;
 mod kinds;
 mod lines;
+mod lock;
+mod names;
 mod parse;
 mod scan;
 mod structure;
@@ -52,5 +66,6 @@ mod syntax;
 pub use check::check;
 pub use finding::{Finding, Location};
 pub use graph::{Edge, Graph, Node, Shape};
+pub use lock::{LockFile, Manifest, check_lock_file};
 pub use parse::{Parsed, parse};
 pub use scan::MOST_NESTING;

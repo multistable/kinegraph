@@ -22,11 +22,11 @@ def sync(job: Job, config: Order) -> Slip:
     return Slip(slip_id=job.key + config.order_id)
 
 
-class Desk:
-    """A desk whose instances are called as a handler is."""
+class Till:
+    """A till whose instances are called as a handler is."""
 
     async def __call__(self, job: Job, config: Order) -> Slip:
-        """Order at the desk."""
+        """Order at the till."""
         return Slip(slip_id=job.key + config.order_id)
 
 
@@ -130,7 +130,7 @@ class Louder(Busy):  # noqa: D101 -- a docstring that is only its parent's is wh
     [
         pytest.param(sync, {}, "is an `async def`", id="not-async"),
         pytest.param(functools.partial(plain), {}, "a handler is a function", id="a-partial"),
-        pytest.param(Desk(), {}, "a handler is a function", id="a-callable"),
+        pytest.param(Till(), {}, "a handler is a function", id="a-callable"),
         pytest.param(lone, {}, "and then its configuration", id="one-parameter"),
         pytest.param(keyword_config, {}, "`config` is not a positional", id="keyword-config"),
         pytest.param(keywords_alone, {}, "`job` is not a positional", id="keywords-alone"),
