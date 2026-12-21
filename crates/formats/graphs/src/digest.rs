@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A digest, in the one form that deployments §1 writes: `sha256:` and then 64 hexadecimal digits, in lower case.
 //!
-//! A [`Digest`] is made by reading a text, of which only one of that form becomes one, or from the bytes of a SHA-256 hash, which it writes in that form, so whatever holds a `Digest` holds a digest as the page writes it. What it is the digest of, and working one out, are not here: the SHA-256 of a canonical form is the check's to make.
+//! A [`Digest`] is made by reading a text, which becomes one only where it is of that form, or from the 32 bytes of a SHA-256 hash, which it writes in that form, so whatever holds a `Digest` holds a digest as the page writes it. What it is the digest of, and working one out, are not here: the SHA-256 of a canonical form is the check's to make.
 
 use std::fmt::{self, Write as _};
 use std::str::FromStr;
@@ -27,8 +27,8 @@ impl Digest {
     /// How many characters a digest's text holds: the hash's name and its digits.
     const LENGTH: usize = Self::HASH.len() + Self::DIGITS;
 
-    /// Returns the digest of the 32 bytes of a SHA-256 hash, in the form that deployments §1
-    /// writes.
+    /// Returns the digest of the 32 bytes of a SHA-256 hash: `sha256:`, then two lower-case
+    /// hexadecimal digits for each byte, in order (deployments §1).
     ///
     /// # Examples
     ///

@@ -92,8 +92,9 @@ impl Graph {
     }
 
     /// Returns the manifests of the kinds that the document names and that are not kinegraph's
-    /// own, each once, by kind and then by version, each compared as text: those that a
-    /// revision holds by their digests beside the document's (deployments §1).
+    /// own, each once, by kind and then by version, each with its kind, its version and its
+    /// digest: those that a revision holds beside the document (deployments §1). A kind and a
+    /// version are ordered as text.
     #[must_use]
     pub fn manifests(&self) -> &[Manifest] {
         &self.manifests
