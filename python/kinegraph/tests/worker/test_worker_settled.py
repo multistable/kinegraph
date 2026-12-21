@@ -18,7 +18,7 @@ from kinegraph import Job, NotServed, StatedFailure, Worker, effect
 class Window(BaseModel):
     """When the payment desk opens again."""
 
-    model_config = ConfigDict(use_attribute_docstrings=True, serialize_by_alias=True)
+    model_config = ConfigDict(use_attribute_docstrings=True)
 
     opens_at: str = Field(alias="opensAt")
     """The hour at which it opens."""
