@@ -192,3 +192,28 @@ fn a_ref_where_the_type_of_a_position_is_read_is_refused_as_not_checked() {
     );
     assert_eq!(refused, [found(&format!("{cents}/$ref"), &message("$ref"))]);
 }
+
+/// `x-stated-by` is judged against `config` only where its fields were read.
+///
+/// Scenario: the port's `data` is stated by `data_schema`, which nothing declares, beside a
+/// configuration that is left out, and beside one that a `$ref` gives its type.
+///
+/// Expected behavior:
+/// - the configuration's one finding alone, each time: at the manifest where it is left out,
+///   and at the `$ref`.
+#[test]
+fn x_stated_by_is_not_judged_where_the_fields_of_config_were_not_read() {
+    let left_out = changed(stated_by(None, None), CONFIG, None);
+    let message = "The manifest of an effect states \"config\", and this one does not.";
+    assert_eq!(refused(&left_out), [found("/kinds/0", message)]);
+    let referred = changed(
+        stated_by(None, None),
+        CONFIG,
+        Some(json!({"$ref": "#/$defs/Config"})),
+    );
+    let message = "This build does not check \"$ref\" where the type of a position is read.";
+    assert_eq!(
+        refused(&referred),
+        [found(&format!("{CONFIG}/$ref"), message)]
+    );
+}

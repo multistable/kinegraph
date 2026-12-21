@@ -116,9 +116,7 @@ pub(super) fn judge(
     let config_at = at.key("config");
     let config = findings.required(at, object, Object::Effect, "config");
     let config = config.and_then(|config| findings.schema(&config_at, config));
-    if let Some(config) = &config {
-        configuration(findings, &config_at, config);
-    }
+    let config = config.filter(|config| configuration(findings, &config_at, config));
     if let Some(ports) = findings.required(at, object, Object::Effect, "ports") {
         let config = config.as_ref().map(|config| (&config_at, config));
         self::ports(findings, &at.key("ports"), ports, config);
@@ -154,12 +152,14 @@ fn at_least(value: &Value, least: f64) -> bool {
 }
 
 /// Judges `config`, at `at`: the schema of an exact object, and what each `x-takes` in it says
-/// (manifest §2, §7, 3 and 4).
-fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Value>) {
+/// (manifest §2, §7, 3 and 4). Returns whether its fields were read: where a `$ref` gives it
+/// its type, they were not.
+fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Value>) -> bool {
     let exact = schemas::object(config)
         && config.get("additionalProperties") == Some(&Value::Bool(false))
         && !config.contains_key("patternProperties");
-    if !schemas::referred(findings, at, config) && !exact {
+    let referred = schemas::referred(findings, at, config);
+    if !referred && !exact {
         let message = "\"config\" is the schema of an exact object, which says \"type\": \
                        \"object\" and \"additionalProperties\": false, with no \
                        \"patternProperties\", and this schema does not.";
@@ -179,11 +179,12 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
             format!("\"x-takes\" says {quoted} at a position that text does not fit, and {gives}.");
         findings.add(at.key("x-takes"), message);
     });
+    !referred
 }
 
 /// Judges an effect's `ports`, at `at`: `main` alone, with the schema of what it emits, and no
-/// `closes` or `cap`; and each `x-stated-by` in that schema, against `config` where it was read
-/// (manifest §3, §7, 5 and 8).
+/// `closes` or `cap`; and each `x-stated-by` in that schema, against `config` and where it
+/// stands, where its fields were read (manifest §3, §7, 5 and 8).
 fn ports(
     findings: &mut Findings,
     at: &Pointer,
@@ -239,10 +240,6 @@ fn main(
     let Some(schema) = schema.and_then(|schema| findings.schema(&at.key("schema"), schema)) else {
         return;
     };
-    let declared = config
-        .and_then(|(_, config)| config.get("properties"))
-        .and_then(Value::as_object);
-    let covered = config.is_some_and(|(_, config)| config.contains_key("x-takes"));
     schemas::positions(&schema, &at.key("schema"), &mut |position, at| {
         let Some(stated_by) = position.get("x-stated-by") else {
             return;
@@ -253,9 +250,12 @@ fn main(
             findings.add(at, message.to_owned());
             return;
         };
+        let Some((config_at, config)) = config else {
+            return;
+        };
         let quoted = Value::from(name);
-        let field = declared.and_then(|declared| declared.get(name));
-        let Some(field) = field else {
+        let declared = config.get("properties").and_then(Value::as_object);
+        let Some(field) = declared.and_then(|declared| declared.get(name)) else {
             let message = format!(
                 "\"x-stated-by\" names a field that \"config\" declares, and it declares no {quoted}."
             );
@@ -263,17 +263,16 @@ fn main(
             return;
         };
         let field = field.as_object();
-        let field_at = config.map(|(config, _)| config.key("properties").key(name));
-        let referred = field
-            .zip(field_at.as_ref())
-            .is_some_and(|(field, field_at)| schemas::referred(findings, field_at, field));
+        let field_at = config_at.key("properties").key(name);
+        let referred = field.is_some_and(|field| schemas::referred(findings, &field_at, field));
         if !referred && !field.is_some_and(schemas::object) {
             let message = format!(
                 "\"x-stated-by\" names a field that holds an object, and {quoted} does not."
             );
             findings.add(at.clone(), message);
         }
-        if covered || field.is_some_and(|field| field.contains_key("x-takes")) {
+        let mut covered = [Some(config), field].into_iter().flatten();
+        if covered.any(|schema| schema.contains_key("x-takes")) {
             let message = format!(
                 "\"x-stated-by\" names a field that takes no expression, and {quoted} takes one."
             );

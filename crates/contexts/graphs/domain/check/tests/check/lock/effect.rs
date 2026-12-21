@@ -72,8 +72,8 @@ fn an_effect_holds_none_of_the_fields_of_a_process() {
 /// `cap`; and no manifest states a port named `error` or `failed`.
 ///
 /// Scenario: the effect's ports are a list; hold `reply` in place of `main`; hold `error` and
-/// `failed` beside `main`; give `main` `closes` and `cap`; leave out its schema; or make it a
-/// list.
+/// `failed` beside `main`; give `main` `closes` and `cap`, or a field `x`; leave out its
+/// schema; or make it a list.
 ///
 /// Expected behavior:
 /// - each finding at the value that is wrong, the ports where `main` is left out, and the port
@@ -113,6 +113,9 @@ fn an_effect_states_main_alone_with_its_schema() {
             found("/kinds/0/ports/main/cap", &message("cap")),
         ]
     );
+    let message = "A port of an effect takes no field \"x\".";
+    let other = refused_with("/kinds/0/ports/main/x", Some(json!(1)));
+    assert_eq!(other, [found("/kinds/0/ports/main/x", message)]);
     let message = "A port of an effect states \"schema\", and this one does not.";
     let no_schema = refused_with("/kinds/0/ports/main/schema", None);
     assert_eq!(no_schema, [found("/kinds/0/ports/main", message)]);
@@ -280,11 +283,12 @@ fn connection_is_required_or_optional() {
 /// gave, and no other field.
 ///
 /// Scenario: `examples` is an object; the example holds a field `x`; its `with` is a list, or
-/// holds an expression two levels down, in a list; its port is `no port`; its `output` is left
-/// out; and, in a lock file that is taken, its `with` holds an object that is no expression.
+/// holds an expression two levels down, in a list; its port is `no port`; its `with`, its port
+/// and its `output` are each left out; and, in a lock file that is taken, its `with` holds an
+/// object that is no expression.
 ///
 /// Expected behavior:
-/// - each is refused with its one finding, at the value, or at the example where `output` is
+/// - each is refused with its one finding, at the value, or at the example where a field is
 ///   left out.
 #[test]
 fn an_example_holds_literals_a_port_by_its_name_and_what_the_port_gave() {
@@ -311,11 +315,11 @@ fn an_example_holds_literals_a_port_by_its_name_and_what_the_port_gave() {
     let message = "This is not a name, which is one or more of letters, digits, `_` and `-`.";
     let port = refused_with(&format!("{at}/port"), Some(json!("no port")));
     assert_eq!(port, [found(&format!("{at}/port"), message)]);
-    let message = "An example states \"output\", and this one does not.";
-    assert_eq!(
-        refused_with(&format!("{at}/output"), None),
-        [found(at, message)]
-    );
+    for field in ["with", "port", "output"] {
+        let message = format!("An example states \"{field}\", and this one does not.");
+        let refused = refused_with(&format!("{at}/{field}"), None);
+        assert_eq!(refused, [found(at, &message)], "{field}");
+    }
     let object = json!({"order_id": "o1", "cents": 500, "note": {"expr": "input"}});
     assert!(taken_with(&with, Some(object)));
 }
