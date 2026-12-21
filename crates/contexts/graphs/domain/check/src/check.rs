@@ -8,6 +8,7 @@ use graphs::{Join, KindName, KindVersion, Name, OnError, WorkflowName};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
+use crate::digest::digest;
 use crate::finding::Finding;
 use crate::findings::{Findings, Object};
 use crate::graph::{Edge, Graph, Node, Shape};
@@ -190,6 +191,7 @@ fn document(findings: &mut Findings, value: &Value, lock_file: &LockFile) -> Opt
     let output = document.get("output").cloned();
     let manifests = manifests.into_values().collect();
     Some(Graph::new(
+        digest(value),
         name?,
         input_schema,
         output,

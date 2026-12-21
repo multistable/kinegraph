@@ -13,7 +13,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import Field, JsonValue, RootModel
+from pydantic import Field, JsonValue, RootModel, StringConstraints
 
 from kinegraph.model import Model
 
@@ -143,6 +143,97 @@ class VersionUnspokenDetails(Model):
     """The versions of the protocol that the server speaks."""
 
 
+class Finding(Model):
+    """One thing that the check finds wrong in a document, a manifest or a lock file, as it reports one: `at`, a JSON Pointer (RFC 6901) into what it is of, and `message`, one sentence that says what is wrong, and the mend where a page states one (types §3).
+
+    The check's own finding is this one with its place in a file, `file`, `line` and `column`, where it read one. A finding of a deployment has no such place, since a deployment gives its documents and its manifests in a request (types §3, deployments §2).
+    """
+
+    at: Annotated[str, Field(pattern="^(/([^~/]|~[01])*)*$")]
+    """A JSON Pointer (RFC 6901) into the document, the manifest or the lock file that the finding is of."""
+    message: str
+    """One sentence that says what is wrong, and the mend where a page states one."""
+
+
+class DeploymentDocumentRefused(Model):
+    """`document_refused`, item 5 of deployments §8: "a document that the check refuses, with the check's findings as the reasons": one reason for each finding."""
+
+    reason: Literal["document_refused"]
+    workflows: Annotated[
+        list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
+        Field(max_length=1),
+    ]
+    """The workflow that the document names, or none where the document states no name that can be read: the schema states none or one, and the writer keeps it."""
+    finding: Finding
+    """One of the check's findings of the document."""
+
+
+class DeploymentPlaceholder(Model):
+    """`placeholder`, item 6 of deployments §8: "a document that holds a placeholder"."""
+
+    reason: Literal["placeholder"]
+    workflows: Annotated[
+        list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
+        Field(max_length=1, min_length=1),
+    ]
+    """The workflow that the document names: the schema states exactly one, and the writer keeps it."""
+
+
+class DeploymentCalleeNotLive(Model):
+    """`callee_not_live`, item 7 of deployments §8: "a call whose callee would not be live, or has no `on_call` trigger"."""
+
+    reason: Literal["callee_not_live"]
+    workflows: Annotated[
+        list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
+        Field(min_length=1),
+    ]
+    """The workflows that the reason is about: the schema states at least one, and the writer keeps it."""
+
+
+class DeploymentCallerUnfit(Model):
+    """`caller_unfit`, item 8 of deployments §8: "a caller that does not fit its callee: in its `arguments`, in a port that is no emit of the callee, in a read that the callee's interface does not type or that does not fit where it goes, or in a message edge whose `receive` is no receive of the callee or whose payload does not fit it"."""
+
+    reason: Literal["caller_unfit"]
+    workflows: Annotated[
+        list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
+        Field(min_length=1),
+    ]
+    """The workflows that the reason is about: the schema states at least one, and the writer keeps it."""
+
+
+class DeploymentCallPortCap(Model):
+    """`call_port_cap`, item 9 of deployments §8: "a call inside a region with a port for an emit whose `cap` is above 1"."""
+
+    reason: Literal["call_port_cap"]
+    workflows: Annotated[
+        list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
+        Field(min_length=1),
+    ]
+    """The workflows that the reason is about: the schema states at least one, and the writer keeps it."""
+
+
+class DeploymentCallCycle(Model):
+    """`call_cycle`, item 10 of deployments §8: "calls that make a cycle"."""
+
+    reason: Literal["call_cycle"]
+    workflows: Annotated[
+        list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
+        Field(min_length=1),
+    ]
+    """The workflows that the reason is about: the schema states at least one, and the writer keeps it."""
+
+
+class DeploymentSlugTwice(Model):
+    """`slug_twice`, item 11 of deployments §8: "two triggers with one slug"."""
+
+    reason: Literal["slug_twice"]
+    workflows: Annotated[
+        list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
+        Field(min_length=1),
+    ]
+    """The workflows that the reason is about: the schema states at least one, and the writer keeps it."""
+
+
 class SenderUnprovenDetails(Model):
     """The details of `sender_unproven`."""
 
@@ -185,6 +276,91 @@ class ForbiddenDetails(Model):
     """The principal's role in the space. Where a route names no space, it is there only where the credential is for every space."""
 
 
+class DeploymentAloneRefusal(Model):
+    """Refused at the second stage, `alone`: each document alone, which the check reads beside the manifests."""
+
+    stage: Literal["alone"]
+    reasons: Annotated[list[DeploymentDocumentRefused | DeploymentPlaceholder], Field(min_length=1)]
+    """Every reason that the stage found: the schema states at least one, and the writer keeps it."""
+
+
+class DeploymentTogetherRefusal(Model):
+    """Refused at the third stage, `together`: the workflows together, over what the deployment would leave."""
+
+    stage: Literal["together"]
+    reasons: Annotated[
+        list[
+            DeploymentCalleeNotLive
+            | DeploymentCallerUnfit
+            | DeploymentCallPortCap
+            | DeploymentCallCycle
+            | DeploymentSlugTwice
+        ],
+        Field(min_length=1),
+    ]
+    """Every reason that the stage found: the schema states at least one, and the writer keeps it."""
+
+
+class DeploymentNameTwice(Model):
+    """`name_twice`, item 1 of deployments §8: "two of the workflows that it states have one name"."""
+
+    reason: Literal["name_twice"]
+    workflows: Annotated[
+        list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
+        Field(max_length=1, min_length=1),
+    ]
+    """The name that two of the workflows have: the schema states exactly one, and the writer keeps it."""
+
+
+class DeploymentDigestUnknown(Model):
+    """`digest_unknown`, item 2 of deployments §8: "a workflow is stated with a digest that is not written as §1 says, or that names no revision of that workflow"."""
+
+    reason: Literal["digest_unknown"]
+    workflows: Annotated[
+        list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
+        Field(max_length=1, min_length=1),
+    ]
+    """The workflow that is stated so: the schema states exactly one, and the writer keeps it."""
+
+
+class DeploymentManifestUnasked(Model):
+    """`manifest_unasked`, item 3 of deployments §8: "a manifest is given of a kind and version that none of the documents it was given names, or of a kind that is kinegraph's own, or two are given of one kind and version"."""
+
+    reason: Literal["manifest_unasked"]
+    workflows: Annotated[
+        list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
+        Field(max_length=0),
+    ]
+    """Empty: the reason is about a manifest, and about no workflow. The schema states none, and the writer keeps it."""
+    kind: Annotated[
+        str,
+        Field(
+            pattern="^([a-z][a-z0-9_]*\\.[A-Za-z0-9_.-]{1,128}|[A-Za-z0-9_-]{1,128})@[A-Za-z0-9_.-]{1,64}$"
+        ),
+    ]
+    """The manifest's kind with its version, as a node writes them."""
+
+
+class DeploymentManifestRefused(Model):
+    """`manifest_refused`, item 4 of deployments §8: "a manifest that the check refuses", with one of the check's findings."""
+
+    reason: Literal["manifest_refused"]
+    workflows: Annotated[
+        list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]],
+        Field(max_length=0),
+    ]
+    """Empty: the reason is about a manifest, and about no workflow. The schema states none, and the writer keeps it."""
+    kind: Annotated[
+        str | None,
+        Field(
+            pattern="^([a-z][a-z0-9_]*\\.[A-Za-z0-9_.-]{1,128}|[A-Za-z0-9_-]{1,128})@[A-Za-z0-9_.-]{1,64}$"
+        ),
+    ] = None
+    """The manifest's kind with its version, as a node writes them. It is left out in one case alone: where the manifest states no kind and version that can be read."""
+    finding: Finding
+    """One of the check's findings of the manifest."""
+
+
 class MalformedDetails(Model):
     """The details of `malformed`, said as a violation says them (types §2.5). They never hold the value."""
 
@@ -194,3 +370,26 @@ class MalformedDetails(Model):
     """What the route takes there."""
     found: Found | Literal["not JSON"]
     """The kind of value that is there, or `not JSON` where the body is not JSON."""
+
+
+class DeploymentGivenRefusal(Model):
+    """Refused at the first stage, `given`: what the deployment was given, the workflows that it states and the manifests."""
+
+    stage: Literal["given"]
+    reasons: Annotated[
+        list[
+            DeploymentNameTwice
+            | DeploymentDigestUnknown
+            | DeploymentManifestUnasked
+            | DeploymentManifestRefused
+        ],
+        Field(min_length=1),
+    ]
+    """Every reason that the stage found: the schema states at least one, and the writer keeps it."""
+
+
+class DeploymentRefusal(
+    RootModel[DeploymentGivenRefusal | DeploymentAloneRefusal | DeploymentTogetherRefusal]
+):
+    root: DeploymentGivenRefusal | DeploymentAloneRefusal | DeploymentTogetherRefusal
+    """A deployment that is not made: the stage that refused it, which is the last that judged it, and every reason that the stage found (deployments §3, §8). The schema states that there is at least one, and the writer keeps it."""
