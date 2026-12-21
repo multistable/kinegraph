@@ -2,8 +2,8 @@
 //! The schemas in an effect's manifest, as far as the check reads them (manifest §2, §3, §7;
 //! types §2.1): `config` is an exact object's, `x-takes` says one of three and `template` or
 //! `secret` stands only where text fits, `x-stated-by` stands alone in its position and names
-//! an object field of `config` that takes no expression, and a `$ref`, a `$dynamicRef`, an `anyOf` or a `oneOf` where a
-//! position's type is read is refused as not checked.
+//! an object field of `config` that takes no expression, and a `$ref`, a `$dynamicRef`, an
+//! `anyOf` or a `oneOf` where a position's type is read is refused as not checked.
 
 use serde_json::{Value, json};
 

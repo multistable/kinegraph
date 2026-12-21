@@ -6,9 +6,10 @@
 //!
 //! What this build does not check is refused, never tried: a node of a kind whose manifest
 //! states `non_retryable_error_types` or `connection`; a node's own `non_retryable_error_types`
-//! and `connection`; what a position that takes a template or a secret holds; and a literal at
-//! any position but one that `x-stated-by` names, since the check would read the position's
-//! type to judge it. An expression stands where its position takes one, and its text is kept
+//! and `connection`; what a position that takes a template or a secret holds; a literal at any
+//! position but one that `x-stated-by` names, since the check would read the position's type to
+//! judge it; and, in a schema that a field named by `x-stated-by` holds, a reference, a base, an
+//! anchor or `$schema`, which would be resolved against the port's whole schema. An expression stands where its position takes one, and its text is kept
 //! as written.
 
 use std::collections::BTreeSet;
@@ -121,11 +122,44 @@ fn configuration(
                 findings.add(at, message.to_owned());
             }
             (None, Form::Literal) if stated_by.contains(field.as_str()) => {
-                findings.schema(&at, value);
+                if let Some(schema) = findings.schema(&at, value) {
+                    referring(findings, &at, &schema);
+                }
             }
             (Some(Takes::Expression) | None, Form::Literal) => literal(findings, at),
         }
     }
+}
+
+/// The keywords that a schema resolves against the root of the whole that it stands in: a
+/// reference, a base, an anchor and the dialect.
+const REFERRING: [&str; 6] = [
+    "$ref",
+    "$dynamicRef",
+    "$id",
+    "$anchor",
+    "$dynamicAnchor",
+    "$schema",
+];
+
+/// Adds a finding at each keyword of [`REFERRING`] at a position of `schema`, the schema that a
+/// node's field at `at` states for a position of a port: put in whole at that position of
+/// `main`'s schema, it would be resolved against the port's whole schema, where types §2.1
+/// reads it on its own. A value of `enum`, `const`, `default` or `examples` is no position.
+fn referring(findings: &mut Findings, at: &Pointer, schema: &Map<String, Value>) {
+    schemas::positions(schema, at, &mut |position, at| {
+        for keyword in REFERRING
+            .into_iter()
+            .filter(|keyword| position.contains_key(*keyword))
+        {
+            let quoted = Value::from(keyword);
+            let message = format!(
+                "This build does not check {quoted} in a schema that a node states for a position \
+                 of a port, since it would be resolved against the port's whole schema."
+            );
+            findings.add(at.key(keyword), message);
+        }
+    });
 }
 
 /// Adds the finding, at `at`, of what a position that takes `what`, a template or a secret,
@@ -164,7 +198,11 @@ fn stated_by(stated: &Map<String, Value>) -> BTreeSet<String> {
 
 /// Returns the shape of a node of an effect, `object`, by its kind's `manifest`: its `retry`
 /// and `timeout_seconds` resolved, the schema of what it emits on `main`, and its configuration
-/// as written. None where a value that it reads is not of its form, which the check has refused.
+/// as written.
+///
+/// None where a value that it reads is not of its form, and only then: the lock file's check
+/// refuses such a value in the manifest, and [`judge`] in the node, each with a finding, so a
+/// node of no shape always stands beside a finding, and the check never refuses with none.
 pub(crate) fn effect(object: &Map<String, Value>, manifest: &Manifest) -> Option<Shape> {
     let stated = manifest.written();
     let schema = stated

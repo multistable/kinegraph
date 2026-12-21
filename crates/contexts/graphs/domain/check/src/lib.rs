@@ -43,8 +43,10 @@
 //! node of any other kind, of a process or a trigger, a wait's `until`, a message edge, and of
 //! an effect's node `non_retryable_error_types`, `connection`, what a template's or a secret's
 //! position holds and a literal whose position's type it would read, with a finding that says
-//! "This build does not check" and what: the kind with its version, or the field by its name.
-//! An expression, a guard and a schema are kept as written. A wait's length, a field of an
+//! "This build does not check" and what: the kind with its version, or the field by its name;
+//! and so a reference, a base, an anchor or `$schema` in a schema that a node states for a
+//! position of a port. An expression, a guard and a schema are kept as written, but for an
+//! effect's schema of `main`, in which each position that the node states is the node's schema. A wait's length, a field of an
 //! effect's configuration and an example's `with` refuse an object with the key `$expr` that is
 //! no expression, one with another key or whose `$expr` is not text: it is no literal either
 //! (document §4). A node's [`Shape`] holds its work: a trigger's event, a transform's value, a

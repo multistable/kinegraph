@@ -76,29 +76,54 @@ pub(crate) fn positions(
     visit(schema, at);
     for (keyword, value) in schema {
         let at = at.key(keyword);
-        let inside: Vec<(Pointer, &Value)> = match value {
-            Value::Object(_) if ONE.contains(&keyword.as_str()) => vec![(at, value)],
-            Value::Object(object) if BY_KEY.contains(&keyword.as_str()) => object
-                .iter()
-                .map(|(key, value)| (at.key(key), value))
-                .collect(),
-            Value::Array(items) if LISTED.contains(&keyword.as_str()) => items
-                .iter()
-                .enumerate()
-                .map(|(index, value)| (at.index(index), value))
-                .collect(),
-            Value::Null
-            | Value::Bool(_)
-            | Value::Number(_)
-            | Value::String(_)
-            | Value::Array(_)
-            | Value::Object(_) => Vec::new(),
-        };
-        for (at, value) in inside {
-            if let Some(schema) = value.as_object() {
-                positions(schema, &at, visit);
+        match held(keyword, value) {
+            Held::One(schema) => positions(schema, &at, visit),
+            Held::ByKey(schemas) => {
+                for (key, value) in schemas {
+                    if let Some(schema) = value.as_object() {
+                        positions(schema, &at.key(key), visit);
+                    }
+                }
             }
+            Held::Listed(schemas) => {
+                for (index, value) in schemas.iter().enumerate() {
+                    if let Some(schema) = value.as_object() {
+                        positions(schema, &at.index(index), visit);
+                    }
+                }
+            }
+            Held::Not => {}
         }
+    }
+}
+
+/// How the value of a keyword holds schemas: one, an object of them by key, a list of them, or
+/// none, as a value of `const`, `enum`, `default` or `examples`, or of any keyword that holds no
+/// schema.
+enum Held<'v> {
+    /// The value is one schema.
+    One(&'v Map<String, Value>),
+    /// The value is an object of schemas, each by its key.
+    ByKey(&'v Map<String, Value>),
+    /// The value is a list of schemas.
+    Listed(&'v [Value]),
+    /// The value holds no schema.
+    Not,
+}
+
+/// Returns how `value`, the value of `keyword`, holds schemas. Both [`positions`] and
+/// [`replaced`] read a schema through it, so that the two walk the same positions.
+fn held<'v>(keyword: &str, value: &'v Value) -> Held<'v> {
+    match value {
+        Value::Object(schema) if ONE.contains(&keyword) => Held::One(schema),
+        Value::Object(schemas) if BY_KEY.contains(&keyword) => Held::ByKey(schemas),
+        Value::Array(schemas) if LISTED.contains(&keyword) => Held::Listed(schemas),
+        Value::Null
+        | Value::Bool(_)
+        | Value::Number(_)
+        | Value::String(_)
+        | Value::Array(_)
+        | Value::Object(_) => Held::Not,
     }
 }
 
@@ -113,36 +138,43 @@ pub(crate) fn replaced(
     if let Some(schema) = replace(schema) {
         return schema;
     }
-    let mut inside = |value: &Value| match value {
+    let mut rebuilt = Map::new();
+    for (keyword, value) in schema {
+        let value = match held(keyword, value) {
+            Held::One(schema) => Value::Object(replaced(schema, replace)),
+            Held::ByKey(schemas) => {
+                let mut by_key = Map::new();
+                for (key, value) in schemas {
+                    by_key.insert(key.clone(), within(value, replace));
+                }
+                Value::Object(by_key)
+            }
+            Held::Listed(schemas) => {
+                let mut listed = Vec::new();
+                for value in schemas {
+                    listed.push(within(value, replace));
+                }
+                Value::Array(listed)
+            }
+            Held::Not => value.clone(),
+        };
+        rebuilt.insert(keyword.clone(), value);
+    }
+    rebuilt
+}
+
+/// Returns `value`, which stands where a schema may, [`replaced`] where it is a position, and
+/// as written where it is `true` or `false`, or any other value.
+fn within(
+    value: &Value,
+    replace: &mut impl FnMut(&Map<String, Value>) -> Option<Map<String, Value>>,
+) -> Value {
+    match value {
         Value::Object(schema) => Value::Object(replaced(schema, replace)),
         Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) => {
             value.clone()
         }
-    };
-    schema
-        .iter()
-        .map(|(keyword, value)| {
-            let value = match value {
-                Value::Object(_) if ONE.contains(&keyword.as_str()) => inside(value),
-                Value::Object(object) if BY_KEY.contains(&keyword.as_str()) => Value::Object(
-                    object
-                        .iter()
-                        .map(|(key, value)| (key.clone(), inside(value)))
-                        .collect(),
-                ),
-                Value::Array(items) if LISTED.contains(&keyword.as_str()) => {
-                    Value::Array(items.iter().map(&mut inside).collect())
-                }
-                Value::Null
-                | Value::Bool(_)
-                | Value::Number(_)
-                | Value::String(_)
-                | Value::Array(_)
-                | Value::Object(_) => value.clone(),
-            };
-            (keyword.clone(), value)
-        })
-        .collect()
+    }
 }
 
 /// Returns the types that `position`'s own `type` names, as written; none where it names none.
