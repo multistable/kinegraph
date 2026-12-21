@@ -5,3 +5,11 @@
 # 5ab447bd31afb14566779abdb615758c324d802e, by The munus Authors.
 [alias]
 xtask = "run --locked --quiet --package xtask --"
+
+# This repository's own, not from munus. With it, proptest's default runner
+# keeps no file of the cases that failed and says nothing of one, so every
+# property test takes the default runner. Without it, a runner that knows its
+# test's source file writes one beside it, and one that does not says so at
+# every run. proptest reads the variable's presence alone, whatever its value.
+[env]
+PROPTEST_DISABLE_FAILURE_PERSISTENCE = "1"
