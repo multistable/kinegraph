@@ -764,6 +764,7 @@
       "properties": {
         "at": {
           "type": "string",
+          "pattern": "^(/([^~/]|~[01])*)*$",
           "description": "A JSON Pointer (RFC 6901) to the position in the body, empty where the whole body is meant."
         },
         "expected": {

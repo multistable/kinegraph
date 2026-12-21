@@ -353,7 +353,7 @@ fn full_node(id: &str, on_error: OnError, exhausted: Exhausted, when: Guard) -> 
         on_error: Some(on_error),
         retry: Some(full_retry(Some(exhausted), Some(3600))),
         timeout_seconds: Some(30),
-        connection: Some("shop".to_owned()),
+        connection: "shop".parse().ok(),
         with: Some(every_configuration_value()),
         ..node(id, "shop.refund@1")
     }

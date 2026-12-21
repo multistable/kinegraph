@@ -1,15 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the answer of `whoami` writes.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
-use kinegraph_access::{Role, Space, Whoami};
+use kinegraph_access::{Role, Whoami};
 use serde_json::json;
 
-/// Returns a space by its name, or none where the name is no space's.
-fn space(name: &str) -> Option<Space> {
-    name.parse().ok()
-}
+use crate::by_name::{space, spaces};
 
 /// The development identity is written where a role goes, as a credential for every space is, in `every_space` and in each space.
 ///
@@ -20,7 +17,7 @@ fn space(name: &str) -> Option<Space> {
 #[test]
 fn the_development_identity_is_written_where_a_role_goes() {
     let answer = Whoami::Development {
-        deployed: BTreeSet::from([space("team-b").unwrap(), space("team-a").unwrap()]),
+        deployed: spaces(&["team-b", "team-a"]).unwrap(),
     };
 
     assert_eq!(
@@ -44,7 +41,7 @@ fn a_credential_for_every_space_writes_its_one_role() {
     let answer = Whoami::EverySpace {
         principal: "listed:watch".to_owned(),
         role: Role::Viewer,
-        deployed: BTreeSet::from([space("team-a").unwrap()]),
+        deployed: spaces(&["team-a"]).unwrap(),
     };
 
     assert_eq!(

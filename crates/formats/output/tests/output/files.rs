@@ -2,6 +2,7 @@
 //! The committed files against the types that they are written from.
 
 use kinegraph_output::{Generated, generated};
+use pointer::Pointer;
 
 /// The schema of `describe`, as the repository holds it.
 const DESCRIBE: &str = include_str!("../../../../../contracts/schemas/describe.v1.json");
@@ -51,7 +52,7 @@ fn a_planted_schema_is_stale() {
 /// Scenario: each file that the crate generates is compared with the one at its path in the repository.
 ///
 /// Expected behavior:
-/// - there are eight: the schemas of `describe`, of a document, of a manifest, of a lock file, of a problem, of the list of reasons and of what `whoami` answers, each under `contracts/schemas/`, and the list of reasons itself;
+/// - there are nine: the schemas of `describe`, of a document, of a manifest, of a lock file, of a problem, of the list of reasons, of what `whoami` answers and of the worker's calls, each under `contracts/schemas/`, and the list of reasons itself;
 /// - no committed file is stale.
 #[test]
 fn every_committed_file_is_what_its_type_says() {
@@ -69,6 +70,7 @@ fn every_committed_file_is_what_its_type_says() {
             "contracts/schemas/problem.v1.json",
             "contracts/schemas/reasons.v1.json",
             "contracts/schemas/whoami.v1.json",
+            "contracts/schemas/worker.v1.json",
             "contracts/reasons.json",
         ]
     );
@@ -82,13 +84,13 @@ fn every_committed_file_is_what_its_type_says() {
     }
 }
 
-/// Returns the paths, as JSON Pointers, at which a schema holds the keyword `format`.
-fn formats(schema: &serde_json::Value, at: &str) -> Vec<String> {
+/// Returns the pointers, from `at` down, at which a schema holds the keyword `format`.
+fn formats(schema: &serde_json::Value, at: &Pointer) -> Vec<Pointer> {
     match schema {
         serde_json::Value::Object(object) => object
             .iter()
             .flat_map(|(key, value)| {
-                let here = format!("{at}/{key}");
+                let here = at.key(key);
                 let mut found = formats(value, &here);
                 if key == "format" && value.is_string() {
                     found.push(here);
@@ -99,7 +101,7 @@ fn formats(schema: &serde_json::Value, at: &str) -> Vec<String> {
         serde_json::Value::Array(items) => items
             .iter()
             .enumerate()
-            .flat_map(|(index, item)| formats(item, &format!("{at}/{index}")))
+            .flat_map(|(index, item)| formats(item, &at.index(index)))
             .collect(),
         serde_json::Value::Null
         | serde_json::Value::Bool(_)
@@ -119,6 +121,11 @@ fn no_schema_asserts_a_format() {
     for file in generated() {
         let schema: serde_json::Value = serde_json::from_str(&file.text).unwrap();
 
-        assert_eq!(formats(&schema, ""), Vec::<String>::new(), "{}", file.path);
+        assert_eq!(
+            formats(&schema, &Pointer::root()),
+            Vec::<Pointer>::new(),
+            "{}",
+            file.path
+        );
     }
 }
