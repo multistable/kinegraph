@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The check of a document: the forms of the fields that its graph is made of, its kinds,
-//! and its structure, into a graph or refused with findings.
+//! The check of a document: its fields and their forms (document §7, 1), its kinds, and its
+//! structure, into a graph or refused with findings.
 
 use graphs::{Join, KindName, KindVersion, Name, OnError, WorkflowName};
 use pointer::Pointer;
@@ -12,6 +12,36 @@ use crate::graph::{Edge, Graph, Node};
 use crate::kinds::{Carried, Core, Ports, carried};
 use crate::parse::Parsed;
 use crate::structure;
+
+/// The fields that a document takes (document §1).
+const DOCUMENT: [&str; 8] = [
+    "kinegraph",
+    "name",
+    "description",
+    "input_schema",
+    "nodes",
+    "edges",
+    "messages",
+    "output",
+];
+
+/// The fields that a node takes, beside what its kind takes under `with` (document §2).
+const NODE: [&str; 11] = [
+    "id",
+    "kind",
+    "label",
+    "description",
+    "join",
+    "when",
+    "on_error",
+    "retry",
+    "timeout_seconds",
+    "connection",
+    "with",
+];
+
+/// The fields that an edge takes (document §3).
+const EDGE: [&str; 4] = ["from", "port", "to", "when"];
 
 /// The six joins, by name (foundations §2.2).
 const JOINS: [(&str, Join); 6] = [
@@ -31,6 +61,9 @@ const ON_ERROR: [(&str, OnError); 2] = [
 
 /// The finding of a field that holds a list, where it holds another value.
 const NOT_A_LIST: &str = "This field holds a list, and this value is not one.";
+
+/// The most characters of a node's label (document §2).
+const LONGEST_LABEL: usize = 120;
 
 /// A node, read: what the judgments of structure need of it, and the graph's node where every
 /// field that it needs was read.
@@ -66,10 +99,10 @@ pub(crate) struct ReadEdge {
 /// in the order of the places that they point at, and then by message as text (types §3).
 ///
 /// This build checks a node of `on_start`, `transform`, `switch` or `wait` (kinds §2, §4, §7):
-/// the forms of the fields that a graph is made of, what document §7 refuses of ids, edges,
-/// ports and triggers, and what kinds §9 refuses of a switch's cases and ports. It refuses any
-/// other kind, and a message edge, which enters a call, with a finding that says that it does
-/// not check them. An expression, a guard and a schema are kept as written.
+/// what document §7 refuses of fields and their forms, ids, edges, ports and triggers, and what
+/// kinds §9 refuses of the four. It refuses any other kind, a wait's `until`, and a message
+/// edge, which enters a call, with a finding that says that it does not check them. An
+/// expression, a guard and a schema are kept as written.
 ///
 /// # Errors
 ///
@@ -86,9 +119,17 @@ pub fn check(parsed: &Parsed) -> Result<Graph, Vec<Finding>> {
 /// Returns the graph of `value`, where every field that it needs was read.
 fn document(findings: &mut Findings, value: &Value) -> Option<Graph> {
     let at = Pointer::root();
-    let document = findings.object(&at, value, Object::Document)?;
+    let document = findings.object(&at, value, Object::Document, &DOCUMENT)?;
+    let version = findings.required(&at, document, Object::Document, "kinegraph");
+    if version.is_some_and(|version| version.as_f64() != Some(1.0)) {
+        let message = "This format is at version 1, and the document states another.";
+        findings.add(at.key("kinegraph"), message.to_owned());
+    }
     let name = findings.required(&at, document, Object::Document, "name");
     let name = name.and_then(|name| workflow_name(findings, &at.key("name"), name));
+    if let Some(description) = document.get("description") {
+        findings.text(&at.key("description"), description);
+    }
     let input_schema = document
         .get("input_schema")
         .and_then(|schema| findings.schema(&at.key("input_schema"), schema));
@@ -165,13 +206,25 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value) -> ReadNode {
         core: None,
         node: None,
     };
-    let Some(object) = findings.object(at, value, Object::Node) else {
+    let Some(object) = findings.object(at, value, Object::Node, &NODE) else {
         return read;
     };
     let id = findings.required(at, object, Object::Node, "id");
     read.id = id.and_then(|id| findings.name(&at.key("id"), id));
     let kind = findings.required(at, object, Object::Node, "kind");
     let kind = kind.and_then(|kind| kind_of(findings, &at.key("kind"), kind));
+    if let Some(label) = object.get("label") {
+        let label = label
+            .as_str()
+            .filter(|label| label.chars().count() <= LONGEST_LABEL);
+        if label.is_none() {
+            let message = "A label is text of 120 characters at most, and this value is not.";
+            findings.add(at.key("label"), message.to_owned());
+        }
+    }
+    if let Some(description) = object.get("description") {
+        findings.text(&at.key("description"), description);
+    }
     let join = findings.one_of(at, object, "join", &JOINS);
     let on_error = findings.one_of(at, object, "on_error", &ON_ERROR);
     let Some((kind, version, carried)) = kind else {
@@ -183,6 +236,21 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value) -> ReadNode {
         findings.add(at.key("kind"), message);
         return read;
     };
+    for field in ["retry", "timeout_seconds"]
+        .into_iter()
+        .filter(|field| object.contains_key(*field))
+    {
+        let quoted = Value::from(field);
+        let message = format!(
+            "A node of {written} takes no {quoted}, since its kind's work is not done in attempts."
+        );
+        findings.add(at.key(field), message);
+    }
+    if object.contains_key("connection") {
+        let message =
+            format!("A node of {written} takes no \"connection\", since its kind acts under none.");
+        findings.add(at.key("connection"), message);
+    }
     let empty = Value::Object(Map::new());
     let ports = match object.get("with") {
         Some(with) => core.configuration(findings, &at.key("with"), with),
@@ -263,7 +331,7 @@ fn edge(findings: &mut Findings, at: &Pointer, value: &Value) -> ReadEdge {
         to: None,
         when: None,
     };
-    let Some(object) = findings.object(at, value, Object::Edge) else {
+    let Some(object) = findings.object(at, value, Object::Edge, &EDGE) else {
         return read;
     };
     let from = findings.required(at, object, Object::Edge, "from");

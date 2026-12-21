@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The findings of a document's check, as they are made, and the readers of its objects'
-//! fields, each of which adds a finding where a field is not of its form.
+//! fields, each of which adds a finding where a field is not of its form (document §7, 1).
 
 use graphs::Name;
 use pointer::Pointer;
@@ -73,12 +73,14 @@ impl Findings {
             .collect()
     }
 
-    /// Returns `value` as an object; none, and a finding, where it is no object.
+    /// Returns `value` as an object that takes the fields `takes`, with a finding at each field
+    /// that it holds beside them; none, and a finding, where it is no object.
     pub(crate) fn object<'v>(
         &mut self,
         at: &Pointer,
         value: &'v Value,
         what: Object,
+        takes: &[&str],
     ) -> Option<&'v Map<String, Value>> {
         let Some(object) = value.as_object() else {
             let named = what.named();
@@ -88,6 +90,11 @@ impl Findings {
             );
             return None;
         };
+        for key in object.keys().filter(|key| !takes.contains(&key.as_str())) {
+            let named = what.named();
+            let quoted = Value::from(key.as_str());
+            self.add(at.key(key), format!("{named} takes no field {quoted}."));
+        }
         Some(object)
     }
 
@@ -110,6 +117,18 @@ impl Findings {
             );
         }
         field
+    }
+
+    /// Returns `value` as text, with a finding where it is none.
+    pub(crate) fn text<'v>(&mut self, at: &Pointer, value: &'v Value) -> Option<&'v str> {
+        let text = value.as_str();
+        if text.is_none() {
+            self.add(
+                at.clone(),
+                "This field holds text, and this value is not text.".to_owned(),
+            );
+        }
+        text
     }
 
     /// Returns `value` as an object, with a finding where it is none: a schema, as the document
@@ -164,4 +183,12 @@ impl Findings {
         }
         found
     }
+}
+
+/// Returns whether `value` is written as an expression is, an object with the key `$expr`,
+/// which no literal is (document §4).
+pub(crate) fn expression(value: &Value) -> bool {
+    value
+        .as_object()
+        .is_some_and(|object| object.contains_key("$expr"))
 }

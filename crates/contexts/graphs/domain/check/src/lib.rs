@@ -29,13 +29,13 @@
 //! [`check`] makes the [`Graph`] of the document that a parsed text holds, or refuses the
 //! document with every finding of it. Only the check makes a graph, and a document with any
 //! finding gives none (types §1). This build checks a node of `on_start`, `transform`, `switch`
-//! and `wait`: the forms of the fields that a graph is made of; the document's ids, edges,
-//! ports and triggers (document §7, 2 to 6); and a switch's cases and ports (kinds §9, 2). It
-//! refuses a node of any other kind and a message edge with a finding that says "This build
-//! does not check" and what: the kind with its version, or the field by its name. An
-//! expression, a guard and a schema are kept as written. A document's findings stand in the
-//! order of the places that they point at, as the file writes them, and then by message as
-//! text (types §3).
+//! and `wait`: the fields of the document, of its nodes and of its edges, and their forms; its
+//! ids, edges, ports and triggers (document §7, 1 to 6); and what kinds §9 refuses of the four.
+//! It refuses a node of any other kind, a wait's `until` and a message edge with a finding that
+//! says "This build does not check" and what: the kind with its version, or the field by its
+//! name. An expression, a guard and a schema are kept as written. A document's findings stand
+//! in the order of the places that they point at, as the file writes them, and then by message
+//! as text (types §3).
 
 mod check;
 mod finding;
