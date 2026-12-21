@@ -1,11 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The Python package of kinegraph: what a handler is written with, and the program's models.
+"""The Python package of kinegraph: handlers, the worker that carries them, and the models.
 
 `kinegraph.handlers` holds what an author writes a handler with, and the package gives each of
 its names: `effect`, `Effect`, `Example`, `Takes`, `StatedFailure`, `Job` and `NotAnEffect`.
-`kinegraph.worker` holds the program that carries the handlers, and the package gives `Worker`
-and `NotServed`, with `NotStarted` of `kinegraph.server`. `kinegraph.describe` holds the answer of
-`describe`, `kinegraph.runs` the worker's calls, and `kinegraph.graphs` a manifest.
+`kinegraph.manifested` holds how `effect` works out a kind's manifest, and the package gives none
+of its names. `kinegraph.worker` holds the program that carries the handlers, which writes their
+lock file or takes their jobs, and the package gives `Worker` and `NotServed`.
+`kinegraph.server` holds how a worker reaches its server, and the package gives `NotStarted`.
+
+The rest are models written from a schema: `kinegraph.describe` holds the answer of `describe`,
+`kinegraph.problem` a server's problem, `kinegraph.runs` the worker's calls, and
+`kinegraph.graphs` a manifest and the lock file. `kinegraph.model` holds their base and its writer.
 """
 
 from kinegraph.handlers import Effect, Example, Job, NotAnEffect, StatedFailure, Takes, effect

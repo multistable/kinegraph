@@ -7,10 +7,10 @@ import math
 from datetime import UTC, datetime
 from typing import Annotated
 
-import jsonschema
 import pytest
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
-from shop import Busy, handed, same, settled
+from schemas import validate
+from shop import GIVEN, Busy, handed, same, settled
 
 from kinegraph import Example, Job, StatedFailure, Takes, effect
 from kinegraph.runs.calls import SettleFailure, SettleResult
@@ -25,9 +25,6 @@ class Refund(BaseModel):
     """The order to refund."""
     at: Annotated[datetime, Takes.expression]
     """When the order was paid."""
-
-
-GIVEN: dict[str, JsonValue] = {"order_id": "o1", "at": "2026-12-01T09:30:00Z"}
 
 
 class Refunded(BaseModel):
@@ -164,7 +161,7 @@ def test_an_attempt_that_succeeds_settles_its_result_as_the_port_writes_it() -> 
     assert given == Refund(order_id="o1", at=PAID_AT)
     result = {"refund_id": "k1/o1", "paidAt": "2026-12-01T09:30:00Z"}
     assert same(body, {"protocol": 1, "key": "k1", "attempt": 2, "result": result})
-    jsonschema.validate(result, json.loads(refund.manifest())["ports"]["main"]["schema"])
+    validate(result, json.loads(refund.manifest())["ports"]["main"]["schema"])
 
 
 def test_a_stated_failure_settles_with_its_own_error_type() -> None:
