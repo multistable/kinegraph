@@ -13,6 +13,7 @@ members = [
     "crates/formats/graphs",
     "crates/formats/output",
     "crates/hosts/kinegraph",
+    "crates/mechanisms/canonical",
     "crates/mechanisms/jsonata",
     "crates/mechanisms/predicate",
     "crates/utils/listen",
