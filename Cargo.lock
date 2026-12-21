@@ -607,6 +607,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-found"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "kinegraph-graphs"
 version = "0.1.0-alpha.0"
 dependencies = [
@@ -647,6 +656,7 @@ dependencies = [
 name = "kinegraph-machine"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-canonical",
  "kinegraph-graphs",
  "kinegraph-runs",
 ]
@@ -661,6 +671,7 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "jsonschema",
  "kinegraph-access",
+ "kinegraph-found",
  "kinegraph-graphs",
  "kinegraph-pointer",
  "kinegraph-runs",
@@ -702,6 +713,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-releases"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-graphs",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "kinegraph-requests"
 version = "0.1.0-alpha.0"
 dependencies = [
@@ -709,6 +730,7 @@ dependencies = [
  "hyper",
  "kinegraph-access",
  "kinegraph-deployed-spaces",
+ "kinegraph-found",
  "kinegraph-listen",
  "kinegraph-nesting",
  "kinegraph-output",
@@ -727,6 +749,7 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "jiff",
  "kinegraph-access",
+ "kinegraph-found",
  "kinegraph-graphs",
  "kinegraph-pointer",
  "proptest",
@@ -754,6 +777,7 @@ name = "kinegraph-validator"
 version = "0.1.0-alpha.0"
 dependencies = [
  "jsonschema",
+ "kinegraph-found",
  "kinegraph-pointer",
  "proptest",
  "serde_json",

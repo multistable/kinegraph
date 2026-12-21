@@ -3,7 +3,9 @@
 //!
 //! It names no space, so nothing is judged of it after its credential and its body.
 
+use crate::{BODY, Call, Method, Outside, json, problem};
 use deployed_spaces::{DeployedSpaces, Unavailable};
+use found::Found;
 use http_body_util::Full;
 use hyper::Response;
 use hyper::body::Bytes;
@@ -11,9 +13,6 @@ use output::{MalformedDetails, Refusal};
 use pointer::Pointer;
 use principals::Principal;
 use serde_json::{Map, Value};
-
-use crate::body::kind;
-use crate::{BODY, Call, Method, Outside, json, problem};
 
 /// The call `whoami`, as access states it.
 pub const WHOAMI: Call<Outside> = Call {
@@ -37,7 +36,7 @@ pub async fn answer_whoami(
         return problem(Refusal::Malformed(MalformedDetails {
             at: Pointer::root().key(member),
             expected: "no member".to_owned(),
-            found: kind(value).to_owned(),
+            found: Found::of(value).to_string(),
         }));
     }
     match whoami::whoami(principal, deployed).await {
