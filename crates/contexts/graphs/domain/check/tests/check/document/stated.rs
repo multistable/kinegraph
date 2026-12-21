@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A schema that a node states for a position of `main` (manifest §3, types §2.1): refused,
-//! as not checked, where it holds a reference, a base or an anchor, which would be resolved
-//! against the port's whole schema, or `$schema`, since the port's schema names the draft that
-//! reads it; refused where it holds `x-stated-by`, which marks a position of a manifest's port;
-//! and put in at every position that names its field, under each keyword that holds schemas,
-//! while every value that is no position is kept.
+//! A schema that a node states for a position of `main` (manifest §3, types §2.1): refused, as not
+//! checked, where it holds a reference, a base or an anchor, which would be resolved against the
+//! port's whole schema, or `$schema`, since, put in at its position, the schema is read as 2020-12
+//! whatever draft it names; refused where it holds `x-stated-by`, which marks a position of a
+//! manifest's port; and put in at every position that names its field, under each keyword that
+//! holds schemas, while every value that is no position is kept.
 
 use kinegraph_check::Graph;
 use serde_json::{Value, json};
@@ -34,10 +34,11 @@ fn data() -> Value {
     json!({"type": "object", "properties": {"data": {"x-stated-by": "data_schema"}}})
 }
 
-/// A schema that a node states holds nothing that would read it otherwise than on its own, once
-/// it is put in whole at a position of `main`'s schema: no reference, base or anchor, which
-/// would be resolved against that whole schema, and no `$schema`, since the port's schema names
-/// the draft; nor `x-stated-by`, which marks a position of a manifest's port.
+/// A schema that a node states holds nothing that would read it otherwise than on its own, once it
+/// is put in whole at a position of `main`'s schema: no reference, base or anchor, which would be
+/// resolved against that whole schema, and no `$schema`, since, put in at its position, the schema
+/// is read as 2020-12 whatever draft it names; nor `x-stated-by`, which marks a position of a
+/// manifest's port.
 ///
 /// Scenario: `main` holds `$defs` of an integer `s` and a `data` that the node states, and the
 /// node states a schema of its own `$defs`, of a text `s`, and `"$ref": "#/$defs/s"`; then the
@@ -66,7 +67,8 @@ fn a_reference_a_draft_or_a_marker_in_a_schema_that_a_node_states_is_refused() {
         [found(&format!("{at}/$ref"), &resolved("$ref"))]
     );
     let draft = "This build does not check \"$schema\" in a schema that a node states for a \
-                 position of a port, since the port's schema names the draft that reads it.";
+                 position of a port, since, put in at its position, the schema is read as 2020-12 \
+                 whatever draft it names.";
     let marker = "\"x-stated-by\" marks a position of a manifest's port that each node states, \
                   and this schema is a node's, where it marks none.";
     for (keyword, value, message) in [

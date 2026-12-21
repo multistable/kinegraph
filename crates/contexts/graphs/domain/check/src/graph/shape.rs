@@ -202,8 +202,8 @@ impl Effect {
     /// §2.1 reads it: in it, a reference, a base or an anchor, which would be resolved against
     /// the root of this whole schema, and `$schema`; and, in the manifest's, a `$schema` that is
     /// not the one text `https://json-schema.org/draft/2020-12/schema`, whatever draft it names.
-    /// It refuses `x-stated-by` in the node's schema too, so
-    /// that this schema holds no position left to a node, whatever the node wrote.
+    /// It refuses `x-stated-by` in the node's schema too, so that this schema holds no position
+    /// left to a node, whatever the node wrote.
     #[must_use]
     pub fn main_schema(&self) -> &Map<String, Value> {
         &self.main_schema
