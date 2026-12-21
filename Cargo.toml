@@ -11,6 +11,7 @@ members = [
     "crates/contexts/access/domain/principals",
     "crates/contexts/access/ports/deployed-spaces",
     "crates/contexts/graphs/domain/check",
+    "crates/contexts/releases/domain/deployments",
     "crates/contexts/runs/domain/machine",
     "crates/formats/access",
     "crates/formats/graphs",
