@@ -86,6 +86,9 @@ input = "../contracts/schemas/manifest.v1.json"
 output = "kinegraph/src/kinegraph/graphs/manifest.py"
 # The schema writes each shape inline, with no name; these are the names that the types give them.
 model-name-map = { Manifest1 = "Effect", Manifest2 = "Process", Manifest3 = "Trigger" }
+# An example's `with` holds literals, whose `number` would read each integer as a float, and one
+# past 2**53 as another number: a JSON value keeps each integer as it is.
+type-overrides = { "Example.with_" = "pydantic.JsonValue" }
 use-annotated = true
 untyped-value-type = "pydantic.JsonValue"
 collapse-root-models = true

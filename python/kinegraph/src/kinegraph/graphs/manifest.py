@@ -177,7 +177,7 @@ class Example(Model):
     model_config = ConfigDict(
         extra="forbid",
     )
-    with_: Annotated[dict[str, LiteralModel | None], Field(alias="with")]
+    with_: Annotated[dict[str, JsonValue], Field(alias="with")]
     """A configuration whose reads are resolved, so it holds no expression: an object of literals."""
     port: Annotated[str, Field(pattern="^[A-Za-z0-9_-]+$")]
     """The port, one of the kind's own or one that the example's own `with` states."""

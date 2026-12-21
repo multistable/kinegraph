@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import ClassVar, Generic, Literal, TypeVar, get_type_hints
 
-from pydantic import BaseModel, GetJsonSchemaHandler, JsonValue
+from pydantic import BaseModel, GetJsonSchemaHandler, JsonValue, ValidationError
 from pydantic.json_schema import GenerateJsonSchema, JsonSchemaMode, JsonSchemaValue
 from pydantic_core import CoreSchema
 
@@ -179,24 +179,28 @@ def effect(  # noqa: PLR0913 -- a keyword for each field of a manifest that its 
     def made(handler: Callable[[Job, ConfigT], Awaitable[OutputT]]) -> Effect[ConfigT, OutputT]:
         config, output = _models_of(handler)
         name, version = _named(kind)
-        stated = manifest.Effect(
-            shape="effect",
-            manifest=1,
-            kind=name,
-            version=version,
-            description=_described(handler),
-            config=_schema(config, "validation"),
-            ports=manifest.EffectPorts(
-                main=manifest.EffectPort.model_validate(
-                    {"schema": _schema(output, "serialization")}
-                )
-            ),
-            failures=_failures(name, failures) or None,
-            retry=retry,
-            timeout_seconds=timeout_seconds,
-            connection=None if connection is None else manifest.ConnectionField(connection),
-            examples=_examples(examples, config, output),
-        )
+        connected = _connected(kind, connection)
+        try:
+            stated = manifest.Effect(
+                shape="effect",
+                manifest=1,
+                kind=name,
+                version=version,
+                description=_described(handler),
+                config=_schema(config, "validation"),
+                ports=manifest.EffectPorts(
+                    main=manifest.EffectPort.model_validate(
+                        {"schema": _schema(output, "serialization")}
+                    )
+                ),
+                failures=_failures(name, failures) or None,
+                retry=retry,
+                timeout_seconds=timeout_seconds,
+                connection=connected,
+                examples=_examples(examples, config, output),
+            )
+        except ValidationError as error:
+            raise NotAnEffect(_refused(kind, error)) from error
         return Effect(handler, config, output, stated)
 
     return made
@@ -206,20 +210,45 @@ def effect(  # noqa: PLR0913 -- a keyword for each field of a manifest that its 
 _PARAMETERS = ("the job", "its configuration")
 
 
+# The kinds of a parameter that the library can pass the job and the configuration to.
+_POSITIONAL = (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+
+
 def _models_of(handler: Callable[..., object]) -> tuple[type[BaseModel], type[BaseModel]]:
     """Returns the model that a handler takes and the one that it gives, or refuses its form."""
+    if not inspect.isfunction(handler):
+        why = (
+            f"a `{type(handler).__qualname__}`: a handler is a function, written with `async def`, "
+            "and not a partial, a method or another callable"
+        )
+        raise NotAnEffect(why)
     if not inspect.iscoroutinefunction(handler):
         why = f"{handler.__qualname__}: a handler is an `async def`"
         raise NotAnEffect(why)
-    hints = get_type_hints(handler)
-    parameters = list(inspect.signature(handler).parameters)
+    try:
+        hints = get_type_hints(handler)
+    except NameError as error:
+        why = (
+            f"{handler.__qualname__}: its annotations name `{error.name}`, which cannot be "
+            "imported where the handler is decorated: import it at the top of its module"
+        )
+        raise NotAnEffect(why) from error
+    parameters = list(inspect.signature(handler).parameters.values())
     if len(parameters) != len(_PARAMETERS):
         why = f"{handler.__qualname__}: a handler takes {' and then '.join(_PARAMETERS)}"
         raise NotAnEffect(why)
-    if hints.get(parameters[0]) is not Job:
+    for parameter in parameters:
+        if parameter.kind not in _POSITIONAL:
+            why = (
+                f"{handler.__qualname__}: `{parameter.name}` is not a positional parameter, and "
+                "the library passes the job and the configuration by position"
+            )
+            raise NotAnEffect(why)
+    first, second = (parameter.name for parameter in parameters)
+    if hints.get(first) is not Job:
         why = f"{handler.__qualname__}: its first parameter takes the `Job`"
         raise NotAnEffect(why)
-    config = _model(handler, "configuration", hints.get(parameters[1]))
+    config = _model(handler, "configuration", hints.get(second))
     output = _model(handler, "output", hints.get("return"))
     if config.model_config.get("extra") != "forbid":
         why = (
@@ -238,16 +267,49 @@ def _model(handler: Callable[..., object], role: str, hint: object) -> type[Base
     return hint
 
 
+# Why a kind is refused whose text is not written as a node writes one.
+_KIND = (
+    "a kind is written as a node writes it, its namespace, its name and its version, as in "
+    "`shop.refund@1` (document §2)"
+)
+
+
 def _named(kind: str) -> tuple[str, str]:
-    """Returns a kind's name and version, or refuses a text that a document does not write so."""
-    name, at, version = kind.rpartition("@")
-    if not at or "." not in name:
-        why = (
-            f"{kind}: a kind is written as a node writes it, its namespace, its name and its "
-            "version, as in `shop.refund@1`"
-        )
+    """Returns a kind's name and version, or refuses a kind with no namespace.
+
+    The rest of the form is the schema's to judge, where the manifest is made.
+    """
+    name, _, version = kind.rpartition("@")
+    if "." not in name:
+        why = f"{kind}: {_KIND}"
         raise NotAnEffect(why)
     return name, version
+
+
+def _connected(kind: str, connection: str | None) -> manifest.ConnectionField | None:
+    """Returns whether a node of the kind names a connection, or refuses a value of no meaning."""
+    if connection is None:
+        return None
+    named = {field.value: field for field in manifest.ConnectionField}
+    if connection not in named:
+        why = f"{kind}: `connection` is {' or '.join(f'`{value}`' for value in named)}"
+        raise NotAnEffect(why)
+    return named[connection]
+
+
+def _refused(kind: str, error: ValidationError) -> str:
+    """Returns why a manifest whose fields do not pass its schema is refused."""
+    first = error.errors()[0]["loc"]
+    if first[0] in {"kind", "version"}:
+        return f"{kind}: {_KIND}"
+    if first[0] == "timeout_seconds":
+        return f"{kind}: `timeout_seconds` is a whole number of seconds, 1 at least"
+    if first[0] == "failures" and first[-1] == "[key]":
+        return (
+            f"{first[1]}: an error type is two parts or more joined by dots, each a lower-case "
+            "letter and then lower-case letters, digits and `_` (errors §2)"
+        )
+    return f"{kind}: the manifest does not pass its schema: {error}"
 
 
 def _described(handler: Callable[..., object]) -> str:
@@ -266,16 +328,28 @@ def _failures(
     namespace = name.split(".", 1)[0]
     stated: dict[str, manifest.StatedFailure] = {}
     for failure in failures:
-        error_type = failure.error_type
-        description = inspect.getdoc(failure)
-        if not error_type.startswith(f"{namespace}.") or error_type in stated:
+        error_type: object = getattr(failure, "error_type", None)
+        if not isinstance(error_type, str):
             why = (
-                f"{failure.__qualname__}: a kind states each failure once, by an error type that "
-                f"opens with its namespace, `{namespace}.`, and not `{error_type}`"
+                f"{failure.__qualname__}: a failure names its error type in `error_type`, "
+                f"such as `{namespace}.busy`"
             )
             raise NotAnEffect(why)
-        if not description or description == inspect.getdoc(StatedFailure):
-            why = f"{failure.__qualname__}: a failure is described by its docstring"
+        if not error_type.startswith(f"{namespace}."):
+            why = (
+                f"{failure.__qualname__}: a kind's error type opens with its namespace, "
+                f"`{namespace}.`, and `{error_type}` does not"
+            )
+            raise NotAnEffect(why)
+        if error_type in stated:
+            why = (
+                f"{failure.__qualname__}: `{error_type}` is stated twice, and a kind states it once"
+            )
+            raise NotAnEffect(why)
+        # A class's own docstring, and not one that it takes from the class that it derives from.
+        description = inspect.cleandoc(failure.__doc__ or "")
+        if not description:
+            why = f"{failure.__qualname__}: a failure is described by a docstring of its own"
             raise NotAnEffect(why)
         details = None if failure.Details is None else _schema(failure.Details, "serialization")
         stated[error_type] = manifest.StatedFailure(description=description, details=details)
@@ -293,10 +367,23 @@ def _examples(
         raise NotAnEffect(why)
     held: list[manifest.Example] = []
     for example in examples:
-        if not (isinstance(example.config, config) and isinstance(example.output, output)):
-            why = f"an example gives a `{config.__qualname__}` and a `{output.__qualname__}`"
+        if not isinstance(example.config, config):
+            why = f"an example's configuration is a `{config.__qualname__}`, as the handler takes"
+            raise NotAnEffect(why)
+        if not isinstance(example.output, output):
+            why = f"an example's output is a `{output.__qualname__}`, as the handler gives"
             raise NotAnEffect(why)
         given = example.config.model_dump(mode="json", by_alias=True, exclude_unset=True)
+        try:
+            config.model_validate(given)
+        except ValidationError as error:
+            at = "/".join(str(part) for part in error.errors()[0]["loc"])
+            why = (
+                f"an example's configuration, as the manifest writes it, is not read by "
+                f"`{config.__qualname__}` at `{at}`: its model writes a member that it does not "
+                "read, as a computed field does, or one whose two aliases differ"
+            )
+            raise NotAnEffect(why) from error
         gave = example.output.model_dump(mode="json", by_alias=True)
         held.append(
             manifest.Example.model_validate({"with": given, "port": "main", "output": gave})

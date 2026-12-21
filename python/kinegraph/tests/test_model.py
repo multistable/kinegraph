@@ -4,18 +4,37 @@
 import json
 import math
 from collections.abc import Callable
+from typing import Annotated
 
 import pytest
-from pydantic import JsonValue, ValidationError
+from pydantic import Field, JsonValue, ValidationError
 
 from kinegraph.model import Model
 
 
 class Sample(Model):
-    """A value with a member that may be left out, and a member that holds any JSON value."""
+    """A value with three members.
+
+    One may be left out, one holds any JSON value, and one's name in the schema is a word that
+    Python keeps for itself.
+    """
 
     wait_seconds: float | None = None
     result: JsonValue
+    with_: Annotated[int | None, Field(alias="with")] = None
+
+
+def test_each_member_is_judged_and_written_by_its_name_in_the_schema() -> None:
+    """A member whose name in the schema is not its name in Python is written by the schema's.
+
+    Scenario: a value read with `with`, a word that Python keeps, is written.
+
+    Expected behavior:
+    - it is written with `with`, as it was read, and not as `with_`, nor left out.
+    """
+    sample = Sample.model_validate({"with": 3, "result": 0})
+
+    assert json.loads(sample.written()) == {"with": 3, "result": 0}
 
 
 @pytest.mark.parametrize(

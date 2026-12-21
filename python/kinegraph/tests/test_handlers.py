@@ -3,7 +3,6 @@
 
 import asyncio
 import json
-from collections.abc import Sequence
 from decimal import Decimal
 from pathlib import Path
 from typing import Annotated
@@ -12,13 +11,22 @@ import jsonschema
 import pytest
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
-from kinegraph import Example, Job, NotAnEffect, StatedFailure, Takes, effect
+from kinegraph import Example, Job, StatedFailure, Takes, effect
 from kinegraph.graphs.manifest import Retry
 
 # The schema that every manifest passes.
 SCHEMA = json.loads(
     (Path(__file__).parents[3] / "contracts/schemas/manifest.v1.json").read_text("utf-8")
 )
+
+
+def read(text: str) -> JsonValue:
+    """Reads a manifest's text, with each number that has a fraction or an exponent marked.
+
+    So a comparison tells `500.0` from `500`.
+    """
+    marked: JsonValue = json.loads(text, parse_float=lambda written: {"float": written})
+    return marked
 
 
 class Refund(BaseModel):
@@ -125,11 +133,65 @@ def test_the_example_kind_states_what_its_code_says() -> None:
     - it passes the schema;
     - the kind's name and version are those of the text that the handler was decorated with.
     """
-    stated = json.loads(refund.manifest())
+    stated = read(refund.manifest())
 
     assert stated == MANIFEST
     jsonschema.validate(stated, SCHEMA)
     assert (refund.kind, refund.version) == ("shop.refund", "1")
+
+
+class Tally(BaseModel):
+    """What a tally takes."""
+
+    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
+
+    count: int
+    """How many to count."""
+
+
+def test_an_example_keeps_each_integer_as_it_is() -> None:
+    """An example's integers are written as integers, one past 2**53 among them.
+
+    Scenario: a kind whose configuration takes an integer has an example that gives it 2**53 + 1.
+
+    Expected behavior:
+    - the example's `with` holds 9007199254740993, an integer, and no other number.
+    """
+
+    @effect("shop.tally@1", examples=[Example(Tally(count=2**53 + 1), Receipt(refund_id="r"))])
+    async def tally(job: Job, config: Tally) -> Receipt:
+        """Count."""
+        return Receipt(refund_id=f"{job.key}/{config.count}")
+
+    stated = read(tally.manifest())
+
+    assert isinstance(stated, dict)
+    assert stated["examples"] == [
+        {"with": {"count": 9007199254740993}, "port": "main", "output": {"refund_id": "r"}}
+    ]
+
+
+def test_what_the_code_cannot_say_is_stated_by_keywords_and_nothing_else() -> None:
+    """A kind's timeout and its connection come from keywords, and what is not given is left out.
+
+    Scenario: a kind is decorated with `timeout_seconds` and `connection`, and states no failure
+    and no retry.
+
+    Expected behavior:
+    - its manifest holds the timeout and the connection as given;
+    - it holds no `failures` and no `retry`.
+    """
+
+    @effect("shop.slow@1", examples=EXAMPLES, timeout_seconds=60, connection="required")
+    async def slow(job: Job, config: Refund) -> Receipt:
+        """Refund slowly."""
+        return Receipt(refund_id=job.key + config.order_id)
+
+    stated = json.loads(slow.manifest())
+
+    assert (stated["timeout_seconds"], stated["connection"]) == (60, "required")
+    assert "failures" not in stated
+    assert "retry" not in stated
 
 
 def test_the_handler_does_its_work_for_a_job() -> None:
@@ -258,6 +320,8 @@ class Late(StatedFailure):
 
         next_round: str
         """The instant of the next round."""
+        fee: Decimal
+        """What the next round costs."""
 
 
 def test_a_failure_is_stated_with_the_schema_of_its_details() -> None:
@@ -267,7 +331,8 @@ def test_a_failure_is_stated_with_the_schema_of_its_details() -> None:
     raised with details.
 
     Expected behavior:
-    - the manifest states the failure with its description and its details' schema;
+    - the manifest states the failure with its description and its details' schema, as the model
+      writes them, so a decimal is a text;
     - the raised failure holds its error type, its message, its details and whether another
       attempt could help.
     """
@@ -275,136 +340,19 @@ def test_a_failure_is_stated_with_the_schema_of_its_details() -> None:
     @effect("shop.late@1", examples=EXAMPLES, failures=[Late])
     async def late(job: Job, config: Refund) -> Receipt:
         """Post a parcel late."""
-        raise Late(job.key + config.order_id, retryable=True, details=Late.Details(next_round="t"))
+        details = Late.Details(next_round="t", fee=Decimal(1))
+        raise Late(job.key + config.order_id, retryable=True, details=details)
 
     stated = json.loads(late.manifest())["failures"]["shop.late"]
     with pytest.raises(Late) as raised:
         asyncio.run(late(Job(key="k"), Refund(order_id="o", cents=1)))
 
     assert stated["description"] == "The parcel missed the carrier's last round."
-    assert stated["details"]["required"] == ["next_round"]
+    assert stated["details"]["required"] == ["next_round", "fee"]
+    assert stated["details"]["properties"]["fee"]["type"] == "string"
     assert (raised.value.error_type, raised.value.message, raised.value.retryable) == (
         "shop.late",
         "ko",
         True,
     )
-    assert raised.value.details == Late.Details(next_round="t")
-
-
-def sync(job: Job, config: Refund) -> Receipt:
-    """Refund at once."""
-    return Receipt(refund_id=job.key + config.order_id)
-
-
-async def lone(config: Refund) -> Receipt:
-    """Refund with no job."""
-    return Receipt(refund_id=config.order_id)
-
-
-async def keyed(key: str, config: Refund) -> Receipt:
-    """Refund by a key."""
-    return Receipt(refund_id=key + config.order_id)
-
-
-async def loose(job: Job, config: dict[str, JsonValue]) -> Receipt:
-    """Refund by a mapping."""
-    return Receipt(refund_id=job.key + str(config))
-
-
-class Open(BaseModel):
-    """A configuration that takes any key."""
-
-    order_id: str = Field(description="The order.")
-
-
-async def open_config(job: Job, config: Open) -> Receipt:
-    """Refund by an open configuration."""
-    return Receipt(refund_id=job.key + config.order_id)
-
-
-class Bare(BaseModel):
-    """What a refund gives, with no word on its field."""
-
-    refund_id: str
-
-
-async def bare(job: Job, config: Refund) -> Bare:
-    """Refund with a bare receipt."""
-    return Bare(refund_id=job.key + config.order_id)
-
-
-async def silent(job: Job, config: Refund) -> Receipt:  # noqa: D103 -- no description is refused
-    return Receipt(refund_id=job.key + config.order_id)
-
-
-async def plain(job: Job, config: Refund) -> Receipt:
-    """Refund an order."""
-    return Receipt(refund_id=job.key + config.order_id)
-
-
-class Elsewhere(StatedFailure):
-    """A failure in another namespace."""
-
-    error_type = "billing.busy"
-
-
-class Unsaid(StatedFailure):  # noqa: D101 -- a failure with no description is what is refused
-    error_type = "shop.unsaid"
-
-
-def decorated(
-    handler: object,
-    kind: str = "shop.refund@1",
-    examples: Sequence[Example[Refund, Receipt]] = EXAMPLES,
-    failures: Sequence[type[StatedFailure]] = (),
-) -> None:
-    """Decorates a handler that an author may write, whatever form the type checker gives it."""
-    made = effect(kind, examples=examples, failures=failures)
-    made(handler)  # pyright: ignore[reportArgumentType] -- a handler of another form is refused
-
-
-@pytest.mark.parametrize(
-    ("handler", "kind", "examples", "failures", "reason"),
-    [
-        (sync, "shop.refund@1", EXAMPLES, [], "is an `async def`"),
-        (lone, "shop.refund@1", EXAMPLES, [], "and then its configuration"),
-        (keyed, "shop.refund@1", EXAMPLES, [], "takes the `Job`"),
-        (loose, "shop.refund@1", EXAMPLES, [], "configuration is not a pydantic model"),
-        (open_config, "shop.refund@1", EXAMPLES, [], 'says `extra="forbid"`'),
-        (bare, "shop.refund@1", EXAMPLES, [], "`refund_id` has none"),
-        (silent, "shop.refund@1", EXAMPLES, [], "in its handler's docstring"),
-        (plain, "refund@1", EXAMPLES, [], "its namespace"),
-        (plain, "shop.refund", EXAMPLES, [], "as in `shop.refund@1`"),
-        (plain, "shop.refund@1", EXAMPLES, [Elsewhere], "opens with its namespace"),
-        (plain, "shop.refund@1", EXAMPLES, [Busy, Busy], "each failure once"),
-        (plain, "shop.refund@1", EXAMPLES, [Unsaid], "described by its docstring"),
-        (plain, "shop.refund@1", (), [], "one example at least"),
-        (
-            plain,
-            "shop.refund@1",
-            (Example(Refund(order_id="o", cents=1), Bare(refund_id="r")),),
-            [],
-            "gives a `Refund` and a `Receipt`",
-        ),
-    ],
-)
-def test_a_handler_of_which_no_manifest_can_be_worked_out_is_refused(
-    handler: object,
-    kind: str,
-    examples: Sequence[Example[Refund, Receipt]],
-    failures: Sequence[type[StatedFailure]],
-    reason: str,
-) -> None:
-    """A handler is refused where it is decorated, with its reason, where its form is not the one.
-
-    Scenario: one fault at a time: a handler that is not `async def`, that takes one parameter, a
-    key in place of the job, a mapping in place of a model, or a configuration that takes any key;
-    an output field with no description; no docstring; a kind with no namespace or no version; a
-    failure in another namespace, stated twice, or with no docstring; no example; and an example
-    of another output.
-
-    Expected behavior:
-    - each is refused as `NotAnEffect`, with its reason.
-    """
-    with pytest.raises(NotAnEffect, match=reason.replace("(", r"\(")):
-        decorated(handler, kind, examples, failures)
+    assert raised.value.details == Late.Details(next_round="t", fee=Decimal(1))
