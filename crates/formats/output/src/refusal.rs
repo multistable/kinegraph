@@ -6,6 +6,7 @@
 use std::num::NonZeroU8;
 
 use access::{Check, Permission, Role};
+use pointer::Pointer;
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -117,7 +118,7 @@ pub struct TooLargeDetails {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct MalformedDetails {
     /// A JSON Pointer (RFC 6901) to the position in the body, empty where the whole body is meant.
-    pub at: String,
+    pub at: Pointer,
     /// What the route takes there.
     pub expected: String,
     /// The kind of value that is there; `missing` where a member that the route needs, or the whole body, is not there; or `not JSON` where the body is not JSON.
