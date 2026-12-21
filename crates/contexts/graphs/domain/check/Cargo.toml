@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-check"
+description = "The check of a workflow's files: a file's text parsed as strict JSON into one value, with where each value is written, or refused with findings."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# jsonc-parser parses the text into a tree that keeps where each value is written, each
+# key as often as it is written, and each number as its text. `serde_json` holds the value,
+# and `pointer` a finding's `at` and the steps down to a value.
+[dependencies]
+jsonc-parser.workspace = true
+pointer.workspace = true
+serde_json.workspace = true
+
+# proptest generates the values that the round trip is checked over.
+[dev-dependencies]
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
