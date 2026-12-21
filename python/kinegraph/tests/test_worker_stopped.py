@@ -82,7 +82,7 @@ def stopped(
         if len(desk.asked) < asked:
             pytest.fail(
                 f"the worker did not start: it made {len(desk.asked)} of its first {asked} calls "
-                f"in {ALLOWED} seconds, so it was sent no signal; {written(running)}"
+                f"in {ALLOWED} seconds, so it was sent no signal; {killed(running)}"
             )
         time.sleep(0.1)
         running.send_signal(stop)
@@ -91,7 +91,7 @@ def stopped(
         except subprocess.TimeoutExpired:
             pytest.fail(
                 f"the worker did not end within {ALLOWED} seconds of its start, after "
-                f"{stop.name}; {written(running)}"
+                f"{stop.name}; {killed(running)}"
             )
     finally:
         if running.poll() is None:
@@ -100,7 +100,7 @@ def stopped(
     return running.returncode, out.decode().splitlines(), err.decode().splitlines()
 
 
-def written(running: subprocess.Popen[bytes]) -> str:
+def killed(running: subprocess.Popen[bytes]) -> str:
     """Kills the program, and returns what it wrote on its standard output and error."""
     running.kill()
     out, err = running.communicate()

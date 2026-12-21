@@ -94,7 +94,7 @@ async def refund(job: Job, config: Refund) -> Refunded:
     RAN.append(config)
     if RAISED:
         raise RAISED[0]
-    return Refunded(refund_id=f"{job.key}/{config.order_id}", paidAt=config.at)
+    return Refunded(refund_id=f"{job.key}/{config.order_id}", paidAt=config.paid_at)
 
 
 # What the weighing gives, which a test sets.
@@ -151,7 +151,7 @@ def test_an_attempt_that_succeeds_settles_its_result_as_the_port_writes_it() -> 
     (given,) = RAN
     (job,) = HANDED
     assert job == Job(key="k1", trace=f"00-{'1' * 32}-{'2' * 16}-01")
-    assert given == Refund(order_id="o1", at=PAID_AT)
+    assert given == Refund(order_id="o1", paid_at=PAID_AT)
     result = {"refund_id": "k1/o1", "paidAt": "2026-12-01T09:30:00Z"}
     assert same(body, {"protocol": 1, "key": "k1", "attempt": 2, "result": result})
     validate(result, json.loads(refund.manifest())["ports"]["main"]["schema"])
@@ -339,7 +339,7 @@ def test_a_cancelled_attempt_settles_nothing() -> None:
             """Wait for the desk."""
             started.set()
             await asyncio.Event().wait()
-            return Refunded(refund_id=job.key, paidAt=config.at)
+            return Refunded(refund_id=job.key, paidAt=config.paid_at)
 
         task = asyncio.create_task(wait.attempt(handed(GIVEN)))
         await started.wait()
