@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a step does not apply: a start from a graph that holds what this build does not carry out, refused once and whole; an occurrence with no run; a state of another revision; and a start from a node that is no trigger.
 
-use check::Shape;
-use graphs::Name;
+use graphs::{KindName, KindVersion, Name};
 use kinegraph_machine::{NotApplied, NotCarriedOut, Revision, apply};
 use runs::{AttemptKey, Occurrence, Settlement, TimerKey};
 use serde_json::{Value, json};
@@ -12,6 +11,15 @@ use crate::{graph, now, started, step};
 /// Returns a node's id.
 fn name(id: &str) -> Name {
     Name(id.to_owned())
+}
+
+/// Returns the refusal of the node `id`, of version 1 of the core kind `kind`, which this build does not fire.
+fn of_kind(id: &str, kind: &str) -> NotCarriedOut {
+    NotCarriedOut::Kind {
+        node: name(id),
+        kind: KindName(kind.to_owned()),
+        version: KindVersion("1".to_owned()),
+    }
 }
 
 /// Returns a document of a start and the nodes `nodes`, each after the start where `edges` leaves it out, with `edges` and `output` where they are given.
@@ -110,17 +118,11 @@ fn things() -> Vec<Thing> {
                 json!({"from": "c", "port": "no", "to": "y"}),
             ],
             output: None,
-            refused: NotCarriedOut::Shape {
-                node: name("c"),
-                shape: Shape::Choice,
-            },
+            refused: of_kind("c", "switch"),
         },
         after_start(
             vec![json!({"id": "w", "kind": "wait@1", "with": {"duration_seconds": 60}})],
-            NotCarriedOut::Shape {
-                node: name("w"),
-                shape: Shape::Wait,
-            },
+            of_kind("w", "wait"),
         ),
         Thing {
             nodes: vec![],
@@ -136,7 +138,7 @@ fn things() -> Vec<Thing> {
 /// Scenario: one document for each thing: a transform's value that is an expression, one that holds an expression in a list, a transform's `value_schema`, a node's guard, an edge's guard, a switch, a wait, and an output that holds an expression in a list; and one document that holds all of them.
 ///
 /// Expected behavior:
-/// - each document of one thing is refused with that thing alone, named by its node and field, its edge, its shape, or the output;
+/// - each document of one thing is refused with that thing alone, named by its node and field, its edge, its node and kind, or the output;
 /// - the document of all of them is refused with each, in the order of its nodes, each node's own before the guards of the edges that enter it, and the output last.
 #[test]
 fn a_start_is_refused_with_each_thing_that_this_build_does_not_carry_out() {
@@ -161,6 +163,26 @@ fn a_start_is_refused_with_each_thing_that_this_build_does_not_carry_out() {
     }
     let all = document(&nodes, Some(Value::from(edges)), output);
     assert_eq!(refusal(&all), Some(NotApplied::NotCarriedOut(refused)));
+}
+
+/// A refusal says the things that it names in one sentence: each after the colon in lower case, separated, and one full stop at the end.
+///
+/// Scenario: a document of a start, a transform `g` with a guard and a wait `w` is started.
+///
+/// Expected behavior:
+/// - the refusal reads "The run is not started, since its graph holds what this build does not carry out: the guard of the node `g`; the node `w`, of the kind `wait@1`."
+#[test]
+fn a_refusal_names_each_thing_in_one_sentence() {
+    let guarded = json!({"id": "g", "kind": "transform@1", "when": {"$expr": "true"}, "with": {"value": true}});
+    let wait = json!({"id": "w", "kind": "wait@1", "with": {"duration_seconds": 60}});
+    let said = refusal(&document(&[guarded, wait], None, None)).map(|refusal| refusal.to_string());
+    assert_eq!(
+        said.as_deref(),
+        Some(
+            "The run is not started, since its graph holds what this build does not carry out: \
+             the guard of the node `g`; the node `w`, of the kind `wait@1`."
+        )
+    );
 }
 
 /// An occurrence that is not a start, with no run started, is not applied.

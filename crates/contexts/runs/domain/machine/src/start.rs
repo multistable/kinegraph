@@ -7,7 +7,7 @@ use access::Space;
 use check::Shape;
 use graphs::Name;
 use runs::{Edition, Firing, Instant, Reached, RunId, State, Status, Token, TokenId};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::{NotApplied, Revision, root_tag};
 
@@ -17,7 +17,7 @@ pub(crate) struct Started<'o> {
     pub(crate) run: &'o RunId,
     /// The trigger that the run starts from.
     pub(crate) trigger: &'o Name,
-    /// The event, which the trigger emits on `main`.
+    /// The event, as it was delivered, which the trigger emits on `main` with the instant at which it took it.
     pub(crate) event: &'o Value,
     /// The run's input.
     pub(crate) input: &'o Value,
@@ -32,7 +32,7 @@ pub(crate) fn main() -> Name {
 
 /// Returns the first state of the run that `started` starts at `now`, of edition 1 and of the revision's digest.
 ///
-/// Every node of the root region that has a firing gets it under the root tag, by its shape: the trigger that the start names fires, succeeds and emits the event on `main`, the other triggers settle as skipped (document §5), and every other is pending. Each settles before the run is quiet (foundations §2.2). Every node of this build is in the root region and has a firing; a shape that has none, as a receive has none (foundations §2.5), comes with its own arm here.
+/// Every node of the root region that has a firing gets it under the root tag, by its shape: the trigger that the start names fires, succeeds and emits on `main` an object of two keys, `event`, the event as it was delivered, and `matched_at`, `now` as the instant at which it took it (document §5, machine §5.1), the other triggers settle as skipped (document §5), and every other is pending. Each settles before the run is quiet (foundations §2.2). Every node of this build is in the root region and has a firing; a shape that has none, as a receive has none (foundations §2.5), comes with its own arm here.
 ///
 /// # Errors
 ///
@@ -77,7 +77,7 @@ pub(crate) fn start(
         node: started.trigger.clone(),
         port: main(),
         tag: root,
-        payload: started.event.clone(),
+        payload: json!({"event": started.event, "matched_at": now}),
     };
     Ok(State {
         edition: Edition::One,

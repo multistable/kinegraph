@@ -34,12 +34,12 @@ fn emitted(state: &State) -> Vec<&str> {
         .collect()
 }
 
-/// The trigger that a start names fires and emits its event on `main`; the other triggers settle as skipped, and the edges that leave them are not taken.
+/// The trigger that a start names fires and emits on `main` the event and the instant at which it took it; the other triggers settle as skipped, and the edges that leave them are not taken.
 ///
 /// Scenario: a document of two triggers, `a` and `b`, each with a transform after it, starts from `a` with the event `{"order": 7}`.
 ///
 /// Expected behavior:
-/// - `a` has succeeded on `main`, and its token, the log's first, is the event on `main` under the root tag;
+/// - `a` has succeeded on `main`, and its token, the log's first, is `{"event": {"order": 7}, "matched_at": "2026-12-21T09:30:00Z"}` on `main` under the root tag, the step's `now` as the instant;
 /// - `b` is skipped, so the transform after it is skipped too, and the one after `a` has succeeded.
 #[test]
 fn a_start_fires_its_trigger_and_skips_the_others() {
@@ -65,7 +65,7 @@ fn a_start_fires_its_trigger_and_skips_the_others() {
             node: Name("a".to_owned()),
             port: Name("main".to_owned()),
             tag: root_tag(),
-            payload: json!({"order": 7}),
+            payload: json!({"event": {"order": 7}, "matched_at": "2026-12-21T09:30:00Z"}),
         }
     );
     assert_eq!(reached(&state, "b"), &Reached::Skipped);

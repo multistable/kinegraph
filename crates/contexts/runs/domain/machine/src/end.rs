@@ -76,3 +76,95 @@ pub(crate) fn end(graph: &Graph, state: &mut State) -> Vec<Command> {
         ended,
     }]
 }
+
+/// What the end settles of a run that does not complete, over a state built by hand as a step finds it.
+#[cfg(test)]
+mod tests {
+    use graphs::{EngineErrorType, Name};
+    use runs::{Command, Ended, Firing, Occurrence, Reached, RunId, Status};
+    use serde_json::json;
+
+    use super::end;
+    use crate::{Revision, apply, finish_key, root_tag};
+
+    /// A quiet run with a firing pending and one running ends as stalled: the end settles the pending firing as skipped and the running one as failed with `run.ended`, stores the status, and asks `finish` with `run.stalled`.
+    ///
+    /// Scenario: a run of a start and two transforms, `p` then `r`, completes in its start; its state is set back so that `p` is pending and `r` running, with no job and no timer open, and `end` is called.
+    ///
+    /// Expected behavior:
+    /// - `p` is skipped;
+    /// - `r` has failed with `run.ended`, whose `details` are `{"status": "failed"}`;
+    /// - the start's firing is still succeeded, and the state's status is failed;
+    /// - the one command is `finish` under the key of the run's end, failed with `run.stalled`, whose `details` are `{"nodes": ["p", "r"]}`.
+    #[test]
+    fn an_end_that_does_not_complete_settles_what_is_left() {
+        let document = json!({
+            "kinegraph": 1,
+            "name": "left-open",
+            "nodes": [
+                {"id": "start", "kind": "on_start@1"},
+                {"id": "p", "kind": "transform@1", "with": {"value": 1}},
+                {"id": "r", "kind": "transform@1", "with": {"value": 2}}
+            ],
+            "edges": [{"from": "start", "to": "p"}, {"from": "p", "to": "r"}]
+        });
+        let graph = check::check(&check::parse(&document.to_string(), None).unwrap()).unwrap();
+        let digest = format!("sha256:{}", "a".repeat(64)).parse().unwrap();
+        let started = Occurrence::Started {
+            run: RunId("r1".to_owned()),
+            trigger: Name("start".to_owned()),
+            event: json!({}),
+            input: json!({}),
+            space: "shop".parse().unwrap(),
+        };
+        let now = "2026-12-21T09:30:00Z".parse().unwrap();
+        let revision = Revision {
+            graph: &graph,
+            digest: &digest,
+        };
+        let mut state = apply(revision, None, &started, now).unwrap().state;
+        let firing = |node: &str| Firing {
+            node: Name(node.to_owned()),
+            tag: root_tag(),
+        };
+        state.firings.insert(firing("p"), Reached::Pending);
+        state.firings.insert(firing("r"), Reached::Running);
+        state.status = Status::Running;
+        let commands = end(&graph, &mut state);
+        assert_eq!(state.firings[&firing("p")], Reached::Skipped);
+        let Reached::Failed { error } = &state.firings[&firing("r")] else {
+            panic!("a running firing fails as its run ends");
+        };
+        assert_eq!(
+            EngineErrorType::of(&error.error_type),
+            Some(EngineErrorType::RunEnded)
+        );
+        assert_eq!(
+            error.details,
+            json!({"status": "failed"}).as_object().cloned()
+        );
+        assert_eq!(
+            state.firings[&firing("start")].phase(),
+            runs::Phase::Succeeded
+        );
+        assert_eq!(state.status, Status::Failed);
+        let [
+            Command::Finish {
+                key,
+                ended: Ended::Failed { error },
+            },
+        ] = commands.as_slice()
+        else {
+            panic!("the end asks one finish, failed");
+        };
+        assert_eq!(*key, finish_key(&RunId("r1".to_owned())));
+        assert_eq!(
+            EngineErrorType::of(&error.error_type),
+            Some(EngineErrorType::RunStalled)
+        );
+        assert_eq!(
+            error.details,
+            json!({"nodes": ["p", "r"]}).as_object().cloned()
+        );
+    }
+}

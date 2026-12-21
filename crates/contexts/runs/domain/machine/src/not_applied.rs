@@ -6,7 +6,7 @@
 use std::fmt;
 
 use check::{Graph, Shape};
-use graphs::Name;
+use graphs::{KindName, KindVersion, Name};
 use serde_json::Value;
 
 /// Why an occurrence was not applied (machine §1). A later build, which takes occurrences that this one does not carry out, adds a case for one that reaches a run that has not ended; this build takes no such occurrence.
@@ -42,12 +42,14 @@ pub enum NotCarriedOut {
         /// The node that it enters.
         to: Name,
     },
-    /// A node of a shape that this build does not fire.
-    Shape {
+    /// A node of a kind that this build does not fire, named as the document writes it.
+    Kind {
         /// The node.
         node: Name,
-        /// Its shape.
-        shape: Shape,
+        /// Its kind.
+        kind: KindName,
+        /// The kind's version.
+        version: KindVersion,
     },
     /// An expression in a field of a node's configuration (document §4).
     Expression {
@@ -69,11 +71,14 @@ impl fmt::Display for NotApplied {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NotCarriedOut(things) => {
-                formatter.write_str("The run is not started, since its graph holds what this build does not carry out:")?;
-                for thing in things {
-                    write!(formatter, " {thing}")?;
+                formatter.write_str("The run is not started, since its graph holds what this build does not carry out: ")?;
+                for (index, thing) in things.iter().enumerate() {
+                    if index > 0 {
+                        formatter.write_str("; ")?;
+                    }
+                    write!(formatter, "{thing}")?;
                 }
-                Ok(())
+                formatter.write_str(".")
             }
             Self::NoRun => {
                 formatter.write_str("The run has not started, and the occurrence is not a start.")
@@ -95,38 +100,31 @@ impl std::error::Error for NotApplied {}
 impl fmt::Display for NotCarriedOut {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Guard { node } => write!(formatter, "the guard of the node `{}`.", node.0),
+            Self::Guard { node } => write!(formatter, "the guard of the node `{}`", node.0),
             Self::EdgeGuard { from, port, to } => write!(
                 formatter,
-                "the guard of the edge from `{}` on `{}` to `{}`.",
+                "the guard of the edge from `{}` on `{}` to `{}`",
                 from.0, port.0, to.0
             ),
-            Self::Shape { node, shape } => write!(
+            Self::Kind {
+                node,
+                kind,
+                version,
+            } => write!(
                 formatter,
-                "the node `{}`, of the shape {}.",
-                node.0,
-                shape_word(*shape)
+                "the node `{}`, of the kind `{}@{}`",
+                node.0, kind.0, version.0
             ),
             Self::Expression { node, field } => write!(
                 formatter,
-                "the expression in `{field}` of the node `{}`.",
+                "the expression in `{field}` of the node `{}`",
                 node.0
             ),
             Self::ValueSchema { node } => {
-                write!(formatter, "the `value_schema` of the node `{}`.", node.0)
+                write!(formatter, "the `value_schema` of the node `{}`", node.0)
             }
-            Self::Output => formatter.write_str("the expression in the output."),
+            Self::Output => formatter.write_str("the expression in the output"),
         }
-    }
-}
-
-/// Returns a shape's word, as the manifest's page says the shapes and the kinds' page says the core kinds' work.
-const fn shape_word(shape: Shape) -> &'static str {
-    match shape {
-        Shape::Trigger => "of a trigger",
-        Shape::Transform => "of a transform",
-        Shape::Choice => "of a choice",
-        Shape::Wait => "of a wait",
     }
 }
 
@@ -152,9 +150,10 @@ pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
                     things.push(NotCarriedOut::ValueSchema { node: id.clone() });
                 }
             }
-            shape @ (Shape::Choice | Shape::Wait) => things.push(NotCarriedOut::Shape {
+            Shape::Choice | Shape::Wait => things.push(NotCarriedOut::Kind {
                 node: id.clone(),
-                shape,
+                kind: node.kind().clone(),
+                version: node.version().clone(),
             }),
         }
         if node.when().is_some() {

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! How a quiet run ends, against foundations §2.3's list and errors §3.3, over states built by hand as a step finds them before the end settles what is left.
 
-use graphs::EngineErrorType;
-use graphs::Name;
+use std::num::NonZeroU32;
+
+use graphs::{EngineErrorType, Name};
 use kinegraph_machine::{ending, root_tag};
-use runs::{Ended, Firing, OpenTimer, Reached, State, TimerKey, TimerName};
-use serde_json::json;
+use runs::{Ended, Firing, JobKey, OpenJob, OpenTimer, Reached, State, TimerKey, TimerName};
+use serde_json::{Map, json};
 
 use crate::{graph, now, started, step};
 
@@ -65,13 +66,14 @@ fn a_quiet_run_with_a_pending_firing_fails_as_stalled_naming_its_nodes_in_order(
     );
 }
 
-/// A quiet run whose every firing has settled completes, with the document's output; a run with a timer open is not quiet, and has no ending yet.
+/// A quiet run whose every firing has settled completes, with the document's output; a run with a job or a timer open is not quiet, and has no ending yet.
 ///
-/// Scenario: the chain's state once every firing has settled; then the same state with a timer open.
+/// Scenario: the chain's state once every firing has settled; then the same state with a job open and no timer; then with a timer open and no job.
 ///
 /// Expected behavior:
 /// - the first ends as completed, with the output `{"done": true}`;
-/// - the second has no ending.
+/// - the second, with a job open, has no ending;
+/// - the third, with a timer open, has no ending either.
 #[test]
 fn a_quiet_run_with_every_firing_settled_completes() {
     let graph = chain();
@@ -82,12 +84,22 @@ fn a_quiet_run_with_every_firing_settled_completes() {
             output: json!({"done": true})
         })
     );
+    let firing = Firing {
+        node: Name("a".to_owned()),
+        tag: root_tag(),
+    };
+    let job = OpenJob {
+        firing: firing.clone(),
+        attempt: NonZeroU32::MIN,
+        config: Map::new(),
+        secrets: Vec::new(),
+    };
+    let mut with_a_job = state.clone();
+    with_a_job.jobs.insert(JobKey("[]".to_owned()), job);
+    assert_eq!(ending(&graph, &with_a_job), None);
     let timer = OpenTimer {
         name: TimerName::Wait,
-        firing: Firing {
-            node: Name("a".to_owned()),
-            tag: root_tag(),
-        },
+        firing,
         set_at: now(),
         at: now(),
     };
