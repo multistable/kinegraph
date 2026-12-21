@@ -12,6 +12,13 @@ from kinegraph.server import NotStarted, Server
 
 CREDENTIAL_FILE = "KINEGRAPH_CREDENTIAL_FILE"
 
+# What the details of a refusal expect of a server's address, and of a space.
+ADDRESS = (
+    "`http://` or `https://`, a host, and a port where it is not the scheme's own, such as "
+    "`http://127.0.0.1:5463`"
+)
+SPACE = "a space's name, of text that UTF-8 writes"
+
 # The keys of each reason's details (command line §5).
 KEYS = {
     "invalid_variable": {"variable", "expected"},
@@ -90,76 +97,89 @@ def test_an_address_of_anything_more_or_less_is_refused(address: str) -> None:
 
     Expected behavior:
     - the start is refused as `invalid_argument`, whose details name the server, and say how an
-      address is written.
+      address is written;
+    - the message says that what the code names is no address, and how to write one.
     """
     with pytest.raises(NotStarted) as refused:
         Server.told(address, "shop", {})
 
     assert refused.value.reason == "invalid_argument"
-    assert refused.value.details["argument"] == "server"
-    assert str(refused.value.details["expected"]).startswith("`http://` or `https://`, a host")
+    assert refused.value.details == {"argument": "server", "expected": ADDRESS}
+    assert "the server that the code names is no server's address: name `http://` or" in str(
+        refused.value
+    )
 
 
 @pytest.mark.parametrize(
-    ("named", "space", "environ", "reason", "which"),
+    ("code", "environ", "reason", "details", "said"),
     [
         pytest.param(
-            None,
-            None,
+            (None, None),
             {"KINEGRAPH_SERVER": "ftp://a.b"},
             "invalid_variable",
-            {"variable": "KINEGRAPH_SERVER"},
+            {"variable": "KINEGRAPH_SERVER", "expected": ADDRESS},
+            "KINEGRAPH_SERVER holds no server's address: set it to `http://`",
             id="server-variable",
         ),
         pytest.param(
-            None,
-            None,
+            (None, None),
             {"KINEGRAPH_SERVER": ""},
             "invalid_variable",
-            {"variable": "KINEGRAPH_SERVER"},
+            {"variable": "KINEGRAPH_SERVER", "expected": ADDRESS},
+            "KINEGRAPH_SERVER holds no server's address: set it to `http://`",
             id="server-variable-empty",
         ),
         pytest.param(
-            None,
-            None,
+            (None, None),
             {"KINEGRAPH_CREDENTIAL": "c", CREDENTIAL_FILE: "c.txt"},
             "invalid_variable",
-            {"variable": "KINEGRAPH_CREDENTIAL_FILE"},
+            {
+                "variable": "KINEGRAPH_CREDENTIAL_FILE",
+                "expected": "no value where KINEGRAPH_CREDENTIAL is set",
+            },
+            "KINEGRAPH_CREDENTIAL and KINEGRAPH_CREDENTIAL_FILE are both set: unset one",
             id="both-credentials",
         ),
         pytest.param(
-            None,
-            None,
+            (None, None),
             {"KINEGRAPH_SPACE": "sh\udcffop"},
             "invalid_variable",
-            {"variable": "KINEGRAPH_SPACE"},
+            {"variable": "KINEGRAPH_SPACE", "expected": SPACE},
+            f"KINEGRAPH_SPACE holds bytes that are not UTF-8: set it to {SPACE}",
             id="space-variable-not-utf-8",
         ),
         pytest.param(
-            "ftp://a.b",
-            None,
+            ("ftp://a.b", None),
             {"KINEGRAPH_SERVER": "ftp://a.b"},
             "invalid_argument",
-            {"argument": "server"},
+            {"argument": "server", "expected": ADDRESS},
+            "the server that the code names is no server's address: name `http://`",
             id="variable-not-read",
         ),
         pytest.param(
-            None,
-            "sh\udcffop",
+            (None, "sh\udcffop"),
             {"KINEGRAPH_SPACE": "sh\udcffop"},
             "invalid_argument",
-            {"argument": "space"},
+            {"argument": "space", "expected": SPACE},
+            f"the space that the code names holds what UTF-8 does not write: name {SPACE}",
             id="space-not-utf-8",
         ),
-        pytest.param(None, None, {"KINEGRAPH_SPACE": ""}, "no_space", {}, id="no-space"),
+        pytest.param(
+            (None, None),
+            {"KINEGRAPH_SPACE": ""},
+            "no_space",
+            {},
+            "no space is named: set KINEGRAPH_SPACE",
+            id="no-space",
+        ),
     ],
 )
 def test_a_worker_that_a_leaf_would_refuse_does_not_start(
-    named: str | None,
-    space: str | None,
+    code: tuple[str | None, str | None],
     environ: dict[str, str],
     reason: str,
-    which: dict[str, str],
+    details: dict[str, str],
+    said: str,
 ) -> None:
     """A worker does not start where what it is told would refuse a leaf, and says what is wrong.
 
@@ -171,14 +191,17 @@ def test_a_worker_that_a_leaf_would_refuse_does_not_start(
 
     Expected behavior:
     - the start is refused with the command line's reason, the first of its order that holds;
-    - its details hold the reason's keys, and name the variable, or what the code names.
+    - its details hold the reason's keys: they name the variable, or what the code names, and say
+      what is expected there;
+    - the message says which variable, or what the code names, and what to set.
     """
     with pytest.raises(NotStarted) as refused:
-        Server.told(named, space, {"KINEGRAPH_CREDENTIAL": " ", **environ})
+        Server.told(*code, {"KINEGRAPH_CREDENTIAL": " ", **environ})
 
     assert refused.value.reason == reason
     assert set(refused.value.details) == KEYS[reason]
-    assert {key: refused.value.details[key] for key in which} == which
+    assert refused.value.details == details
+    assert said in str(refused.value)
 
 
 @pytest.mark.parametrize(
@@ -200,6 +223,7 @@ def test_what_is_no_credential_does_not_start_a_worker(
     Expected behavior:
     - each start is refused as `credential_unusable`, whose details say where it was read, and
       why it is none;
+    - the message names the variable, says why, and says what to set;
     - the refusal holds nothing of what was read.
     """
     held = tmp_path / "credential"
@@ -214,6 +238,8 @@ def test_what_is_no_credential_does_not_start_a_worker(
     why = f"holds no credential: {said}"
     assert given.value.details == {"source": "variable", "why": why}
     assert named.value.details == {"source": "file", "why": why}
+    assert f"KINEGRAPH_CREDENTIAL {why}: set it to the credential" in str(given.value)
+    assert f"{CREDENTIAL_FILE} names {why}: set {CREDENTIAL_FILE}" in str(named.value)
     assert "s3cr3t" not in f"{given.value}{named.value}"
 
 
@@ -249,6 +275,7 @@ def test_a_credential_that_is_not_utf_8_does_not_start_a_worker_and_is_held_nowh
 
     Expected behavior:
     - each start is refused as `credential_unusable`, whose details say that it is not UTF-8;
+    - the message names the variable, says why, and says what to set;
     - neither the refusal nor any error chained under it holds what was read.
     """
     held = tmp_path / "credential"
@@ -262,6 +289,8 @@ def test_a_credential_that_is_not_utf_8_does_not_start_a_worker_and_is_held_nowh
     why = "holds text that is not UTF-8"
     assert given.value.details == {"source": "variable", "why": why}
     assert named.value.details == {"source": "file", "why": why}
+    assert f"KINEGRAPH_CREDENTIAL {why}: set it to the credential" in str(given.value)
+    assert f"{CREDENTIAL_FILE} names {why}: set {CREDENTIAL_FILE}" in str(named.value)
     assert [
         chained for chained in chain(given.value, named.value) if "s3cr3t" in repr(chained)
     ] == []
