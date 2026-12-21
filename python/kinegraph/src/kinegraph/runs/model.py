@@ -17,10 +17,13 @@ class Model(BaseModel):
         """Returns the model's JSON text, in the form that its schema takes.
 
         A member that may be left out and holds nothing is left out, and a null that was given
-        as a value, such as a result, is written. What the model would refuse where it is made is
-        refused here too, as pydantic's `ValidationError`: a value set after the model was made,
-        which pydantic does not judge, and a number that is not finite inside a JSON value read
+        as a value, such as a result, is written. The model is judged again before it is written,
+        as where it is made, and what is written is what was judged. So a value set after the
+        model was made, which pydantic does not judge, is written as it is read, such as a number
+        given as text; and what the model would refuse where it is made is refused here too, as
+        pydantic's `ValidationError`, such as a number that is not finite inside a JSON value read
         from a text, which pydantic would write as null.
         """
-        type(self).model_validate(self.model_dump())
-        return self.model_dump_json(exclude_defaults=True)
+        # The copy holds what was set, unjudged, and the judging that follows says what is wrong.
+        judged = type(self).model_validate(self.model_dump(warnings=False))
+        return judged.model_dump_json(exclude_defaults=True)
