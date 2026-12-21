@@ -20,6 +20,8 @@ dev = [
     "datamodel-code-generator>=0.108.0",
     # For the types of the hook that `packaging/wheel/` gives it.
     "hatchling>=1.33.0",
+    # The suite of law 17 generates the values of secrets, and judges what leaves a worker.
+    "hypothesis>=6.170.32",
     "import-linter>=2.17",
     # The tests judge a body by its schema, each `pattern` keyword as the engine finds it,
     # through `kinegraph/tests/aids/schemas.py`.
@@ -114,9 +116,12 @@ hand, by:
 """
 '''
 
+# Writes the model of a problem in the same way. A case of a sum that the schema writes inline
+# carries its name as its title, and the model takes that name.
 [tool.datamodel-codegen.profiles.problem]
 input = "../contracts/schemas/problem.v1.json"
 output = "kinegraph/src/kinegraph/problem.py"
+use-title-as-name = true
 use-annotated = true
 untyped-value-type = "pydantic.JsonValue"
 collapse-root-models = true

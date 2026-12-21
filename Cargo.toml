@@ -60,6 +60,7 @@ publish = false
 [workspace.dependencies]
 access = { package = "kinegraph-access", path = "crates/formats/access" }
 canonical = { package = "kinegraph-canonical", path = "crates/mechanisms/canonical" }
+check = { package = "kinegraph-check", path = "crates/contexts/graphs/domain/check" }
 deployed-spaces = { package = "kinegraph-deployed-spaces", path = "crates/contexts/access/ports/deployed-spaces" }
 found = { package = "kinegraph-found", path = "crates/utils/found" }
 graphs = { package = "kinegraph-graphs", path = "crates/formats/graphs" }
@@ -69,6 +70,7 @@ nesting = { package = "kinegraph-nesting", path = "crates/utils/nesting" }
 output = { package = "kinegraph-output", path = "crates/formats/output" }
 pointer = { package = "kinegraph-pointer", path = "crates/utils/pointer" }
 principals = { package = "kinegraph-principals", path = "crates/contexts/access/domain/principals" }
+releases = { package = "kinegraph-releases", path = "crates/formats/releases" }
 requests = { package = "kinegraph-requests", path = "crates/contexts/access/api/requests" }
 runs = { package = "kinegraph-runs", path = "crates/formats/runs" }
 settings = { package = "kinegraph-settings", path = "crates/cli/settings" }

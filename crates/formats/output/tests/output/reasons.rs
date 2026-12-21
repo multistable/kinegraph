@@ -176,7 +176,7 @@ fn a_planted_list_of_reasons_fails_its_schema() {
 /// Scenario: the list that `GET /v1/reasons` answers is written as JSON, and the file that the crate generates for it is read.
 ///
 /// Expected behavior:
-/// - it holds `items` alone, an item for each reason, in the type's order, the three of which no problem can be made among them;
+/// - it holds `items` alone, an item for each reason, in the type's order, the two of which no problem can be made among them;
 /// - `forbidden`'s item is its name, 403, `refused`, its title, its two keys and its fix, in that order;
 /// - the list passes the schema of `contracts/schemas/reasons.v1.json`;
 /// - the file that the crate generates at `contracts/reasons.json` holds the list.

@@ -113,3 +113,28 @@ fn the_schema_states_the_form_by_its_pattern() {
         ))
     );
 }
+
+/// A digest made from the bytes of a hash is written in the form, and read back by the reader as itself.
+///
+/// Scenario: digests are made from 32 bytes of 0, of 255, and of 0 to 31 in turn.
+///
+/// Expected behavior:
+/// - each writes `sha256:` and two lower-case hexadecimal digits for each byte, in order;
+/// - the reader reads each text back as the digest that wrote it.
+#[test]
+fn a_digest_made_from_a_hash_is_read_back_as_itself() {
+    let counted: [u8; 32] = std::array::from_fn(|index| u8::try_from(index).unwrap_or(u8::MAX));
+    let cases = [
+        ([0; 32], format!("sha256:{}", "00".repeat(32))),
+        ([255; 32], format!("sha256:{}", "ff".repeat(32))),
+        (
+            counted,
+            "sha256:000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f".to_owned(),
+        ),
+    ];
+    for (hash, written) in cases {
+        let digest = Digest::from_sha256(hash);
+        assert_eq!(digest.as_str(), written);
+        assert_eq!(digest.as_str().parse::<Digest>(), Ok(digest.clone()));
+    }
+}

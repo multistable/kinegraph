@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The machine's core against `docs/spec/foundations.md` §2.2 and §2.3: what a join comes to over every combination of the states of its in-edges, the state that an edge reads from a firing, the phase of a firing, which moves only forward, and against `docs/spec/machine.md` §4 the keys that the machine makes.
+//! The machine's core against `docs/spec/foundations.md` §2.2 and §2.3: what a join comes to over every combination of the states of its in-edges, the state that an edge reads from a firing, the phase of a firing, which moves only forward; against `docs/spec/machine.md` §4 the keys that the machine makes; and against machine §1, §5.1 and §5.10 a step: a run's start, what it fires, how it ends, what a start refuses, and the laws L1 to L4, L10 and L11 over generated documents.
 
 #[cfg(test)]
 mod edges;
@@ -8,7 +8,15 @@ mod joins;
 #[cfg(test)]
 mod keys;
 #[cfg(test)]
+mod laws;
+#[cfg(test)]
 mod phases;
+#[cfg(test)]
+mod refusals;
+#[cfg(test)]
+mod starts;
+#[cfg(test)]
+mod statuses;
 
 /// Returns every list of `length` items drawn from `items`, with each item in each place.
 #[cfg(test)]
@@ -22,4 +30,57 @@ fn every<T: Copy>(items: &[T], length: usize) -> Vec<Vec<T>> {
             })
             .collect()
     })
+}
+
+/// Returns the graph that the check makes of `document`.
+#[cfg(test)]
+fn graph(document: &serde_json::Value) -> check::Graph {
+    check::check(
+        &check::parse(&document.to_string(), None).unwrap(),
+        &check::LockFile::empty(),
+    )
+    .unwrap()
+}
+
+/// Returns the digest of the revision that the tests' runs start from.
+#[cfg(test)]
+fn digest() -> graphs::Digest {
+    format!("sha256:{}", "a".repeat(64)).parse().unwrap()
+}
+
+/// Returns the instant at which the tests' occurrences are recorded.
+#[cfg(test)]
+fn now() -> runs::Instant {
+    "2026-12-21T09:30:00Z".parse().unwrap()
+}
+
+/// Returns the `started` of the run `r1` in the space `shop` from `trigger`, with `event` as its event and its input.
+#[cfg(test)]
+fn started(trigger: &str, event: serde_json::Value) -> runs::Occurrence {
+    runs::Occurrence::Started {
+        run: runs::RunId("r1".to_owned()),
+        trigger: graphs::Name(trigger.to_owned()),
+        event: event.clone(),
+        input: event,
+        space: "shop".parse().unwrap(),
+    }
+}
+
+/// Returns the step that `occurrence` makes of the run of `graph` whose state is `state`.
+#[cfg(test)]
+fn step(
+    graph: &check::Graph,
+    state: Option<&runs::State>,
+    occurrence: &runs::Occurrence,
+) -> Result<kinegraph_machine::Step, kinegraph_machine::NotApplied> {
+    let digest = digest();
+    kinegraph_machine::apply(
+        kinegraph_machine::Revision {
+            graph,
+            digest: &digest,
+        },
+        state,
+        occurrence,
+        now(),
+    )
 }

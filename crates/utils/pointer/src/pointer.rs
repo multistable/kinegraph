@@ -98,7 +98,7 @@ impl Pointer {
 
     /// Returns the pointer whose steps `text` writes, each step read after its `/`, from its start, as RFC 6901 reads one, but for a `~` that neither `0` nor `1` follows: the parse refuses it, and this reads it as itself, with the character after it, which begins no escape. The pointer holds the RFC's text of the steps that were read; text before the first `/`, which no pointer holds, is not read.
     ///
-    /// A validator writes such a text as the place of a keyword reached through a reference: it writes the reference's target as the schema wrote it, and a schema may name a key that holds `~` with the `~` unescaped, which the validator still resolves. This reading is for that text alone: a pointer's text from anywhere else is read by the parse, which refuses what is no pointer.
+    /// A JSON Schema package writes such a text as the place of a keyword reached through a reference: it writes the reference's target as the schema wrote it, and a schema may name a key that holds `~` with the `~` unescaped, which the package still resolves. This reading is for the paths that such a package writes, and for no other text: a pointer's text from anywhere else is read by the parse, which refuses what is no pointer.
     ///
     /// # Examples
     ///

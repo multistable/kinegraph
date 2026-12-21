@@ -2,6 +2,9 @@
 //! A file's text parsed into one JSON value, with where the text writes each value in it, or
 //! refused with the findings of what is wrong.
 
+mod lines;
+mod syntax;
+
 use std::collections::BTreeMap;
 
 use jsonc_parser::ast::{Array, Object, Value as Tree};
@@ -10,10 +13,9 @@ use jsonc_parser::{CollectOptions, ParseOptions};
 use pointer::{Pointer, Step, array_index};
 use serde_json::{Map, Number, Value};
 
+use self::lines::Lines;
 use crate::finding::{Finding, Location};
-use crate::lines::Lines;
 use crate::scan;
-use crate::syntax;
 
 /// JSON as RFC 8259 writes it: every allowance of the parser is off.
 const STRICT: ParseOptions = ParseOptions {
