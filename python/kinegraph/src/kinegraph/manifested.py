@@ -145,11 +145,16 @@ def examples_of(
         try:
             config.model_validate_json(json.dumps(given))
         except ValidationError as error:
-            # The place is read against what was written, so that a union's label names none.
-            violation = violation_of(error, given)
+            first = error.errors()[0]
+            loc = list(first["loc"])
+            # The deepest place that `loc` reaches in what was written, so that a union's label,
+            # which names no place, is not written as one; one past it where a member is missing.
+            deepest = max(_reached(given, loc), key=len)
+            if first["type"] == "missing":
+                deepest = (*deepest, loc[-1])
             why = (
                 f"an example's configuration, as the manifest writes it, is not read by "
-                f"`{config.__qualname__}` at `{violation.at}`: {violation.expected}. A model may "
+                f"`{config.__qualname__}` at `{_pointer(deepest)}`: {first['msg']}. A model may "
                 "write what it does not read, such as a computed field or a field whose two "
                 "aliases differ"
             )

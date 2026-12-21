@@ -13,7 +13,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Annotated
 
 import pytest
-from pydantic import BaseModel, ConfigDict, Field, computed_field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, computed_field
 
 from kinegraph import Example, Job, NotAnEffect, StatedFailure
 
@@ -229,13 +229,32 @@ async def counted(job: Job, config: Counted) -> Slip:
     return Slip(slip_id=job.key + str(config.cents))
 
 
+def _flipped(value: object) -> object:
+    """Reads a whole number as its opposite, so that the model makes the value that it judges."""
+    return -value if isinstance(value, int) else value
+
+
+class Flipped(BaseModel):
+    """What a flipped count takes."""
+
+    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
+
+    cents: Annotated[int, BeforeValidator(_flipped), Field(ge=0)]
+    """How many cents, read as their opposite."""
+
+
+async def flipped(job: Job, config: Flipped) -> Slip:
+    """Count, flipped."""
+    return Slip(slip_id=job.key + str(config.cents))
+
+
 class Either(BaseModel):
     """What a count of cents or a code takes."""
 
     model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
 
     v: Annotated[int, Field(ge=1)] | str
-    """How many cents, or a code."""
+    """How many cents, a constrained whole number, or a code, a text."""
 
 
 async def either(job: Job, config: Either) -> Slip:
@@ -377,6 +396,12 @@ async def blobbed(job: Job, config: Order) -> Blob:
             {"examples": [Example(Either.model_construct(v=0), Slip(slip_id="r"))]},
             "is not read by `Either` at `/v`: ",
             id="example-of-a-value-no-member-of-a-union-reads",
+        ),
+        pytest.param(
+            flipped,
+            {"examples": [Example(Flipped.model_construct(cents=5), Slip(slip_id="r"))]},
+            "is not read by `Flipped` at `/cents`: Input should be greater than or equal to 0",
+            id="example-of-a-value-that-the-model-makes",
         ),
         pytest.param(
             blob,
