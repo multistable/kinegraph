@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a worker's program gives where it is asked for its manifests, before it takes any job.
 
+How a worker takes jobs and settles them is in `test_worker_served.py`.
+
 The kinds are made of the shop's plain handler in `shop.py`, each under its own kind's name.
 """
 
@@ -15,6 +17,7 @@ import pytest
 from shop import EXAMPLES, plain
 
 from kinegraph import effect
+from kinegraph.server import NotStarted
 from kinegraph.worker import Worker
 
 # The schema that every lock file passes.
@@ -115,23 +118,23 @@ def test_two_kinds_of_one_kind_and_version_write_no_lock_file(
 def test_a_program_not_asked_for_its_manifests_as_its_last_argument_writes_none(
     argv: list[str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Only `--manifests` as the last argument asks for the lock file.
+    """Only `--manifests` as the last argument asks for the lock file; else the program is a worker.
 
-    Scenario: a worker is run with no argument, with `--manifests` before another argument, and
-    with `--manifests` that holds a value.
+    Scenario: a program is run, told no space, with no argument, with `--manifests` before
+    another argument, and with `--manifests` that holds a value.
 
     Expected behavior:
-    - it is refused, as a worker takes no job yet, and the refusal says how it is asked;
+    - it starts as a worker, which is refused as it is told no space;
     - it writes nothing to standard output.
     """
     monkeypatch.setattr(sys, "argv", argv)
+    for name in [name for name in os.environ if name.startswith("KINEGRAPH_")]:
+        monkeypatch.delenv(name)
 
-    with pytest.raises(NotImplementedError) as refused:
+    with pytest.raises(NotStarted) as refused:
         Worker([effect("shop.refund@1", examples=EXAMPLES)(plain)]).run()
 
-    assert str(refused.value) == (
-        "a worker takes no job yet: its program runs with `--manifests` as its last argument"
-    )
+    assert refused.value.reason == "no_space"
     assert capsys.readouterr().out == ""
 
 

@@ -40,7 +40,7 @@ from pathlib import Path
 from typing import Generic, Literal, TypeVar
 from urllib.parse import SplitResult, quote, urlsplit
 
-from pydantic import JsonValue, ValidationError
+from pydantic import JsonValue, TypeAdapter, ValidationError
 
 from kinegraph.model import Model
 from kinegraph.problem import Class, Problem
@@ -233,12 +233,13 @@ class Server:
         context: Context,
         name: str,
         body: Model,
-        reply: type[ReplyT],
+        reply: type[ReplyT] | TypeAdapter[ReplyT],
         *,
         hold_seconds: int = 0,
     ) -> Answered[ReplyT] | Refused:
         """Returns what the server answers to one call: the call's reply, or the refusal.
 
+        `reply` reads the call's reply: its model, or an adapter of the models of which it is one.
         `hold_seconds` is how long the call asks the server to hold it (API §6), beyond which a
         reply is waited for 60 seconds.
         """
@@ -249,9 +250,13 @@ class Server:
         status, headers, given = exchanged
         if status == http.HTTPStatus.OK:
             try:
-                return Answered(reply.model_validate_json(given))
+                if isinstance(reply, TypeAdapter):
+                    read = reply.validate_json(given)
+                else:
+                    read = reply.model_validate_json(given)
             except ValidationError:
                 return self._unread(status)
+            return Answered(read)
         wait = _retry_after(headers)
         try:
             problem = Problem.model_validate_json(given)
