@@ -119,17 +119,23 @@ impl Core {
 }
 
 /// Judges a switch's configuration, and returns its ports: each case's, then the default where
-/// no case names it; none where a case or a port is refused.
+/// no case names it; none where `cases` is left out, empty or no list, or a case or a port is
+/// refused, whatever the default names.
 fn switch(findings: &mut Findings, at: &Pointer, object: &Map<String, Value>) -> Option<Ports> {
     let what = Object::Configuration("switch");
     let mut ports: Ports = Vec::new();
     let mut whole = true;
-    if let Some(cases) = findings.required(at, object, what, "cases") {
+    let cases = findings.required(at, object, what, "cases");
+    if cases.is_none() {
+        whole = false;
+    }
+    if let Some(cases) = cases {
         let listed = at.key("cases");
         match cases.as_array() {
             Some(cases) if cases.is_empty() => {
                 let message = "A switch has at least one case, and this list holds none.";
                 findings.add(listed, message.to_owned());
+                whole = false;
             }
             Some(cases) => {
                 for (index, case) in cases.iter().enumerate() {
