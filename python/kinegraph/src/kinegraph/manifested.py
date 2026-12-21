@@ -81,7 +81,7 @@ def connection_of(kind: str, connection: object) -> manifest.ConnectionField | N
     return named[connection]
 
 
-def pointer(steps: Sequence[str | int]) -> str:
+def _pointer(steps: Sequence[str | int]) -> str:
     """Returns the JSON Pointer of the steps of a place, each escaped."""
     return "".join("/" + str(step).replace("~", "~0").replace("/", "~1") for step in steps)
 
@@ -145,12 +145,13 @@ def examples_of(
         try:
             config.model_validate_json(json.dumps(given))
         except ValidationError as error:
-            first = error.errors()[0]
-            at = pointer(first["loc"])
+            # The place is read against what was written, so that a union's label names none.
+            violation = violation_of(error, given)
             why = (
                 f"an example's configuration, as the manifest writes it, is not read by "
-                f"`{config.__qualname__}` at `{at}`: {first['msg']}. A model may write what it "
-                "does not read, such as a computed field or a field whose two aliases differ"
+                f"`{config.__qualname__}` at `{violation.at}`: {violation.expected}. A model may "
+                "write what it does not read, such as a computed field or a field whose two "
+                "aliases differ"
             )
             raise NotAnEffect(why) from error
         held.append(
@@ -237,7 +238,7 @@ def violation_of(error: ValidationError, given: JsonValue) -> Violation:
         shared.append(steps[0])
     at = tuple(shared)
     found = _kind(reached[at]) if at in reached else Found.missing
-    return Violation(at=pointer(at), expected=first["msg"], found=found)
+    return Violation(at=_pointer(at), expected=first["msg"], found=found)
 
 
 def _reached(

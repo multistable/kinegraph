@@ -229,6 +229,20 @@ async def counted(job: Job, config: Counted) -> Slip:
     return Slip(slip_id=job.key + str(config.cents))
 
 
+class Either(BaseModel):
+    """What a count of cents or a code takes."""
+
+    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
+
+    v: Annotated[int, Field(ge=1)] | str
+    """How many cents, or a code."""
+
+
+async def either(job: Job, config: Either) -> Slip:
+    """Count, or read a code."""
+    return Slip(slip_id=job.key + str(config.v))
+
+
 class Blob(BaseModel):
     """What a blob takes, or gives."""
 
@@ -357,6 +371,12 @@ async def blobbed(job: Job, config: Order) -> Blob:
             {"examples": [Example(Counted.model_construct(cents=0), Slip(slip_id="r"))]},
             "is not read by `Counted` at `/cents`: Input should be greater than or equal to 1",
             id="example-of-a-refused-value",
+        ),
+        pytest.param(
+            either,
+            {"examples": [Example(Either.model_construct(v=0), Slip(slip_id="r"))]},
+            "is not read by `Either` at `/v`: ",
+            id="example-of-a-value-no-member-of-a-union-reads",
         ),
         pytest.param(
             blob,
