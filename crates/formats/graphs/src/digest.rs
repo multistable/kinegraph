@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A digest, in the one form that deployments §1 writes: `sha256:` and then 64 hexadecimal digits, in lower case.
 //!
-//! A [`Digest`] is made by reading a text, and only a text of that form becomes one, so whatever holds a `Digest` holds a digest as the page writes it. What it is the digest of, and working one out, are not here: the SHA-256 of a canonical form is the check's to make.
+//! A [`Digest`] is made by reading a text, of which only one of that form becomes one, or from the bytes of a SHA-256 hash, which it writes in that form, so whatever holds a `Digest` holds a digest as the page writes it. What it is the digest of, and working one out, are not here: the SHA-256 of a canonical form is the check's to make.
 
-use std::fmt;
+use std::fmt::{self, Write as _};
 use std::str::FromStr;
 
 use schemars::JsonSchema;
@@ -26,6 +26,28 @@ impl Digest {
 
     /// How many characters a digest's text holds: the hash's name and its digits.
     const LENGTH: usize = Self::HASH.len() + Self::DIGITS;
+
+    /// Returns the digest of the 32 bytes of a SHA-256 hash, in the form that deployments §1
+    /// writes.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_graphs::Digest;
+    ///
+    /// let digest = Digest::from_sha256([0xab; 32]);
+    /// assert_eq!(digest.as_str(), format!("sha256:{}", "ab".repeat(32)));
+    /// ```
+    #[must_use]
+    pub fn from_sha256(hash: [u8; 32]) -> Self {
+        let mut text = String::with_capacity(Self::LENGTH);
+        text.push_str(Self::HASH);
+        for byte in hash {
+            // Writing into a `String` cannot fail.
+            let _ = write!(text, "{byte:02x}");
+        }
+        Self(text)
+    }
 
     /// Returns the digest, as it was read.
     ///
