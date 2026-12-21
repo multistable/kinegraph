@@ -62,8 +62,8 @@ pub enum Gives {
 
 impl Gives {
     /// Returns each read that it is worked out from, in the order of its tree. It holds
-    /// every read that an evaluation can make, and it can hold one that no evaluation
-    /// makes.
+    /// every read that an evaluation can make, or a read of what holds it, as `x` holds
+    /// `x.a`; and it can hold one that no evaluation makes.
     #[must_use]
     pub fn reads(&self) -> Vec<&Read> {
         let mut reads = Vec::new();
@@ -132,6 +132,8 @@ impl Walk {
             AstNode::ParentVariable(name) if name.is_empty() => {
                 read(&Some(Within::default()), Vec::new())
             }
+            AstNode::Wildcard | AstNode::Descendant => Gives::Unknown(vec![read(at, Vec::new())]),
+            AstNode::Parent(_) => Gives::Unknown(vec![read(&Some(Within::default()), Vec::new())]),
             AstNode::Path { steps } => self.path(steps, at),
             AstNode::Binary { op, lhs, rhs } => self.binary(*op, lhs, rhs, at),
             AstNode::Unary {
@@ -183,9 +185,6 @@ impl Walk {
             }
             | AstNode::Undefined
             | AstNode::Placeholder
-            | AstNode::Wildcard
-            | AstNode::Descendant
-            | AstNode::Parent(_)
             | AstNode::Lambda {
                 params: _,
                 body: _,
@@ -284,9 +283,12 @@ impl Walk {
     }
 
     /// Returns what a path of `steps` gives, evaluated at `at`: its read, where its steps
-    /// are keys and indexes alone; and else anything, with what each step that is no key
-    /// gives, what stands between its brackets, and the read as far as it is known. What
-    /// stands between brackets is evaluated within the read, which it shares.
+    /// are keys and indexes alone; and else anything, with the read as far as it goes, what
+    /// each step through which it does not go on gives where that step stands, and what
+    /// stands between its brackets. What stands between brackets is evaluated within the
+    /// read, which it shares. `*` and `**` give the read of where they stand, `%` the read
+    /// of the whole, which it may reach from a path that holds its own; and a step that
+    /// binds `@` ends the read at its input, from which the steps after it read.
     fn path(&self, steps: &[PathStep], at: &At) -> Gives {
         let mut reading = reach(steps, at).map(Arc::new);
         let mut count = 0;
@@ -295,9 +297,7 @@ impl Walk {
         for (number, step) in steps.iter().enumerate() {
             keys_alone &= plain(step);
             let node = &step.node;
-            if matches!(node, AstNode::Name(_)) {
-                count += 1;
-            } else if !goes_on(node, number) {
+            if !goes_on(step, number) {
                 keys_alone = false;
                 let here = if number == 0 {
                     at.clone()
@@ -305,12 +305,9 @@ impl Walk {
                     reading.as_ref().map(|read| Within::part(read, count))
                 };
                 operands.extend(reading.take().map(ended));
-                if !matches!(
-                    node,
-                    AstNode::Wildcard | AstNode::Descendant | AstNode::Parent(_)
-                ) {
-                    operands.push(self.gives(node, &here));
-                }
+                operands.push(self.gives(node, &here));
+            } else if matches!(node, AstNode::Name(_)) {
+                count += 1;
             }
             for stage in &step.stages {
                 let Stage::Filter(between) = stage else {
@@ -341,17 +338,20 @@ fn ended(read: Arc<Read>) -> Gives {
     Gives::Read(Arc::unwrap_or_clone(read))
 }
 
-/// Returns whether a path's read goes on through `node`, its step at `number`, counted
-/// from 0: a key does, and so does `$`, and `$$` as the first.
-fn goes_on(node: &AstNode, number: usize) -> bool {
-    matches!(node, AstNode::Name(_))
-        || matches!(node, AstNode::Variable(name) if name.is_empty())
-        || (number == 0 && matches!(node, AstNode::ParentVariable(name) if name.is_empty()))
+/// Returns whether a path's read goes on through `step`, its step at `number`, counted
+/// from 0: through a key, `$`, and `$$` as the first, where the step binds no name by `@`;
+/// the steps after one that does read from its input.
+fn goes_on(step: &PathStep, number: usize) -> bool {
+    let node = &step.node;
+    step.focus.is_none()
+        && (matches!(node, AstNode::Name(_))
+            || matches!(node, AstNode::Variable(name) if name.is_empty())
+            || (number == 0 && matches!(node, AstNode::ParentVariable(name) if name.is_empty())))
 }
 
 /// Returns the read of the keys and indexes that `steps` read from what `at` reaches, up
-/// to the first step through which the read does not go on: none where the first is one,
-/// or where `at` is not known and the path opens with no `$$`.
+/// to the first step through which the read does not go on: none where the first is one
+/// that binds no name by `@`, or where `at` is not known and the path opens with no `$$`.
 fn reach(steps: &[PathStep], at: &At) -> Option<Read> {
     let first = steps.first()?;
     let within = if matches!(&first.node, AstNode::ParentVariable(name) if name.is_empty()) {
@@ -361,8 +361,8 @@ fn reach(steps: &[PathStep], at: &At) -> Option<Read> {
     };
     let mut read = Vec::new();
     for (number, step) in steps.iter().enumerate() {
-        if !goes_on(&step.node, number) {
-            if number == 0 {
+        if !goes_on(step, number) {
+            if number == 0 && step.focus.is_none() {
                 return None;
             }
             break;
