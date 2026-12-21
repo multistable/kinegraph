@@ -110,7 +110,8 @@ class StatedFailure(Exception):  # noqa: N818 -- runs' word for what an attempt 
         """Makes the failure.
 
         Args:
-            message: Text for a person. Nothing decides by it.
+            message: Text for a person. Nothing decides by it. It holds no secret: that rule is
+                the code's to keep, and withholding is the net under it (worker §2).
             retryable: False where another attempt could not help.
             details: The error's details, a `Details`, where it holds any.
             retry_after_seconds: How long to wait before another attempt, where the code knows.
@@ -164,8 +165,10 @@ class Effect(Generic[ConfigT, OutputT]):
         """The model of what the handler gives on `main`."""
         self._handler = handler
         self._stated = stated
-        # Reads a configuration as the model does, but keeps none of its texts in the JSON
-        # reader's cache of strings, which would hold a secret's value past its attempt.
+        # Reads a configuration as JSON by the model's schema, which carries how the model reads,
+        # with the JSON reader's cache of strings off, which would hold a secret's value past its
+        # attempt. It does not take what the model sets for the text of its errors, its title and
+        # `hide_input_in_errors`: the library reads an error's details, never its text.
         self._reader = SchemaValidator(config.__pydantic_core_schema__, {"cache_strings": False})
 
     def manifest(self) -> str:
@@ -290,6 +293,9 @@ def effect(  # noqa: PLR0913 -- a keyword for each field of a manifest that its 
 
         @effect("shop.refund@1", examples=[Example(Refund(order_id="o1", cents=500), ...)])
         async def refund(job: Job, config: Refund) -> Receipt: ...
+
+    The handler puts no secret in what it gives back, and lets no error that holds one leave it:
+    that rule is the code's to keep, and withholding is the net under it (worker §2).
 
     Args:
         kind: The kind and its version, as a node writes them, such as `shop.refund@1`.
