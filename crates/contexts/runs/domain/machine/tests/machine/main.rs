@@ -35,7 +35,11 @@ fn every<T: Copy>(items: &[T], length: usize) -> Vec<Vec<T>> {
 /// Returns the graph that the check makes of `document`.
 #[cfg(test)]
 fn graph(document: &serde_json::Value) -> check::Graph {
-    check::check(&check::parse(&document.to_string(), None).unwrap()).unwrap()
+    check::check(
+        &check::parse(&document.to_string(), None).unwrap(),
+        &check::LockFile::empty(),
+    )
+    .unwrap()
 }
 
 /// Returns the digest of the revision that the tests' runs start from.

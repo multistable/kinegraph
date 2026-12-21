@@ -42,7 +42,7 @@ pub enum NotCarriedOut {
         /// The node that it enters.
         to: Name,
     },
-    /// A node of a kind that this build does not fire, named as the document writes it.
+    /// A node of a kind that this build does not fire, a choice, a wait or an effect, named as the document writes it.
     Kind {
         /// The node.
         node: Name,
@@ -134,27 +134,25 @@ pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
     for node in graph.nodes() {
         let id = node.id();
         match node.shape() {
-            Shape::Trigger => {}
-            Shape::Transform => {
-                let with = node.with();
-                if with
-                    .and_then(|with| with.get("value"))
-                    .is_some_and(holds_an_expression)
-                {
+            Shape::Trigger(_) => {}
+            Shape::Transform(transform) => {
+                if holds_an_expression(transform.value()) {
                     things.push(NotCarriedOut::Expression {
                         node: id.clone(),
                         field: "value".to_owned(),
                     });
                 }
-                if with.is_some_and(|with| with.contains_key("value_schema")) {
+                if transform.value_schema().is_some() {
                     things.push(NotCarriedOut::ValueSchema { node: id.clone() });
                 }
             }
-            Shape::Choice | Shape::Wait => things.push(NotCarriedOut::Kind {
-                node: id.clone(),
-                kind: node.kind().clone(),
-                version: node.version().clone(),
-            }),
+            Shape::Choice(_) | Shape::Wait(_) | Shape::Effect(_) => {
+                things.push(NotCarriedOut::Kind {
+                    node: id.clone(),
+                    kind: node.kind().clone(),
+                    version: node.version().clone(),
+                });
+            }
         }
         if node.when().is_some() {
             things.push(NotCarriedOut::Guard { node: id.clone() });

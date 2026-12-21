@@ -7,7 +7,7 @@ use std::convert::Infallible;
 use check::{Edge, Graph, Node, Shape};
 use graphs::Name;
 use runs::{Firing, Phase, Reached, State, Token, TokenId};
-use serde_json::{Map, Value};
+use serde_json::json;
 
 use crate::start::main;
 use crate::{EdgeState, ErrorEdge, Judgment, Port, edge_state, judge, root_tag};
@@ -32,20 +32,22 @@ pub(crate) fn fire_ready(graph: &Graph, state: &mut State) {
             };
             let reached = match judgment {
                 Judgment::Satisfied => match node.shape() {
-                    Shape::Transform => {
+                    Shape::Transform(transform) => {
                         state.tokens.push(Token {
                             id: TokenId::Firing,
                             node: node.id().clone(),
                             port: main(),
                             tag: root.clone(),
-                            payload: transformed(node),
+                            payload: json!({"value": transform.value()}),
                         });
                         Reached::Succeeded {
                             active: BTreeSet::from([main()]),
                         }
                     }
-                    // A trigger settles at the start, and the start refuses a choice and a wait.
-                    Shape::Trigger | Shape::Choice | Shape::Wait => continue,
+                    // A trigger settles at the start, and the start refuses a choice, a wait and an effect.
+                    Shape::Trigger(_) | Shape::Choice(_) | Shape::Wait(_) | Shape::Effect(_) => {
+                        continue;
+                    }
                 },
                 Judgment::Skipped => Reached::Skipped,
                 Judgment::UpstreamFailed => Reached::UpstreamFailed,
@@ -57,17 +59,6 @@ pub(crate) fn fire_ready(graph: &Graph, state: &mut State) {
             return;
         }
     }
-}
-
-/// Returns what a transform emits on `main`: an object whose one key, `value`, holds its literal value, or no key where it gives none (kinds §2).
-fn transformed(node: &Node) -> Value {
-    let value = node.with().and_then(|with| with.get("value"));
-    Value::Object(
-        value
-            .map(|value| ("value".to_owned(), value.clone()))
-            .into_iter()
-            .collect::<Map<_, _>>(),
-    )
 }
 
 /// Returns what the node's join comes to over its in-edges under the root tag, or none while one of them has no state.

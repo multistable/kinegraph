@@ -108,7 +108,11 @@ mod tests {
             ],
             "edges": [{"from": "start", "to": "p"}, {"from": "p", "to": "r"}]
         });
-        let graph = check::check(&check::parse(&document.to_string(), None).unwrap()).unwrap();
+        let graph = check::check(
+            &check::parse(&document.to_string(), None).unwrap(),
+            &check::LockFile::empty(),
+        )
+        .unwrap();
         let digest = format!("sha256:{}", "a".repeat(64)).parse().unwrap();
         let started = Occurrence::Started {
             run: RunId("r1".to_owned()),

@@ -106,7 +106,11 @@ fn cases() -> impl Strategy<Value = Case> {
     (documents(), any::<usize>(), values(), vec(later(), 0..5)).prop_filter_map(
         "a document that the check takes",
         |((document, triggers, nodes), pick, event, later)| {
-            let graph = check::check(&check::parse(&document.to_string(), None).ok()?).ok()?;
+            let graph = check::check(
+                &check::parse(&document.to_string(), None).ok()?,
+                &check::LockFile::empty(),
+            )
+            .ok()?;
             let mut occurrences = vec![started(&format!("t{}", pick % triggers), event)];
             occurrences.extend(later);
             Some(Case {

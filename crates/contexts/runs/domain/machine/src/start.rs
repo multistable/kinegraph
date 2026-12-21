@@ -57,11 +57,13 @@ pub(crate) fn start(
         .iter()
         .map(|node| {
             let reached = match node.shape() {
-                Shape::Trigger if node.id() == started.trigger => Reached::Succeeded {
+                Shape::Trigger(_) if node.id() == started.trigger => Reached::Succeeded {
                     active: BTreeSet::from([main()]),
                 },
-                Shape::Trigger => Reached::Skipped,
-                Shape::Transform | Shape::Choice | Shape::Wait => Reached::Pending,
+                Shape::Trigger(_) => Reached::Skipped,
+                Shape::Transform(_) | Shape::Choice(_) | Shape::Wait(_) | Shape::Effect(_) => {
+                    Reached::Pending
+                }
             };
             (
                 Firing {
