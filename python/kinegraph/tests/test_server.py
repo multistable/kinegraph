@@ -12,15 +12,13 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from desk import Desk, Reply, answered, beat, late, raw, serving, written
+from desk import CREDENTIAL_FILE, Desk, Reply, answered, beat, late, raw, serving, written
 from pydantic import JsonValue
 
 from kinegraph import server
 from kinegraph.problem import Class
 from kinegraph.runs.calls import BeatReply, BeatVerdict
 from kinegraph.server import Answered, Refused, Server
-
-CREDENTIAL_FILE = "KINEGRAPH_CREDENTIAL_FILE"
 
 # A wait written as the instant at which to ask again, which the library does not read.
 DATE = "Mon, 21 Dec 2026 07:28:00 GMT"

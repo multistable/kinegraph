@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The test server on this machine, the standard library's, and a beat asked of a server.
+"""What the tests of a worker's server share: the test server on this machine, and more.
 
-The test server answers each request with the next reply that its test gives it, and keeps what it
-was asked. Each file of the server's tests serves it.
+The test server, the standard library's, answers each request with the next reply that its test
+gives it, and keeps what it was asked. Each file of the server's tests serves it. Beside it stand a
+beat asked of a server, and the variable that names a credential's file.
 """
 
 import asyncio
@@ -22,6 +23,9 @@ from kinegraph.server import Answered, Refused, Server
 Reply = Callable[[BaseHTTPRequestHandler], None]
 
 BEAT = Beat(protocol=1, key="k1", attempt=1)
+
+# The variable of the environment that names the file which holds a worker's credential.
+CREDENTIAL_FILE = "KINEGRAPH_CREDENTIAL_FILE"
 
 
 @dataclass(frozen=True)
