@@ -3,20 +3,8 @@
 
 use std::collections::BTreeSet;
 
+use found::Found;
 use kinegraph_json_strategies::lookalikes;
-use serde_json::Value;
-
-/// Returns the name of `value`'s type in JSON.
-fn kind(value: &Value) -> &'static str {
-    match value {
-        Value::Null => "null",
-        Value::Bool(_) => "boolean",
-        Value::Number(_) => "number",
-        Value::String(_) => "text",
-        Value::Array(_) => "list",
-        Value::Object(_) => "object",
-    }
-}
 
 /// Each pair is of two types, so the one equality takes neither side for the other, and the ten pairs are ten.
 ///
@@ -29,7 +17,7 @@ fn kind(value: &Value) -> &'static str {
 fn every_pair_is_of_two_types_and_no_two_pairs_are_one() {
     let pairs = lookalikes();
     for (one, other) in &pairs {
-        assert_ne!(kind(one), kind(other), "{one} and {other}");
+        assert_ne!(Found::of(one), Found::of(other), "{one} and {other}");
     }
     let written: BTreeSet<_> = pairs
         .iter()

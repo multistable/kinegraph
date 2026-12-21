@@ -8,11 +8,11 @@ import json
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, JsonValue
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from schemas import definition, validate
 
 from kinegraph import Example, Job, StatedFailure, Takes, effect
-from kinegraph.runs.calls import EffectJob, SettleFailure, SettleResult
+from kinegraph.runs.calls import EffectJob
 
 
 def same(written: object, expected: object) -> bool:
@@ -30,6 +30,17 @@ class Order(BaseModel):
 
     order_id: Annotated[str, Takes.expression]
     """The order."""
+
+
+class Keyed(BaseModel):
+    """What a call to the desk takes: the order, and the desk's key."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, use_attribute_docstrings=True)
+
+    order_id: str
+    """The order."""
+    key: Annotated[str, Takes.secret, Field(min_length=8)]
+    """The desk's key, eight characters at least."""
 
 
 class Slip(BaseModel):
@@ -78,12 +89,11 @@ def decorated(handler: object, **given: object) -> None:
 KIND = "as in `shop.refund@1`"
 
 
-def settled(body: SettleResult | SettleFailure) -> dict[str, JsonValue]:
-    """Returns a body of `settle` as a worker writes it, once it has passed its definition."""
-    written = json.loads(body.written())
-    name = "SettleResult" if isinstance(body, SettleResult) else "SettleFailure"
-    validate(written, definition("worker.v1.json", name))
-    return written
+def settled(body: dict[str, JsonValue]) -> dict[str, JsonValue]:
+    """Returns a body of `settle` as an attempt gives it, once it has passed its definition."""
+    name = "SettleResult" if "result" in body else "SettleFailure"
+    validate(body, definition("worker.v1.json", name))
+    return body
 
 
 class Refund(BaseModel):
@@ -102,8 +112,11 @@ class Refund(BaseModel):
 GIVEN: dict[str, JsonValue] = {"order_id": "o1", "at": "2026-12-01T09:30:00Z"}
 
 
-def handed(config: dict[str, JsonValue]) -> EffectJob:
-    """Returns the second attempt at a job of the kind `shop.refund@1`, with its configuration."""
+def handed(config: dict[str, JsonValue], *reads: tuple[str, str]) -> EffectJob:
+    """Returns the second attempt at a job of the kind `shop.refund@1`, with its configuration.
+
+    Each read given is a secret's name and the position in the configuration that it fills.
+    """
     return EffectJob.model_validate(
         {
             "key": "k1",
@@ -115,7 +128,7 @@ def handed(config: dict[str, JsonValue]) -> EffectJob:
             "tag": "t1",
             "space": "shop",
             "given": {"config": config},
-            "secrets": [],
+            "secrets": [{"name": name, "at": at} for name, at in reads],
             "deadline": "2026-12-21T10:00:00Z",
             "trace": f"00-{'1' * 32}-{'2' * 16}-01",
         }

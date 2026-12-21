@@ -631,6 +631,7 @@ dependencies = [
 name = "kinegraph-json-strategies"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-found",
  "proptest",
  "serde_json",
 ]
@@ -658,9 +659,14 @@ dependencies = [
 name = "kinegraph-machine"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-access",
  "kinegraph-canonical",
+ "kinegraph-check",
  "kinegraph-graphs",
+ "kinegraph-json-strategies",
  "kinegraph-runs",
+ "proptest",
+ "serde_json",
 ]
 
 [[package]]
@@ -780,6 +786,7 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "jsonschema",
  "kinegraph-found",
+ "kinegraph-json-strategies",
  "kinegraph-pointer",
  "proptest",
  "serde_json",

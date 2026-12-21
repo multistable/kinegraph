@@ -17,7 +17,10 @@ Laws:
   `CancelledError` does, fails its attempt as `attempt.crashed` (errors §3.1);
 - a call that is refused as `transient` or `unauthenticated`, or that no reply came to, is asked
   again, after the refusal's wait or else a wait that doubles from 1 second to 30; any other
-  refusal ends `run()` with `NotServed`;
+  refusal ends `run()` with `NotServed`, and so does a job not in form, as a reply not read;
+- each attempt finds its secrets under the folder that `KINEGRAPH_SECRETS` named at the start,
+  and each of their values, where it stands as it was given, is withheld from what it settles
+  (worker §2);
 - a `take` that holds and is refused as `unavailable` is asked once more at once, holding nothing
   open, and holds again once the refusal's wait has passed (worker §5); that one refused as
   `unavailable` too is asked again as any refusal that may mend is, and across it the worker says
@@ -42,9 +45,11 @@ import socket
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from http import HTTPStatus
+from pathlib import Path
 from typing import Protocol, TypeVar, assert_never
 
-from pydantic import TypeAdapter
+from pydantic import JsonValue, TypeAdapter
 
 from kinegraph.describe import Context
 from kinegraph.graphs import manifest
@@ -56,14 +61,13 @@ from kinegraph.runs.calls import (
     BeatReply,
     BeatVerdict,
     EffectJob,
-    SettleFailure,
     SettleReplyVerdict,
     SettleReplyViolated,
-    SettleResult,
     Take,
     TakeReply,
 )
-from kinegraph.server import Answered, NotStarted, Refused, Server
+from kinegraph.runs.secret import NotInForm
+from kinegraph.server import Answered, NotStarted, Refused, Server, unread
 
 # What the worker says of a wait and of an attempt that it ends.
 _LOG = logging.getLogger(__name__)
@@ -136,8 +140,10 @@ class _Carried(Protocol):
         """Returns the kind's manifest, as JSON text."""
         ...
 
-    async def attempt(self, handed: EffectJob) -> SettleResult | SettleFailure:
-        """Does one attempt at a job, and returns what it settles with."""
+    async def attempt(
+        self, handed: EffectJob, *, secrets: Path | None = None
+    ) -> dict[str, JsonValue]:
+        """Does one attempt with the folder of secrets, and gives its body or raises `NotInForm`."""
         ...
 
 
@@ -201,12 +207,16 @@ class Worker:
         thread alone, and a program that carries two of one kind ends with status 0 and no word.
 
         Started otherwise, it is a worker until `SIGINT` or `SIGTERM` stops it, and then returns.
+        It finds its jobs' secrets under the folder that `KINEGRAPH_SECRETS` names, read once here,
+        a relative path from the folder that it runs in now, and judged at each attempt that reads
+        a secret; none is named where the variable is unset or empty (worker §2).
 
         Raises:
             NotStarted: Where it carries no kind, or `max_jobs` is not within the bounds that
                 `Take` states for it, each as `invalid_argument`, or where what the worker is
                 told would refuse a leaf of the command line.
-            NotServed: Where the server refused a call in a way that asking again does not mend.
+            NotServed: Where the server refused a call in a way that asking again does not mend,
+                or handed out a job not in form, which is refused as a reply that is not read.
 
         """
         carried = _carried(self._handlers)
@@ -262,8 +272,10 @@ class _Serving:
     """One run of a worker on its event loop: the attempts that it holds, and how it ends."""
 
     def __init__(self, told: Server, carried: Sequence[_Carried], max_jobs: int) -> None:
-        """Holds what the worker was told, the kinds that it carries, and its slots."""
+        """Holds what the worker was told, the kinds that it carries, its slots and its secrets."""
         self._told = told
+        named = os.environ.get("KINEGRAPH_SECRETS")
+        self._secrets = Path.cwd() / named if named else None
         self._carried = {(handler.kind, handler.version): handler for handler in carried}
         self._take = Take(
             protocol=1,
@@ -352,7 +364,7 @@ class _Serving:
         """Does one attempt at a job: its work, a beat while it runs, and its settlement."""
         # The deadline is read before the work starts, so that one that cannot be read starts none.
         deadline = datetime.fromisoformat(job.deadline).astimezone(UTC)
-        work = asyncio.create_task(handler.attempt(job))
+        work = asyncio.create_task(handler.attempt(job, secrets=self._secrets))
         why = "the worker stopped"
         left = (deadline - datetime.now(UTC)).total_seconds()
         try:
@@ -367,7 +379,11 @@ class _Serving:
                     await self._settled(job, crashed(job, _UNASKED))
                     return
                 if said is None:
-                    await self._settled(job, work.result())
+                    try:
+                        body = work.result()
+                    except NotInForm as unformed:
+                        raise NotServed(unread(HTTPStatus.OK.value)) from unformed
+                    await self._settled(job, body)
                     return
                 why = f"its beat was answered `{said}`"
         except TimeoutError:
@@ -382,7 +398,7 @@ class _Serving:
                 await asyncio.wait({work})
 
     async def _beaten(
-        self, job: EffectJob, work: asyncio.Task[SettleResult | SettleFailure]
+        self, job: EffectJob, work: asyncio.Task[dict[str, JsonValue]]
     ) -> BeatVerdict | None:
         """Beats for an attempt until its work ends, and returns none then, or what ended it."""
         beat = Beat(protocol=1, key=job.key, attempt=job.attempt)
@@ -399,7 +415,7 @@ class _Serving:
                 case _:
                     assert_never(answered.verdict)
 
-    async def _settled(self, job: EffectJob, body: SettleResult | SettleFailure) -> None:
+    async def _settled(self, job: EffectJob, body: Model | dict[str, JsonValue]) -> None:
         """Settles an attempt, and says so where what was settled did not pass."""
         answered = await self._called("settle", body, _SETTLED)
         if isinstance(answered, SettleReplyViolated):
@@ -417,7 +433,7 @@ class _Serving:
     async def _called(
         self,
         name: str,
-        body: Model,
+        body: Model | dict[str, JsonValue],
         reply: type[ReplyT] | TypeAdapter[ReplyT],
         hold: int = 0,
         refusals: int = 0,

@@ -10,13 +10,13 @@ use serde_json::Value;
 
 use graphs::One;
 
-use crate::{Failure, Violation};
+use crate::{Failure, JobKey, Violation};
 
 /// The body of `settle`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settle {
     /// The job's key, as the worker was handed it.
-    pub key: String,
+    pub key: JobKey,
     /// The attempt's number, as the worker was handed it.
     pub attempt: NonZeroU32,
     /// How the attempt ended.
@@ -64,7 +64,7 @@ struct SettleResult<'a> {
     /// The protocol's version, which is `1`.
     protocol: One,
     /// The job's key, as the worker was handed it.
-    key: &'a str,
+    key: &'a JobKey,
     /// The attempt's number, as the worker was handed it.
     attempt: NonZeroU32,
     /// What the work gave. Of an effect, the payload that its node emits on `main`.
@@ -78,7 +78,7 @@ struct SettleFailure<'a> {
     /// The protocol's version, which is `1`.
     protocol: One,
     /// The job's key, as the worker was handed it.
-    key: &'a str,
+    key: &'a JobKey,
     /// The attempt's number, as the worker was handed it.
     attempt: NonZeroU32,
     /// Why the work did not succeed.
@@ -150,7 +150,7 @@ impl JsonSchema for Violated {
 
 impl Serialize for Settle {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let (key, attempt) = (self.key.as_str(), self.attempt);
+        let (key, attempt) = (&self.key, self.attempt);
         let written = match &self.settlement {
             Settlement::Result(result) => WrittenSettle::Result(SettleResult {
                 protocol: One,
