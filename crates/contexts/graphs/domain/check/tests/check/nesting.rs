@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A file nests at most 256 levels, judged before anything of it is parsed (bounds §1), and the parser's own bound of 512 is never what refuses one.
+//! A file nests at most 256 levels (bounds §1), and the parser's own bound of 512 is never what refuses one.
 
 use kinegraph_check::{MOST_NESTING, parse};
 
@@ -75,6 +75,24 @@ fn a_file_nested_one_level_past_the_bound_is_refused_where_that_level_opens() {
 fn a_file_nested_past_the_parser_s_own_bound_is_refused_alike() {
     let column = opened(257).chars().count();
     assert_eq!(refused(&opened(600)), [finding("", 1, column, &too_deep())]);
+}
+
+/// A file nested far past the parser's own bound is refused where its 257th level opens, and the parser, which meets the text too, stops at its own bound and holds the stack no deeper.
+///
+/// Scenario: lists nested 100,000 levels, and objects nested 100,000 levels, each holding the next under the key `k`, are parsed.
+///
+/// Expected behavior:
+/// - one finding each, at the whole file, at the 257th opening bracket or brace, which says that the file opens more than 256 before it closes them;
+/// - the test's own thread, with its stack of the default size, runs to its end.
+#[test]
+fn a_file_nested_far_past_the_parser_s_own_bound_is_refused_where_level_257_opens() {
+    let lists = format!("{}{}", "[".repeat(100_000), "]".repeat(100_000));
+    assert_eq!(refused(&lists), [finding("", 1, 257, &too_deep())]);
+    let column = "{\"k\":".len() * 256 + 1;
+    assert_eq!(
+        refused(&members(100_000)),
+        [finding("", 1, column, &too_deep())]
+    );
 }
 
 /// A file of objects nested as deep as the bound, each a member of the one above, is parsed: the parser's own bound, with no room to spare here, is never what refuses a file.

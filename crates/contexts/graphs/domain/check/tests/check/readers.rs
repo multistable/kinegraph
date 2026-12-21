@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The check finds a text to be JSON exactly where `serde_json`'s reader does, but for a key named twice.
+//! The check finds a text to be JSON exactly where `serde_json`'s reader does, but for a key named twice, and nesting from 128 levels to 256, where `serde_json`'s default reader stops.
 
 use kinegraph_check::parse;
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
@@ -84,4 +84,25 @@ fn the_check_finds_a_text_json_where_serde_json_does() {
             Ok(())
         })
         .unwrap();
+}
+
+/// The check takes a list nested from 128 levels to 256, where `serde_json`'s default reader stops.
+///
+/// Scenario: lists nested 127, 128 and 256 levels deep, the innermost empty, are each read by `serde_json` and parsed by the check.
+///
+/// Expected behavior:
+/// - `serde_json` reads the list nested 127 levels deep, and refuses the lists nested 128 and 256 levels deep;
+/// - the check parses each of the three.
+#[test]
+fn nesting_from_128_levels_to_256_is_taken_where_serde_json_stops() {
+    let nested = |depth: usize| format!("{}{}", "[".repeat(depth), "]".repeat(depth));
+    assert!(serde_json::from_str::<Value>(&nested(127)).is_ok());
+    assert!(parse(&nested(127), None).is_ok());
+    for depth in [128, 256] {
+        assert!(
+            serde_json::from_str::<Value>(&nested(depth)).is_err(),
+            "{depth}"
+        );
+        assert!(parse(&nested(depth), None).is_ok(), "{depth}");
+    }
 }

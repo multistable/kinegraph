@@ -5,16 +5,18 @@
 //! The text is JSON as RFC 8259 writes it, and no more: no comment, no comma after the last
 //! item, no text in single quotes, no number in hexadecimal or with a plus sign, no control
 //! character in a text, outside a text no white space but JSON's four and no character beyond
-//! ASCII, and one value. One pass over the text judges, before anything of it is parsed, each
-//! character that JSON writes nowhere or in a text only as an escape, and how deep the text
-//! nests: one that nests deeper than [`MOST_NESTING`] is refused at the bracket that opens the
-//! level past it, however deep it goes (bounds §1).
+//! ASCII, and one value. One pass over the text judges each character that JSON writes nowhere
+//! or in a text only as an escape, and how deep the text nests: one that nests deeper than
+//! [`MOST_NESTING`] is refused at the bracket that opens the level past it, however deep it goes
+//! (bounds §1). The parser judges the rest.
 //!
-//! A text that is not JSON, or nests too deep, has one finding, which says why. Only a text
-//! that is JSON has one for each thing wrong in it: each number that no finite double holds,
-//! and the second of two keys of one name in an object (document §7). Each number is taken as
-//! the double nearest to it, so `1` and `1.0` are one value and a whole number past 2^53 is the
-//! double nearest to it (types §2.6).
+//! A text that is not JSON, or nests too deep, has one finding, the first fault in it, which
+//! says why: where the pass and the parser both refuse it, the one that stands first in the
+//! text, and the pass where both stand at one place. Only a text that is JSON has one for each
+//! thing wrong in it: each number that no finite double holds, and the second of two keys of
+//! one name in an object (document §7). Each number is taken as the double nearest to it, so
+//! `1` and `1.0` are one value and a whole number past 2^53 is the double nearest to it
+//! (types §2.6).
 //!
 //! A finding says where it is: `at`, a JSON Pointer, and, where the text is a file's, the file,
 //! the line and the column, each counted from 1 and the column in code points (types §3). A

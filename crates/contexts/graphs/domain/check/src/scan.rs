@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What is judged of a file's text before anything of it is parsed, in one pass over its bytes:
-//! how deep it nests (bounds §1), and each character that JSON writes nowhere, or in a text
-//! only as an escape. What stands inside a text in double quotes is judged as a text's: a
-//! bracket there opens nothing.
+//! What is judged of a file's text in one pass over its bytes, beside the parser: how deep it
+//! nests (bounds §1), and each character that JSON writes nowhere, or in a text only as an
+//! escape. What stands inside a text in double quotes is judged as a text's: a bracket there
+//! opens nothing.
 
 /// The most levels that a file may nest (bounds §1). A value that is no object and no list
 /// nests 0 deep, and an object or a list one deeper than the deepest value that it holds, and

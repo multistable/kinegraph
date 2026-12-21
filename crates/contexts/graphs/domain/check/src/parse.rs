@@ -99,9 +99,10 @@ fn index(step: &str) -> Option<usize> {
 ///
 /// # Errors
 ///
-/// Returns one finding where the text is not JSON, which says why, or nests deeper than
-/// [`crate::MOST_NESTING`]; else one for each number that no finite double holds, and one for
-/// each key that an object names a second time.
+/// Returns one finding where the text is not JSON, or nests deeper than
+/// [`crate::MOST_NESTING`]: the first fault in it, which says why. Else returns one for each
+/// number that no finite double holds, and one for each key that an object names a second
+/// time.
 pub fn parse(text: &str, file: Option<&str>) -> Result<Parsed, Vec<Finding>> {
     let mut lines = Lines::new(text);
     let mut refusal = |offset: usize, message: String| {
@@ -112,12 +113,19 @@ pub fn parse(text: &str, file: Option<&str>) -> Result<Parsed, Vec<Finding>> {
             message,
         }]
     };
-    if let Some((offset, message)) = scan::refused(text) {
-        return Err(refusal(offset, message));
-    }
-    let tree = match jsonc_parser::parse_to_ast(text, &CollectOptions::default(), &STRICT) {
-        Ok(parsed) => parsed.value,
-        Err(error) => return Err(refusal(error.range().start, syntax::message(error.kind()))),
+    let parsed = jsonc_parser::parse_to_ast(text, &CollectOptions::default(), &STRICT)
+        .map_err(|error| (error.range().start, syntax::message(error.kind())));
+    // Where the pass and the parser both refuse the text, the one that stands first in it has
+    // the finding, and the pass where both stand at one place, since it names the character.
+    // The pass misjudges what stands inside a text only after something that the parser
+    // refuses there, earlier.
+    let tree = match (scan::refused(text), parsed) {
+        (Some((offset, _)), Err((stopped, message))) if stopped < offset => {
+            return Err(refusal(stopped, message));
+        }
+        (Some((offset, message)), _) => return Err(refusal(offset, message)),
+        (None, Err((stopped, message))) => return Err(refusal(stopped, message)),
+        (None, Ok(parsed)) => parsed.value,
     };
     let Some(tree) = tree else {
         return Err(refusal(0, "The file holds no value.".to_owned()));

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A file writes no control character in a text, and outside its texts no white space but JSON's four and no character beyond ASCII: each is refused where it stands, before anything of the file is parsed.
+//! A file writes no control character in a text, and outside its texts no white space but JSON's four and no character beyond ASCII: each is refused where it stands.
 
 use kinegraph_check::parse;
 use serde_json::json;
@@ -27,9 +27,9 @@ fn beyond_ascii(code: &str) -> String {
     )
 }
 
-/// Each control character in a text is refused where it stands, after a backslash too.
+/// Each control character in a text is refused where it stands.
 ///
-/// Scenario: a tab, U+0000 and U+001F inside a text, a tab inside a key, and a line feed after a backslash inside a text are each parsed.
+/// Scenario: a tab, U+0000 and U+001F inside a text, and a tab inside a key, are each parsed.
 ///
 /// Expected behavior:
 /// - each is refused with one finding at the whole file, at the character, which names it.
@@ -40,7 +40,6 @@ fn a_control_character_in_a_text_is_refused_where_it_stands() {
         ("[\"\u{0}\"]", 3, "0000"),
         ("[\"a\u{1f}\"]", 4, "001F"),
         ("{\"a\tb\": 1}", 4, "0009"),
-        ("[\"a\\\nb\"]", 5, "000A"),
     ];
     for (text, column, code) in cases {
         assert_eq!(
