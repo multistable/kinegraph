@@ -159,7 +159,7 @@ fn ties() -> [(Value, Value, Vec<Unmet>); 4] {
             json!({"propertyNames": {"$ref": "#"}, "type": "integer"}),
             json!({"a": 1}),
             vec![
-                tied("", "type", "/type", integer.clone(), Found::String),
+                tied("", "type", "/type", integer.clone(), Found::Object),
                 tied("", "type", "/type", integer.clone(), Found::Object),
             ],
         ),
@@ -182,9 +182,9 @@ fn ties() -> [(Value, Value, Vec<Unmet>); 4] {
 }
 
 /// At one pointer into the value and one into the schema, the keyword's text orders, then a
-/// keyword that this schema writes comes before one that a draft's own schema writes, and then
-/// what was found orders, in the order in which `Found` lists its kinds, whatever the order of
-/// the schema's keys.
+/// keyword that this schema writes comes before one that a draft's own schema writes, and two
+/// that tie there are equal, since what is found is read at their one place, whatever the order
+/// of the schema's keys.
 ///
 /// Scenario: each schema below, as written and with its keys turned at every depth, is given its
 /// value:
@@ -202,8 +202,8 @@ fn ties() -> [(Value, Value, Vec<Unmet>); 4] {
 ///   first, with its value, and then the draft's, with none;
 /// - the second gives two at the root with `enum` at `/$defs/simpleTypes/enum`, this schema's
 ///   first, and then the draft's;
-/// - the third gives two at the root with `type` at `/type` and `integer`, that of the key
-///   first, found as `String`, and then that of the object, found as `Object`;
+/// - the third gives two at the root with `type` at `/type` and `integer`, that of the key and
+///   that of the object, each found as `Object`, the kind of the value at the root, and equal;
 /// - the fourth gives two at `/p` with `/$defs/t/additionalProperties` and `false`, the one
 ///   named `additionalProperties` first and then the one named `false`, and then one at `/q`;
 /// - each list is the same with the schema's keys turned.

@@ -61,3 +61,23 @@ fn a_read_below_the_whole_is_written_and_read_back() {
         );
     }
 }
+
+/// A read of a secret that is not in its form is refused in the words of its own type.
+///
+/// Scenario: null, a text, and a list of one item are each read as a read of a secret.
+///
+/// Expected behavior:
+/// - each is refused, and the refusal names `struct SecretRead`.
+#[test]
+fn a_read_not_in_its_form_is_refused_by_its_own_name() {
+    for written in [json!(null), json!("shop_key"), json!(["shop_key"])] {
+        let refused = serde_json::from_value::<SecretRead>(written.clone())
+            .map_err(|refusal| refusal.to_string());
+        assert!(
+            refused
+                .as_ref()
+                .is_err_and(|refusal| refusal.contains("expected struct SecretRead")),
+            "{written}: {refused:?}",
+        );
+    }
+}

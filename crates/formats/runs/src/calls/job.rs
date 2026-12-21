@@ -96,8 +96,10 @@ impl SecretRead {
     }
 }
 
-/// A read of a secret as it is written, before [`SecretRead::new`] judges its position.
+/// A read of a secret as it is written, before [`SecretRead::new`] judges its position. A
+/// refusal of its form names the type that is read, never this one.
 #[derive(Deserialize)]
+#[serde(expecting = "struct SecretRead")]
 struct Unchecked {
     /// The secret's name.
     name: SecretName,
