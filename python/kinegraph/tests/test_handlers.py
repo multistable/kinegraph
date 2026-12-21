@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a handler is written with, and the manifest that `effect` works out from it.
 
-How an example is written is in `test_handlers_examples.py`, and what `effect` refuses in
-`test_handlers_refused.py` and `test_handlers_given.py`.
+How an example is written is in `test_manifested_examples.py`, and what `effect` refuses in
+`test_handlers_refused.py` and `test_manifested_refused.py`.
 """
 
 import asyncio

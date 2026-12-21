@@ -230,6 +230,7 @@ containers = ["kinegraph"]
 exhaustive = true
 layers = [
     "handlers | server",
+    "manifested",
     "(intake) | (rehearsals)",
     "runs",
     "(releases)",

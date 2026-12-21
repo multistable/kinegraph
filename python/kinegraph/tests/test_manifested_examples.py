@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-"""How `effect` writes a kind's examples in its manifest, and reads each back as a node would.
+"""How a kind's examples are written in its manifest, and each read back as a node would.
 
-What it works out besides is in `test_handlers.py`.
+`kinegraph.manifested` writes them for `effect`. What `effect` works out besides is in
+`test_handlers.py`.
 """
 
 import json

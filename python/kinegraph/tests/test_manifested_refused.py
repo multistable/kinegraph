@@ -1,16 +1,24 @@
 # SPDX-License-Identifier: Apache-2.0
-"""What `effect` refuses of what is given beside a handler, with the library's reason.
+"""What no manifest can state of a handler's models and of what is given beside it, refused.
 
-That is the kind's text, the keywords, the failures and the examples. What it refuses of a handler
-itself is in `test_handlers_refused.py`.
+That is the handler's annotations, its models' schemas, the kind's text, the keywords and the
+examples, which `kinegraph.manifested` judges for `effect`. What `effect` refuses of the
+handler's form and of its failures is in `test_handlers_refused.py`.
 """
 
-from typing import Annotated
+import functools
+import wsgiref
+from collections.abc import Callable
+from decimal import Decimal
+from typing import TYPE_CHECKING, Annotated
 
 import pytest
 from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 from kinegraph import Example, Job, NotAnEffect, StatedFailure, Takes, effect
+
+if TYPE_CHECKING:
+    from kinegraph import Job as Ticket
 
 
 class Order(BaseModel):
@@ -31,12 +39,6 @@ class Slip(BaseModel):
     """The slip's id."""
 
 
-class Busy(StatedFailure):
-    """The desk is closed."""
-
-    error_type = "shop.busy"
-
-
 EXAMPLES = (Example(Order(order_id="o1"), Slip(slip_id="s1")),)
 
 
@@ -45,13 +47,134 @@ async def plain(job: Job, config: Order) -> Slip:
     return Slip(slip_id=job.key + config.order_id)
 
 
+async def ticketed(job: "Ticket", config: Order) -> Slip:
+    """Order by a job whose class is imported for the type checker alone."""
+    return Slip(slip_id=job.key + config.order_id)
+
+
+def with_a_local_model() -> object:
+    """Returns a handler whose configuration's model is local to this function.
+
+    The handler names it by its text, as `from __future__ import annotations` names every
+    annotation.
+    """
+
+    class Local(BaseModel):
+        """A configuration that only this function sees."""
+
+        model_config = ConfigDict(extra="forbid")
+
+    async def local(job: Job, config: "Local") -> Slip:
+        """Order by a local configuration."""
+        return Slip(slip_id=job.key + str(config))
+
+    return local
+
+
+class Bare(BaseModel):
+    """What a refund gives, with no word on its field."""
+
+    slip_id: str
+
+
+async def bare(job: Job, config: Order) -> Bare:
+    """Order with a bare receipt."""
+    return Bare(slip_id=job.key + config.order_id)
+
+
 class Street(BaseModel):
-    """A street."""
+    """A street, with no word on its field."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    street_name: str
+
+
+class Delivery(BaseModel):
+    """What a delivery takes."""
 
     model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
 
-    street_name: str
-    """The street's name."""
+    to: Street
+    """Where it goes."""
+
+
+async def deliver(job: Job, config: Delivery) -> Slip:
+    """Deliver."""
+    return Slip(slip_id=job.key + config.to.street_name)
+
+
+def annotated(text: str) -> object:
+    """Returns a handler whose configuration is annotated by a text, which is read in this module.
+
+    So `from __future__ import annotations` writes every annotation.
+    """
+
+    async def handler(job: Job, config: Order) -> Slip:
+        """Order by the configuration that its annotation names."""
+        return Slip(slip_id=job.key + config.order_id)
+
+    handler.__annotations__["config"] = text
+    return handler
+
+
+class Calls(BaseModel):
+    """A configuration that holds a function, which JSON does not write."""
+
+    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
+
+    then: Callable[[], None]
+    """What to call."""
+
+
+async def calls(job: Job, config: Calls) -> Slip:
+    """Order and call."""
+    config.then()
+    return Slip(slip_id=job.key)
+
+
+class Thing:
+    """A class that pydantic holds as it is."""
+
+    def __init__(self, name: str) -> None:
+        """Makes a thing of a name."""
+        self.name = name
+
+
+class Held(BaseModel):
+    """What an order gives, a thing that JSON does not write."""
+
+    model_config = ConfigDict(arbitrary_types_allowed=True, use_attribute_docstrings=True)
+
+    thing: Thing
+    """The thing."""
+
+
+async def held(job: Job, config: Order) -> Held:
+    """Order a thing."""
+    return Held(thing=Thing(job.key + config.order_id))
+
+
+class Priced(BaseModel):
+    """A configuration whose schema is given a decimal, which JSON does not write."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"x-cost": Decimal(1)},  # pyright: ignore[reportArgumentType] -- the refused form
+        use_attribute_docstrings=True,
+    )
+
+    order_id: str
+    """The order."""
+
+
+async def priced(job: Job, config: Priced) -> Slip:
+    """Order at a price."""
+    return Slip(slip_id=job.key + config.order_id)
+
+
+# What a reason says of a name that an annotation reads, and where it is to be.
+AT_THE_TOP = "at the top of its module, outside `if TYPE_CHECKING:`"
 
 
 class Other(BaseModel):
@@ -97,28 +220,10 @@ async def renamed(job: Job, config: Renamed) -> Slip:
     return Slip(slip_id=job.key + config.order_id)
 
 
-class Elsewhere(StatedFailure):
-    """A failure in another namespace."""
-
-    error_type = "billing.busy"
-
-
 class Shouted(StatedFailure):
     """A failure whose error type is not in its form."""
 
     error_type = "shop.Busy"
-
-
-class Unnamed(StatedFailure):
-    """A failure that names no error type."""
-
-
-class Unsaid(StatedFailure):  # noqa: D101 -- a failure with no description is what is refused
-    error_type = "shop.unsaid"
-
-
-class Louder(Busy):  # noqa: D101 -- a docstring that is only its parent's is what is refused
-    error_type = "shop.louder"
 
 
 class Hidden(BaseModel):
@@ -185,6 +290,52 @@ KIND = "as in `shop.refund@1`"
 @pytest.mark.parametrize(
     ("handler", "given", "reason"),
     [
+        pytest.param(
+            ticketed,
+            {},
+            f"name `Ticket`, which is not a name of its module where the handler is decorated: "
+            f"define or import it {AT_THE_TOP}",
+            id="type-checking",
+        ),
+        pytest.param(
+            with_a_local_model(), {}, "name `Local`, which is not a name of", id="local-model"
+        ),
+        pytest.param(
+            annotated(f"{functools.__name__}.partal"),
+            {},
+            f"read `partal` of `functools`, and `functools` has no `partal` where the handler is "
+            f"decorated: correct the name, or import the module that defines it {AT_THE_TOP}",
+            id="misspelt",
+        ),
+        pytest.param(
+            annotated(f"{wsgiref.__name__}.validate.Thing"),
+            {},
+            f"read `validate` of `wsgiref`, and `wsgiref` has no `validate` where the handler is "
+            f"decorated: correct the name, or import the module that defines it {AT_THE_TOP}",
+            id="not-imported",
+        ),
+        pytest.param(
+            annotated("EXAMPLES.nope"),
+            {},
+            "read `nope` of `tuple`, and `tuple` has no `nope`",
+            id="a-holder-with-no-name",
+        ),
+        pytest.param(annotated("Order["), {}, "annotations cannot be read: ", id="not-python"),
+        pytest.param(annotated("Order[int]"), {}, "annotations cannot be read: ", id="not-generic"),
+        pytest.param(bare, {}, "`slip_id` has none", id="undescribed"),
+        pytest.param(
+            calls, {}, "Calls: a field's type has no JSON schema", id="configuration-not-json"
+        ),
+        pytest.param(held, {}, "Held: a field's type has no JSON schema", id="output-not-json"),
+        pytest.param(
+            priced, {}, "Priced: its schema holds a value that is not JSON", id="schema-not-json"
+        ),
+        pytest.param(
+            deliver,
+            {"examples": [Example(Delivery(to=Street(street_name="s")), Slip(slip_id="r"))]},
+            "`street_name` has none",
+            id="undescribed-inside",
+        ),
         pytest.param(plain, {"kind": "refund@1"}, KIND, id="no-namespace"),
         pytest.param(plain, {"kind": "shop.refund"}, KIND, id="no-version"),
         pytest.param(plain, {"kind": "shop.refund@"}, KIND, id="empty-version"),
@@ -192,9 +343,6 @@ KIND = "as in `shop.refund@1`"
         pytest.param(plain, {"kind": "Shop.refund@1"}, KIND, id="namespace-form"),
         pytest.param(plain, {"kind": ".refund@1"}, KIND, id="empty-namespace"),
         pytest.param(plain, {"kind": "shop.@1"}, KIND, id="empty-name"),
-        pytest.param(
-            plain, {"kind": "Shop.refund@1", "failures": [Busy]}, KIND, id="kind-before-failures"
-        ),
         pytest.param(plain, {"timeout_seconds": 0}, "1 at least", id="timeout"),
         pytest.param(
             plain, {"connection": "x"}, "`connection` is `required` or `optional`", id="connection"
@@ -212,21 +360,6 @@ KIND = "as in `shop.refund@1`"
             id="what-the-schema-refuses",
         ),
         pytest.param(plain, {"failures": [Shouted]}, "two parts or more", id="error-type-form"),
-        pytest.param(plain, {"failures": [Unnamed]}, "in `error_type`", id="no-error-type"),
-        pytest.param(plain, {"failures": [Elsewhere]}, "opens with its namespace", id="elsewhere"),
-        pytest.param(plain, {"failures": [Busy, Busy]}, "is stated twice", id="stated-twice"),
-        pytest.param(
-            plain,
-            {"failures": [Busy("m", retryable=True)]},
-            "a failure is stated by its class",
-            id="an-instance",
-        ),
-        pytest.param(
-            plain, {"failures": [Unsaid]}, "a docstring of its own", id="undescribed-failure"
-        ),
-        pytest.param(
-            plain, {"failures": [Louder]}, "a docstring of its own", id="parent-docstring"
-        ),
         pytest.param(plain, {"examples": ()}, "one example at least", id="no-example"),
         pytest.param(
             plain,
@@ -278,13 +411,13 @@ KIND = "as in `shop.refund@1`"
         ),
     ],
 )
-def test_what_is_given_beside_a_handler_of_no_manifest_is_refused(
+def test_what_no_manifest_can_state_is_refused(
     handler: object, given: dict[str, object], reason: str
 ) -> None:
-    """What is given beside a handler, of which no manifest can be worked out, is refused.
+    """What no manifest can state is refused where the handler is decorated, in the library's words.
 
-    Scenario: one fault at a time, each named by its case: the kind's text, the keywords, the
-    failures and the examples.
+    Scenario: one fault at a time, each named by its case: annotations that cannot be read, a
+    model whose schema no manifest can state, the kind's text, the keywords, and the examples.
 
     Expected behavior:
     - each is refused as `NotAnEffect`, with the library's reason.
