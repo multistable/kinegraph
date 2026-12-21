@@ -2,6 +2,7 @@
 """A secret's value: found in its file at each attempt, put at its position, and withheld."""
 
 import json
+import re
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
@@ -441,6 +442,23 @@ def test_withholding_finds_the_longer_of_two_values_first_and_reads_nothing_agai
     left = withheld(body("result", "invented-key-long, invented-key"), values)
 
     assert left["result"] == "[withheld], [withheld]"
+
+
+def test_withholding_leaves_no_pattern_of_a_value_in_the_regular_expressions_cache() -> None:
+    """A value withheld is kept by no module after: the `re` module's cache holds none.
+
+    Scenario: a value of letters alone, which a pattern would hold as it is, is withheld from a
+    result.
+
+    Expected behavior:
+    - it is withheld, and no cache of the `re` module holds it once withholding is done.
+    """
+    left = withheld(body("result", "the key inventedletters"), ["inventedletters"])
+
+    caches = [repr(held) for name, held in vars(re).items() if name.startswith("_cache")]
+    assert left["result"] == "the key [withheld]"
+    assert caches
+    assert not [cache for cache in caches if "inventedletters" in cache]
 
 
 def test_two_keys_withheld_into_one_keep_the_later() -> None:
