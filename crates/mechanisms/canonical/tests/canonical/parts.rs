@@ -1,33 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A list's form is made of its items' forms, and a text's and a whole number's forms are those that `canonical` writes.
 
+use json_strategies::values;
 use kinegraph_canonical::{canonical, list, text, whole};
 use proptest::collection::vec;
-use proptest::num::f64::{NEGATIVE, NORMAL, POSITIVE, SUBNORMAL, ZERO};
-use proptest::prelude::{Just, Strategy, any, prop_oneof};
+use proptest::prelude::any;
 use proptest::prop_assert_eq;
 use proptest::test_runner::TestRunner;
-use serde_json::{Map, Value};
-
-/// Returns values nested three deep: any finite double, any 64-bit integer, texts and keys of any characters, lists, the empty one among them, and objects whose keys stand in no order.
-fn values() -> impl Strategy<Value = Value> {
-    let leaf = prop_oneof![
-        Just(Value::Null),
-        any::<bool>().prop_map(Value::Bool),
-        (POSITIVE | NEGATIVE | NORMAL | SUBNORMAL | ZERO).prop_map(Value::from),
-        any::<i64>().prop_map(Value::from),
-        any::<u64>().prop_map(Value::from),
-        "(?s).{0,6}".prop_map(Value::String),
-        Just(Value::Array(vec![])),
-    ];
-    leaf.prop_recursive(3, 32, 4, |inner| {
-        prop_oneof![
-            vec(inner.clone(), 0..4).prop_map(Value::Array),
-            vec(("(?s).{0,4}", inner), 0..4)
-                .prop_map(|fields| Value::Object(fields.into_iter().collect::<Map<_, _>>())),
-        ]
-    })
-}
+use serde_json::Value;
 
 /// Returns the canonical form of `value` as text.
 fn form(value: &Value) -> String {
@@ -36,7 +16,7 @@ fn form(value: &Value) -> String {
 
 /// The form of a list made from its items' forms is the canonical form of the list.
 ///
-/// Scenario: 256 generated lists of up to five values, each value any of those above, are written as the list of their items' canonical forms, and as the list itself.
+/// Scenario: 256 generated lists of up to five values, each value of any form that `json_strategies::values` gives (a list, the empty one among them, at any depth below the top), are written as the list of their items' canonical forms, and as the list itself.
 ///
 /// Expected behavior:
 /// - the two are the same text;
