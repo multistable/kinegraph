@@ -254,7 +254,7 @@ class Effect(Generic[ConfigT, OutputT]):
             failure = Failure(
                 type="config.violated",
                 message=message,
-                details=violation.model_dump(),
+                details=violation.model_dump(mode="json", by_alias=True),
                 retryable=False,
             )
             return SettleFailure(

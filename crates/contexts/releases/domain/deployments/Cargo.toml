@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-deployments"
+description = "What a deployment makes: the revisions that it states, each a checked graph with its manifests and named by its digest, made live over what is live in a space, with the changes that it makes and what differs in each."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# What a deployment makes reads no clock, no store and no network: what is live in a
+# space is given to it as a value, and what it makes comes back as one. `check` gives the
+# checked graph and its manifests, which only the check makes, the document that it read,
+# and the digest of a value, which names a revision (deployments §1); `graphs` gives a
+# workflow's name, a node's `Name`, a kind with its version, and a `Digest`; `releases`
+# gives a change and what differs in it, as `deploy` answers them; and `serde_json` holds
+# a document as written.
+[dependencies]
+check.workspace = true
+graphs.workspace = true
+releases.workspace = true
+serde_json.workspace = true
+
+# proptest generates the documents and the manifests that the laws are checked over, and
+# json-strategies the literal values that their transforms give.
+[dev-dependencies]
+json-strategies.workspace = true
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
