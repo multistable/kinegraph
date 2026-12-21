@@ -20,6 +20,7 @@ members = [
     "crates/mechanisms/canonical",
     "crates/mechanisms/jsonata",
     "crates/mechanisms/predicate",
+    "crates/mechanisms/validator",
     "crates/utils/json-strategies",
     "crates/utils/listen",
     "crates/utils/pointer",
