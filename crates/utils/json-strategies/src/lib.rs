@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The values that the properties are checked over: values of every form, nested three deep; pairs made equal by construction, with each number written as a whole number or as a fraction; pairs of two types that an equality which changes a value's type to compare it would take as equal; and a value changed at one position, in its type or its value.
+//! The values that the properties are checked over: values of every form (null, booleans, finite doubles, whole numbers of 64 bits, texts, lists and objects), nested three deep; pairs made equal by construction, with each number written as a whole number or as a fraction; pairs of two types that an equality which changes a value's type to compare it would take as equal; and a value changed at one position, in its type or its value.
 
 use proptest::collection::{btree_map, vec};
 use proptest::num::f64::{NEGATIVE, NORMAL, POSITIVE, SUBNORMAL, ZERO};
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
 use serde_json::{Map, Value, json};
 
-/// Returns values of every form, nested three deep at most: any finite double, any 64-bit integer, texts and keys of any characters, and objects whose keys stand in no order.
+/// Returns values of every form, nested three deep at most: null, both booleans, any finite double, any whole number of 64 bits with or without a sign, texts and keys of any characters, lists, and objects whose keys stand in no order.
 pub fn values() -> impl Strategy<Value = Value> {
     let leaf = prop_oneof![
         Just(Value::Null),

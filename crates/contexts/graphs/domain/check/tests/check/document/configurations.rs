@@ -6,7 +6,7 @@
 
 use serde_json::json;
 
-use crate::document::{changed, checked, document, found, refused_with};
+use crate::document::{NO_EXPRESSION, changed, checked, document, found, refused_with};
 
 /// The finding of a schema that is not an object.
 const NOT_A_SCHEMA: &str =
@@ -88,10 +88,8 @@ fn a_wait_states_one_field_and_lasts_from_1_second_to_30_days() {
     for seconds in [json!(0), json!(2_592_001), json!(1.5), json!("60")] {
         assert_eq!(refused_with(at, Some(seconds)), [found(at, message)]);
     }
-    let message = "An expression is an object with the one key \"$expr\", whose value is text, \
-                   and this object, which holds \"$expr\", is not one.";
     let object = refused_with(at, Some(json!({"$expr": 60})));
-    assert_eq!(object, [found(at, message)]);
+    assert_eq!(object, [found(at, NO_EXPRESSION)]);
     for seconds in [
         json!(1),
         json!(2_592_000),

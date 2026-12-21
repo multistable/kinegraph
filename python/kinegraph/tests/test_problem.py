@@ -49,7 +49,7 @@ def test_a_violation_is_at_a_json_pointer(at: str) -> None:
     Expected behavior:
     - each is taken as it is.
     """
-    given = {"at": at, "expected": "a number", "found": "a text"}
+    given = {"at": at, "expected": "a number", "found": "string"}
 
     assert problem.MalformedDetails.model_validate(given).at == at
 
@@ -72,7 +72,7 @@ def test_a_place_that_is_not_a_whole_json_pointer_is_refused(at: str) -> None:
     Expected behavior:
     - each is refused, as pydantic's `ValidationError`.
     """
-    given = {"at": at, "expected": "a number", "found": "a text"}
+    given = {"at": at, "expected": "a number", "found": "string"}
 
     with pytest.raises(ValidationError):
         problem.MalformedDetails.model_validate(given)

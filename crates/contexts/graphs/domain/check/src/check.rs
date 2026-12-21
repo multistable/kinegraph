@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 
 use crate::finding::Finding;
 use crate::findings::{Findings, Object};
-use crate::graph::{Edge, Graph, Node};
+use crate::graph::{Edge, Graph, Node, Shape};
 use crate::kinds::{Carried, Checked, Core, Ports, carried};
 use crate::lock::{LockFile, Manifest, Written};
 use crate::manifested;
@@ -300,19 +300,47 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value, lock_file: &LockFi
             (Checked::Effect, Some(ports))
         }
     };
-    read.node = read.id.clone().zip(ports.clone()).map(|(id, ports)| Node {
-        id,
-        kind,
-        version,
-        shape: checked.shape(),
-        ports: ports.into_iter().map(|(port, _)| port).collect(),
-        join: join.unwrap_or(Join::AllSuccess),
-        when: object.get("when").cloned(),
-        on_error: on_error.unwrap_or(OnError::FailRun),
-        with: object.get("with").and_then(Value::as_object).cloned(),
-    });
+    let shape = shape(checked, object, read.manifest.as_ref());
+    read.node = read
+        .id
+        .clone()
+        .zip(ports.clone())
+        .zip(shape)
+        .map(|((id, ports), shape)| Node {
+            id,
+            kind,
+            version,
+            shape,
+            ports: ports.into_iter().map(|(port, _)| port).collect(),
+            join: join.unwrap_or(Join::AllSuccess),
+            when: object.get("when").cloned(),
+            on_error: on_error.unwrap_or(OnError::FailRun),
+            with: object.get("with").and_then(Value::as_object).cloned(),
+        });
     read.checked = Some((checked, ports));
     read
+}
+
+/// Returns the shape of a node, `object`, of the kind that it was `checked` by, with what the
+/// machine reads of its work; an effect's by the kind's `manifest`. None where the node lacks
+/// what the shape holds, which the check has refused.
+fn shape(
+    checked: Checked,
+    object: &Map<String, Value>,
+    manifest: Option<&Manifest>,
+) -> Option<Shape> {
+    match checked {
+        Checked::Core(core) => {
+            let empty = Map::new();
+            core.shape(
+                object
+                    .get("with")
+                    .and_then(Value::as_object)
+                    .unwrap_or(&empty),
+            )
+        }
+        Checked::Effect => manifest.and_then(|manifest| manifested::effect(object, manifest)),
+    }
 }
 
 /// Judges a node, `object` at `at`, whose kind with a namespace is `kind`, written `written`,

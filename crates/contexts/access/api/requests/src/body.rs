@@ -5,7 +5,7 @@
 
 use found::Found;
 use hyper::header::HeaderValue;
-use output::MalformedDetails;
+use output::{MalformedDetails, MalformedFound};
 use pointer::Pointer;
 use serde::Deserialize as _;
 use serde_json::{Map, Value};
@@ -44,13 +44,13 @@ pub(crate) fn object(bytes: &[u8], deepest: usize) -> Result<Map<String, Value>,
             .iter()
             .find(|byte| !matches!(byte, b' ' | b'\t' | b'\n' | b'\r'));
         let found = match first {
-            Some(b'{') => Found::Object.to_string(),
-            Some(b'[') => Found::Array.to_string(),
-            Some(_) | None => "not JSON".to_owned(),
+            Some(b'{') => MalformedFound::Kind(Found::Object),
+            Some(b'[') => MalformedFound::Kind(Found::Array),
+            Some(_) | None => MalformedFound::NotJson,
         };
         return Err(whole(
             &format!("a JSON object that nests no deeper than {deepest}"),
-            &found,
+            found,
         ));
     }
     let mut reader = serde_json::Deserializer::from_slice(bytes);
@@ -58,16 +58,19 @@ pub(crate) fn object(bytes: &[u8], deepest: usize) -> Result<Map<String, Value>,
     let read = Value::deserialize(&mut reader).and_then(|value| reader.end().map(|()| value));
     match read {
         Ok(Value::Object(object)) => Ok(object),
-        Ok(other) => Err(whole("a JSON object", &Found::of(&other).to_string())),
-        Err(_) => Err(whole("a JSON object", "not JSON")),
+        Ok(other) => Err(whole(
+            "a JSON object",
+            MalformedFound::Kind(Found::of(&other)),
+        )),
+        Err(_) => Err(whole("a JSON object", MalformedFound::NotJson)),
     }
 }
 
 /// Returns the details of a body that is not taken as a whole.
-fn whole(expected: &str, found: &str) -> MalformedDetails {
+fn whole(expected: &str, found: MalformedFound) -> MalformedDetails {
     MalformedDetails {
         at: Pointer::root(),
         expected: expected.to_owned(),
-        found: found.to_owned(),
+        found,
     }
 }

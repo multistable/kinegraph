@@ -64,7 +64,7 @@ pub struct Manifest {
     version: KindVersion,
     /// The shape that it says that the kind is of.
     shape: Written,
-    /// The manifest, as written; each number in it the double nearest to it.
+    /// The manifest, as written, each number in it as the check reads it.
     written: Map<String, Value>,
 }
 
