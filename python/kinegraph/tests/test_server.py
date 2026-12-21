@@ -1,0 +1,290 @@
+# SPDX-License-Identifier: Apache-2.0
+"""How a call reaches its server, and what comes back.
+
+The calls are made to the test server of `desk.py`. How a server is reached, its port, the
+certificate and the name that verify it, and its reading, is in `test_server_reached.py`, and
+what a worker is told in `test_server_told.py`.
+"""
+
+import dataclasses
+import socket
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from desk import Desk, Reply, answered, beat, late, raw, serving, written
+from pydantic import JsonValue
+
+from kinegraph import server
+from kinegraph.problem import Class
+from kinegraph.runs.calls import BeatReply, BeatVerdict
+from kinegraph.server import Answered, Refused, Server
+
+CREDENTIAL_FILE = "KINEGRAPH_CREDENTIAL_FILE"
+
+# A wait written as the instant at which to ask again, which the library does not read.
+DATE = "Mon, 21 Dec 2026 07:28:00 GMT"
+
+UNAVAILABLE: JsonValue = {
+    "type": "/v1/reasons/unavailable",
+    "status": 503,
+    "title": "The server could not finish what was asked.",
+    "code": "transient",
+    "reason": "unavailable",
+    "details": {},
+    "fix": "Make the same request again.",
+}
+
+
+@pytest.fixture
+def desk() -> Iterator[Desk]:
+    """A test server over plain HTTP, served on a thread of its own for the test's length."""
+    yield from serving(None)
+
+
+def test_a_call_is_a_post_of_its_body_at_its_address_with_the_credential(
+    desk: Desk, tmp_path: Path
+) -> None:
+    """A call posts its body at its context's and its name's address, with no `Origin` header.
+
+    Scenario: a worker in the space `a/b` beats twice, with the credential's file changed between
+    the two, and is answered `go_on` each time.
+
+    Expected behavior:
+    - each is answered with the call's reply;
+    - each is asked at the call's address, with the space's name as one segment;
+    - each body is the beat, as JSON;
+    - each presents the credential as its file then held it, and no `Origin` header.
+    """
+    held = tmp_path / "credential"
+    held.write_text("one")
+    told = Server.told(desk.address, "a/b", {CREDENTIAL_FILE: str(held)})
+    desk.replies += [answered(200, {"verdict": "go_on"})] * 2
+
+    first = beat(told)
+    held.write_text("two")
+    second = beat(told)
+
+    assert first == second == Answered(BeatReply(verdict=BeatVerdict.go_on))
+    assert [asked.path for asked in desk.asked] == ["/v1/spaces/a%2Fb/runs/beat"] * 2
+    assert [asked.body for asked in desk.asked] == [{"protocol": 1, "key": "k1", "attempt": 1}] * 2
+    assert [asked.headers["Authorization"] for asked in desk.asked] == ["Bearer one", "Bearer two"]
+    assert [asked.headers["Content-Type"] for asked in desk.asked] == ["application/json"] * 2
+    assert [asked.headers["Origin"] for asked in desk.asked] == [None, None]
+
+
+def test_with_no_credential_none_is_presented(desk: Desk) -> None:
+    """A worker that has no credential sends no `Authorization` header.
+
+    Scenario: a worker told no credential beats.
+
+    Expected behavior:
+    - the request has no `Authorization` header.
+    """
+    desk.replies.append(answered(200, {"verdict": "stop"}))
+
+    beat(Server.told(desk.address, "shop", {}))
+
+    assert desk.asked[0].headers["Authorization"] is None
+
+
+def test_a_problem_is_carried_whole(desk: Desk) -> None:
+    """A server's problem is the call's refusal, member for member, with the wait that it gives.
+
+    Scenario: a beat is answered `unavailable` with `Retry-After: 15`, and then with the same
+    problem with the header as a date, and with no such header.
+
+    Expected behavior:
+    - the refusal holds the problem's class, reason, title, details and fix;
+    - its wait is 15 seconds where the header gives seconds, and none where it gives a date or is
+      not there.
+    """
+    problem = ("Content-Type", "application/problem+json")
+    desk.replies += [answered(503, UNAVAILABLE, problem, ("Retry-After", "15"))]
+    desk.replies += [answered(503, UNAVAILABLE, problem, ("Retry-After", DATE))]
+    desk.replies += [answered(503, UNAVAILABLE, problem)]
+    told = Server.told(desk.address, "shop", {})
+
+    refused = [beat(told), beat(told), beat(told)]
+
+    said = Refused(
+        code=Class.transient,
+        reason="unavailable",
+        message="The server could not finish what was asked.",
+        details={},
+        fix="Make the same request again.",
+        retry_after_seconds=15,
+    )
+    assert refused == [said, *[dataclasses.replace(said, retry_after_seconds=None)] * 2]
+
+
+@pytest.mark.parametrize(
+    ("reply", "details"),
+    [
+        pytest.param(answered(200, {"verdict": "maybe"}), {"status": 200}, id="not-the-reply"),
+        pytest.param(written(400, b"<html></html>"), {"status": 400}, id="not-a-problem"),
+        pytest.param(raw(b"HELLO\r\n\r\n"), {}, id="not-http"),
+        pytest.param(
+            raw(b"HTTP/1.1 200 OK\r\nContent-Length: x\r\n\r\n"), {"status": 200}, id="no-length"
+        ),
+        pytest.param(raw(b"HTTP/1.1 200 " + b"x" * 70_000 + b"\r\n\r\n"), {}, id="long-status"),
+        pytest.param(
+            raw(b"HTTP/1.1 200 OK\r\n" + b"A: b\r\n" * 101 + b"\r\n"),
+            {"status": 200},
+            id="many-headers",
+        ),
+    ],
+)
+def test_a_reply_that_is_neither_the_calls_nor_a_problem_is_unread(
+    desk: Desk, reply: Reply, details: dict[str, JsonValue]
+) -> None:
+    """What is neither the call's reply nor a problem is refused as `reply_unread`.
+
+    Scenario: a beat is answered with a verdict that is none, a page with a status that refuses,
+    a line that is no reply of HTTP, a length that is no number, a status line longer than the
+    reader takes, and more headers than the standard library reads.
+
+    Expected behavior:
+    - the call is refused as `generic`'s `reply_unread`, with the status where one came.
+    """
+    desk.replies.append(reply)
+
+    refused = beat(Server.told(desk.address, "shop", {}))
+
+    assert isinstance(refused, Refused)
+    assert (refused.code, refused.reason, refused.details) == (
+        Class.generic,
+        "reply_unread",
+        details,
+    )
+
+
+@pytest.mark.parametrize(
+    ("reply", "why", "wait"),
+    [
+        *[
+            pytest.param(
+                written(status, b"<html></html>", ("Retry-After", "3")),
+                f"status {status}, with no problem",
+                3,
+                id=f"in-front-{status}",
+            )
+            for status in (429, 502, 503, 504)
+        ],
+        pytest.param(
+            raw(b""), "the connection failed: the connection closed before", None, id="closed"
+        ),
+        pytest.param(
+            raw(b"HTTP/1.1 200 OK\r\n"),
+            "the connection failed: the connection closed within the reply's headers",
+            None,
+            id="cut",
+        ),
+        pytest.param(
+            raw(b"HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\n{}"),
+            "the connection failed: ",
+            None,
+            id="short",
+        ),
+        pytest.param(
+            raw(b'HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n9\r\n{"verdict\r\n'),
+            "the connection failed: the connection closed within the reply's chunks",
+            None,
+            id="chunks-cut",
+        ),
+    ],
+)
+def test_a_reply_that_does_not_come_from_the_server_is_no_reply(
+    desk: Desk, reply: Reply, why: str, wait: int | None
+) -> None:
+    """Where the server's reply does not come, the call is refused as `server_unreachable`.
+
+    Scenario: a beat is answered by something in front of the server with a page and a wait, with
+    each status that one answers so, and then by a connection that closes before a reply, within
+    its headers, within its body as its length counts it, and between its chunks.
+
+    Expected behavior:
+    - the call is refused as `transient`'s `server_unreachable`, naming the server and why;
+    - the wait is the one that the header gives, where one does.
+    """
+    desk.replies.append(reply)
+
+    refused = beat(Server.told(desk.address, "shop", {}))
+
+    assert isinstance(refused, Refused)
+    assert (refused.code, refused.reason) == (Class.transient, "server_unreachable")
+    assert refused.details["server"] == desk.address
+    assert str(refused.details["why"]).startswith(why)
+    assert refused.retry_after_seconds == wait
+
+
+def test_a_server_that_no_one_listens_for_is_no_reply() -> None:
+    """A connection that is refused is no reply.
+
+    Scenario: a beat is asked of a port on which nothing listens.
+
+    Expected behavior:
+    - the call is refused as `server_unreachable`, saying that the connection failed.
+    """
+    with socket.socket() as taken:
+        taken.bind(("127.0.0.1", 0))
+        port = taken.getsockname()[1]
+
+    refused = beat(Server.told(f"http://127.0.0.1:{port}", "shop", {}))
+
+    assert isinstance(refused, Refused)
+    assert refused.reason == "server_unreachable"
+    assert str(refused.details["why"]).startswith("the connection failed: ")
+
+
+def test_a_reply_is_waited_for_beyond_the_hold_and_no_longer(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A reply is waited for the time that the call asks the server to hold it, and a bound more.
+
+    Scenario: with the bound made a fifth of a second, a beat that asks a hold of one second is
+    answered after half a second, and a beat that asks none is answered after the same wait.
+
+    Expected behavior:
+    - the first is answered;
+    - the second is refused as `server_unreachable`, saying how long it waited.
+    """
+    monkeypatch.setattr(server, "_REPLY_SECONDS", 0.2)
+    desk.replies += [late(0.5, answered(200, {"verdict": "go_on"}))] * 2
+    told = Server.told(desk.address, "shop", {})
+
+    held = beat(told, hold_seconds=1)
+    unheld = beat(told)
+
+    assert held == Answered(BeatReply(verdict=BeatVerdict.go_on))
+    assert isinstance(unheld, Refused)
+    assert unheld.details["why"] == "no reply came within 0.2 seconds"
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        pytest.param(
+            raw(
+                b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+                b'9;x=y\r\n{"verdict\r\n9\r\n": "stop"\r\n1\r\n}\r\n0\r\nA: b\r\n\r\n'
+            ),
+            id="chunks",
+        ),
+        pytest.param(raw(b'HTTP/1.0 200 OK\r\n\r\n{"verdict": "stop"}'), id="to-the-end"),
+    ],
+)
+def test_a_body_is_read_whole_however_it_is_sent(desk: Desk, reply: Reply) -> None:
+    """A body sent in chunks, or until the connection closes, is read whole.
+
+    Scenario: a beat is answered with a body in three chunks with an extension and a trailer, and
+    then with one that has no length and ends where the connection does.
+
+    Expected behavior:
+    - each is answered with the call's reply.
+    """
+    desk.replies.append(reply)
+
+    answer = beat(Server.told(desk.address, "shop", {}))
+
+    assert answer == Answered(BeatReply(verdict=BeatVerdict.stop))
