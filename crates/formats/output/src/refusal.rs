@@ -3,12 +3,14 @@
 //!
 //! A [`Refusal`] is the one way to make a [`Problem`](crate::Problem), so a problem holds a reason of the list, with its status and its class, and details under that reason's keys alone (API §10, H2). Three reasons have no case here, and no problem can be made of them: `start_refused` and `deployment_refused`, whose details, a start's step and a deployment's stage, are another context's words with no type yet; and `answer_refused`, whose details are runs' violation, and which waits for the route that answers a question.
 
+use std::borrow::Cow;
 use std::num::NonZeroU8;
 
 use access::{Check, Permission, Role};
+use found::Found;
 use pointer::Pointer;
-use schemars::JsonSchema;
-use serde::Serialize;
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
+use serde::{Serialize, Serializer};
 
 use crate::Reason;
 
@@ -121,8 +123,58 @@ pub struct MalformedDetails {
     pub at: Pointer,
     /// What the route takes there.
     pub expected: String,
-    /// The kind of value that is there; `missing` where a member that the route needs, or the whole body, is not there; or `not JSON` where the body is not JSON.
-    pub found: String,
+    /// The kind of value that is there, or `not JSON` where the body is not JSON.
+    pub found: MalformedFound,
+}
+
+/// What `malformed` found at its position: the kind of value that is there, said as a violation says it (types §2.5), or `not JSON` where the body is not JSON (API §4).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MalformedFound {
+    /// The kind of value that is there: one of JSON's six, or `missing` where a member that the route needs, or the whole body, is not there. It is written as `Found`'s word.
+    Kind(Found),
+    /// The body is not JSON. It is written as [`MalformedFound::NOT_JSON`].
+    NotJson,
+}
+
+impl MalformedFound {
+    /// The text that says that the body is not JSON, which the case [`MalformedFound::NotJson`] writes and its schema states.
+    pub const NOT_JSON: &'static str = "not JSON";
+}
+
+impl Serialize for MalformedFound {
+    /// Writes `Found`'s word for a kind, and [`MalformedFound::NOT_JSON`] for a body that is not JSON.
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Kind(found) => found.serialize(serializer),
+            Self::NotJson => serializer.serialize_str(Self::NOT_JSON),
+        }
+    }
+}
+
+impl JsonSchema for MalformedFound {
+    fn schema_name() -> Cow<'static, str> {
+        "MalformedFound".into()
+    }
+
+    /// States the two cases: a reference to `Found`, whose seven words it writes, and the one text [`MalformedFound::NOT_JSON`].
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        let mut kind = generator.subschema_for::<Found>();
+        kind.insert(
+            "description".to_owned(),
+            "The kind of value that is there: one of JSON's six, or `missing` where a member that the route needs, or the whole body, is not there.".into(),
+        );
+        json_schema!({
+            "description": "What `malformed` found at its position: the kind of value that is there, said as a violation says it (types §2.5), or `not JSON` where the body is not JSON (API §4).",
+            "anyOf": [
+                kind,
+                {
+                    "description": "The body is not JSON.",
+                    "type": "string",
+                    "const": Self::NOT_JSON,
+                },
+            ],
+        })
+    }
 }
 
 /// The details of `version_unspoken`.
