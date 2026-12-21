@@ -51,10 +51,15 @@ class Worker:
         lock file of its kinds' manifests, sorted by kind and then by version, each compared as
         text, and ends with status 0. It reads nothing that a worker is told, takes no job and asks
         no server. Where two of its kinds are of one kind and version, it writes nothing there,
-        says why on standard error, and ends with status 1 (manifest §5).
+        says why on standard error, and ends with status 1 (manifest §5). It is called from the
+        program's main thread, as it ends the program: from another thread, `SystemExit` ends that
+        thread alone, and a program that carries two of one kind ends with status 0 and no word.
         """
         if sys.argv[1:][-1:] != ["--manifests"]:
-            why = "a worker takes no job yet: its program runs with `--manifests` alone"
+            why = (
+                "a worker takes no job yet: its program runs with `--manifests` as its last "
+                "argument"
+            )
             raise NotImplementedError(why)
         line = _lock(self._handlers)
         sys.stdout.flush()

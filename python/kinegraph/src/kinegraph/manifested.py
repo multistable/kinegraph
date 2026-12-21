@@ -94,7 +94,7 @@ def refusal(kind: str, error: ValidationError) -> str:
     return f"{kind}: the manifest does not pass its schema: {error}"
 
 
-class Given(Protocol):
+class _Example(Protocol):
     """An example as an author gives it: a configuration, and what the kind gives for it."""
 
     @property
@@ -109,7 +109,7 @@ class Given(Protocol):
 
 
 def examples_of(
-    examples: Sequence[Given],
+    examples: Sequence[_Example],
     config: type[BaseModel],
     output: type[BaseModel],
 ) -> list[manifest.Example]:
