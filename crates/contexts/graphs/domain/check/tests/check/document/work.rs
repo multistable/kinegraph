@@ -96,14 +96,16 @@ fn pinged(node: &Value, manifest: &Value) -> Graph {
 ///
 /// Scenario: the document of a start, a transform, a switch, a wait and a transform is checked;
 /// then the start is given an `event_schema` and an `input_mapping`, the first transform a
-/// `value_schema`, and the switch the mode `all_matches`.
+/// `value_schema`, and the switch the mode `all_matches` and a second case, of the port `small`
+/// that its default names.
 ///
 /// Expected behavior:
 /// - the start is a trigger of no event schema and no mapping, and then of those written;
 /// - the first transform's value is its expression as written, of no schema, and then of the
 ///   schema written; the last one's value is `true`;
 /// - the switch's cases are its one case, `large`, with its guard as written, its default port
-///   `small` and its mode `first_match`, which it leaves out, and then `all_matches`;
+///   `small` and its mode `first_match`, which it leaves out, and then `all_matches`, with its
+///   two cases in the order written;
 /// - the wait lasts `86400`, a whole number.
 #[test]
 fn each_of_kinegraph_s_own_kinds_gives_its_work_by_its_shape() {
@@ -140,6 +142,9 @@ fn each_of_kinegraph_s_own_kinds_gives_its_work_by_its_shape() {
     );
     let document = changed(document, "/nodes/1/with/value_schema", Some(schema.clone()));
     let document = changed(document, "/nodes/2/with/mode", Some(json!("all_matches")));
+    let small = json!({"$expr": "steps.amount.output.value <= 100"});
+    let case = json!({"port": "small", "when": small});
+    let document = changed(document, "/nodes/2/with/cases/1", Some(case));
     let graph = checked(&document).unwrap();
     assert_eq!(trigger(&graph, "start").event_schema(), schema.as_object());
     assert_eq!(trigger(&graph, "start").input_mapping(), Some(&mapping));
@@ -147,7 +152,14 @@ fn each_of_kinegraph_s_own_kinds_gives_its_work_by_its_shape() {
         transform(&graph, "amount").value_schema(),
         schema.as_object()
     );
-    assert_eq!(choice(&graph, "route").mode(), Mode::AllMatches);
+    let route = choice(&graph, "route");
+    assert_eq!(route.mode(), Mode::AllMatches);
+    let cases: Vec<(&Name, &Value)> = route
+        .cases()
+        .iter()
+        .map(|case| (case.port(), case.when()))
+        .collect();
+    assert_eq!(cases, [(&name("large"), &guard), (&name("small"), &small)]);
 }
 
 /// An effect's node gives its work by its kind's manifest: its `retry` and `timeout_seconds`
