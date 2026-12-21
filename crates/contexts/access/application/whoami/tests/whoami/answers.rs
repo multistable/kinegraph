@@ -12,6 +12,8 @@ use deployed_spaces::{DeployedSpaces, Unavailable};
 use kinegraph_whoami::whoami;
 use principals::{Principal, Spaces};
 
+use crate::by_name::{space, spaces};
+
 /// An adapter that answers with what it was given, and counts how often it is asked.
 struct Answering {
     /// What it answers.
@@ -45,11 +47,6 @@ fn at_once<F: Future>(future: F) -> Option<F::Output> {
     }
 }
 
-/// Returns a space by its name, or none where the name is no space's.
-fn space(name: &str) -> Option<Space> {
-    name.parse().ok()
-}
-
 /// A credential for one space is answered with that space and its role, and the port is not asked.
 ///
 /// Scenario: `whoami` is asked for an operator's credential for `north`, with a port that knows deployments in `south`.
@@ -59,7 +56,7 @@ fn space(name: &str) -> Option<Space> {
 /// - the port was not asked.
 #[test]
 fn a_credential_for_one_space_is_answered_with_it() {
-    let deployed = Answering::new(Ok(BTreeSet::from([space("south").unwrap()])));
+    let deployed = Answering::new(Ok(spaces(&["south"]).unwrap()));
     let principal = Principal::listed("ci", Role::Operator, Spaces::One(space("north").unwrap()));
 
     assert_eq!(
@@ -81,11 +78,8 @@ fn a_credential_for_one_space_is_answered_with_it() {
 /// - the development identity: its own case, with the two spaces.
 #[test]
 fn a_credential_for_every_space_is_answered_with_what_was_deployed() {
-    let deployed = Answering::new(Ok(BTreeSet::from([
-        space("south").unwrap(),
-        space("north").unwrap(),
-    ])));
-    let both = BTreeSet::from([space("north").unwrap(), space("south").unwrap()]);
+    let deployed = Answering::new(Ok(spaces(&["south", "north"]).unwrap()));
+    let both = spaces(&["north", "south"]).unwrap();
     let viewer = Principal::listed("watch", Role::Viewer, Spaces::Every);
     let dev = Principal::development();
 

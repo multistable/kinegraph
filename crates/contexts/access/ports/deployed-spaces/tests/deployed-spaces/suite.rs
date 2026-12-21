@@ -9,6 +9,8 @@ use std::task::{Context, Poll, Waker};
 use access::Space;
 use kinegraph_deployed_spaces::{Broken, DeployedSpaces, Unavailable, suite};
 
+use crate::by_name::spaces;
+
 /// An adapter that answers with what it was given.
 struct Answering(Result<BTreeSet<Space>, Unavailable>);
 
@@ -24,11 +26,6 @@ fn at_once<F: Future>(future: F) -> Option<F::Output> {
         Poll::Ready(output) => Some(output),
         Poll::Pending => None,
     }
-}
-
-/// Returns the spaces of the names, or none where a name is no space's.
-fn spaces(names: &[&str]) -> Option<BTreeSet<Space>> {
-    names.iter().map(|name| name.parse().ok()).collect()
 }
 
 /// An adapter that names the spaces in which something was deployed, and no other, passes; so does one that names none where nothing was.

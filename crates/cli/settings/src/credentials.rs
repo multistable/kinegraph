@@ -13,9 +13,6 @@ use crate::{Layer, Refusal};
 /// The keys of a credential's table, each once.
 const KEYS: [&str; 4] = ["name", "role", "space", "sha256"];
 
-/// What a credential's `name` takes.
-const NAME: &str = "a space's name is written: lower-case letters and digits, in groups joined by one `-` or `_`, of 63 characters at most";
-
 /// What a credential's `space` takes.
 const SPACE: &str = "a space's name, or `\"*\"` for every space";
 
@@ -34,22 +31,22 @@ pub(crate) fn read(value: &toml::Value, refusals: &mut Vec<Refusal>) -> Option<L
     };
     let read: Vec<(usize, ListedCredential)> = (1..)
         .zip(items)
-        .filter_map(|(at, item)| Some((at, credential(at, item, refusals)?)))
+        .filter_map(|(ordinal, item)| Some((ordinal, credential(ordinal, item, refusals)?)))
         .collect();
-    let (ats, credentials): (Vec<usize>, Vec<ListedCredential>) = read.into_iter().unzip();
+    let (ordinals, credentials): (Vec<usize>, Vec<ListedCredential>) = read.into_iter().unzip();
     let listed = Listed::new(credentials).map_err(|repeats| {
-        let at = |place: usize| ats.get(place).copied().unwrap_or(place);
+        let ordinal = |place: usize| ordinals.get(place).copied().unwrap_or(place);
         for repeat in repeats {
             let change = match repeat {
                 Repeated::Name { first, again } => format!(
                     "Give credential {} a name of its own: credential {} has that name.",
-                    at(again),
-                    at(first)
+                    ordinal(again),
+                    ordinal(first)
                 ),
                 Repeated::Sha256 { first, again } => format!(
                     "List each credential once: credentials {} and {} have one SHA-256.",
-                    at(first),
-                    at(again)
+                    ordinal(first),
+                    ordinal(again)
                 ),
             };
             refusals.push(refused(change));
@@ -58,27 +55,28 @@ pub(crate) fn read(value: &toml::Value, refusals: &mut Vec<Refusal>) -> Option<L
     listed.ok().filter(|_| refusals.len() == before)
 }
 
-/// Returns credential `at`, counted from 1, as `item` writes it, or none where any of its keys is refused, with each refusal in `refusals`.
+/// Returns credential `ordinal`, counted from 1, as `item` writes it, or none where any of its keys is refused, with each refusal in `refusals`.
 fn credential(
-    at: usize,
+    ordinal: usize,
     item: &toml::Value,
     refusals: &mut Vec<Refusal>,
 ) -> Option<ListedCredential> {
     let Some(table) = item.as_table() else {
-        let change =
-            format!("Write credential {at} as a table of `name`, `role`, `space` and `sha256`.");
+        let change = format!(
+            "Write credential {ordinal} as a table of `name`, `role`, `space` and `sha256`."
+        );
         refusals.push(refused(change));
         return None;
     };
     for key in table.keys().filter(|key| !KEYS.contains(&key.as_str())) {
         let key = as_written("", key);
         let change = format!(
-            "Remove `{key}` from credential {at}: a credential has the keys `name`, `role`, `space` and `sha256` alone."
+            "Remove `{key}` from credential {ordinal}: a credential has the keys `name`, `role`, `space` and `sha256` alone."
         );
         refusals.push(refused(change));
     }
-    let item = Item { at, table };
-    let name = item.key("name", name, NAME, refusals);
+    let item = Item { ordinal, table };
+    let name = item.key("name", name, &names(), refusals);
     let role = item.key("role", |role| Role::from_str(role).ok(), &roles(), refusals);
     let spaces = item.key("space", spaces, SPACE, refusals);
     let sha256 = item.key("sha256", sha256, SHA256, refusals);
@@ -93,7 +91,7 @@ fn credential(
 /// One credential's table, and where it is among them.
 struct Item<'i> {
     /// Where it is, counted from 1.
-    at: usize,
+    ordinal: usize,
     /// Its table.
     table: &'i toml::Table,
 }
@@ -107,13 +105,13 @@ impl Item<'_> {
         takes: &str,
         refusals: &mut Vec<Refusal>,
     ) -> Option<T> {
-        let Self { at, table } = self;
+        let Self { ordinal, table } = self;
         let value = table.get(key);
         let read = value.and_then(toml::Value::as_str).and_then(read);
         if read.is_none() {
             let change = match value {
-                None => format!("Give credential {at} its `{key}`: {takes}."),
-                Some(_) => format!("Write the `{key}` of credential {at} as {takes}."),
+                None => format!("Give credential {ordinal} its `{key}`: {takes}."),
+                Some(_) => format!("Write the `{key}` of credential {ordinal} as {takes}."),
             };
             refusals.push(refused(change));
         }
@@ -132,6 +130,14 @@ fn spaces(space: &str) -> Option<Spaces> {
         return Some(Spaces::Every);
     }
     Space::from_str(space).ok().map(Spaces::One)
+}
+
+/// Returns what a credential's `name` takes: a name written as a space's is, of at most [`Space::LONGEST`] characters.
+fn names() -> String {
+    format!(
+        "a space's name is written: lower-case letters and digits, in groups joined by one `-` or `_`, of {} characters at most",
+        Space::LONGEST
+    )
 }
 
 /// Returns what a credential's `role` takes: one of the four roles, by their names.

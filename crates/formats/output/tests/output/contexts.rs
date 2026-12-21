@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The contexts of the answer against the map of the workspace.
 
-use kinegraph_output::{Description, generated};
-use serde_json::Value;
+use kinegraph_output::{Context, Description, generated};
+use serde_json::{Value, json};
 use toml::Table;
 
 /// The map of the workspace, as the repository holds it.
@@ -84,6 +84,20 @@ fn the_answer_and_the_map_agree() {
 
     assert_eq!(disagreements(&answered, &mapped(MAP).unwrap()), [""; 0]);
     assert_eq!(answered.len(), 6);
+}
+
+/// Each context's name is what the type writes.
+///
+/// Scenario: each context's name is compared with what serde writes of it, in the order of `Context::ALL`.
+///
+/// Expected behavior:
+/// - the six names are the six texts written, in one order.
+#[test]
+fn each_context_s_name_is_what_it_writes() {
+    assert_eq!(
+        serde_json::to_value(Context::ALL).unwrap(),
+        json!(Context::ALL.map(Context::name))
+    );
 }
 
 /// A context that the answer names and the map lacks is found.

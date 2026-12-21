@@ -12,10 +12,10 @@ use principals::Principal;
 use serde_json::{Map, Value};
 
 use crate::body::{kind, pointer};
-use crate::{BODY, Method, Outside, Row, json, problem};
+use crate::{BODY, Call, Method, Outside, json, problem};
 
-/// The row of `whoami`.
-pub const WHOAMI: Row<Outside> = Row {
+/// The call `whoami`, as access states it.
+pub const WHOAMI: Call<Outside> = Call {
     route: Outside {
         method: Method::Post,
         path: "/v1/access/whoami",

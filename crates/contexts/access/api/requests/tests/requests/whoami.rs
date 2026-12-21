@@ -3,19 +3,15 @@
 
 use std::collections::BTreeSet;
 
-use access::{Role, Space};
+use access::Role;
 use deployed_spaces::Unavailable;
 use output::Reason;
 use serde_json::json;
 
+use crate::by_name::spaces;
 use crate::served::{
     Asked, Deployed, For, Replied, bearer, development, problem_of, production, served,
 };
-
-/// Returns the spaces of `names`, or none where one is no space's name.
-fn spaces(names: &[&str]) -> Option<BTreeSet<Space>> {
-    names.iter().map(|name| name.parse().ok()).collect()
-}
 
 /// Returns the reply to `whoami`, sent with `header` where there is one and `body`, by a server in production mode whose deployments are `deployed`.
 fn whoami(header: Option<&str>, body: &str, deployed: &Deployed) -> Option<Replied> {

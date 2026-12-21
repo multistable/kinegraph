@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the suites serve: a table of planted calls, a listed credential of each role for one space and for every space, and a reply checked as a problem.
+//! What the suites serve: planted calls, a listed credential of each role for one space and for every space, and a reply checked as a problem.
 
 use std::collections::BTreeSet;
 use std::future::{Future, ready};
@@ -13,7 +13,7 @@ use hyper::Request;
 use hyper::body::{Body, Bytes};
 use hyper::header::{CONTENT_TYPE, HeaderMap, HeaderValue, WWW_AUTHENTICATE};
 use kinegraph_requests::{
-    Admitted, InSpace, Judge, Judged, Method, Outside, Row, Table, WHOAMI, answer_whoami, json,
+    Admitted, Call, Calls, InSpace, Judge, Judged, Method, Outside, WHOAMI, answer_whoami, json,
     problem,
 };
 use listen::Bounds;
@@ -53,48 +53,31 @@ pub(crate) enum Planted {
     Whoami,
 }
 
-/// The judge of the suites' table.
+/// The judge of the suites' calls.
 pub(crate) type Judging = Judge<Permission, Planted>;
 
-/// Returns the name of the planted call that needs `permission`.
-pub(crate) const fn call(permission: Permission) -> &'static str {
-    match permission {
-        Permission::Read => "read",
-        Permission::Plan => "plan",
-        Permission::Start => "start",
-        Permission::Message => "message",
-        Permission::Stop => "stop",
-        Permission::Answer => "answer",
-        Permission::Label => "label",
-        Permission::Deploy => "deploy",
-        Permission::Delete => "delete",
-        Permission::Work => "work",
-        Permission::HandIn => "hand_in",
-    }
-}
-
-/// Returns the address of the planted call that needs `permission`, in `space`.
+/// Returns the address of the planted call that needs `permission`, in `space`. Each planted call is named for the permission that it needs.
 pub(crate) fn address(space: &str, permission: Permission) -> String {
-    format!("/v1/spaces/{space}/runs/{}", call(permission))
+    format!("/v1/spaces/{space}/runs/{}", permission.name())
 }
 
-/// Returns the table: a call in a space for each permission, the metrics, and `whoami`.
-pub(crate) fn table() -> Table<Permission, Planted> {
+/// Returns the calls: one in a space for each permission, the metrics, and `whoami`.
+pub(crate) fn calls() -> Calls<Permission, Planted> {
     let in_space = Permission::ALL.iter().map(|&permission| {
         let route = InSpace {
             context: Context::Runs,
-            call: call(permission),
+            call: permission.name(),
             permission,
         };
         (
-            Row {
+            Call {
                 route,
                 body: PLANTED,
             },
             permission,
         )
     });
-    let metrics = Row {
+    let metrics = Call {
         route: Outside {
             method: Method::Get,
             path: "/metrics",
@@ -102,7 +85,7 @@ pub(crate) fn table() -> Table<Permission, Planted> {
         },
         body: PLANTED,
     };
-    Table::new(
+    Calls::new(
         in_space,
         [(metrics, Planted::Metrics), (WHOAMI, Planted::Whoami)],
     )
@@ -130,7 +113,7 @@ pub(crate) fn bearer(role: Role, spaces: For) -> String {
     format!("Bearer {}", credential(role, spaces))
 }
 
-/// Returns the judge of [`table`] in `mode`, which lists a credential of each role for [`OWN`] and for every space.
+/// Returns the judge of [`calls`] in `mode`, which lists a credential of each role for [`OWN`] and for every space.
 pub(crate) fn judge(mode: Mode) -> Option<Judging> {
     let own: Space = OWN.parse().ok()?;
     let listed = Role::ALL.iter().flat_map(|&role| {
@@ -146,7 +129,7 @@ pub(crate) fn judge(mode: Mode) -> Option<Judging> {
         })
     });
     let listed = Listed::new(listed).ok()?;
-    Some(Judge::new(table(), Gate { listed, mode }, BOUNDS))
+    Some(Judge::new(calls(), Gate { listed, mode }, BOUNDS))
 }
 
 /// Returns the judge of a server in production mode.
@@ -304,6 +287,11 @@ pub(crate) fn served_with<B: Body>(
 /// Returns the reply to `asked` by the judge of a server in production mode, with no space deployed.
 pub(crate) fn in_production(asked: &Asked) -> Option<Replied> {
     served(&production()?, &Deployed(Ok(BTreeSet::new())), asked)
+}
+
+/// Returns the reply to `asked` by the judge of a server in development mode, with no space deployed.
+pub(crate) fn as_dev(asked: &Asked) -> Option<Replied> {
+    served(&development()?, &Deployed(Ok(BTreeSet::new())), asked)
 }
 
 /// Returns the reason of a reply that is a problem as API §4 writes one, or none where it is not: as `application/problem+json`, with the seven members and no other, its reason's address, status, class, title and fix, details under its reason's keys alone, and `WWW-Authenticate: Bearer` where its status is 401 and nowhere else (the judge gives no 401 of the door's).

@@ -1,16 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The first step: a request's credential, with the origin rule. A request with no good credential learns nothing, not even whether its address names a call (API §3).
 
-use std::collections::BTreeSet;
-
 use access::{Permission, Role};
 use output::Reason;
 use serde_json::json;
 
-use crate::served::{
-    Asked, Deployed, For, OWN, PORT, Replied, address, bearer, development, in_production,
-    problem_of, served,
-};
+use crate::served::{Asked, For, OWN, PORT, address, as_dev, bearer, in_production, problem_of};
 
 /// Returns every address that the suites' server has a call at, and one at which it has none.
 fn addresses() -> Vec<(&'static str, String)> {
@@ -35,14 +30,9 @@ fn asked(method: &str, path: &str) -> Asked {
     }
 }
 
-/// Returns the reply to `asked` by a server in development mode, with no space deployed.
-fn as_dev(asked: &Asked) -> Option<Replied> {
-    served(&development()?, &Deployed(Ok(BTreeSet::new())), asked)
-}
-
 /// In production, a request with no credential, or with one that fails a check, is refused at every address, a call's or not, with a challenge.
 ///
-/// Scenario: a server in production mode is asked at each address of its table, and at two that name no call: with no credential, with a credential that it does not list, with a header of another scheme, and with two `Authorization` headers.
+/// Scenario: a server in production mode is asked at the address of each of its calls, and at two that name no call: with no credential, with a credential that it does not list, with a header of another scheme, and with two `Authorization` headers.
 ///
 /// Expected behavior:
 /// - each is `unauthenticated`, `credential_refused` by `listed`, by `form` and by `form`, with `WWW-Authenticate: Bearer`, the same reply at every address.
