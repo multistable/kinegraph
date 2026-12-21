@@ -43,6 +43,49 @@ def _in_cents(value: object) -> object:
     return Decimal(value) * 100 if isinstance(value, str) else value
 
 
+def _limit(value: object) -> object:
+    """Reads a limit of 0 as none, and one given as text as a decimal, neither a whole number."""
+    if value == 0:
+        return None
+    return Decimal(value) if isinstance(value, str) else value
+
+
+class Line(BaseModel):
+    """A line of the order."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, use_attribute_docstrings=True)
+
+    limit: Annotated[int, BeforeValidator(_limit)]
+    """The most that the line refunds, in cents."""
+
+
+class Gift(BaseModel):
+    """A gift of the order."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, use_attribute_docstrings=True)
+
+    wrapped: bool
+    """Whether it is wrapped."""
+
+
+class Parcel(BaseModel):
+    """A parcel of a box."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, use_attribute_docstrings=True)
+
+    grams: int
+    """Its weight."""
+
+
+class Box(BaseModel):
+    """A box of the order."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, use_attribute_docstrings=True)
+
+    parcel: Parcel
+    """The parcel in it."""
+
+
 class Refund(BaseModel):
     """What a refund takes, which takes no value of another type than its field's."""
 
@@ -68,6 +111,20 @@ class Refund(BaseModel):
     """The grams of each parcel of each box."""
     cents: Annotated[int, BeforeValidator(_in_cents)] = 0
     """The amount, which may be given as text in units."""
+    line: Line | None = None
+    """The line to refund."""
+    limit: int | None = None
+    """The most that the refund refunds, in cents, or none."""
+    gift: Gift | None = None
+    """The gift that came with the order."""
+    wrapped: bool = False
+    """Whether the refund is wrapped as a gift."""
+    box: Box | None = None
+    """The box to send back."""
+    parcel: dict[str, int] = Field(default_factory=dict[str, int])
+    """The grams of each parcel sent back alone, by its name."""
+    by_line: dict[int, str] = Field(default_factory=dict[int, str])
+    """A note for each line, by its number."""
 
 
 GIVEN: dict[str, JsonValue] = {"order_id": "o1", "at": "2026-12-01T09:30:00Z"}
@@ -190,6 +247,39 @@ def fresh() -> None:
             {"at": "", "expected": "Input should be a valid integer", "found": "object"},
             id="of-a-value-that-the-model-made",
         ),
+        pytest.param(
+            {**GIVEN, "line": {"limit": "5"}, "limit": None},
+            {"at": "", "expected": "Input should be a valid integer", "found": "object"},
+            id="of-a-value-that-the-model-made-beside-a-null",
+        ),
+        pytest.param(
+            {**GIVEN, "line": {"limit": 0}, "limit": None},
+            {"at": "/limit", "expected": "Input should be a valid integer", "found": "null"},
+            id="of-a-value-that-the-model-made-equal-to-another-place",
+        ),
+        pytest.param(
+            {**GIVEN, "gift": {"wrapped": 1}, "wrapped": True},
+            {
+                "at": "/gift/wrapped",
+                "expected": "Input should be a valid boolean",
+                "found": "number",
+            },
+            id="beside-a-value-that-python-takes-as-equal",
+        ),
+        pytest.param(
+            {**GIVEN, "box": {"parcel": {}}, "parcel": {}},
+            {"at": "", "expected": "Field required", "found": "object"},
+            id="missing-where-two-places-hold-equal-values",
+        ),
+        pytest.param(
+            {**GIVEN, "by_line": {"x": "a"}},
+            {
+                "at": "",
+                "expected": "Input should be a valid integer, unable to parse string as an integer",
+                "found": "object",
+            },
+            id="a-key-that-the-model-refuses",
+        ),
     ],
 )
 def test_a_configuration_that_its_model_refuses_fails_the_attempt_with_its_violation(
@@ -199,13 +289,16 @@ def test_a_configuration_that_its_model_refuses_fails_the_attempt_with_its_viola
 
     Scenario: the attempt is handed a configuration that the model refuses at one place, which
     some readings of pydantic's place pass beside: a union's member that pydantic names, an
-    index read against the list around it, a tag that names a key.
+    index read against the list around it, a tag that names a key, a place that holds a value
+    that Python takes as equal and JSON writes apart.
 
     Expected behavior:
     - the attempt fails with `config.violated`, which another attempt cannot mend;
     - its details are the violation: the place as a JSON Pointer into the configuration as it
-      arrived, or one above it where two places hold equal values or no place holds the value
-      refused, pydantic's words for what it expected, and the kind of what the place holds;
+      arrived, or one above it where two places hold equal values, where the model refuses a key
+      or where no place holds the value refused, or the place beside it that holds a value equal
+      to one that the model made; pydantic's words for what it expected; and the kind of what the
+      place holds;
     - its message names the kind, what was expected and the place;
     - the body holds the job's key and the attempt's number, and passes its definition;
     - the handler does not run.
