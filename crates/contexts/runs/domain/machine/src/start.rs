@@ -25,11 +25,6 @@ pub(crate) struct Started<'o> {
     pub(crate) space: &'o Space,
 }
 
-/// Returns the port `main`.
-pub(crate) fn main() -> Name {
-    Name("main".to_owned())
-}
-
 /// Returns the first state of the run that `started` starts at `now`, of edition 1 and of the revision's digest.
 ///
 /// Every node of the root region that has a firing gets it under the root tag, by its shape: the trigger that the start names fires, succeeds and emits on `main` an object of two keys, `event`, the event as it was delivered, and `matched_at`, `now` as the instant at which it took it (document §5, machine §5.1), the other triggers settle as skipped (document §5), and every other is pending. Each settles before the run is quiet (foundations §2.2). Every node of this build is in the root region and has a firing; a shape that has none, as a receive has none (foundations §2.5), comes with its own arm here.
@@ -58,7 +53,7 @@ pub(crate) fn start(
         .map(|node| {
             let reached = match node.shape() {
                 Shape::Trigger(_) if node.id() == started.trigger => Reached::Succeeded {
-                    active: BTreeSet::from([main()]),
+                    active: BTreeSet::from([Name::main()]),
                 },
                 Shape::Trigger(_) => Reached::Skipped,
                 Shape::Transform(_) | Shape::Choice(_) | Shape::Wait(_) | Shape::Effect(_) => {
@@ -77,7 +72,7 @@ pub(crate) fn start(
     let token = Token {
         id: TokenId::Firing,
         node: started.trigger.clone(),
-        port: main(),
+        port: Name::main(),
         tag: root,
         payload: json!({"event": started.event, "matched_at": now}),
     };

@@ -10,7 +10,6 @@ use runs::{Firing, Phase, Reached, State, Token, TokenId};
 use serde_json::json;
 
 use crate::phase::advance;
-use crate::start::main;
 use crate::{EdgeState, ErrorEdge, Judgment, Port, edge_state, judge, root_tag};
 
 /// Fires each node under the root tag whose firing is pending and whose join can judge, pass after pass over the nodes in the document's order, until a pass settles none.
@@ -37,12 +36,12 @@ pub(crate) fn fire_ready(graph: &Graph, state: &mut State) {
                         state.tokens.push(Token {
                             id: TokenId::Firing,
                             node: node.id().clone(),
-                            port: main(),
+                            port: Name::main(),
                             tag: root.clone(),
                             payload: json!({"value": transform.value()}),
                         });
                         Reached::Succeeded {
-                            active: BTreeSet::from([main()]),
+                            active: BTreeSet::from([Name::main()]),
                         }
                     }
                     // A trigger settles at the start, and the start refuses a choice, a wait and an effect.
@@ -78,7 +77,7 @@ fn read(graph: &Graph, state: &State, edge: &Edge) -> Option<EdgeState> {
         node: edge.from().clone(),
         tag: root_tag(),
     })?;
-    let error = Name("error".to_owned());
+    let error = Name::error();
     let error_edge = if graph.out_edges(edge.from(), &error).next().is_some() {
         ErrorEdge::Present
     } else {
