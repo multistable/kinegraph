@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a worker's program gives where it is asked for its manifests, or refuses to start.
 
-How a worker takes jobs and settles them is in `test_worker_served.py`.
+Here too is where a worker finds its jobs' secrets. How a worker takes jobs and settles them is in
+`test_worker_served.py`.
 
 The kinds are made of the shop's plain handler in `shop.py`, each under its own kind's name.
 """
@@ -14,11 +15,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from desk import Desk, answered
+from jobs import ENDING, by_call, calls, job, jobs
 from programs import environment, program
+from pydantic import JsonValue
 from schemas import schema, validate
-from shop import EXAMPLES, plain
+from shop import EXAMPLES, Keyed, Slip, plain
 
-from kinegraph import effect, worker
+from kinegraph import Example, Job, NotServed, effect, worker
 from kinegraph.runs.calls import Take
 from kinegraph.server import NotStarted
 from kinegraph.worker import Worker
@@ -269,3 +273,110 @@ def test_a_field_of_take_with_no_whole_least_and_most_is_refused_where_it_is_rea
     assert str(refused.value) == (
         f"`Take.{field}` states no whole least and most, as `ge` and `le`, for the worker"
     )
+
+
+@effect(
+    "shop.call@1",
+    examples=[Example(Keyed(order_id="o1", key="an-invented-key"), Slip(slip_id="o1"))],
+)
+async def call(_job: Job, config: Keyed) -> Slip:
+    """Call the desk with its key, in the folder `elsewhere`, and give back what it says."""
+    os.chdir("elsewhere")
+    return Slip(slip_id=f"{config.order_id} with {config.key}")
+
+
+# What a job of `shop.call@1` is given, and the read of its key.
+KEYED: dict[str, JsonValue] = {"order_id": "o1", "key": None}
+DESK_KEY = ("desk_key", "/key")
+
+
+@pytest.mark.parametrize(
+    ("named", "settled"),
+    [
+        pytest.param("secrets", {"result": {"slip_id": "o1 with [withheld]"}}, id="relative"),
+        pytest.param(None, {"failure": {"name": "desk_key", "what": "folder"}}, id="unset"),
+        pytest.param("", {"failure": {"name": "desk_key", "what": "folder"}}, id="empty"),
+    ],
+)
+def test_a_worker_finds_its_secrets_where_its_variable_named_them_when_it_started(
+    desk: Desk,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    named: str | None,
+    settled: dict[str, JsonValue],
+) -> None:
+    """A worker reads `KINEGRAPH_SECRETS` once, where it starts, from the folder it starts in.
+
+    Scenario: the program starts in a folder that holds `secrets/shop/desk_key`, with the
+    variable naming `secrets`, unset or empty; it is handed two jobs of a call, each reading the
+    key, and each call moves the program to another folder.
+
+    Expected behavior:
+    - with the variable named, both attempts find the key, the second from the other folder, and
+      each result holds `[withheld]` where the key stood;
+    - with it unset or empty, each fails with `secret.not_found`, saying `folder`.
+    """
+    (tmp_path / "secrets" / "shop").mkdir(parents=True)
+    (tmp_path / "secrets" / "shop" / "desk_key").write_text("an-invented-key")
+    (tmp_path / "elsewhere" / "elsewhere").mkdir(parents=True)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["worker"])
+    if named is None:
+        monkeypatch.delenv("KINEGRAPH_SECRETS", raising=False)
+    else:
+        monkeypatch.setenv("KINEGRAPH_SECRETS", named)
+    handed = [job(key, "shop.call@1", config=KEYED, reads=[DESK_KEY]) for key in ("k1", "k2")]
+    accepted = answered(200, {"verdict": "accepted"})
+    desk.replies += by_call(
+        take=[jobs(handed[0]), jobs(handed[1]), ENDING], settle=[accepted, accepted]
+    )
+
+    with pytest.raises(NotServed):
+        Worker([call], server=desk.address, space="shop").run()
+
+    asked = calls(desk)
+    assert [name for name, _ in asked] == ["take", "settle", "take", "settle", "take"]
+    bodies = [body for name, body in asked if name == "settle"]
+    for body in bodies:
+        assert isinstance(body, dict)
+        if "result" in settled:
+            assert body["result"] == settled["result"]
+        else:
+            failure = body["failure"]
+            assert isinstance(failure, dict)
+            assert (failure["type"], failure["details"]) == ("secret.not_found", settled["failure"])
+
+
+@pytest.mark.parametrize(
+    ("name", "at"),
+    [
+        pytest.param("desk_key", "/order_id", id="not-null"),
+        pytest.param("../secrets/shop/desk_key", "/key", id="name-of-no-form"),
+    ],
+)
+def test_a_job_whose_read_is_not_in_form_ends_the_worker_as_a_reply_not_read(
+    desk: Desk, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, at: str
+) -> None:
+    """A job whose read names no null position, or a name of no form, is refused as unread.
+
+    Scenario: the key's file is there; a worker is handed a job whose read names the order, which
+    holds text, or one whose secret's name leads out of the space's folder.
+
+    Expected behavior:
+    - the worker ends with `NotServed`, as a reply that is not read: nothing is settled, and the
+      call is not made, so no file is read.
+    """
+    (tmp_path / "shop").mkdir()
+    (tmp_path / "shop" / "desk_key").write_text("an-invented-key")
+    monkeypatch.setenv("KINEGRAPH_SECRETS", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["worker"])
+    desk.replies += by_call(
+        take=[jobs(job("k1", "shop.call@1", config=KEYED, reads=[(name, at)])), ENDING]
+    )
+
+    with pytest.raises(NotServed) as ended:
+        Worker([call], server=desk.address, space="shop").run()
+
+    assert (ended.value.code, ended.value.reason) == ("generic", "reply_unread")
+    assert ended.value.details == {"status": 200}
+    assert [name for name, _ in calls(desk)] == ["take"]

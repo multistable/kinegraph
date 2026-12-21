@@ -17,7 +17,10 @@ Laws:
   `CancelledError` does, fails its attempt as `attempt.crashed` (errors §3.1);
 - a call that is refused as `transient` or `unauthenticated`, or that no reply came to, is asked
   again, after the refusal's wait or else a wait that doubles from 1 second to 30; any other
-  refusal ends `run()` with `NotServed`;
+  refusal ends `run()` with `NotServed`, and so does a job handed out that is not one as worker
+  §2 writes it, as a reply that is not read;
+- each attempt finds its secrets under the folder that `KINEGRAPH_SECRETS` named when the worker
+  started, and what it settles holds none of their values, each withheld (worker §2);
 - a `take` that holds and is refused as `unavailable` is asked once more at once, holding nothing
   open, and holds again once the refusal's wait has passed (worker §5); that one refused as
   `unavailable` too is asked again as any refusal that may mend is, and across it the worker says

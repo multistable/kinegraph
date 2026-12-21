@@ -7,7 +7,7 @@ Each name that a test file reads here stands in two test files or more, and is w
 import json
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, JsonValue
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from schemas import schema, validate
 
 from kinegraph import Example, Job, StatedFailure, Takes, effect
@@ -29,6 +29,17 @@ class Order(BaseModel):
 
     order_id: Annotated[str, Takes.expression]
     """The order."""
+
+
+class Keyed(BaseModel):
+    """What a call to the desk takes: the order, and the desk's key."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, use_attribute_docstrings=True)
+
+    order_id: str
+    """The order."""
+    key: Annotated[str, Takes.secret, Field(min_length=8)]
+    """The desk's key, eight characters at least."""
 
 
 class Slip(BaseModel):
@@ -94,8 +105,11 @@ def settled(body: str) -> dict[str, JsonValue]:
 GIVEN: dict[str, JsonValue] = {"order_id": "o1", "at": "2026-12-01T09:30:00Z"}
 
 
-def handed(config: dict[str, JsonValue]) -> EffectJob:
-    """Returns the second attempt at a job of the kind `shop.refund@1`, with its configuration."""
+def handed(config: dict[str, JsonValue], *reads: tuple[str, str]) -> EffectJob:
+    """Returns the second attempt at a job of the kind `shop.refund@1`, with its configuration.
+
+    Each read given is a secret's name and the position in the configuration that it fills.
+    """
     return EffectJob.model_validate(
         {
             "key": "k1",
@@ -107,7 +121,7 @@ def handed(config: dict[str, JsonValue]) -> EffectJob:
             "tag": "t1",
             "space": "shop",
             "given": {"config": config},
-            "secrets": [],
+            "secrets": [{"name": name, "at": at} for name, at in reads],
             "deadline": "2026-12-21T10:00:00Z",
             "trace": f"00-{'1' * 32}-{'2' * 16}-01",
         }
