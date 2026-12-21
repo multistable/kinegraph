@@ -229,6 +229,11 @@ def test_a_stated_failure_settles_with_its_own_error_type() -> None:
             "LookupError: no order \\udc80",
             id="a-text-that-utf-8-cannot-write",
         ),
+        pytest.param(
+            LookupError("no order\n\n"),
+            "LookupError: no order\n\n",
+            id="a-text-that-ends-its-lines",
+        ),
     ],
 )
 def test_an_error_that_gives_no_body_of_its_own_settles_as_a_crash(
@@ -237,14 +242,15 @@ def test_an_error_that_gives_no_body_of_its_own_settles_as_a_crash(
     """An error that the handler raises and that no body of its own holds fails it as crashed.
 
     Scenario: the handler raises an error that states no failure, a stated failure inside an
-    exception group, a stated failure that the library's models refuse, or an error whose text
-    cannot be read or written as it is.
+    exception group, a stated failure that the library's models refuse, an error whose text
+    cannot be read or written as it is, or one whose text ends with line feeds.
 
     Expected behavior:
     - the attempt fails with `attempt.crashed`, which another attempt may mend, and no details;
     - its message is the error's class and text, as a traceback says them: the model library's
-      words for what it refused, `<exception str() failed>` for a text that cannot be read, and
-      a lone surrogate's escape;
+      words for what it refused, `<exception str() failed>` for a text that cannot be read, a
+      lone surrogate's escape, and the line feeds that end the text, where a secret's value may
+      end;
     - the body passes its definition.
     """
     RAISED[:] = [raised]

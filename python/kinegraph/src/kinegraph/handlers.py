@@ -449,7 +449,8 @@ def _said(error: Exception) -> str:
     """Returns an error as Python says it in a traceback, as text that UTF-8 can always write.
 
     The standard library says `<exception str() failed>` for a text that cannot be read, and a lone
-    surrogate is written as its escape.
+    surrogate is written as its escape. Only the line feed that closes what it says is dropped, so
+    an error's own text is kept whole, and a secret's value in it is found to be withheld.
     """
-    said = "".join(traceback.format_exception_only(error)).rstrip("\n")
+    said = "".join(traceback.format_exception_only(error)).removesuffix("\n")
     return said.encode("utf-8", "backslashreplace").decode("utf-8")
