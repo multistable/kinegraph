@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-found"
+description = "The kind of value that was found at a position: one of JSON's six, or missing where no value stands, each written as its word."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# serde writes each kind as its word and reads it back, schemars says the seven
+# words, and serde_json gives the value whose kind is found.
+[dependencies]
+schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
+serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
+serde_json.workspace = true

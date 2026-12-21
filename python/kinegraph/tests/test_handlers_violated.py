@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 
 import pytest
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, JsonValue
-from shop import Receipt, handed, same, settled
+from shop import GIVEN, Receipt, handed, same, settled
 
 from kinegraph import Example, Job, Takes, effect
 
@@ -126,8 +126,6 @@ class Refund(BaseModel):
     by_line: dict[int, str] = Field(default_factory=dict[int, str])
     """A note for each line, by its number."""
 
-
-GIVEN: dict[str, JsonValue] = {"order_id": "o1", "at": "2026-12-01T09:30:00Z"}
 
 # Whether the handler ran.
 RAN: list[Refund] = []

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Generated occurrences and commands, each read back from what it writes as itself.
+//! Generated occurrences, commands and states, each read back from what it writes as itself.
 
 use std::fmt::Debug;
 use std::num::NonZeroU32;
@@ -8,13 +8,15 @@ use std::time::Duration;
 
 use graphs::{ErrorType, KindName, KindVersion, Name};
 use kinegraph_runs::{
-    AttemptKey, Command, Ended, Error, Failure, FinishKey, Instant, JobKey, Occurrence, Run, RunId,
-    SecretRead, Settlement, Tag, TimerKey,
+    AttemptKey, Command, Edition, Ended, Error, Failure, FinishKey, Firing, Instant, JobKey,
+    Occurrence, OpenJob, OpenTimer, Reached, Run, RunId, SecretRead, Settlement, State, Status,
+    Tag, Taken, TimerKey, TimerName, Token, TokenId,
 };
-use proptest::collection::vec;
+use proptest::collection::{btree_map, btree_set, vec};
 use proptest::option::of;
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
 use proptest::prop_assert_eq;
+use proptest::sample::select;
 use proptest::test_runner::TestRunner;
 use serde_json::{Map, Value};
 
@@ -124,6 +126,14 @@ fn occurrences() -> impl Strategy<Value = Occurrence> {
     prop_oneof![started, settled, fired]
 }
 
+/// Returns reads of a secret, each at a key of the configuration.
+fn secrets() -> impl Strategy<Value = SecretRead> {
+    (named_as_a_space(), "/[a-z]{1,4}")
+        .prop_filter_map("a position inside the configuration", |(name, at)| {
+            SecretRead::new(name, at.parse().ok()?)
+        })
+}
+
 /// Returns attempts at a firing's work, each read of a secret at a key of the configuration.
 fn runs() -> impl Strategy<Value = Run> {
     let firing = (
@@ -134,10 +144,9 @@ fn runs() -> impl Strategy<Value = Run> {
         texts(),
     );
     let kind = ("[a-z]{1,4}\\.[a-z]{1,6}", "[A-Za-z0-9_.-]{1,6}");
-    let secret = (named_as_a_space(), "/[a-z]{1,4}").prop_map(|(name, at)| SecretRead { name, at });
     let work = (
         objects(values()),
-        vec(secret, 0..3),
+        vec(secrets(), 0..3),
         any::<NonZeroU32>(),
         instants(),
     );
@@ -204,6 +213,136 @@ fn each_command_reads_back_as_it_was_written() {
     TestRunner::default()
         .run(&commands(), |command| {
             prop_assert_eq!(read::<Command>(&written(&command)), Some(command));
+            Ok(())
+        })
+        .unwrap();
+}
+
+/// Returns node's names, as a document writes them.
+fn names() -> impl Strategy<Value = Name> {
+    "[A-Za-z0-9_-]{1,8}".prop_map(Name)
+}
+
+/// Returns firings of three nodes, so that firings share a node, whose names hold an upper-case letter, a digit, `-` and `_` among them, each under a tag that is a text which looks like a written list: a flat list of up to three names and indexes. The format holds a tag as text and does not know its form.
+fn firings() -> impl Strategy<Value = Firing> {
+    let step = prop_oneof![
+        "[a-z]{1,4}".prop_map(Value::from),
+        (0_u32..20).prop_map(Value::from),
+    ];
+    let tag = vec(step, 0..4).prop_map(|steps| Value::Array(steps).to_string());
+    let node = select(vec!["Check_2", "a-b", "z"]);
+    (node, tag).prop_map(|(node, tag)| Firing {
+        node: Name(node.to_owned()),
+        tag: Tag(tag),
+    })
+}
+
+/// Returns what a firing has reached, in each of the seven phases, with up to three active ports and with errors with and without details.
+fn reached() -> impl Strategy<Value = Reached> {
+    prop_oneof![
+        Just(Reached::Pending),
+        Just(Reached::Running),
+        btree_set(names(), 0..4).prop_map(|active| Reached::Succeeded { active }),
+        errors().prop_map(|error| Reached::Failed { error }),
+        Just(Reached::Skipped),
+        Just(Reached::UpstreamFailed),
+        Just(Reached::Cancelled),
+    ]
+}
+
+/// Returns states, with up to three of each part that is held by a key, and up to three tokens, each made from texts of any characters, a revision's digest read from its text, which the reader must read, and a status of each of the five.
+fn states() -> impl Strategy<Value = State> {
+    let run = (
+        "[0-9a-f]{64}",
+        texts(),
+        named_as_a_space(),
+        instants(),
+        names(),
+        values(),
+    );
+    let token = (firings(), names(), values()).prop_map(|(firing, port, payload)| Token {
+        id: TokenId::Firing,
+        node: firing.node,
+        port,
+        tag: firing.tag,
+        payload,
+    });
+    let id_taken = prop_oneof![
+        texts().prop_map(|key| Taken::AttemptSettled {
+            key: AttemptKey(key)
+        }),
+        texts().prop_map(|key| Taken::TimerFired { key: TimerKey(key) }),
+    ];
+    let job = (
+        firings(),
+        any::<NonZeroU32>(),
+        objects(values()),
+        vec(secrets(), 0..3),
+    )
+        .prop_map(|(firing, attempt, config, secrets)| OpenJob {
+            firing,
+            attempt,
+            config,
+            secrets,
+        });
+    let timer = (firings(), instants(), instants()).prop_map(|(firing, set_at, at)| OpenTimer {
+        name: TimerName::Wait,
+        firing,
+        set_at,
+        at,
+    });
+    let status = prop_oneof![
+        Just(Status::Pending),
+        Just(Status::Running),
+        Just(Status::Completed),
+        Just(Status::Failed),
+        Just(Status::Cancelled),
+    ];
+    let held = (
+        btree_map(firings(), reached(), 0..9),
+        vec(token, 0..9),
+        btree_set(id_taken, 0..9),
+        btree_map(texts().prop_map(JobKey), job, 0..9),
+        btree_map(texts().prop_map(TimerKey), timer, 0..9),
+        status,
+    );
+    (run, held).prop_map(
+        |(
+            (digits, id, space, started_at, trigger, input),
+            (firings, tokens, taken, jobs, timers, status),
+        )| {
+            State {
+                edition: Edition::One,
+                revision: format!("sha256:{digits}").parse().unwrap(),
+                run: RunId(id),
+                space,
+                started_at,
+                trigger,
+                input,
+                firings,
+                tokens,
+                taken,
+                jobs,
+                timers,
+                status,
+            }
+        },
+    )
+}
+
+/// Each state is read back from what it writes as itself.
+///
+/// Scenario: 256 generated states are written as JSON text and read back from it. Each holds up to eight firings, of three nodes so that firings share a node, in any phase, under tags that are texts which look like written lists of names and indexes; up to eight tokens, taken ids, open jobs and open timers, keys of any characters; and one of the five statuses.
+///
+/// Expected behavior:
+/// - each is read back from its text, which the exact reader takes, as the state that was written.
+#[test]
+fn each_state_reads_back_as_it_was_written() {
+    TestRunner::default()
+        .run(&states(), |state| {
+            let text = serde_json::to_string(&state).ok();
+            let read = text.and_then(|text| serde_json::from_str::<State>(&text).ok());
+            prop_assert_eq!(read, Some(state));
             Ok(())
         })
         .unwrap();

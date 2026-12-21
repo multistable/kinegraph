@@ -5,10 +5,10 @@ from pydantic import BaseModel, ConfigDict
 
 
 class Model(BaseModel):
-    """A value that the package writes, such as a body of the worker's calls or a manifest.
+    """A value that a schema states, as a model that the generator writes from the schema.
 
-    A number that is not finite is refused where a model is made, and again where it is written,
-    since JSON writes none.
+    It gives the one writer of every such model, `written`. A number that is not finite is refused
+    where a model is made, and again where it is written, since JSON writes none.
     """
 
     model_config = ConfigDict(allow_inf_nan=False)

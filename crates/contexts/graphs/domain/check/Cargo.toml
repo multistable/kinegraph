@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-check"
-description = "The check of a workflow's files: a file's text parsed as strict JSON into one value, with where each value is written, and a document checked into its graph; or refused with findings."
+description = "The check of a workflow's files: a file's text parsed as strict JSON into one value, with where each value is written, a document checked into its graph, and a project's lock file into its manifests; or refused with findings."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,14 +14,18 @@ workspace = true
 
 # jsonc-parser parses the text into a tree that keeps where each value is written, each
 # key as often as it is written, and each number as its text. `serde_json` holds the value,
-# `pointer` a finding's `at` and the steps down to a value, and `graphs` the names, the
-# joins and what a failure does, which a graph gives in its format's own types.
+# `pointer` a finding's `at` and the steps down to a value, `nesting` counts how deep the
+# text nests, apart from the parser, and `graphs` gives the names, the joins and what a
+# failure does, which a graph gives in its format's own types.
 [dependencies]
 graphs.workspace = true
 jsonc-parser.workspace = true
+nesting.workspace = true
 pointer.workspace = true
 serde_json.workspace = true
 
-# proptest generates the values that the round trip is checked over.
+# proptest runs the properties, and json-strategies generates the values that
+# they are checked over.
 [dev-dependencies]
+json-strategies.workspace = true
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }

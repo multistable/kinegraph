@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-from pydantic import BaseModel
+from kinegraph.model import Model
 
 
 class Context(StrEnum):
@@ -30,7 +30,7 @@ class Context(StrEnum):
     """Who is asking, in which space, and may they."""
 
 
-class Description(BaseModel):
+class Description(Model):
     """What the program says of itself."""
 
     name: str
