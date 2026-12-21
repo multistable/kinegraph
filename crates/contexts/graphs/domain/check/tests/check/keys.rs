@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An object names each key once (document §7): each key named again is a finding at the key that names it again.
 
-use crate::parsing::{finding, refused};
+use kinegraph_check::{Finding, Location, Pointer};
+
+use crate::parsing::{FILE, finding, refused};
 
 /// Returns the sentence of a key named a second time, `written` as JSON writes it.
 fn again(written: &str) -> String {
@@ -51,4 +53,26 @@ fn each_key_named_again_is_a_finding_in_the_order_of_the_text() {
 fn keys_that_differ_only_in_escapes_are_one_key() {
     let text = r#"{"a": 1, "\u0061": 2}"#;
     assert_eq!(refused(text), [finding("/a", 1, 10, &again("\"a\""))]);
+}
+
+/// A finding's pointer escapes the key that it names, as RFC 6901 writes it.
+///
+/// Scenario: an object that names the key `~/` twice is parsed.
+///
+/// Expected behavior:
+/// - one finding, at `/~0~1`, at the second key.
+#[test]
+fn a_finding_s_pointer_escapes_its_key() {
+    let at = Pointer::root().key("~/");
+    assert_eq!(at.as_str(), "/~0~1");
+    let expected = Finding {
+        at,
+        location: Some(Location {
+            file: FILE.to_owned(),
+            line: 1,
+            column: 11,
+        }),
+        message: again("\"~/\""),
+    };
+    assert_eq!(refused(r#"{"~/": 1, "~/": 2}"#), [expected]);
 }

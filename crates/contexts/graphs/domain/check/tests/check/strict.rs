@@ -99,6 +99,53 @@ fn what_stands_out_of_its_place_is_told_as_it_stands() {
     }
 }
 
+/// Each other kind of the parser's errors is told in its own sentence, where the parser stopped.
+///
+/// Scenario: a key with no colon after it; a key whose colon ends the text; an exponent's sign with no digit; an exponent with no sign and no digit; a minus sign alone; `-Infinity`; the escape `\'`; a `\u` escape of two digits; a text never closed; a colon and a comma where an item should stand; a word that JSON does not write, standing alone; a comment never closed; and an object never closed, are each parsed.
+///
+/// Expected behavior:
+/// - each is refused with one finding at the whole file, at the line and column where the parser stopped, in the sentence of its kind.
+#[test]
+fn each_other_kind_of_error_is_told_in_its_own_sentence() {
+    let cases: [(&str, usize, &str); 15] = [
+        (r#"{"a" 1}"#, 6, "a key is not followed by a colon"),
+        (r#"{"a":"#, 6, "a key has no value after its colon"),
+        ("[1e+]", 5, "a number lacks a digit where JSON writes one"),
+        ("[1e]", 4, "the exponent of a number has no digit"),
+        ("[-]", 3, "a minus sign is not followed by a digit"),
+        ("[-Infinity]", 2, "a number is written as Infinity or NaN"),
+        (
+            r#"["\'"]"#,
+            3,
+            "a text holds an escape that JSON does not write",
+        ),
+        (
+            r#"["\u12"]"#,
+            3,
+            "a \\u escape is not followed by four hexadecimal digits",
+        ),
+        (r#"["a"#, 2, "a text has no closing double quote"),
+        ("[:]", 2, "a colon follows no key"),
+        ("[,]", 2, "a comma follows no item"),
+        (
+            "[nil ]",
+            2,
+            "a word stands where a value should, and JSON's words are true, false and null",
+        ),
+        (
+            "[1 /* x",
+            4,
+            "a comment is never closed, and JSON has no comments",
+        ),
+        (r#"{"a": 1"#, 1, "an object is never closed"),
+        (r#"{"a": [1, 2"#, 7, "a list is never closed"),
+    ];
+    for (text, column, wrong) in cases {
+        let message = format!("The file is not JSON: {wrong}.");
+        assert_eq!(refused(text), [finding("", 1, column, &message)], "{text}");
+    }
+}
+
 /// A `\u` escape that writes half of a surrogate pair alone is refused as text that is not JSON.
 ///
 /// Scenario: a high half alone, a low half alone, and a high half followed by a character that is no low half are each parsed.

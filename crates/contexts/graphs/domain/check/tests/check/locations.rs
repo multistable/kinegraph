@@ -39,7 +39,7 @@ fn a_line_ends_at_each_of_the_three_breaks() {
 /// - the whole value is at line 1, column 1;
 /// - `/a~1b` and `/~0` are each at their key;
 /// - `/list` is at its key, `/list/0` and `/list/1` where each starts, and `/list/1/c` and `/list/1/~01` at their keys, `~01` read as `~1`;
-/// - a pointer at which no value stands has no location, nor one whose step is an index with a leading 0 or a sign.
+/// - a pointer at which no value stands has no location, past the end of a list or below a number, nor one whose step is an index with a leading 0 or a sign.
 #[test]
 fn a_member_is_at_its_key_and_an_item_where_it_starts() {
     let text = "{\"a/b\": 1, \"~\": 2,\n  \"list\": [ 3,\n    {\"c\": 4, \"~1\": 5}]}";
@@ -56,6 +56,7 @@ fn a_member_is_at_its_key_and_an_item_where_it_starts() {
     assert_eq!(at(&pointer("/list/1/c")), Some((3, 6)));
     assert_eq!(at(&pointer("/list/1").key("~1")), Some((3, 14)));
     assert_eq!(at(&pointer("/list/2")), None);
+    assert_eq!(at(&pointer("/list/0").key("x")), None);
     assert_eq!(at(&pointer("/list").key("01")), None);
     assert_eq!(at(&pointer("/list").key("+1")), None);
     assert_eq!(

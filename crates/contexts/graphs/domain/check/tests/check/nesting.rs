@@ -88,6 +88,18 @@ fn a_file_of_members_nested_as_deep_as_the_bound_is_parsed() {
     assert!(parse(&members(256), None).is_ok());
 }
 
+/// A level that is closed is counted no more: a list of many empty lists nests 2 deep.
+///
+/// Scenario: a list of 300 empty lists, side by side, is parsed.
+///
+/// Expected behavior:
+/// - the text is parsed, though it opens 301 brackets.
+#[test]
+fn a_closed_level_is_counted_no_more() {
+    let text = format!("[{}]", vec!["[]"; 300].join(","));
+    assert!(parse(&text, None).is_ok());
+}
+
 /// A bracket inside a text opens no level, nor does one after an escaped quote inside a text.
 ///
 /// Scenario: lists nested 256 levels, the innermost holding the texts `"[[[{{{"` and `"\"[{"`, are parsed.
