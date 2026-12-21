@@ -7,10 +7,9 @@ How a call is made with them is in `test_server.py`.
 from pathlib import Path
 
 import pytest
+from desk import CREDENTIAL_FILE
 
 from kinegraph.server import NotStarted, Server
-
-CREDENTIAL_FILE = "KINEGRAPH_CREDENTIAL_FILE"
 
 # What the details of a refusal expect of a server's address, and of a space.
 ADDRESS = (
