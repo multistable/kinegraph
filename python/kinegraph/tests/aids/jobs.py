@@ -26,9 +26,21 @@ NAMED = f"run `r1`, node `n1`, tag {hashlib.sha256(b't1').hexdigest()}"
 ENDING = answered(400, problem(400, "invalid_input", "malformed"), PROBLEM)
 
 
+def written(at: datetime) -> str:
+    """Returns an instant as the engine writes one, which is how a job's deadline is written.
+
+    The form is `YYYY-MM-DDTHH:MM:SSZ`, in UTC, with a fraction only where there is one, of at
+    most nine digits, the last of them not `0`: `isoformat()` writes six digits of microseconds,
+    which can end in `0`, a form that the engine never writes.
+    """
+    whole = at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S")
+    fraction = f"{at.microsecond:06d}".rstrip("0")
+    return f"{whole}.{fraction}Z" if fraction else f"{whole}Z"
+
+
 def instant(seconds: float) -> str:
     """Returns the instant that is the seconds given away, as a job's deadline is written."""
-    return (datetime.now(UTC) + timedelta(seconds=seconds)).isoformat().replace("+00:00", "Z")
+    return written(datetime.now(UTC) + timedelta(seconds=seconds))
 
 
 def job(key: str, kind: str = "shop.order@1", deadline: str | None = None) -> JsonValue:
