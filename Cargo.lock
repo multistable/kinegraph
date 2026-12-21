@@ -552,6 +552,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-check"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "jsonc-parser",
+ "kinegraph-pointer",
+ "proptest",
+ "serde_json",
+]
+
+[[package]]
 name = "kinegraph-deployed-spaces"
 version = "0.1.0-alpha.0"
 dependencies = [
@@ -691,6 +701,16 @@ dependencies = [
 [[package]]
 name = "kinegraph-ui-files"
 version = "0.1.0-alpha.0"
+
+[[package]]
+name = "kinegraph-validator"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "jsonschema",
+ "kinegraph-pointer",
+ "proptest",
+ "serde_json",
+]
 
 [[package]]
 name = "kinegraph-whoami"
