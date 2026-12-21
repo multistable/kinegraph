@@ -11,6 +11,7 @@ import time
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler
 
+from desk import BEAT as BEATEN
 from desk import Desk, Reply, answered
 from pydantic import JsonValue
 
@@ -99,4 +100,4 @@ def take(max_jobs: int = 1, wait_seconds: int = 60, *kinds: str) -> tuple[str, J
     return ("take", body)
 
 
-BEAT = ("beat", {"protocol": 1, "key": "k1", "attempt": 1})
+BEAT = ("beat", BEATEN.model_dump(mode="json"))

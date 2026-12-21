@@ -84,6 +84,13 @@ def desk() -> Iterator[Desk]:
     yield from serving(None)
 
 
+# The most that a `take` asked at once may come after the one before it, in seconds.
+AT_ONCE = 0.5
+
+# A key of a result that a violation's place names, which no line of the worker may hold.
+DATA_KEY = "a-key-of-the-data"
+
+
 @pytest.fixture(autouse=True)
 def quick(monkeypatch: pytest.MonkeyPatch) -> None:
     """Makes a worker's beats and waits short, and starts its program with no argument."""
@@ -111,12 +118,16 @@ def served(desk: Desk, *carried: Effect[Order, Slip], max_jobs: int = 1) -> NotS
         pytest.param(
             {
                 "verdict": "violated",
-                "violation": {"at": "/slip_id", "expected": "a text", "found": "number"},
+                "violation": {
+                    "at": f"/by_line/{DATA_KEY}",
+                    "expected": "a text",
+                    "found": "number",
+                },
             },
             [
                 (
                     f"the settlement of the attempt at {NAMED} did not pass, and the attempt "
-                    "failed: a text at `/slip_id`, and number found"
+                    "failed: a text expected, and number found"
                 )
             ],
             id="violated",
@@ -129,13 +140,14 @@ def test_a_job_is_taken_done_and_settled(
     """A worker asks for jobs of its kinds, does an attempt at each, and settles it.
 
     Scenario: a worker that carries `shop.order@1` is handed one job, and the settlement is
-    answered `accepted`, `ended`, `unknown` and `violated` in turn; the next `take` is refused for
-    good.
+    answered `accepted`, `ended`, `unknown` and `violated` in turn, the violation at a place that
+    names a key of the result; the next `take` is refused for good.
 
     Expected behavior:
     - the `take` names the host, an empty build, the kinds, one job, and a hold of 60 seconds;
     - the attempt is settled with what the handler gave, under the job's key and attempt;
-    - a settlement that did not pass is said, with its violation, and the others are not;
+    - a settlement that did not pass is said, with what its violation expected and found but not
+      its place, whose steps can be keys of the result, and the others are not said;
     - the worker takes again, and ends with the refusal, carried whole.
     """
     settled = answered(200, reply)
@@ -145,7 +157,9 @@ def test_a_job_is_taken_done_and_settled(
 
     result = {"protocol": 1, "key": "k1", "attempt": 1, "result": {"slip_id": "k1o1"}}
     assert calls(desk) == [take(), ("settle", result), take()]
-    assert [record.getMessage() for record in caplog.records] == said
+    messages = [record.getMessage() for record in caplog.records]
+    assert messages == said
+    assert not any(DATA_KEY in message for message in messages)
     assert (ended.code, ended.reason, ended.details) == ("invalid_input", "malformed", {})
     assert ended.fix == "The malformed fix."
     assert str(ended) == "The malformed title. The malformed fix."
@@ -239,7 +253,7 @@ def test_a_take_that_the_server_has_no_room_for_is_asked_at_once_without_a_hold(
     next is answered with no job.
 
     Expected behavior:
-    - the second `take` asks for no hold, at once;
+    - the second `take` asks for no hold, at once: within half a second of the first;
     - the third holds again, once the refusal's second has passed.
     """
     unavailable = answered(
@@ -250,6 +264,7 @@ def test_a_take_that_the_server_has_no_room_for_is_asked_at_once_without_a_hold(
     served(desk)
 
     assert calls(desk) == [take(), take(1, 0), take()]
+    assert ASKED_AT[1] - ASKED_AT[0] < AT_ONCE
     assert ASKED_AT[2] - ASKED_AT[0] >= 1
 
 
@@ -272,6 +287,7 @@ def test_a_take_that_holds_nothing_and_is_refused_as_unavailable_waits_as_any_re
     served(desk)
 
     assert calls(desk) == [take(), take(1, 0), take(1, 0), take()]
+    assert ASKED_AT[1] - ASKED_AT[0] < AT_ONCE
     assert ASKED_AT[2] - ASKED_AT[1] >= FIRST_WAIT
     assert [record.getMessage() for record in caplog.records] == [
         (
@@ -279,6 +295,33 @@ def test_a_take_that_holds_nothing_and_is_refused_as_unavailable_waits_as_any_re
             "it is answered"
         ),
         "`take` is answered again, after 1 refusals",
+    ]
+
+
+def test_a_take_said_to_wait_is_said_answered_once_across_the_take_asked_at_once(
+    desk: Desk, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A `take` that the worker said it waits for is said answered once, though it held nothing.
+
+    Scenario: a worker's first `take` gets no reply; the second, after the first wait, is refused
+    as `unavailable`; the one that it asks at once holding nothing is answered with no job.
+
+    Expected behavior:
+    - the worker says once that it waits, and once that the call is answered again, after the
+      two refusals from the one that it said.
+    """
+    unavailable = answered(503, problem(503, "transient", "unavailable"), PROBLEM)
+    desk.replies += by_call(take=[raw(b""), unavailable, jobs(), ENDING])
+
+    served(desk)
+
+    assert calls(desk) == [take(), take(), take(1, 0), take()]
+    assert [record.getMessage() for record in caplog.records] == [
+        (
+            "`take` is refused as `server_unreachable`: asking again after 0.01 seconds, and "
+            "again until it is answered"
+        ),
+        "`take` is answered again, after 2 refusals",
     ]
 
 

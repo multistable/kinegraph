@@ -20,9 +20,10 @@ Laws:
   refusal ends `run()` with `NotServed`;
 - a `take` that holds and is refused as `unavailable` is asked once more at once, holding nothing
   open, and holds again once the refusal's wait has passed (worker §5); that one refused as
-  `unavailable` too is asked again as any refusal that may mend is;
+  `unavailable` too is asked again as any refusal that may mend is, and across it the worker says
+  once that it waits and once that the call is answered again;
 - a line that the worker says of an attempt names it by its run, its node and its tag's SHA-256,
-  and nothing else of the job (security §4);
+  and nothing else of the job, and says a violation without its place (security §4);
 - a stopped worker takes nothing more, cancels the work of its attempts and settles nothing: the
   engine ends them as lost or timed out, and the node's `retry` tries them again (worker §4).
 
@@ -41,7 +42,7 @@ import socket
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
-from typing import Protocol, TypeVar
+from typing import Protocol, TypeVar, assert_never
 
 from pydantic import TypeAdapter
 
@@ -75,9 +76,6 @@ _HOLD_SECONDS = 60
 # The first wait before a refused call is asked again, in seconds, and the longest.
 _FIRST_WAIT = 1.0
 _LAST_WAIT = 30.0
-
-# The classes of a refusal that asking again does not mend (API §4).
-_ENDING = frozenset({Class.not_found, Class.refused, Class.invalid_input, Class.generic})
 
 # What `settle` answers: the schema's `SettleReply`, which is one of these two.
 _SETTLED: TypeAdapter[SettleReplyVerdict | SettleReplyViolated] = TypeAdapter(
@@ -223,10 +221,11 @@ def _carried(handlers: Sequence[_Carried]) -> list[_Carried]:
 class _Unavailable(Exception):  # noqa: N818 -- a `take` that the server holds no room for
     """A `take` that the server refused as `unavailable`, as it held as many requests as it may."""
 
-    def __init__(self, wait: int | None) -> None:
-        """Holds the wait that the refusal gives, in seconds, where it gives one."""
+    def __init__(self, wait: int | None, refusals: int) -> None:
+        """Holds the refusal's wait in seconds, where it gives one, and the refusals counted."""
         super().__init__(wait)
         self.wait = wait
+        self.refusals = refusals
 
 
 class _Serving:
@@ -271,6 +270,7 @@ class _Serving:
     async def _taking(self) -> None:
         """Takes jobs while a slot is free, and starts an attempt at each."""
         quick = False
+        refusals = 0
         rest_until = 0.0
         loop = asyncio.get_running_loop()
         while True:
@@ -287,11 +287,13 @@ class _Serving:
             quick = False
             body = self._take.model_copy(update={"max_jobs": free, "wait_seconds": hold})
             try:
-                taken = await self._called("take", body, TakeReply, hold)
+                taken = await self._called("take", body, TakeReply, hold, refusals)
             except _Unavailable as refused:
                 quick = True
+                refusals = refused.refusals
                 rest_until = loop.time() + (refused.wait or 0)
                 continue
+            refusals = 0
             for job in taken.jobs:
                 self._start(job.root)
 
@@ -318,9 +320,10 @@ class _Serving:
 
     async def _attempt(self, handler: _Carried, job: EffectJob) -> None:
         """Does one attempt at a job: its work, a beat while it runs, and its settlement."""
+        # The deadline is read before the work starts, so that one that cannot be read starts none.
+        deadline = datetime.fromisoformat(job.deadline).astimezone(UTC)
         work = asyncio.create_task(handler.attempt(job))
         why = "the worker stopped"
-        deadline = datetime.fromisoformat(job.deadline).astimezone(UTC)
         left = (deadline - datetime.now(UTC)).total_seconds()
         try:
             async with asyncio.timeout(left):
@@ -358,45 +361,59 @@ class _Serving:
             if done:
                 return None
             answered = await self._called("beat", beat, BeatReply)
-            if answered.verdict is not BeatVerdict.go_on:
-                return answered.verdict
+            match answered.verdict:
+                case BeatVerdict.go_on:
+                    continue
+                case BeatVerdict.stop | BeatVerdict.unknown:
+                    return answered.verdict
+                case _:
+                    assert_never(answered.verdict)
 
     async def _settled(self, job: EffectJob, body: SettleResult | SettleFailure) -> None:
         """Settles an attempt, and says so where what was settled did not pass."""
         answered = await self._called("settle", body, _SETTLED)
         if isinstance(answered, SettleReplyViolated):
+            # The violation's place is not said: its steps can be keys of the result, which are
+            # the run's content (security §4). The reply and the run's record keep it.
             violation = answered.violation
             _LOG.warning(
-                "the settlement of the attempt at %s did not pass, and the attempt failed: %s at "
-                "`%s`, and %s found",
+                "the settlement of the attempt at %s did not pass, and the attempt failed: %s "
+                "expected, and %s found",
                 _named(job),
                 violation.expected,
-                violation.at,
                 violation.found,
             )
 
     async def _called(
-        self, name: str, body: Model, reply: type[ReplyT] | TypeAdapter[ReplyT], hold: int = 0
+        self,
+        name: str,
+        body: Model,
+        reply: type[ReplyT] | TypeAdapter[ReplyT],
+        hold: int = 0,
+        refusals: int = 0,
     ) -> ReplyT:
         """Returns the reply to a call, asked again while asking again may mend its refusal.
+
+        The refusals are counted from the one that the worker said it waits after: a `take` asked
+        at once after `unavailable` starts from the count of the one before it, so that across it
+        the worker says once that it waits, and once that the call is answered again.
 
         Raises:
             NotServed: Where the server refused it in a way that asking again does not mend.
             _Unavailable: Where it is a `take` that the server holds no room for.
 
         """
-        refusals = 0
         while True:
             outcome = await self._told.call("runs", name, body, reply, hold_seconds=hold)
             if isinstance(outcome, Answered):
                 if refusals:
                     _LOG.warning("`%s` is answered again, after %s refusals", name, refusals)
                 return outcome.reply
-            if outcome.code in _ENDING:
+            if not _mended(outcome.code):
                 raise NotServed(outcome)
             # A `take` that held nothing open, and is refused as `unavailable` too, waits as any.
             if name == "take" and outcome.reason == "unavailable" and hold:
-                raise _Unavailable(outcome.retry_after_seconds)
+                raise _Unavailable(outcome.retry_after_seconds, refusals + 1 if refusals else 0)
             wait = outcome.retry_after_seconds
             if wait is None:
                 wait = min(_FIRST_WAIT * 2**refusals, _LAST_WAIT)
@@ -411,6 +428,17 @@ class _Serving:
             refusals += 1
             # A stop ends the wait, as it cancels the task that waits.
             await asyncio.sleep(wait)
+
+
+def _mended(code: Class) -> bool:
+    """Returns whether asking again may mend a refusal of the class (API §4)."""
+    match code:
+        case Class.transient | Class.unauthenticated:
+            return True
+        case Class.not_found | Class.refused | Class.invalid_input | Class.generic:
+            return False
+        case _:
+            assert_never(code)
 
 
 def _named(job: EffectJob) -> str:

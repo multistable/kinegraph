@@ -55,6 +55,11 @@ WAITS = "`{}` is refused as `server_unreachable`: asking again after 1.0 seconds
 STOPPED = f"the work of the attempt at {NAMED} is cancelled: the worker stopped"
 
 
+# How long a test waits for the program to make its first calls and then to end, in seconds,
+# both together: less than the time that a test is given.
+ALLOWED = 3.0
+
+
 @pytest.fixture
 def desk() -> Iterator[Desk]:
     """Serves the test server for the test's length."""
@@ -67,7 +72,10 @@ def stopped(
     """Runs the program, and sends it the signal a tenth of a second after its `asked`th call.
 
     Returns its status, what it wrote on its standard output, and what it said on its standard
-    error, each line by line.
+    error, each line by line. Its waits end together within 3 seconds of the start, inside the
+    test's own time: it fails the test, and signals nothing, where the program has not made its
+    first calls by then, and fails it where the program has not ended by then after the signal.
+    No way out of it leaves the program running: one that has not ended is killed.
     """
     program = tmp_path / "worker.py"
     program.write_text(PROGRAM, encoding="utf-8")
@@ -82,13 +90,39 @@ def stopped(
         stderr=subprocess.PIPE,
         env=environ,
     )
-    until = time.monotonic() + 3
-    while len(desk.asked) < asked and time.monotonic() < until:
-        time.sleep(0.01)
-    time.sleep(0.1)
-    running.send_signal(stop)
-    out, err = running.communicate(timeout=3)
+    until = time.monotonic() + ALLOWED
+    try:
+        while len(desk.asked) < asked and time.monotonic() < until:
+            time.sleep(0.01)
+        if len(desk.asked) < asked:
+            pytest.fail(
+                f"the worker did not start: it made {len(desk.asked)} of its first {asked} calls "
+                f"in {ALLOWED} seconds, so it was sent no signal; {written(running)}"
+            )
+        time.sleep(0.1)
+        running.send_signal(stop)
+        try:
+            out, err = running.communicate(timeout=max(until - time.monotonic(), 0))
+        except subprocess.TimeoutExpired:
+            pytest.fail(
+                f"the worker did not end within {ALLOWED} seconds of its start, after "
+                f"{stop.name}; {written(running)}"
+            )
+    finally:
+        if running.poll() is None:
+            running.kill()
+            running.communicate()
     return running.returncode, out.decode().splitlines(), err.decode().splitlines()
+
+
+def written(running: subprocess.Popen[bytes]) -> str:
+    """Kills the program, and returns what it wrote on its standard output and error."""
+    running.kill()
+    out, err = running.communicate()
+    return (
+        f"it was killed, and wrote {out.decode()!r} on its standard output and "
+        f"{err.decode()!r} on its standard error"
+    )
 
 
 @pytest.mark.parametrize("stop", [signal.SIGINT, signal.SIGTERM], ids=["SIGINT", "SIGTERM"])
