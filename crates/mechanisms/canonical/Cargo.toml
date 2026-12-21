@@ -19,8 +19,8 @@ workspace = true
 serde_json.workspace = true
 serde_json_canonicalizer = { version = "0.4.1", default-features = false }
 
-# proptest runs the properties, and json-strategies generates the values that
-# the round trip and the parts are checked over.
+# proptest runs the properties and generates the texts and whole numbers of the parts;
+# json-strategies generates the values that the round trip and a list's parts are checked over.
 [dev-dependencies]
 json-strategies.workspace = true
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
