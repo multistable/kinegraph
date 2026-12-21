@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use std::num::NonZeroU32;
 
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
-use serde::{Serialize, Serializer};
+use serde::{Deserialize, Serialize, Serializer};
 use serde_json::Value;
 
 use graphs::One;
@@ -23,8 +23,9 @@ pub struct Settle {
     pub settlement: Settlement,
 }
 
-/// How an attempt ended, as its worker says.
-#[derive(Clone, Debug, PartialEq)]
+/// How an attempt ended, as its worker says. Outside `settle`'s body, such as in `attempt_settled`, it is written as an object of exactly one member, either a `result` or a `failure`, as worker §3 gives `settle` one of the two. It is told apart by that one member, so it is not read past a second one, known or not: an object of two members is refused.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Settlement {
     /// The work succeeded. Of an effect, the result is the payload that its node emits on `main`.
     Result(Value),

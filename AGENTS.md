@@ -1,5 +1,5 @@
 kinegraph is a workflow engine for AI agents: one program in Rust, a Python package, a TypeScript client and a web page.
-This is the root hub. Read it first; the hub nearest your file adds to it.
+Read this root hub first; the hub nearest your file adds to it.
 
 ## Before you
 
@@ -20,7 +20,7 @@ This is the root hub. Read it first; the hub nearest your file adds to it.
 
 ## If your session started in another repository
 
-No hub and no skill of this one loads by itself. Every path in a hub or a skill is from this repository's root, and every command runs from it. Open the table's file and the hub nearest your file before you write.
+No hub or skill of this one loads by itself. Every path in a hub or a skill is from this repository's root, and every command runs from it. Open the table's file and the hub nearest your file before you write.
 
 ## Rules
 
@@ -31,8 +31,8 @@ No hub and no skill of this one loads by itself. Every path in a hub or a skill 
 - **A push is three steps: commit, read each message again, push,** as a tool may add a line you do not mean. Reading: held by a reader. No push to `main`, no forced push, no trailer that `CONTRIBUTING.md` does not name, once `cargo xtask doctor --install` has switched it on: held by `tools/hooks/pre-push`.
 - **Every file states its licence:** an SPDX line at its head, or a line of `REUSE.toml` for Markdown and for a form that carries no comment. In Python: held by `ruff/CPY001`. Elsewhere: held by a reader.
 - **A member reads another only through what that one publishes,** as `members.toml` lists. Held by a reader.
-- **A generated file is never edited,** but written again from its source. Held by the checks `schemas`, `models`, `worker-models`, `manifest-models` and `types`.
-- **An agent works in a git worktree and on a branch of its own,** never in a checkout that another session uses, **and runs heavy commands one at a time,** so that no two builds share a folder or starve each other. Held by a reader.
+- **A generated file is never edited,** but written again from its source. Held by the checks `schemas`, `models`, `worker-models`, `manifest-models`, `problem-models` and `types`.
+- **An agent works in a worktree and on a branch of its own,** never in a checkout that another session uses, **and runs heavy commands one at a time,** so that no two builds share a folder or starve each other. Held by a reader.
 - **Change this file in the change that adds or drops a member, or a rule that is true of every file.**
 
 ## Map

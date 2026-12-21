@@ -6,21 +6,35 @@ from the handler's code, never by hand (manifest §5): its configuration from th
 handler takes, its port `main` from the model that it gives, its description from its docstring,
 and its failures from the classes that state them. What the library cannot work out of the code is
 refused where the handler is decorated, with its reason.
+
+`Effect.attempt` does one attempt at a job as a worker is handed it, and returns what the worker
+settles it with: the result, or the failure that the kind's code or the library made (worker §2 to
+§4, errors §3.1).
 """
 
 import inspect
 import json
+import traceback
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from enum import Enum
-from typing import ClassVar, Generic, Literal, TypeVar, get_type_hints
+from typing import ClassVar, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, GetJsonSchemaHandler, JsonValue, TypeAdapter, ValidationError
-from pydantic.errors import PydanticInvalidForJsonSchema
-from pydantic.json_schema import GenerateJsonSchema, JsonSchemaMode, JsonSchemaValue
+from pydantic import BaseModel, GetJsonSchemaHandler, JsonValue, ValidationError
+from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import CoreSchema
 
 from kinegraph.graphs import manifest
+from kinegraph.manifested import (
+    NotAnEffect,
+    connection_of,
+    examples_of,
+    hints_of,
+    kind_named,
+    refusal,
+    schema_of,
+)
+from kinegraph.runs.calls import EffectJob, Failure, SettleFailure, SettleResult, Violation
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -72,7 +86,8 @@ class StatedFailure(Exception):  # noqa: N818 -- runs' word for what an attempt 
     A class that derives from it states one failure, and `effect` lists it among the kind's
     `failures`: `error_type` names it, and opens with the kind's namespace; the class's docstring
     is its description; and the model `Details`, where the error holds details, gives their schema.
-    A raised one is an attempt's failure of that type.
+    One that the handler itself raises is an attempt's failure of that type; one inside an
+    exception group is not looked for, and the group fails the attempt as crashed.
     """
 
     error_type: ClassVar[str]
@@ -108,17 +123,14 @@ ConfigT = TypeVar("ConfigT", bound=BaseModel)
 OutputT = TypeVar("OutputT", bound=BaseModel)
 
 
-class NotAnEffect(TypeError):  # noqa: N818 -- named as the package names a text of no form, `NotASpace`
-    """A handler from which no manifest of an effect can be worked out, with the reason."""
-
-
 @dataclass(frozen=True)
 class Example(Generic[ConfigT, OutputT]):
     """What a kind gives for a configuration: what its port `main` gave (manifest §4).
 
     A set's members are written in no fixed order, so an example holds a list where its manifest
-    is to read the same each time it is worked out. A field inside a given one that is left to a
-    `default_factory` is written as that factory made it, so an example gives it.
+    is to read the same each time it is worked out. A field of an output, or one inside a given
+    field, that is left to a `default_factory` is written as that factory made it, so an example
+    gives it.
     """
 
     config: ConfigT
@@ -157,6 +169,70 @@ class Effect(Generic[ConfigT, OutputT]):
         """Does the handler's work for an attempt at a job, as a test or a worker asks for it."""
         return await self._handler(job, config)
 
+    async def attempt(self, handed: EffectJob) -> SettleResult | SettleFailure:
+        """Does one attempt at a job as a worker is handed it, and returns what it settles with.
+
+        The configuration is read as JSON, as it arrives, by the model that the handler takes. One
+        that the model refuses fails the attempt with `config.violated`, whose details are the
+        first violation that the model found. What the handler gives is the result, as the port's
+        schema writes it. A `StatedFailure` that the handler raises fails the attempt with its own
+        error type. Any other error fails it with `attempt.crashed`, which another attempt may
+        mend (errors §3.1): an error of the kind's code, and one of a body that the library's
+        models refuse or cannot write, such as a stated failure whose wait is negative or a result
+        that holds `inf`. So every error gives a body. A cancel is not caught, and the attempt then
+        settles nothing.
+        """
+        try:
+            body = await self._attempted(handed)
+            # The body is written once here, so that one that cannot be written fails its attempt
+            # where the worker would fail to send it.
+            body.written()
+        except Exception as error:  # noqa: BLE001 -- every error fails the attempt, as it says
+            failure = Failure(type="attempt.crashed", message=_said(error), retryable=True)
+            return SettleFailure(
+                protocol=1, key=handed.key, attempt=handed.attempt, failure=failure
+            )
+        return body
+
+    async def _attempted(self, handed: EffectJob) -> SettleResult | SettleFailure:
+        """Does one attempt, and returns what it settles with, or raises where no body holds it."""
+        given = handed.given.config
+        try:
+            config = self.config.model_validate_json(json.dumps(given))
+        except ValidationError as error:
+            violation = _violation(error, given)
+            message = (
+                f"The configuration is refused by the model of `{self.kind}@{self.version}`: "
+                f"{violation.expected}, at `{violation.at}`."
+            )
+            failure = Failure(
+                type="config.violated",
+                message=message,
+                details=violation.model_dump(),
+                retryable=False,
+            )
+            return SettleFailure(
+                protocol=1, key=handed.key, attempt=handed.attempt, failure=failure
+            )
+        try:
+            # `config` is of the model that the handler's annotation names, as `effect` read it
+            # there: the type that the handler states for it is not known before it runs.
+            output = await self._handler(Job(key=handed.key), config)  # pyright: ignore[reportArgumentType] -- read from the annotation
+        except StatedFailure as stated:
+            details = stated.details
+            failure = Failure(
+                type=stated.error_type,
+                message=stated.message,
+                details=None if details is None else details.model_dump(mode="json", by_alias=True),
+                retryable=stated.retryable,
+                retry_after_seconds=stated.retry_after_seconds,
+            )
+            return SettleFailure(
+                protocol=1, key=handed.key, attempt=handed.attempt, failure=failure
+            )
+        result = output.model_dump(mode="json", by_alias=True)
+        return SettleResult(protocol=1, key=handed.key, attempt=handed.attempt, result=result)
+
 
 def effect(  # noqa: PLR0913 -- a keyword for each field of a manifest that its code cannot say
     kind: str,
@@ -192,8 +268,8 @@ def effect(  # noqa: PLR0913 -- a keyword for each field of a manifest that its 
 
     def made(handler: Callable[[Job, ConfigT], Awaitable[OutputT]]) -> Effect[ConfigT, OutputT]:
         config, output = _models_of(handler)
-        name, version = _named(kind)
-        connected = _connected(kind, connection)
+        name, version = kind_named(kind)
+        connected = connection_of(kind, connection)
         try:
             stated = manifest.Effect(
                 shape="effect",
@@ -201,20 +277,20 @@ def effect(  # noqa: PLR0913 -- a keyword for each field of a manifest that its 
                 kind=name,
                 version=version,
                 description=_described(handler),
-                config=_schema(config, "validation"),
+                config=schema_of(config, "validation"),
                 ports=manifest.EffectPorts(
                     main=manifest.EffectPort.model_validate(
-                        {"schema": _schema(output, "serialization")}
+                        {"schema": schema_of(output, "serialization")}
                     )
                 ),
                 failures=_failures(failures) or None,
                 retry=retry,
                 timeout_seconds=timeout_seconds,
                 connection=connected,
-                examples=_examples(examples, config, output),
+                examples=examples_of(examples, config, output),
             )
         except ValidationError as error:
-            raise NotAnEffect(_refused(kind, error)) from error
+            raise NotAnEffect(refusal(kind, error)) from error
         _namespaced(stated)
         return Effect(handler, config, output, stated)
 
@@ -240,7 +316,7 @@ def _models_of(handler: Callable[..., object]) -> tuple[type[BaseModel], type[Ba
     if not inspect.iscoroutinefunction(handler):
         why = f"{handler.__qualname__}: a handler is an `async def`"
         raise NotAnEffect(why)
-    hints = _hints(handler)
+    hints = hints_of(handler)
     parameters = list(inspect.signature(handler).parameters.values())
     if len(parameters) != len(_PARAMETERS):
         why = f"{handler.__qualname__}: a handler takes {' and then '.join(_PARAMETERS)}"
@@ -267,84 +343,12 @@ def _models_of(handler: Callable[..., object]) -> tuple[type[BaseModel], type[Ba
     return config, output
 
 
-# Where a name that an annotation reads is to be, for the library to read it.
-_AT_THE_TOP = "at the top of its module, outside `if TYPE_CHECKING:`"
-
-
-def _hints(handler: Callable[..., object]) -> dict[str, object]:
-    """Returns what a handler's annotations name, or refuses those that cannot be read."""
-    try:
-        return get_type_hints(handler)
-    except NameError as error:
-        why = (
-            f"{handler.__qualname__}: its annotations name `{error.name}`, which is not a name of "
-            f"its module where the handler is decorated: define or import it {_AT_THE_TOP}"
-        )
-        raise NotAnEffect(why) from error
-    except AttributeError as error:
-        holder = getattr(error.obj, "__name__", type(error.obj).__name__)
-        why = (
-            f"{handler.__qualname__}: its annotations read `{error.name}` of `{holder}`, and "
-            f"`{holder}` has no `{error.name}` where the handler is decorated: correct the name, "
-            f"or import the module that defines it {_AT_THE_TOP}"
-        )
-        raise NotAnEffect(why) from error
-    except (SyntaxError, TypeError) as error:
-        why = f"{handler.__qualname__}: its annotations cannot be read: {error}"
-        raise NotAnEffect(why) from error
-
-
 def _model(handler: Callable[..., object], role: str, hint: object) -> type[BaseModel]:
     """Returns the model that a handler's hint names, or refuses a hint that names none."""
     if not (isinstance(hint, type) and issubclass(hint, BaseModel)):
         why = f"{handler.__qualname__}: its {role} is not a pydantic model"
         raise NotAnEffect(why)
     return hint
-
-
-# Why a kind is refused whose text is not written as a node writes one.
-_KIND = (
-    "a kind is written as a node writes it, its namespace, its name and its version, as in "
-    "`shop.refund@1` (document §2)"
-)
-
-
-def _named(kind: str) -> tuple[str, str]:
-    """Returns a kind's name and version, or refuses a kind with no namespace.
-
-    The rest of the form is the schema's to judge, where the manifest is made.
-    """
-    name, _, version = kind.rpartition("@")
-    if "." not in name:
-        why = f"{kind}: {_KIND}"
-        raise NotAnEffect(why)
-    return name, version
-
-
-def _connected(kind: str, connection: object) -> manifest.ConnectionField | None:
-    """Returns whether a node of the kind names a connection, or refuses a value of no meaning."""
-    if connection is None:
-        return None
-    named = {field.value: field for field in manifest.ConnectionField}
-    if not isinstance(connection, str) or connection not in named:
-        why = f"{kind}: `connection` is {' or '.join(f'`{value}`' for value in named)}"
-        raise NotAnEffect(why)
-    return named[connection]
-
-
-def _refused(kind: str, error: ValidationError) -> str:
-    """Returns why a manifest whose fields do not pass its schema is refused."""
-    first = error.errors()[0]["loc"]
-    if first[0] in {"kind", "version"}:
-        return f"{kind}: {_KIND}"
-    if first[0] == "timeout_seconds":
-        return f"{kind}: `timeout_seconds` is a whole number of seconds, 1 at least"
-    if first[0] == "failures":
-        return (
-            f"{first[1]}: an error type is two parts or more joined by dots, each a lower-case "
-            "letter and then lower-case letters, digits and `_` (errors §2)"
-        )
-    return f"{kind}: the manifest does not pass its schema: {error}"
 
 
 def _described(handler: Callable[..., object]) -> str:
@@ -385,7 +389,7 @@ def _failures(failures: Sequence[object]) -> dict[str, manifest.StatedFailure]:
         if not description:
             why = f"{failure.__qualname__}: a failure is described by a docstring of its own"
             raise NotAnEffect(why)
-        details = None if failure.Details is None else _schema(failure.Details, "serialization")
+        details = None if failure.Details is None else schema_of(failure.Details, "serialization")
         stated[error_type] = manifest.StatedFailure(description=description, details=details)
     return stated
 
@@ -402,90 +406,81 @@ def _namespaced(stated: manifest.Effect) -> None:
             raise NotAnEffect(why)
 
 
-def _examples(
-    examples: Sequence[Example[ConfigT, OutputT]],
-    config: type[BaseModel],
-    output: type[BaseModel],
-) -> list[manifest.Example]:
-    """Returns the examples as a manifest holds them, one at least."""
-    if not examples:
-        why = "a kind of a handler's library holds one example at least (manifest §4)"
-        raise NotAnEffect(why)
-    held: list[manifest.Example] = []
-    for example in examples:
-        if not isinstance(example.config, config):
-            why = f"an example's configuration is a `{config.__qualname__}`, as the handler takes"
-            raise NotAnEffect(why)
-        if not isinstance(example.output, output):
-            why = f"an example's output is a `{output.__qualname__}`, as the handler gives"
-            raise NotAnEffect(why)
-        try:
-            # The fields that were given, each written whole: a tag left to its default inside is
-            # what a union is read by.
-            unset = set(type(example.config).model_fields) - example.config.model_fields_set
-            given = example.config.model_dump(mode="json", by_alias=True, exclude=unset)
-            gave = example.output.model_dump(mode="json", by_alias=True)
-        except ValueError as error:
-            why = f"an example cannot be written as JSON: {error}"
-            raise NotAnEffect(why) from error
-        # Read as a node's configuration arrives: as JSON.
-        try:
-            config.model_validate_json(json.dumps(given))
-        except ValidationError as error:
-            first = error.errors()[0]
-            at = "/".join(str(part) for part in first["loc"])
-            why = (
-                f"an example's configuration, as the manifest writes it, is not read by "
-                f"`{config.__qualname__}` at `{at}`: {first['msg']}. A model may write what it "
-                "does not read, such as a computed field or a field whose two aliases differ"
-            )
-            raise NotAnEffect(why) from error
-        held.append(
-            manifest.Example.model_validate({"with": given, "port": "main", "output": gave})
-        )
-    return held
+def _said(error: Exception) -> str:
+    """Returns an error as Python says it in a traceback, as text that UTF-8 can always write.
 
-
-class _Untitled(GenerateJsonSchema):
-    """Writes a model's schema with no field's `title`, which no reader of a manifest reads."""
-
-    def field_title_should_be_set(self, schema: object) -> bool:  # noqa: ARG002 -- pydantic's hook names it
-        """Sets no field's title."""
-        return False
-
-
-# Reads the schema that pydantic gives as a mapping of anything, once, as the JSON that it is.
-_JSON = TypeAdapter(dict[str, JsonValue])
-
-
-def _schema(model: type[BaseModel], mode: JsonSchemaMode) -> dict[str, JsonValue]:
-    """Returns a model's schema, whole on its own (types §2.1), with a description on each field.
-
-    No model's `title` is written, the root's or one in `$defs`.
+    The standard library says `<exception str() failed>` for a text that cannot be read, and a lone
+    surrogate is written as its escape. The crashed body that holds it is one that the models
+    cannot refuse: its type is a constant, it holds no details and no wait, and `message` has no
+    bound.
     """
+    said = "".join(traceback.format_exception_only(error)).rstrip("\n")
+    return said.encode("utf-8", "backslashreplace").decode("utf-8")
+
+
+def _violation(error: ValidationError, given: JsonValue) -> Violation:
+    """Returns the first place where a configuration does not pass its model, as a violation.
+
+    `at` is the place of each reading of pydantic's `loc` against the configuration that holds
+    the value that pydantic refused, as JSON writes it, or one past it where a member is missing,
+    and where more than one place is left, or none, the deepest place that they share. So `at` is
+    the fault's place where the value refused is the fault's own and no other reading's place
+    holds one equal to it, and one above the fault where another does. Where the value refused is
+    not the fault's own, such as a value that the model made or the text of a key that it
+    refuses, `at` is the whole configuration where no place holds one equal to it, and can be
+    beside the fault where one does, as pydantic's `input` does not say whose the value is.
+    `expected` is pydantic's message, and `found` the kind of what `at` holds, or `missing`
+    (errors §1).
+    """
+    first = error.errors()[0]
+    loc = list(first["loc"])
+    reached = _reached(given, loc)
     try:
-        written = model.model_json_schema(schema_generator=_Untitled, mode=mode)
-    except PydanticInvalidForJsonSchema as error:
-        why = (
-            f"{model.__qualname__}: a field's type has no JSON schema, so no manifest can state "
-            f"it: {error.message}"
-        )
-        raise NotAnEffect(why) from error
-    try:
-        schema = _JSON.validate_python(written)
-    except ValidationError as error:
-        why = (
-            f"{model.__qualname__}: its schema holds a value that is not JSON, such as one given "
-            "in `json_schema_extra`, so no manifest can state it"
-        )
-        raise NotAnEffect(why) from error
-    defined = schema.get("$defs", {})
-    models = [schema, *(defined.values() if isinstance(defined, dict) else ())]
-    for each in (one for one in models if isinstance(one, dict)):
-        each.pop("title", None)
-        properties = each.get("properties", {})
-        for field, position in properties.items() if isinstance(properties, dict) else ():
-            if not (isinstance(position, dict) and "description" in position):
-                why = f"{model.__qualname__}: every field has a description, and `{field}` has none"
-                raise NotAnEffect(why)
-    return schema
+        refused = json.dumps(first["input"])
+    except TypeError:
+        # A value that the model made, such as a validator's, which is not JSON.
+        refused = None
+    held = [place for place, value in reached.items() if json.dumps(value) == refused]
+    if first["type"] == "missing":
+        # The value refused is the object or the array that lacks the member that `loc` ends with.
+        held = [(*place, loc[-1]) for place in held]
+    shared: list[str | int] = []
+    for steps in zip(*held, strict=False):
+        if any(step != steps[0] for step in steps):
+            break
+        shared.append(steps[0])
+    at = tuple(shared)
+    pointer = "".join("/" + str(step).replace("~", "~0").replace("/", "~1") for step in at)
+    found = _kind(reached[at]) if at in reached else "missing"
+    return Violation(at=pointer, expected=first["msg"], found=found)
+
+
+def _reached(
+    given: JsonValue, steps: Sequence[str | int]
+) -> dict[tuple[str | int, ...], JsonValue]:
+    """Returns each place of a configuration that a reading of `steps` names, and what it holds.
+
+    A step is read as a key of an object or an index of an array, where the value holds it, or as
+    a label, such as the name of a union's member, which names no place.
+    """
+    reached: dict[tuple[str | int, ...], JsonValue] = {(): given}
+    for step in steps:
+        for place, value in list(reached.items()):
+            if isinstance(value, dict) and isinstance(step, str) and step in value:
+                reached[(*place, step)] = value[step]
+            if isinstance(value, list) and isinstance(step, int) and step < len(value):
+                reached[(*place, step)] = value[step]
+    return reached
+
+
+def _kind(value: object) -> str:
+    """Returns the kind of a JSON value, as a violation says what it found."""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, int | float):
+        return "number"
+    if isinstance(value, str):
+        return "string"
+    return "array" if isinstance(value, list) else "object"
