@@ -36,7 +36,7 @@ fn a_line_ends_at_each_of_the_three_breaks() {
 /// Scenario: an object with a member `a/b`, a member `~`, and a member `list` whose items are a number and an object of the members `c` and `~1`, written over three lines, is parsed.
 ///
 /// Expected behavior:
-/// - the whole value is at line 1, column 1;
+/// - the whole value is at line 1, column 1, and the whole of a text that opens with a line feed and two spaces at line 2, column 3, where it starts;
 /// - `/a~1b` and `/~0` are each at their key;
 /// - `/list` is at its key, `/list/0` and `/list/1` where each starts, and `/list/1/c` and `/list/1/~01` at their keys, `~01` read as `~1`;
 /// - a pointer at which no value stands has no location, past the end of a list or below a number, nor one whose step is an index with a leading 0 or a sign.
@@ -46,6 +46,9 @@ fn a_member_is_at_its_key_and_an_item_where_it_starts() {
     let parsed = parse(text, Some(FILE)).unwrap();
     let at = |at: &Pointer| parsed.location(at).map(|found| (found.line, found.column));
     assert_eq!(at(&Pointer::root()), Some((1, 1)));
+    let indented = parse("\n  {\"a\": 1}", Some(FILE)).unwrap();
+    let root = indented.location(&Pointer::root());
+    assert_eq!(root.map(|found| (found.line, found.column)), Some((2, 3)));
     assert_eq!(at(&Pointer::root().key("a/b")), Some((1, 2)));
     assert_eq!(Pointer::root().key("a/b").as_str(), "/a~1b");
     assert_eq!(at(&Pointer::root().key("~")), Some((1, 12)));

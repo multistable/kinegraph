@@ -12,8 +12,8 @@ use crate::scan;
 pub(crate) fn message(kind: &Kind) -> String {
     let wrong = match kind {
         // The pass refuses a file at the bracket that opens its 257th level, before the place
-        // where the parser meets its own bound of 512, so this is never the finding; were it,
-        // the file nests past the bound all the same.
+        // where the parser meets its own bound of 512, so the parser's bound never decides;
+        // were it to, the file nests past the bound all the same.
         Kind::NestingDepthExceeded => return scan::too_deep(),
         Kind::BareDecimalPointNumbersNotAllowed => {
             "a number has no digit before or after its decimal point"
@@ -42,8 +42,12 @@ pub(crate) fn message(kind: &Kind) -> String {
         Kind::String(Text::ExpectedFourHexDigits) => {
             "a \\u escape is not followed by four hexadecimal digits"
         }
+        // RFC 8259's grammar writes such an escape, so the file is not said to be other than
+        // JSON: it is refused as `serde_json` refuses it, since no Unicode text can hold it.
         Kind::String(Text::InvalidUnicodeEscapeSequence(_)) => {
-            "a \\u escape writes no character, as half of a surrogate pair alone does"
+            return "A text in the file holds a \\u escape that writes half of a surrogate pair \
+                    alone, which no Unicode text can hold."
+                .to_owned();
         }
         Kind::String(Text::UnterminatedStringLiteral) => "a text has no closing double quote",
         Kind::TrailingCommasNotAllowed => "a comma follows the last item of a list or an object",

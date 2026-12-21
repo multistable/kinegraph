@@ -146,15 +146,15 @@ fn each_other_kind_of_error_is_told_in_its_own_sentence() {
     }
 }
 
-/// A `\u` escape that writes half of a surrogate pair alone is refused as text that is not JSON.
+/// A `\u` escape that writes half of a surrogate pair alone is refused, as `serde_json` refuses it, though RFC 8259's grammar writes it: no Unicode text can hold it.
 ///
 /// Scenario: a high half alone, a low half alone, and a high half followed by a character that is no low half are each parsed.
 ///
 /// Expected behavior:
-/// - each is refused with one finding at the whole file, which says that the escape writes no character.
+/// - each is refused with one finding at the whole file, which says that a text holds such an escape and that no Unicode text can hold it, and not that the file is not JSON.
 #[test]
-fn half_of_a_surrogate_pair_alone_is_not_json() {
-    let message = "The file is not JSON: a \\u escape writes no character, as half of a surrogate pair alone does.";
+fn half_of_a_surrogate_pair_alone_is_refused() {
+    let message = "A text in the file holds a \\u escape that writes half of a surrogate pair alone, which no Unicode text can hold.";
     for text in [r#"["\ud800"]"#, r#"["\udc00"]"#, r#"["\ud800x"]"#] {
         let found = refused(text);
         assert_eq!(found.len(), 1, "{text}");

@@ -8,7 +8,9 @@
 //! ASCII, and one value. One pass over the text judges each character that JSON writes nowhere
 //! or in a text only as an escape, and how deep the text nests: one that nests deeper than
 //! [`MOST_NESTING`] is refused at the bracket that opens the level past it, however deep it goes
-//! (bounds §1). The parser judges the rest.
+//! (bounds §1). The parser judges the rest. A `\u` escape that writes half of a surrogate pair
+//! alone, which RFC 8259's grammar writes, is refused too, as `serde_json` refuses it: no
+//! Unicode text can hold it.
 //!
 //! A text that is not JSON, or nests too deep, has one finding, the first fault in it, which
 //! says why: where the pass and the parser both refuse it, the one that stands first in the
@@ -21,7 +23,7 @@
 //! A finding says where it is: `at`, a JSON Pointer, and, where the text is a file's, the file,
 //! the line and the column, each counted from 1 and the column in code points (types §3). A
 //! member of an object is written at its key, and any other value where it starts. Findings
-//! stand by line, then by column, then by message as text, as types §3 orders them.
+//! stand in the order of the text, and of two at one key, the key's before its number's.
 //! The check opens no file: it is given the text and the file's name.
 
 mod finding;

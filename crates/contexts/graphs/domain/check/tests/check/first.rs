@@ -10,10 +10,10 @@ fn not_json(wrong: &str) -> String {
 
 /// A fault that the parser meets before the pass misjudges what follows it is the finding, and the pass says nothing false of what follows.
 ///
-/// Scenario: a list whose one item is a double quote in single quotes; an object whose comment holds a double quote; a list whose item is a word that holds a double quote; and an object whose comment holds a character beyond ASCII, each ended by a line feed or holding one, are each parsed. After each double quote the pass takes the rest for the inside of a text, and the line feed for a control character in it. So is a text that holds a line feed after a backslash, where the escape stands before the control character.
+/// Scenario: a list whose one item is a double quote in single quotes; an object whose comment holds a double quote; a list whose item is a word that holds a double quote; and an object whose comment holds a character beyond ASCII, each ended by a line feed or holding one, are each parsed. After each double quote the pass takes the rest for the inside of a text, and the line feed for a control character in it. So is a text that holds a line feed after a backslash, where the escape stands before the control character; a list whose items miss a comma before a text that holds a tab; a comment that holds a double quote before an object; a text in single quotes that holds a double quote before a text that holds `é`; a comment on line 2 that holds U+2014; and a comment that holds `é` before an object.
 ///
 /// Expected behavior:
-/// - one finding each, at the whole file, where the parser stopped, in the parser's sentence: the single quote at line 1, column 2; the comment at line 2, column 3; the word at line 1, column 2; the comment at line 1, column 9; the backslash at line 1, column 4.
+/// - one finding each, at the whole file, where the parser stopped, in the parser's sentence: the single quote at line 1, column 2; the comment at line 2, column 3; the word at line 1, column 2; the comment at line 1, column 9; the backslash at line 1, column 4; the place after the first item, where its comma belongs, at line 1, column 3, and not the tab at column 9; the comment at line 1, column 1; the single quote at line 1, column 2; the comment at line 2, column 3; the comment at line 1, column 1.
 #[test]
 fn a_fault_that_the_parser_meets_first_is_the_finding() {
     let comment = not_json("it holds a comment, and JSON has none");
@@ -31,13 +31,31 @@ fn a_fault_that_the_parser_meets_first_is_the_finding() {
             2,
             not_json("it writes what JSON does not, such as a word but true, false and null"),
         ),
-        ("{\"a\": 1 // caf\u{e9}\n}", 1, 9, comment),
+        ("{\"a\": 1 // caf\u{e9}\n}", 1, 9, comment.clone()),
         (
             "[\"a\\\nb\"]",
             1,
             4,
             not_json("a text holds an escape that JSON does not write"),
         ),
+        (
+            "[1 2, \"a\tb\"]",
+            1,
+            3,
+            not_json(
+                "a value follows an item or a member with no comma between them, as the digits \
+                 after a number's leading 0 do",
+            ),
+        ),
+        ("// say \"hi\n{}", 1, 1, comment.clone()),
+        (
+            "['say \"hi', \"\u{e9}\"]",
+            1,
+            2,
+            not_json("a text is in single quotes"),
+        ),
+        ("{\n  // a \u{2014} b\n  \"c\": 1\n}", 2, 3, comment.clone()),
+        ("// caf\u{e9}\n{}", 1, 1, comment),
     ];
     for (text, line, column, message) in cases {
         assert_eq!(

@@ -93,9 +93,9 @@ fn index(step: &str) -> Option<usize> {
         .filter(|index| index.to_string() == step)
 }
 
-/// Returns the one value that `text` holds, or the findings that refuse it, by line, then by
-/// column, then by message as text. `file` is the name of the file whose text it is, where it
-/// is a file's.
+/// Returns the one value that `text` holds, or the findings that refuse it, in the order of the
+/// text and, of two at one key, the key's before its number's. `file` is the name of the file
+/// whose text it is, where it is a file's.
 ///
 /// # Errors
 ///
@@ -139,15 +139,7 @@ pub fn parse(text: &str, file: Option<&str>) -> Result<Parsed, Vec<Finding>> {
     let start = tree.start();
     let (value, written) = walk.value(tree, start);
     if !walk.findings.is_empty() {
-        let mut findings = walk.findings;
-        findings.sort_by(|one, other| {
-            (one.line, one.column, &one.finding.message).cmp(&(
-                other.line,
-                other.column,
-                &other.finding.message,
-            ))
-        });
-        return Err(findings.into_iter().map(|found| found.finding).collect());
+        return Err(walk.findings);
     }
     Ok(Parsed {
         value,
@@ -165,21 +157,15 @@ fn located(file: Option<&str>, line: usize, column: usize) -> Option<Location> {
     })
 }
 
-/// A finding, with the line and the column that it is ordered by where the text is no file's.
-struct Found {
-    line: usize,
-    column: usize,
-    finding: Finding,
-}
-
 /// A walk of the parser's tree, in the order of the text, that makes its value and where each
 /// value in it is written. It keeps the steps down to the value that it is at, and makes a
-/// pointer of them only for a finding.
+/// pointer of them only for a finding. Its findings stand in the order of the text, and of two
+/// at one key, the key's before its number's.
 struct Walk<'t> {
     lines: Lines<'t>,
     file: Option<&'t str>,
     steps: Vec<Step>,
-    findings: Vec<Found>,
+    findings: Vec<Finding>,
 }
 
 impl Walk<'_> {
@@ -261,14 +247,10 @@ impl Walk<'_> {
     /// Adds a finding of the value that the walk is at, written at `offset`.
     fn wrong(&mut self, offset: usize, message: String) {
         let (line, column) = self.lines.at(offset);
-        self.findings.push(Found {
-            line,
-            column,
-            finding: Finding {
-                at: Pointer::of(&self.steps),
-                location: located(self.file, line, column),
-                message,
-            },
+        self.findings.push(Finding {
+            at: Pointer::of(&self.steps),
+            location: located(self.file, line, column),
+            message,
         });
     }
 }
