@@ -114,7 +114,8 @@ impl Graph {
         self.ids.get(id).and_then(|index| self.nodes.get(*index))
     }
 
-    /// Returns the triggers, in the document's order.
+    /// Returns the triggers, in the document's order: the nodes of the trigger's shape, from
+    /// which a run starts, and not each shape that no edge enters.
     pub fn triggers(&self) -> impl Iterator<Item = &Node> {
         self.nodes
             .iter()
