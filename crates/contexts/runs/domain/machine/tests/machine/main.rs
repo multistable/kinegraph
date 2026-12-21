@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The machine's core against `docs/spec/foundations.md` §2.2 and §2.3: what a join comes to over every combination of the states of its in-edges, the state that an edge reads from a firing, the phase of a firing, which moves only forward; against `docs/spec/machine.md` §4 the keys that the machine makes; and against machine §1, §5.1 and §5.10 a step: a run's start, what it fires, how it ends, what a start refuses, and the laws L1 to L4, L10 and L11 over generated documents.
+//! The machine's core against `docs/spec/foundations.md` §2.2 and §2.3: what a join comes to over every combination of the states of its in-edges, the state that an edge reads from a firing, the phase of a firing, which moves only forward; against `docs/spec/machine.md` §4 the keys that the machine makes; and against machine §1, §5.1, §5.2, §5.5 and §5.10 a step: a run's start, what it fires, a wait and its timer, how it ends, what a start refuses, and the laws L1 to L4 and L9 to L11 over generated documents.
 
 #[cfg(test)]
 mod edges;
@@ -17,6 +17,8 @@ mod refusals;
 mod starts;
 #[cfg(test)]
 mod statuses;
+#[cfg(test)]
+mod waits;
 
 /// Returns every list of `length` items drawn from `items`, with each item in each place.
 #[cfg(test)]
@@ -66,12 +68,23 @@ fn started(trigger: &str, event: serde_json::Value) -> runs::Occurrence {
     }
 }
 
-/// Returns the step that `occurrence` makes of the run of `graph` whose state is `state`.
+/// Returns the step that `occurrence` makes of the run of `graph` whose state is `state`, recorded at [`now`].
 #[cfg(test)]
 fn step(
     graph: &check::Graph,
     state: Option<&runs::State>,
     occurrence: &runs::Occurrence,
+) -> Result<kinegraph_machine::Step, kinegraph_machine::NotApplied> {
+    step_at(graph, state, occurrence, now())
+}
+
+/// Returns the step that `occurrence`, recorded at `now`, makes of the run of `graph` whose state is `state`.
+#[cfg(test)]
+fn step_at(
+    graph: &check::Graph,
+    state: Option<&runs::State>,
+    occurrence: &runs::Occurrence,
+    now: runs::Instant,
 ) -> Result<kinegraph_machine::Step, kinegraph_machine::NotApplied> {
     let digest = digest();
     kinegraph_machine::apply(
@@ -81,6 +94,6 @@ fn step(
         },
         state,
         occurrence,
-        now(),
+        now,
     )
 }

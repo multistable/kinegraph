@@ -145,7 +145,7 @@ def fresh() -> None:
     ("config", "violation"),
     [
         pytest.param(
-            {"at": "2026-12-01T09:30:00Z"},
+            {"paid_at": "2026-12-01T09:30:00Z"},
             {"at": "/order_id", "expected": "Field required", "found": "missing"},
             id="missing",
         ),
@@ -155,9 +155,9 @@ def fresh() -> None:
             id="of-another-kind",
         ),
         pytest.param(
-            {**GIVEN, "at": "today"},
+            {**GIVEN, "paid_at": "today"},
             {
-                "at": "/at",
+                "at": "/paid_at",
                 "expected": "Input should be a valid datetime, input is too short",
                 "found": "string",
             },

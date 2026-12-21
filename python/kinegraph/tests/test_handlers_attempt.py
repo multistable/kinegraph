@@ -79,6 +79,8 @@ RAISED: list[BaseException] = []
 
 # Whether the handler ran.
 RAN: list[Refund] = []
+# The jobs that the handler was handed.
+HANDED: list[Job] = []
 
 
 @effect(
@@ -88,10 +90,11 @@ RAN: list[Refund] = []
 )
 async def refund(job: Job, config: Refund) -> Refunded:
     """Refund an order at the shop's payment desk."""
+    HANDED.append(job)
     RAN.append(config)
     if RAISED:
         raise RAISED[0]
-    return Refunded(refund_id=f"{job.key}/{config.order_id}", paidAt=config.at)
+    return Refunded(refund_id=f"{job.key}/{config.order_id}", paidAt=config.paid_at)
 
 
 # What the weighing gives, which a test sets.
@@ -108,6 +111,7 @@ async def weigh(_job: Job, _config: Refund) -> Weighed:
 def fresh() -> None:
     """Makes the handler give a receipt, as nothing has run yet."""
     RAISED.clear()
+    HANDED.clear()
     RAN.clear()
     WEIGHED.clear()
 
@@ -136,8 +140,8 @@ def test_an_attempt_that_succeeds_settles_its_result_as_the_port_writes_it() -> 
     what holds a field of another name in JSON.
 
     Expected behavior:
-    - the handler is given the job's key, and the configuration read by its model, the instant
-      as one;
+    - the handler is given the job's key and the trace that it was handed under, and the
+      configuration read by its model, the instant as one;
     - the body of `settle` holds the job's key and the attempt's number, and passes its
       definition;
     - its result is what the handler gave as the port's schema writes it, and passes that schema.
@@ -145,10 +149,32 @@ def test_an_attempt_that_succeeds_settles_its_result_as_the_port_writes_it() -> 
     body = settled(asyncio.run(refund.attempt(handed(GIVEN))))
 
     (given,) = RAN
-    assert given == Refund(order_id="o1", at=PAID_AT)
+    (job,) = HANDED
+    assert job == Job(key="k1", trace=f"00-{'1' * 32}-{'2' * 16}-01")
+    assert given == Refund(order_id="o1", paid_at=PAID_AT)
     result = {"refund_id": "k1/o1", "paidAt": "2026-12-01T09:30:00Z"}
     assert same(body, {"protocol": 1, "key": "k1", "attempt": 2, "result": result})
     validate(result, json.loads(refund.manifest())["ports"]["main"]["schema"])
+
+
+def test_a_handler_is_handed_the_trace_of_its_own_attempt() -> None:
+    """Each attempt hands its handler the trace that the runner asked for that attempt under.
+
+    Scenario: two attempts at a job are handed one after the other, each under a trace of its
+    own, neither the one that the tests' jobs carry.
+
+    Expected behavior:
+    - the handler is handed two jobs, the first with the first attempt's trace and the second
+      with the second's.
+    """
+    traces = [f"00-{'a' * 32}-{'b' * 16}-01", f"00-{'c' * 32}-{'d' * 16}-00"]
+
+    for trace in traces:
+        asyncio.run(refund.attempt(handed(GIVEN).model_copy(update={"trace": trace})))
+
+    first, second = HANDED
+    assert first == Job(key="k1", trace=traces[0])
+    assert second == Job(key="k1", trace=traces[1])
 
 
 def test_a_stated_failure_settles_with_its_own_error_type() -> None:
@@ -313,7 +339,7 @@ def test_a_cancelled_attempt_settles_nothing() -> None:
             """Wait for the desk."""
             started.set()
             await asyncio.Event().wait()
-            return Refunded(refund_id=job.key, paidAt=config.at)
+            return Refunded(refund_id=job.key, paidAt=config.paid_at)
 
         task = asyncio.create_task(wait.attempt(handed(GIVEN)))
         await started.wait()

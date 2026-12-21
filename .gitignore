@@ -4,6 +4,7 @@
 /python/.venv/
 /python/.pytest_cache/
 /python/.ruff_cache/
+/python/.hypothesis/
 /typescript/kinegraph/node_modules/
 /ui/node_modules/
 /ui/app/node_modules/

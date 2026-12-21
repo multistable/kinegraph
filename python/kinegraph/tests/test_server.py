@@ -21,7 +21,7 @@ from desk import (
     late,
     problem,
     raw,
-    written,
+    replied,
 )
 from pydantic import JsonValue
 
@@ -116,7 +116,7 @@ def test_a_problem_is_carried_whole(desk: Desk) -> None:
     ("reply", "details"),
     [
         pytest.param(answered(200, {"verdict": "maybe"}), {"status": 200}, id="not-the-reply"),
-        pytest.param(written(400, b"<html></html>"), {"status": 400}, id="not-a-problem"),
+        pytest.param(replied(400, b"<html></html>"), {"status": 400}, id="not-a-problem"),
         pytest.param(raw(b"HELLO\r\n\r\n"), {}, id="not-http"),
         pytest.param(
             raw(b"HTTP/1.1 200 OK\r\nContent-Length: x\r\n\r\n"), {"status": 200}, id="no-length"
@@ -158,7 +158,7 @@ def test_a_reply_that_is_neither_the_calls_nor_a_problem_is_unread(
     [
         *[
             pytest.param(
-                written(status, b"<html></html>", ("Retry-After", "3")),
+                replied(status, b"<html></html>", ("Retry-After", "3")),
                 f"status {status}, with no problem",
                 3,
                 id=f"in-front-{status}",

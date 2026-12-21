@@ -8,7 +8,7 @@ from pathlib import Path
 import jsonschema
 import pytest
 from generated import Checked, checked
-from jobs import written
+from jobs import engine_instant
 from pydantic import JsonValue, TypeAdapter, ValidationError
 from schemas import definition, validate
 
@@ -403,4 +403,4 @@ def test_the_tests_write_a_deadline_as_the_engine_writes_an_instant(
     - each is written in UTC with `Z`, with no fraction where there is none, and with no `0` at
       the end of the fraction.
     """
-    assert written(at) == expected
+    assert engine_instant(at) == expected

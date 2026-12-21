@@ -51,6 +51,10 @@ class Job:
     key: str
     """The text that is the same for every attempt of the job (machine §4), by which a handler
     makes its effect safe to repeat."""
+    trace: str | None = None
+    """The trace under which the runner asked for the attempt, as the W3C's Trace Context writes
+    it in `traceparent` (worker §2), which the handler's own spans and calls may join; none in a
+    job that a test makes without one."""
 
 
 class Takes(Enum):
@@ -250,7 +254,7 @@ class Effect(Generic[ConfigT, OutputT]):
             failure = Failure(
                 type="config.violated",
                 message=message,
-                details=violation.model_dump(),
+                details=violation.model_dump(mode="json", by_alias=True),
                 retryable=False,
             )
             return SettleFailure(
@@ -259,7 +263,7 @@ class Effect(Generic[ConfigT, OutputT]):
         try:
             # `config` is of the model that the handler's annotation names, as `effect` read it
             # there: the type that the handler states for it is not known before it runs.
-            output = await self._handler(Job(key=handed.key), config)  # pyright: ignore[reportArgumentType] -- read from the annotation
+            output = await self._handler(Job(key=handed.key, trace=handed.trace), config)  # pyright: ignore[reportArgumentType] -- read from the annotation
         except StatedFailure as stated:
             details = stated.details
             failure = Failure(
