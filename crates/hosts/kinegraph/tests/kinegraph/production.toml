@@ -1,7 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-# A server in production that lists one credential: the tests' own, for the space
-# `north`, whose text is in `settings.rs`.
+# A server in production that keeps a SQLite store and lists one credential: the
+# tests' own, for the space `north`, whose text is in `settings.rs`.
 mode = "production"
+
+[store]
+kind = "sqlite"
+data = "production.db"
 
 [[access.credentials]]
 name = "ci"

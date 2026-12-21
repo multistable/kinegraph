@@ -3,7 +3,7 @@
 
 use kinegraph_settings::{Layer, Mode};
 
-use crate::given::{named, refused, settings};
+use crate::given::{SQLITE, named, refused, settings};
 
 /// One listed credential, as the file writes it.
 const CREDENTIAL: &str = r#"
@@ -47,7 +47,7 @@ fn a_server_in_development_listens_on_this_machine_alone() {
 
 /// A server in production that lists no credential does not start: it would believe no one. The refusal names `mode`, the given setting that makes the rule apply, from the layer that gave it.
 ///
-/// Scenario: a start is given `production` by its option, by its variable, and by the file, each with no credential; then by its option, with a file that lists one credential.
+/// Scenario: a start is given `production` by its option, by its variable, and by the file, each with no credential and a `sqlite` store by its variables; then by its option, with the same store and a file that lists one credential.
 ///
 /// Expected behavior:
 /// - the first three are each refused as `mode`, from the layer that gave it, with the change that lists a credential;
@@ -57,10 +57,14 @@ fn a_server_in_production_with_no_credential_does_not_start() {
     let change = "List a credential in `access.credentials`: in production a server believes the credentials that its settings list and no other, so with none it would refuse every request.";
     let production = [("--mode", "production")];
 
-    let option = settings(None, &production, &[]);
-    let variable = settings(None, &[], &[("KINEGRAPH_MODE", "production")]);
-    let file = settings(Some("mode = \"production\""), &[], &[]);
-    let listed = settings(Some(CREDENTIAL), &production, &[]).unwrap();
+    let option = settings(None, &production, &SQLITE);
+    let variable = settings(
+        None,
+        &[],
+        &[("KINEGRAPH_MODE", "production"), SQLITE[0], SQLITE[1]],
+    );
+    let file = settings(Some("mode = \"production\""), &[], &SQLITE);
+    let listed = settings(Some(CREDENTIAL), &production, &SQLITE).unwrap();
 
     assert_eq!(
         refused(option),
@@ -73,12 +77,13 @@ fn a_server_in_production_with_no_credential_does_not_start() {
 
 /// A start that finds several faults says every one of them, and not the first alone: those of the file's keys, then each setting's in the order of settings §2, then those of the rules.
 ///
-/// Scenario: a start is given a file with a key that no setting names and a credential with a role that is none of the four, `KINEGRAPH_ADDRESS` with a path, and `--listen` with no port; then a start in production, by its option, with no credential and `--listen` on `0.0.0.0`; then one with `--mode develop`, which is no mode, and `--listen` on `0.0.0.0`; then one in production, by its option, with a file whose one credential is refused.
+/// Scenario: a start is given a file with a key that no setting names and a credential with a role that is none of the four, `KINEGRAPH_ADDRESS` with a path, and `--listen` with no port; then a start in production, by its option, with no credential, `--listen` on `0.0.0.0` and a `sqlite` store by its variables; then one with `--mode develop`, which is no mode, and `--listen` on `0.0.0.0`; then one in production, by its option, with the same store and a file whose one credential is refused; then one in production, by its option, with no credential and the store in memory; then a file with a key that no setting names and a store in memory beside a `store.data`.
 ///
 /// Expected behavior:
 /// - the first is refused four times: the key, `listen` from the option, `address` from the variable, and the credential;
 /// - the second is refused once, as `mode`: in production `0.0.0.0` is no fault;
-/// - the third is refused once, as `mode`, and the fourth once, as `access.credentials` from the file: a rule that rests on a setting that was refused is not judged.
+/// - the third is refused once, as `mode`, and the fourth once, as `access.credentials` from the file: a rule that rests on a setting that was refused is not judged;
+/// - the fifth is refused twice, as `mode` for its credentials and then as `store.kind` from the variable, and the last twice, the key and then `store.data` from the file: the store is judged beside the refusals found before it.
 #[test]
 fn settings_with_several_faults_are_refused_with_every_one() {
     let boss = CREDENTIAL.replace("operator", "boss");
@@ -91,14 +96,24 @@ fn settings_with_several_faults_are_refused_with_every_one() {
     let production = settings(
         None,
         &[("--mode", "production"), ("--listen", "0.0.0.0:5463")],
-        &[],
+        &SQLITE,
     );
     let unknown = settings(
         None,
         &[("--mode", "develop"), ("--listen", "0.0.0.0:5463")],
         &[],
     );
-    let unlisted = settings(Some(&boss), &[("--mode", "production")], &[]);
+    let unlisted = settings(Some(&boss), &[("--mode", "production")], &SQLITE);
+    let in_memory = settings(
+        None,
+        &[("--mode", "production")],
+        &[("KINEGRAPH_STORE_KIND", "memory")],
+    );
+    let filed = settings(
+        Some("moed = 1\n[store]\nkind = \"memory\"\ndata = \"one.db\""),
+        &[],
+        &[],
+    );
 
     assert_eq!(
         named(several),
@@ -115,5 +130,15 @@ fn settings_with_several_faults_are_refused_with_every_one() {
     assert_eq!(
         named(unlisted),
         [("access.credentials".to_owned(), Layer::File)]
+    );
+    assert_eq!(
+        named(in_memory),
+        [("mode", Layer::Option), ("store.kind", Layer::Variable)]
+            .map(|(setting, layer)| (setting.to_owned(), layer))
+    );
+    assert_eq!(
+        named(filed),
+        [("moed", Layer::File), ("store.data", Layer::File)]
+            .map(|(setting, layer)| (setting.to_owned(), layer))
     );
 }

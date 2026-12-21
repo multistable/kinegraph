@@ -289,10 +289,11 @@ mod tests {
         assert!(!in_space_on_page(&read));
     }
 
-    /// Returns the settings of a start that is given the variables `variables` alone.
+    /// Returns the settings of a start that is given the variables `variables` alone, beside a store in memory, whose settings ask for no folder.
     fn settings(variables: &[(&str, &str)]) -> Settings {
+        let memory = [("KINEGRAPH_STORE_KIND", "memory")];
         let variables = |name: &str| {
-            (variables.iter())
+            (memory.iter().chain(variables))
                 .find(|(variable, _)| *variable == name)
                 .map(|(_, value)| OsString::from(value))
         };

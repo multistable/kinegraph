@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-graphs"
-description = "The published language of graphs: the document, the manifest and the lock file, the schemas by which other languages read them, and the digest that names a revision."
+description = "The published language of graphs: the document, the manifest and the lock file, the schemas by which other languages read them, the digest that names a revision, and the error types that the engine makes."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
