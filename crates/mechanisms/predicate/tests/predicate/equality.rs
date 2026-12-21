@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Values are equal in one way: every test that compares two values says the same of a pair, and no test changes a value's type to compare it.
 
+use json_strategies::{changed, twins};
 use kinegraph_predicate::Test;
 use proptest::prelude::any;
 use proptest::test_runner::TestRunner;
 use proptest::{prop_assert, prop_assert_eq};
 use serde_json::{Value, json};
-
-use crate::values::{changed, twins};
 
 /// Returns what each test that compares says of `subject` against `value`: `equals`, `not_equals`, `in` a list of it, and `contains` in a list of the subject.
 fn compared(subject: &Value, value: &Value) -> [bool; 4] {

@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-json-strategies"
+description = "The values that properties over JSON are checked over: pairs made equal by construction, with each number written as a whole number or as a fraction, and a value changed at one position, in its type or its value."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# proptest's strategies generate the values, and serde_json's `Value` is what
+# each of them is.
+[dependencies]
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+serde_json.workspace = true

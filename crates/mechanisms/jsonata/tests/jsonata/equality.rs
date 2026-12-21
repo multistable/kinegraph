@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Values are equal in one way: `=` and `!=` say the same of a pair whichever side each stands on, and neither changes a value's type to compare it.
 
+use json_strategies::{changed, twins};
 use kinegraph_jsonata::Expression;
 use proptest::prelude::any;
 use proptest::test_runner::TestRunner;
 use proptest::{prop_assert, prop_assert_eq};
 use serde_json::{Value, json};
-
-use crate::values::{changed, twins};
 
 /// Returns what `one = other`, `other = one`, `one != other` and `other != one` give, where `one` and `other` are read from an object that holds the two.
 fn compared(one: &Value, other: &Value) -> [Option<Value>; 4] {

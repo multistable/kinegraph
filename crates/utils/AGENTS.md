@@ -9,6 +9,7 @@
 
 ## Map
 
+- `crates/utils/json-strategies`: the values that properties over JSON are checked over: pairs made equal by construction, and a value changed at one position.
 - `crates/utils/listen`: the HTTP listener that holds every caller to its bounds.
 - `crates/utils/pointer`: a JSON Pointer, as RFC 6901 writes one: built from keys and indexes, read from its text, and read back as its steps.
 - `crates/utils/ui-files`: the files of the web page, embedded when the program is built.
@@ -19,6 +20,11 @@ Owns, each in RFC 6901's sense:
 
 - **pointer**: a JSON Pointer, from the whole of a value down to one value in it. The empty pointer is the whole value.
 - **step**, of a pointer: one key of an object or one index of a list, which the RFC calls a reference token. Its text does not tell a key from an index.
+
+Owns, in the sense of the checks of properties over JSON:
+
+- **twins**: two values equal by construction: a whole number as `n` or `n.0` on each side, each side chosen on its own, and an object's keys in reverse order on the other side; all else the same.
+- **changed**, of a value: changed at one position, so that it is equal to it no more: a leaf in its type or its value, a list or an object in its length or in one of its items or fields, or any of them in its type.
 
 ## Commands
 
