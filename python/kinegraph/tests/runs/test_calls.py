@@ -18,15 +18,15 @@ from kinegraph.runs.calls import (
     BeatReply,
     BeatVerdict,
     Failure,
+    SecretRead,
     SettleFailure,
     SettleReplyVerdict,
     SettleReplyViolated,
     SettleResult,
-    SecretRead,
     SettleVerdict,
-    Violation,
     Take,
     TakeReply,
+    Violation,
 )
 
 # The folder of the generator's configuration, the model that it writes, its base, and its schema.
@@ -250,7 +250,7 @@ def test_each_kind_found_is_its_word() -> None:
     - each is written back with that word.
     """
     for word in ["null", "boolean", "number", "string", "array", "object", "missing"]:
-        value = {"at": "", "expected": "text", "found": word}
+        value: JsonValue = {"at": "", "expected": "text", "found": word}
         assert complaint("Violation", value) is None
         read = Violation.model_validate(value)
         assert read.found is calls.Found(word)
