@@ -11,7 +11,7 @@ use kinegraph_output::{
     Refusal, SenderUnprovenDetails, TooLargeDetails, VersionUnspokenDetails, generated,
 };
 use pointer::Pointer;
-use releases::Stage;
+use releases::GivenReason;
 use serde_json::{Value, json};
 
 use crate::schemas::complaints_at;
@@ -57,9 +57,8 @@ fn refusal(reason: Reason) -> Option<Refusal> {
         }),
         Reason::Unavailable => Refusal::Unavailable,
         Reason::InternalError => Refusal::InternalError,
-        Reason::DeploymentRefused => Refusal::DeploymentRefused(releases::Refusal {
-            stage: Stage::Given,
-            reasons: vec![releases::Reason::NameTwice {
+        Reason::DeploymentRefused => Refusal::DeploymentRefused(releases::Refusal::Given {
+            reasons: vec![GivenReason::NameTwice {
                 workflows: vec![WorkflowName("refund".to_owned())],
             }],
         }),
@@ -252,7 +251,7 @@ fn a_problem_of_a_later_reason_keeps_the_form_of_its_members() {
 /// Scenario: the clauses of the generated schema that each name one reason are read.
 ///
 /// Expected behavior:
-/// - they name the reasons of which a problem can be made, in the registry's order: every reason but the three.
+/// - they name the reasons of which a problem can be made, in the registry's order: every reason but the two.
 #[test]
 fn the_schema_binds_the_reasons_of_which_a_problem_can_be_made() {
     let schema: Value = serde_json::from_str(

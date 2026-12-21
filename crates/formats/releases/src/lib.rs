@@ -13,6 +13,6 @@ mod revision;
 mod workflows;
 
 pub use deploy::{Change, Deploy, DeployReply, Differs, StatedWorkflow};
-pub use refusal::{Reason, Refusal, Stage};
+pub use refusal::{AloneReason, GivenReason, Refusal, TogetherReason};
 pub use revision::{RevisionBody, RevisionReply};
 pub use workflows::{Workflow, WorkflowsBody, WorkflowsReply};

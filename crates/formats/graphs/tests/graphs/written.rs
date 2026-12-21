@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the types write: the JSON of a file, with what is not given left out.
 
-use kinegraph_graphs::{LockFile, One};
+use kinegraph_graphs::{Finding, LockFile, One};
+use pointer::Pointer;
 use serde_json::{Value, json};
 
 use crate::values::{self, written};
@@ -256,5 +257,24 @@ fn a_manifest_with_every_field_given_writes_each_by_its_name() {
             "shape": "trigger", "manifest": 1, "kind": "tickets.opened", "version": "1",
             "description": "A ticket was opened.", "config": {}, "event": {}, "connection": "required"
         })
+    );
+}
+
+/// A finding writes where it is and what is wrong, and nothing of a file.
+///
+/// Scenario: a finding at a key holding `/` and `~`, below `nodes`, is written as JSON.
+///
+/// Expected behavior:
+/// - it is `at`, the pointer as RFC 6901 writes it, and `message`, and nothing else.
+#[test]
+fn a_finding_writes_where_it_is_and_what_is_wrong() {
+    let finding = Finding {
+        at: Pointer::root().key("nodes").index(0).key("a/b~c"),
+        message: "Give `kind` a kind and its version.".to_owned(),
+    };
+
+    assert_eq!(
+        written(&finding),
+        json!({"at": "/nodes/0/a~1b~0c", "message": "Give `kind` a kind and its version."})
     );
 }

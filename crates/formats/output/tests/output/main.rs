@@ -2,6 +2,7 @@
 //! The published language against what it must agree with: the map of the workspace, the committed files, the pages' examples, and the faults that its schemas refuse.
 
 extern crate graphs as kinegraph_graphs;
+extern crate releases as kinegraph_releases;
 extern crate runs as kinegraph_runs;
 
 mod classes;
@@ -14,6 +15,8 @@ mod malformed;
 mod pages;
 mod problems;
 mod reasons;
+#[path = "../../../releases/tests/releases/refusals.rs"]
+mod refusals;
 mod refused;
 mod schemas;
 #[path = "../../../access/tests/access/space_texts.rs"]
