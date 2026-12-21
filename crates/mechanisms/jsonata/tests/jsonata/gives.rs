@@ -44,12 +44,13 @@ fn holds_a_function(gives: &Gives) -> bool {
     }
 }
 
-/// A path of keys and indexes is a read of them, from the whole of the value, however it names the whole.
+/// A path of keys and indexes is a read of them, from the whole of the value, however it names the whole; a path that binds a name by `#`, or keeps a list by `[]`, is none, and gives anything with that read.
 ///
-/// Scenario: `order.lines[-1].sku`, `$.order.lines[-1].sku` and `$$.order.lines[-1].sku`.
+/// Scenario: `order.lines[-1].sku`, `$.order.lines[-1].sku` and `$$.order.lines[-1].sku`; then `items#$i.id` and `items[].id`.
 ///
 /// Expected behavior:
-/// - each is the read of `order`, `lines`, the last item and `sku`, from the whole.
+/// - each of the first three is the read of `order`, `lines`, the last item and `sku`, from the whole;
+/// - each of the last two gives anything, with the read of `items.id`.
 #[test]
 fn a_path_of_keys_and_indexes_is_a_read_of_them() {
     let read = Gives::Read(Read::new(
@@ -69,14 +70,21 @@ fn a_path_of_keys_and_indexes_is_a_read_of_them() {
     ] {
         assert_eq!(gives(text), read, "{text}");
     }
+    for text in ["items#$i.id", "items[].id"] {
+        assert_eq!(
+            gives(text),
+            Gives::Unknown(vec![whole(&["items", "id"])]),
+            "{text}"
+        );
+    }
 }
 
-/// Each operator gives by its row: a test of equality, `and` and `or` a boolean, an ordering a boolean, a test of membership a boolean, arithmetic a number, and a joining text, each with its operands.
+/// Each operator gives by its row: a test of equality, `and` and `or` a boolean, an ordering a boolean, a test of membership a boolean, arithmetic a number, and a joining, by `&` or by a template, text, each with its operands; a literal among them gives itself.
 ///
-/// Scenario: `order.total = 1`, `a != b`, `a and b`, `a or b`, `order.total > 10`, `order.sku in ["a", "b"]`, `a + b`, `-a` and `a & "x"`.
+/// Scenario: `order.total = 1`, `a = true`, `a != null`, `a != b`, `a and b`, `a or b`, `order.total > 10`, `order.sku in ["a", "b"]`, `a + b`, `-a`, `a & "x"` and `<<{a}x>>`.
 ///
 /// Expected behavior:
-/// - each gives the case of its row, with the reads and literals that it is worked out from.
+/// - each gives the case of its row, with the reads and literals that it is worked out from, `true` and `null` among them.
 #[test]
 fn each_operator_gives_by_its_row() {
     let pairs = [
@@ -86,6 +94,14 @@ fn each_operator_gives_by_its_row() {
                 whole(&["order", "total"]),
                 Gives::Literal(json!(1)),
             ])),
+        ),
+        (
+            "a = true",
+            Gives::Boolean(Box::new([whole(&["a"]), Gives::Literal(json!(true))])),
+        ),
+        (
+            "a != null",
+            Gives::Boolean(Box::new([whole(&["a"]), Gives::Literal(json!(null))])),
         ),
         (
             "a != b",
@@ -120,6 +136,10 @@ fn each_operator_gives_by_its_row() {
         ("-a", Gives::Arithmetic(vec![whole(&["a"])])),
         (
             "a & \"x\"",
+            Gives::Joining(vec![whole(&["a"]), Gives::Literal(json!("x"))]),
+        ),
+        (
+            "<<{a}x>>",
             Gives::Joining(vec![whole(&["a"]), Gives::Literal(json!("x"))]),
         ),
     ];
@@ -238,52 +258,57 @@ fn a_bound_name_is_no_function_and_a_named_function_gives_a_function() {
     assert_eq!(gives("$other"), Gives::Unknown(Vec::new()));
 }
 
-/// What an expression reads is each read that it is worked out from: a filter reads within each item of what it filters, however deep the filters stand, and a step that is no key ends the read.
+/// A read as the reads check writes it: the keys that lead from the whole to where the read starts, and the keys that it reads from there.
+type Written = (&'static [&'static str], &'static [&'static str]);
+
+/// Each text that the reads check reads, with each of its reads, in order.
+const READS: [(&str, &[Written]); 5] = [
+    (
+        "order.lines[price > 10].sku",
+        &[
+            (&["order", "lines"], &["price"]),
+            (&[], &["order", "lines", "sku"]),
+        ],
+    ),
+    (
+        "order.lines[parts[price > 10]].sku",
+        &[
+            (&["order", "lines", "parts"], &["price"]),
+            (&["order", "lines"], &["parts"]),
+            (&[], &["order", "lines", "sku"]),
+        ],
+    ),
+    ("order.*.total", &[(&[], &["order"])]),
+    ("a ? b.c : 1", &[(&[], &["a"]), (&[], &["b", "c"])]),
+    ("x[$$.a > 0]", &[(&[], &["a"]), (&[], &["x"])]),
+];
+
+/// What an expression reads is each read that it is worked out from: a filter reads within each item of what it filters, however deep the filters stand, `$$` reads from the whole wherever it stands, and a step that is no key ends the read.
 ///
-/// Scenario: `order.lines[price > 10].sku`, `order.lines[parts[price > 10]].sku`, `order.*.total`, and `a ? b.c : 1`.
+/// Scenario: `order.lines[price > 10].sku`, `order.lines[parts[price > 10]].sku`, `order.*.total`, `a ? b.c : 1` and `x[$$.a > 0]`.
 ///
 /// Expected behavior:
 /// - the first reads `price` within each item of `order.lines`, and `order.lines.sku`;
 /// - the second reads `price` within each item of `parts` within each item of `order.lines`, then `parts` within each item of `order.lines`, and `order.lines.sku`;
 /// - the third reads `order` alone;
-/// - the last reads `a` and `b.c`.
+/// - the fourth reads `a` and `b.c`;
+/// - the last reads `a` from the whole, within the filter, and `x`.
 #[test]
 fn an_expression_reads_what_it_is_worked_out_from() {
-    let reads = |text: &str| -> Vec<Read> {
-        Expression::parse(text)
+    for (text, expected) in READS {
+        let reads: Vec<Read> = Expression::parse(text)
             .unwrap()
             .reads()
             .into_iter()
             .cloned()
-            .collect()
-    };
-    let read = |gives: Gives| {
-        let Gives::Read(read) = gives else {
-            panic!("{gives:?} is no read");
-        };
-        read
-    };
+            .collect();
+        let expected: Vec<Read> = expected
+            .iter()
+            .map(|(within, steps)| Read::new(keys(within), keys(steps)))
+            .collect();
 
-    assert_eq!(
-        reads("order.lines[price > 10].sku"),
-        vec![
-            read(inside(&["order", "lines"], &["price"])),
-            read(whole(&["order", "lines", "sku"])),
-        ]
-    );
-    assert_eq!(
-        reads("order.lines[parts[price > 10]].sku"),
-        vec![
-            read(inside(&["order", "lines", "parts"], &["price"])),
-            read(inside(&["order", "lines"], &["parts"])),
-            read(whole(&["order", "lines", "sku"])),
-        ]
-    );
-    assert_eq!(reads("order.*.total"), vec![read(whole(&["order"]))]);
-    assert_eq!(
-        reads("a ? b.c : 1"),
-        vec![read(whole(&["a"])), read(whole(&["b", "c"]))]
-    );
+        assert_eq!(reads, expected, "{text}");
+    }
 }
 
 /// A read is equal to another, and hashes alike, by the keys and indexes that lead to what it starts from and by those that it reads from there, however it is held; the same keys and indexes read from another place make another read, and so do the same keys split otherwise between the two.
