@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the check reads of a schema in a manifest, which it keeps as written (types §2.1): each
-//! of its positions, and what a position's own keywords say of its type. This build follows no
-//! `$ref` or `$dynamicRef`, so a position whose type is read and that holds one is refused as
-//! not checked, never read as saying nothing of its type.
+//! What the check reads of a schema in a manifest (types §2.1): each of its positions, and what
+//! a position's own `type`, `const` and `enum` say of its type. Of the language of types, this
+//! build reads no `$ref` or `$dynamicRef`, which give a position its type from elsewhere, and no
+//! `anyOf` or `oneOf`, which say a type or null and a tagged union; so a position whose type is
+//! read and that holds one is refused as not checked, never read as saying nothing of its type.
+//! A keyword outside that language, as `allOf`, `not` or `if`, is the run's to judge.
 
 use pointer::Pointer;
 use serde_json::{Map, Value};
@@ -27,8 +29,9 @@ pub(crate) const TAKES: [(&str, Takes); 3] = [
     ("secret", Takes::Secret),
 ];
 
-/// The keywords that give a position a type from elsewhere, which this build does not follow.
-const REFERS: [&str; 2] = ["$ref", "$dynamicRef"];
+/// The keywords of the language of types that this build does not read: two that give a
+/// position a type from elsewhere, and two that give it of its branches.
+const UNREAD: [&str; 4] = ["$ref", "$dynamicRef", "anyOf", "oneOf"];
 
 /// The keywords whose value is one schema, at a position inside the one that holds them.
 const ONE: [&str; 12] = [
@@ -137,15 +140,11 @@ pub(super) fn object(position: &Map<String, Value>) -> bool {
         .is_some_and(|types| !types.is_empty() && types.iter().all(|name| *name == "object"))
 }
 
-/// Returns whether `position`, at `at`, holds a keyword that gives it a type from elsewhere,
-/// with a finding at each such keyword that this build does not check it.
-pub(super) fn referred(
-    findings: &mut Findings,
-    at: &Pointer,
-    position: &Map<String, Value>,
-) -> bool {
-    let mut referred = false;
-    for keyword in REFERS
+/// Returns whether `position`, at `at`, holds a keyword of the language of types that this
+/// build does not read, with a finding at each such keyword that it does not check it.
+pub(super) fn unread(findings: &mut Findings, at: &Pointer, position: &Map<String, Value>) -> bool {
+    let mut unread = false;
+    for keyword in UNREAD
         .into_iter()
         .filter(|keyword| position.contains_key(*keyword))
     {
@@ -153,7 +152,7 @@ pub(super) fn referred(
         let message =
             format!("This build does not check {quoted} where the type of a position is read.");
         findings.add(at.key(keyword), message);
-        referred = true;
+        unread = true;
     }
-    referred
+    unread
 }

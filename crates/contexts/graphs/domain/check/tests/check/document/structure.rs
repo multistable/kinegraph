@@ -293,13 +293,16 @@ fn what_was_not_read_is_judged_by_nothing() {
 ///
 /// Scenario: the last transform, which two edges enter, leaves its join out; in a second
 /// document it writes a join that names none of the six; in a third it leaves its join out
-/// while the edge from the start has a `to` that is a number.
+/// while the edge from the start has a `to` that is a number; in a fourth it leaves its join out
+/// while the edge into it from the wait has a port that is a number.
 ///
 /// Expected behavior:
 /// - one finding, at the transform;
 /// - one finding, at the join that names none, and none that the transform names no join;
 /// - two findings: at the transform, which two read edges enter, and at the `to` that is no
-///   name.
+///   name;
+/// - two findings: at the transform, since an edge whose port is unread still enters it, and at
+///   the port that is no name.
 #[test]
 fn a_node_that_more_than_one_edge_enters_names_its_join() {
     let message = "More than one edge enters this node, and such a node names its join.";
@@ -317,6 +320,14 @@ fn a_node_that_more_than_one_edge_enters_names_its_join() {
     assert_eq!(
         refused(&changed(unread, "/edges/0/to", Some(json!(7)))),
         [found("/nodes/4", message), found("/edges/0/to", NOT_A_NAME)]
+    );
+    let unread = changed(document(), "/nodes/4/join", None);
+    assert_eq!(
+        refused(&changed(unread, "/edges/4/port", Some(json!(7)))),
+        [
+            found("/nodes/4", message),
+            found("/edges/4/port", NOT_A_NAME)
+        ]
     );
 }
 

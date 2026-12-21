@@ -47,7 +47,9 @@ pub struct Edge {
     pub(crate) when: Option<Value>,
 }
 
-/// How a node's work is done, which is all that the machine knows of its kind (manifest §1).
+/// How a node's work is done, which is all that the machine knows of its kind: an author's kind
+/// states its own in its manifest, one of two (manifest §1), and each of kinegraph's own has its
+/// own by the rules (foundations §5; kinds §2, §4, §7, §8).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Shape {
     /// A trigger: the node that a run starts from (kinds §7).
@@ -58,7 +60,7 @@ pub enum Shape {
     Choice,
     /// A wait for a time (kinds §4).
     Wait,
-    /// Work done in attempts that settles once, by a kind's code (manifest §1).
+    /// Work done in attempts that settles once, by a kind's code (manifest §1, kinds §8).
     Effect,
 }
 

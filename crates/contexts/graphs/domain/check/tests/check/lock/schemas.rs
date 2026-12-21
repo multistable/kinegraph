@@ -2,7 +2,8 @@
 //! The schemas in an effect's manifest, as far as the check reads them (manifest §2, §3, §7;
 //! types §2.1): `config` is an exact object's, `x-takes` says one of three and `template` or
 //! `secret` stands only where text fits, `x-stated-by` names an object field of `config` that
-//! takes no expression, and a `$ref` where a position's type is read is refused as not checked.
+//! takes no expression, and a `$ref`, a `$dynamicRef`, an `anyOf` or a `oneOf` where a
+//! position's type is read is refused as not checked.
 
 use serde_json::{Value, json};
 
@@ -65,11 +66,17 @@ fn config_is_the_schema_of_an_exact_object() {
 /// Scenario: `cents` says `x-takes: literal`; `cents`, an integer, says `template`, and then
 /// `secret`; a position inside a list's items, inside `anyOf`, says `template` where it is an
 /// integer; a position with no type says `template` where its `const` is 5, or its `enum` lists
-/// numbers alone; and, in lock files that are taken, `template` stands where the type is text
-/// or null, where no type is named, and where an `enum` lists a text.
+/// numbers alone; `cents` says `template` where its type is an integer or null; `x-takes:
+/// bogus` stands in a schema under `config`'s `$defs`, and in a branch of a `oneOf` at a
+/// position that takes an expression, whose type is not read; a position says `template` where
+/// an `anyOf` gives it an integer or null, and where an `anyOf` gives it a `$ref`; and, in lock
+/// files that are taken, `template` stands where the type is text or null, where no type is
+/// named, and where an `enum` lists a text.
 ///
 /// Expected behavior:
-/// - one finding at each `x-takes` that is wrong, which says why;
+/// - one finding at each `x-takes` that is wrong, which says why, wherever it stands;
+/// - one finding at each `anyOf`, which this build does not check where it reads the type, and
+///   none of a `$ref` in its branch;
 /// - the others are taken.
 #[test]
 fn x_takes_says_one_of_three_and_template_or_secret_only_where_text_fits() {
@@ -109,6 +116,36 @@ fn x_takes_says_one_of_three_and_template_or_secret_only_where_text_fits() {
             "{narrowed}"
         );
     }
+    let at_cents = format!("{CONFIG}/properties/cents");
+    let nullable = json!({"type": ["integer", "null"], "x-takes": "template"});
+    assert_eq!(
+        refused_with(&at_cents, Some(nullable)),
+        [found(&format!("{at_cents}/x-takes"), template)]
+    );
+    let bogus =
+        "\"x-takes\" is one of expression, template, secret, and this value is none of them.";
+    let defined = json!({"Thing": {"type": "string", "x-takes": "bogus"}});
+    assert_eq!(
+        refused_with(&format!("{CONFIG}/$defs"), Some(defined)),
+        [found(&format!("{CONFIG}/$defs/Thing/x-takes"), bogus)]
+    );
+    let branch =
+        json!({"oneOf": [{"type": "string", "x-takes": "bogus"}], "x-takes": "expression"});
+    assert_eq!(
+        refused_with(&at, Some(branch)),
+        [found(&format!("{at}/oneOf/0/x-takes"), bogus)]
+    );
+    let unread = "This build does not check \"anyOf\" where the type of a position is read.";
+    for branches in [
+        json!({"anyOf": [{"type": "integer"}, {"type": "null"}], "x-takes": "template"}),
+        json!({"anyOf": [{"$ref": "#/$defs/Kind"}], "x-takes": "template"}),
+    ] {
+        assert_eq!(
+            refused_with(&at, Some(branches.clone())),
+            [found(&format!("{at}/anyOf"), unread)],
+            "{branches}"
+        );
+    }
     let fits = [
         json!({"type": ["string", "null"], "x-takes": "template"}),
         json!({"x-takes": "template"}),
@@ -125,11 +162,13 @@ fn x_takes_says_one_of_three_and_template_or_secret_only_where_text_fits() {
 /// Scenario: the port's `data` is stated by `data_schema`, which the configuration declares as
 /// an object; then it is left undeclared; declared as text; declared with `x-takes:
 /// expression`; or declared as an object in a configuration that says `x-takes` itself; and
-/// `x-stated-by` is a number.
+/// `x-stated-by` is a number; and the field is declared as a `oneOf` of two tagged objects.
 ///
 /// Expected behavior:
 /// - the first is taken;
-/// - each other has its one finding at `x-stated-by`, which names the field and says why.
+/// - each other has its one finding at `x-stated-by`, which names the field and says why;
+/// - the `oneOf` has one finding, at the keyword, which this build does not check where it
+///   reads the type, and none that the field holds no object.
 #[test]
 fn x_stated_by_names_an_object_field_of_config_that_takes_no_expression() {
     let object = json!({"type": "object"});
@@ -151,14 +190,22 @@ fn x_stated_by_names_an_object_field_of_config_that_takes_no_expression() {
     let message = "\"x-stated-by\" names a field of \"config\", and this value is no text.";
     let number = changed(stated_by(Some(object), None), at, Some(json!(7)));
     assert_eq!(refused(&number), [found(at, message)]);
+    let tagged = |tag: &str| json!({"type": "object", "properties": {"k": {"const": tag}}, "required": ["k"]});
+    let union = json!({"oneOf": [tagged("a"), tagged("b")]});
+    let at = "/kinds/0/config/properties/data_schema/oneOf";
+    let message = "This build does not check \"oneOf\" where the type of a position is read.";
+    assert_eq!(refused(&stated_by(Some(union), None)), [found(at, message)]);
 }
 
 /// Where the type of a position is read, a `$ref` or a `$dynamicRef` there is refused as not
-/// checked, since this build follows neither.
+/// checked, since this build follows neither, and so are an `anyOf` and a `oneOf`, whose
+/// branches it does not read; one keyword that two judgments meet has one finding.
 ///
 /// Scenario: the configuration is given by a `$ref`; the field that `x-stated-by` names is; a
-/// failure's details are, by a `$dynamicRef`; and `cents`, which says `x-takes: template`, holds
-/// a `$ref` beside its type.
+/// failure's details are, by a `$dynamicRef`, by an `anyOf` of an object or null, and by a
+/// `oneOf` of two objects; `cents`, which
+/// says `x-takes: template`, holds a `$ref` beside its type; and two `x-stated-by` name one field
+/// that a `$ref` gives its type.
 ///
 /// Expected behavior:
 /// - one finding, at the keyword, for each, and none of the type that it would have read.
@@ -185,6 +232,26 @@ fn a_ref_where_the_type_of_a_position_is_read_is_refused_as_not_checked() {
             &message("$dynamicRef")
         )]
     );
+    let nullable = json!({"anyOf": [{"type": "object"}, {"type": "null"}]});
+    assert_eq!(
+        refused_with(details, Some(nullable)),
+        [found(&format!("{details}/anyOf"), &message("anyOf"))]
+    );
+    let union = json!({"oneOf": [{"type": "object"}, {"type": "object", "required": ["a"]}]});
+    assert_eq!(
+        refused_with(details, Some(union)),
+        [found(&format!("{details}/oneOf"), &message("oneOf"))]
+    );
+    let twice = json!({
+        "type": "object",
+        "properties": {"data": {"x-stated-by": "data_schema"}, "more": {"x-stated-by": "data_schema"}}
+    });
+    let twice = changed(
+        stated_by(Some(json!({"$ref": "#/$defs/Schema"})), None),
+        "/kinds/0/ports/main/schema",
+        Some(twice),
+    );
+    assert_eq!(super::refused(&twice), [found(at, &message("$ref"))]);
     let cents = format!("{CONFIG}/properties/cents");
     let refused = refused_with(
         &cents,

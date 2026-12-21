@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The check of an effect's manifest: what manifest §7 refuses of it, but for its examples'
-//! ports and values (item 10) and an error type that the engine makes (item 11).
+//! ports and values (item 10), the arm of item 11 for an error type that the engine makes, and
+//! the error types that `non_retryable_error_types` names (item 12).
 
 use pointer::Pointer;
 use serde_json::{Map, Value};
@@ -110,8 +111,8 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
     let exact = schemas::object(config)
         && config.get("additionalProperties") == Some(&Value::Bool(false))
         && !config.contains_key("patternProperties");
-    let referred = schemas::referred(findings, at, config);
-    if !referred && !exact {
+    let unread = schemas::unread(findings, at, config);
+    if !unread && !exact {
         let message = "\"config\" is the schema of an exact object, which says \"type\": \
                        \"object\" and \"additionalProperties\": false, with no \
                        \"patternProperties\", and this schema does not.";
@@ -123,7 +124,7 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
             Some(Takes::Secret) => ("\"secret\"", "a secret is text"),
             Some(Takes::Expression) | None => return,
         };
-        if schemas::referred(findings, at, position) || schemas::takes_text(position) {
+        if schemas::unread(findings, at, position) || schemas::takes_text(position) {
             return;
         }
         let (quoted, gives) = read;
@@ -131,7 +132,7 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
             format!("\"x-takes\" says {quoted} at a position that text does not fit, and {gives}.");
         findings.add(at.key("x-takes"), message);
     });
-    !referred
+    !unread
 }
 
 /// Judges an effect's `ports`, at `at`: `main` alone, with the schema of what it emits, and no
@@ -216,8 +217,8 @@ fn main(
         };
         let field = field.as_object();
         let field_at = config_at.key("properties").key(name);
-        let referred = field.is_some_and(|field| schemas::referred(findings, &field_at, field));
-        if !referred && !field.is_some_and(schemas::object) {
+        let unread = field.is_some_and(|field| schemas::unread(findings, &field_at, field));
+        if !unread && !field.is_some_and(schemas::object) {
             let message = format!(
                 "\"x-stated-by\" names a field that holds an object, and {quoted} does not."
             );
@@ -267,7 +268,7 @@ fn failures(findings: &mut Findings, at: &Pointer, failures: &Value, namespace: 
         let details = failure.get("details");
         let details = details.and_then(|details| findings.schema(&at.key("details"), details));
         let details =
-            details.filter(|details| !schemas::referred(findings, &at.key("details"), details));
+            details.filter(|details| !schemas::unread(findings, &at.key("details"), details));
         if details.is_some_and(|details| !schemas::object(&details)) {
             let message = "An error's details are an object, and this schema's \"type\" does not \
                            say \"object\".";

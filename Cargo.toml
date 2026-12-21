@@ -20,8 +20,10 @@ members = [
     "crates/mechanisms/canonical",
     "crates/mechanisms/jsonata",
     "crates/mechanisms/predicate",
+    "crates/mechanisms/validator",
     "crates/utils/json-strategies",
     "crates/utils/listen",
+    "crates/utils/nesting",
     "crates/utils/pointer",
     "crates/utils/ui-files",
     "tools/replay",
@@ -59,6 +61,7 @@ deployed-spaces = { package = "kinegraph-deployed-spaces", path = "crates/contex
 graphs = { package = "kinegraph-graphs", path = "crates/formats/graphs" }
 json-strategies = { package = "kinegraph-json-strategies", path = "crates/utils/json-strategies" }
 listen = { package = "kinegraph-listen", path = "crates/utils/listen" }
+nesting = { package = "kinegraph-nesting", path = "crates/utils/nesting" }
 output = { package = "kinegraph-output", path = "crates/formats/output" }
 pointer = { package = "kinegraph-pointer", path = "crates/utils/pointer" }
 principals = { package = "kinegraph-principals", path = "crates/contexts/access/domain/principals" }
@@ -71,6 +74,11 @@ serde_json = { version = "1.0.157", default-features = false, features = ["float
 # The one reader of JSON whose tree keeps each number's text and each key in its place.
 jsonc-parser = { version = "0.34.2", default-features = false }
 sha2 = { version = "0.11.3", default-features = false }
+# Instants, read and written as types §2.6 writes them. `std` stays off, so
+# nothing can name a clock through it: the change that turns `std` on adds
+# `jiff::Timestamp::now` and `jiff::ZonedDateTime::now` to the disallowed methods
+# of `clippy.toml`. Held by a reader.
+jiff = { version = "1.1.0", default-features = false, features = ["alloc"] }
 
 # The lints, set once. A crate takes them with `[lints] workspace = true`. Each
 # is denied, so that `cargo clippy` alone refuses what CI refuses, but for the

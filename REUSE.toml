@@ -65,6 +65,7 @@ path = [
     "conformance/passed.txt",
     "conformance/vectors/*.jsonl",
     "contracts/**/*.json",
+    "crates/mechanisms/validator/tests/validator/referenced.json",
     "python/.python-version",
     "python/uv.lock",
     "tools/xtask/tests/reports/*.txt",
