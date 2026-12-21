@@ -1,17 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The laws that a step starts to hold (foundations §4: L1 to L4, L10 and L11), over generated documents of triggers and literal transforms, each checked into its graph, and over sequences of occurrences that start a run and then arrive for it.
+//! The laws that a step starts to hold (foundations §4: L1 to L4 and L9 to L11), over generated documents of triggers, literal transforms and waits of literal durations, each checked into its graph, and over sequences of occurrences that start a run and then arrive for it, its waits' timers among them.
+
+use std::num::NonZeroU32;
 
 use check::Graph;
+use graphs::Name;
 use json_strategies::values;
-use kinegraph_machine::{Step, ending, move_phase};
+use kinegraph_machine::{Step, ending, move_phase, root_tag, timer_key};
 use proptest::collection::vec;
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
 use proptest::test_runner::TestRunner;
-use proptest::{prop_assert, prop_assert_eq};
-use runs::{AttemptKey, Command, Ended, Occurrence, RunId, Settlement, State, Status, TimerKey};
+use proptest::{prop_assert, prop_assert_eq, prop_assert_ne};
+use runs::{
+    AttemptKey, Command, Ended, Instant, Occurrence, RunId, Settlement, State, Status, TimerKey,
+    TimerName,
+};
 use serde_json::{Value, json};
 
-use crate::{started, step};
+use crate::{now, started, step_at};
 
 /// The six joins, by name (foundations §2.2).
 const JOINS: [&str; 6] = [
@@ -23,31 +29,35 @@ const JOINS: [&str; 6] = [
     "all_failed",
 ];
 
-/// A generated case: a checked graph, the occurrences that arrive for its run in their order, the first a start, and the document's count of nodes.
+/// A generated case: a checked graph, the occurrences that arrive for its run in their order, each with the instant at which it is recorded, the first a start, and the document's count of nodes.
 #[derive(Clone, Debug)]
 struct Case {
     graph: Graph,
-    occurrences: Vec<Occurrence>,
+    occurrences: Vec<(Occurrence, Instant)>,
     nodes: usize,
 }
 
-/// Returns documents of one to three triggers and up to eight transforms whose values are literals of every form, each transform after any of the nodes before it in an order that has no cycle, with a join where it has more than one in-edge, the nodes written in any order, and an output that is a literal or left out.
-fn documents() -> impl Strategy<Value = (Value, usize, usize)> {
+/// A generated document: the document, its count of triggers and of nodes, and the ids of its waits in the order in which they were made.
+type Document = (Value, usize, usize, Vec<String>);
+
+/// Returns documents of one to three triggers and up to eight nodes after them, each a transform whose value is a literal of any form or a wait of a literal `duration_seconds`, each after any of the nodes before it in an order that has no cycle, with a join where it has more than one in-edge, the nodes written in any order, and an output that is a literal or left out.
+fn documents() -> impl Strategy<Value = Document> {
     (1_usize..=3, 0_usize..=8)
-        .prop_flat_map(|(triggers, transforms)| {
-            let reads: Vec<_> = (0..transforms)
+        .prop_flat_map(|(triggers, after)| {
+            let reads: Vec<_> = (0..after)
                 .map(|index| vec(any::<bool>(), triggers + index))
                 .collect();
             (
                 Just(triggers),
                 reads,
-                vec(0..JOINS.len(), transforms),
-                vec(values(), transforms),
-                Just((0..triggers + transforms).collect::<Vec<_>>()).prop_shuffle(),
+                vec(0..JOINS.len(), after),
+                vec(proptest::option::of(1_u32..=2_592_000), after),
+                vec(values(), after),
+                Just((0..triggers + after).collect::<Vec<_>>()).prop_shuffle(),
                 proptest::option::of(values()),
             )
         })
-        .prop_map(|(triggers, reads, joins, values, order, output)| {
+        .prop_map(|(triggers, reads, joins, waits, values, order, output)| {
             let id = |index: usize| {
                 if index < triggers {
                     format!("t{index}")
@@ -58,12 +68,12 @@ fn documents() -> impl Strategy<Value = (Value, usize, usize)> {
             let mut nodes: Vec<Value> = (0..triggers)
                 .map(|index| json!({"id": id(index), "kind": "on_start@1"}))
                 .collect();
-            let mut edges = Vec::new();
-            for (index, ((read, join), value)) in reads.iter().zip(&joins).zip(values).enumerate() {
+            let (mut edges, mut wait_ids) = (Vec::new(), Vec::new());
+            for (index, (((read, join), wait), value)) in
+                reads.iter().zip(&joins).zip(waits).zip(values).enumerate()
+            {
                 let me = triggers + index;
-                let from: Vec<usize> = read
-                    .iter()
-                    .enumerate()
+                let from: Vec<usize> = (read.iter().enumerate())
                     .filter(|(_, reads)| **reads)
                     .map(|(from, _)| from)
                     .collect();
@@ -71,8 +81,13 @@ fn documents() -> impl Strategy<Value = (Value, usize, usize)> {
                     from.iter()
                         .map(|from| json!({"from": id(*from), "to": id(me)})),
                 );
-                let mut node =
-                    json!({"id": id(me), "kind": "transform@1", "with": {"value": value}});
+                let mut node = match wait {
+                    Some(seconds) => {
+                        wait_ids.push(id(me));
+                        json!({"id": id(me), "kind": "wait@1", "with": {"duration_seconds": seconds}})
+                    }
+                    None => json!({"id": id(me), "kind": "transform@1", "with": {"value": value}}),
+                };
                 if from.len() > 1 {
                     node["join"] = json!(JOINS[*join]);
                 }
@@ -85,34 +100,78 @@ fn documents() -> impl Strategy<Value = (Value, usize, usize)> {
             if let Some(output) = output {
                 document["output"] = output;
             }
-            (document, triggers, count)
+            (document, triggers, count, wait_ids)
         })
 }
 
-/// Returns occurrences that may arrive after a start: another start of the run, a timer that fired and an attempt that settled, each under a key of any text.
-fn later() -> impl Strategy<Value = Occurrence> {
+/// An occurrence that may arrive after a start: one of any key, or the timer of a wait, by its place among the document's waits.
+#[derive(Clone, Debug)]
+enum Later {
+    /// Another start of the run, a timer that fired or an attempt that settled, under a key of any text.
+    Any(Box<Occurrence>),
+    /// The `timer_fired` of the wait at this place, counted around the document's waits.
+    Fire(usize),
+}
+
+/// Returns occurrences that may arrive after a start: another start of the run, a timer that fired and an attempt that settled, each under a key of any text, and the timer of one of the document's waits, which may fire more than once.
+fn later() -> impl Strategy<Value = Later> {
     prop_oneof![
-        values().prop_map(|event| started("t0", event)),
-        "(?s).{0,6}".prop_map(|key| Occurrence::TimerFired { key: TimerKey(key) }),
-        ("(?s).{0,6}", values()).prop_map(|(key, result)| Occurrence::AttemptSettled {
-            key: AttemptKey(key),
-            settlement: Settlement::Result(result)
-        }),
+        values().prop_map(|event| Later::Any(Box::new(started("t0", event)))),
+        "(?s).{0,6}"
+            .prop_map(|key| Later::Any(Box::new(Occurrence::TimerFired { key: TimerKey(key) }))),
+        ("(?s).{0,6}", values()).prop_map(|(key, result)| Later::Any(Box::new(
+            Occurrence::AttemptSettled {
+                key: AttemptKey(key),
+                settlement: Settlement::Result(result)
+            }
+        ))),
+        any::<usize>().prop_map(Later::Fire),
+        any::<usize>().prop_map(Later::Fire),
     ]
 }
 
-/// Returns generated cases whose documents the check takes: the run starts from one of its triggers with an event of any form, and up to four later occurrences arrive.
+/// Returns the `timer_fired` of the wait `node`'s first timer in the run `r1`.
+fn fire(node: &str) -> Occurrence {
+    let key = timer_key(
+        &RunId("r1".to_owned()),
+        &Name(node.to_owned()),
+        &root_tag(),
+        TimerName::Wait,
+        NonZeroU32::MIN,
+    );
+    Occurrence::TimerFired { key }
+}
+
+/// Returns generated cases whose documents the check takes: the run starts from one of its triggers with an event of any form; up to four later occurrences arrive, among them the timers of its waits; and then every wait's timer fires, in the order in which the waits were made, which puts each after the nodes that it reads, so that every run ends. Each occurrence is recorded an hour after the one before it.
 fn cases() -> impl Strategy<Value = Case> {
     (documents(), any::<usize>(), values(), vec(later(), 0..5)).prop_filter_map(
         "a document that the check takes",
-        |((document, triggers, nodes), pick, event, later)| {
+        |((document, triggers, nodes, waits), pick, event, later)| {
             let graph = check::check(
                 &check::parse(&document.to_string(), None).ok()?,
                 &check::LockFile::empty(),
             )
             .ok()?;
             let mut occurrences = vec![started(&format!("t{}", pick % triggers), event)];
-            occurrences.extend(later);
+            for later in later {
+                match later {
+                    Later::Any(occurrence) => occurrences.push(*occurrence),
+                    Later::Fire(place) if !waits.is_empty() => {
+                        occurrences.push(fire(&waits[place % waits.len()]));
+                    }
+                    Later::Fire(_) => {}
+                }
+            }
+            occurrences.extend(waits.iter().map(|wait| fire(wait)));
+            let mut at = now();
+            let occurrences = occurrences
+                .into_iter()
+                .map(|occurrence| {
+                    let recorded = (occurrence, at);
+                    at = at.later_by(3_600);
+                    recorded
+                })
+                .collect();
             Some(Case {
                 graph,
                 occurrences,
@@ -122,16 +181,16 @@ fn cases() -> impl Strategy<Value = Case> {
     )
 }
 
-/// Returns the steps that `occurrences` make, each of the state that the one before it gave, from no state, with the state before each.
+/// Returns the steps that `occurrences` make, each of the state that the one before it gave, from `from`, with the state before each.
 fn steps(
     graph: &Graph,
-    occurrences: &[Occurrence],
+    occurrences: &[(Occurrence, Instant)],
     from: Option<State>,
 ) -> Vec<(Option<State>, Step)> {
     let mut state = from;
     let mut steps = Vec::new();
-    for occurrence in occurrences {
-        let made = step(graph, state.as_ref(), occurrence).unwrap();
+    for (occurrence, at) in occurrences {
+        let made = step_at(graph, state.as_ref(), occurrence, *at).unwrap();
         steps.push((state.clone(), made.clone()));
         state = Some(made.state);
     }
@@ -158,11 +217,11 @@ const fn status(ended: &Ended) -> Status {
 fn the_same_arguments_give_the_same_step() {
     TestRunner::default()
         .run(&cases(), |case| {
-            for ((before, made), occurrence) in steps(&case.graph, &case.occurrences, None)
+            for ((before, made), (occurrence, at)) in steps(&case.graph, &case.occurrences, None)
                 .iter()
                 .zip(&case.occurrences)
             {
-                let again = step(&case.graph, before.as_ref(), occurrence).ok();
+                let again = step_at(&case.graph, before.as_ref(), occurrence, *at).ok();
                 prop_assert_eq!(again.as_ref(), Some(made));
                 let written =
                     |step: &Step| serde_json::to_string(&(&step.state, &step.commands)).ok();
@@ -239,20 +298,25 @@ fn the_log_only_grows_and_no_phase_moves_back() {
         .unwrap();
 }
 
-/// Law L4: an occurrence whose id was taken changes nothing, and so does any occurrence for a run that has ended.
+/// Law L4: an occurrence whose id was taken changes nothing, and so does one that names nothing open in the run, and any occurrence for a run that has ended.
 ///
-/// Scenario: 256 generated cases; every occurrence after the start, among them starts of the same run with other events, is applied to the state that the steps before it gave.
+/// Scenario: 256 generated cases; every occurrence after the start, among them starts of the same run with other events, timers of any key, the timers of its waits more than once, and attempts that settled, is applied to the state that the steps before it gave.
 ///
 /// Expected behavior:
-/// - each gives the state that it was applied to, and asks for no command.
+/// - each but the `timer_fired` of a timer that the state holds open gives the state that it was applied to, and asks for no command.
 #[test]
 fn a_duplicate_changes_nothing() {
     TestRunner::default()
         .run(&cases(), |case| {
-            for (before, made) in steps(&case.graph, &case.occurrences, None)
-                .into_iter()
-                .skip(1)
-            {
+            let made = steps(&case.graph, &case.occurrences, None);
+            for ((before, made), (occurrence, _)) in made.iter().zip(&case.occurrences).skip(1) {
+                if let Occurrence::TimerFired { key } = occurrence
+                    && before
+                        .as_ref()
+                        .is_some_and(|state| state.timers.contains_key(key))
+                {
+                    continue;
+                }
                 prop_assert_eq!(Some(&made.state), before.as_ref());
                 prop_assert!(made.commands.is_empty());
             }
@@ -261,27 +325,52 @@ fn a_duplicate_changes_nothing() {
         .unwrap();
 }
 
-/// Law L10: in a run that completed, every firing has settled.
+/// Law L9: a run that is not final has something open that its state names; of the six kinds, this build opens timers alone.
 ///
-/// Scenario: 256 generated cases; the state of the step that starts each run.
+/// Scenario: 256 generated cases; the state after each step.
 ///
 /// Expected behavior:
-/// - the run has completed, in the step that starts it, since every node is a trigger or a literal transform;
-/// - every firing has settled.
+/// - each state whose run is running holds a timer open, and no job.
+#[test]
+fn a_run_that_is_not_final_has_a_timer_open() {
+    TestRunner::default()
+        .run(&cases(), |case| {
+            for (_, made) in steps(&case.graph, &case.occurrences, None) {
+                if made.state.status == Status::Running {
+                    prop_assert!(!made.state.timers.is_empty());
+                    prop_assert!(made.state.jobs.is_empty());
+                }
+            }
+            Ok(())
+        })
+        .unwrap();
+}
+
+/// Law L10: in a run that completed, every firing has settled.
+///
+/// Scenario: 256 generated cases; the state after each step, and after the last, once every wait's timer has fired.
+///
+/// Expected behavior:
+/// - after the last step the run has completed, with a firing for each node, since every node is a trigger, a literal transform or a wait whose timer fired;
+/// - in each state whose run has completed, every firing has settled.
 #[test]
 fn a_completed_run_has_every_firing_settled() {
     TestRunner::default()
         .run(&cases(), |case| {
-            let (_, first) = &steps(&case.graph, &case.occurrences[..1], None)[0];
-            prop_assert_eq!(first.state.status, Status::Completed);
-            prop_assert_eq!(first.state.firings.len(), case.nodes);
-            prop_assert!(
-                first
-                    .state
-                    .firings
-                    .values()
-                    .all(|reached| reached.phase().is_settled())
-            );
+            let made = steps(&case.graph, &case.occurrences, None);
+            let last = &made.last().unwrap().1.state;
+            prop_assert_eq!(last.status, Status::Completed);
+            prop_assert_eq!(last.firings.len(), case.nodes);
+            for (_, made) in &made {
+                if made.state.status == Status::Completed {
+                    prop_assert!(
+                        made.state
+                            .firings
+                            .values()
+                            .all(|reached| reached.phase().is_settled())
+                    );
+                }
+            }
             Ok(())
         })
         .unwrap();
@@ -289,22 +378,39 @@ fn a_completed_run_has_every_firing_settled() {
 
 /// Law L11: the status that a step stores is the one that the foundations' list gives of the state, worked out again by the one function that the step uses.
 ///
-/// Scenario: 256 generated cases; the step that starts each run, whose run ends in it.
+/// Scenario: 256 generated cases; each step.
 ///
 /// Expected behavior:
-/// - `ending` of the step's state gives the ending that the step's `finish` carries, under the key of the run's end;
-/// - the status that the state stores is that ending's.
+/// - a step that asks `finish` asks it once, last, under the key of the run's end, with the ending that `ending` gives of the step's state, and the status that the state stores is that ending's;
+/// - a step whose run is still running has no ending: a timer is open.
 ///
 /// Every generated run completes, and a completed run's end settles nothing, so the state after the step is the state that the step decided its ending from. A run that ends otherwise comes with what makes it fail.
 #[test]
 fn the_status_worked_out_again_is_the_one_stored() {
     TestRunner::default()
         .run(&cases(), |case| {
-            let (_, first) = &steps(&case.graph, &case.occurrences[..1], None)[0];
-            let ended = ending(&case.graph, &first.state).unwrap();
-            prop_assert_eq!(first.state.status, status(&ended));
             let key = kinegraph_machine::finish_key(&RunId("r1".to_owned()));
-            prop_assert_eq!(&first.commands, &vec![Command::Finish { key, ended }]);
+            for (_, made) in steps(&case.graph, &case.occurrences, None) {
+                let finishes: Vec<&Command> = (made.commands.iter())
+                    .filter(|command| matches!(command, Command::Finish { key: _, ended: _ }))
+                    .collect();
+                match ending(&case.graph, &made.state) {
+                    Some(ended) if !finishes.is_empty() => {
+                        prop_assert_eq!(made.state.status, status(&ended));
+                        let finish = Command::Finish {
+                            key: key.clone(),
+                            ended,
+                        };
+                        prop_assert_eq!(finishes, vec![&finish]);
+                        prop_assert_eq!(made.commands.last(), Some(&finish));
+                    }
+                    Some(_) => prop_assert_ne!(made.state.status, Status::Running),
+                    None => {
+                        prop_assert_eq!(made.state.status, Status::Running);
+                        prop_assert!(finishes.is_empty());
+                    }
+                }
+            }
             Ok(())
         })
         .unwrap();

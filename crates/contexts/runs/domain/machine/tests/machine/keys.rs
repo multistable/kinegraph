@@ -4,8 +4,8 @@
 use std::num::NonZeroU32;
 
 use graphs::Name;
-use kinegraph_machine::{attempt_key, finish_key, job_key, root_tag};
-use runs::{RunId, Tag};
+use kinegraph_machine::{attempt_key, finish_key, job_key, root_tag, timer_key};
+use runs::{RunId, Tag, TimerName};
 
 /// Returns the run's id `id`.
 fn run(id: &str) -> RunId {
@@ -60,4 +60,44 @@ fn a_run_s_id_of_any_characters_is_written_in_its_canonical_form() {
     assert_eq!(job.0, format!(r#"[{written},["restock",[]]]"#));
     assert_eq!(first, Some(format!(r#"[[{written},["restock",[]]],1]"#)));
     assert_eq!(finish_key(&id).0, format!(r#"[{written},"finish"]"#));
+}
+
+/// A timer's key is the run's id, the firing, the timer's name and its number, in that order, the firing standing as the list of its node and its tag; the name is the one that a state writes.
+///
+/// Scenario: in the run `r1`, the keys of the first and of the second wait timer of the firing of `hold` under the root tag are made, and of the first under a tag that is not the root's; and the name `wait` is written as a state writes it.
+///
+/// Expected behavior:
+/// - the first is `["r1",["hold",[]],"wait",1]`, the second ends in `2`, and the third holds the tag as the list of its parts;
+/// - the name in the key is the text that a state writes for the timer's name.
+#[test]
+fn a_timer_s_key_is_the_canonical_form_of_its_parts() {
+    let first = timer_key(
+        &run("r1"),
+        &node("hold"),
+        &root_tag(),
+        TimerName::Wait,
+        NonZeroU32::MIN,
+    );
+    assert_eq!(first.0, r#"["r1",["hold",[]],"wait",1]"#);
+    let second = timer_key(
+        &run("r1"),
+        &node("hold"),
+        &root_tag(),
+        TimerName::Wait,
+        NonZeroU32::new(2).unwrap(),
+    );
+    assert_eq!(second.0, r#"["r1",["hold",[]],"wait",2]"#);
+    let tag = Tag(r#"["m","items",3]"#.to_owned());
+    let under = timer_key(
+        &run("r1"),
+        &node("hold"),
+        &tag,
+        TimerName::Wait,
+        NonZeroU32::MIN,
+    );
+    assert_eq!(under.0, r#"["r1",["hold",["m","items",3]],"wait",1]"#);
+    assert_eq!(
+        serde_json::to_value(TimerName::Wait).unwrap(),
+        serde_json::json!("wait")
+    );
 }
