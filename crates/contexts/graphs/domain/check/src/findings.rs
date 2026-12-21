@@ -27,6 +27,8 @@ pub(crate) enum Object {
     Edge,
     /// A node's configuration, under `with`, by its kind's name.
     Configuration(&'static str),
+    /// A node's configuration, under `with`, as its kind's manifest states it.
+    Configured,
     /// A case of a switch.
     Case,
     /// A lock file.
@@ -53,6 +55,7 @@ impl Object {
             Self::Node => "A node".to_owned(),
             Self::Edge => "An edge".to_owned(),
             Self::Configuration(kind) => format!("The configuration of a {kind}"),
+            Self::Configured => "The configuration of a node of this kind".to_owned(),
             Self::Case => "A case of a switch".to_owned(),
             Self::LockFile => "A lock file".to_owned(),
             Self::Manifest => "A manifest".to_owned(),
@@ -220,10 +223,35 @@ impl Findings {
     }
 }
 
-/// Returns whether `value` is written as an expression is, an object with the key `$expr`,
-/// which no literal is (document §4).
-pub(crate) fn expression(value: &Value) -> bool {
-    value
-        .as_object()
-        .is_some_and(|object| object.contains_key("$expr"))
+/// What a value is written as, where an expression may be asked for (document §4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Form {
+    /// A literal: any value but an object with the key `$expr`.
+    Literal,
+    /// An expression: an object with the one key `$expr`, whose value is text.
+    Expression,
+    /// An object with the key `$expr` that is no expression, and so no literal either: one with
+    /// another key, or whose `$expr` is not text.
+    NoExpression,
 }
+
+/// Returns what `value` is written as: a literal, an expression, or an object with the key
+/// `$expr` that is neither (document §4).
+pub(crate) fn expression(value: &Value) -> Form {
+    match value.as_object() {
+        Some(object) if object.contains_key("$expr") => {
+            let text = object.get("$expr").is_some_and(Value::is_string);
+            if object.len() == 1 && text {
+                Form::Expression
+            } else {
+                Form::NoExpression
+            }
+        }
+        Some(_) | None => Form::Literal,
+    }
+}
+
+/// The finding of an object with the key `$expr` that is no expression.
+pub(crate) const NO_EXPRESSION: &str = "An expression is an object with the one key \"$expr\", \
+                                        whose value is text, and this object, which holds \
+                                        \"$expr\", is not one.";
