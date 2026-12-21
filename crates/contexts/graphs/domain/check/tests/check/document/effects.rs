@@ -8,12 +8,8 @@ use graphs::{Join, Name};
 use kinegraph_check::{LockFile, Shape};
 use serde_json::{Value, json};
 
-use crate::document::{changed, checked, checked_beside, document, found};
+use crate::document::{NO_EXPRESSION, changed, checked, checked_beside, document, found};
 use crate::lock::{lock_file, pick, refund};
-
-/// The finding of an object with the key `$expr` that is no expression.
-const NO_EXPRESSION: &str = "An expression is an object with the one key \"$expr\", whose value \
-                             is text, and this object, which holds \"$expr\", is not one.";
 
 /// Returns the name of a node or a port.
 fn name(name: &str) -> Name {
