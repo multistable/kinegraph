@@ -9,8 +9,10 @@
 //! `to` was read; whether more than one enters it, on the `to`s that were read, since one more
 //! could only add to them. Whether a switch's port leads somewhere is judged where every edge's
 //! `from` was read and every edge that leaves the switch has its port read. An edge that leaves
-//! a node whose kind this build does not check is judged by no port of that node. Cycles are
-//! looked for along every edge whose two ends were read.
+//! a node whose kind this build does not check is judged by no port of that node, nor one that
+//! leaves a switch whose `cases` is left out, empty or no list, or whose case is no object, or a
+//! case's port or the default port no name. Cycles are looked for along every edge whose two
+//! ends were read.
 //!
 //! The edges that enter a node, counted for its join, are those that this module does not
 //! refuse as edges: a second edge of one `from`, `port` and `to`, which would be the same edge,

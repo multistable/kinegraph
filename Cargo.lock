@@ -580,6 +580,7 @@ dependencies = [
 name = "kinegraph-canonical"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-json-strategies",
  "proptest",
  "serde_json",
  "serde_json_canonicalizer",
@@ -591,6 +592,8 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "jsonc-parser",
  "kinegraph-graphs",
+ "kinegraph-json-strategies",
+ "kinegraph-nesting",
  "kinegraph-pointer",
  "proptest",
  "serde_json",
@@ -645,7 +648,12 @@ name = "kinegraph-machine"
 version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-graphs",
+ "kinegraph-runs",
 ]
+
+[[package]]
+name = "kinegraph-nesting"
+version = "0.1.0-alpha.0"
 
 [[package]]
 name = "kinegraph-output"
@@ -702,6 +710,7 @@ dependencies = [
  "kinegraph-access",
  "kinegraph-deployed-spaces",
  "kinegraph-listen",
+ "kinegraph-nesting",
  "kinegraph-output",
  "kinegraph-pointer",
  "kinegraph-principals",
@@ -719,6 +728,7 @@ dependencies = [
  "jiff",
  "kinegraph-access",
  "kinegraph-graphs",
+ "kinegraph-pointer",
  "proptest",
  "schemars",
  "serde",

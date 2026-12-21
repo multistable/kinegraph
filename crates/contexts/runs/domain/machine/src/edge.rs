@@ -3,7 +3,7 @@
 //!
 //! An edge reads a token, a firing or nothing under a tag (foundations §2.1), and [`edge_state`] reads only one that reads a firing. An edge has no state until that firing has settled, so a join that reads it waits. Its guard is read only where the edge would be taken were it to hold, and a guard that cannot be evaluated is never read as false: [`edge_state`] hands its failure back.
 
-use crate::Phase;
+use runs::Phase;
 
 /// The state of an edge under a tag, once what it reads has settled (foundations §2.2). A join takes one for each of its in-edges, whatever the edge reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,7 +49,8 @@ pub enum ErrorEdge {
 /// ```
 /// use std::convert::Infallible;
 ///
-/// use kinegraph_machine::{EdgeState, ErrorEdge, Phase, Port, edge_state};
+/// use kinegraph_machine::{EdgeState, ErrorEdge, Port, edge_state};
+/// use runs::Phase;
 ///
 /// let holds = || Ok::<_, Infallible>(true);
 /// let active = Port::Active(ErrorEdge::Absent);
