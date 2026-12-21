@@ -115,7 +115,7 @@ def fresh() -> None:
     WEIGHED.clear()
 
 
-def crashed(body: str) -> str:
+def crashed(body: dict[str, JsonValue]) -> str:
     """Returns the message of a body that fails its attempt as crashed, once the rest is judged.
 
     The body holds the job's key and the attempt's number, and passes its definition. A message
@@ -339,7 +339,9 @@ async def call(_job: Job, config: Keyed) -> Slip:
     return Slip(slip_id=f"{config.order_id} with {config.key}")
 
 
-def keyed(tmp_path: Path, value: str | None, at: str = "/key") -> Callable[[], str]:
+def keyed(
+    tmp_path: Path, value: str | None, at: str = "/key"
+) -> Callable[[], dict[str, JsonValue]]:
     """Returns an attempt at a call whose key is the secret `desk_key`, which holds the value."""
     KEYS.clear()
     FAILED.clear()
@@ -398,7 +400,7 @@ def test_a_failure_whose_type_holds_a_secret_leaves_withheld_and_unjudged(tmp_pa
     attempt = keyed(tmp_path, "shop.busy")
     FAILED[:] = [Busy("busy", retryable=True)]
 
-    body = json.loads(attempt())
+    body = attempt()
 
     assert body["failure"] == {"type": "[withheld]", "message": "busy", "retryable": True}
 

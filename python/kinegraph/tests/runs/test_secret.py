@@ -9,7 +9,14 @@ from pathlib import Path
 import pytest
 from pydantic import JsonValue, ValidationError
 
-from kinegraph.runs.calls import EffectGiven, EffectJob, Failure, SecretRead
+from kinegraph.runs.calls import (
+    EffectGiven,
+    EffectJob,
+    Failure,
+    SecretRead,
+    SettleFailure,
+    SettleResult,
+)
 from kinegraph.runs.secret import Filled, NotInForm, filled, withheld
 
 # A value that a test writes in a secret's file, invented for the tests.
@@ -347,9 +354,12 @@ def test_a_secret_name_out_of_form_is_refused_by_the_model(name: str) -> None:
         SecretRead.model_validate({"name": name, "at": "/key"})
 
 
-def body(part: str, settled: JsonValue, key: str = "k1") -> str:
-    """Returns the text of a body of `settle` that settles with what is given, as its part."""
-    return json.dumps({"protocol": 1, "key": key, "attempt": 1, part: settled})
+def body(part: str, settled: JsonValue, key: str = "k1") -> SettleResult | SettleFailure:
+    """Returns a body of `settle` that settles with what is given, as its part."""
+    if part == "result":
+        return SettleResult(protocol=1, key=key, attempt=1, result=settled)
+    failure = Failure.model_validate(settled)
+    return SettleFailure(protocol=1, key=key, attempt=1, failure=failure)
 
 
 def test_withholding_replaces_each_value_in_every_text_and_key_of_a_result() -> None:
@@ -369,7 +379,7 @@ def test_withholding_replaces_each_value_in_every_text_and_key_of_a_result() -> 
         "number": 2.5,
     }
 
-    left = json.loads(withheld(body("result", result), [INVENTED, "abc", "invented-too"]))
+    left = withheld(body("result", result), [INVENTED, "abc", "invented-too"])
 
     assert left == {
         "protocol": 1,
@@ -402,7 +412,7 @@ def test_withholding_reads_every_text_of_a_failure_and_nothing_else_of_the_body(
         "retryable": False,
     }
 
-    left = json.loads(withheld(body("failure", failure, "k-invented"), ["invented"]))
+    left = withheld(body("failure", failure, "k-invented"), ["invented"])
 
     assert left == {
         "protocol": 1,
@@ -428,7 +438,7 @@ def test_withholding_finds_the_longer_of_two_values_first_and_reads_nothing_agai
     """
     values = ["invented-key", "invented-key-long", "held]"]
 
-    left = json.loads(withheld(body("result", "invented-key-long, invented-key"), values))
+    left = withheld(body("result", "invented-key-long, invented-key"), values)
 
     assert left["result"] == "[withheld], [withheld]"
 
@@ -444,20 +454,20 @@ def test_two_keys_withheld_into_one_keep_the_later() -> None:
     values = ["first-invented", "second-invented"]
     result: JsonValue = {"first-invented": 1, "second-invented": 2}
 
-    left = json.loads(withheld(body("result", result), values))
+    left = withheld(body("result", result), values)
 
     assert left["result"] == {"[withheld]": 2}
 
 
-def test_withholding_with_no_value_long_enough_gives_the_text_it_was_given() -> None:
-    """With no value of four characters or more, what leaves is the very text given.
+def test_withholding_with_no_value_long_enough_gives_what_the_model_writes() -> None:
+    """With no value of four characters or more, what leaves is the body as its model writes it.
 
     Scenario: the values given are none, and one of three characters.
 
     Expected behavior:
-    - the text given is returned each time, as it is.
+    - the object given back is the one that the body's model writes, each time.
     """
     given = body("result", {"abc": "abc"})
 
-    assert withheld(given, []) is given
-    assert withheld(given, ["abc"]) is given
+    assert withheld(given, []) == json.loads(given.written())
+    assert withheld(given, ["abc"]) == json.loads(given.written())

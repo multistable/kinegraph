@@ -143,6 +143,4 @@ def serving(tls: ssl.SSLContext | None) -> Iterator[Desk]:
 
 def beat(at: Server, hold_seconds: int = 0) -> Answered[BeatReply] | Refused:
     """Returns what the server answers to one `beat`."""
-    return asyncio.run(
-        at.call(Context.runs, "beat", BEAT.written(), BeatReply, hold_seconds=hold_seconds)
-    )
+    return asyncio.run(at.call(Context.runs, "beat", BEAT, BeatReply, hold_seconds=hold_seconds))

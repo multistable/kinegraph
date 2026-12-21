@@ -172,7 +172,9 @@ class Effect(Generic[ConfigT, OutputT]):
         """Does the handler's work for an attempt at a job, as a test or a worker asks for it."""
         return await self._handler(job, config)
 
-    async def attempt(self, handed: EffectJob, *, secrets: Path | None = None) -> str:
+    async def attempt(
+        self, handed: EffectJob, *, secrets: Path | None = None
+    ) -> dict[str, JsonValue]:
         """Does one attempt at a job as a worker is handed it, and returns the body it settles with.
 
         `secrets` is the folder of secrets, as `KINEGRAPH_SECRETS` names it. Each secret that the
@@ -190,9 +192,11 @@ class Effect(Generic[ConfigT, OutputT]):
         where it did not, as a handler that raises `CancelledError` itself does, the worker fails
         the attempt as `attempt.crashed`.
 
-        The body is written, and judged by its model, and then each secret's value that the
-        attempt was given is withheld from it; what is given back is not judged again, as it is
-        what leaves the worker.
+        The body is given back as the JSON object that the worker writes: written by its model,
+        which judges it, and read back, and then each secret's value that the attempt was given is
+        withheld from its texts and its keys. It is not judged again: once a value was withheld,
+        it may no longer be in its model's form, as where an error type held one, and the engine
+        judges it, as it judges every body.
 
         Raises:
             NotInForm: Where a read of a secret names no position of the configuration that holds
@@ -210,12 +214,12 @@ class Effect(Generic[ConfigT, OutputT]):
             else:
                 values = made.values
                 body = await self._attempted(handed, made.config)
-            written = body.written()
+            settled = withheld(body, values)
         except NotInForm:
             raise
         except Exception as error:  # noqa: BLE001 -- every error fails the attempt, as it says
-            written = crashed(handed, _said(error)).written()
-        return withheld(written, values)
+            settled = withheld(crashed(handed, _said(error)), values)
+        return settled
 
     async def _attempted(self, handed: EffectJob, given: JsonValue) -> SettleResult | SettleFailure:
         """Does one attempt with its configuration given, and returns what it settles with.

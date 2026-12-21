@@ -31,6 +31,7 @@ import asyncio
 import contextlib
 import http.client
 import io
+import json
 import re
 import ssl
 import unicodedata
@@ -230,21 +231,27 @@ class Server:
         self,
         context: Literal[Context.intake, Context.runs, Context.releases, Context.access],
         name: str,
-        body: str,
+        body: Model | dict[str, JsonValue],
         reply: type[ReplyT] | TypeAdapter[ReplyT],
         *,
         hold_seconds: int = 0,
     ) -> Answered[ReplyT] | Refused:
         """Returns what the server answers to one call: the call's reply, or the refusal.
 
-        `context` is one of the contexts that take a call (API §1). `body` is the call's body, as
-        its model's `written` gives it, or as what the worker settles with gives it. `reply` reads
-        the call's reply: its model, or an adapter of the models of which it is one.
+        `context` is one of the contexts that take a call (API §1). `body` is the call's body: a
+        model, written as its schema takes it, or the JSON object of a body of `settle` that an
+        attempt gives, written as it is, which may no longer be in its model's form once a secret
+        was withheld from it, and which the engine judges. `reply` reads the call's reply: its
+        model, or an adapter of the models of which it is one.
         `hold_seconds` is how long the call asks the server to hold it (API §6), beyond which a
         reply is waited for 60 seconds.
         """
         path = f"/v1/spaces/{quote(self.space, safe='')}/{context}/{name}"
-        exchanged = await self._exchanged(path, body.encode(), hold_seconds)
+        if isinstance(body, Model):
+            written = body.written()
+        else:
+            written = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+        exchanged = await self._exchanged(path, written.encode(), hold_seconds)
         if isinstance(exchanged, Refused):
             return exchanged
         status, headers, given = exchanged

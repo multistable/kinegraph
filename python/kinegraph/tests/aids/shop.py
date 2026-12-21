@@ -89,12 +89,11 @@ def decorated(handler: object, **given: object) -> None:
 KIND = "as in `shop.refund@1`"
 
 
-def settled(body: str) -> dict[str, JsonValue]:
-    """Returns a body of `settle` as a worker writes it, once it has passed its definition."""
-    written = json.loads(body)
-    name = "SettleResult" if "result" in written else "SettleFailure"
-    validate(written, definition("worker.v1.json", name))
-    return written
+def settled(body: dict[str, JsonValue]) -> dict[str, JsonValue]:
+    """Returns a body of `settle` as an attempt gives it, once it has passed its definition."""
+    name = "SettleResult" if "result" in body else "SettleFailure"
+    validate(body, definition("worker.v1.json", name))
+    return body
 
 
 class Refund(BaseModel):

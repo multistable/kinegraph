@@ -176,9 +176,7 @@ def test_a_call_to_a_server_that_does_not_read_ends_within_its_bound(
     settle = SettleResult(protocol=1, key="k1", attempt=1, result="x" * 16_000_000)
 
     refused = asyncio.run(
-        Server.told(deaf, "shop", {}).call(
-            Context.runs, "settle", settle.written(), SettleReplyVerdict
-        )
+        Server.told(deaf, "shop", {}).call(Context.runs, "settle", settle, SettleReplyVerdict)
     )
 
     assert isinstance(refused, Refused)
