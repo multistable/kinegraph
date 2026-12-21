@@ -208,7 +208,7 @@ fn ties() -> [(Value, Value, Vec<Unmet>); 4] {
 ///   named `additionalProperties` first and then the one named `false`, and then one at `/q`;
 /// - each list is the same with the schema's keys turned.
 #[test]
-fn at_one_place_the_keyword_then_this_schema_s_then_what_was_found_order() {
+fn at_one_place_the_keyword_then_this_schema_s_order() {
     for (schema, value, expected) in ties() {
         assert_eq!(unmet(&schema, &value), expected, "{schema}");
         assert_eq!(
