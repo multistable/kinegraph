@@ -2,7 +2,7 @@
 //! What a step does not apply: a start from a graph that holds what this build does not carry out, refused once and whole; an occurrence with no run; a state of another revision; and a start from a node that is no trigger.
 
 use graphs::{KindName, KindVersion, Name};
-use kinegraph_machine::{NotApplied, NotCarriedOut, Revision, apply};
+use kinegraph_machine::{ExpressionField, NotApplied, NotCarriedOut, Revision, apply};
 use runs::{AttemptKey, Occurrence, Settlement, TimerKey};
 use serde_json::{Value, json};
 
@@ -73,7 +73,7 @@ fn things() -> Vec<Thing> {
     let transform = |id: &str, with: Value| json!({"id": id, "kind": "transform@1", "with": with});
     let expressed = |id: &str| NotCarriedOut::Expression {
         node: name(id),
-        field: "value".to_owned(),
+        field: ExpressionField::Value,
     };
     let mut guarded = transform("g", json!({"value": true}));
     guarded["when"] = json!({"$expr": "true"});
@@ -121,8 +121,13 @@ fn things() -> Vec<Thing> {
             refused: of_kind("c", "switch"),
         },
         after_start(
-            vec![json!({"id": "w", "kind": "wait@1", "with": {"duration_seconds": 60}})],
-            of_kind("w", "wait"),
+            vec![
+                json!({"id": "w", "kind": "wait@1", "with": {"duration_seconds": {"$expr": "input.s"}}}),
+            ],
+            NotCarriedOut::Expression {
+                node: name("w"),
+                field: ExpressionField::DurationSeconds,
+            },
         ),
         Thing {
             nodes: vec![],
@@ -135,7 +140,7 @@ fn things() -> Vec<Thing> {
 
 /// A start is refused where its graph holds what this build does not carry out, and the refusal names each such thing by its place, in the document's order.
 ///
-/// Scenario: one document for each thing: a transform's value that is an expression, one that holds an expression in a list, a transform's `value_schema`, a node's guard, an edge's guard, a switch, a wait, and an output that holds an expression in a list; one document that holds all of them; and one transform `x` that holds four: an expression in `value`, a `value_schema`, its own guard, and an in-edge with a guard.
+/// Scenario: one document for each thing: a transform's value that is an expression, one that holds an expression in a list, a transform's `value_schema`, a node's guard, an edge's guard, a switch, a wait whose `duration_seconds` is an expression, and an output that holds an expression in a list; one document that holds all of them; and one transform `x` that holds four: an expression in `value`, a `value_schema`, its own guard, and an in-edge with a guard.
 ///
 /// Expected behavior:
 /// - each document of one thing is refused with that thing alone, named by its node and field, its edge, its node and kind, or the output;
@@ -176,7 +181,7 @@ fn a_start_is_refused_with_each_thing_that_this_build_does_not_carry_out() {
         Some(NotApplied::NotCarriedOut(vec![
             NotCarriedOut::Expression {
                 node: name("x"),
-                field: "value".to_owned(),
+                field: ExpressionField::Value,
             },
             NotCarriedOut::ValueSchema { node: name("x") },
             NotCarriedOut::Guard { node: name("x") },
@@ -223,20 +228,21 @@ fn a_start_from_a_graph_with_an_effect_is_refused_naming_its_kind() {
 
 /// A refusal says the things that it names in one sentence: each after the colon in lower case, separated, and one full stop at the end.
 ///
-/// Scenario: a document of a start, a transform `g` with a guard and a wait `w` is started.
+/// Scenario: a document of a start, a transform `g` with a guard and a wait `w` whose `duration_seconds` is an expression is started.
 ///
 /// Expected behavior:
-/// - the refusal reads "The run is not started, since its graph holds what this build does not carry out: the guard of the node `g`; the node `w`, of the kind `wait@1`."
+/// - the refusal reads "The run is not started, since its graph holds what this build does not carry out: the guard of the node `g`; the expression in `duration_seconds` of the node `w`."
 #[test]
 fn a_refusal_names_each_thing_in_one_sentence() {
     let guarded = json!({"id": "g", "kind": "transform@1", "when": {"$expr": "true"}, "with": {"value": true}});
-    let wait = json!({"id": "w", "kind": "wait@1", "with": {"duration_seconds": 60}});
+    let wait =
+        json!({"id": "w", "kind": "wait@1", "with": {"duration_seconds": {"$expr": "input.s"}}});
     let said = refusal(&document(&[guarded, wait], None, None)).map(|refusal| refusal.to_string());
     assert_eq!(
         said.as_deref(),
         Some(
             "The run is not started, since its graph holds what this build does not carry out: \
-             the guard of the node `g`; the node `w`, of the kind `wait@1`."
+             the guard of the node `g`; the expression in `duration_seconds` of the node `w`."
         )
     );
 }
