@@ -8,10 +8,10 @@
 use std::collections::BTreeSet;
 
 use jsonschema::Draft;
+use pointer::Pointer;
 use serde_json::Value;
 
 use crate::Unread;
-use crate::pointer::{below, root};
 
 /// Returns the address of `value`, which tells one node of a schema from every other.
 fn address(value: &Value) -> usize {
@@ -30,26 +30,28 @@ fn gather(draft: Draft, schema: &Value, found: &mut BTreeSet<usize>) {
 /// Returns why the first node at or below `value`, which stands at `at`, in the order in which
 /// the schema is written, is not read: a subschema that states `$schema`, which would bring in
 /// a draft of its own, or `$id`, which would start a schema of its own.
-fn first(draft: Draft, value: &Value, at: &str, subschemas: &BTreeSet<usize>) -> Option<Unread> {
+fn first(
+    draft: Draft,
+    value: &Value,
+    at: &Pointer,
+    subschemas: &BTreeSet<usize>,
+) -> Option<Unread> {
     if subschemas.contains(&address(value)) {
         if value.get("$schema").is_some() {
             return Some(Unread::Draft {
-                at: below(at, "$schema"),
+                at: at.key("$schema"),
             });
         }
         if draft.create_resource_ref(value).id().is_some() {
-            return Some(Unread::Embedded {
-                at: below(at, "$id"),
-            });
+            return Some(Unread::Embedded { at: at.key("$id") });
         }
     }
     match value {
         Value::Object(keys) => {
-            (keys.iter()).find_map(|(key, inner)| first(draft, inner, &below(at, key), subschemas))
+            (keys.iter()).find_map(|(key, inner)| first(draft, inner, &at.key(key), subschemas))
         }
-        Value::Array(items) => (items.iter().enumerate()).find_map(|(index, inner)| {
-            first(draft, inner, &below(at, &index.to_string()), subschemas)
-        }),
+        Value::Array(items) => (items.iter().enumerate())
+            .find_map(|(index, inner)| first(draft, inner, &at.index(index), subschemas)),
         Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => None,
     }
 }
@@ -59,5 +61,5 @@ fn first(draft: Draft, value: &Value, at: &str, subschemas: &BTreeSet<usize>) ->
 pub(crate) fn stated_below_the_root(draft: Draft, schema: &Value) -> Option<Unread> {
     let mut subschemas = BTreeSet::new();
     gather(draft, schema, &mut subschemas);
-    first(draft, schema, &root(), &subschemas)
+    first(draft, schema, &Pointer::root(), &subschemas)
 }

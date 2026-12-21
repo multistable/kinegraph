@@ -2,9 +2,10 @@
 //! A schema read once, and the keywords of it that a value does not meet.
 
 use jsonschema::{Draft, PatternOptions, PatternSyntax};
+use pointer::Pointer;
 use serde_json::Value;
 
-use crate::pointer::{below, compare, root};
+use crate::pointer::compare;
 use crate::subschemas::stated_below_the_root;
 use crate::unmet::unmet;
 use crate::{Unmet, Unread};
@@ -51,14 +52,14 @@ impl Validator {
     ///
     /// assert!(Validator::new(&json!({"type": "integer"})).is_ok());
     /// let draft_4 = json!({"$schema": "http://json-schema.org/draft-04/schema#"});
-    /// let at = "/$schema".to_owned();
-    /// assert_eq!(Validator::new(&draft_4).err(), Some(Unread::Draft { at }));
+    /// let unread = Validator::new(&draft_4).err();
+    /// assert!(matches!(unread, Some(Unread::Draft { at }) if at.as_str() == "/$schema"));
     /// ```
     pub fn new(schema: &Value) -> Result<Self, Unread> {
         let draft = Draft::default().detect(schema);
         if draft != Draft::Draft202012 && draft != Draft::Draft7 {
             return Err(Unread::Draft {
-                at: below(&root(), "$schema"),
+                at: Pointer::root().key("$schema"),
             });
         }
         if let Some(unread) = stated_below_the_root(draft, schema) {

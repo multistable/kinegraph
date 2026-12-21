@@ -3,6 +3,7 @@
 //! unmet at the list, and `propertyNames`, which gives one at the object for a key.
 
 use kinegraph_validator::{Found, Unmet};
+use pointer::Pointer;
 use serde_json::json;
 
 use crate::unmet;
@@ -18,9 +19,9 @@ use crate::unmet;
 fn unevaluated_items_gives_one_unmet_at_the_list() {
     let schema = json!({"prefixItems": [{"type": "string"}], "unevaluatedItems": false});
     let one = Unmet {
-        at: String::new(),
+        at: Pointer::root(),
         keyword: "unevaluatedItems".to_owned(),
-        keyword_at: "/unevaluatedItems".to_owned(),
+        keyword_at: crate::at("/unevaluatedItems"),
         expected: json!(false),
         found: Found::Array,
     };
@@ -41,9 +42,9 @@ fn unevaluated_items_gives_one_unmet_at_the_list() {
 fn property_names_gives_the_object_and_the_key_s_kind() {
     let schema = json!({"properties": {"o": {"propertyNames": {"maxLength": 1}}}});
     let one = Unmet {
-        at: "/o".to_owned(),
+        at: crate::at("/o"),
         keyword: "maxLength".to_owned(),
-        keyword_at: "/properties/o/propertyNames/maxLength".to_owned(),
+        keyword_at: crate::at("/properties/o/propertyNames/maxLength"),
         expected: json!(1),
         found: Found::String,
     };

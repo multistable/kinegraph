@@ -156,7 +156,7 @@ fn a_schema_is_read_in_the_two_drafts_and_no_other() {
     ] {
         let schema = json!({"$schema": uri});
         let unread = Some(Unread::Draft {
-            at: "/$schema".to_owned(),
+            at: crate::at("/$schema"),
         });
         assert_eq!(Validator::new(&schema).err(), unread, "{uri} is not read");
     }

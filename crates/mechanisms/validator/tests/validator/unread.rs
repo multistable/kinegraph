@@ -80,7 +80,7 @@ fn a_reference_into_the_schema_resolves() {
 #[test]
 fn a_pattern_that_the_regex_crate_does_not_read_is_unread() {
     let draft_7 = "http://json-schema.org/draft-07/schema#";
-    let at = |at: &str| Some(Unread::Pattern { at: at.to_owned() });
+    let at = |at: &str| Some(Unread::Pattern { at: crate::at(at) });
     for pattern in ["(?=a)", "(a)\\1", "("] {
         let schema = json!({"properties": {"a": {"pattern": pattern}}});
         assert_eq!(unread(&schema), at("/properties/a/pattern"), "{schema}");
@@ -133,7 +133,7 @@ fn a_schema_that_its_draft_refuses_is_unread() {
     ] {
         assert_eq!(
             unread(&schema),
-            Some(Unread::Schema { at: at.to_owned() }),
+            Some(Unread::Schema { at: crate::at(at) }),
             "{schema}"
         );
     }
@@ -154,8 +154,8 @@ fn a_schema_that_its_draft_refuses_is_unread() {
 #[test]
 fn only_the_root_states_its_draft_and_its_id() {
     let draft_7 = "http://json-schema.org/draft-07/schema#";
-    let draft = |at: &str| Some(Unread::Draft { at: at.to_owned() });
-    let embedded = |at: &str| Some(Unread::Embedded { at: at.to_owned() });
+    let draft = |at: &str| Some(Unread::Draft { at: crate::at(at) });
+    let embedded = |at: &str| Some(Unread::Embedded { at: crate::at(at) });
     for (schema, expected) in [
         (
             json!({"properties": {"a": {"$schema": "http://json-schema.org/draft-04/schema#"}}}),
@@ -214,9 +214,9 @@ fn a_reference_to_a_draft_s_own_schema_resolves_into_that_schema() {
         "properties": {"type": {"anyOf": [{"type": "integer"}]}}
     });
     let one = Unmet {
-        at: "/type".to_owned(),
+        at: crate::at("/type"),
         keyword: "anyOf".to_owned(),
-        keyword_at: "/properties/type/anyOf".to_owned(),
+        keyword_at: crate::at("/properties/type/anyOf"),
         expected: Value::Null,
         found: Found::Number,
     };

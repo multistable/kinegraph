@@ -1,50 +1,40 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Pointers (RFC 6901): the root, one read from the package's path text, one a step below
-//! another, and the one order in which two are compared. Every pointer that the crate gives is
-//! made here.
+//! The one order in which two pointers are compared, and the pointer that the package's path
+//! text writes. Every other pointer is built from the root, a step at a time.
 
 use std::cmp::Ordering;
 
-/// One step of a pointer as it is compared: an index of a list, by its number, comes before a
-/// key, which is compared by its text.
+use pointer::{Pointer, Step, array_index};
+
+/// One step of a pointer as it is compared: a step written as a whole number with no leading
+/// zero, a list's index or an object's key alike, is read as that number and comes before every
+/// other step; the rest by text.
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
-enum Step {
-    /// A step that is written as a whole number with no leading zero.
-    Index(u64),
-    /// Any other step, with `~1` and `~0` read back as `/` and `~`.
-    Key(String),
+enum Order {
+    /// A step written as a whole number with no leading zero.
+    Number(usize),
+    /// Any other step, as its text.
+    Text(String),
 }
 
-/// Returns the step that `token` writes.
-fn step(token: &str) -> Step {
-    match token.parse::<u64>() {
-        Ok(number) if number.to_string() == token => Step::Index(number),
-        Ok(_) | Err(_) => Step::Key(token.replace("~1", "/").replace("~0", "~")),
+/// Returns how `step` is compared.
+fn order(step: String) -> Order {
+    match array_index(&step) {
+        Some(number) => Order::Number(number),
+        None => Order::Text(step),
     }
 }
 
-/// Returns the steps of `pointer`, from the whole value down.
-fn steps(pointer: &str) -> Vec<Step> {
-    pointer.split('/').skip(1).map(step).collect()
-}
-
 /// Compares two pointers step by step, so that a pointer comes before every pointer below it.
-pub(crate) fn compare(one: &str, other: &str) -> Ordering {
-    steps(one).cmp(&steps(other))
-}
-
-/// Returns the pointer to the whole value, or to the whole schema.
-pub(crate) const fn root() -> String {
-    String::new()
+pub(crate) fn compare(one: &Pointer, other: &Pointer) -> Ordering {
+    one.steps().map(order).cmp(other.steps().map(order))
 }
 
 /// Returns the pointer that the package's path text writes, which is a pointer as RFC 6901
-/// writes one.
-pub(crate) fn from_path(text: &str) -> String {
-    text.to_owned()
-}
-
-/// Returns `pointer` with the key `key` added as one more step.
-pub(crate) fn below(pointer: &str, key: &str) -> String {
-    format!("{pointer}/{}", key.replace('~', "~0").replace('/', "~1"))
+/// writes one: each of its steps, read back as the RFC reads one, written again.
+pub(crate) fn from_path(text: &str) -> Pointer {
+    let steps: Vec<Step> = (text.split('/').skip(1))
+        .map(|step| Step::Key(step.replace("~1", "/").replace("~0", "~")))
+        .collect();
+    Pointer::of(&steps)
 }

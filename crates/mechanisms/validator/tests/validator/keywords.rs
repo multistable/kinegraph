@@ -38,9 +38,9 @@ fn check(rows: &Value) {
         ] = <&[Value; 8]>::try_from(row.as_array().unwrap().as_slice()).unwrap();
         assert_eq!(unmet(schema, passes), [], "{schema} takes {passes}");
         let one = Unmet {
-            at: at.as_str().unwrap().to_owned(),
+            at: crate::at(at.as_str().unwrap()),
             keyword: keyword.as_str().unwrap().to_owned(),
-            keyword_at: keyword_at.as_str().unwrap().to_owned(),
+            keyword_at: crate::at(keyword_at.as_str().unwrap()),
             expected: expected.clone(),
             found: found(kind),
         };

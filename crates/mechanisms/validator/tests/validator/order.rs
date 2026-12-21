@@ -3,6 +3,7 @@
 //! the schema, step by step, with an index read as a number; and no order of keys changes it.
 
 use kinegraph_validator::{Found, Unmet, Validator};
+use pointer::Pointer;
 use proptest::collection::vec;
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
 use proptest::prop_assert_eq;
@@ -56,7 +57,7 @@ fn what_a_value_does_not_meet_comes_by_pointer_into_the_value_then_into_the_sche
         "a/b": "z",
         "a": "x"
     });
-    let pointers: Vec<(String, String)> = (unmet(&schema, &value).into_iter())
+    let pointers: Vec<(Pointer, Pointer)> = (unmet(&schema, &value).into_iter())
         .map(|each| (each.at, each.keyword_at))
         .collect();
     let expected = [
@@ -69,12 +70,12 @@ fn what_a_value_does_not_meet_comes_by_pointer_into_the_value_then_into_the_sche
         ("/n", "/properties/n/minimum"),
         ("/n", "/properties/n/multipleOf"),
     ]
-    .map(|(at, keyword_at)| (at.to_owned(), keyword_at.to_owned()));
+    .map(|(at, keyword_at)| (crate::at(at), crate::at(keyword_at)));
     assert_eq!(pointers, expected);
     let first = Unmet {
-        at: "/a".to_owned(),
+        at: crate::at("/a"),
         keyword: "type".to_owned(),
-        keyword_at: "/properties/a/type".to_owned(),
+        keyword_at: crate::at("/properties/a/type"),
         expected: json!("integer"),
         found: Found::String,
     };

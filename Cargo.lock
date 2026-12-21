@@ -687,6 +687,7 @@ name = "kinegraph-validator"
 version = "0.1.0-alpha.0"
 dependencies = [
  "jsonschema",
+ "kinegraph-pointer",
  "proptest",
  "serde_json",
 ]

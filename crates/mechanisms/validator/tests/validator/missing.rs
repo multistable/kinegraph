@@ -2,6 +2,7 @@
 //! A key that is not there: missing at the key that is required, and never null.
 
 use kinegraph_validator::{Found, Unmet};
+use pointer::Pointer;
 use serde_json::json;
 
 use crate::unmet;
@@ -17,9 +18,9 @@ use crate::unmet;
 #[test]
 fn a_required_key_that_is_not_there_is_missing_at_the_key() {
     let missing = |at: &str, keyword_at: &str, expected| Unmet {
-        at: at.to_owned(),
+        at: crate::at(at),
         keyword: "required".to_owned(),
-        keyword_at: keyword_at.to_owned(),
+        keyword_at: crate::at(keyword_at),
         expected,
         found: Found::Missing,
     };
@@ -77,9 +78,9 @@ fn a_key_that_another_requires_is_missing_at_the_key() {
         json!({"$schema": "http://json-schema.org/draft-07/schema#", "dependencies": needs});
     for (schema, keyword) in [(later, "dependentRequired"), (draft_7, "dependencies")] {
         let one = Unmet {
-            at: "/b".to_owned(),
+            at: crate::at("/b"),
             keyword: keyword.to_owned(),
-            keyword_at: format!("/{keyword}"),
+            keyword_at: Pointer::root().key(keyword),
             expected: needs.clone(),
             found: Found::Missing,
         };

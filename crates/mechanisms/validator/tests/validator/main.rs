@@ -21,7 +21,15 @@ mod unread;
 #[cfg(test)]
 use kinegraph_validator::{Unmet, Validator};
 #[cfg(test)]
+use pointer::Pointer;
+#[cfg(test)]
 use serde_json::Value;
+
+/// Returns the pointer that `text` writes.
+#[cfg(test)]
+fn at(text: &str) -> Pointer {
+    text.parse().unwrap()
+}
 
 /// Returns what `value` does not meet of `schema`, which is read.
 #[cfg(test)]

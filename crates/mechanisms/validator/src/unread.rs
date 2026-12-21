@@ -5,8 +5,9 @@
 use jsonschema::ReferencingError;
 use jsonschema::ValidationError;
 use jsonschema::error::ValidationErrorKind;
+use pointer::Pointer;
 
-use crate::pointer::{below, from_path, root};
+use crate::pointer::from_path;
 
 /// Why a schema cannot be read, with a pointer (RFC 6901) into the schema where one is known.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -16,13 +17,13 @@ pub enum Unread {
     /// draft of its own there.
     Draft {
         /// Where the `$schema` stands in the schema.
-        at: String,
+        at: Pointer,
     },
     /// A subschema below the root states `$id`, which would start a schema of its own there, so
     /// that a pointer from the root no longer reaches its keywords. Only the root may state it.
     Embedded {
         /// Where the `$id` stands in the schema.
-        at: String,
+        at: Pointer,
     },
     /// A `$ref` or a `$dynamicRef` does not resolve inside the schema: it names another
     /// document, which is never fetched, or a pointer or an anchor that leads nowhere in the
@@ -34,12 +35,12 @@ pub enum Unread {
     /// `patternProperties`.
     Pattern {
         /// Where the pattern stands in the schema.
-        at: String,
+        at: Pointer,
     },
     /// The schema is no schema of its draft: the draft's own schema refuses it at `at`.
     Schema {
         /// Where in the schema the draft's own schema finds it wrong.
-        at: String,
+        at: Pointer,
     },
 }
 
@@ -51,7 +52,7 @@ impl Unread {
             ValidationErrorKind::Referencing(reference) => match reference {
                 ReferencingError::UnknownSpecification { specification: _ }
                 | ReferencingError::CircularMetaschema { uri: _ } => Self::Draft {
-                    at: below(&root(), "$schema"),
+                    at: Pointer::root().key("$schema"),
                 },
                 ReferencingError::Unretrievable { uri: _, source: _ }
                 | ReferencingError::PointerToNowhere { pointer: _ }
