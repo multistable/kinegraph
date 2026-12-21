@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The four names of graphs that are read back from JSON as they are written.
+
+use kinegraph_graphs::{ErrorType, KindName, KindVersion, Name};
+use serde_json::json;
+
+/// A name in a document, a kind's name and its version, and an error type are read back as they are written.
+///
+/// Scenario: `refund`, `shop.refund`, `1` and `shop.busy` are read from JSON, each as its name.
+///
+/// Expected behavior:
+/// - each holds the text that was written, and writes it again.
+#[test]
+fn each_name_is_read_back_as_it_is_written() {
+    let name: Name = serde_json::from_value(json!("refund")).unwrap();
+    let kind: KindName = serde_json::from_value(json!("shop.refund")).unwrap();
+    let version: KindVersion = serde_json::from_value(json!("1")).unwrap();
+    let error: ErrorType = serde_json::from_value(json!("shop.busy")).unwrap();
+    assert_eq!(
+        (
+            name.0.as_str(),
+            kind.0.as_str(),
+            version.0.as_str(),
+            error.0.as_str()
+        ),
+        ("refund", "shop.refund", "1", "shop.busy")
+    );
+    let written = [json!(name), json!(kind), json!(version), json!(error)];
+    assert_eq!(
+        written,
+        [
+            json!("refund"),
+            json!("shop.refund"),
+            json!("1"),
+            json!("shop.busy")
+        ]
+    );
+}

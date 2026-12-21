@@ -280,6 +280,15 @@ def fresh() -> None:
             },
             id="a-key-that-the-model-refuses",
         ),
+        pytest.param(
+            {**GIVEN, "by_line": {"order_id": "a"}, "order_id": "order_id"},
+            {
+                "at": "/order_id",
+                "expected": "Input should be a valid integer, unable to parse string as an integer",
+                "found": "string",
+            },
+            id="a-key-that-the-model-refuses-whose-text-another-place-holds",
+        ),
     ],
 )
 def test_a_configuration_that_its_model_refuses_fails_the_attempt_with_its_violation(
@@ -290,14 +299,16 @@ def test_a_configuration_that_its_model_refuses_fails_the_attempt_with_its_viola
     Scenario: the attempt is handed a configuration that the model refuses at one place, which
     some readings of pydantic's place pass beside: a union's member that pydantic names, an
     index read against the list around it, a tag that names a key, a place that holds a value
-    that Python takes as equal and JSON writes apart.
+    that Python takes as equal and JSON writes apart, a place that holds the text of a key that
+    the model refuses.
 
     Expected behavior:
     - the attempt fails with `config.violated`, which another attempt cannot mend;
-    - its details are the violation: the place as a JSON Pointer into the configuration as it
-      arrived, or one above it where two places hold equal values, where the model refuses a key
-      or where no place holds the value refused, or the place beside it that holds a value equal
-      to one that the model made; pydantic's words for what it expected; and the kind of what the
+    - its details are the violation: the place, as a JSON Pointer into the configuration as it
+      arrived, where the value refused is the fault's own and no other place holds one equal to
+      it, and else one above the fault, or, where the value refused is not the fault's own, such
+      as a value that the model made or the text of a key that it refuses, the place beside it
+      that holds an equal value; pydantic's words for what it expected; and the kind of what the
       place holds;
     - its message names the kind, what was expected and the place;
     - the body holds the job's key and the attempt's number, and passes its definition;
