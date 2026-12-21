@@ -49,7 +49,7 @@ fn the_schema_is_a_string_with_the_rfc_s_pattern() {
     assert!(Pointer::inline_schema());
 }
 
-/// The schema's pattern takes a text where the parse reads one, and refuses it where the parse refuses it.
+/// The schema's pattern, as ECMA-262 reads it, takes a text where the parse reads one, and refuses it where the parse refuses it.
 ///
 /// Scenario: every text of at most five characters of `/`, `~`, `0`, `1` and `a`, 3,906 in all, then 256 generated texts of any characters, are each matched by the pattern and parsed.
 ///
