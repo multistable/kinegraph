@@ -147,14 +147,16 @@ def examples_of(
         except ValidationError as error:
             first = error.errors()[0]
             loc = list(first["loc"])
-            # The deepest place that `loc` reaches in what was written, so that a union's label,
-            # which names no place, is not written as one; one past it where a member is missing.
-            deepest = max(_reached(given, loc), key=len)
+            # A union's label in `loc`, a member's name or the tag that picked it, may name no
+            # place of what was written, or one that is not the field refused, where the tag is
+            # also a field's name: the place is the one that the last step to reach one reaches,
+            # and one past it where a member is missing.
+            last = list(_reached(given, loc))[-1]
             if first["type"] == "missing":
-                deepest = (*deepest, loc[-1])
+                last = (*last, loc[-1])
             why = (
                 f"an example's configuration, as the manifest writes it, is not read by "
-                f"`{config.__qualname__}` at `{_pointer(deepest)}`: {first['msg']}. A model may "
+                f"`{config.__qualname__}` at `{_pointer(last)}`: {first['msg']}. A model may "
                 "write what it does not read, such as a computed field or a field whose two "
                 "aliases differ"
             )
@@ -252,7 +254,9 @@ def _reached(
     """Returns each place of a configuration that a reading of `steps` names, and what it holds.
 
     A step is read as a key of an object or an index of an array, where the value holds it, or as
-    a label, such as the name of a union's member, which names no place.
+    a label, such as the name of a union's member, which names no place. The places are in the
+    order of `steps`: each place that a step reaches first comes after those that the steps
+    before it reached, so the last is one that the last step to reach a place reaches.
     """
     reached: dict[tuple[str | int, ...], JsonValue] = {(): given}
     for step in steps:

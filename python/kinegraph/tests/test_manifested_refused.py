@@ -9,8 +9,9 @@ handler's form and of its failures is in `test_handlers_refused.py`.
 import functools
 import wsgiref
 from collections.abc import Callable
+from datetime import UTC, datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, Literal
 
 import pytest
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, JsonValue, computed_field
@@ -273,6 +274,44 @@ async def either(job: Job, config: Either) -> Slip:
     return Slip(slip_id=job.key + str(config.v))
 
 
+class Emailed(BaseModel):
+    """A notice sent by email, whose way is also the name of a field."""
+
+    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
+
+    type: Literal["email"]
+    """The way that the notice is sent."""
+    email: str
+    """The address."""
+    sent_at: Annotated[datetime, Field(ge=datetime(2000, 1, 1, tzinfo=UTC))]
+    """When it was sent, this century."""
+
+
+class Texted(BaseModel):
+    """A notice sent by text message."""
+
+    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
+
+    type: Literal["sms"]
+    """The way that the notice is sent."""
+    phone: str
+    """The number."""
+
+
+class Noticed(BaseModel):
+    """What a notice of a refund takes."""
+
+    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
+
+    notice: Annotated[Emailed | Texted, Field(discriminator="type")]
+    """The notice, of the way that its `type` names."""
+
+
+async def noticed(job: Job, config: Noticed) -> Slip:
+    """Send a notice of a refund."""
+    return Slip(slip_id=job.key + config.notice.type)
+
+
 class Blob(BaseModel):
     """What a blob takes, or gives."""
 
@@ -290,6 +329,12 @@ async def blob(job: Job, config: Blob) -> Slip:
 async def blobbed(job: Job, config: Order) -> Blob:
     """Give a blob."""
     return Blob(data=(job.key + config.order_id).encode())
+
+
+# An email whose date its model does not read, sent last century.
+LATE = Emailed.model_construct(
+    type="email", email="desk@shop.invalid", sent_at=datetime(1999, 12, 31, tzinfo=UTC)
+)
 
 
 @pytest.mark.parametrize(
@@ -417,6 +462,12 @@ async def blobbed(job: Job, config: Order) -> Blob:
             },
             "is not read by `Negated` at `/line/limit`: Input should be greater than or equal to 0",
             id="example-of-a-value-that-the-model-makes",
+        ),
+        pytest.param(
+            noticed,
+            {"examples": [Example(Noticed.model_construct(notice=LATE), Slip(slip_id="r"))]},
+            "is not read by `Noticed` at `/notice/sent_at`: Input should be greater than or equal",
+            id="example-of-a-union-whose-tag-is-a-field-s-name",
         ),
         pytest.param(
             blob,
