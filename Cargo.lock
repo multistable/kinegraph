@@ -569,10 +569,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-json-strategies"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "proptest",
+ "serde_json",
+]
+
+[[package]]
 name = "kinegraph-jsonata"
 version = "0.1.0-alpha.0"
 dependencies = [
  "jsonata-core",
+ "kinegraph-json-strategies",
  "proptest",
  "serde_json",
 ]
@@ -623,6 +632,7 @@ dependencies = [
 name = "kinegraph-predicate"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-json-strategies",
  "proptest",
  "regex",
  "serde_json",

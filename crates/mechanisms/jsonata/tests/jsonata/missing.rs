@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What an expression does with an operand that is missing, which is `JSONata`'s own rule, and that what is missing stays missing: no null is made of it, and what would hold it leaves it out.
 
+use json_strategies::twins;
 use kinegraph_jsonata::Expression;
 use proptest::prop_assert_eq;
 use serde_json::{Value, json};
 
 use crate::equality::runner;
-use crate::values::twins;
 
 /// Returns what `text` gives over `data`.
 fn evaluated(text: &str, data: &Value) -> Option<Value> {
