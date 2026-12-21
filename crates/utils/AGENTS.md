@@ -5,7 +5,8 @@
 - **A `Pointer` holds a text that RFC 6901 writes, and no other:** empty, or steps each led by `/`, with `~` followed by `0` or `1` alone. It is built from keys and indexes, or read through its parse, which serde reads it with too, and its schema's pattern, as ECMA-262 reads it, takes the texts that the parse reads. Held by `a_text_that_does_not_start_with_a_slash_is_refused`, `a_tilde_that_escapes_nothing_is_refused_at_its_byte`, `a_pointer_is_written_as_its_text_and_read_through_the_parse` and `the_pattern_takes_what_the_parse_reads`.
 - **A pointer reads back as the steps that built it, as text,** `~1` read before `~0`, as the RFC orders them. Held by `a_pointer_reads_back_as_its_steps_and_is_read_from_its_text` and `a_step_reads_its_escapes_in_the_rfc_s_order`.
 - **A step is an index only as the RFC writes one:** `0`, or digits with no sign and no leading zero. Held by `a_text_that_the_rfc_writes_as_no_index_is_none`.
-- **A bracket or a brace opens a level of nesting only outside texts in double quotes,** inside which a backslash escapes the byte after it; a closing bracket or brace closes one level, whichever opened it. The bound is each caller's, which cites its number's page. Held by `what_stands_inside_a_text_opens_nothing`, `a_closed_level_is_counted_no_more` and `a_level_past_the_bound_is_found_where_it_opens`.
+- **A bracket or a brace opens a level of nesting only outside texts in double quotes,** inside which a backslash escapes the byte after it; a closing bracket or brace closes one level, whichever opened it. Held by `what_stands_inside_a_text_opens_nothing`, `a_closed_level_is_counted_no_more` and `a_level_past_the_bound_is_found_where_it_opens`.
+- **The bound is each caller's, which cites its number's page.** Held, for the number, by `a_body_nests_no_deeper_than_256` and `a_file_nested_as_deep_as_the_bound_is_parsed`, and for the citation by a reader.
 - **Change this file in the change that adds a crate to the row, or a rule of its own.**
 
 ## Map
@@ -23,9 +24,7 @@ Owns, each in RFC 6901's sense:
 - **pointer**: a JSON Pointer, from the whole of a value down to one value in it. The empty pointer is the whole value.
 - **step**, of a pointer: one key of an object or one index of a list, which the RFC calls a reference token. Its text does not tell a key from an index.
 
-Owns, of JSON's bytes:
-
-- **nesting**: how many objects and lists stand open at once, counted outside texts in double quotes. A value that is no object and no list nests 0 deep, and an object or a list one deeper than the deepest value that it holds.
+Reads **nests**, of a value, as the [bounds](../../docs/spec/bounds.md) page defines it, and counts it in JSON's bytes outside texts in double quotes.
 
 Owns, in the sense of the checks of properties over JSON:
 
