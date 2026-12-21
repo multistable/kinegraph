@@ -2,11 +2,13 @@
 """The models of the worker's calls: what they read, what they write, and that they are current."""
 
 import json
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import jsonschema
 import pytest
 from generated import Checked, checked
+from jobs import written
 from pydantic import JsonValue, TypeAdapter, ValidationError
 from schemas import schema, validate
 
@@ -367,3 +369,44 @@ def test_a_model_that_the_schema_does_not_say_is_stale(
     - the other fails, and the check leaves it as it was.
     """
     assert checked(tmp_path, MODEL, "worker", there, planted) == Checked(exits=exits, left=True)
+
+
+@pytest.mark.parametrize(
+    ("at", "expected"),
+    [
+        pytest.param(datetime(2026, 12, 21, 9, 30, tzinfo=UTC), "2026-12-21T09:30:00Z", id="whole"),
+        pytest.param(
+            datetime(2026, 12, 21, 9, 30, 1, 123456, tzinfo=UTC),
+            "2026-12-21T09:30:01.123456Z",
+            id="fraction",
+        ),
+        pytest.param(
+            datetime(2026, 12, 21, 9, 30, 1, 123450, tzinfo=UTC),
+            "2026-12-21T09:30:01.12345Z",
+            id="closing-zero",
+        ),
+        pytest.param(
+            datetime(2026, 12, 21, 9, 30, 1, 100000, tzinfo=UTC),
+            "2026-12-21T09:30:01.1Z",
+            id="closing-zeros",
+        ),
+        pytest.param(
+            datetime(2026, 12, 21, 10, 30, 1, 500000, tzinfo=timezone(timedelta(hours=1))),
+            "2026-12-21T09:30:01.5Z",
+            id="another-offset",
+        ),
+    ],
+)
+def test_the_tests_write_a_deadline_as_the_engine_writes_an_instant(
+    at: datetime, expected: str
+) -> None:
+    """The tests write a job's deadline in the one form in which the engine writes an instant.
+
+    Scenario: fixed instants, as the clock gives them one time in ten: a whole second, a fraction,
+    fractions whose microseconds end in zeros, and one at another offset.
+
+    Expected behavior:
+    - each is written in UTC with `Z`, with no fraction where there is none, and with no `0` at
+      the end of the fraction.
+    """
+    assert written(at) == expected
