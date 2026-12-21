@@ -44,13 +44,14 @@ fn holds_a_function(gives: &Gives) -> bool {
     }
 }
 
-/// A path of keys and indexes is a read of them, from the whole of the value, however it names the whole; a path that binds a name by `#`, or keeps a list by `[]`, is none, and gives anything with that read.
+/// A path of keys and indexes is a read of them, from the whole of the value, however it names the whole; a path that binds a name by `#`, or keeps a list by `[]`, is none, and gives anything with that read. A read says the keys and indexes that lead from the whole to where it starts, and those that it reads from there.
 ///
-/// Scenario: `order.lines[-1].sku`, `$.order.lines[-1].sku` and `$$.order.lines[-1].sku`; then `items#$i.id` and `items[].id`.
+/// Scenario: `order.lines[-1].sku`, `$.order.lines[-1].sku` and `$$.order.lines[-1].sku`; then `items#$i.id` and `items[].id`; then the read of `price` in `order.lines[parts[price > 10]]`, which stands within two filters.
 ///
 /// Expected behavior:
 /// - each of the first three is the read of `order`, `lines`, the last item and `sku`, from the whole;
-/// - each of the last two gives anything, with the read of `items.id`.
+/// - each of the next two gives anything, with the read of `items.id`;
+/// - the last starts where `order.lines.parts` reaches, and reads `price` from there.
 #[test]
 fn a_path_of_keys_and_indexes_is_a_read_of_them() {
     let read = Gives::Read(Read::new(
@@ -77,6 +78,14 @@ fn a_path_of_keys_and_indexes_is_a_read_of_them() {
             "{text}"
         );
     }
+    let expression = Expression::parse("order.lines[parts[price > 10]]").unwrap();
+    let within = expression.reads()[0];
+
+    assert_eq!(
+        within.within().cloned().collect::<Vec<_>>(),
+        keys(&["order", "lines", "parts"])
+    );
+    assert_eq!(within.steps(), keys(&["price"]));
 }
 
 /// Each operator gives by its row: a test of equality, `and` and `or` a boolean, an ordering a boolean, a test of membership a boolean, arithmetic a number, and a joining, by `&` or by a template, text, each with its operands; a literal among them gives itself.
@@ -262,7 +271,7 @@ fn a_bound_name_is_no_function_and_a_named_function_gives_a_function() {
 type Written = (&'static [&'static str], &'static [&'static str]);
 
 /// Each text that the reads check reads, with each of its reads, in order.
-const READS: [(&str, &[Written]); 5] = [
+const READS: [(&str, &[Written]); 8] = [
     (
         "order.lines[price > 10].sku",
         &[
@@ -281,18 +290,27 @@ const READS: [(&str, &[Written]); 5] = [
     ("order.*.total", &[(&[], &["order"])]),
     ("a ? b.c : 1", &[(&[], &["a"]), (&[], &["b", "c"])]),
     ("x[$$.a > 0]", &[(&[], &["a"]), (&[], &["x"])]),
+    ("x.$.a", &[(&[], &["x", "a"])]),
+    ("x^(a)", &[(&[], &["x"]), (&["x"], &["a"])]),
+    (
+        "x{a: b}",
+        &[(&[], &["x"]), (&["x"], &["a"]), (&["x"], &["b"])],
+    ),
 ];
 
-/// What an expression reads is each read that it is worked out from: a filter reads within each item of what it filters, however deep the filters stand, `$$` reads from the whole wherever it stands, and a step that is no key ends the read.
+/// What an expression reads is each read that it is worked out from: a filter reads within each item of what it filters, however deep the filters stand, and so do a sort's terms and a grouping's keys and values; `$$` reads from the whole wherever it stands, `$` within a path adds no step, and a step that is no key ends the read.
 ///
-/// Scenario: `order.lines[price > 10].sku`, `order.lines[parts[price > 10]].sku`, `order.*.total`, `a ? b.c : 1` and `x[$$.a > 0]`.
+/// Scenario: `order.lines[price > 10].sku`, `order.lines[parts[price > 10]].sku`, `order.*.total`, `a ? b.c : 1`, `x[$$.a > 0]`, `x.$.a`, `x^(a)` and `x{a: b}`.
 ///
 /// Expected behavior:
 /// - the first reads `price` within each item of `order.lines`, and `order.lines.sku`;
 /// - the second reads `price` within each item of `parts` within each item of `order.lines`, then `parts` within each item of `order.lines`, and `order.lines.sku`;
 /// - the third reads `order` alone;
 /// - the fourth reads `a` and `b.c`;
-/// - the last reads `a` from the whole, within the filter, and `x`.
+/// - the fifth reads `a` from the whole, within the filter, and `x`;
+/// - the sixth reads `x.a`;
+/// - the seventh reads `x`, and `a` within each item of it;
+/// - the last reads `x`, and `a` and `b` within each item of it.
 #[test]
 fn an_expression_reads_what_it_is_worked_out_from() {
     for (text, expected) in READS {

@@ -124,13 +124,14 @@ fn other_names_and_functions_are_parsed() {
 
 /// The first refusal is the one that a text is given: one too long before one unread, one unread before one too deep, and one too deep before what the text may not write, of which the first is the one that the walk meets, depth first and from left to right, each tree before the trees that it holds, and a path's names before its steps.
 ///
-/// Scenario: a text one past its length that names `$now`; an unread text that names `$now`; around lists as deep as make the whole 64 deep, and a level deeper, a sum with a call of `$now` and a function written with `function`; then a function whose body writes `??`, `$now()` on either side of `??`, a list of `$now()` and of `a ?? b`, the same with `$now()` a list deeper, `$now().a@$random`, and a list of `(a ?? b)` and of a function.
+/// Scenario: a text one past its length that names `$now`; an unread text that names `$now`; around lists as deep as make the whole 64 deep, and a level deeper, a sum with a call of `$now` and a function written with `function`; then a function whose body writes `??`, `$now()` on either side of `??`, a list of `$now()` and of `a ?? b`, the same with `$now()` a list deeper, `$now().a@$random`, a list of `(a ?? b)` and of a function, `$now() ~> $random()` and `$random() ~> $now()`.
 ///
 /// Expected behavior:
 /// - the first is refused as too long, and the second as unread;
 /// - each around the first lists is refused for the function, and each around the second as deep;
 /// - the function is refused as one written, each `??` that `$now()` stands beside as the operator, and each list that opens with `$now()` for `$now`, however deep it stands;
-/// - the path is refused for `$random`, the name that it binds, and the last list as the operator.
+/// - the path is refused for `$random`, the name that it binds, and the last list as the operator;
+/// - each `~>` is refused for the name on its left.
 #[test]
 fn a_text_is_given_the_first_of_its_refusals() {
     let long = format!("$now() + {}", "1".repeat(MOST_CHARACTERS));
@@ -163,4 +164,6 @@ fn a_text_is_given_the_first_of_its_refusals() {
     assert_eq!(refusal("[[$now()], a ?? b]"), Some(names("$now")));
     assert_eq!(refusal("$now().a@$random"), Some(names("$random")));
     assert_eq!(refusal("[(a ?? b), function($x) { 1 }]"), Some(coalesces));
+    assert_eq!(refusal("$now() ~> $random()"), Some(names("$now")));
+    assert_eq!(refusal("$random() ~> $now()"), Some(names("$random")));
 }
