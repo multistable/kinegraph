@@ -5,19 +5,11 @@ use kinegraph_check::{Pointer, parse};
 use proptest::collection::vec;
 use proptest::num::f64::{NEGATIVE, NORMAL, POSITIVE, SUBNORMAL, ZERO};
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
-use proptest::test_runner::{Config, TestRunner};
+use proptest::test_runner::TestRunner;
 use proptest::{prop_assert, prop_assert_eq};
 use serde_json::{Map, Number, Value};
 
 use crate::parsing::FILE;
-
-/// Returns a runner of 256 cases that writes no file of the cases that failed.
-fn runner() -> TestRunner {
-    TestRunner::new(Config {
-        failure_persistence: None,
-        ..Config::default()
-    })
-}
 
 /// Returns values nested three deep: any finite double, any 64-bit integer, and texts and keys of any characters.
 fn values() -> impl Strategy<Value = Value> {
@@ -80,7 +72,7 @@ fn pointers(value: &Value, at: &Pointer, found: &mut Vec<Pointer>) {
 /// - each value in it, the whole among them, has a location.
 #[test]
 fn a_value_that_serde_json_writes_is_parsed_back_into_itself() {
-    runner()
+    TestRunner::default()
         .run(&values(), |value| {
             for text in [
                 serde_json::to_string(&value).unwrap(),

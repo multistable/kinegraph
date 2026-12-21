@@ -3,19 +3,11 @@
 
 use kinegraph_predicate::Test;
 use proptest::prelude::any;
-use proptest::test_runner::{Config, TestRunner};
+use proptest::test_runner::TestRunner;
 use proptest::{prop_assert, prop_assert_eq};
 use serde_json::{Value, json};
 
 use crate::values::{changed, twins};
-
-/// Returns a runner of 256 cases that writes no file of the cases that failed.
-fn runner() -> TestRunner {
-    TestRunner::new(Config {
-        failure_persistence: None,
-        ..Config::default()
-    })
-}
 
 /// Returns what each test that compares says of `subject` against `value`: `equals`, `not_equals`, `in` a list of it, and `contains` in a list of the subject.
 fn compared(subject: &Value, value: &Value) -> [bool; 4] {
@@ -35,7 +27,7 @@ fn compared(subject: &Value, value: &Value) -> [bool; 4] {
 /// - `equals`, `in` and `contains` hold, and `not_equals` does not, each way round.
 #[test]
 fn values_made_equal_are_equal_by_every_test_that_compares() {
-    runner()
+    TestRunner::default()
         .run(&twins(), |(one, other)| {
             prop_assert_eq!(compared(&one, &other), [true; 4]);
             prop_assert_eq!(compared(&other, &one), [true; 4]);
@@ -52,7 +44,7 @@ fn values_made_equal_are_equal_by_every_test_that_compares() {
 /// - `equals`, `in` and `contains` do not hold, and `not_equals` does, each way round.
 #[test]
 fn a_value_changed_at_one_position_is_equal_by_no_test() {
-    runner()
+    TestRunner::default()
         .run(&(twins(), any::<u64>()), |((one, _), seed)| {
             let other = changed(&one, seed);
             prop_assert!(one != other);
