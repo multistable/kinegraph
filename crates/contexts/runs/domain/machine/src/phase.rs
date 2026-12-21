@@ -14,7 +14,7 @@ pub enum Phase {
     Succeeded,
     /// It failed: its work failed; or, before any work was asked for, its configuration could not be worked out or did not pass, or a guard that it reads could not be evaluated; or its run ended while it was running, with `run.ended`.
     Failed,
-    /// It did no work: its join was not satisfied and no in-edge failed; its own guard was false; its run ended before it started; it is a collect whose map failed or was skipped; or it is a trigger other than the one that started its run.
+    /// It did no work: its join was not satisfied and no in-edge failed; its own guard was false; its run ended before it started; it is a collect whose map did not succeed; or it is a trigger other than the one that started its run.
     Skipped,
     /// It did no work: its join was not satisfied, and an in-edge failed.
     UpstreamFailed,
