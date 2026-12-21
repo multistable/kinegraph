@@ -228,15 +228,16 @@
         },
         "at": {
           "type": "string",
-          "description": "A JSON Pointer (RFC 6901) into `config` to the position that the value fills: a `/` and a key for each step, with `~0` for `~` and `~1` for `/`.",
-          "pattern": "^(/([^/~]|~[01])*)+$"
+          "pattern": "^(/([^~/]|~[01])*)*$",
+          "description": "A JSON Pointer (RFC 6901) into `config` to the position that the value fills, which is never the whole configuration, and so never empty.",
+          "minLength": 1
         }
       },
       "required": [
         "name",
         "at"
       ],
-      "description": "A read of a secret: the secret's name, and the position in the configuration that its value fills."
+      "description": "A read of a secret: the secret's name, and the position in the configuration that its value fills, which is never the whole configuration, so a read at the whole is refused."
     },
     "SecretName": {
       "type": "string",
@@ -487,6 +488,7 @@
       "properties": {
         "at": {
           "type": "string",
+          "pattern": "^(/([^~/]|~[01])*)*$",
           "description": "A JSON Pointer (RFC 6901) to the position in the value, empty where the whole value is meant, as for a bound."
         },
         "expected": {
@@ -494,7 +496,7 @@
           "description": "What the schema, the bound or the rule expected there."
         },
         "found": {
-          "type": "string",
+          "$ref": "#/$defs/Found",
           "description": "The kind of value that was found there, or `missing` where a required key, or the whole value, is not there."
         }
       },
@@ -504,6 +506,46 @@
         "found"
       ],
       "description": "Where a value does not pass, what was expected there, and the kind of value that was found."
+    },
+    "Found": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "null",
+          "description": "`null`."
+        },
+        {
+          "type": "string",
+          "const": "boolean",
+          "description": "`true` or `false`."
+        },
+        {
+          "type": "string",
+          "const": "number",
+          "description": "A number, whole or not."
+        },
+        {
+          "type": "string",
+          "const": "string",
+          "description": "A string."
+        },
+        {
+          "type": "string",
+          "const": "array",
+          "description": "An array."
+        },
+        {
+          "type": "string",
+          "const": "object",
+          "description": "An object."
+        },
+        {
+          "type": "string",
+          "const": "missing",
+          "description": "No value at all: a key that is required and not there, or no value where the whole value is meant."
+        }
+      ],
+      "description": "The kind of value that stands at a position, or `missing` where no value stands, as at a key that a schema requires. It is written as its word, such as `boolean`."
     }
   }
 }

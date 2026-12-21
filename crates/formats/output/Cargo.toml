@@ -22,6 +22,8 @@ serde = { version = "1.0.228", default-features = false, features = ["derive", "
 serde_json.workspace = true
 
 [dev-dependencies]
+# The worker's values, which the tests share with runs', name the kind that a violation found.
+found.workspace = true
 # The tests validate the pages' examples, planted faults and the types' output against the generated schemas. It fetches nothing, since every feature is off.
 jsonschema = { version = "0.64.1", default-features = false }
 # The tests read `crates/map.toml`.

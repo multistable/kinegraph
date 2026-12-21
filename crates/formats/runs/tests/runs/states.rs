@@ -74,10 +74,10 @@ fn state() -> Option<State> {
                     ("amount".to_owned(), json!(12.5)),
                     ("token".to_owned(), Value::Null),
                 ]),
-                secrets: vec![SecretRead {
-                    name: "shop-key".parse().ok()?,
-                    at: "/token".to_owned(),
-                }],
+                secrets: vec![SecretRead::new(
+                    "shop-key".parse().ok()?,
+                    "/token".parse().ok()?,
+                )?],
             },
         )]),
         timers: BTreeMap::from([(
