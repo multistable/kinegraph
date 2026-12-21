@@ -407,11 +407,12 @@ def _namespaced(stated: manifest.Effect) -> None:
 
 
 def _said(error: Exception) -> str:
-    """Returns an error's class and text as a traceback says them, in text that UTF-8 writes.
+    """Returns an error as Python says it in a traceback, as text that UTF-8 can always write.
 
     The standard library says `<exception str() failed>` for a text that cannot be read, and a lone
-    surrogate is written as its escape. So a crashed body cannot be refused or fail to be written:
-    its type is a constant, it holds no details and no wait, and `message` has no bound.
+    surrogate is written as its escape. The crashed body that holds it is one that the models
+    cannot refuse: its type is a constant, it holds no details and no wait, and `message` has no
+    bound.
     """
     said = "".join(traceback.format_exception_only(error)).rstrip("\n")
     return said.encode("utf-8", "backslashreplace").decode("utf-8")
@@ -421,12 +422,14 @@ def _violation(error: ValidationError, given: JsonValue) -> Violation:
     """Returns the first place where a configuration does not pass its model, as a violation.
 
     `at` is the place of each reading of pydantic's `loc` against the configuration that holds
-    the value that pydantic refused, or one past it where a member is missing, and where more than
-    one place is left, or none, the deepest place that they share. So `at` is the fault's place
-    or one above it, never beside it, and above it only where two places hold equal values, or
-    where the value refused is one that the model made, such as by a validator, which no place
-    holds. `expected` is pydantic's message, and `found` the kind of what `at` holds, or `missing`
-    (errors §1).
+    the value that pydantic refused, as JSON writes it, or one past it where a member is missing,
+    and where more than one place is left, or none, the deepest place that they share. So `at` is
+    the fault's place, or one above it where two places hold equal values, where the model refuses
+    a key, or where the value refused is one that the model made, such as by a validator, and no
+    place holds; and it is beside the fault in one case alone, where the model made the value
+    refused and another reading's place holds one equal to it, as pydantic's `input` does not say
+    whether the model made it. `expected` is pydantic's message, and `found` the kind of what `at`
+    holds, or `missing` (errors §1).
     """
     first = error.errors()[0]
     loc = list(first["loc"])
