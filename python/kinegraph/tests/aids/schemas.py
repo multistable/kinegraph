@@ -32,6 +32,16 @@ def schema(name: str) -> dict[str, JsonValue]:
     return json.loads((SCHEMAS / name).read_text("utf-8"))
 
 
+def definition(name: str, defined: str) -> dict[str, JsonValue]:
+    """Returns one definition of a schema of `contracts/schemas/`, to be read alone.
+
+    It holds the schema's dialect and its definitions, and refers to the one named, so that no
+    keyword of the schema's root judges what it reads.
+    """
+    whole = schema(name)
+    return {"$schema": whole["$schema"], "$defs": whole["$defs"], "$ref": f"#/$defs/{defined}"}
+
+
 @cache
 def _found(pattern: str) -> TypeAdapter[str]:
     """Returns pydantic's reader of a text that `pattern` is found in."""

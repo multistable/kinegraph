@@ -7,6 +7,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use kinegraph_settings::{Given, Layer, NotRead, Settings, read};
 
+/// The variables of a `sqlite` store whose file is not in the tests' folder, which a start makes no refusal of: a server in production is given them, since it states its store (settings §4).
+pub(crate) const SQLITE: [(&str, &str); 2] = [
+    ("KINEGRAPH_STORE_KIND", "sqlite"),
+    ("KINEGRAPH_STORE_DATA", "production.db"),
+];
+
 /// How many files the tests have written so far, so that each has a name of its own.
 static WRITTEN: AtomicUsize = AtomicUsize::new(0);
 

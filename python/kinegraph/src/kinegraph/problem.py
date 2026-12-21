@@ -11,7 +11,7 @@ Written from `contracts/schemas/problem.v1.json`, and never by hand, by:
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, JsonValue, RootModel
 
@@ -113,15 +113,23 @@ class TooLargeDetails(Model):
     """The most bytes that the route takes in a body."""
 
 
-class MalformedDetails(Model):
-    """The details of `malformed`, said as a violation says them (types §2.5). They never hold the value."""
+class Found(StrEnum):
+    """The kind of value that stands at a position, or `missing` where no value stands, as at a key that a schema requires. It is written as its word, such as `boolean`."""
 
-    at: Annotated[str, Field(pattern="^(/([^~/]|~[01])*)*$")]
-    """A JSON Pointer (RFC 6901) to the position in the body, empty where the whole body is meant."""
-    expected: str
-    """What the route takes there."""
-    found: str
-    """The kind of value that is there; `missing` where a member that the route needs, or the whole body, is not there; or `not JSON` where the body is not JSON."""
+    null = "null"
+    """`null`."""
+    boolean = "boolean"
+    """`true` or `false`."""
+    number = "number"
+    """A number, whole or not."""
+    string = "string"
+    """A string."""
+    array = "array"
+    """An array."""
+    object = "object"
+    """An object."""
+    missing = "missing"
+    """No value at all: a key that is required and not there, or no value where the whole value is meant."""
 
 
 class Speak(RootModel[int]):
@@ -175,3 +183,14 @@ class ForbiddenDetails(Model):
     """The permission that the request needs."""
     role: Role | None = None
     """The principal's role in the space. Where a route names no space, it is there only where the credential is for every space."""
+
+
+class MalformedDetails(Model):
+    """The details of `malformed`, said as a violation says them (types §2.5). They never hold the value."""
+
+    at: Annotated[str, Field(pattern="^(/([^~/]|~[01])*)*$")]
+    """A JSON Pointer (RFC 6901) to the position in the body, empty where the whole body is meant."""
+    expected: str
+    """What the route takes there."""
+    found: Found | Literal["not JSON"]
+    """The kind of value that is there, or `not JSON` where the body is not JSON."""

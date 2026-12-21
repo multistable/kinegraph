@@ -4,9 +4,10 @@
 use std::num::NonZeroU8;
 
 use access::{Check, Permission, Role};
+use found::Found;
 use kinegraph_output::{
-    CredentialRefusedDetails, ForbiddenDetails, MalformedDetails, Problem, Reason, Refusal,
-    SenderUnprovenDetails, TooLargeDetails, VersionUnspokenDetails, generated,
+    CredentialRefusedDetails, ForbiddenDetails, MalformedDetails, MalformedFound, Problem, Reason,
+    Refusal, SenderUnprovenDetails, TooLargeDetails, VersionUnspokenDetails, generated,
 };
 use pointer::Pointer;
 use serde_json::{Value, json};
@@ -45,7 +46,7 @@ fn refusal(reason: Reason) -> Option<Refusal> {
         Reason::Malformed => Refusal::Malformed(MalformedDetails {
             at: Pointer::root().key("limit"),
             expected: "an integer from 1 to 100".to_owned(),
-            found: "string".to_owned(),
+            found: MalformedFound::Kind(Found::String),
         }),
         Reason::VersionUnspoken => {
             Refusal::VersionUnspoken(VersionUnspokenDetails { speaks: vec![1] })

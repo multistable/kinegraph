@@ -4,8 +4,8 @@
 `kinegraph.handlers` holds what an author writes a handler with, and the package gives each of
 its names: `effect`, `Effect`, `Example`, `Takes`, `StatedFailure`, `Job` and `NotAnEffect`.
 `kinegraph.manifested` holds how `effect` works out a kind's manifest, and the package gives none
-of its names. `kinegraph.worker` holds the program that carries the handlers, which writes their
-lock file or takes their jobs, and the package gives `Worker` and `NotServed`.
+of its names but `NotAnEffect`. `kinegraph.worker` holds the program that carries the handlers,
+which writes their lock file or takes their jobs, and the package gives `Worker` and `NotServed`.
 `kinegraph.server` holds how a worker reaches its server, and the package gives `NotStarted`.
 
 The rest are models written from a schema: `kinegraph.describe` holds the answer of `describe`,
