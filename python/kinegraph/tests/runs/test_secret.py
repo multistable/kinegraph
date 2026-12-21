@@ -9,37 +9,13 @@ from pathlib import Path
 
 import pytest
 from pydantic import JsonValue, ValidationError
+from shop import handed
 
-from kinegraph.runs.calls import (
-    EffectGiven,
-    EffectJob,
-    Failure,
-    SecretRead,
-    SettleFailure,
-    SettleResult,
-)
+from kinegraph.runs.calls import EffectJob, Failure, SecretRead, SettleFailure, SettleResult
 from kinegraph.runs.secret import Filled, NotInForm, filled, withheld
 
 # A value that a test writes in a secret's file, invented for the tests.
 INVENTED = "an-invented-key"
-
-
-def handed(config: dict[str, JsonValue], *reads: tuple[str, str], space: str = "shop") -> EffectJob:
-    """Returns an attempt at a job of the space given, whose configuration reads the secrets."""
-    return EffectJob(
-        key="k1",
-        attempt=1,
-        kind="shop.order",
-        version="1",
-        run="r1",
-        node="n1",
-        tag="t1",
-        space=space,
-        given=EffectGiven(config=config),
-        secrets=[SecretRead(name=name, at=at) for name, at in reads],
-        deadline="2026-12-21T12:00:00Z",
-        trace=f"00-{'1' * 32}-{'2' * 16}-01",
-    )
 
 
 def secrets(tmp_path: Path, files: dict[str, bytes]) -> Path:
