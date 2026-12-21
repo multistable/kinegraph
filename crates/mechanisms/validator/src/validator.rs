@@ -124,7 +124,7 @@ impl Validator {
                 let held = (error.absolute_keyword_location())
                     .map(|uri| without_fragment(uri.as_str()))
                     .is_none_or(|uri| Some(uri) == self.base.as_deref());
-                unmet(held.then_some(&self.schema), &error)
+                unmet(held.then_some(&self.schema), &error, value)
             })
             .collect();
         unmet.sort_by(in_order);

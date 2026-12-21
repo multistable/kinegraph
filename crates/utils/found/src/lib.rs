@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The kind of value that was found at a position: one of JSON's six, or none at all (errors §1).
+//! The kind of value that was found at a position: one of JSON's six, or none at all.
 //!
 //! A [`Found`] knows no word of kinegraph: the six kinds are JSON's, and their words are the names that JSON Schema gives its types, with `missing` beside them. Each word is written once, by serde's derive, which writes a case's name in snake case. A kind is written as its word and read back from it, and a word that is none of the seven is refused. `Display` writes the same word, through serde, and the schema lists the seven.
 

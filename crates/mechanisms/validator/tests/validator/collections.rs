@@ -31,25 +31,26 @@ fn unevaluated_items_gives_one_unmet_at_the_list() {
 }
 
 /// `propertyNames` gives, for a key that it does not take, the keyword inside it that the key
-/// does not meet, at the object, with the key's kind, which is text; and `propertyNames: false`
-/// gives one unmet for the object, of its kind, whatever its keys.
+/// does not meet, at the object, with the object's kind, as every unmet gives the kind of the
+/// value at its place; and `propertyNames: false` gives one unmet for the object, whatever its
+/// keys.
 ///
 /// Scenario: an object whose keys are at most one character long is given a key of two, below
 /// `/o`; and `propertyNames: false` is given an object of two keys.
 ///
 /// Expected behavior:
 /// - one unmet, at `/o`, with `maxLength` at `/properties/o/propertyNames/maxLength`, `1`, and
-///   `String`;
+///   `Object`;
 /// - one unmet, at the object, with `false` at `/propertyNames`, `false`, and `Object`.
 #[test]
-fn property_names_gives_the_object_and_the_key_s_kind() {
+fn property_names_gives_the_object_and_its_kind() {
     let schema = json!({"properties": {"o": {"propertyNames": {"maxLength": 1}}}});
     let one = Unmet {
         at: crate::at("/o"),
         keyword: "maxLength".to_owned(),
         keyword_at: crate::at("/properties/o/propertyNames/maxLength"),
         expected: Some(json!(1)),
-        found: Found::String,
+        found: Found::Object,
     };
     assert_eq!(unmet(&schema, &json!({"o": {"a": 1}})), []);
     assert_eq!(unmet(&schema, &json!({"o": {"ab": 1}})), [one]);

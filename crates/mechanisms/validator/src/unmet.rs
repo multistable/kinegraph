@@ -31,45 +31,45 @@ pub struct Unmet {
     /// `false` or null. It is `None` under a `$ref` to a draft's own schema, since the keyword
     /// is not in this schema.
     pub expected: Option<Value>,
-    /// The kind of value at `at`, or `Missing`. Under `propertyNames`, the kind of the key,
-    /// which is a string, save under `propertyNames: false`, which gives one unmet for the
-    /// object, whatever its keys, with the object's kind.
+    /// The kind of the value at `at`, or `Missing` where no value stands there. It is read
+    /// from the value at `at` for every keyword alike.
     pub found: Found,
 }
 
-/// Returns the keywords that one of the package's errors says that a value does not meet:
+/// Returns the keywords that one of the package's errors says that `value` does not meet:
 /// one for each key where the error names several, and one otherwise. `schema` is the schema
-/// that holds the keyword, or none where the keyword stands in a draft's own schema.
-pub(crate) fn unmet(schema: Option<&Value>, error: &ValidationError<'_>) -> Vec<Unmet> {
+/// that holds the keyword, or none where the keyword stands in a draft's own schema. Each
+/// arm gives only where the keyword does not hold, and what is found is read there.
+pub(crate) fn unmet(
+    schema: Option<&Value>,
+    error: &ValidationError<'_>,
+    value: &Value,
+) -> Vec<Unmet> {
     let at = from_path(error.instance_path().as_str());
     let keyword_at = from_path(error.schema_path().as_str());
     let expected = (schema.and_then(|schema| schema.pointer(keyword_at.as_str()))).cloned();
     let keyword = keyword_at.steps().last().unwrap_or_default();
-    let instance = error.instance();
-    let one = |at: Pointer, keyword: String, found: Found| Unmet {
+    let one = |at: Pointer, keyword: String| Unmet {
+        found: value.pointer(at.as_str()).map_or(Found::Missing, Found::of),
         at,
         keyword,
         keyword_at: keyword_at.clone(),
         expected: expected.clone(),
-        found,
     };
     match error.kind() {
         ValidationErrorKind::Required { property } => {
             let key = property
                 .as_str()
                 .map_or_else(|| property.to_string(), str::to_owned);
-            vec![one(at.key(&key), keyword, Found::Missing)]
+            vec![one(at.key(&key), keyword)]
         }
         ValidationErrorKind::AdditionalProperties { unexpected }
         | ValidationErrorKind::UnevaluatedProperties { unexpected } => (unexpected.iter())
-            .map(|key| {
-                let found = instance.get(key).map_or(Found::Missing, Found::of);
-                one(at.key(key), keyword.clone(), found)
-            })
+            .map(|key| one(at.key(key), keyword.clone()))
             .collect(),
-        ValidationErrorKind::PropertyNames { error: name } => unmet(schema, name),
+        ValidationErrorKind::PropertyNames { error: name } => unmet(schema, name, value),
         ValidationErrorKind::FalseSchema => {
-            vec![one(at.clone(), "false".to_owned(), Found::of(instance))]
+            vec![one(at.clone(), "false".to_owned())]
         }
         ValidationErrorKind::AdditionalItems { limit: _ }
         | ValidationErrorKind::AnyOf { context: _ }
@@ -110,7 +110,7 @@ pub(crate) fn unmet(schema: Option<&Value>, error: &ValidationError<'_>) -> Vec<
         | ValidationErrorKind::Type { kind: _ }
         | ValidationErrorKind::UnevaluatedItems { unexpected: _ }
         | ValidationErrorKind::UniqueItems => {
-            vec![one(at.clone(), keyword, Found::of(instance))]
+            vec![one(at.clone(), keyword)]
         }
     }
 }

@@ -44,13 +44,13 @@ pub(crate) fn object(bytes: &[u8], deepest: usize) -> Result<Map<String, Value>,
             .iter()
             .find(|byte| !matches!(byte, b' ' | b'\t' | b'\n' | b'\r'));
         let found = match first {
-            Some(b'{') => "object",
-            Some(b'[') => "array",
-            Some(_) | None => "not JSON",
+            Some(b'{') => Found::Object.to_string(),
+            Some(b'[') => Found::Array.to_string(),
+            Some(_) | None => "not JSON".to_owned(),
         };
         return Err(whole(
             &format!("a JSON object that nests no deeper than {deepest}"),
-            found,
+            &found,
         ));
     }
     let mut reader = serde_json::Deserializer::from_slice(bytes);
