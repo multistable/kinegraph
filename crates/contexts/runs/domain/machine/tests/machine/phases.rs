@@ -14,6 +14,32 @@ const SETTLED: [Phase; 5] = [
     Phase::Cancelled,
 ];
 
+/// Returns the phase after `phase` in the order of foundations §2.3, and none after the last. The match names every phase, so a new phase is not built until it has a place here, and the check that walks it then finds the phase in `Phase::ALL` or fails.
+fn after(phase: Phase) -> Option<Phase> {
+    match phase {
+        Phase::Pending => Some(Phase::Running),
+        Phase::Running => Some(Phase::Succeeded),
+        Phase::Succeeded => Some(Phase::Failed),
+        Phase::Failed => Some(Phase::Skipped),
+        Phase::Skipped => Some(Phase::UpstreamFailed),
+        Phase::UpstreamFailed => Some(Phase::Cancelled),
+        Phase::Cancelled => None,
+    }
+}
+
+/// `Phase::ALL` holds every phase once, in the order of foundations §2.3.
+///
+/// Scenario: the phases are walked from `pending`, each to the one after it, by a match that names every phase.
+///
+/// Expected behavior:
+/// - the walk is `Phase::ALL`, phase by phase.
+#[test]
+fn all_holds_every_phase_in_the_order_of_the_page() {
+    let walked: Vec<Phase> =
+        std::iter::successors(Some(Phase::Pending), |&phase| after(phase)).collect();
+    assert_eq!(walked, Phase::ALL);
+}
+
 /// Five phases are settled, and pending and running are not.
 ///
 /// Scenario: each of the seven phases is asked whether it is settled.
@@ -29,18 +55,18 @@ fn five_phases_are_settled() {
     assert_eq!(settled, SETTLED);
 }
 
-/// A phase moves only forward: from pending to running or to a settled phase, and from running to a settled phase.
+/// A phase moves only forward: from pending to running or to a settled phase, and from running to `succeeded`, `failed` or `cancelled`.
 ///
 /// Scenario: a firing in each of the seven phases is moved to each of the seven: 49 moves.
 ///
 /// Expected behavior:
-/// - the eleven forward moves give the phase moved to;
-/// - the other 38, a settled phase to any, a phase to itself, and any back to pending or to running, are refused with both phases.
+/// - the nine forward moves give the phase moved to;
+/// - the other 40 are refused with both phases: a settled phase to any, a phase to itself, any back to pending or to running, and running to `skipped` or to `upstream_failed`, each of which says that no work was asked for.
 #[test]
 fn a_phase_moves_only_forward() {
     let forward = |from: Phase, to: Phase| match from {
         Phase::Pending => to == Phase::Running || SETTLED.contains(&to),
-        Phase::Running => SETTLED.contains(&to),
+        Phase::Running => [Phase::Succeeded, Phase::Failed, Phase::Cancelled].contains(&to),
         Phase::Succeeded
         | Phase::Failed
         | Phase::Skipped
@@ -59,7 +85,7 @@ fn a_phase_moves_only_forward() {
             moved += usize::from(expected.is_ok());
         }
     }
-    assert_eq!(moved, 11);
+    assert_eq!(moved, 9);
 }
 
 /// Whatever a firing is asked to move to, it settles once: from pending, through running or not, to one settled phase, which then never changes.

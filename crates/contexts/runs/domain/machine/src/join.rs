@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a node's join comes to, from the states of its in-edges (foundations §2.2, law L8).
 //!
-//! The answer depends on one state for each in-edge and on nothing else, and every combination of states has one. It waits until every in-edge has a state, so an in-edge whose firing has not settled is never read as one that was not taken.
+//! The [`Judgment`] depends on one state for each in-edge and on nothing else, and every combination of states has one. It waits until every in-edge has a state, so an in-edge whose firing has not settled is never read as one that was not taken.
 
 use graphs::Join;
 

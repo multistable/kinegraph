@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A firing's phase, and the one way in which it moves: forward (foundations §2.3, law L3).
 //!
-//! A firing is pending, then running or not, then settled in one of five phases, and a settled firing never changes. A move that would go back, or stay where it is, is refused, so no step can undo what an earlier one settled.
+//! A firing is pending, then running or not, then settled in one of five phases, and a settled firing never changes. A move that would go back, or stay where it is, is refused, so no step can undo what an earlier one settled. So is a move from running to `skipped` or `upstream_failed`: each of those says that no work was asked for, and a running firing's work was.
 
 /// Where a firing stands (foundations §2.3): `pending`, `running`, or one of the five settled phases.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -12,13 +12,13 @@ pub enum Phase {
     Running,
     /// Its work succeeded.
     Succeeded,
-    /// Its work failed.
+    /// It failed: its work failed; or, before any work was asked for, its configuration could not be worked out or did not pass, or a guard that it reads could not be evaluated; or its run ended while it was running, with `run.ended`.
     Failed,
     /// It did no work: its join was not satisfied and no in-edge failed, its own guard was false, or its run ended before it started.
     Skipped,
     /// It did no work: its join was not satisfied, and an in-edge failed.
     UpstreamFailed,
-    /// Its work was stopped, and it has no error.
+    /// It was stopped before it settled, whether its work had started or not, as a collect stops the firings of an item that it waits for no longer (foundations §2.4). It has no error.
     Cancelled,
 }
 
@@ -56,11 +56,11 @@ impl Phase {
         }
     }
 
-    /// Returns the phase that a firing in this one moves to, or refuses the move where it is not forward: from pending to running or to a settled phase, and from running to a settled phase (law L3).
+    /// Returns the phase that a firing in this one moves to, or refuses the move where it is not forward: from pending to running or to a settled phase, and from running to `succeeded`, `failed` or `cancelled` (law L3).
     ///
     /// # Errors
     ///
-    /// Returns [`NotForward`] where `to` is not ahead of this phase: a settled phase moves nowhere, and no phase moves to itself or back to pending.
+    /// Returns [`NotForward`] where `to` is not ahead of this phase: a settled phase moves nowhere, no phase moves to itself or back to pending, and a running firing does not move to `skipped` or `upstream_failed`, each of which says that no work was asked for.
     ///
     /// # Examples
     ///
@@ -72,8 +72,19 @@ impl Phase {
     /// ```
     pub const fn move_to(self, to: Self) -> Result<Self, NotForward> {
         let forward = match self {
-            Self::Pending => !matches!(to, Self::Pending),
-            Self::Running => to.is_settled(),
+            Self::Pending => match to {
+                Self::Running
+                | Self::Succeeded
+                | Self::Failed
+                | Self::Skipped
+                | Self::UpstreamFailed
+                | Self::Cancelled => true,
+                Self::Pending => false,
+            },
+            Self::Running => match to {
+                Self::Succeeded | Self::Failed | Self::Cancelled => true,
+                Self::Pending | Self::Running | Self::Skipped | Self::UpstreamFailed => false,
+            },
             Self::Succeeded
             | Self::Failed
             | Self::Skipped

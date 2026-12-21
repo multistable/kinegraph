@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The state of an edge under a tag, from the firing that it reads (foundations §2.2).
+//! The state of an edge that reads a firing, from that firing and the port that the edge leaves (foundations §2.2).
 //!
-//! An edge has no state until that firing has settled, so a join that reads it waits. Its guard is read only where the edge would be taken but for it, and a guard that cannot be evaluated is neither true nor false: it fails the edge's target, which the caller is told by the guard's own failure.
+//! An edge reads a token, a firing or nothing under a tag (foundations §2.1), and [`edge_state`] reads only one that reads a firing. An edge has no state until that firing has settled, so a join that reads it waits. Its guard is read only where the edge would be taken were it to hold, and a guard that cannot be evaluated is never read as false: [`edge_state`] hands its failure back.
 
 use crate::Phase;
 
-/// The state of an edge under a tag, once the firing that it reads has settled (foundations §2.2).
+/// The state of an edge under a tag, once what it reads has settled (foundations §2.2). A join takes one for each of its in-edges, whatever the edge reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EdgeState {
-    /// The firing made the edge's port active, or failed with the edge on its node's `error` port, and the edge's guard holds.
+    /// The edge reads a token and its guard holds; or it reads a firing that succeeded and made the edge's port active, or one that failed while the edge leaves its node's `error` port, and its guard holds.
     Taken,
-    /// In every case that is neither taken nor failed: the port was not active, the guard was false, or the firing was skipped or cancelled.
+    /// In every case that is neither taken nor failed: the edge reads nothing, its port was not active, its guard was false, its firing was skipped or cancelled, or its firing failed while another edge leaves its node's `error` port.
     NotTaken,
-    /// The firing failed and no edge leaves its node's `error` port, or the firing is `upstream_failed`.
+    /// The edge reads a firing that failed while no edge leaves its node's `error` port, or one that is `upstream_failed`.
     Failed,
 }
 
@@ -22,37 +22,37 @@ pub enum Port {
     /// The node's `error` port, on which a failure of its firing travels.
     Error,
     /// Another port, which the firing made active.
-    Active(ErrorPort),
+    Active(ErrorEdge),
     /// Another port, which the firing did not make active.
-    Inactive(ErrorPort),
+    Inactive(ErrorEdge),
 }
 
-/// Whether any edge leaves the `error` port of a node.
+/// Whether the node has an `error` edge: an edge that leaves its `error` port.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ErrorPort {
-    /// One does: a failure of the node's firing travels there, and fails none of its other edges.
-    Used,
-    /// None does: a failure of the node's firing fails each of its edges.
-    Unused,
+pub enum ErrorEdge {
+    /// It has one: a failure of the node's firing travels there, and fails none of its other edges.
+    Present,
+    /// It has none: a failure of the node's firing fails each of its edges.
+    Absent,
 }
 
-/// Returns the state of an edge that leaves `port` of a node whose firing, under the edge's tag, is in `source`, or none while that firing has not settled.
+/// Returns the state of an edge that leaves `port` of a node and reads that node's firing, which is in `source`, or none while that firing has not settled.
 ///
-/// `guard` evaluates the edge's guard, and is called only where the edge would otherwise be taken: a firing that succeeded on an active port, or one that failed, read by its node's `error` port. An edge with no guard is given one that holds.
+/// `guard` evaluates the edge's guard, and is called only where the edge would be taken were it to hold: a firing that succeeded on an active port, or one that failed, read by its node's `error` port. An edge with no guard is given one that holds.
 ///
 /// # Errors
 ///
-/// Returns the guard's failure where it is called and cannot be evaluated. The edge then has no state, and its target fails (foundations §2.2).
+/// Returns the guard's failure where it is called and cannot be evaluated, which is never read as false.
 ///
 /// # Examples
 ///
 /// ```
 /// use std::convert::Infallible;
 ///
-/// use kinegraph_machine::{EdgeState, ErrorPort, Phase, Port, edge_state};
+/// use kinegraph_machine::{EdgeState, ErrorEdge, Phase, Port, edge_state};
 ///
 /// let holds = || Ok::<_, Infallible>(true);
-/// let active = Port::Active(ErrorPort::Unused);
+/// let active = Port::Active(ErrorEdge::Absent);
 /// assert_eq!(edge_state(Phase::Succeeded, active, holds), Ok(Some(EdgeState::Taken)));
 /// assert_eq!(edge_state(Phase::Failed, active, holds), Ok(Some(EdgeState::Failed)));
 /// assert_eq!(edge_state(Phase::Running, active, holds), Ok(None));
@@ -76,13 +76,13 @@ pub fn edge_state<E>(
             }
         }
         // A failure that travels on no `error` port fails every edge of its node.
-        (Phase::Failed, Port::Active(ErrorPort::Unused) | Port::Inactive(ErrorPort::Unused))
+        (Phase::Failed, Port::Active(ErrorEdge::Absent) | Port::Inactive(ErrorEdge::Absent))
         | (Phase::UpstreamFailed, Port::Error | Port::Active(_) | Port::Inactive(_)) => {
             EdgeState::Failed
         }
         // Every other case.
         (Phase::Succeeded, Port::Error | Port::Inactive(_))
-        | (Phase::Failed, Port::Active(ErrorPort::Used) | Port::Inactive(ErrorPort::Used))
+        | (Phase::Failed, Port::Active(ErrorEdge::Present) | Port::Inactive(ErrorEdge::Present))
         | (Phase::Skipped | Phase::Cancelled, Port::Error | Port::Active(_) | Port::Inactive(_)) => {
             EdgeState::NotTaken
         }
