@@ -32,9 +32,10 @@
 //! and `wait`: the forms of the fields that a graph is made of; the document's ids, edges,
 //! ports and triggers (document §7, 2 to 6); and a switch's cases and ports (kinds §9, 2). It
 //! refuses a node of any other kind and a message edge with a finding that says "This build
-//! does not check" and what: the kind with its version, or the field by its name. An expression, a guard and a schema are kept as written. A document's findings stand
-//! in the order of the places that they point at, as the file writes them, and then by message
-//! as text (types §3).
+//! does not check" and what: the kind with its version, or the field by its name. An
+//! expression, a guard and a schema are kept as written. A document's findings stand in the
+//! order of the places that they point at, as the file writes them, and then by message as
+//! text (types §3).
 
 mod check;
 mod finding;
