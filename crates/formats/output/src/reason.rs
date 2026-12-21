@@ -3,7 +3,7 @@
 //!
 //! Each reason has one status, one [`Class`], a title, a fix, and the keys of its details. The title and the fix are the same each time, and stand in `reason/texts.rs`; what differs from one refusal to the next is in the details alone. A reason is added by a member of [`Reason`], its place in [`Reason::ALL`], and an arm in each `match` here and in `reason/texts.rs`, which the compiler asks for. The test `the_reasons_are_the_apis_table` holds the list to the table of `docs/spec/api.md` §4.
 //!
-//! A reason is listed here once the page states it, and a problem can be made of it once its details have a type (see [`Refusal`](crate::Refusal)).
+//! A reason is listed here once the page states it, and a problem can be made of it once its details have a type, and `answer_refused`, whose details are a violation, once its route comes (see [`Refusal`](crate::Refusal)).
 
 mod texts;
 

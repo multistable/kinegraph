@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The keys that the machine makes, against machine §4: each the canonical form of the list of its parts, a key or a tag among the parts standing as the list of its own.
+
+use std::num::NonZeroU32;
+
+use graphs::Name;
+use kinegraph_machine::{attempt_key, finish_key, job_key, root_tag};
+use runs::{RunId, Tag};
+
+/// Returns the run's id `id`.
+fn run(id: &str) -> RunId {
+    RunId(id.to_owned())
+}
+
+/// Returns the node's id `id`.
+fn node(id: &str) -> Name {
+    Name(id.to_owned())
+}
+
+/// Each key is written as the list of its parts, as machine §4's table gives them, each part that is a key or a tag as the list of its own parts.
+///
+/// Scenario: in the run `r1`, the keys are made of the root tag, of the job of the node `restock` under the root tag and under a tag that is not the root's, of that job's second attempt, and of the run's end.
+///
+/// Expected behavior:
+/// - the root tag is `[]`;
+/// - the job under the root tag is `["r1",["restock",[]]]`: the page's own example is the key of a called run, and a job's key of the same parts is the same text;
+/// - the job under the other tag is `["r1",["restock",["fan","each",3]]]`, the tag standing as its list;
+/// - the second attempt is `[["r1",["restock",[]]],2]`, the job's key standing as its list;
+/// - the run's end is `["r1","finish"]`.
+#[test]
+fn each_key_is_written_as_the_list_of_its_parts() {
+    let job = job_key(&run("r1"), &node("restock"), &root_tag());
+    let other = Tag(r#"["fan","each",3]"#.to_owned());
+    let second = NonZeroU32::new(2).map(|number| attempt_key(&job, number));
+    assert_eq!(root_tag().0, "[]");
+    assert_eq!(job.0, r#"["r1",["restock",[]]]"#);
+    assert_eq!(
+        job_key(&run("r1"), &node("restock"), &other).0,
+        r#"["r1",["restock",["fan","each",3]]]"#
+    );
+    assert_eq!(
+        second.map(|key| key.0),
+        Some(r#"[["r1",["restock",[]]],2]"#.to_owned())
+    );
+    assert_eq!(finish_key(&run("r1")).0, r#"["r1","finish"]"#);
+}
+
+/// A run's id of any characters is written in its canonical form wherever it stands in a key.
+///
+/// Scenario: the run's id is `a"b\c`, then U+0001, then U+1F600, and the keys of the job of `restock` under the root tag, of its first attempt, and of the run's end are made.
+///
+/// Expected behavior:
+/// - the quote and the backslash are escaped, U+0001 is written `\u0001`, and U+1F600 as it is, in each of the three keys.
+#[test]
+fn a_run_s_id_of_any_characters_is_written_in_its_canonical_form() {
+    let id = run("a\"b\\c\u{1}\u{1f600}");
+    let written = "\"a\\\"b\\\\c\\u0001\u{1f600}\"";
+    let job = job_key(&id, &node("restock"), &root_tag());
+    let first = NonZeroU32::new(1).map(|number| attempt_key(&job, number).0);
+    assert_eq!(job.0, format!(r#"[{written},["restock",[]]]"#));
+    assert_eq!(first, Some(format!(r#"[[{written},["restock",[]]],1]"#)));
+    assert_eq!(finish_key(&id).0, format!(r#"[{written},"finish"]"#));
+}
