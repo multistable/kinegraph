@@ -292,3 +292,23 @@ fn a_state_is_read_past_a_member_that_it_does_not_know() {
         assert_eq!(read::<State>(&noted), state(), "a note at {at:?}");
     }
 }
+
+/// Firings come by node, then by tag, which is the order of their keys' texts.
+///
+/// Scenario: the literal is read with two firings, of the nodes `a` and `b`, the first under a tag whose text comes after the second's.
+///
+/// Expected behavior:
+/// - it is read, with the firing of `a` first.
+#[test]
+fn firings_come_by_node_then_by_tag() {
+    let firings = json!([
+        {"node": "a", "tag": "[]", "phase": "pending"},
+        {"node": "b", "tag": "[\"b\",\"main\",\"x\"]", "phase": "pending"}
+    ]);
+    let nodes = read::<State>(&with("/firings", firings)).map(|state| {
+        (state.firings.into_keys())
+            .map(|firing| firing.node.0)
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(nodes, Some(vec!["a".to_owned(), "b".to_owned()]));
+}
