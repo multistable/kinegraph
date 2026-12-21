@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A key that is not there: missing at the key that is required, and never null.
 
-use kinegraph_validator::{Found, Unmet};
+use found::Found;
+use kinegraph_validator::Unmet;
 use pointer::Pointer;
 use serde_json::json;
 
