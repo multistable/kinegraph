@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The four names of graphs that are read back from JSON as they are written.
+//! The four names of graphs that are read back from JSON as they are written, and whether a kind's name is kinegraph's own.
 
 use kinegraph_graphs::{ErrorType, KindName, KindVersion, Name};
 use serde_json::json;
@@ -35,4 +35,18 @@ fn each_name_is_read_back_as_it_is_written() {
             json!("shop.busy")
         ]
     );
+}
+
+/// A kind's name is one of kinegraph's own where it has no namespace, and only there.
+///
+/// Scenario: `transform`, `on-start_2`, `shop.refund` and `shop.refund.v2` are each asked whether they are kinegraph's own.
+///
+/// Expected behavior:
+/// - the two with no dot are its own;
+/// - the two with a namespace and a dot are not.
+#[test]
+fn a_kind_s_name_is_kinegraph_s_own_where_it_has_no_namespace() {
+    let own = ["transform", "on-start_2", "shop.refund", "shop.refund.v2"]
+        .map(|name| KindName(name.to_owned()).is_own());
+    assert_eq!(own, [true, true, false, false]);
 }

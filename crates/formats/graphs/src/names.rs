@@ -30,6 +30,14 @@ pub struct KindName(
     pub  String,
 );
 
+impl KindName {
+    /// Returns whether the kind is one of kinegraph's own: a name with no namespace (manifest §1).
+    #[must_use]
+    pub fn is_own(&self) -> bool {
+        !self.0.contains('.')
+    }
+}
+
 /// The name of a kind that is not kinegraph's own, which has a namespace: the name of a trigger's kind (providers §2).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct TriggerKindName(
