@@ -357,6 +357,34 @@
       "if": {
         "properties": {
           "reason": {
+            "const": "deployment_refused"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "then": {
+        "properties": {
+          "type": {
+            "const": "/v1/reasons/deployment_refused"
+          },
+          "status": {
+            "const": 422
+          },
+          "code": {
+            "const": "refused"
+          },
+          "details": {
+            "$ref": "#/$defs/DeploymentRefusal"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason": {
             "const": "run_live"
           }
         },
@@ -853,6 +881,342 @@
         "speaks"
       ],
       "description": "The details of `version_unspoken`."
+    },
+    "DeploymentRefusal": {
+      "type": "object",
+      "properties": {
+        "stage": {
+          "$ref": "#/$defs/DeploymentStage",
+          "description": "The stage that refused the deployment, which is the last that judged it."
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DeploymentReason"
+          },
+          "description": "Every reason that the stage found."
+        }
+      },
+      "required": [
+        "stage",
+        "reasons"
+      ],
+      "description": "A deployment that is not made: the stage that refused it, and every reason that the stage found (deployments §3, §8)."
+    },
+    "DeploymentStage": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "given",
+          "description": "What the deployment was given: the workflows that it states and the manifests."
+        },
+        {
+          "type": "string",
+          "const": "alone",
+          "description": "Each document alone, which the check reads beside the manifests."
+        },
+        {
+          "type": "string",
+          "const": "together",
+          "description": "The workflows together, over what the deployment would leave. This build writes no refusal of this stage."
+        }
+      ],
+      "description": "A stage at which a deployment is judged, in the order in which the three judge it (deployments §3)."
+    },
+    "DeploymentReason": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "const": "name_twice"
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              },
+              "description": "The name that two of the workflows have."
+            }
+          },
+          "required": [
+            "reason",
+            "workflows"
+          ],
+          "title": "NameTwice",
+          "description": "`name_twice`, item 1 of deployments §8: \"two of the workflows that it states have one name\"."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "const": "digest_unknown"
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              },
+              "description": "The workflow that is stated so."
+            }
+          },
+          "required": [
+            "reason",
+            "workflows"
+          ],
+          "title": "DigestUnknown",
+          "description": "`digest_unknown`, item 2 of deployments §8: \"a workflow is stated with a digest that is not written as §1 says, or that names no revision of that workflow\"."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "const": "manifest_unasked"
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              },
+              "description": "Empty: the reason is about a manifest, and about no workflow."
+            },
+            "kind": {
+              "$ref": "#/$defs/KindAndVersion",
+              "description": "The manifest's kind with its version, as a node writes them."
+            }
+          },
+          "required": [
+            "reason",
+            "workflows",
+            "kind"
+          ],
+          "title": "ManifestUnasked",
+          "description": "`manifest_unasked`, item 3 of deployments §8: \"a manifest is given of a kind and version that none of the documents it was given names, or of a kind that is kinegraph's own, or two are given of one kind and version\"."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "const": "manifest_refused"
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              },
+              "description": "Empty: the reason is about a manifest, and about no workflow."
+            },
+            "kind": {
+              "description": "The manifest's kind with its version, as a node writes them. It is left out in one case alone: where the manifest states no kind and version that can be read.",
+              "$ref": "#/$defs/KindAndVersion"
+            },
+            "finding": {
+              "$ref": "#/$defs/Finding",
+              "description": "One of the check's findings of the manifest."
+            }
+          },
+          "required": [
+            "reason",
+            "workflows",
+            "finding"
+          ],
+          "title": "ManifestRefused",
+          "description": "`manifest_refused`, item 4 of deployments §8: \"a manifest that the check refuses\", with one of the check's findings."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "const": "document_refused"
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              },
+              "description": "The workflow that the document names. It is empty in one case alone: where the document states no name that can be read."
+            },
+            "finding": {
+              "$ref": "#/$defs/Finding",
+              "description": "One of the check's findings of the document."
+            }
+          },
+          "required": [
+            "reason",
+            "workflows",
+            "finding"
+          ],
+          "title": "DocumentRefused",
+          "description": "`document_refused`, item 5 of deployments §8: \"a document that the check refuses, with the check's findings as the reasons\": one reason for each finding."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "const": "placeholder"
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              },
+              "description": "The workflow that the document names."
+            }
+          },
+          "required": [
+            "reason",
+            "workflows"
+          ],
+          "title": "Placeholder",
+          "description": "`placeholder`, item 6 of deployments §8: \"a document that holds a placeholder\"."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "const": "callee_not_live"
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              },
+              "description": "The workflows that the reason is about."
+            }
+          },
+          "required": [
+            "reason",
+            "workflows"
+          ],
+          "title": "CalleeNotLive",
+          "description": "`callee_not_live`, item 7 of deployments §8: \"a call whose callee would not be live, or has no `on_call` trigger\". This build writes none."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "const": "caller_unfit"
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              },
+              "description": "The workflows that the reason is about."
+            }
+          },
+          "required": [
+            "reason",
+            "workflows"
+          ],
+          "title": "CallerUnfit",
+          "description": "`caller_unfit`, item 8 of deployments §8: \"a caller that does not fit its callee: in its `arguments`, in a port that is no emit of the callee, in a read that the callee's interface does not type or that does not fit where it goes, or in a message edge whose `receive` is no receive of the callee or whose payload does not fit it\". This build writes none."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "const": "call_port_cap"
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              },
+              "description": "The workflows that the reason is about."
+            }
+          },
+          "required": [
+            "reason",
+            "workflows"
+          ],
+          "title": "CallPortCap",
+          "description": "`call_port_cap`, item 9 of deployments §8: \"a call inside a region with a port for an emit whose `cap` is above 1\". This build writes none."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "const": "call_cycle"
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              },
+              "description": "The workflows that the reason is about."
+            }
+          },
+          "required": [
+            "reason",
+            "workflows"
+          ],
+          "title": "CallCycle",
+          "description": "`call_cycle`, item 10 of deployments §8: \"calls that make a cycle\". This build writes none."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "const": "slug_twice"
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              },
+              "description": "The workflows that the reason is about."
+            }
+          },
+          "required": [
+            "reason",
+            "workflows"
+          ],
+          "title": "SlugTwice",
+          "description": "`slug_twice`, item 11 of deployments §8: \"two triggers with one slug\". This build writes none."
+        }
+      ],
+      "description": "A reason of a refusal, by its name in deployments §8, with the workflows that it is about and, where the page gives one, the manifest's kind or the check's finding."
+    },
+    "WorkflowName": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "A workflow's name in its space: groups of lower-case letters and digits, joined by single hyphens (document §1)."
+    },
+    "KindAndVersion": {
+      "type": "string",
+      "pattern": "^([a-z][a-z0-9_]*\\.[A-Za-z0-9_.-]{1,128}|[A-Za-z0-9_-]{1,128})@[A-Za-z0-9_.-]{1,64}$",
+      "description": "A kind and its version, written `name@version` (document §2). A name with a namespace opens with it and a dot; a name with no namespace is one of kinegraph's own and has no dot."
+    },
+    "Finding": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string",
+          "pattern": "^(/([^~/]|~[01])*)*$",
+          "description": "A JSON Pointer (RFC 6901) into the document or the manifest that the finding is of."
+        },
+        "message": {
+          "type": "string",
+          "description": "One sentence that says what is wrong, and the mend where a page states one."
+        }
+      },
+      "required": [
+        "at",
+        "message"
+      ],
+      "description": "One thing that the check finds wrong in a document or a manifest, as it reports one: `at`, a JSON Pointer (RFC 6901) into what it is of, and `message`, one sentence that says what is wrong, and the mend where a page states one (types §3).\n\nWhere the check read a file, types §3 gives a finding the file's name, a line and a column too. A finding of a deployment has no file, line or column, since a deployment gives its documents and its manifests in a request (types §3), and a deployment's are the only findings published yet: those three members join this type in the change that first writes a finding of a file, which is the command line's check."
     },
     "SenderUnprovenDetails": {
       "type": "object",

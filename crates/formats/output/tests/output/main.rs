@@ -8,6 +8,7 @@ mod classes;
 #[path = "../../../access/tests/access/connection_texts.rs"]
 mod connection_texts;
 mod contexts;
+mod deployment;
 mod files;
 mod malformed;
 mod pages;

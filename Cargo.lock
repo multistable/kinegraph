@@ -620,6 +620,7 @@ name = "kinegraph-graphs"
 version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-access",
+ "kinegraph-pointer",
  "schemars",
  "serde",
  "serde_json",
@@ -674,6 +675,7 @@ dependencies = [
  "kinegraph-found",
  "kinegraph-graphs",
  "kinegraph-pointer",
+ "kinegraph-releases",
  "kinegraph-runs",
  "schemars",
  "serde",
