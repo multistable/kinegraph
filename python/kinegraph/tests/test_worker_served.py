@@ -9,11 +9,10 @@ signal stops it in `test_worker_stopped.py`. Each worker here ends where the tes
 import asyncio
 import itertools
 import time
-from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler
 
 import pytest
-from desk import Desk, Reply, answered, late, raw, serving
+from desk import Desk, Reply, answered, late, raw
 from jobs import (
     ASKED_AT,
     BEAT,
@@ -76,12 +75,6 @@ async def pairs(job: Job, config: Order) -> Slip:
 async def quits(_job: Job, _config: Order) -> Slip:
     """Give up the order, as code that is cancelled from within does."""
     raise asyncio.CancelledError
-
-
-@pytest.fixture
-def desk() -> Iterator[Desk]:
-    """Serves the test server for the test's length."""
-    yield from serving(None)
 
 
 # The most that a `take` asked at once may come after the one before it, in seconds.
