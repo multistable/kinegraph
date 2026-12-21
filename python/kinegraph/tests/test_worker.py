@@ -168,7 +168,7 @@ def test_the_program_writes_its_manifests_or_nothing_and_needs_nothing_it_is_tol
         **{name: value for name, value in os.environ.items() if not name.startswith("KINEGRAPH_")},
         "KINEGRAPH_SERVER": "not an address",
         "PYTHONIOENCODING": "latin-1",
-        "PYTHONPATH": os.pathsep.join([str(tests), str(tests.parent / "src")]),
+        "PYTHONPATH": os.pathsep.join([str(tests / "aids"), str(tests.parent / "src")]),
     }
 
     ran = subprocess.run(
