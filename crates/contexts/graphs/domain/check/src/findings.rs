@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The findings of a document's check, as they are made, and the readers of its objects'
-//! fields, each of which adds a finding where a field is not of its form (document §7, 1).
+//! The findings of a document's check, or of a lock file's, as they are made, and the readers
+//! of its objects' fields, each of which adds a finding where a field is not of its form
+//! (document §7, 1; manifest §7, 1).
 
 use graphs::Name;
 use pointer::Pointer;
@@ -28,6 +29,20 @@ pub(crate) enum Object {
     Configuration(&'static str),
     /// A case of a switch.
     Case,
+    /// A lock file.
+    LockFile,
+    /// A manifest in a lock file, of any shape.
+    Manifest,
+    /// The manifest of an effect.
+    Effect,
+    /// An effect's port.
+    Port,
+    /// A failure that a manifest states.
+    Failure,
+    /// What `retry` holds.
+    Retry,
+    /// An example in a manifest.
+    Example,
 }
 
 impl Object {
@@ -39,6 +54,13 @@ impl Object {
             Self::Edge => "An edge".to_owned(),
             Self::Configuration(kind) => format!("The configuration of a {kind}"),
             Self::Case => "A case of a switch".to_owned(),
+            Self::LockFile => "A lock file".to_owned(),
+            Self::Manifest => "A manifest".to_owned(),
+            Self::Effect => "The manifest of an effect".to_owned(),
+            Self::Port => "A port of an effect".to_owned(),
+            Self::Failure => "A failure".to_owned(),
+            Self::Retry => "The field \"retry\"".to_owned(),
+            Self::Example => "An example".to_owned(),
         }
     }
 }
