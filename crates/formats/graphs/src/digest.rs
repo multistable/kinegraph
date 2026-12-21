@@ -10,12 +10,12 @@ use schemars::JsonSchema;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
-/// The pattern that the schema states for a digest. [`Digest::from_str`] reads the same form.
+/// The pattern that the schema states for a digest, beside its length, which closes what `$` leaves open in an engine where `$` matches before a last line feed. [`Digest::from_str`] reads the same form.
 const WRITTEN_AS_A_DIGEST: &str = r"^sha256:[0-9a-f]{64}$";
 
 /// A digest: the SHA-256 of a canonical form, written `sha256:` and then its 64 hexadecimal digits, in lower case (deployments §1). A revision is named by its digest, and a document and a manifest each have one.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
-pub struct Digest(#[schemars(pattern(WRITTEN_AS_A_DIGEST))] String);
+pub struct Digest(#[schemars(pattern(WRITTEN_AS_A_DIGEST), length(equal = Digest::LENGTH))] String);
 
 impl Digest {
     /// What a digest's text opens with: the name of its hash.
@@ -23,6 +23,9 @@ impl Digest {
 
     /// How many hexadecimal digits follow, two for each of SHA-256's 32 bytes.
     const DIGITS: usize = 64;
+
+    /// How many characters a digest's text holds: the hash's name and its digits.
+    const LENGTH: usize = Self::HASH.len() + Self::DIGITS;
 
     /// Returns the digest, as it was read.
     ///

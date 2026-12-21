@@ -9,8 +9,8 @@ fn written() -> String {
     format!("sha256:{}", "0123456789abcdef".repeat(4))
 }
 
-/// Returns texts that are no digest: an empty one, the hash's name alone, the digits alone, 63 and 65 digits, digits in upper case, the hash's name in upper case, another hash's name, a letter past `f` and a space in place of the last digit, no colon, a space before the hash's name, and a letter with an accent, of two bytes, in place of the last two digits.
-fn refused() -> [String; 13] {
+/// Returns texts that are no digest: an empty one, the hash's name alone, the digits alone, 63 and 65 digits, digits in upper case, the hash's name in upper case, another hash's name, a letter past `f` and a space in place of the last digit, the characters just before `0`, just after `9` and just before `a` in place of the last digit, no colon, a space before the hash's name, a whole digest followed by a line feed and by a space, and a letter with an accent, of two bytes, in place of the last two digits.
+fn refused() -> [String; 18] {
     let digits = "a".repeat(64);
     let short = "a".repeat(63);
     [
@@ -24,8 +24,13 @@ fn refused() -> [String; 13] {
         format!("sha512:{digits}"),
         format!("sha256:{short}g"),
         format!("sha256:{short} "),
+        format!("sha256:{short}/"),
+        format!("sha256:{short}:"),
+        format!("sha256:{short}`"),
         format!("sha256{digits}"),
         format!(" sha256:{digits}"),
+        format!("sha256:{digits}\n"),
+        format!("sha256:{digits} "),
         format!("sha256:{}é", "a".repeat(62)),
     ]
 }
@@ -80,23 +85,31 @@ fn a_digest_is_read_from_json_through_the_same_reader() {
     }
 }
 
-/// The schema states the form that the reader reads, by its pattern.
+/// The schema states the form that the reader reads, by its pattern and its length, which closes what `$` leaves open in an engine where `$` matches before a last line feed.
 ///
 /// Scenario: the schema of a digest is generated.
 ///
 /// Expected behavior:
-/// - it is a string whose pattern is `sha256:` and 64 lower-case hexadecimal digits, the whole text.
+/// - it is a string whose pattern is `sha256:` and 64 lower-case hexadecimal digits, the whole text;
+/// - its length is 71 characters, no fewer and no more.
 #[test]
 fn the_schema_states_the_form_by_its_pattern() {
     let schema = serde_json::to_value(schemars::schema_for!(Digest)).ok();
-    let stated = schema
-        .as_ref()
-        .map(|schema| (schema.get("type"), schema.get("pattern")));
+    let stated = schema.as_ref().map(|schema| {
+        (
+            schema.get("type"),
+            schema.get("pattern"),
+            schema.get("minLength"),
+            schema.get("maxLength"),
+        )
+    });
     assert_eq!(
         stated,
         Some((
             Some(&json!("string")),
-            Some(&json!("^sha256:[0-9a-f]{64}$"))
+            Some(&json!("^sha256:[0-9a-f]{64}$")),
+            Some(&json!(71)),
+            Some(&json!(71))
         ))
     );
 }
