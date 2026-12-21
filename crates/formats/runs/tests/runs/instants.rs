@@ -127,12 +127,13 @@ fn the_schema_states_an_instant_s_form_by_its_pattern() {
 
 /// An instant some seconds later is that instant, to the nanosecond, and the seconds between two instants are an integer where they are whole and a number with a fraction where they are not.
 ///
-/// Scenario: a day and 30 days after an instant with a fraction; the seconds from that instant to a day later, to half a second later, and back; and from 2026-01-01T00:00:00Z to 2026-09-01T00:00:00.000000001Z, 243 days and a nanosecond later.
+/// Scenario: a day and 30 days after an instant with a fraction; the seconds from that instant to a day later, to half a second later, and back; from 2026-01-01T00:00:00Z to 2026-01-01T00:00:01.722559976Z; and from 2026-01-01T00:00:00Z to 2026-09-01T00:00:00.000000001Z and to 2026-09-01T00:00:00.999999999Z, 243 days and a nanosecond, and 243 days and a second less a nanosecond, later, and back from the second.
 ///
 /// Expected behavior:
 /// - a day later is the same time of day the next day, with its fraction, and 30 days later crosses the year;
 /// - the seconds to a day later are the integer `86400`, to half a second later `0.5`, and back `-0.5`;
-/// - the seconds over 243 days and a nanosecond are the integer `20995200`, since the nearest double to them has no fraction.
+/// - the seconds to 1.722559976 s later are the nearest double to them, written `1.722559976`;
+/// - those over 243 days and a nanosecond are the integer `20995200`, those to a nanosecond less than a second after that are the integer `20995201`, and back `-20995201`, since the nearest double to each has no fraction.
 #[test]
 fn an_instant_moves_by_seconds_and_measures_the_seconds_between_two() {
     let at: Instant = "2026-12-21T09:30:00.25Z".parse().unwrap();
@@ -154,6 +155,17 @@ fn an_instant_moves_by_seconds_and_measures_the_seconds_between_two() {
         serde_json::Number::from(20_995_200)
     );
     assert!(later.seconds_since(start).is_i64());
+    let soon: Instant = "2026-01-01T00:00:01.722559976Z".parse().unwrap();
+    assert_eq!(soon.seconds_since(start).to_string(), "1.722559976");
+    let almost: Instant = "2026-09-01T00:00:00.999999999Z".parse().unwrap();
+    assert_eq!(
+        almost.seconds_since(start),
+        serde_json::Number::from(20_995_201)
+    );
+    assert_eq!(
+        start.seconds_since(almost),
+        serde_json::Number::from(-20_995_201)
+    );
 }
 
 /// An instant moved past the last that can be written is the last that can be written: the move saturates at the end of the year 9999.

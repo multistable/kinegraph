@@ -175,29 +175,38 @@ fn an_occurrence_that_names_nothing_open_changes_nothing() {
 
 /// A `timer_fired` of a timer that is open, for a firing that is closed, changes nothing and records no taken id (machine §5.5): a timer that fires for a firing that is closed changes nothing.
 ///
-/// Scenario: the run of [`held`] waits; its state is set by hand so that the wait's firing is cancelled and its timer is still open, a state that no step of this build makes; the timer's `timer_fired` is applied to it.
+/// Scenario: the run of [`held`] waits; its state is set by hand so that the wait's firing is in each closed phase in turn, succeeded, failed, skipped, upstream failed and cancelled, and its timer is still open, a state that no step of this build makes; the timer's `timer_fired` is applied to each.
 ///
 /// Expected behavior:
-/// - the step gives the state that it was applied to, its timer still open and its key not taken, and asks for no command.
+/// - each step gives the state that it was applied to, its timer still open and its key not taken, and asks for no command.
 #[test]
 fn a_timer_that_fires_for_a_closed_firing_changes_nothing() {
-    let mut closed = waiting();
-    closed.firings.insert(firing("hold"), Reached::Cancelled);
-    let made = step(
-        &held(),
-        Some(&closed),
-        &Occurrence::TimerFired { key: key("hold") },
-    )
-    .unwrap();
-    assert_eq!(made.state, closed);
-    assert!(made.state.timers.contains_key(&key("hold")));
-    assert!(
-        !made
-            .state
-            .taken
-            .contains(&Taken::TimerFired { key: key("hold") })
-    );
-    assert_eq!(made.commands, Vec::new());
+    let closed_phases = [
+        Reached::Succeeded {
+            active: BTreeSet::from([Name::main()]),
+        },
+        Reached::Failed {
+            error: runs::Error {
+                error_type: graphs::EngineErrorType::RunEnded.error_type(),
+                message: "Ended.".to_owned(),
+                details: None,
+            },
+        },
+        Reached::Skipped,
+        Reached::UpstreamFailed,
+        Reached::Cancelled,
+    ];
+    for reached in closed_phases {
+        let mut closed = waiting();
+        closed.firings.insert(firing("hold"), reached.clone());
+        let fired = Occurrence::TimerFired { key: key("hold") };
+        let made = step(&held(), Some(&closed), &fired).unwrap();
+        assert_eq!(made.state, closed, "{reached:?}");
+        assert!(made.state.timers.contains_key(&key("hold")), "{reached:?}");
+        let taken = Taken::TimerFired { key: key("hold") };
+        assert!(!made.state.taken.contains(&taken), "{reached:?}");
+        assert_eq!(made.commands, Vec::new(), "{reached:?}");
+    }
 }
 
 /// A wait that becomes ready in the step that takes another wait's timer sets its own timer from that step's `now`, however late the first timer fired.

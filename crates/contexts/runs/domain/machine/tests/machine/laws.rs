@@ -331,7 +331,7 @@ fn a_duplicate_changes_nothing() {
 ///
 /// Expected behavior:
 /// - each state whose run is running holds a timer open, and no job;
-/// - in every state, each open timer's firing is running, so a timer that is open can fire and end its wait: a step that settles a firing from outside its timer closes the firing's timers in the same step.
+/// - in every state, each open timer's firing is running, so a timer that is open can fire and end its wait. No step of this build settles a firing from outside its timer; a step that does must close that firing's timers in the same step.
 #[test]
 fn a_run_that_is_not_final_has_a_timer_open() {
     TestRunner::default()

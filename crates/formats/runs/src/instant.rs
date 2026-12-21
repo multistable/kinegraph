@@ -69,9 +69,18 @@ impl Instant {
         if nanos == 0 {
             return Number::from(between.as_secs());
         }
-        let seconds = between.as_secs_f64();
-        if seconds.fract() != 0.0
-            && let Some(number) = Number::from_f64(seconds)
+        // The nearest double to the seconds is read from their exact decimal, the whole seconds and the nine digits of the nanoseconds, which rounds once; adding the nanoseconds over 10^9 to the seconds would round twice.
+        let decimal = format!(
+            "{}.{:09}",
+            between.as_secs().unsigned_abs(),
+            nanos.unsigned_abs()
+        );
+        let negative = between.is_negative();
+        if let Some(magnitude) = decimal
+            .parse::<f64>()
+            .ok()
+            .filter(|seconds| seconds.fract() != 0.0)
+            && let Some(number) = Number::from_f64(if negative { -magnitude } else { magnitude })
         {
             return number;
         }
