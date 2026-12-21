@@ -3,50 +3,17 @@
 
 import asyncio
 import json
+import math
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Annotated
 
 import jsonschema
 import pytest
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
-from shop import Busy, same
+from shop import Busy, handed, same, settled
 
 from kinegraph import Example, Job, StatedFailure, Takes, effect
-from kinegraph.runs.calls import EffectJob, SettleFailure, SettleResult
-
-# The definitions of the worker's calls, by which a body of `settle` is judged.
-CALLS = json.loads(
-    (Path(__file__).parents[3] / "contracts/schemas/worker.v1.json").read_text("utf-8")
-)
-
-
-def settled(body: SettleResult | SettleFailure) -> dict[str, JsonValue]:
-    """Returns a body of `settle` as a worker writes it, once it has passed its definition."""
-    written = json.loads(body.written())
-    name = "SettleResult" if isinstance(body, SettleResult) else "SettleFailure"
-    jsonschema.validate(written, {**CALLS, "$ref": f"#/$defs/{name}"})
-    return written
-
-
-def handed(config: dict[str, JsonValue]) -> EffectJob:
-    """Returns the second attempt at a job of the kind `shop.refund@1`, with its configuration."""
-    return EffectJob.model_validate(
-        {
-            "key": "k1",
-            "attempt": 2,
-            "kind": "shop.refund",
-            "version": "1",
-            "run": "r1",
-            "node": "refund",
-            "tag": "t1",
-            "space": "shop",
-            "given": {"config": config},
-            "secrets": [],
-            "deadline": "2026-12-21T10:00:00Z",
-            "trace": f"00-{'1' * 32}-{'2' * 16}-01",
-        }
-    )
+from kinegraph.runs.calls import SettleFailure, SettleResult
 
 
 class Refund(BaseModel):
@@ -58,12 +25,6 @@ class Refund(BaseModel):
     """The order to refund."""
     at: Annotated[datetime, Takes.expression]
     """When the order was paid."""
-    lines: Annotated[list[int], Takes.expression] = Field(default_factory=list[int])
-    """The cents of each line to refund."""
-    limits: Annotated[dict[str, int], Takes.expression] = Field(default_factory=dict[str, int])
-    """The most that each desk refunds, in cents."""
-    either: Annotated[int | str, Takes.expression] = 0
-    """A number or a text."""
 
 
 GIVEN: dict[str, JsonValue] = {"order_id": "o1", "at": "2026-12-01T09:30:00Z"}
@@ -96,10 +57,38 @@ class Closed(StatedFailure):
     Details = Window
 
 
+class Untyped(StatedFailure):
+    """A failure whose class names no error type."""
+
+
+class UnreadError(Exception):
+    """An error whose text cannot be read."""
+
+    def __str__(self) -> str:
+        """Fails to say the error."""
+        why = "no text"
+        raise RuntimeError(why)
+
+
+class Weighed(BaseModel):
+    """What a weighing gives."""
+
+    model_config = ConfigDict(use_attribute_docstrings=True)
+
+    grams: float
+    """The parcel's weight."""
+    scale: str
+    """The scale that weighed it."""
+
+
 # The instant of `GIVEN`, and what the handler gives for it.
 PAID_AT = datetime(2026, 12, 1, 9, 30, tzinfo=UTC)
 PAID = Refunded(refund_id="k1/o1", paidAt=PAID_AT)
-EXAMPLES = [Example(Refund.model_validate_json(json.dumps(GIVEN)), PAID)]
+CONFIG = Refund.model_validate_json(json.dumps(GIVEN))
+EXAMPLES = [Example(CONFIG, PAID)]
+
+# The words that close a message of the model library, which name its version.
+LINK = "\n    For further information visit"
 
 # What the handler raises, which a test sets.
 RAISED: list[BaseException] = []
@@ -121,11 +110,38 @@ async def refund(job: Job, config: Refund) -> Refunded:
     return Refunded(refund_id=f"{job.key}/{config.order_id}", paidAt=config.at)
 
 
+# What the weighing gives, which a test sets.
+WEIGHED: list[Weighed] = []
+
+
+@effect("shop.weigh@1", examples=[Example(CONFIG, Weighed(grams=1.0, scale="s1"))])
+async def weigh(_job: Job, _config: Refund) -> Weighed:
+    """Weigh an order's parcel."""
+    return WEIGHED[0]
+
+
 @pytest.fixture(autouse=True)
 def fresh() -> None:
     """Makes the handler give a receipt, as nothing has run yet."""
     RAISED.clear()
     RAN.clear()
+    WEIGHED.clear()
+
+
+def crashed(body: SettleResult | SettleFailure) -> str:
+    """Returns the message of a body that fails its attempt as crashed, once the rest is judged.
+
+    The body holds the job's key and the attempt's number, and passes its definition. A message
+    of the model library closes with a link to its pages, of its version, which is cut off.
+    """
+    written = settled(body)
+    failure = written["failure"]
+    assert isinstance(failure, dict)
+    message = failure.pop("message")
+    crash = {"type": "attempt.crashed", "retryable": True}
+    assert same(written, {"protocol": 1, "key": "k1", "attempt": 2, "failure": crash})
+    assert isinstance(message, str)
+    return message.split(LINK)[0]
 
 
 def test_an_attempt_that_succeeds_settles_its_result_as_the_port_writes_it() -> None:
@@ -193,107 +209,100 @@ def test_a_stated_failure_settles_with_its_own_error_type() -> None:
     )
 
 
-def test_an_error_that_the_handler_does_not_state_settles_as_a_crash() -> None:
-    """An error of the kind's code that states no failure fails the attempt as crashed.
-
-    Scenario: the handler raises a `LookupError`.
-
-    Expected behavior:
-    - the attempt fails with `attempt.crashed`, which another attempt may mend;
-    - its message is the error's class and text, and it has no details;
-    - the body passes its definition.
-    """
-    RAISED[:] = [LookupError("no such order")]
-
-    body = settled(asyncio.run(refund.attempt(handed(GIVEN))))
-
-    failure = {
-        "type": "attempt.crashed",
-        "message": "LookupError: no such order",
-        "retryable": True,
-    }
-    assert same(body, {"protocol": 1, "key": "k1", "attempt": 2, "failure": failure})
-
-
 @pytest.mark.parametrize(
-    ("config", "violation"),
+    ("raised", "said"),
     [
+        pytest.param(LookupError("no such order"), "LookupError: no such order", id="of-the-code"),
         pytest.param(
-            {"at": "2026-12-01T09:30:00Z"},
-            {"at": "/order_id", "expected": "Field required", "found": "missing"},
-            id="missing",
+            ExceptionGroup("calls", [Busy("busy", retryable=False)]),
+            "ExceptionGroup: calls (1 sub-exception)",
+            id="a-stated-failure-in-a-group",
         ),
         pytest.param(
-            {**GIVEN, "order_id": 7},
-            {"at": "/order_id", "expected": "Input should be a valid string", "found": "number"},
-            id="of-another-kind",
+            Busy("busy", retryable=True, retry_after_seconds=-1),
+            (
+                "pydantic_core._pydantic_core.ValidationError: 1 validation error for Failure\n"
+                "retry_after_seconds\n  Input should be greater than or equal to 0 "
+                "[type=greater_than_equal, input_value=-1, input_type=int]"
+            ),
+            id="a-stated-failure-whose-wait-is-negative",
         ),
         pytest.param(
-            {**GIVEN, "at": "today"},
-            {
-                "at": "/at",
-                "expected": "Input should be a valid datetime, input is too short",
-                "found": "string",
-            },
-            id="not-an-instant",
+            Untyped("untyped", retryable=False),
+            "AttributeError: 'Untyped' object has no attribute 'error_type'",
+            id="a-stated-failure-of-no-type",
         ),
         pytest.param(
-            {**GIVEN, "order_id": False},
-            {"at": "/order_id", "expected": "Input should be a valid string", "found": "boolean"},
-            id="a-boolean",
+            UnreadError(),
+            f"{__name__}.UnreadError: <exception str() failed>",
+            id="a-text-that-cannot-be-read",
         ),
         pytest.param(
-            {**GIVEN, "note": None},
-            {"at": "/note", "expected": "Extra inputs are not permitted", "found": "null"},
-            id="unknown-key",
-        ),
-        pytest.param(
-            {**GIVEN, "lines": [500, 2.5]},
-            {"at": "/lines/1", "expected": "Input should be a valid integer", "found": "number"},
-            id="in-a-list",
-        ),
-        pytest.param(
-            {**GIVEN, "limits": {"desk/a~b": [1]}},
-            {
-                "at": "/limits/desk~1a~0b",
-                "expected": "Input should be a valid integer",
-                "found": "array",
-            },
-            id="a-key-that-a-pointer-escapes",
-        ),
-        pytest.param(
-            {**GIVEN, "either": {}},
-            {"at": "/either", "expected": "Input should be a valid integer", "found": "object"},
-            id="in-a-union",
+            LookupError("no order \udc80"),
+            "LookupError: no order \\udc80",
+            id="a-text-that-utf-8-cannot-write",
         ),
     ],
 )
-def test_a_configuration_that_does_not_pass_fails_the_attempt_with_its_violation(
-    config: dict[str, JsonValue], violation: dict[str, str]
+def test_an_error_that_gives_no_body_of_its_own_settles_as_a_crash(
+    raised: Exception, said: str
 ) -> None:
-    """A configuration that its model does not take fails the attempt, and no handler runs.
+    """An error that the handler raises and that no body of its own holds fails it as crashed.
 
-    Scenario: the attempt is handed a configuration that the model refuses at one place.
+    Scenario: the handler raises an error that states no failure, a stated failure inside an
+    exception group, a stated failure that the library's models refuse, or an error whose text
+    cannot be read or written as it is.
 
     Expected behavior:
-    - the attempt fails with `config.violated`, which another attempt cannot mend;
-    - its details are the violation: the place as a JSON Pointer into the configuration as it
-      arrived, pydantic's words for what it expected, and the kind of value found there;
-    - its message names the kind and the place;
-    - the body holds the job's key and the attempt's number, and passes its definition;
-    - the handler does not run.
+    - the attempt fails with `attempt.crashed`, which another attempt may mend, and no details;
+    - its message is the error's class and text, as a traceback says them: the model library's
+      words for what it refused, `<exception str() failed>` for a text that cannot be read, and
+      a lone surrogate's escape;
+    - the body passes its definition.
     """
-    body = settled(asyncio.run(refund.attempt(handed(config))))
+    RAISED[:] = [raised]
 
-    failure = body["failure"]
-    assert isinstance(failure, dict)
-    message = failure.pop("message")
-    failed = {"type": "config.violated", "details": violation, "retryable": False}
-    assert same(body, {"protocol": 1, "key": "k1", "attempt": 2, "failure": failed})
-    assert isinstance(message, str)
-    assert message.startswith("The configuration does not pass the schema of `shop.refund@1`")
-    assert message.endswith(f"at `{violation['at']}`.")
-    assert not RAN
+    assert crashed(asyncio.run(refund.attempt(handed(GIVEN)))) == said
+
+
+@pytest.mark.parametrize(
+    ("weighed", "said"),
+    [
+        pytest.param(
+            Weighed(grams=math.inf, scale="s1"),
+            (
+                "pydantic_core._pydantic_core.ValidationError: 1 validation error for "
+                "SettleResult\nresult.dict.grams.float\n  Input should be a finite number "
+                "[type=finite_number, input_value=inf, input_type=float]"
+            ),
+            id="a-number-that-json-does-not-write",
+        ),
+        pytest.param(
+            Weighed(grams=1.0, scale="s\udc80"),
+            (
+                "pydantic_core._pydantic_core.PydanticSerializationError: Error serializing to "
+                "JSON: UnicodeEncodeError: 'utf-8' codec can't encode character '\\udc80' in "
+                "position 1: surrogates not allowed"
+            ),
+            id="a-text-that-utf-8-cannot-write",
+        ),
+    ],
+)
+def test_a_result_that_cannot_be_settled_fails_the_attempt_as_crashed(
+    weighed: Weighed, said: str
+) -> None:
+    """A result that the library cannot settle fails its attempt as crashed.
+
+    Scenario: the handler gives what holds a number that JSON does not write, or a text that
+    UTF-8 does not write.
+
+    Expected behavior:
+    - the attempt fails with `attempt.crashed`, and its message is what refused the result;
+    - the body passes its definition.
+    """
+    WEIGHED[:] = [weighed]
+
+    assert crashed(asyncio.run(weigh.attempt(handed(GIVEN)))) == said
 
 
 def test_a_cancelled_attempt_settles_nothing() -> None:
