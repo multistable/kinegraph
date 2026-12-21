@@ -24,6 +24,7 @@ pub fn problem(refusal: Refusal) -> Response<Full<Bytes>> {
         | Refusal::TooLarge(_)
         | Refusal::Malformed(_)
         | Refusal::VersionUnspoken(_)
+        | Refusal::DeploymentRefused(_)
         | Refusal::RunLive
         | Refusal::NotOpen
         | Refusal::MethodNotAllowed

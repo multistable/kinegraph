@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-pointer"
-description = "A JSON Pointer, as RFC 6901 writes one: built from keys and indexes, read from its text, and read back as its steps."
+description = "A JSON Pointer, as RFC 6901 writes one: built from keys and indexes, read from its text (or leniently, as a JSON Schema package writes a reference's target), and read back as its steps."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

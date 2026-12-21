@@ -591,12 +591,14 @@ name = "kinegraph-check"
 version = "0.1.0-alpha.0"
 dependencies = [
  "jsonc-parser",
+ "kinegraph-canonical",
  "kinegraph-graphs",
  "kinegraph-json-strategies",
  "kinegraph-nesting",
  "kinegraph-pointer",
  "proptest",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]
@@ -620,6 +622,7 @@ name = "kinegraph-graphs"
 version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-access",
+ "kinegraph-pointer",
  "schemars",
  "serde",
  "serde_json",
@@ -680,6 +683,7 @@ dependencies = [
  "kinegraph-found",
  "kinegraph-graphs",
  "kinegraph-pointer",
+ "kinegraph-releases",
  "kinegraph-runs",
  "schemars",
  "serde",
@@ -723,6 +727,7 @@ name = "kinegraph-releases"
 version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-graphs",
+ "kinegraph-pointer",
  "schemars",
  "serde",
  "serde_json",

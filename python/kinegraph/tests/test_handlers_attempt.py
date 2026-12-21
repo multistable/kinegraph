@@ -12,7 +12,6 @@ from schemas import validate
 from shop import GIVEN, Busy, Refund, handed, same, settled
 
 from kinegraph import Example, Job, StatedFailure, effect
-from kinegraph.runs.calls import SettleFailure, SettleResult
 
 
 class Refunded(BaseModel):
@@ -80,6 +79,8 @@ RAISED: list[BaseException] = []
 
 # Whether the handler ran.
 RAN: list[Refund] = []
+# The jobs that the handler was handed.
+HANDED: list[Job] = []
 
 
 @effect(
@@ -89,6 +90,7 @@ RAN: list[Refund] = []
 )
 async def refund(job: Job, config: Refund) -> Refunded:
     """Refund an order at the shop's payment desk."""
+    HANDED.append(job)
     RAN.append(config)
     if RAISED:
         raise RAISED[0]
@@ -109,11 +111,12 @@ async def weigh(_job: Job, _config: Refund) -> Weighed:
 def fresh() -> None:
     """Makes the handler give a receipt, as nothing has run yet."""
     RAISED.clear()
+    HANDED.clear()
     RAN.clear()
     WEIGHED.clear()
 
 
-def crashed(body: SettleResult | SettleFailure) -> str:
+def crashed(body: dict[str, JsonValue]) -> str:
     """Returns the message of a body that fails its attempt as crashed, once the rest is judged.
 
     The body holds the job's key and the attempt's number, and passes its definition. A message
@@ -137,8 +140,8 @@ def test_an_attempt_that_succeeds_settles_its_result_as_the_port_writes_it() -> 
     what holds a field of another name in JSON.
 
     Expected behavior:
-    - the handler is given the job's key, and the configuration read by its model, the instant
-      as one;
+    - the handler is given the job's key and the trace that it was handed under, and the
+      configuration read by its model, the instant as one;
     - the body of `settle` holds the job's key and the attempt's number, and passes its
       definition;
     - its result is what the handler gave as the port's schema writes it, and passes that schema.
@@ -146,10 +149,32 @@ def test_an_attempt_that_succeeds_settles_its_result_as_the_port_writes_it() -> 
     body = settled(asyncio.run(refund.attempt(handed(GIVEN))))
 
     (given,) = RAN
+    (job,) = HANDED
+    assert job == Job(key="k1", trace=f"00-{'1' * 32}-{'2' * 16}-01")
     assert given == Refund(order_id="o1", at=PAID_AT)
     result = {"refund_id": "k1/o1", "paidAt": "2026-12-01T09:30:00Z"}
     assert same(body, {"protocol": 1, "key": "k1", "attempt": 2, "result": result})
     validate(result, json.loads(refund.manifest())["ports"]["main"]["schema"])
+
+
+def test_a_handler_is_handed_the_trace_of_its_own_attempt() -> None:
+    """Each attempt hands its handler the trace that the runner asked for that attempt under.
+
+    Scenario: two attempts at a job are handed one after the other, each under a trace of its
+    own, neither the one that the tests' jobs carry.
+
+    Expected behavior:
+    - the handler is handed two jobs, the first with the first attempt's trace and the second
+      with the second's.
+    """
+    traces = [f"00-{'a' * 32}-{'b' * 16}-01", f"00-{'c' * 32}-{'d' * 16}-00"]
+
+    for trace in traces:
+        asyncio.run(refund.attempt(handed(GIVEN).model_copy(update={"trace": trace})))
+
+    first, second = HANDED
+    assert first == Job(key="k1", trace=traces[0])
+    assert second == Job(key="k1", trace=traces[1])
 
 
 def test_a_stated_failure_settles_with_its_own_error_type() -> None:
@@ -227,6 +252,11 @@ def test_a_stated_failure_settles_with_its_own_error_type() -> None:
             "LookupError: no order \\udc80",
             id="a-text-that-utf-8-cannot-write",
         ),
+        pytest.param(
+            LookupError("no order\n\n"),
+            "LookupError: no order\n\n",
+            id="a-text-that-ends-its-lines",
+        ),
     ],
 )
 def test_an_error_that_gives_no_body_of_its_own_settles_as_a_crash(
@@ -235,14 +265,15 @@ def test_an_error_that_gives_no_body_of_its_own_settles_as_a_crash(
     """An error that the handler raises and that no body of its own holds fails it as crashed.
 
     Scenario: the handler raises an error that states no failure, a stated failure inside an
-    exception group, a stated failure that the library's models refuse, or an error whose text
-    cannot be read or written as it is.
+    exception group, a stated failure that the library's models refuse, an error whose text
+    cannot be read or written as it is, or one whose text ends with line feeds.
 
     Expected behavior:
     - the attempt fails with `attempt.crashed`, which another attempt may mend, and no details;
     - its message is the error's class and text, as a traceback says them: the model library's
-      words for what it refused, `<exception str() failed>` for a text that cannot be read, and
-      a lone surrogate's escape;
+      words for what it refused, `<exception str() failed>` for a text that cannot be read, a
+      lone surrogate's escape, and the line feeds that end the text, where a secret's value may
+      end;
     - the body passes its definition.
     """
     RAISED[:] = [raised]

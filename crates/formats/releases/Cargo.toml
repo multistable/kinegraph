@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-releases"
-description = "The published language of releases: the bodies and the replies of `deploy`, `workflows` and `revision`, with a workflow as a deployment states it and a change that a deployment makes."
+description = "The published language of releases: the bodies and the replies of `deploy`, `workflows` and `revision`, with a workflow as a deployment states it, a change that a deployment makes, and the refusal of one that is not made."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -17,3 +17,7 @@ graphs.workspace = true
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
 serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
 serde_json.workspace = true
+
+# pointer writes where a finding in the tests' refusals is.
+[dev-dependencies]
+pointer.workspace = true

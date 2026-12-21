@@ -3,6 +3,7 @@
 
 use serde_json::{Value, json};
 
+use crate::refusals::refusals;
 use crate::values::{self, FIRST, SECOND, written};
 
 /// A `deploy` writes each workflow in the way that it is stated, and leaves out the manifests that it does not give.
@@ -140,5 +141,83 @@ fn a_revision_is_asked_by_its_digest_and_answered_whole() {
     assert_eq!(
         written(&values::bare_revision_reply()),
         json!({"document": Value::Object(values::document()), "manifests": []})
+    );
+}
+
+/// A refusal writes its stage and then its reasons, each reason its name, `workflows` and what else it carries, in that order, and nothing that it leaves out.
+///
+/// Scenario: a refusal of each of the eleven reasons, under its own stage, is written as JSON text; and those of `manifest_refused` with no kind, and of `document_refused` with no workflow.
+///
+/// Expected behavior:
+/// - each text is the expected one, its members in the order written here;
+/// - each is `stage`, the stage's name, and `reasons`, one item with `reason`, its name in deployments §8, and `workflows`;
+/// - beside them, `manifest_unasked` writes `kind`, `manifest_refused` `kind` and `finding`, `document_refused` `finding`, and the finding its `at` and its `message`;
+/// - the two with what they leave out write an empty `workflows`, and no `kind`.
+#[test]
+fn a_refusal_writes_its_stage_and_each_reason_as_the_page_names_them() {
+    let found = json!({"at": "/nodes", "message": "Give `nodes` a list of nodes."});
+    let refused = |stage: &str, reason: Value| json!({"stage": stage, "reasons": [reason]});
+    let expected = [
+        refused(
+            "given",
+            json!({"reason": "name_twice", "workflows": ["refund"]}),
+        ),
+        refused(
+            "given",
+            json!({"reason": "digest_unknown", "workflows": ["refund"]}),
+        ),
+        refused(
+            "given",
+            json!({"reason": "manifest_unasked", "workflows": [], "kind": "shop.refund@1"}),
+        ),
+        refused(
+            "given",
+            json!({"reason": "manifest_refused", "workflows": [], "kind": "shop.refund@1", "finding": found}),
+        ),
+        refused(
+            "given",
+            json!({"reason": "manifest_refused", "workflows": [], "finding": found}),
+        ),
+        refused(
+            "alone",
+            json!({"reason": "document_refused", "workflows": ["refund"], "finding": found}),
+        ),
+        refused(
+            "alone",
+            json!({"reason": "document_refused", "workflows": [], "finding": found}),
+        ),
+        refused(
+            "alone",
+            json!({"reason": "placeholder", "workflows": ["refund"]}),
+        ),
+        refused(
+            "together",
+            json!({"reason": "callee_not_live", "workflows": ["caller", "callee"]}),
+        ),
+        refused(
+            "together",
+            json!({"reason": "caller_unfit", "workflows": ["caller", "callee"]}),
+        ),
+        refused(
+            "together",
+            json!({"reason": "call_port_cap", "workflows": ["caller"]}),
+        ),
+        refused(
+            "together",
+            json!({"reason": "call_cycle", "workflows": ["caller", "callee"]}),
+        ),
+        refused(
+            "together",
+            json!({"reason": "slug_twice", "workflows": ["caller", "callee"]}),
+        ),
+    ];
+
+    let refusals: Vec<String> = (refusals().iter())
+        .map(|refusal| serde_json::to_string(refusal).unwrap_or_default())
+        .collect();
+
+    assert_eq!(
+        refusals,
+        expected.iter().map(Value::to_string).collect::<Vec<_>>()
     );
 }

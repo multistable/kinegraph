@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The models of a problem: that they are what their schema says."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -76,3 +77,201 @@ def test_a_place_that_is_not_a_whole_json_pointer_is_refused(at: str) -> None:
 
     with pytest.raises(ValidationError):
         problem.MalformedDetails.model_validate(given)
+
+
+# A finding of the check, as a refusal of a deployment holds one.
+FOUND = {"at": "/nodes", "message": "Give `nodes` a list of nodes."}
+
+# The workflows of a reason that is about none, and the reasons of a refusal that has none.
+NO_WORKFLOW: list[str] = []
+NO_REASON: list[dict[str, object]] = []
+
+
+@pytest.mark.parametrize(
+    ("refusal", "case", "reason"),
+    [
+        pytest.param(
+            {"stage": "given", "reasons": [{"reason": "name_twice", "workflows": ["refund"]}]},
+            "DeploymentGivenRefusal",
+            "DeploymentNameTwice",
+            id="name_twice",
+        ),
+        pytest.param(
+            {"stage": "given", "reasons": [{"reason": "digest_unknown", "workflows": ["refund"]}]},
+            "DeploymentGivenRefusal",
+            "DeploymentDigestUnknown",
+            id="digest_unknown",
+        ),
+        pytest.param(
+            {
+                "stage": "given",
+                "reasons": [
+                    {
+                        "reason": "manifest_unasked",
+                        "workflows": NO_WORKFLOW,
+                        "kind": "shop.refund@1",
+                    }
+                ],
+            },
+            "DeploymentGivenRefusal",
+            "DeploymentManifestUnasked",
+            id="manifest_unasked",
+        ),
+        pytest.param(
+            {
+                "stage": "given",
+                "reasons": [
+                    {
+                        "reason": "manifest_refused",
+                        "workflows": NO_WORKFLOW,
+                        "kind": "shop.refund@1",
+                        "finding": FOUND,
+                    }
+                ],
+            },
+            "DeploymentGivenRefusal",
+            "DeploymentManifestRefused",
+            id="manifest_refused",
+        ),
+        pytest.param(
+            {
+                "stage": "given",
+                "reasons": [
+                    {"reason": "manifest_refused", "workflows": NO_WORKFLOW, "finding": FOUND}
+                ],
+            },
+            "DeploymentGivenRefusal",
+            "DeploymentManifestRefused",
+            id="manifest_refused-with-no-kind",
+        ),
+        pytest.param(
+            {
+                "stage": "alone",
+                "reasons": [
+                    {"reason": "document_refused", "workflows": ["refund"], "finding": FOUND}
+                ],
+            },
+            "DeploymentAloneRefusal",
+            "DeploymentDocumentRefused",
+            id="document_refused",
+        ),
+        pytest.param(
+            {
+                "stage": "alone",
+                "reasons": [
+                    {"reason": "document_refused", "workflows": NO_WORKFLOW, "finding": FOUND}
+                ],
+            },
+            "DeploymentAloneRefusal",
+            "DeploymentDocumentRefused",
+            id="document_refused-with-no-workflow",
+        ),
+        pytest.param(
+            {"stage": "alone", "reasons": [{"reason": "placeholder", "workflows": ["refund"]}]},
+            "DeploymentAloneRefusal",
+            "DeploymentPlaceholder",
+            id="placeholder",
+        ),
+        pytest.param(
+            {
+                "stage": "together",
+                "reasons": [{"reason": "callee_not_live", "workflows": ["caller", "callee"]}],
+            },
+            "DeploymentTogetherRefusal",
+            "DeploymentCalleeNotLive",
+            id="callee_not_live",
+        ),
+        pytest.param(
+            {
+                "stage": "together",
+                "reasons": [{"reason": "caller_unfit", "workflows": ["caller", "callee"]}],
+            },
+            "DeploymentTogetherRefusal",
+            "DeploymentCallerUnfit",
+            id="caller_unfit",
+        ),
+        pytest.param(
+            {
+                "stage": "together",
+                "reasons": [{"reason": "call_port_cap", "workflows": ["caller"]}],
+            },
+            "DeploymentTogetherRefusal",
+            "DeploymentCallPortCap",
+            id="call_port_cap",
+        ),
+        pytest.param(
+            {
+                "stage": "together",
+                "reasons": [{"reason": "call_cycle", "workflows": ["caller", "callee"]}],
+            },
+            "DeploymentTogetherRefusal",
+            "DeploymentCallCycle",
+            id="call_cycle",
+        ),
+        pytest.param(
+            {
+                "stage": "together",
+                "reasons": [{"reason": "slug_twice", "workflows": ["caller", "callee"]}],
+            },
+            "DeploymentTogetherRefusal",
+            "DeploymentSlugTwice",
+            id="slug_twice",
+        ),
+    ],
+)
+def test_each_case_of_a_refusal_is_read_as_its_own_class(
+    refusal: dict[str, object], case: str, reason: str
+) -> None:
+    """Each case of a deployment's refusal is read as the class of its stage and of its reason.
+
+    Scenario: a refusal of each of the eleven reasons, under its own stage, and of
+    `manifest_refused` with no kind and `document_refused` with no workflow, is read through
+    `DeploymentRefusal`.
+
+    Expected behavior:
+    - the refusal is read as its stage's class, and its reason as the reason's class, each named
+      with the context's word;
+    - written back, it is what was read.
+    """
+    read = problem.DeploymentRefusal.model_validate(refusal).root
+
+    assert type(read).__name__ == case
+    assert [type(each).__name__ for each in read.reasons] == [reason]
+    assert json.loads(read.written()) == refusal
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [
+        pytest.param({"stage": "given", "reasons": NO_REASON}, id="no-reason"),
+        pytest.param(
+            {"stage": "given", "reasons": [{"reason": "call_cycle", "workflows": ["refund"]}]},
+            id="a-reason-of-another-stage",
+        ),
+        pytest.param(
+            {"stage": "given", "reasons": [{"reason": "name_twice", "workflows": NO_WORKFLOW}]},
+            id="a-reason-about-no-workflow",
+        ),
+        pytest.param(
+            {
+                "stage": "given",
+                "reasons": [
+                    {"reason": "manifest_unasked", "workflows": ["refund"], "kind": "shop.refund@1"}
+                ],
+            },
+            id="a-manifest-s-reason-about-a-workflow",
+        ),
+    ],
+)
+def test_a_refusal_that_the_pages_do_not_allow_is_refused(refusal: dict[str, object]) -> None:
+    """A refusal that the pages do not allow is not read.
+
+    Scenario: refusals with no reason, with a reason of another stage, with a reason about
+    workflows that names none, and with a manifest's reason that names a workflow, are read
+    through `DeploymentRefusal`.
+
+    Expected behavior:
+    - each is refused, as pydantic's `ValidationError`.
+    """
+    with pytest.raises(ValidationError):
+        problem.DeploymentRefusal.model_validate(refusal)
