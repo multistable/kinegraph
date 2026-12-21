@@ -42,7 +42,7 @@ pub enum Admitted<S, O> {
     /// A call in a space.
     InSpace {
         /// What the program answers its call by.
-        call: S,
+        answered: S,
         /// Who asks.
         principal: Principal,
         /// The space that its address names.
@@ -53,7 +53,7 @@ pub enum Admitted<S, O> {
     /// A call outside every space.
     Outside {
         /// What the program answers its call by.
-        call: O,
+        answered: O,
         /// Who asks.
         principal: Principal,
         /// Its body: one JSON object.
@@ -66,13 +66,13 @@ impl<S, O> Admitted<S, O> {
     const fn body_mut(&mut self) -> &mut Map<String, Value> {
         match self {
             Self::InSpace {
-                call: _,
+                answered: _,
                 principal: _,
                 space: _,
                 body,
             }
             | Self::Outside {
-                call: _,
+                answered: _,
                 principal: _,
                 body,
             } => body,
@@ -163,27 +163,27 @@ impl<S: Clone, O: Clone> Judge<S, O> {
             .named(&head.method, head.uri.path())
             .ok_or(Refusal::UnknownRoute)?;
         Ok(match named {
-            Named::InSpace(stated, call, segment) => {
+            Named::InSpace(stated, answered, segment) => {
                 let space: Space = segment.parse().map_err(|_| Refusal::NotFound)?;
                 (principal.in_space(&space, stated.route.permission)).map_err(denied)?;
                 Passed {
                     body: stated.body,
                     admitted: Admitted::InSpace {
-                        call: call.clone(),
+                        answered: answered.clone(),
                         principal,
                         space,
                         body: Map::new(),
                     },
                 }
             }
-            Named::Outside(stated, call) => {
+            Named::Outside(stated, answered) => {
                 if let Some(permission) = stated.route.permission {
                     principal.outside(permission).map_err(denied)?;
                 }
                 Passed {
                     body: stated.body,
                     admitted: Admitted::Outside {
-                        call: call.clone(),
+                        answered: answered.clone(),
                         principal,
                         body: Map::new(),
                     },

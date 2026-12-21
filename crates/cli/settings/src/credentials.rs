@@ -35,18 +35,18 @@ pub(crate) fn read(value: &toml::Value, refusals: &mut Vec<Refusal>) -> Option<L
         .collect();
     let (ordinals, credentials): (Vec<usize>, Vec<ListedCredential>) = read.into_iter().unzip();
     let listed = Listed::new(credentials).map_err(|repeats| {
-        let ordinal = |place: usize| ordinals.get(place).copied().unwrap_or(place);
+        let in_file = |ordinal: usize| ordinals.get(ordinal).copied().unwrap_or(ordinal);
         for repeat in repeats {
             let change = match repeat {
                 Repeated::Name { first, again } => format!(
                     "Give credential {} a name of its own: credential {} has that name.",
-                    ordinal(again),
-                    ordinal(first)
+                    in_file(again),
+                    in_file(first)
                 ),
                 Repeated::Sha256 { first, again } => format!(
                     "List each credential once: credentials {} and {} have one SHA-256.",
-                    ordinal(first),
-                    ordinal(again)
+                    in_file(first),
+                    in_file(again)
                 ),
             };
             refusals.push(refused(change));

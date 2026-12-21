@@ -241,12 +241,12 @@ pub(crate) fn served_with<B: Body>(
         let reply = match judge.judge(&head, body).await.ok()? {
             Judged::Refused(refusal) => problem(refusal),
             Judged::Admitted(Admitted::Outside {
-                call: Planted::Whoami,
+                answered: Planted::Whoami,
                 principal,
                 body,
             }) => answer_whoami(&principal, &body, deployed).await,
             Judged::Admitted(Admitted::Outside {
-                call: Planted::Metrics,
+                answered: Planted::Metrics,
                 principal,
                 body,
             }) => json(&json!({
@@ -255,7 +255,7 @@ pub(crate) fn served_with<B: Body>(
                 "members": body.len(),
             })),
             Judged::Admitted(Admitted::InSpace {
-                call: _,
+                answered: _,
                 principal,
                 space,
                 body,
