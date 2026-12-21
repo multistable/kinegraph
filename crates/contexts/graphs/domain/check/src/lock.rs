@@ -7,6 +7,8 @@
 //! checked as manifest §7 refuses it, but for its examples' ports and values (item 10), the arm
 //! of item 11 for an error type that the engine makes, and the error types that
 //! `non_retryable_error_types` names (item 12); of a process's or a trigger's no more is read.
+//! Where it reads the type of a position in a manifest's schema, a `$ref`, a `$dynamicRef`, an
+//! `anyOf` and a `oneOf` are refused as not checked, as `schemas.rs` says.
 
 mod effect;
 pub(crate) mod schemas;
@@ -14,11 +16,12 @@ pub(crate) mod schemas;
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 
-use graphs::{KindName, KindVersion};
+use graphs::{Digest, KindName, KindVersion};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
 use crate::check::list;
+use crate::digest::digest;
 use crate::finding::Finding;
 use crate::findings::{Findings, Object};
 use crate::names;
@@ -66,6 +69,8 @@ pub struct Manifest {
     shape: Written,
     /// The manifest, as written, each number in it as the check reads it.
     written: Map<String, Value>,
+    /// The manifest's digest: the SHA-256 of its canonical form, as written (manifest §5).
+    digest: Digest,
 }
 
 impl LockFile {
@@ -96,6 +101,13 @@ impl Manifest {
     #[must_use]
     pub fn version(&self) -> &KindVersion {
         &self.version
+    }
+
+    /// Returns the manifest's digest: the SHA-256 of its canonical form, of the manifest as it
+    /// was worked out, no schema in it rewritten (manifest §5).
+    #[must_use]
+    pub fn digest(&self) -> &Digest {
+        &self.digest
     }
 
     /// Returns the shape that the manifest says that the kind is of.
@@ -206,6 +218,7 @@ fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> Read {
             version,
             shape,
             written: object.clone(),
+            digest: digest(value),
         });
     (at.clone(), key, manifest)
 }

@@ -5,7 +5,7 @@ mod shape;
 
 use std::collections::BTreeMap;
 
-use graphs::{Join, KindName, KindVersion, Name, OnError, WorkflowName};
+use graphs::{Digest, Join, KindName, KindVersion, Name, OnError, WorkflowName};
 use serde_json::{Map, Value};
 
 use crate::lock::Manifest;
@@ -18,9 +18,10 @@ pub use shape::{
 /// takes a graph takes nothing that the check did not take (types §1). It is read through its
 /// methods: what a value holds may change while how a graph is walked does not. It holds the
 /// manifests that it was checked against, those of the kinds that its nodes name, so that no
-/// lock file can be paired with it but its own.
+/// lock file can be paired with it but its own, and its document's digest.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Graph {
+    digest: Digest,
     name: WorkflowName,
     input_schema: Option<Map<String, Value>>,
     output: Option<Value>,
@@ -54,8 +55,10 @@ pub struct Edge {
 }
 
 impl Graph {
-    /// Returns a graph of `nodes` and `edges`, which the check took against `manifests`.
+    /// Returns a graph of `nodes` and `edges`, which the check took against `manifests`, of the
+    /// document whose digest is `digest`.
     pub(crate) fn new(
+        digest: Digest,
         name: WorkflowName,
         input_schema: Option<Map<String, Value>>,
         output: Option<Value>,
@@ -69,6 +72,7 @@ impl Graph {
             .map(|(index, node)| (node.id.clone(), index))
             .collect();
         Self {
+            digest,
             name,
             input_schema,
             output,
@@ -77,6 +81,22 @@ impl Graph {
             edges,
             manifests,
         }
+    }
+
+    /// Returns the digest of the document, as it was written: the SHA-256 of its canonical form,
+    /// in which a field that is left out is not filled in and the order of `nodes` is kept
+    /// (document §1).
+    #[must_use]
+    pub fn digest(&self) -> &Digest {
+        &self.digest
+    }
+
+    /// Returns the manifests of the kinds that the document names and that are not kinegraph's
+    /// own, each once, by kind and then by version, each compared as text: those that a
+    /// revision holds by their digests beside the document's (deployments §1).
+    #[must_use]
+    pub fn manifests(&self) -> &[Manifest] {
+        &self.manifests
     }
 
     /// Returns the workflow's name.
