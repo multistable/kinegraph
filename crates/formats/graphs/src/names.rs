@@ -14,6 +14,20 @@ pub struct WorkflowName(#[schemars(pattern(r"^[a-z0-9]+(-[a-z0-9]+)*$"))] pub St
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
 pub struct Name(#[schemars(pattern(r"^[A-Za-z0-9_-]+$"))] pub String);
 
+impl Name {
+    /// Returns the port `main`, on which a node emits what its work gives: the one port that an effect states, and the port of a trigger, a transform, a wait and a collect (manifest §3, document §5, kinds §2 to §4).
+    #[must_use]
+    pub fn main() -> Self {
+        Self("main".to_owned())
+    }
+
+    /// Returns the port `error`, the second port that an effect's shape gives it, which emits an error (manifest §3, errors §1).
+    #[must_use]
+    pub fn error() -> Self {
+        Self("error".to_owned())
+    }
+}
+
 /// A kind and its version, written `name@version` (document §2). A name with a namespace opens with it and a dot; a name with no namespace is one of kinegraph's own and has no dot.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct KindAndVersion(

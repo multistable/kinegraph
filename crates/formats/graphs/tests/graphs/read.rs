@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The four names of graphs that are read back from JSON as they are written, and whether a kind's name is kinegraph's own.
+//! The four names of graphs that are read back from JSON as they are written, the two ports that the format names, and whether a kind's name is kinegraph's own.
 
 use kinegraph_graphs::{ErrorType, KindName, KindVersion, Name};
 use serde_json::json;
@@ -35,6 +35,19 @@ fn each_name_is_read_back_as_it_is_written() {
             json!("shop.busy")
         ]
     );
+}
+
+/// The format names the two ports that the engine writes: `main` and `error`, each written as any other name is.
+///
+/// Scenario: `Name::main()` and `Name::error()` are written as JSON.
+///
+/// Expected behavior:
+/// - they are written `"main"` and `"error"`, and are two names.
+#[test]
+fn the_format_names_the_ports_main_and_error() {
+    assert_eq!(serde_json::to_value(Name::main()).unwrap(), json!("main"));
+    assert_eq!(serde_json::to_value(Name::error()).unwrap(), json!("error"));
+    assert_ne!(Name::main(), Name::error());
 }
 
 /// A kind's name is one of kinegraph's own where it has no namespace, and only there.
