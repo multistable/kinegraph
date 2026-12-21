@@ -178,7 +178,7 @@ fn a_command_that_is_not_written_so_is_refused() {
         ),
         (
             "an end whose status is not one",
-            json!({"command": "finish", "key": FINISH, "ended": {"status": "cancelled"}}),
+            json!({"command": "finish", "key": FINISH, "ended": {"status": "cancelled", "output": {"refunded": false}}}),
         ),
         (
             "a failed end with no error",
