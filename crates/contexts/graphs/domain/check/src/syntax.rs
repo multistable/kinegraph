@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The sentence of each error of the parser, in words of ours. Every kind is matched by its
+//! name, so a kind that a later parser adds stops the build here, and no finding ever says
+//! what the parser would.
+
+use jsonc_parser::ParseStringErrorKind as Text;
+use jsonc_parser::errors::ParseErrorKind as Kind;
+
+use crate::nesting;
+
+/// Returns the sentence of a finding where the parser stopped with `kind`.
+pub(crate) fn message(kind: &Kind) -> String {
+    let wrong = match kind {
+        // The nesting is judged before the text is parsed, so the parser's own bound of 512
+        // is never met; were it met, the file nests past the bound all the same.
+        Kind::NestingDepthExceeded => return nesting::message(),
+        Kind::BareDecimalPointNumbersNotAllowed => {
+            "a number has no digit before or after its decimal point"
+        }
+        Kind::CommentsNotAllowed => "it holds a comment, and JSON has none",
+        Kind::ExpectedColonAfterObjectKey => "a key is not followed by a colon",
+        Kind::ExpectedObjectValue => "a key has no value after its colon",
+        Kind::ExpectedDigit => "a number lacks a digit where JSON writes one",
+        Kind::ExpectedDigitFollowingNegativeSign => "a minus sign is not followed by a digit",
+        Kind::ExpectedPlusMinusOrDigitInNumberLiteral => "the exponent of a number has no digit",
+        Kind::ExpectedStringObjectProperty => "a key is not a text in double quotes",
+        Kind::HexadecimalNumbersNotAllowed => "a number is written in hexadecimal",
+        Kind::ExpectedComma => "two items have no comma between them",
+        Kind::MultipleRootJsonValues => "it holds more than one value",
+        Kind::NonFiniteNumbersNotAllowed => "a number is written as Infinity or NaN",
+        Kind::SingleQuotedStringsNotAllowed => "a text is in single quotes",
+        Kind::String(
+            Text::InvalidEscapeInSingleQuoteString
+            | Text::InvalidEscapeInDoubleQuoteString
+            | Text::InvalidEscape
+            | Text::ExpectedTwoHexDigits,
+        ) => "a text holds an escape that JSON does not write",
+        Kind::String(Text::ExpectedFourHexDigits) => {
+            "a \\u escape is not followed by four hexadecimal digits"
+        }
+        Kind::String(Text::InvalidUnicodeEscapeSequence(_)) => {
+            "a \\u escape writes no character, as half of a surrogate pair alone does"
+        }
+        Kind::String(Text::UnterminatedStringLiteral) => "a text has no closing double quote",
+        Kind::TrailingCommasNotAllowed => "a comma follows the last item of a list or an object",
+        Kind::UnaryPlusNumbersNotAllowed => "a number opens with a plus sign",
+        Kind::UnexpectedCloseBrace => "a closing brace closes no object",
+        Kind::UnexpectedCloseBracket => "a closing bracket closes no list",
+        Kind::UnexpectedColon => "a colon follows no key",
+        Kind::UnexpectedComma => "a comma follows no item",
+        Kind::UnexpectedWord => {
+            "a word stands where a value should, and JSON's words are true, false and null"
+        }
+        Kind::UnexpectedToken => {
+            "it writes what JSON does not, such as a word but true, false and null"
+        }
+        Kind::UnexpectedTokenInObject => "an object holds something where a key should stand",
+        Kind::UnterminatedArray => "a list is never closed",
+        Kind::UnterminatedCommentBlock => "a comment is never closed, and JSON has no comments",
+        Kind::UnterminatedObject => "an object is never closed",
+    };
+    format!("The file is not JSON: {wrong}.")
+}

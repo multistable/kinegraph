@@ -10,6 +10,7 @@ members = [
     "crates/contexts/access/application/whoami",
     "crates/contexts/access/domain/principals",
     "crates/contexts/access/ports/deployed-spaces",
+    "crates/contexts/graphs/domain/check",
     "crates/formats/access",
     "crates/formats/graphs",
     "crates/formats/output",

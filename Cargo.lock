@@ -543,6 +543,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-check"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "jsonc-parser",
+ "proptest",
+ "serde_json",
+]
+
+[[package]]
 name = "kinegraph-deployed-spaces"
 version = "0.1.0-alpha.0"
 dependencies = [
