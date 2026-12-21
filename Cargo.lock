@@ -600,11 +600,23 @@ dependencies = [
  "jsonschema",
  "kinegraph-access",
  "kinegraph-graphs",
+ "kinegraph-pointer",
  "kinegraph-runs",
  "schemars",
  "serde",
  "serde_json",
  "toml",
+]
+
+[[package]]
+name = "kinegraph-pointer"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "proptest",
+ "regex",
+ "schemars",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -636,6 +648,7 @@ dependencies = [
  "kinegraph-deployed-spaces",
  "kinegraph-listen",
  "kinegraph-output",
+ "kinegraph-pointer",
  "kinegraph-principals",
  "kinegraph-whoami",
  "serde",
