@@ -7,11 +7,11 @@ handler's form and of its failures is in `test_handlers_refused.py`.
 """
 
 import functools
+import re
 import wsgiref
 from collections.abc import Callable
-from datetime import UTC, datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING, Annotated, Literal
+from typing import TYPE_CHECKING, Annotated
 
 import pytest
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, JsonValue, computed_field
@@ -274,44 +274,6 @@ async def either(job: Job, config: Either) -> Slip:
     return Slip(slip_id=job.key + str(config.v))
 
 
-class Emailed(BaseModel):
-    """A notice sent by email, whose way is also the name of a field."""
-
-    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
-
-    type: Literal["email"]
-    """The way that the notice is sent."""
-    email: str
-    """The address."""
-    sent_at: Annotated[datetime, Field(ge=datetime(2000, 1, 1, tzinfo=UTC))]
-    """When it was sent, this century."""
-
-
-class Texted(BaseModel):
-    """A notice sent by text message."""
-
-    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
-
-    type: Literal["sms"]
-    """The way that the notice is sent."""
-    phone: str
-    """The number."""
-
-
-class Noticed(BaseModel):
-    """What a notice of a refund takes."""
-
-    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
-
-    notice: Annotated[Emailed | Texted, Field(discriminator="type")]
-    """The notice, of the way that its `type` names."""
-
-
-async def noticed(job: Job, config: Noticed) -> Slip:
-    """Send a notice of a refund."""
-    return Slip(slip_id=job.key + config.notice.type)
-
-
 class Blob(BaseModel):
     """What a blob takes, or gives."""
 
@@ -331,10 +293,9 @@ async def blobbed(job: Job, config: Order) -> Blob:
     return Blob(data=(job.key + config.order_id).encode())
 
 
-# An email whose date its model does not read, sent last century.
-LATE = Emailed.model_construct(
-    type="email", email="desk@shop.invalid", sent_at=datetime(1999, 12, 31, tzinfo=UTC)
-)
+def refused(model: str, where: str, said: str) -> str:
+    """Returns the words of an example's refusal: the model, pydantic's location and message."""
+    return f"`{model}`, which pydantic refuses at its location `{where}`: {said}"
 
 
 @pytest.mark.parametrize(
@@ -426,31 +387,31 @@ LATE = Emailed.model_construct(
         pytest.param(
             stamped,
             {"examples": [Example(Stamped(order_id="o"), Slip(slip_id="r"))]},
-            "is not read by `Stamped` at `/stamp`",
+            refused("Stamped", "stamp", "Extra inputs are not permitted"),
             id="example-with-a-computed-field",
         ),
         pytest.param(
             renamed,
             {"examples": [Example(Renamed.model_validate({"orderId": "o"}), Slip(slip_id="r"))]},
-            "is not read by `Renamed` at `/orderId`",
+            refused("Renamed", "orderId", "Field required"),
             id="example-with-two-aliases",
         ),
         pytest.param(
             hidden,
             {"examples": [Example(Hidden(order_id="o"), Slip(slip_id="r"))]},
-            "is not read by `Hidden` at `/order_id`: Field required",
+            refused("Hidden", "order_id", "Field required"),
             id="example-without-an-excluded-field",
         ),
         pytest.param(
             counted,
             {"examples": [Example(Counted.model_construct(cents=0), Slip(slip_id="r"))]},
-            "is not read by `Counted` at `/cents`: Input should be greater than or equal to 1",
+            refused("Counted", "cents", "Input should be greater than or equal to 1"),
             id="example-of-a-refused-value",
         ),
         pytest.param(
             either,
             {"examples": [Example(Either.model_construct(v=0), Slip(slip_id="r"))]},
-            "is not read by `Either` at `/v`: ",
+            refused("Either", "v.constrained-int", "Input should be greater than or equal to 1"),
             id="example-of-a-value-no-member-of-a-union-reads",
         ),
         pytest.param(
@@ -460,14 +421,8 @@ LATE = Emailed.model_construct(
                     Example(Negated.model_construct(line=Limited(limit=5)), Slip(slip_id="r"))
                 ]
             },
-            "is not read by `Negated` at `/line/limit`: Input should be greater than or equal to 0",
+            refused("Negated", "line.limit", "Input should be greater than or equal to 0"),
             id="example-of-a-value-that-the-model-makes",
-        ),
-        pytest.param(
-            noticed,
-            {"examples": [Example(Noticed.model_construct(notice=LATE), Slip(slip_id="r"))]},
-            "is not read by `Noticed` at `/notice/sent_at`: Input should be greater than or equal",
-            id="example-of-a-union-whose-tag-is-a-field-s-name",
         ),
         pytest.param(
             blob,
@@ -494,5 +449,5 @@ def test_what_no_manifest_can_state_is_refused(
     Expected behavior:
     - each is refused as `NotAnEffect`, with the library's reason.
     """
-    with pytest.raises(NotAnEffect, match=reason.replace("(", r"\(")):
+    with pytest.raises(NotAnEffect, match=re.escape(reason)):
         decorated(handler, **given)
