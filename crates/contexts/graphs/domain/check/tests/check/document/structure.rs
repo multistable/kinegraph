@@ -266,7 +266,7 @@ fn a_switch_with_no_case_a_port_twice_or_a_port_that_leads_nowhere_is_refused() 
 /// kind it does not check, whether a node is entered while an edge's end is unread, and whether
 /// there is a trigger while a node's kind is unread.
 ///
-/// Scenario: the wait is made a node of `shop.hold@1`, with an edge from its port `later`; in a
+/// Scenario: the wait is made a node of `placeholder@1`, with an edge from its port `later`; in a
 /// second document an edge's `to` is a number; in a third the start is of `on_call@1`.
 ///
 /// Expected behavior:
@@ -275,9 +275,9 @@ fn a_switch_with_no_case_a_port_twice_or_a_port_that_leads_nowhere_is_refused() 
 /// - the document of `on_call@1` is not refused for having no trigger.
 #[test]
 fn what_was_not_read_is_judged_by_nothing() {
-    let kind = changed(document(), "/nodes/3/kind", Some(json!("shop.hold@1")));
+    let kind = changed(document(), "/nodes/3/kind", Some(json!("placeholder@1")));
     let later = json!({"from": "hold", "port": "later", "to": "done"});
-    let message = "This build does not check \"shop.hold@1\".";
+    let message = "This build does not check \"placeholder@1\".";
     let only = refused(&changed(kind, "/edges/4", Some(later)));
     assert_eq!(only, [found("/nodes/3/kind", message)]);
     let unread = refused_with("/edges/0/to", Some(json!(7)));

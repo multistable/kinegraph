@@ -9,4 +9,4 @@
 
 ## Map
 
-- `settings`: a server's settings, read once as it starts (settings §1 to §4): the table of the settings read, the file walked strictly, the listed credentials, and the rules that rest on more than one setting.
+- `settings`: a server's settings, read once as it starts (settings §1 to §4): the table of the settings read, the file walked strictly, the listed credentials, the store and its rules, and the rules that rest on more than one setting.

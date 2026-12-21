@@ -59,7 +59,7 @@ fn a_kind_with_no_namespace_that_kinegraph_does_not_carry_is_refused() {
 /// and the document gives no graph: one of kinegraph's own, and one with a namespace.
 ///
 /// Scenario: the wait is made a node of each of kinegraph's fourteen other kinds, at version
-/// `1`, and of `shop.hold@1`, each written with a version of the namespace's characters.
+/// `1`.
 ///
 /// Expected behavior:
 /// - one finding each, at the kind: "This build does not check" and the kind.
@@ -80,7 +80,6 @@ fn a_node_of_a_kind_that_this_build_does_not_check_is_refused() {
         "webhook@1",
         "llm@1",
         "agent@1",
-        "shop.hold@v2.1-beta_1",
     ];
     for kind in kinds {
         let message = format!("This build does not check \"{kind}\".");

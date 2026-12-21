@@ -3,7 +3,7 @@
 //! point at as the file writes them, and then by message as text (types §3), whichever judgment
 //! made each first.
 
-use kinegraph_check::{check, parse};
+use kinegraph_check::{LockFile, check, parse};
 
 use crate::parsing::{FILE, finding};
 
@@ -39,5 +39,5 @@ fn a_document_s_findings_stand_as_the_file_writes_them() {
             "The document holds no node \"nowhere\".",
         ),
     ];
-    assert_eq!(check(&parsed).unwrap_err(), expected);
+    assert_eq!(check(&parsed, &LockFile::empty()).unwrap_err(), expected);
 }
