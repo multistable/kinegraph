@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The one order of what a value does not meet: by pointer into the value, then by pointer into
-//! the schema, step by step, with an index read as a number, then by the keyword, then this
-//! schema's keyword before a draft's own, and then by what was found; and no order of keys
-//! changes it.
+//! the schema, step by step, with an index read as a number, then by the keyword, and then this
+//! schema's keyword before a draft's own; two that tie there are equal, since what is found is
+//! read from the value at their one place; and no order of keys changes it.
 
 use found::Found;
 use kinegraph_validator::{Unmet, Validator};

@@ -100,10 +100,9 @@ impl Validator {
     /// then by `keyword_at`, each compared step by step: a step written as a whole number with
     /// no leading zero, a list's index or an object's key alike, is read as that number and
     /// comes before every other step, and the rest come by their text; then by `keyword`'s
-    /// text, then a keyword that this schema writes before one that a draft's own schema writes,
-    /// and then by what was found, in the order of [`Found`](found::Found)'s kinds. Every member
-    /// is compared, so two unmets that tie are equal, and no order of keys changes the list. An
-    /// empty list means that `value` passes.
+    /// text, and then a keyword that this schema writes before one that a draft's own schema
+    /// writes. Two unmets that tie there are equal, since `found` is read from the value at
+    /// `at`, and no order of keys changes the list. An empty list means that `value` passes.
     ///
     /// # Examples
     ///
