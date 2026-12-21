@@ -33,16 +33,16 @@ fn a_line_ends_at_each_of_the_three_breaks() {
 
 /// A member of an object is written at its key, and any other value where it starts.
 ///
-/// Scenario: an object with a member `a/b`, a member `~`, and a member `list` whose items are a number and an object, written over three lines, is parsed.
+/// Scenario: an object with a member `a/b`, a member `~`, and a member `list` whose items are a number and an object of the members `c` and `~1`, written over three lines, is parsed.
 ///
 /// Expected behavior:
 /// - the whole value is at line 1, column 1;
 /// - `/a~1b` and `/~0` are each at their key;
-/// - `/list` is at its key, `/list/0` and `/list/1` where each starts, and `/list/1/c` at its key;
+/// - `/list` is at its key, `/list/0` and `/list/1` where each starts, and `/list/1/c` and `/list/1/~01` at their keys, `~01` read as `~1`;
 /// - a pointer at which no value stands has no location, nor one whose step is an index with a leading 0 or a sign.
 #[test]
 fn a_member_is_at_its_key_and_an_item_where_it_starts() {
-    let text = "{\"a/b\": 1, \"~\": 2,\n  \"list\": [ 3,\n    {\"c\": 4}]}";
+    let text = "{\"a/b\": 1, \"~\": 2,\n  \"list\": [ 3,\n    {\"c\": 4, \"~1\": 5}]}";
     let parsed = parse(text, Some(FILE)).unwrap();
     let at = |at: &Pointer| parsed.location(at).map(|found| (found.line, found.column));
     assert_eq!(at(&Pointer::root()), Some((1, 1)));
@@ -54,6 +54,7 @@ fn a_member_is_at_its_key_and_an_item_where_it_starts() {
     assert_eq!(at(&pointer("/list/0")), Some((2, 13)));
     assert_eq!(at(&pointer("/list/1")), Some((3, 5)));
     assert_eq!(at(&pointer("/list/1/c")), Some((3, 6)));
+    assert_eq!(at(&pointer("/list/1").key("~1")), Some((3, 14)));
     assert_eq!(at(&pointer("/list/2")), None);
     assert_eq!(at(&pointer("/list").key("01")), None);
     assert_eq!(at(&pointer("/list").key("+1")), None);
