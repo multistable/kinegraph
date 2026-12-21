@@ -12,6 +12,12 @@ A call is a `POST` of one JSON body at the call's address (API §1), with the cr
 with a refusal as a leaf says one: a server's problem whole, or the program's own reason where no
 problem came (command line §5). What to do with a refusal is the caller's to say, by its class.
 
+The body is written whole before the reply is read. So a problem that a server answers before it
+has read the body, and then closes on it, is lost as the body is written, and the call is refused
+as `server_unreachable`. kinegraph's server reads off a body that it refuses within its call's
+bound, so against it only a body longer than that, which it refuses as `too_large` (API §4),
+meets this.
+
 Laws:
 - the credential is read again for each call, and where what is read would refuse a leaf, the one
   read last is presented, and never none (worker §5);
@@ -59,6 +65,9 @@ _ADDRESS = (
     f"`{_DEVELOPMENT}`"
 )
 
+# How a space's name is written, said in each refusal of one.
+_SPACE = "a space's name, of text that UTF-8 writes"
+
 Unstarted = Literal["invalid_variable", "invalid_argument", "no_space", "credential_unusable"]
 """Why a worker does not start: the command line's reason for what refuses a leaf."""
 
@@ -71,14 +80,18 @@ ReplyT = TypeVar("ReplyT", bound=Model)
 class NotStarted(Exception):  # noqa: N818 -- named as the package names a refusal, `NotAnEffect`
     """A worker is not started, as what it is told would refuse a leaf of the command line.
 
-    `reason` is the command line's reason (command line §5), and the message says which variable,
-    or what the code names, is wrong, and what to set.
+    `reason` is the command line's reason, and `details` what it states under the keys that the
+    reason names (command line §5): `variable` and `expected` for `invalid_variable`, `argument`
+    and `expected` for `invalid_argument`, none for `no_space`, and `source` and `why` for
+    `credential_unusable`. The message says which variable, or what the code names, is wrong, and
+    what to set. None of them holds the credential.
     """
 
-    def __init__(self, why: str, *, reason: Unstarted) -> None:
+    def __init__(self, why: str, *, reason: Unstarted, details: Mapping[str, str]) -> None:
         """Makes the refusal of a start, with what is wrong and what to set, for its reason."""
         super().__init__(why)
         self.reason: Unstarted = reason
+        self.details: Mapping[str, str] = details
 
 
 @dataclass(frozen=True)
@@ -92,10 +105,10 @@ class Answered(Generic[ReplyT]):
 class Refused:
     """A call that was refused, or may not have been done, as a leaf's refusal says it.
 
-    A server's problem is carried whole: its `code`, its `reason`, its `title` as the message, its
-    `details` and its `fix`. Where no problem came, the reason is the program's own: `transient`'s
-    `server_unreachable`, `refused`'s `server_unverified` or `generic`'s `reply_unread` (command
-    line §5).
+    A problem that comes from the server is carried whole: its `code`, its `reason`, its `title` as
+    the message, its `details` and its `fix`. Where no problem came, the reason is the program's
+    own: `transient`'s `server_unreachable`, `refused`'s `server_unverified` or `generic`'s
+    `reply_unread` (command line §5).
     """
 
     code: Class
@@ -155,10 +168,11 @@ class Server:
         variables. A refusal is the first of the command line's order that holds:
         `invalid_variable`, `invalid_argument`, `no_space` and `credential_unusable`.
         """
-        variable = environ.get("KINEGRAPH_SERVER") or None
+        variable = environ.get("KINEGRAPH_SERVER")
         if server is None and variable is not None and _address(variable) is None:
             why = f"KINEGRAPH_SERVER holds no server's address: set it to {_ADDRESS}, or unset it"
-            raise NotStarted(why, reason="invalid_variable")
+            details = {"variable": "KINEGRAPH_SERVER", "expected": _ADDRESS}
+            raise NotStarted(why, reason="invalid_variable", details=details)
         given = environ.get("KINEGRAPH_CREDENTIAL")
         named = environ.get("KINEGRAPH_CREDENTIAL_FILE")
         if given is not None and named is not None:
@@ -166,18 +180,30 @@ class Server:
                 "KINEGRAPH_CREDENTIAL and KINEGRAPH_CREDENTIAL_FILE are both set: unset one, and "
                 "keep either the credential or the file that holds it"
             )
-            raise NotStarted(why, reason="invalid_variable")
+            expected = "no value where KINEGRAPH_CREDENTIAL is set"
+            details = {"variable": "KINEGRAPH_CREDENTIAL_FILE", "expected": expected}
+            raise NotStarted(why, reason="invalid_variable", details=details)
+        spaced = environ.get("KINEGRAPH_SPACE") if space is None else None
+        if spaced is not None and _utf8(spaced) is None:
+            why = f"KINEGRAPH_SPACE holds bytes that are not UTF-8: set it to {_SPACE}"
+            details = {"variable": "KINEGRAPH_SPACE", "expected": _SPACE}
+            raise NotStarted(why, reason="invalid_variable", details=details)
         address = _address(server if server is not None else variable or _DEVELOPMENT)
         if address is None:
             why = f"the server that the code names is no server's address: name {_ADDRESS}"
-            raise NotStarted(why, reason="invalid_argument")
-        space = space if space is not None else environ.get("KINEGRAPH_SPACE")
+            details = {"argument": "server", "expected": _ADDRESS}
+            raise NotStarted(why, reason="invalid_argument", details=details)
+        if space is not None and _utf8(space) is None:
+            why = f"the space that the code names holds what UTF-8 does not write: name {_SPACE}"
+            details = {"argument": "space", "expected": _SPACE}
+            raise NotStarted(why, reason="invalid_argument", details=details)
+        space = space if space is not None else spaced
         if not space:
             why = (
                 "no space is named: set KINEGRAPH_SPACE to the space whose jobs the worker takes, "
                 "or name it where the worker is made"
             )
-            raise NotStarted(why, reason="no_space")
+            raise NotStarted(why, reason="no_space", details={})
         source = given if named is None else Path(named)
         try:
             return cls(address, space, source)
@@ -188,7 +214,11 @@ class Server:
             else:
                 what, fix = "KINEGRAPH_CREDENTIAL", "set it to the credential alone"
             why = f"{what} {error}: {fix}"
-            raise NotStarted(why, reason="credential_unusable") from error
+            details = {
+                "source": "file" if isinstance(source, Path) else "variable",
+                "why": str(error),
+            }
+            raise NotStarted(why, reason="credential_unusable", details=details) from error
 
     def credential(self) -> str | None:
         """Returns the credential to present: read again, or the one read last where it is none."""
@@ -276,9 +306,9 @@ class Server:
             await writer.drain()
             return await _received(reader)
         finally:
-            writer.close()
-            with contextlib.suppress(OSError):
-                await writer.wait_closed()
+            # The connection is never used again, and a close would wait for what is still to be
+            # written, which a server that does not read never takes, past the call's bound.
+            writer.transport.abort()
 
     def _unreachable(self, why: str, wait: int | None = None) -> Refused:
         """Returns the refusal of a call to which no reply came."""
@@ -344,17 +374,16 @@ def _address(text: str) -> SplitResult | None:
 def _credential(source: str | Path) -> str:
     """Returns the credential that a variable or a file holds, or refuses what is none.
 
-    The white space around it is left out. What is left is no credential where it is empty, longer
-    than 8 KiB, or holds white space inside or a control character (command line §5).
+    The white space around it is left out. What is left is no credential where it is empty, not
+    UTF-8, longer than 8 KiB, or holds white space inside or a control character (command line §5).
+    A file's bytes are read as a variable's are, where those that are not UTF-8 are held as lone
+    surrogates, so that each is judged once, and no error that holds what was read is raised.
     """
     if isinstance(source, Path):
         try:
-            text = source.read_text(encoding="utf-8")
+            text = source.read_bytes().decode(errors="surrogateescape")
         except OSError as error:
             why = f"cannot be read: {error.strerror or error}"
-            raise _UnusableError(why) from error
-        except UnicodeDecodeError as error:
-            why = "holds text that is not UTF-8"
             raise _UnusableError(why) from error
     else:
         text = source
@@ -362,7 +391,11 @@ def _credential(source: str | Path) -> str:
     if not credential:
         why = "holds no credential: it is empty"
         raise _UnusableError(why)
-    if len(credential.encode()) > _CREDENTIAL_BYTES:
+    written = _utf8(credential)
+    if written is None:
+        why = "holds text that is not UTF-8"
+        raise _UnusableError(why)
+    if len(written) > _CREDENTIAL_BYTES:
         why = "holds no credential: it is longer than 8 KiB"
         raise _UnusableError(why)
     if any(character.isspace() for character in credential):
@@ -372,6 +405,18 @@ def _credential(source: str | Path) -> str:
         why = "holds no credential: it holds a control character"
         raise _UnusableError(why)
     return credential
+
+
+def _utf8(text: str) -> bytes | None:
+    """Returns the text as UTF-8, or None where it holds a lone surrogate, which UTF-8 cannot write.
+
+    Python holds each byte of a variable that is not UTF-8 as one, and the encoding's error would
+    hold the text.
+    """
+    try:
+        return text.encode()
+    except UnicodeEncodeError:
+        return None
 
 
 async def _received(reader: asyncio.StreamReader) -> tuple[int, http.client.HTTPMessage, bytes]:
@@ -413,10 +458,14 @@ async def _chunks(reader: asyncio.StreamReader) -> bytes:
     What follows the last, its trailers, is not read, as the connection closes after it.
     """
     content = b""
-    while size := int((await reader.readline()).split(b";", 1)[0], 16):
+    while line := await reader.readline():
+        size = int(line.split(b";", 1)[0], 16)
+        if not size:
+            return content
         content += await reader.readexactly(size)
         await reader.readline()
-    return content
+    why = "the connection closed within the reply's chunks"
+    raise _NoReplyError(why)
 
 
 def _retry_after(headers: http.client.HTTPMessage) -> int | None:
