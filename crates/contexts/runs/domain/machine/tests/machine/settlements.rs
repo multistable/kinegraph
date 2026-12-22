@@ -6,15 +6,15 @@ use std::time::Duration;
 
 use check::Graph;
 use graphs::{ErrorType, Name};
-use kinegraph_machine::{Step, attempt_key, job_key, root_tag};
+use kinegraph_machine::{Step, attempt_key, root_tag};
+use runs::state::TokenId;
 use runs::{
-    Attempt, Error, Failure, Instant, Occurrence, Reached, RunId, Settlement, State, Status, Taken,
-    Token, TokenId,
+    Attempt, Error, Failure, Instant, Occurrence, Reached, Settlement, State, Status, Taken, Token,
 };
 use serde_json::{Map, Value, json};
 
-use crate::effects::{failed_with, reached, refund, refunding, runs};
-use crate::{graph_beside, now, started, step, step_at};
+use crate::effects::{failed_with, refund, refunding, runs};
+use crate::{graph_beside, now, reached, settled, started, step, step_at};
 
 /// Returns the graph of `refunding`, whose `order_id` is `"o1"`, an expression, and whose node writes `more` beside its `with`, beside the manifest of `shop.refund`.
 pub(crate) fn refunds(more: &Value) -> Graph {
@@ -29,19 +29,6 @@ pub(crate) fn begun(graph: &Graph) -> State {
     step(graph, None, &started("start", json!({})))
         .unwrap()
         .state
-}
-
-/// Returns the `attempt_settled` of the attempt numbered `number` at `refund`'s job, with `settlement`.
-pub(crate) fn settled(number: u32, settlement: Settlement) -> Occurrence {
-    let job = job_key(
-        &RunId("r1".to_owned()),
-        &Name("refund".to_owned()),
-        &root_tag(),
-    );
-    Occurrence::AttemptSettled {
-        key: attempt_key(&job, NonZeroU32::new(number).unwrap()),
-        settlement,
-    }
 }
 
 /// What a failure says of another attempt: that it could help, that it could help after the wait that it names, or that it could not.
@@ -73,7 +60,7 @@ pub(crate) fn failure(error_type: &str, details: &Value, again: Again) -> Settle
 /// Returns the taken id of the settlement of the attempt numbered `number` at `refund`'s job.
 pub(crate) fn taken(number: u32) -> Taken {
     let Occurrence::AttemptSettled { key, settlement: _ } =
-        settled(number, Settlement::Result(json!({})))
+        settled("refund", number, Settlement::Result(json!({})))
     else {
         panic!("`settled` gives an `attempt_settled`");
     };
@@ -100,7 +87,7 @@ fn a_result_that_passes_succeeds_the_firing_and_emits_it_on_main() {
     let made = step(
         &graph,
         Some(&state),
-        &settled(1, Settlement::Result(result.clone())),
+        &settled("refund", 1, Settlement::Result(result.clone())),
     )
     .unwrap();
     assert!(matches!(
@@ -125,7 +112,7 @@ fn a_result_that_passes_succeeds_the_firing_and_emits_it_on_main() {
     );
     assert!(made.state.jobs.is_empty());
     let Occurrence::AttemptSettled { key, settlement: _ } =
-        settled(1, Settlement::Result(json!({})))
+        settled("refund", 1, Settlement::Result(json!({})))
     else {
         panic!("a settlement");
     };
@@ -146,7 +133,13 @@ fn another_attempt_follows_a_failure_that_allows_one_after_its_wait() {
     let state = begun(&graph);
     let hour = |hours: u64| now().later_by(Duration::from_hours(hours));
     let busy = |again| failure("shop.busy", &Value::Null, again);
-    let first = step_at(&graph, Some(&state), &settled(1, busy(Again::May)), hour(1)).unwrap();
+    let first = step_at(
+        &graph,
+        Some(&state),
+        &settled("refund", 1, busy(Again::May)),
+        hour(1),
+    )
+    .unwrap();
     let asked = runs(&first);
     assert_eq!(asked.len(), 1);
     assert_eq!(asked[0].attempt.get(), 2);
@@ -174,7 +167,7 @@ fn another_attempt_follows_a_failure_that_allows_one_after_its_wait() {
         let made = step_at(
             &graph,
             Some(&first.state),
-            &settled(2, busy(again)),
+            &settled("refund", 2, busy(again)),
             hour(2),
         )
         .unwrap();
@@ -190,7 +183,7 @@ fn another_attempt_follows_a_failure_that_allows_one_after_its_wait() {
     let third = step_at(
         &graph,
         Some(&second),
-        &settled(3, busy(Again::May)),
+        &settled("refund", 3, busy(Again::May)),
         hour(3),
     )
     .unwrap();
@@ -215,7 +208,7 @@ fn what_a_failed_attempt_says_decides_another_attempt() {
     let graph = refunds(&json!({}));
     let state = begun(&graph);
     let tried_again = |settlement: Settlement| {
-        let made = step(&graph, Some(&state), &settled(1, settlement)).unwrap();
+        let made = step(&graph, Some(&state), &settled("refund", 1, settlement)).unwrap();
         (runs(&made).iter())
             .map(|run| (run.attempt.get(), run.not_before))
             .collect::<Vec<_>>()
@@ -254,7 +247,7 @@ fn a_retry_s_wait_is_rounded_to_the_nearest_nanosecond_and_saturates() {
         let made = step(
             &graph,
             Some(&state),
-            &settled(1, failure("shop.busy", &Value::Null, Again::May)),
+            &settled("refund", 1, failure("shop.busy", &Value::Null, Again::May)),
         )
         .unwrap();
         assert_eq!(
@@ -278,13 +271,13 @@ fn a_settlement_that_names_no_newest_attempt_changes_nothing() {
     let graph = refunds(&json!({}));
     let state = begun(&graph);
     let busy = failure("shop.busy", &Value::Null, Again::May);
-    let retried = step(&graph, Some(&state), &settled(1, busy.clone()))
+    let retried = step(&graph, Some(&state), &settled("refund", 1, busy.clone()))
         .unwrap()
         .state;
     let done = step(
         &graph,
         Some(&retried),
-        &settled(2, Settlement::Result(json!({"refund_id": "r1"}))),
+        &settled("refund", 2, Settlement::Result(json!({"refund_id": "r1"}))),
     )
     .unwrap()
     .state;
@@ -293,14 +286,14 @@ fn a_settlement_that_names_no_newest_attempt_changes_nothing() {
         assert_eq!(&made.state, state);
         assert_eq!(made.commands, Vec::new());
     };
-    unchanged(&retried, settled(1, busy));
+    unchanged(&retried, settled("refund", 1, busy));
     unchanged(
         &retried,
-        settled(7, Settlement::Result(json!({"refund_id": "r1"}))),
+        settled("refund", 7, Settlement::Result(json!({"refund_id": "r1"}))),
     );
     unchanged(
         &done,
-        settled(2, Settlement::Result(json!({"refund_id": "r1"}))),
+        settled("refund", 2, Settlement::Result(json!({"refund_id": "r1"}))),
     );
 }
 
@@ -317,7 +310,7 @@ fn a_retry_s_wait_is_pinned_to_its_nanoseconds() {
     let mut asked = Vec::new();
     for number in 1..=6 {
         let busy = failure("shop.busy", &Value::Null, Again::May);
-        let made = step(&graph, Some(&state), &settled(number, busy)).unwrap();
+        let made = step(&graph, Some(&state), &settled("refund", number, busy)).unwrap();
         asked = (runs(&made).iter())
             .map(|run| (run.attempt.get(), run.not_before))
             .collect();

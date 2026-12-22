@@ -22,7 +22,7 @@ pub(crate) enum Reader<'r> {
     Output,
 }
 
-/// The fields of a node's source, in document §4's order.
+/// The fields of a node's source, in document §4's order: the one statement of their names, which both the source that [`steps`] builds and the reads that [`unread`] judges take.
 const NODE_FIELDS: [&str; 5] = [
     "output",
     "successful",
@@ -31,7 +31,7 @@ const NODE_FIELDS: [&str; 5] = [
     "error",
 ];
 
-/// The fields of the source `run`, in document §4's order.
+/// The fields of the source `run`, in document §4's order: the one statement of their names, which both the source that [`node_sources`] builds and the reads that [`unread`] judges take.
 const RUN_FIELDS: [&str; 4] = ["id", "revision", "started_at", "depth"];
 
 /// Returns the ids of the nodes that `reader` may read: of a node's expression, each node from which a path of edges leads to it, its ancestors (types §2.2, rule 1); of the output, every node, since every node of this build is in the root region.
@@ -116,6 +116,12 @@ pub(crate) fn node_sources(
     node: &Name,
     now: Instant,
 ) -> Map<String, Value> {
+    let run = [
+        Some(json!(state.run.0)),
+        Some(json!(state.revision.as_str())),
+        Some(json!(state.started_at)),
+        Some(json!(0)),
+    ];
     Map::from_iter([
         ("input".to_owned(), state.input.clone()),
         (
@@ -123,15 +129,7 @@ pub(crate) fn node_sources(
             Value::Object(steps(graph, state, Reader::Node(node))),
         ),
         ("now".to_owned(), json!(now)),
-        (
-            "run".to_owned(),
-            json!({
-                "id": state.run.0,
-                "revision": state.revision.as_str(),
-                "started_at": state.started_at,
-                "depth": 0
-            }),
-        ),
+        ("run".to_owned(), Value::Object(fields(&RUN_FIELDS, run))),
         ("space".to_owned(), json!(state.space.as_str())),
     ])
 }
@@ -161,26 +159,10 @@ fn steps(graph: &Graph, state: &State, reader: Reader<'_>) -> Map<String, Value>
                 .any(|edge| edge.to() == reader || nodes.contains(edge.to())),
             Reader::Output => true,
         };
-        let mut source = Map::new();
         let emitted = (state.tokens.iter())
             .find(|token| token.node == *id && token.tag == firing.tag && leads(&token.port));
-        if let Some(token) = emitted {
-            source.insert("output".to_owned(), token.payload.clone());
-        }
         let reached = state.firings.get(&firing);
         let is = |phase: fn(&Reached) -> bool| Value::Bool(reached.is_some_and(phase));
-        source.insert(
-            "successful".to_owned(),
-            is(|reached| matches!(reached, Reached::Succeeded { active: _ })),
-        );
-        source.insert(
-            "skipped".to_owned(),
-            is(|reached| matches!(reached, Reached::Skipped)),
-        );
-        source.insert(
-            "upstream_failed".to_owned(),
-            is(|reached| matches!(reached, Reached::UpstreamFailed)),
-        );
         let error = match reached {
             Some(Reached::Failed { error }) => json!(error),
             Some(
@@ -193,8 +175,23 @@ fn steps(graph: &Graph, state: &State, reader: Reader<'_>) -> Map<String, Value>
             )
             | None => Value::Null,
         };
-        source.insert("error".to_owned(), error);
-        steps.insert(id.0.clone(), Value::Object(source));
+        let source = [
+            emitted.map(|token| token.payload.clone()),
+            Some(is(|reached| {
+                matches!(reached, Reached::Succeeded { active: _ })
+            })),
+            Some(is(|reached| matches!(reached, Reached::Skipped))),
+            Some(is(|reached| matches!(reached, Reached::UpstreamFailed))),
+            Some(error),
+        ];
+        steps.insert(id.0.clone(), Value::Object(fields(&NODE_FIELDS, source)));
     }
     steps
+}
+
+/// Returns the object of `names` with `values`, each by its place: a value that is none leaves its field out.
+fn fields<const N: usize>(names: &[&str; N], values: [Option<Value>; N]) -> Map<String, Value> {
+    (names.iter().zip(values))
+        .filter_map(|(name, value)| value.map(|value| ((*name).to_owned(), value)))
+        .collect()
 }

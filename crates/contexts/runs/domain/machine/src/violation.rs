@@ -7,7 +7,7 @@ use validator::{Unmet, Unread, Validator};
 
 /// Returns the violation that describes a value through `unmet`, a keyword of a schema that it does not meet (errors §1). It is the one place where the machine writes a violation, for every point of entry that validates a value.
 ///
-/// `at` and `found` are the unmet keyword's. `expected` is the keyword with its value as the schema writes it, as in `"type": "integer"`, or the keyword alone, as in `"minimum"`, where the validator gives no value, since the keyword stands in a draft's own schema. Errors §1 says that `expected` is text and fixes no form, so nothing may read it for meaning: it is for a person.
+/// `at` and `found` are the unmet keyword's. `expected` is what the keyword expected, in the validator's words ([`Unmet::expectation`]), as in `an integer`: the one text that describes an unmet keyword wherever a value is validated. Errors §1 says that `expected` is text and fixes no form, so nothing may read it for meaning: it is for a person.
 ///
 /// # Examples
 ///
@@ -20,19 +20,15 @@ use validator::{Unmet, Unread, Validator};
 /// let unmet = validator.unmet(&json!({"cents": "ten"}));
 /// let described = violation(&unmet[0]);
 /// assert_eq!(described.at.as_str(), "/cents");
-/// assert_eq!(described.expected, r#""type": "integer""#);
+/// assert_eq!(described.expected, "an integer");
 /// assert_eq!(described.found.to_string(), "string");
 /// # Ok::<(), validator::Unread>(())
 /// ```
 #[must_use]
 pub fn violation(unmet: &Unmet) -> Violation {
-    let keyword = Value::String(unmet.keyword.clone());
     Violation {
         at: unmet.at.clone(),
-        expected: unmet.expected.as_ref().map_or_else(
-            || keyword.to_string(),
-            |value| format!("{keyword}: {value}"),
-        ),
+        expected: unmet.expectation(),
         found: unmet.found,
     }
 }

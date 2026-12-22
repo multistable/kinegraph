@@ -20,6 +20,8 @@ mod representations;
 #[cfg(test)]
 mod secrets;
 #[cfg(test)]
+mod server;
+#[cfg(test)]
 mod shop;
 #[cfg(test)]
 mod withheld;

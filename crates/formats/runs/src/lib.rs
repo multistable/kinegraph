@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The published language of runs: what a worker and the engine say to each other, a failure, a violation, an instant, a firing's phase, a run's status and its edition, and what happens to a run, what its steps ask for, and its state.
+//! The published language of runs: what a worker and the engine say to each other, a failure, a violation, an instant, a firing's phase, a run's status and its edition, and what happens to a run, what its steps ask for, its state, what a reader is shown of it in its record, and why a start is refused.
 //!
 //! The types of the worker's calls are the source of the schema by which a worker's library in another language reads and writes the three calls that `docs/spec/worker.md` states, and of the forms that errors §1 gives a failure and a violation. A violation's place is a pointer and its kind one of seven, and a secret's place is a pointer inside the configuration, never the whole of it. A schema says what each member holds and in what form; whether an attempt that a call names was handed out, and what a result must pass, is the engine's to judge. A call's body is written and never read here; each answer is read as a worker reads it, past a member that it does not know (API §9), and a verdict that the protocol does not have is refused.
 //!
@@ -7,7 +7,9 @@
 //!
 //! A firing's [`Phase`], a run's [`Status`] and an [`Edition`] are written as the pages write them and read back as written. A phase or a status that the build does not know is refused, and so is an edition that it does not carry.
 //!
-//! A run's [`State`] holds them, and is written as one object, as a runner saves it as a snapshot (machine §7). It is read by an exact reader: what this build writes reads back as itself, and nothing else is read. [`State`] says how it is stored, and what the reader refuses.
+//! A run's [`State`] holds them, and is written as one object, as a runner saves it as a snapshot (machine §7). It is read by an exact reader: what this build writes reads back as itself, and nothing else is read. [`State`] says how it is stored, and what the reader refuses. A token's id has two forms, each reached through its module: [`state::TokenId`], by what made the token, and [`record::TokenId`], as machine §4 writes it.
+//!
+//! A run's [`record`] is what a reader is shown of the run (record §2), one type for each part that this build writes, each with its schema; a [`StartRefusal`] says which step of a start's judging refused it (starts §2), and a [`StartKey`] is a start's key, a text of at least one character, which a record names. Both are written and never read here: a reader in Rust comes when a store or a client first reads a record. Of record §2, these are not written yet, and each comes with what first writes it: a run's `caller`, `labels`, `stop` and `expires_at`, the statuses `pending` and `cancelled` and those that a runner writes, with `written_by` of `runner`, a firing's phase `cancelled`, its `asked`, `turns` and `called_run`, an attempt's `worker` and `handed_out_at`, messages and receipts (§2.5), what a process asked for (§2.7), and what is open of a called run, an approval, a held firing and a process.
 //!
 //! A [`Violation`] and a [`SecretRead`] hold a [`Pointer`], and a violation a [`Found`]: two types of the workspace's plumbing. This crate exports them again, so that a crate which imports the published language alone can name what it must write.
 //!
@@ -33,7 +35,9 @@ mod instant;
 mod keys;
 mod occurrence;
 mod phase;
-mod state;
+pub mod record;
+mod refusal;
+pub mod state;
 mod status;
 mod violation;
 
@@ -47,10 +51,11 @@ pub use error::Error;
 pub use failure::Failure;
 pub use found::Found;
 pub use instant::{Instant, NotAnInstant};
-pub use keys::{AttemptKey, FinishKey, JobKey, RunId, Tag, TimerKey};
+pub use keys::{AttemptKey, FinishKey, JobKey, RunId, StartKey, Tag, TimerKey};
 pub use occurrence::Occurrence;
 pub use phase::Phase;
 pub use pointer::Pointer;
-pub use state::{Firing, OpenJob, OpenTimer, Reached, State, Taken, TimerName, Token, TokenId};
+pub use refusal::{StartRefusal, StartStep};
+pub use state::{Firing, OpenJob, OpenTimer, Reached, State, Taken, TimerName, Token};
 pub use status::Status;
 pub use violation::Violation;

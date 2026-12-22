@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-runs"
-description = "The published language of runs: what a worker and the engine say in the worker's three calls, a failure, the violation that describes a value that does not pass, an instant, a firing's phase, a run's status and its edition, and what happens to a run, what its steps ask for, and its state."
+description = "The published language of runs: what a worker and the engine say in the worker's three calls, a failure, the violation that describes a value that does not pass, an instant, a firing's phase, a run's status and its edition, and what happens to a run, what its steps ask for, its state, what a reader is shown of it in its record, and why a start is refused."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

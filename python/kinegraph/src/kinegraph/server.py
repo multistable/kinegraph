@@ -22,7 +22,9 @@ Laws:
 - the credential is read again for each call, and where what is read would refuse a leaf, the one
   read last is presented, and never none (worker §5);
 - an `https://` server is verified against this machine's certificates by the standard library's
-  default context, and nothing is asked of one that does not pass;
+  default context, and nothing is asked of one that does not pass: it reads neither
+  `SSL_CERT_FILE` nor `SSL_CERT_DIR` from what `Server.told` is given, and takes OpenSSL's
+  defaults, which honour the same two names in the process's own environment;
 - a reply is waited for 60 seconds beyond the time for which the call asks the server to hold it
   (command line §6).
 """
@@ -31,6 +33,7 @@ import asyncio
 import contextlib
 import http.client
 import io
+import ipaddress
 import json
 import re
 import ssl
@@ -207,16 +210,13 @@ class Server:
         try:
             return cls(address, space, source)
         except _UnusableError as error:
+            what, fix, said = "KINEGRAPH_CREDENTIAL", "set it to the credential alone", "variable"
             if isinstance(source, Path):
                 what = "the file that KINEGRAPH_CREDENTIAL_FILE names"
                 fix = "set KINEGRAPH_CREDENTIAL_FILE to a file that holds the credential alone"
-            else:
-                what, fix = "KINEGRAPH_CREDENTIAL", "set it to the credential alone"
+                said = "file"
             why = f"{what} {error}: {fix}"
-            details = {
-                "source": "file" if isinstance(source, Path) else "variable",
-                "why": str(error),
-            }
+            details = {"source": said, "why": str(error)}
             raise NotStarted(why, reason="credential_unusable", details=details) from error
 
     def credential(self) -> str | None:
@@ -366,20 +366,23 @@ def unread(status: int | None) -> Refused:
 def _address(text: str) -> SplitResult | None:
     """Returns a server's address, or None where the text is none (command line §6).
 
-    An address is `http://` or `https://`, a host, and a port, and nothing else: no user, no path
-    but `/`, no query and no fragment.
+    An address is `http://` or `https://`, a host, and a port from 1 to 65535, and nothing else:
+    no user, path but `/`, query or fragment, even empty, IPv6 zone, white space or control.
     """
     try:
         address = urlsplit(text)
         _ = address.port
+        host = address.hostname or ""
+        named = "[" in text or re.fullmatch(r"[a-z0-9]([a-z0-9.-]*[a-z0-9])?", host) is not None
+        # A bracketed host is an IPv6 address alone, where the parse takes other forms too.
+        _ = ipaddress.IPv6Address(host) if "[" in text else None
     except ValueError:
         return None
-    host = address.hostname or ""
-    # A host with a colon is an IPv6 address, which the parse takes only in brackets, and checks.
-    named = ":" in host or re.fullmatch(r"[a-z0-9]([a-z0-9.-]*[a-z0-9])?", host) is not None
     if (
         address.scheme not in {"http", "https"}
         or not named
+        or address.port == 0
+        or re.search(r"[\s\x00-\x1f\x7f?#%]", text) is not None
         or address.username is not None
         or address.path not in {"", "/"}
         or address.query
@@ -438,7 +441,11 @@ def _utf8(text: str) -> bytes | None:
 
 
 async def _received(reader: asyncio.StreamReader) -> tuple[int, http.client.HTTPMessage, bytes]:
-    """Returns a reply's status, headers and body, read whole, as HTTP/1.1 writes them."""
+    """Returns a reply's status, headers and body, read whole, as HTTP/1.1 writes them.
+
+    The head is bounded, as a line is; the body is read whole, as no page bounds the reply of a
+    server that the worker trusts, and the call's bound ends one that never ends.
+    """
     try:
         first = await reader.readline()
     except ValueError as error:
@@ -489,4 +496,4 @@ async def _chunks(reader: asyncio.StreamReader) -> bytes:
 def _retry_after(headers: http.client.HTTPMessage) -> int | None:
     """Returns the wait that a `Retry-After` header gives in seconds, where it gives one so."""
     value = (headers.get("Retry-After") or "").strip()
-    return int(value) if re.fullmatch(r"[0-9]+", value) else None
+    return int(value) if re.fullmatch(r"[0-9]+", value) and int(value) < 2**64 else None

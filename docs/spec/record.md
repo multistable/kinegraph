@@ -35,8 +35,10 @@ A record is not what a run goes on from. A run goes on from the occurrences that
 | `started_at`, `ended_at` | the instants at which the run started and ended |
 | `stop` | where the run was asked to stop: who asked, and the instant |
 | `open` | what the run waits for (§2.6) |
-| `number` | the record's number |
+| `changed` | the record's number at the write that last changed these fields |
 | `expires_at` | the instant at which the record's time is up (§5), once the run has ended |
+
+The record's number (§1) is not one of the run's own fields: it is written beside the record's parts (API §7.1).
 
 ### 2.2 Of a firing
 
@@ -111,12 +113,12 @@ A record holds each receipt too:
 
 ### 2.6 Of what a run waits for
 
-`open` lists what is open (law 9), each with its kind, its firing and its key (machine §4):
+`open` lists what is open (law 9). Each entry says what it is in its own `open`, names its firing by `node` and `tag`, and gives its key in `key` (machine §4):
 
-| Kind | What else it says |
+| `open` | What else it says |
 |---|---|
-| `job` | the kind and version of the node, or of an asked job its own (§2.7), and whether an attempt is handed out |
-| `timer` | the timer's name, and the instant at which it is due |
+| `job` | `kind`: the kind and version of the node, or of an asked job its own (§2.7). `handed_out`: whether an attempt is handed out |
+| `timer` | `name`: the timer's name. `at`: the instant at which it is due |
 | `called_run` | the called run's id |
 | `approval` | the instant at which its window ends. Its firing says what is asked (§2.2), and an asked approval says it itself (§2.7) |
 | `held_firing` | the instant at which its window ends. The firing's last attempt says why it is held |
@@ -182,7 +184,7 @@ Within a space, runs are found by any of these, and by several together:
 - the key;
 - the run that called them;
 - the instants between which they started;
-- what they wait for, by one kind or several (§2.6).
+- what they wait for, by one or several of the words of an entry's `open` (§2.6).
 
 They come newest first, by the instant at which they started. How many come at once, the [API](api.md) page says (§5).
 

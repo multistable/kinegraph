@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a step fires once its occurrence is taken in: every node that has become ready, and every node that those firings make ready, until no node is ready without another occurrence (foundations, statement 6).
+//! What a step fires once its occurrence is taken in: every node that has become ready, and every node that those firings make ready, until no node is ready without another occurrence (foundations, statement 6); and the one end of a firing that succeeds with `main` active and emits on it, which a trigger, a transform, a wait and an effect each come to.
 
 use std::collections::BTreeSet;
 use std::convert::Infallible;
@@ -8,7 +8,8 @@ use std::time::Duration;
 
 use check::{Choice, DurationSeconds, Edge, Graph, Mode, Node, Shape, Transform, Wait};
 use graphs::Name;
-use runs::{Command, Firing, Instant, OpenTimer, Phase, Reached, State, TimerName, Token, TokenId};
+use runs::state::TokenId;
+use runs::{Command, Firing, Instant, OpenTimer, Phase, Reached, State, TimerName, Token};
 use serde_json::{Map, Value, json};
 
 use crate::attempts::{Begun, first_attempt};
@@ -29,7 +30,7 @@ use crate::{EdgeState, ErrorEdge, Judgment, Port, edge_state, errors, judge, roo
 ///
 /// # Errors
 ///
-/// Returns [`NotApplied::NotCarriedOut`] where an effect's `config` is a schema that the validator cannot read, which the start refuses, so it is never met.
+/// Returns [`NotApplied::NotCarriedOut`] where an effect's `config` is a schema that the validator cannot read, which the check refuses before a graph is made, so it is never met.
 pub(crate) fn fire_ready(
     graph: &Graph,
     state: &mut State,
@@ -95,6 +96,21 @@ pub(crate) fn fire_ready(
     }
 }
 
+/// Returns the end of `firing` where it succeeds with `main` active, and the token that it emits on `main`, which holds `payload`.
+pub(crate) fn succeeded_on_main(firing: &Firing, payload: Value) -> (Reached, Token) {
+    let token = Token {
+        id: TokenId::Firing,
+        node: firing.node.clone(),
+        port: Name::main(),
+        tag: firing.tag.clone(),
+        payload,
+    };
+    let succeeded = Reached::Succeeded {
+        active: BTreeSet::from([Name::main()]),
+    };
+    (succeeded, token)
+}
+
 /// Settles the transform `transform`, of the node at `place`, whose firing is `firing`, over `sources`, what it reads, and returns its firing's end: it succeeds and emits on `main` an object whose one key, `value`, holds what its value gives, left out where it gives none; or fails, with `expression.failed`, where an expression of its value fails as it runs (kinds §2).
 fn transformed(
     state: &mut State,
@@ -109,16 +125,10 @@ fn transformed(
         &Value::Object(sources),
     ) {
         Ok(value) => {
-            state.tokens.push(Token {
-                id: TokenId::Firing,
-                node: firing.node.clone(),
-                port: Name::main(),
-                tag: firing.tag.clone(),
-                payload: value.map_or_else(|| json!({}), |value| json!({"value": value})),
-            });
-            Reached::Succeeded {
-                active: BTreeSet::from([Name::main()]),
-            }
+            let payload = value.map_or_else(|| json!({}), |value| json!({"value": value}));
+            let (succeeded, token) = succeeded_on_main(firing, payload);
+            state.tokens.push(token);
+            succeeded
         }
         Err(failed) => Reached::Failed {
             error: errors::expression_failed(&failed.position),
