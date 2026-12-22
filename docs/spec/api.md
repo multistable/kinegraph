@@ -167,7 +167,7 @@ In the tables, a member with `?` may be left out, and the permission is the one 
 | `key?` | whose key it is |
 | `caller?` | that the run of that id called |
 | `started_from?`, `started_before?` | that started at the first instant or after it, and before the second |
-| `open?` | that wait for something of one of the list's kinds (record §2.6) |
+| `open?` | that wait for something whose `open` is one of the list's words (record §2.6) |
 
 Each item holds the run's own fields (record §2.1) without `input` and `output`. Beside an open `approval` it holds `asked`, and beside an open `held_firing` the `failure` of the firing's last attempt, as the record has them (record §2.2, §2.3, §2.7). So what waits for a person in a space is read with one request.
 

@@ -184,7 +184,7 @@ Within a space, runs are found by any of these, and by several together:
 - the key;
 - the run that called them;
 - the instants between which they started;
-- what they wait for, by one kind or several (§2.6).
+- what they wait for, by one or several of the words of an entry's `open` (§2.6).
 
 They come newest first, by the instant at which they started. How many come at once, the [API](api.md) page says (§5).
 
