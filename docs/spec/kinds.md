@@ -20,6 +20,8 @@ The kinds that shape a graph and that start a run. An author's own kinds are eff
 
 In the tables below, "takes" says what form of value a node may write in a field, as a manifest's `x-takes` does (manifest §2): a literal alone, an expression, a template, or a secret alone. None of these kinds but `placeholder` does its work in attempts, so none but it takes `retry` or `timeout_seconds` (document §7).
 
+The sections below give each kind the ports that it emits on. A node of every kind that has a firing has one port more, `error`, on which nothing is emitted (foundations §2.3).
+
 ## 2. A value and a choice
 
 ### transform

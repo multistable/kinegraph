@@ -161,7 +161,7 @@ Each row says when its first operator is true. A second operator that opens with
 | Source | What it reads |
 |---|---|
 | `input` | the run's input |
-| `steps.<id>.output` | what the node with that id emitted, on a port that reaches the reader. Types §2.2 says on which, where several do |
+| `steps.<id>.output` | what the node with that id emitted, on a port that reaches the reader; every port reaches the graph's output. Types §2.2 says on which, where several do |
 | `steps.<id>.successful`, `.skipped`, `.upstream_failed` | how that node's firing settled, each as a boolean |
 | `steps.<id>.error` | the error of a firing that failed ([errors](errors.md) §1): a tagged union, told apart by its `type`, of the errors that the node can fail with (errors §5). It is null of any other firing |
 | `now` | the time of the step in which the read is made, as an instant |

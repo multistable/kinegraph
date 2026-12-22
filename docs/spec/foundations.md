@@ -76,7 +76,7 @@ A *guard* is a condition that is true or false. A node's own guard is read after
 
 A firing's phase is one of seven: `pending`, `running`, and the five settled ones, `succeeded`, `failed`, `skipped`, `upstream_failed` and `cancelled`. A settled firing never changes. A firing is *closed* once it has settled or has made its closing emission, and what arrives for a closed firing is refused (law 5).
 
-A node that settles once fails as a firing. A node that stays open says through a port that its work failed: it closes on its `failed` port, and its firing has succeeded.
+A node that settles once fails as a firing. A node that stays open says through a port that its work failed: it closes on its `failed` port, emitting its error there, and its firing has succeeded. A firing that fails emits nothing, and its error is the firing's ([document](document.md) §4). Every node that has a firing has a port `error`, on which nothing is ever emitted: an edge that leaves it reads the firing that failed (§2.2).
 
 A run's status is `pending`, `running`, or one of three final ones that the machine works out: `completed`, `failed` and `cancelled`. A run ends when it is asked to stop, or when it is quiet, and its final status is the first of these that applies:
 
@@ -288,6 +288,8 @@ The engine is modelled on none of these as a whole. Each row says what was taken
 **Why a node with more than one in-edge names its join.** Under `all_success`, a node does not fire where one of its in-edges is not taken. That is right where the in-edges are branches that all run. Where they leave two ports of a choice that makes one port active, the node never fires. A check that told the two apart would have to follow every way in which an edge may be not taken (§2.2), at the node's own in-edges and at every node before them. And a check that refused `all_success` wherever an in-edge may be not taken would leave no way to write a join that is meant to need every in-edge. So the author says which join is meant, at the cost of one field on each node where edges meet. The check takes the join that is named: an `all_success` over two ports of such a choice is accepted, and its node never fires.
 
 **Why three states for an edge, and joins that wait.** A join that answers before its in-edges settle must guess whether more can still arrive. A graph with no cycle, in which every branch that is not taken says so, never has to guess: a join becomes a table. The cost is that no join answers early. A collect is the one node that stops waiting, and §2.4 says what decides there.
+
+**Why a firing that fails emits nothing.** Its error is a fact about the firing, which every reader after it reads as the node's error, whether or not an edge leaves `error`. A token on `error` would keep the same error a second time, and the two reads of it could then be typed apart.
 
 **Why a stall fails the run in every region.** With these rules a quiet run with a firing that is not settled cannot happen. If it does, a rule is broken, and a run that says so is worth more than one that ends as completed with the firing quietly skipped.
 
