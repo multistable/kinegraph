@@ -35,7 +35,7 @@ pub enum Fault {
         /// How many moves were given.
         moves: u32,
     },
-    /// SQLite failed for another cause.
+    /// SQLite failed for another cause, among them a lock that a statement of the same connection holds, which no wait frees.
     Failed {
         /// What SQLite says, in its words.
         said: String,
@@ -45,8 +45,7 @@ pub enum Fault {
 /// Returns the fault that `error` is, where SQLite failed on a file that is there, or on a database in memory.
 pub(crate) fn fault(error: &Error) -> Fault {
     let code = error.sqlite_error_code();
-    if code.is_some_and(|code| matches!(code, ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked))
-    {
+    if code == Some(ErrorCode::DatabaseBusy) {
         Fault::Busy
     } else if code
         .is_some_and(|code| matches!(code, ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt))
