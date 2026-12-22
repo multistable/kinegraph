@@ -10,4 +10,6 @@ mod refused;
 #[cfg(test)]
 mod representations;
 #[cfg(test)]
+mod server;
+#[cfg(test)]
 mod shop;

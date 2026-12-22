@@ -1,0 +1,295 @@
+// SPDX-License-Identifier: Apache-2.0
+//! How a worker reaches its server: what it is told, and each call that it makes there.
+//!
+//! A worker is told its server, its space and its credential as a leaf of the command line is (worker §5, command line §6). What the code that starts it names wins over a variable, which is then not read, and the credential comes from its variable or its file alone. What it is told is judged where it starts, and a worker that a leaf's refusal would stop does not start: [`NotStarted`] says why, by the command line's own reason (command line §5). A space that the code names is a Rust text, so UTF-8 writes it; a variable is read as the bytes that the system holds, and one that UTF-8 does not write is refused.
+//!
+//! A call is a `POST` of one JSON body at the call's address (API §1), with the credential in the `Authorization` header and no `Origin` header (API §3), over a connection of its own that closes after the reply. It is answered with the call's reply, read by its type, or with a refusal as a leaf says one: a server's problem whole, or the program's own reason where no problem came (command line §5). What to do with a refusal is the caller's to say, by its class.
+//!
+//! A call runs on the runtime of the program that makes it, which tokio's sockets and time must be enabled on, as `enable_all` enables them: the library makes no runtime of its own.
+//!
+//! The body is written whole before the reply is read. So a problem that a server answers before it has read the body, and then closes on it, may be lost as the body is written, and the call refused as `server_unreachable`.
+//!
+//! Laws:
+//! - the credential is read again for each call, and where what is read would refuse a leaf, the one read last is presented, and never none (worker §5);
+//! - an `https://` server is verified against the machine's certificates, and nothing is asked of one that does not pass;
+//! - a reply is waited for 60 seconds beyond the time for which the call asks the server to hold it (command line §6);
+//! - the library installs nothing for the whole process: no crypto provider, no runtime and no hook.
+
+mod exchange;
+mod refusal;
+mod told;
+
+pub use refusal::{Answered, NotStarted, Refused, Unstarted};
+
+use std::collections::HashMap;
+use std::ffi::{OsStr, OsString};
+use std::fmt;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+
+use hyper::StatusCode;
+use hyper::header::RETRY_AFTER;
+use output::{Context, ProblemRead};
+use rustls::ClientConfig;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+
+use exchange::{Asked, Replied, configured, exchanged};
+use told::{ADDRESS, Address, DEVELOPMENT, SPACE, Source, address, credential};
+
+/// How long a reply is waited for, in seconds, beyond the time that the call asks the server to hold it (command line §6).
+const REPLY_SECONDS: u64 = 60;
+
+/// What something in front of a server answers, with no problem, where the server cannot be reached for now (command line §5, `server_unreachable`).
+const IN_FRONT: [u16; 4] = [429, 502, 503, 504];
+
+/// The server that a worker asks, in its one space, with the credential that it presents.
+pub struct Server {
+    /// The server's address, judged.
+    address: Address,
+    /// The space whose jobs the worker takes.
+    space: String,
+    /// The TLS configuration, where the address is `https://`.
+    tls: Option<Result<Arc<ClientConfig>, rustls::Error>>,
+    /// Where the credential is read, where there is one.
+    source: Option<Source>,
+    /// The credential read last that is one.
+    last: Mutex<Option<String>>,
+}
+
+impl fmt::Debug for Server {
+    /// Writes the server's address and space, and nothing of its credential.
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Server")
+            .field("address", &self.address.written)
+            .field("space", &self.space)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Server {
+    /// Returns the server that a worker is told of, or refuses its start as a leaf is refused.
+    ///
+    /// `server` and `space` are what the code that starts the worker names, and `variables` the program's environment, as `std::env::vars_os` gives it. A refusal is the first of the command line's order that holds: `invalid_variable`, `invalid_argument`, `no_space` and `credential_unusable`. The certificates that verify an `https://` server are read here, once: the machine's, or those that `SSL_CERT_FILE` and `SSL_CERT_DIR` name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NotStarted`] where what the worker is told would refuse a leaf.
+    pub fn told(
+        server: Option<&str>,
+        space: Option<&str>,
+        variables: &HashMap<OsString, OsString>,
+    ) -> Result<Self, NotStarted> {
+        let read = |name: &str| variables.get(OsStr::new(name));
+        let variable = read("KINEGRAPH_SERVER");
+        if let (None, Some(variable)) = (server, variable)
+            && variable.to_str().and_then(address).is_none()
+        {
+            return Err(NotStarted::new(
+                format!(
+                    "KINEGRAPH_SERVER holds no server's address: set it to {ADDRESS}, or unset it"
+                ),
+                Unstarted::InvalidVariable,
+                &[("variable", "KINEGRAPH_SERVER"), ("expected", ADDRESS)],
+            ));
+        }
+        let given = read("KINEGRAPH_CREDENTIAL");
+        let named = read("KINEGRAPH_CREDENTIAL_FILE");
+        if given.is_some() && named.is_some() {
+            return Err(NotStarted::new(
+                "KINEGRAPH_CREDENTIAL and KINEGRAPH_CREDENTIAL_FILE are both set: unset one, and keep either the credential or the file that holds it".to_owned(),
+                Unstarted::InvalidVariable,
+                &[
+                    ("variable", "KINEGRAPH_CREDENTIAL_FILE"),
+                    ("expected", "no value where KINEGRAPH_CREDENTIAL is set"),
+                ],
+            ));
+        }
+        let spaced = if space.is_none() {
+            read("KINEGRAPH_SPACE")
+        } else {
+            None
+        };
+        let spaced = match spaced.map(|spaced| spaced.to_str()) {
+            Some(None) => {
+                return Err(NotStarted::new(
+                    format!("KINEGRAPH_SPACE holds bytes that are not UTF-8: set it to {SPACE}"),
+                    Unstarted::InvalidVariable,
+                    &[("variable", "KINEGRAPH_SPACE"), ("expected", SPACE)],
+                ));
+            }
+            Some(Some(spaced)) => Some(spaced),
+            None => None,
+        };
+        let asked = server
+            .or_else(|| variable.and_then(|variable| variable.to_str()))
+            .unwrap_or(DEVELOPMENT);
+        let Some(judged) = address(asked) else {
+            return Err(NotStarted::new(
+                format!("the server that the code names is no server's address: name {ADDRESS}"),
+                Unstarted::InvalidArgument,
+                &[("argument", "server"), ("expected", ADDRESS)],
+            ));
+        };
+        let space = space.or(spaced).unwrap_or_default();
+        if space.is_empty() {
+            return Err(NotStarted::new(
+                "no space is named: set KINEGRAPH_SPACE to the space whose jobs the worker takes, or name it where the worker is made".to_owned(),
+                Unstarted::NoSpace,
+                &[],
+            ));
+        }
+        let source = match (given, named) {
+            (_, Some(named)) => Some(Source::File(PathBuf::from(named))),
+            (Some(given), None) => Some(Source::Given(given.clone())),
+            (None, None) => None,
+        };
+        let last = match &source {
+            None => None,
+            Some(source) => {
+                Some(credential(source).map_err(|why| unusable(source, &why.to_string()))?)
+            }
+        };
+        let tls = judged.secure.then(|| configured(variables));
+        Ok(Self {
+            address: judged,
+            space: space.to_owned(),
+            tls,
+            source,
+            last: Mutex::new(last),
+        })
+    }
+
+    /// Returns the server's address, as it was told.
+    #[must_use]
+    pub fn address(&self) -> &str {
+        &self.address.written
+    }
+
+    /// Returns the space whose jobs the worker takes.
+    #[must_use]
+    pub fn space(&self) -> &str {
+        &self.space
+    }
+
+    /// Returns the credential to present: read again, or the one read last where what is read is none.
+    #[must_use]
+    pub fn credential(&self) -> Option<String> {
+        let source = self.source.as_ref()?;
+        let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Ok(read) = credential(source) {
+            *last = Some(read);
+        }
+        last.clone()
+    }
+
+    /// Returns what the server answers to one call: the call's reply, read as `R`, or the refusal.
+    ///
+    /// `context` is the context that takes the call (API §1), and `name` the call's name. `body` is the call's body, written as it is: a model's value, or the body of `settle` that an attempt gives, which may no longer be in its model's form once a secret was withheld from it, and which the engine judges. `hold_seconds` is how long the call asks the server to hold it (API §6), beyond which a reply is waited for 60 seconds.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`Refused`] of the server's problem, or of the program's own reason where no problem came.
+    pub async fn call<R: DeserializeOwned>(
+        &self,
+        context: Context,
+        name: &str,
+        body: &Value,
+        hold_seconds: u32,
+    ) -> Result<Answered<R>, Refused> {
+        let asked = Asked {
+            address: &self.address,
+            path: format!(
+                "/v1/spaces/{}/{}/{name}",
+                quoted(&self.space),
+                context.name()
+            ),
+            body: body.to_string().into_bytes(),
+            credential: self.credential(),
+        };
+        let patience = u64::from(hold_seconds) + REPLY_SECONDS;
+        let replied = tokio::time::timeout(
+            Duration::from_secs(patience),
+            exchanged(asked, self.tls.as_ref()),
+        )
+        .await
+        .unwrap_or_else(|_| {
+            Err(Refused::unreachable(
+                &self.address.written,
+                &format!("no reply came within {patience} seconds"),
+                None,
+            ))
+        })?;
+        self.read(&replied)
+    }
+
+    /// Returns the call's reply that a reply holds, or the refusal that it says.
+    fn read<R: DeserializeOwned>(&self, replied: &Replied) -> Result<Answered<R>, Refused> {
+        let status = replied.status.as_u16();
+        if replied.status == StatusCode::OK {
+            return serde_json::from_slice(&replied.body)
+                .map(|reply| Answered { reply })
+                .map_err(|_| Refused::unread(Some(status)));
+        }
+        let wait = replied
+            .headers
+            .get(RETRY_AFTER)
+            .and_then(|value| value.to_str().ok())
+            .map(str::trim)
+            .filter(|value| !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit()))
+            .and_then(|value| value.parse().ok());
+        match serde_json::from_slice::<ProblemRead>(&replied.body) {
+            Ok(problem) => Err(Refused::new(
+                problem.class(),
+                problem.reason_name(),
+                problem.title(),
+                problem.details().clone(),
+                problem.fix(),
+                wait,
+            )),
+            Err(_) if IN_FRONT.contains(&status) => Err(Refused::unreachable(
+                &self.address.written,
+                &format!("status {status}, with no problem"),
+                wait,
+            )),
+            Err(_) => Err(Refused::unread(Some(status))),
+        }
+    }
+}
+
+/// Returns the refusal of a start whose credential is none, saying where it was read and why.
+fn unusable(source: &Source, why: &str) -> NotStarted {
+    let (what, fix, from) = match source {
+        Source::File(_) => (
+            "the file that KINEGRAPH_CREDENTIAL_FILE names",
+            "set KINEGRAPH_CREDENTIAL_FILE to a file that holds the credential alone",
+            "file",
+        ),
+        Source::Given(_) => (
+            "KINEGRAPH_CREDENTIAL",
+            "set it to the credential alone",
+            "variable",
+        ),
+    };
+    NotStarted::new(
+        format!("{what} {why}: {fix}"),
+        Unstarted::CredentialUnusable,
+        &[("source", from), ("why", why)],
+    )
+}
+
+/// Returns a space's name as one segment of a path: each byte but a letter, a digit and `-._~` written as `%` and its two hexadecimal digits.
+fn quoted(space: &str) -> String {
+    space
+        .bytes()
+        .map(|byte| {
+            if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
+                char::from(byte).to_string()
+            } else {
+                format!("%{byte:02X}")
+            }
+        })
+        .collect()
+}
