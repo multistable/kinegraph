@@ -25,6 +25,7 @@ fn unevaluated_items_gives_one_unmet_at_the_list() {
         keyword_at: crate::at("/unevaluatedItems"),
         expected: Some(json!(false)),
         found: Found::Array,
+        of_a_key: false,
     };
     assert_eq!(unmet(&schema, &json!(["a"])), []);
     assert_eq!(unmet(&schema, &json!(["a", 1, "b"])), [one]);
@@ -32,16 +33,20 @@ fn unevaluated_items_gives_one_unmet_at_the_list() {
 
 /// `propertyNames` gives, for a key that it does not take, the keyword inside it that the key
 /// does not meet, at the object, with the object's kind, as every unmet gives the kind of the
-/// value at its place; and `propertyNames: false` gives one unmet for the object, whatever its
-/// keys.
+/// value at its place, and of a key; and `propertyNames: false` gives one unmet for the object,
+/// whatever its keys, of a key too; while a property named `propertyNames` is a value's.
 ///
 /// Scenario: an object whose keys are at most one character long is given a key of two, below
-/// `/o`; and `propertyNames: false` is given an object of two keys.
+/// `/o`; `propertyNames: false` is given an object of two keys; and a schema whose property
+/// `propertyNames` is `false` is given that property.
 ///
 /// Expected behavior:
-/// - one unmet, at `/o`, with `maxLength` at `/properties/o/propertyNames/maxLength`, `1`, and
-///   `Object`;
-/// - one unmet, at the object, with `false` at `/propertyNames`, `false`, and `Object`.
+/// - one unmet, at `/o`, with `maxLength` at `/properties/o/propertyNames/maxLength`, `1`,
+///   `Object`, and of a key;
+/// - one unmet, at the object, with `false` at `/propertyNames`, `false`, `Object`, and of a
+///   key;
+/// - one unmet, at `/propertyNames`, with `false` at `/properties/propertyNames`, `false`,
+///   `Object`, and of no key.
 #[test]
 fn property_names_gives_the_object_and_its_kind() {
     let schema = json!({"properties": {"o": {"propertyNames": {"maxLength": 1}}}});
@@ -51,6 +56,7 @@ fn property_names_gives_the_object_and_its_kind() {
         keyword_at: crate::at("/properties/o/propertyNames/maxLength"),
         expected: Some(json!(1)),
         found: Found::Object,
+        of_a_key: true,
     };
     assert_eq!(unmet(&schema, &json!({"o": {"a": 1}})), []);
     assert_eq!(unmet(&schema, &json!({"o": {"ab": 1}})), [one]);
@@ -60,7 +66,21 @@ fn property_names_gives_the_object_and_its_kind() {
         keyword_at: crate::at("/propertyNames"),
         expected: Some(json!(false)),
         found: Found::Object,
+        of_a_key: true,
     };
     let refused = json!({"a": 1, "b": 2});
     assert_eq!(unmet(&json!({"propertyNames": false}), &refused), [none]);
+    let named = Unmet {
+        at: crate::at("/propertyNames"),
+        keyword: "false".to_owned(),
+        keyword_at: crate::at("/properties/propertyNames"),
+        expected: Some(json!(false)),
+        found: Found::Object,
+        of_a_key: false,
+    };
+    let property = json!({"properties": {"propertyNames": false}});
+    assert_eq!(
+        unmet(&property, &json!({"propertyNames": refused})),
+        [named]
+    );
 }

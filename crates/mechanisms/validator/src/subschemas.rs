@@ -63,3 +63,12 @@ pub(crate) fn stated_below_the_root(draft: Draft, schema: &Value) -> Option<Unre
     gather(draft, schema, &mut subschemas);
     first(draft, schema, &Pointer::root(), &subschemas)
 }
+
+/// Returns whether `position` is `schema` itself or a subschema of it, at any depth, as the
+/// package finds them for its draft: a value of `properties`, say, is no subschema, though each
+/// of its members is.
+pub(crate) fn is_subschema(draft: Draft, schema: &Value, position: &Value) -> bool {
+    let mut subschemas = BTreeSet::new();
+    gather(draft, schema, &mut subschemas);
+    address(position) == address(schema) || subschemas.contains(&address(position))
+}

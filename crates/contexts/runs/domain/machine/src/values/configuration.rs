@@ -31,7 +31,7 @@ pub(crate) fn resolve_formed(
     match formed {
         Formed::Literal(value) => Ok(Some(value.clone())),
         Formed::Expression(expression) => evaluate(expression.text(), at, data),
-        // No checked graph of this build gives a configuration an object or a list, since the check refuses a literal of that form there. Such a value is read as a transform's value is, through the value as written, until the machine reads every value by its form.
+        // The check gives a field an object or a list where a literal part stands beside an expression in it. Such a value is read as a transform's value is, through the value as written: each expression in it gives its value at its own position, and a member or an item that gives none is left out.
         Formed::Object(_) | Formed::List(_) => resolve(&formed.written(), at, data),
     }
 }

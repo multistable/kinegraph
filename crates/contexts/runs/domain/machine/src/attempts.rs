@@ -324,6 +324,7 @@ fn failure_violation(
             keyword_at: Pointer::root().key("enum"),
             expected: Some(Value::Array(types)),
             found: Found::String,
+            of_a_key: false,
         })));
     };
     let details_at = Pointer::root().key("details");
@@ -334,6 +335,7 @@ fn failure_violation(
             keyword_at: Pointer::root().key(keyword),
             expected: Some(expected),
             found,
+            of_a_key: false,
         }))
     };
     Ok(match (schema, &failure.error.details) {

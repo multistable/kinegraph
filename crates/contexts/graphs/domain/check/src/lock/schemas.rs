@@ -11,24 +11,6 @@ use serde_json::{Map, Value};
 
 use crate::findings::Findings;
 
-/// What `x-takes` says that a position takes (manifest §2).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Takes {
-    /// A literal or an expression.
-    Expression,
-    /// A literal, a template or an expression.
-    Template,
-    /// The read of a secret, alone.
-    Secret,
-}
-
-/// What `x-takes` says, by name.
-pub(crate) const TAKES: [(&str, Takes); 3] = [
-    ("expression", Takes::Expression),
-    ("template", Takes::Template),
-    ("secret", Takes::Secret),
-];
-
 /// The keywords of the language of types that this build does not read: two that give a
 /// position a type from elsewhere, and two that give it of its branches.
 const UNREAD: [&str; 4] = ["$ref", "$dynamicRef", "anyOf", "oneOf"];
@@ -196,16 +178,6 @@ pub(super) fn takes_text(position: &Map<String, Value>) -> bool {
         .and_then(Value::as_array)
         .is_none_or(|values| values.iter().any(Value::is_string));
     typed && constant && listed
-}
-
-/// Returns what `position` says, with its own `x-takes`, that a node may write there; none where
-/// it says nothing, or what it says is not one of the three (manifest §2).
-pub(crate) fn takes(position: &Map<String, Value>) -> Option<Takes> {
-    let said = position.get("x-takes")?;
-    TAKES
-        .into_iter()
-        .find(|(name, _)| said.as_str() == Some(name))
-        .map(|(_, takes)| takes)
 }
 
 /// Returns whether `position` is an object's, as its own `type` says: it names `object`, and no

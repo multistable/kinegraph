@@ -104,6 +104,7 @@ fn what_a_value_does_not_meet_comes_by_pointer_into_the_value_then_into_the_sche
         keyword_at: crate::at("/properties/5/type"),
         expected: Some(json!("integer")),
         found: Found::String,
+        of_a_key: false,
     };
     assert_eq!(unmet(&schema, &value).first(), Some(&first));
 }
@@ -116,12 +117,13 @@ fn tied(at: &str, keyword: &str, keyword_at: &str, expected: Option<Value>, foun
         keyword_at: crate::at(keyword_at),
         expected,
         found,
+        of_a_key: false,
     }
 }
 
 /// Returns schemas that give two unmets at one pointer into the value and one into the schema,
 /// each with its value and what it does not meet, in order.
-fn ties() -> [(Value, Value, Vec<Unmet>); 4] {
+fn ties() -> [(Value, Value, Vec<Unmet>); 5] {
     let own = json!([{"type": "integer"}, {"type": "boolean"}]);
     let integer = Some(json!("integer"));
     let anyof = "/properties/type/anyOf";
@@ -160,7 +162,10 @@ fn ties() -> [(Value, Value, Vec<Unmet>); 4] {
             json!({"a": 1}),
             vec![
                 tied("", "type", "/type", integer.clone(), Found::Object),
-                tied("", "type", "/type", integer.clone(), Found::Object),
+                Unmet {
+                    of_a_key: true,
+                    ..tied("", "type", "/type", integer.clone(), Found::Object)
+                },
             ],
         ),
         (
@@ -178,11 +183,27 @@ fn ties() -> [(Value, Value, Vec<Unmet>); 4] {
                 tied("/q", named, additional, no, Found::Number),
             ],
         ),
+        (
+            json!({
+                "propertyNames": {"$ref": "#/$defs/s"},
+                "$ref": "#/$defs/s",
+                "$defs": {"s": {"enum": [1]}}
+            }),
+            json!({"a": 1}),
+            vec![
+                tied("", "enum", "/$defs/s/enum", Some(json!([1])), Found::Object),
+                Unmet {
+                    of_a_key: true,
+                    ..tied("", "enum", "/$defs/s/enum", Some(json!([1])), Found::Object)
+                },
+            ],
+        ),
     ]
 }
 
 /// At one pointer into the value and one into the schema, the keyword's text orders, then a
-/// keyword that this schema writes comes before one that a draft's own schema writes, and two
+/// keyword that this schema writes comes before one that a draft's own schema writes, then one
+/// of the value before one of a key, and two
 /// that tie there are equal, since what is found is read at their one place, whatever the order
 /// of the schema's keys.
 ///
@@ -195,17 +216,22 @@ fn ties() -> [(Value, Value, Vec<Unmet>); 4] {
 /// - `propertyNames` that refers to the root, whose `type` is `integer`, given an object with
 ///   one key, so that the root's `type` refuses the object, and the key, as text;
 /// - `dependentSchemas` whose `p` refers to a schema whose `additionalProperties` is `false`, and
-///   whose `q` refers, for its property `p`, to that `false` itself, given both keys.
+///   whose `q` refers, for its property `p`, to that `false` itself, given both keys;
+/// - `propertyNames` and the root each refer to one `enum` of `1`, given an object with one
+///   key, which the package gives as the key's first.
 ///
 /// Expected behavior:
 /// - the first gives two at `/type` with `anyOf` at `/properties/type/anyOf`, this schema's
 ///   first, with its value, and then the draft's, with none;
 /// - the second gives two at the root with `enum` at `/$defs/simpleTypes/enum`, this schema's
 ///   first, and then the draft's;
-/// - the third gives two at the root with `type` at `/type` and `integer`, that of the key and
-///   that of the object, each found as `Object`, the kind of the value at the root, and equal;
+/// - the third gives two at the root with `type` at `/type` and `integer`, each found as
+///   `Object`, the kind of the value at the root: that of the object first, and then that of
+///   the key;
 /// - the fourth gives two at `/p` with `/$defs/t/additionalProperties` and `false`, the one
 ///   named `additionalProperties` first and then the one named `false`, and then one at `/q`;
+/// - the fifth gives two at the root with `enum` at `/$defs/s/enum`, that of the object first,
+///   and then that of the key;
 /// - each list is the same with the schema's keys turned.
 #[test]
 fn at_one_place_the_keyword_then_this_schema_s_order() {

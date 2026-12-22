@@ -14,7 +14,7 @@ use pointer::{Pointer, Step, array_index};
 use serde_json::{Map, Number, Value};
 
 use self::lines::Lines;
-use crate::finding::{Finding, Location};
+use crate::findings::{Finding, Location};
 use crate::scan;
 
 /// JSON as RFC 8259 writes it: every allowance of the parser is off.

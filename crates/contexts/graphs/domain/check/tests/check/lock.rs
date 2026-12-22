@@ -6,6 +6,7 @@
 //! process, changed in one place, and what the check makes of it.
 
 mod alone;
+mod config;
 mod effect;
 mod file;
 pub(crate) mod projects;

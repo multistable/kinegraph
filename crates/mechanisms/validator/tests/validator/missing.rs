@@ -24,6 +24,7 @@ fn a_required_key_that_is_not_there_is_missing_at_the_key() {
         keyword_at: crate::at(keyword_at),
         expected: Some(expected),
         found: Found::Missing,
+        of_a_key: false,
     };
     let two = json!({"required": ["a", "b"]});
     assert_eq!(
@@ -90,6 +91,7 @@ fn a_key_that_another_requires_is_missing_at_the_key() {
             keyword_at: Pointer::root().key(keyword),
             expected: Some(needs.clone()),
             found: Found::Missing,
+            of_a_key: false,
         };
         assert_eq!(unmet(&schema, &json!({"a": 1})), [one], "{schema}");
     }
