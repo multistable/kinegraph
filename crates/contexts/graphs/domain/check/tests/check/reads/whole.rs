@@ -104,14 +104,17 @@ fn at(index: usize) -> String {
 /// `$$`, `input.items[$$ = 1]`, `*`, `**` and `input.%`; and `$.input.cents`, `$$.input.cents`,
 /// `input.*`, `input.items[$ = 1]` and `input.items[$$.input.n = $]`; then, after a first step,
 /// `input.$$.secrets.k`, `input.$$.event`, `input.$$.steps`, `input.$$.steps.a` and
-/// `input.$$.steps.ghost.output`.
+/// `input.$$.steps.ghost.output`; then `$[].input`, `$$[].input`, `$#$i.input` and
+/// `$$#$i.input`.
 ///
 /// Expected behavior:
 /// - each of the first nine is refused at its own position: `$` at the first four, the second
 ///   also as a secret read elsewhere; `$$` at the next two; then `*`, `**` and `%`;
 /// - nothing of the next five;
 /// - each of the last five is refused as its read is from the whole: a secret read elsewhere,
-///   `event` read elsewhere, `steps` alone, a node alone, and a node that no path leads from.
+///   `event` read elsewhere, `steps` alone, a node alone, and a node that no path leads from;
+/// - each of the four after them as `$` or `$$` followed by no key at once, `[]` or `#`
+///   standing between.
 #[test]
 fn an_expression_takes_no_value_whole_but_by_the_key_of_a_source() {
     let texts = [
@@ -134,6 +137,10 @@ fn an_expression_takes_no_value_whole_but_by_the_key_of_a_source() {
         "input.$$.steps",
         "input.$$.steps.a",
         "input.$$.steps.ghost.output",
+        "$[].input",
+        "$$[].input",
+        "$#$i.input",
+        "$$#$i.input",
     ];
     assert_eq!(
         findings_of(&texts, &[edge("a", "b")]),
@@ -153,6 +160,10 @@ fn an_expression_takes_no_value_whole_but_by_the_key_of_a_source() {
             found(&at(16), &steps_alone("names none")),
             found(&at(17), &node_alone("names none")),
             found(&at(18), &no_path("ghost")),
+            found(&at(19), CONTEXT),
+            found(&at(20), ROOT),
+            found(&at(21), CONTEXT),
+            found(&at(22), ROOT),
         ]
     );
 }
@@ -170,7 +181,10 @@ fn an_expression_takes_no_value_whole_but_by_the_key_of_a_source() {
 /// (`steps^($string()).a.output`, `steps.a^(output).output`), a transform
 /// (`steps ~> |a|{"x": 1}|`), a wildcard (`steps.*.output`, `steps.a.*`), descendants
 /// (`steps.**.output`), a focus (`steps@$s.a.output`) and a call as a step (`steps.$string()`,
-/// `steps.a.$keys()`). The edge from `a` to `b` is guarded by the predicate
+/// `steps.a.$keys()`); then `[]` and `#` on `steps` and on a node (`steps[].a.output`,
+/// `steps#$i.a.output`, `steps.a[].output`, `steps.a#$i.output`); and last `[]` and `#` within
+/// a source, after its path has begun (`steps.a.output[]`, `steps.a.output.lines#$i.sku`,
+/// `input.orders[]`). The edge from `a` to `b` is guarded by the predicate
 /// `{"op": "exists", "subject": "steps.a"}`.
 ///
 /// Expected behavior:
@@ -180,9 +194,12 @@ fn an_expression_takes_no_value_whole_but_by_the_key_of_a_source() {
 ///   node, the filter's `output` reading the node's field, and `steps.a[0].output` as stepping
 ///   on from it by an index;
 /// - nothing of the next three;
-/// - each of the last seventeen as stopping at `steps` or at the node that it works on: a
+/// - each of the next seventeen as stopping at `steps` or at the node that it works on: a
 ///   filter, a grouping, an order, a transform, a wildcard, descendants, a focus and a call
 ///   each read it whole;
+/// - each of the next four as stopping at `steps` or at the node, since `[]` and `#` read it
+///   whole and stand between it and the key that follows;
+/// - nothing of the last three;
 /// - the predicate's subject as stopping at the node, at `/edges/1/when/subject`.
 #[test]
 fn a_read_neither_stops_at_steps_or_a_node_nor_steps_on_from_one_but_by_the_key_that_follows() {
@@ -215,6 +232,13 @@ fn a_read_neither_stops_at_steps_or_a_node_nor_steps_on_from_one_but_by_the_key_
         "steps@$s.a.output",
         "steps.$string()",
         "steps.a.$keys()",
+        "steps[].a.output",
+        "steps#$i.a.output",
+        "steps.a[].output",
+        "steps.a#$i.output",
+        "steps.a.output[]",
+        "steps.a.output.lines#$i.sku",
+        "input.orders[]",
     ];
     let guarded = json!({
         "from": "a",
@@ -250,6 +274,10 @@ fn a_read_neither_stops_at_steps_or_a_node_nor_steps_on_from_one_but_by_the_key_
             found(&at(25), &steps_alone("names none")),
             found(&at(26), &steps_alone("names none")),
             found(&at(27), &none()),
+            found(&at(28), &steps_alone("names none")),
+            found(&at(29), &steps_alone("names none")),
+            found(&at(30), &none()),
+            found(&at(31), &none()),
             found("/edges/1/when/subject", &none()),
         ]
     );

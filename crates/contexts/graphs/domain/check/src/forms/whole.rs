@@ -13,8 +13,9 @@
 //! and the finding tells the way on: written as a step after a value, the call never takes the
 //! whole, and works on that value or on its first argument (types §2.4).
 //! `steps` alone is no source, and neither is a node: [`stops`] judges a read that takes either
-//! whole, as a filter, a grouping, an order, a wildcard and a call written as a step after it
-//! each read it, or steps on from it by an index, and `reads.rs` what else a read names.
+//! whole, as a filter, `[]`, `#`, a grouping, an order, a wildcard and a call written as a step
+//! after it each read it, or steps on from it by an index, and `reads.rs` what else a read
+//! names.
 
 use jsonata::{Call, Expression, Function, Gives, Step, TakesContext, Type, Types, Whole};
 use pointer::Pointer;
