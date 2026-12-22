@@ -14,15 +14,15 @@
 //! keyword marks a position of a manifest's port. An expression stands where its position takes
 //! one, and its text is kept as written.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use graphs::Name;
+use graphs::{ErrorType, Name, StatedFailure};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
 use crate::attempts;
 use crate::findings::{Findings, Form, NO_EXPRESSION, Object, expression};
-use crate::graph::{Effect, Shape};
+use crate::graph::{Effect, Expression, Formed, Shape};
 use crate::kinds::Ports;
 use crate::lock::Manifest;
 use crate::lock::schemas::{self, Takes};
@@ -81,8 +81,8 @@ pub(crate) fn judge(
 
 /// Judges `with`, a node's configuration at `at`, by `config`, the schema of an exact object
 /// that the kind's manifest, `stated`, gives it: no field that `config` does not declare, each
-/// that it requires, and in each field a form that its position takes. `with` is an empty
-/// object where the node writes none, at the node.
+/// that `config`'s own `required` names, and in each field a form that its position takes.
+/// `with` is an empty object where the node writes none, at the node.
 fn configuration(
     findings: &mut Findings,
     at: &Pointer,
@@ -109,7 +109,7 @@ fn configuration(
         let Some(position) = declared.get(field) else {
             continue;
         };
-        let takes = position.as_object().and_then(schemas::takes).or(whole);
+        let takes = taken(position, whole);
         let at = at.key(field);
         match (takes, expression(value)) {
             (Some(Takes::Template), _) => unchecked(findings, at, "\"template\""),
@@ -186,6 +186,13 @@ fn literal(findings: &mut Findings, at: Pointer) {
     findings.add(at, message.to_owned());
 }
 
+/// Returns what a field of a node's configuration takes, whose position in `config` is
+/// `position`: what the position's own `x-takes` says, else what `config`'s says, `whole`
+/// (manifest §2).
+fn taken(position: &Value, whole: Option<Takes>) -> Option<Takes> {
+    position.as_object().and_then(schemas::takes).or(whole)
+}
+
 /// Returns the fields of `config` that `x-stated-by` names in the schema of the manifest's
 /// port `main`, each of which holds a schema on a node (manifest §3).
 fn stated_by(stated: &Map<String, Value>) -> BTreeSet<String> {
@@ -206,8 +213,8 @@ fn stated_by(stated: &Map<String, Value>) -> BTreeSet<String> {
 }
 
 /// Returns the shape of a node of an effect, `object`, by its kind's `manifest`: its `retry`
-/// and `timeout_seconds` resolved, the schema of what it emits on `main`, and its configuration
-/// as written.
+/// and `timeout_seconds` resolved, the schema of what it emits on `main`, its configuration by
+/// form, its kind's `config`, and the failures that its kind states.
 ///
 /// None where a value that it reads is not of its form, and only then: the lock file's check
 /// refuses such a value in the manifest, and [`judge`] in the node, each with a finding, so a
@@ -237,6 +244,8 @@ pub(crate) fn effect(object: &Map<String, Value>, manifest: &Manifest) -> Option
     if !formed {
         return None;
     }
+    let config_schema = stated.get("config").and_then(Value::as_object)?;
+    let empty = Map::new();
     Some(Shape::Effect(Effect {
         retry: attempts::resolved(object.get("retry"), stated.get("retry"))?,
         timeout_seconds: attempts::timeout_resolved(
@@ -244,6 +253,67 @@ pub(crate) fn effect(object: &Map<String, Value>, manifest: &Manifest) -> Option
             stated.get("timeout_seconds"),
         )?,
         main_schema,
-        with: with.cloned(),
+        configuration: configured(with.unwrap_or(&empty), config_schema, stated)?,
+        config_schema: config_schema.clone(),
+        failures: failures(stated.get("failures"))?,
     }))
+}
+
+/// Returns each field of `with`, a node's configuration, by the form that [`configuration`]
+/// takes at its position in `config`: an expression where the position takes one, and a literal
+/// where it takes none and `x-stated-by` names the field. None where a field holds another,
+/// which [`configuration`] refuses.
+fn configured(
+    with: &Map<String, Value>,
+    config: &Map<String, Value>,
+    stated: &Map<String, Value>,
+) -> Option<BTreeMap<String, Formed>> {
+    let empty = Map::new();
+    let declared = config
+        .get("properties")
+        .and_then(Value::as_object)
+        .unwrap_or(&empty);
+    let whole = schemas::takes(config);
+    let stated_by = stated_by(stated);
+    with.iter()
+        .map(|(field, value)| {
+            let takes = taken(declared.get(field)?, whole);
+            let formed = match (takes, expression(value)) {
+                (Some(Takes::Expression), Form::Expression) => {
+                    let text = value.get("$expr")?.as_str()?.to_owned();
+                    Formed::Expression(Expression { text })
+                }
+                (None, Form::Literal) if stated_by.contains(field.as_str()) => {
+                    Formed::Literal(value.clone())
+                }
+                (_, Form::Literal | Form::Expression | Form::NoExpression) => return None,
+            };
+            Some((field.clone(), formed))
+        })
+        .collect()
+}
+
+/// Returns the failures that `failures`, a manifest's field as written, states, by error type;
+/// none stated where it is left out (errors §4). None where one is not of its form, which the
+/// lock file's check refuses.
+fn failures(failures: Option<&Value>) -> Option<BTreeMap<ErrorType, StatedFailure>> {
+    let Some(failures) = failures else {
+        return Some(BTreeMap::new());
+    };
+    failures
+        .as_object()?
+        .iter()
+        .map(|(error_type, failure)| {
+            let description = failure.get("description")?.as_str()?.to_owned();
+            let details = match failure.get("details") {
+                Some(details) => Some(details.as_object()?.clone()),
+                None => None,
+            };
+            let failure = StatedFailure {
+                description,
+                details,
+            };
+            Some((ErrorType(error_type.clone()), failure))
+        })
+        .collect()
 }

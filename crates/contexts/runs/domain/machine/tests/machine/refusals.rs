@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a step does not apply: a start from a graph that holds what this build does not carry out, refused once and whole; an occurrence with no run; a state of another revision; and a start from a node that is no trigger.
 
-use graphs::{KindName, KindVersion, Name};
-use kinegraph_machine::{ExpressionField, NotApplied, NotCarriedOut, Revision, apply};
+use graphs::{KindAndVersion, Name};
+use kinegraph_machine::{ExpressionField, NotApplied, NotCarriedOut, apply};
 use runs::{AttemptKey, Occurrence, Settlement, TimerKey};
 use serde_json::{Value, json};
 
@@ -17,8 +17,7 @@ fn name(id: &str) -> Name {
 fn of_kind(id: &str, kind: &str) -> NotCarriedOut {
     NotCarriedOut::Kind {
         node: name(id),
-        kind: KindName(kind.to_owned()),
-        version: KindVersion("1".to_owned()),
+        kind: KindAndVersion(format!("{kind}@1")),
     }
 }
 
@@ -281,7 +280,8 @@ fn an_expression_is_refused_where_it_reads_what_is_not_given() {
 /// Scenario: a document of a start and an effect `ping` of `shop.ping@1`, checked beside a lock file that holds the manifest of `shop.ping` at version `1`, is started.
 ///
 /// Expected behavior:
-/// - the start is refused with one thing: the node `ping`, of the kind `shop.ping` at version `1`.
+/// - the start is refused with one thing: the node `ping`, of the kind `shop.ping` at version `1`;
+/// - the refusal names it as the document writes it: "the node `ping`, of the kind `shop.ping@1`".
 #[test]
 fn a_start_from_a_graph_with_an_effect_is_refused_naming_its_kind() {
     let manifest = json!({
@@ -298,13 +298,20 @@ fn a_start_from_a_graph_with_an_effect_is_refused_naming_its_kind() {
     let ping = json!({"id": "ping", "kind": "shop.ping@1"});
     let text = document(&[ping], None, None).to_string();
     let graph = check::check(&check::parse(&text, None).unwrap(), &lock_file).unwrap();
+    let refused = step(&graph, None, &started("start", json!({}))).err();
     assert_eq!(
-        step(&graph, None, &started("start", json!({}))).err(),
+        refused,
         Some(NotApplied::NotCarriedOut(vec![NotCarriedOut::Kind {
             node: name("ping"),
-            kind: KindName("shop.ping".to_owned()),
-            version: KindVersion("1".to_owned()),
+            kind: KindAndVersion("shop.ping@1".to_owned()),
         }]))
+    );
+    assert_eq!(
+        refused.map(|refused| refused.to_string()).as_deref(),
+        Some(
+            "The run is not started, since its graph holds what this build does not carry out: \
+             the node `ping`, of the kind `shop.ping@1`."
+        )
     );
 }
 
@@ -368,10 +375,8 @@ fn a_state_of_another_revision_is_refused() {
         .state;
     let other = format!("sha256:{}", "b".repeat(64)).parse().unwrap();
     let applied = apply(
-        Revision {
-            graph: &graph,
-            digest: &other,
-        },
+        &graph,
+        &other,
         Some(&state),
         &started("start", json!({})),
         now(),

@@ -6,6 +6,7 @@
 //! one place, and what the check makes of it beside a lock file.
 
 mod configurations;
+mod configured;
 mod effects;
 mod fields;
 mod forms;

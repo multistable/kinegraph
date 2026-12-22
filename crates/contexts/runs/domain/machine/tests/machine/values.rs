@@ -311,19 +311,26 @@ fn an_output_that_cannot_be_worked_out_fails_the_run() {
     }
 }
 
-/// A read made through the whole of what an expression reads from names nothing by its keys, so the start takes it; it is evaluated over the sources that the reader is given and no others, and gives no value where it reaches what is not there (document §4).
+/// A read made through the whole of what an expression reads from names nothing by its keys, so the start takes it; it is evaluated over the sources that the reader is given and no others, and gives no value where it reaches what is not there, of a node's reader and of the output's (document §4, §6).
 ///
-/// Scenario: a start, a literal transform `a` after it, a literal transform `beside` after the start, a transform `b` after `a`, and a literal transform `later` after `b`. `b`'s value reads, each through `$lookup` over the whole, the node ids under `steps`, `secrets`, and `later` under `steps`; and the keys of the whole.
+/// Scenario: a start, a literal transform `a` after it, a literal transform `beside` after the start, a transform `b` after `a`, and a literal transform `later` after `b`. `b`'s value reads, each through `$lookup` over the whole, the node ids under `steps`, `secrets`, and `later` under `steps`; and the keys of the whole. The output reads, each through `$lookup` over the whole, the node ids under `steps`, `secrets` and `now`; and the keys of the whole.
 ///
 /// Expected behavior:
 /// - the run starts and completes;
-/// - `b` emits `{"value": {"steps": ["start", "a"], "sources": ["input", "steps", "now", "run", "space"]}}`: the nodes before it alone, and `secrets` and `later` left out, since each gives no value.
+/// - `b` emits `{"value": {"steps": ["start", "a"], "sources": ["input", "steps", "now", "run", "space"]}}`: the nodes before it alone, and `secrets` and `later` left out, since each gives no value;
+/// - the run's output is `{"steps": ["start", "a", "beside", "b", "later"], "sources": ["input", "steps"]}`: every node, and `secrets` and `now` left out, since the output is given neither.
 #[test]
 fn a_read_through_the_whole_reaches_only_what_its_reader_is_given() {
     let value = json!({
         "steps": {"$expr": "$keys($lookup($, \"steps\"))"},
         "secrets": {"$expr": "$lookup($, \"secrets\")"},
         "later": {"$expr": "$lookup($lookup($, \"steps\"), \"later\")"},
+        "sources": {"$expr": "$keys($)"}
+    });
+    let output = json!({
+        "steps": {"$expr": "$keys($lookup($, \"steps\"))"},
+        "secrets": {"$expr": "$lookup($, \"secrets\")"},
+        "now": {"$expr": "$lookup($, \"now\")"},
         "sources": {"$expr": "$keys($)"}
     });
     let graph = graph(&document(
@@ -340,7 +347,7 @@ fn a_read_through_the_whole_reaches_only_what_its_reader_is_given() {
             {"from": "a", "to": "b"},
             {"from": "b", "to": "later"}
         ]),
-        None,
+        Some(output),
     ));
     let made = step(&graph, None, &started("start", json!({}))).unwrap();
     assert_eq!(made.state.status, Status::Completed);
@@ -350,5 +357,14 @@ fn a_read_through_the_whole_reaches_only_what_its_reader_is_given() {
             "steps": ["start", "a"],
             "sources": ["input", "steps", "now", "run", "space"]
         }}))
+    );
+    assert_eq!(
+        ended(&made),
+        Some(&Ended::Completed {
+            output: json!({
+                "steps": ["start", "a", "beside", "b", "later"],
+                "sources": ["input", "steps"]
+            })
+        })
     );
 }

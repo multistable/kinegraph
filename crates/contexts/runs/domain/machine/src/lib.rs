@@ -21,7 +21,7 @@ mod start;
 mod timer;
 mod values;
 
-pub use apply::{Revision, Step, apply};
+pub use apply::{Step, apply};
 pub use edge::{EdgeState, ErrorEdge, Port, edge_state};
 pub use end::ending;
 pub use join::{Judgment, judge};

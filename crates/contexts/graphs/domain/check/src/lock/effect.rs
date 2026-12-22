@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The check of an effect's manifest: what manifest §7 refuses of it, but for its examples'
-//! ports and values (item 10), the arm of item 11 for an error type that the engine makes, and
-//! the error types that `non_retryable_error_types` names (item 12).
+//! ports and values (item 10) and the error types that `non_retryable_error_types` names (item
+//! 12).
 
+use graphs::{EngineErrorType, ErrorType};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
@@ -270,8 +271,8 @@ fn drafted(findings: &mut Findings, at: &Pointer, schema: &Map<String, Value>) {
     });
 }
 
-/// Judges an effect's `failures`, at `at`: each by an error type that opens with the kind's
-/// `namespace`, where it was read, with a description and the schema of an object's details
+/// Judges an effect's `failures`, at `at`: each by an error type that the engine does not make
+/// and that opens with the kind's `namespace`, where it was read, with a description and the schema of an object's details
 /// (manifest §7, 11; errors §2, §4).
 fn failures(findings: &mut Findings, at: &Pointer, failures: &Value, namespace: Option<&str>) {
     let Some(failures) = failures.as_object() else {
@@ -285,6 +286,10 @@ fn failures(findings: &mut Findings, at: &Pointer, failures: &Value, namespace: 
         if !names::error_type(error_type) {
             let message = "This is not an error type, which is two or more parts joined by dots, \
                            each a lower-case letter and then lower-case letters, digits and `_`.";
+            findings.add(at.clone(), message.to_owned());
+        } else if EngineErrorType::of(&ErrorType(error_type.clone())).is_some() {
+            let message = "The engine makes this error type, and a kind's failures are its own \
+                           code's alone.";
             findings.add(at.clone(), message.to_owned());
         } else if let Some(namespace) = namespace
             && error_type.split('.').next() != Some(namespace)

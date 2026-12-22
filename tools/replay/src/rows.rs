@@ -8,7 +8,7 @@
 //! - `name`: its name, where that is the capability's own: a text that is neither empty nor of spaces alone. A row of a kind whose name is an address or a title in the repository it was recorded in holds none: `nothing`, a module that gives no other row, and each kind of `explanations.jsonl`, six kinds in all;
 //! - `value` and `unit`: its value, and what the value counts, where it has them.
 //!
-//! A list holds its rows in the order of their kinds and then of their ids, and an id once. A list that is not there holds no row yet.
+//! A list holds its rows in the order of their kinds and then of their ids, and an id once. A list that is not there holds no row.
 
 use std::collections::BTreeMap;
 use std::fs;

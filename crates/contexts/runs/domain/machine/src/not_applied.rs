@@ -6,7 +6,7 @@
 use std::fmt;
 
 use check::{DurationSeconds, Graph, Shape};
-use graphs::{KindName, KindVersion, Name};
+use graphs::{KindAndVersion, Name};
 use jsonata::Expression;
 use pointer::Pointer;
 use serde_json::Value;
@@ -51,10 +51,8 @@ pub enum NotCarriedOut {
     Kind {
         /// The node.
         node: Name,
-        /// Its kind.
-        kind: KindName,
-        /// The kind's version.
-        version: KindVersion,
+        /// Its kind and the kind's version, as the document writes them.
+        kind: KindAndVersion,
     },
     /// An expression in a field of a node's configuration (document §4).
     Expression {
@@ -128,15 +126,9 @@ impl fmt::Display for NotCarriedOut {
                 "the guard of the edge from `{}` on `{}` to `{}`",
                 from.0, port.0, to.0
             ),
-            Self::Kind {
-                node,
-                kind,
-                version,
-            } => write!(
-                formatter,
-                "the node `{}`, of the kind `{}@{}`",
-                node.0, kind.0, version.0
-            ),
+            Self::Kind { node, kind } => {
+                write!(formatter, "the node `{}`, of the kind `{}`", node.0, kind.0)
+            }
             Self::Expression { node, field } => {
                 let field = match field {
                     ExpressionField::DurationSeconds => "duration_seconds",
@@ -192,8 +184,7 @@ pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
             Shape::Choice(_) | Shape::Effect(_) => {
                 things.push(NotCarriedOut::Kind {
                     node: id.clone(),
-                    kind: node.kind().clone(),
-                    version: node.version().clone(),
+                    kind: KindAndVersion::of(node.kind(), node.version()),
                 });
             }
         }

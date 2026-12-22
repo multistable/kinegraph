@@ -11,7 +11,8 @@ use serde_json::{Map, Value};
 use crate::lock::Manifest;
 
 pub use shape::{
-    Case, Choice, DurationSeconds, Effect, Mode, Retry, Shape, Transform, Trigger, Wait,
+    Case, Choice, DurationSeconds, Effect, Expression, Formed, Mode, Retry, Shape, Transform,
+    Trigger, Wait,
 };
 
 /// A workflow's graph: its document, checked. Only [`check`](crate::check) makes one, so what
