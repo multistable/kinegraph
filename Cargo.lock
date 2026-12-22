@@ -682,6 +682,7 @@ dependencies = [
  "kinegraph-json-strategies",
  "kinegraph-jsonata",
  "kinegraph-pointer",
+ "kinegraph-predicate",
  "kinegraph-runs",
  "kinegraph-validator",
  "proptest",
