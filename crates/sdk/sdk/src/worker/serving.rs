@@ -186,7 +186,7 @@ impl Serving {
             connection: _,
             secrets: _,
         } = &job.work;
-        let Some(carried) = self.carried.get(&format!("{}@{}", kind.0, version.0)) else {
+        let Some(carried) = self.carried.get(&KindAndVersion::of(kind, version).0) else {
             log::warn!(
                 "the job of the attempt at {} is of a kind that the worker does not carry: it settles nothing, and its attempt ends as lost",
                 named(&job)

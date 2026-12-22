@@ -170,7 +170,7 @@ impl Worker {
                 && (&first.kind, &first.version) == (&second.kind, &second.version)
             {
                 return Err(NotCarried::Twice {
-                    kind: format!("{}@{}", first.kind.0, first.version.0),
+                    kind: KindAndVersion::of(&first.kind, &first.version).0,
                 });
             }
         }
