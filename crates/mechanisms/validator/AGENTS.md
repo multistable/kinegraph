@@ -14,6 +14,8 @@
 - **A schema that its draft's own schema refuses is unread,** which the package judges as it reads it, and so is one whose root states an `$id` that is no URI. Held by `a_schema_that_its_draft_refuses_is_unread`.
 - **No answer depends on the package's seed.** The package seeds its hash maps from the system once in each process (`ahash` with `runtime-rng`, which cannot be switched off), and what is unmet comes in the total order above, so the order in which the package gives it changes nothing. Held by `no_order_of_keys_changes_what_a_value_does_not_meet` and `at_one_place_the_keyword_then_this_schema_s_order`.
 - **The package's kinds of error are matched in full,** where a schema is read and where a value is validated, so that a version that adds one is not built until it has its case. Held by the compiler.
+- **A subschema is validated within the whole schema that holds it:** by its own keywords alone, each `$ref` resolving as in the whole, and each unmet pointing into the whole; a pointer to no subschema gives no validator. Held by `a_subschema_is_judged_by_its_own_keywords_alone`, `a_reference_in_a_subschema_resolves_as_in_the_whole`, `a_subschema_is_found_whatever_its_key_holds` and `a_pointer_to_no_subschema_gives_no_validator`.
+- **What an unmet keyword expected is said once, in one phrase of ours,** which never quotes the package, and by the keyword's name where the schema does not hold its value. Held by `each_keyword_that_a_value_does_not_meet_says_what_it_expected`.
 - **A value's size and depth are not judged here:** a caller judges its bounds before it asks. Held by a reader.
 - **Change this file in the change that adds a rule or a word of the validator's.**
 
@@ -23,6 +25,7 @@ Owns, in the validator's sense:
 
 - **validator**: a schema read once, against which values are validated.
 - **unmet**, of a keyword: one that a value does not meet, with where it stands in the value and in the schema, what the schema holds there and the kind of value found.
+- **expectation**, of an unmet keyword: what it expected, as one phrase.
 - **unread**, of a schema: why it cannot be read: a draft that is not read, an `$id` below its root, a reference that does not resolve inside it, a pattern that the package compiles and the `regex` crate does not read, or a schema that its draft's own schema refuses or whose root `$id` is no URI.
 
 Reads from below: **found**, the kind of the value at a place, from `crates/utils/found`; and a **pointer**, its **steps** and its **lenient reading**, from `crates/utils/pointer`.

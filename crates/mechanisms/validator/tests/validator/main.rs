@@ -8,6 +8,8 @@ mod collections;
 #[cfg(test)]
 mod drafts;
 #[cfg(test)]
+mod expectations;
+#[cfg(test)]
 mod keywords;
 #[cfg(test)]
 mod missing;
@@ -15,6 +17,8 @@ mod missing;
 mod numbers;
 #[cfg(test)]
 mod order;
+#[cfg(test)]
+mod positions;
 #[cfg(test)]
 mod unread;
 

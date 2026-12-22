@@ -10,6 +10,9 @@
 //! Only the root states `$schema` and `$id`, so that every keyword stands at a pointer from the
 //! root. A schema that cannot be read so is [`Unread`], and says why.
 //!
+//! A subschema is validated within the whole schema that holds it, by [`Validator::at`], and
+//! what a keyword that a value does not meet expected is said once, by [`Unmet::expectation`].
+//!
 //! The keywords that a value does not meet come in one order: by where they stand in the value,
 //! then by where they stand in the schema, each compared step by step: a step written as a
 //! whole number with no leading zero, a list's index or an object's key alike, is read as that
@@ -21,6 +24,7 @@
 //! In a 2020-12 schema, Draft 7's `dependencies` is judged too, as the package keeps it: the
 //! 2020-12 draft lists the keyword as deprecated, and an implementation may keep it.
 
+mod expectation;
 mod pointer;
 mod subschemas;
 mod unmet;

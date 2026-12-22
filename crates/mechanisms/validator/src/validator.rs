@@ -3,10 +3,10 @@
 
 use jsonschema::{Draft, PatternOptions, PatternSyntax};
 use pointer::Pointer;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::pointer::in_order;
-use crate::subschemas::stated_below_the_root;
+use crate::subschemas::{is_subschema, stated_below_the_root};
 use crate::unmet::unmet;
 use crate::{Unmet, Unread};
 
@@ -24,6 +24,8 @@ pub struct Validator {
     /// The URI that the root's `$id` gives the schema, with no fragment, or none where the
     /// root states no `$id`.
     base: Option<String>,
+    /// The draft that the schema is read in.
+    draft: Draft,
     /// The schema as the package built it.
     built: jsonschema::Validator,
 }
@@ -77,21 +79,61 @@ impl Validator {
         if let Some(unread) = stated_below_the_root(draft, schema) {
             return Err(unread);
         }
-        let options = (MEDIA_TYPES.into_iter())
-            .fold(jsonschema::options(), |options, media_type| {
-                options.without_content_media_type_support(media_type)
-            });
-        let built = (ENCODINGS.into_iter())
-            .fold(options, |options, encoding| {
-                options.without_content_encoding_support(encoding)
-            })
-            .should_validate_formats(false)
-            .with_pattern_options(PatternOptions::regex().syntax(PatternSyntax::Engine))
+        let built = options()
             .build(schema)
             .map_err(|error| Unread::of(&error))?;
         Ok(Self {
             schema: schema.clone(),
             base,
+            draft,
+            built,
+        })
+    }
+
+    /// Returns the validator of the subschema at `at`, read within the whole schema: a value is
+    /// judged by the keywords of that subschema alone, each `$ref` in it resolves as it does in
+    /// the whole, and each [`Unmet`] points into the whole. None where `at` leads to no
+    /// subschema: to nothing, or to a value that holds schemas without being one, such as the
+    /// value of `properties`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_validator::Validator;
+    /// use serde_json::json;
+    ///
+    /// let schema = json!({
+    ///     "required": ["id"],
+    ///     "properties": {"count": {"$ref": "#/$defs/whole"}},
+    ///     "$defs": {"whole": {"type": "integer"}}
+    /// });
+    /// let count = Validator::new(&schema).unwrap().at(&"/properties/count".parse().unwrap());
+    /// let unmet = count.unwrap().unmet(&json!(1.5));
+    /// assert_eq!(unmet[0].keyword_at.as_str(), "/$defs/whole/type");
+    /// assert!(Validator::new(&schema).unwrap().at(&"/properties".parse().unwrap()).is_none());
+    /// ```
+    #[must_use]
+    pub fn at(&self, at: &Pointer) -> Option<Self> {
+        let position = self.schema.pointer(at.as_str())?;
+        if !is_subschema(self.draft, &self.schema, position) {
+            return None;
+        }
+        let base = self.base.clone().unwrap_or_else(|| WHOLE.to_owned());
+        let resource = self.draft.create_resource(self.schema.clone());
+        let registry = jsonschema::Registry::new()
+            .add(&base, resource)
+            .ok()?
+            .prepare()
+            .ok()?;
+        let reference = json!({
+            "$schema": meta_schema(self.draft),
+            "$ref": format!("{base}#{}", fragment(at)),
+        });
+        let built = options().with_registry(&registry).build(&reference).ok()?;
+        Some(Self {
+            schema: self.schema.clone(),
+            base: Some(base),
+            draft: self.draft,
             built,
         })
     }
@@ -129,6 +171,53 @@ impl Validator {
         unmet.sort_by(in_order);
         unmet
     }
+}
+
+/// The URI under which a schema that states no `$id` is held, while a validator of one of its
+/// subschemas is read.
+const WHOLE: &str = "urn:kinegraph:validator:whole";
+
+/// Returns the options with which the package reads a schema: `format` never asserted, no
+/// media type and no encoding checked, and a pattern read by the `regex` crate.
+fn options<'i>() -> jsonschema::ValidationOptions<'i> {
+    let options = (MEDIA_TYPES.into_iter()).fold(jsonschema::options(), |options, media_type| {
+        options.without_content_media_type_support(media_type)
+    });
+    (ENCODINGS.into_iter())
+        .fold(options, |options, encoding| {
+            options.without_content_encoding_support(encoding)
+        })
+        .should_validate_formats(false)
+        .with_pattern_options(PatternOptions::regex().syntax(PatternSyntax::Engine))
+}
+
+/// Returns the URI of `draft`'s own schema, by which a schema names it: Draft 7's, or else the
+/// 2020-12 draft's, the two that a validator reads.
+fn meta_schema(draft: Draft) -> &'static str {
+    if draft == Draft::Draft7 {
+        "http://json-schema.org/draft-07/schema#"
+    } else {
+        "https://json-schema.org/draft/2020-12/schema"
+    }
+}
+
+/// Returns `at` as the fragment of a URI: each byte that a fragment does not take as it is,
+/// percent-encoded (RFC 3986, §3.5).
+fn fragment(at: &Pointer) -> String {
+    let mut written = String::new();
+    for byte in at.as_str().bytes() {
+        let taken = byte.is_ascii_alphanumeric() || b"-._~!$&'()*+,;=:@/?".contains(&byte);
+        if taken {
+            written.push(char::from(byte));
+        } else {
+            written.push('%');
+            for half in [byte >> 4, byte & 0xF] {
+                let digit = char::from_digit(u32::from(half), 16).unwrap_or('0');
+                written.push(digit.to_ascii_uppercase());
+            }
+        }
+    }
+    written
 }
 
 /// Returns `uri` without its fragment.
