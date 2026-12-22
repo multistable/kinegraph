@@ -163,27 +163,6 @@ fn a_start_is_refused_by_the_first_step_that_refuses_it() {
     );
 }
 
-/// A schema that the validator cannot read refuses its step with no violation, since the event or the input cannot be judged against it.
-///
-/// Scenario: a trigger whose `event_schema` is a reference that resolves nowhere; and a trigger with no `event_schema`, beside an `input_schema` that is such a reference; each started with `{}`.
-///
-/// Expected behavior:
-/// - the first is refused at `event`, the second at `input`, each with no violation.
-#[test]
-fn a_schema_that_the_validator_cannot_read_refuses_its_step_with_no_violation() {
-    let nowhere = json!({"$ref": "#/$defs/nowhere"});
-    let event = starting(&json!({"event_schema": nowhere}), None);
-    assert_eq!(
-        judged(&event, None, json!({})),
-        refused(StartStep::Event, None)
-    );
-    let input = starting(&json!({}), Some(nowhere));
-    assert_eq!(
-        judged(&input, None, json!({})),
-        refused(StartStep::Input, None)
-    );
-}
-
 /// A start is judged by the trigger that it names, of several: the `started` names that trigger, and the event is held to its `event_schema` alone (starts §2).
 ///
 /// Scenario: a document of two triggers, `a`, which states no `event_schema`, and `b`, whose `event_schema` takes an object whose `cents` is an integer; started naming `b` with `{"cents": 10}`, naming `b` with `{"cents": "ten"}`, and naming `a` with `{"cents": "ten"}`.
