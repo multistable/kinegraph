@@ -297,7 +297,6 @@ fn states() -> impl Strategy<Value = State> {
         at,
     });
     let status = prop_oneof![
-        Just(Status::Pending),
         Just(Status::Running),
         Just(Status::Completed),
         Just(Status::Failed),

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Parts of a run's record of every case that this build writes, built once for the two crates whose tests write them: the runs crate asserts their JSON, and the output crate the schema's verdict on it.
+//! Parts of a run's record of every case that its types hold, built once for the two crates whose tests write them: the runs crate asserts their JSON, and the output crate the schema's verdict on it.
 
 use std::num::{NonZeroU32, NonZeroU64};
 use std::time::Duration;
@@ -83,8 +83,8 @@ pub(crate) fn running_run() -> Run {
     )
 }
 
-/// Returns the run's own fields of each ending that this build writes: completed with an output, and failed, each with nothing open, and of a run with no key and no `started_by`.
-pub(crate) fn ended_runs() -> [Run; 3] {
+/// Returns the run's own fields of each ending that the types hold: completed with an output, failed, and cancelled, each with nothing open, and of a run with no key and no `started_by`.
+pub(crate) fn ended_runs() -> [Run; 4] {
     let ended_at = instant("2026-12-22T09:31:00Z");
     let mut bare = run(
         Status::Completed {
@@ -110,6 +110,7 @@ pub(crate) fn ended_runs() -> [Run; 3] {
             },
             Vec::new(),
         ),
+        run(Status::Cancelled { ended_at }, Vec::new()),
         bare,
     ]
 }
@@ -138,8 +139,8 @@ pub(crate) fn firing(node: &str, phase: Phase, work: Option<OutsideWork>) -> Fir
     }
 }
 
-/// Returns a firing of each phase that this build writes: pending; `refund` running with its first attempt open; `refund` succeeded on `main` after an attempt that failed with a wait and one that ended; a transform failed; skipped; and failed because of what came before it.
-pub(crate) fn firings() -> [Firing; 6] {
+/// Returns a firing of each phase: pending; `refund` running with its first attempt open; `refund` succeeded on `main` after an attempt that failed with a wait and one that ended; a transform failed; skipped; failed because of what came before it; cancelled after it had started; and cancelled before it had.
+pub(crate) fn firings() -> [Firing; 8] {
     let started_at = instant("2026-12-22T09:30:00Z");
     let ended_at = instant("2026-12-22T09:30:05.5Z");
     let first = NonZeroU32::MIN;
@@ -189,6 +190,22 @@ pub(crate) fn firings() -> [Firing; 6] {
         ),
         firing("notify", Phase::Skipped, None),
         firing("receipt", Phase::UpstreamFailed, None),
+        firing(
+            "pause",
+            Phase::Cancelled {
+                started_at: Some(started_at),
+                ended_at,
+            },
+            None,
+        ),
+        firing(
+            "notify",
+            Phase::Cancelled {
+                started_at: None,
+                ended_at,
+            },
+            None,
+        ),
     ]
 }
 
