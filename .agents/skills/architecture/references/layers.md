@@ -26,7 +26,7 @@ A port is a trait, and a trait costs a second place to read. It is earned when o
 - **Two real implementations:** two stores, two runners, a real one and one that a rehearsal drives.
 - **Something slow, random or outside:** a clock, a source of ids, the network, so that a test can stand in for it.
 
-A port is passed as one value, not as a set of loose functions. Its suite is written once, and every implementation passes it. The context's hub says why each port exists, when the context has a hub.
+A port is passed as one value, not as a set of loose functions. Its suite is written once, and every implementation passes it, in its own tests. One whose source can fail to answer also holds there what it answers then, since only it can make its source stop; a reader holds both. The context's hub says why each port exists, when the context has a hub.
 
 ## What a layer folder holds
 
