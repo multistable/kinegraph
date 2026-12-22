@@ -93,7 +93,7 @@ def problem(status: int, code: str, reason: str) -> JsonValue:
     }
 
 
-def written(status: int, content: bytes, *headers: tuple[str, str]) -> Reply:
+def replied(status: int, content: bytes, *headers: tuple[str, str]) -> Reply:
     """Returns a reply of a status and a body, with its length and the headers given."""
 
     def write(clerk: BaseHTTPRequestHandler) -> None:
@@ -109,7 +109,7 @@ def written(status: int, content: bytes, *headers: tuple[str, str]) -> Reply:
 
 def answered(status: int, value: JsonValue, *headers: tuple[str, str]) -> Reply:
     """Returns a reply of a status and a JSON body."""
-    return written(status, json.dumps(value).encode(), *headers)
+    return replied(status, json.dumps(value).encode(), *headers)
 
 
 def raw(data: bytes) -> Reply:

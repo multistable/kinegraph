@@ -8,6 +8,7 @@ import json
 from datetime import datetime
 from typing import Annotated
 
+from jobs import job
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from schemas import definition, validate
 
@@ -103,13 +104,13 @@ class Refund(BaseModel):
 
     order_id: Annotated[str, Takes.expression]
     """The order to refund."""
-    at: Annotated[datetime, Takes.expression]
+    paid_at: Annotated[datetime, Takes.expression]
     """When the order was paid."""
 
 
 # The configuration of a refund that a job of the handlers' tests is handed: the order, and when
 # it was paid.
-GIVEN: dict[str, JsonValue] = {"order_id": "o1", "at": "2026-12-01T09:30:00Z"}
+GIVEN: dict[str, JsonValue] = {"order_id": "o1", "paid_at": "2026-12-01T09:30:00Z"}
 
 
 def handed(config: dict[str, JsonValue], *reads: tuple[str, str]) -> EffectJob:
@@ -117,19 +118,5 @@ def handed(config: dict[str, JsonValue], *reads: tuple[str, str]) -> EffectJob:
 
     Each read given is a secret's name and the position in the configuration that it fills.
     """
-    return EffectJob.model_validate(
-        {
-            "key": "k1",
-            "attempt": 2,
-            "kind": "shop.refund",
-            "version": "1",
-            "run": "r1",
-            "node": "refund",
-            "tag": "t1",
-            "space": "shop",
-            "given": {"config": config},
-            "secrets": [{"name": name, "at": at} for name, at in reads],
-            "deadline": "2026-12-21T10:00:00Z",
-            "trace": f"00-{'1' * 32}-{'2' * 16}-01",
-        }
-    )
+    first = job("k1", "shop.refund@1", "2026-12-21T10:00:00Z", config, reads)
+    return EffectJob.model_validate({**first, "attempt": 2, "node": "refund"})

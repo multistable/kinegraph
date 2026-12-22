@@ -27,7 +27,7 @@ NAMED = f"run `r1`, node `n1`, tag {hashlib.sha256(b't1').hexdigest()}"
 ENDING = answered(400, problem(400, "invalid_input", "malformed"), PROBLEM)
 
 
-def written(at: datetime) -> str:
+def engine_instant(at: datetime) -> str:
     """Returns an instant as the engine writes one, which is how a job's deadline is written.
 
     The form is `YYYY-MM-DDTHH:MM:SSZ`, in UTC, with a fraction only where there is one, of at
@@ -41,7 +41,7 @@ def written(at: datetime) -> str:
 
 def instant(seconds: float) -> str:
     """Returns the instant that is the seconds given away, as a job's deadline is written."""
-    return written(datetime.now(UTC) + timedelta(seconds=seconds))
+    return engine_instant(datetime.now(UTC) + timedelta(seconds=seconds))
 
 
 def job(
@@ -50,11 +50,11 @@ def job(
     deadline: str | None = None,
     config: dict[str, JsonValue] | None = None,
     reads: Sequence[tuple[str, str]] = (),
-) -> JsonValue:
-    """Returns the first attempt at a job of a kind, whose deadline is half a minute away.
+) -> dict[str, JsonValue]:
+    """Returns the first attempt at a job of a kind.
 
-    Its configuration is the one given, or an order's, and each read given is a secret's name and
-    the position that it fills.
+    Its deadline is the one given, or half a minute away; its configuration is the one given, or
+    an order's; and each read given is a secret's name and the position that it fills.
     """
     name, version = kind.split("@")
     return {
@@ -66,7 +66,7 @@ def job(
         "node": "n1",
         "tag": "t1",
         "space": "shop",
-        "given": {"config": config or {"order_id": "o1"}},
+        "given": {"config": {"order_id": "o1"} if config is None else config},
         "secrets": [{"name": name, "at": at} for name, at in reads],
         "deadline": deadline or instant(30),
         "trace": f"00-{'1' * 32}-{'2' * 16}-01",
