@@ -51,7 +51,7 @@ use serving::{FEWEST_JOBS, MOST_JOBS, Pace};
 type Attempted<'a> = Pin<Box<dyn Future<Output = Result<Withheld, NotInForm>> + Send + 'a>>;
 
 /// Each kind's manifest beside the kind.
-type Stated = Vec<(graphs::Effect, Arc<dyn Carried>)>;
+type Manifested = Vec<(graphs::Effect, Arc<dyn Carried>)>;
 
 /// A kind as a worker carries it, whatever its handler takes and gives.
 trait Carried: Send + Sync {
@@ -159,7 +159,7 @@ impl Worker {
     }
 
     /// Returns each kind's manifest beside the kind, sorted by kind and then by version, each compared as text, or why the worker gives none.
-    fn stated(&self) -> Result<Stated, NotCarried> {
+    fn stated(&self) -> Result<Manifested, NotCarried> {
         let mut stated = (self.carried.iter())
             .map(|kind| kind.stated().map(|stated| (stated, Arc::clone(kind))))
             .collect::<Result<Vec<_>, _>>()
