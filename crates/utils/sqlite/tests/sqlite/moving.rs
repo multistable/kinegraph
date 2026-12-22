@@ -4,6 +4,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
+use std::time::Duration;
 
 use kinegraph_sqlite::{Connection, Fault, Moved, forward, make, memory, open, version};
 
@@ -16,8 +17,8 @@ const MOVES: [&str; 3] = [
     "CREATE TABLE three (c INTEGER) STRICT",
 ];
 
-/// How many times a mover of `two_that_move_one_database_at_once_make_each_move_once` tries again for one lock, yielding its thread between tries, before it is answered busy: far more than one move of the other takes, and few enough that a move that waits on what never comes fails the test rather than holding it.
-const TRIES: i32 = 1_000_000;
+/// How many times a mover of `two_that_move_one_database_at_once_make_each_move_once` tries again for one lock, sleeping a millisecond between tries, before it is answered busy: about ten seconds, far more than the other's moves take with a slow disk's syncs, and few enough that a move that waits on what never comes fails the test rather than holding it.
+const TRIES: i32 = 10_000;
 
 /// Returns the names of the tables of the database that `connection` reaches, in the order of their names.
 #[cfg(test)]
@@ -125,6 +126,10 @@ fn a_version_that_the_moves_did_not_write_is_refused() {
 /// - both leave 3, and one of them found 0;
 /// - the version is 3, with the three tables, each made once (a move made twice would fail).
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a mover waits on the other's lock by sleeping between its tries, as SQLite's own busy time does"
+)]
 fn two_that_move_one_database_at_once_make_each_move_once() {
     let path = folder("moved-at-once").join("kept.db");
     drop(make(&path, PATIENT).unwrap());
@@ -142,7 +147,7 @@ fn two_that_move_one_database_at_once_make_each_move_once() {
             mover
                 .busy_handler(Some(move |tries| {
                     waits.store(true, Ordering::SeqCst);
-                    thread::yield_now();
+                    thread::sleep(Duration::from_millis(1));
                     tries < TRIES
                 }))
                 .unwrap();
