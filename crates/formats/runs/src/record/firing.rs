@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: Apache-2.0
+//! A firing as a record holds it (record §2.2), with the attempts at its work (record §2.3).
+
+use std::collections::BTreeSet;
+use std::num::{NonZeroU32, NonZeroU64};
+
+use schemars::{JsonSchema, Schema};
+use serde::Serialize;
+use serde_json::{Map, Value, json};
+
+use graphs::Name;
+
+use crate::{Error, Failure, Instant, SecretRead, Tag};
+
+/// A firing, as a record holds it (record §2.2): one part of the record, by its node and its tag. What a firing emitted is in the record's tokens, not here.
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[schemars(transform = work_whole)]
+pub struct Firing {
+    /// The firing's node.
+    pub node: Name,
+    /// The firing's tag.
+    pub tag: Tag,
+    /// The firing's phase, with what the phase holds.
+    #[serde(flatten)]
+    pub phase: Phase,
+    /// For a firing whose work is done outside the machine, once its configuration was resolved: that configuration, the secrets that it reads, and the attempts at its work. Which firings hold it is the record page's rule (§2.2), kept by what writes a record.
+    #[serde(flatten)]
+    pub work: Option<OutsideWork>,
+    /// The record's number at the write that last changed the firing.
+    pub changed: NonZeroU64,
+}
+
+/// A firing's phase (foundations §2.3), with what the phase holds: the instants at which the firing started and settled, the ports that a firing that succeeded made active, and the error of one that failed. It is written under the member `phase`.
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[serde(tag = "phase", rename_all = "snake_case")]
+#[schemars(transform = super::own_members_only)]
+pub enum Phase {
+    /// The firing waits for its work to start.
+    Pending,
+    /// Its work has started, and has not settled.
+    Running {
+        /// The instant at which the firing started.
+        started_at: Instant,
+    },
+    /// Its work succeeded.
+    Succeeded {
+        /// The ports that it made active.
+        ports: BTreeSet<Name>,
+        /// The instant at which the firing started.
+        started_at: Instant,
+        /// The instant at which it settled.
+        ended_at: Instant,
+    },
+    /// It failed.
+    Failed {
+        /// Its error (errors §1).
+        error: Error,
+        /// The instant at which the firing started.
+        started_at: Instant,
+        /// The instant at which it settled.
+        ended_at: Instant,
+    },
+    /// It did no work, and no in-edge failed.
+    Skipped,
+    /// It did no work, and an in-edge failed.
+    UpstreamFailed,
+}
+
+/// The work of a firing that is done outside the machine (record §2.2).
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+pub struct OutsideWork {
+    /// The firing's configuration, as it was resolved when the firing started. Each position that a secret fills holds null (law 17).
+    pub config: Map<String, Value>,
+    /// Each read of a secret in the configuration, written as an item of a job's `secrets` is (worker §2).
+    pub secrets: Vec<SecretRead>,
+    /// The attempts at the firing's job, in the order of their numbers (record §2.3).
+    pub attempts: Vec<Attempt>,
+}
+
+/// An attempt at a firing's work, as a record holds it (record §2.3).
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+pub struct Attempt {
+    /// The attempt's number, from 1.
+    pub attempt: NonZeroU32,
+    /// The instant at which it ended, left out where it has not.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ended_at: Option<Instant>,
+    /// Where it failed: the failure as it was settled (errors §1).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub failure: Option<Failure>,
+}
+
+/// The members of a firing's [`OutsideWork`], which a firing holds all together or not at all.
+const WORK: [&str; 3] = ["config", "secrets", "attempts"];
+
+/// Makes the schema of a firing require each member of its work where it holds one, since its work is written whole or left out.
+fn work_whole(schema: &mut Schema) {
+    let together: Map<String, Value> = (WORK.iter())
+        .map(|member| {
+            let others: Vec<&str> = WORK
+                .iter()
+                .copied()
+                .filter(|other| other != member)
+                .collect();
+            ((*member).to_owned(), json!(others))
+        })
+        .collect();
+    schema.insert("dependentRequired".to_owned(), Value::Object(together));
+}

@@ -5,7 +5,8 @@ use std::collections::BTreeSet;
 
 use graphs::{EngineErrorType, Name};
 use kinegraph_machine::{Step, root_tag};
-use runs::{Command, Ended, Firing, Reached, State, Status, Token, TokenId};
+use runs::state::TokenId;
+use runs::{Command, Ended, Firing, Reached, State, Status, Token};
 use serde_json::{Value, json};
 
 use crate::{document, graph, started, step};
