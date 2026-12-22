@@ -9,7 +9,7 @@ use kinegraph_check::Effect;
 use serde_json::{Value, json};
 use validator::Validator;
 
-use crate::document::{effect, form, found, pinged};
+use crate::document::{checked_beside, effect, form, found, pinged};
 
 /// Returns each field of `effect`'s configuration, by name, with its form: `{"expression": text}`
 /// or `{"literal": value}`.
@@ -259,4 +259,51 @@ fn an_effect_gives_the_validators_of_its_kind_s_schemas() {
             "{none}"
         );
     }
+}
+
+/// The nodes of one kind share the validators that the check read its schemas with, once: none
+/// is read again for a node.
+///
+/// Scenario: a start and two nodes of `shop.ping@1`, `ping` and `pong`, beside a manifest whose
+/// `main` leaves no position to a node and that states `shop.full`, with details.
+///
+/// Expected behavior:
+/// - `config`'s validator, `main`'s and that of the details of `shop.full` are each one
+///   validator, the same for both nodes.
+#[test]
+fn the_nodes_of_one_kind_share_its_validators() {
+    let manifest = json!({
+        "manifest": 1,
+        "kind": "shop.ping",
+        "version": "1",
+        "shape": "effect",
+        "description": "Ping a desk.",
+        "config": {"type": "object", "additionalProperties": false},
+        "ports": {"main": {"schema": {"type": "object"}}},
+        "failures": {"shop.full": {"description": "The desk is full.", "details": {"type": "object"}}}
+    });
+    let lock_file = crate::lock::checked(&json!({"lock": 1, "kinds": [manifest]})).unwrap();
+    let document = json!({
+        "kinegraph": 1,
+        "name": "pings",
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "ping", "kind": "shop.ping@1"},
+            {"id": "pong", "kind": "shop.ping@1"}
+        ],
+        "edges": [{"from": "start", "to": "ping"}, {"from": "start", "to": "pong"}]
+    });
+    let graph = checked_beside(&document, &lock_file).unwrap();
+    let (first, second) = (effect(&graph, "ping"), effect(&graph, "pong"));
+    assert!(std::ptr::eq(
+        first.config_validator(),
+        second.config_validator()
+    ));
+    assert!(std::ptr::eq(
+        first.main_validator(),
+        second.main_validator()
+    ));
+    let full = ErrorType("shop.full".to_owned());
+    let details = [first, second].map(|effect| effect.details_validator(&full).unwrap());
+    assert!(std::ptr::eq(details[0], details[1]));
 }
