@@ -353,10 +353,9 @@ def asked_for(release: Release, commit: Commit, given: list[str]) -> list[str]:
     ]
 
 
-def builds(release: Release, programs: dict[str, bytes], archives: Path) -> list[tuple[str, bool]]:
-    """The cases of the fetch, and of the build that it readies."""
+def fetches(release: Release, programs: dict[str, bytes]) -> list[tuple[str, bool]]:
+    """The cases of the fetch, and of a program that the command does not find."""
     results: list[tuple[str, bool]] = []
-    commit = Commit("c0ffee", 1_700_000_000)
     fresh = StandIn(release, programs, made=False)
     fetch(release, fresh)
     asked = [given for given, _ in fresh.asked]
@@ -394,6 +393,13 @@ def builds(release: Release, programs: dict[str, bytes], archives: Path) -> list
             == [["buildx", "inspect"], ["buildx", "rm"], ["buildx", "create"]],
         )
     )
+    return results
+
+
+def builds(release: Release, programs: dict[str, bytes], archives: Path) -> list[tuple[str, bool]]:
+    """The cases of the build that the fetch readies."""
+    results = fetches(release, programs)
+    commit = Commit("c0ffee", 1_700_000_000)
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         built = StandIn(release, programs, made=True)
