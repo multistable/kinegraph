@@ -225,7 +225,7 @@ impl Worker {
         let stated = self.stated().map_err(NotRun::NotCarried)?;
         if stated.is_empty() {
             return Err(NotRun::NotStarted(NotStarted::new(
-                "the worker carries no kind: carry one at least".to_owned(),
+                "the worker carries no kind: give it one kind at least".to_owned(),
                 Unstarted::InvalidArgument,
                 &[("argument", "carry"), ("expected", "one kind at least")],
             )));
