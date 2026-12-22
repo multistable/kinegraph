@@ -6,11 +6,11 @@
 use graphs::Name;
 use runs::Tag;
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// Something that reaches the run at its start and `after_seconds` (scenario §3): a message, a person's answer, or a request to stop, by exactly one of three fields.
-#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(untagged)]
 #[schemars(deny_unknown_fields)]
 pub enum Arrival {
@@ -44,7 +44,7 @@ pub enum Arrival {
 }
 
 /// A message that a scenario sends (scenario §3, API §7.1): to a receive by its name, or to a process's firing by its node, its tag and the message's name.
-#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(untagged)]
 #[schemars(deny_unknown_fields)]
 pub enum Message {
@@ -78,7 +78,7 @@ pub enum Message {
 }
 
 /// A person's answer that a scenario gives (scenario §3, API §7.1), by the firing: to an approval node's approval, or to a held firing. Each holds its own answers, and only an approval's takes a comment, so an answer of one with a word of the other does not pass.
-#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(untagged)]
 #[schemars(deny_unknown_fields)]
 pub enum ArrivedAnswer {
@@ -108,7 +108,7 @@ pub enum ArrivedAnswer {
 }
 
 /// An approval's answer, by the word that the call `answer` takes for an approval that is no question (API §7.1). A question's two are a process's, which a rehearsal does not ask (scenario §3).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ApprovalAnswer {
     /// The approval is given.
@@ -118,7 +118,7 @@ pub enum ApprovalAnswer {
 }
 
 /// A held firing's answer, by the word that the call `answer` takes for one (API §7.1).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum HoldAnswer {
     /// The held firing is run again.
@@ -128,6 +128,6 @@ pub enum HoldAnswer {
 }
 
 /// A request to stop, which holds nothing.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]
 pub struct Stop {}
