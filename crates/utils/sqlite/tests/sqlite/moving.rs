@@ -244,3 +244,37 @@ fn a_move_that_leaves_a_reference_to_no_row_is_refused() {
     assert_eq!(version(&kept), Ok(1));
     assert_eq!(rows_and_keys(&kept, "parent"), (1, true));
 }
+
+/// A move whose text begins or ends a transaction is refused whole, and leaves the connection's own transactions free.
+///
+/// Scenario: on two databases in memory, a move is given that makes a table, commits, begins again and makes another; and one that makes a table and rolls back. Then a third database is moved by a move that makes a table inside a savepoint, and its connection begins and commits a transaction of its own.
+///
+/// Expected behavior:
+/// - the first two are `Failed`, at version 0, with no table made;
+/// - the third is moved to 1, with its table, and its own transaction is committed.
+#[test]
+fn a_move_that_begins_or_ends_a_transaction_is_made_not_at_all() {
+    let texts = [
+        "CREATE TABLE a (x INTEGER) STRICT; COMMIT; BEGIN; CREATE TABLE b (x INTEGER) STRICT",
+        "CREATE TABLE a (x INTEGER) STRICT; ROLLBACK",
+    ];
+    let refused = texts.map(|text| {
+        let mut kept = memory().unwrap();
+        let moved =
+            forward(&mut kept, &[text]).map_err(|fault| matches!(fault, Fault::Failed { said: _ }));
+        (moved, version(&kept), tables(&kept))
+    });
+    let mut saved = memory().unwrap();
+    let moved = forward(
+        &mut saved,
+        &["SAVEPOINT s; CREATE TABLE a (x INTEGER) STRICT; RELEASE s"],
+    );
+    let own = saved.execute_batch("BEGIN; CREATE TABLE b (x INTEGER) STRICT; COMMIT");
+
+    for answer in refused {
+        assert_eq!(answer, (Err(true), Ok(0), Vec::<String>::new()));
+    }
+    assert_eq!(moved, Ok(Moved { found: 0, left: 1 }));
+    assert_eq!(own, Ok(()));
+    assert_eq!(tables(&saved), ["a", "b"]);
+}

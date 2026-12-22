@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A database's version, SQLite's `user_version`, and the moves that take it forward: each move whole, with the version's step, in one transaction that takes the write lock at its start.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 
 use crate::fault::{Fault, fault};
@@ -33,20 +37,47 @@ pub fn version(connection: &Connection) -> Result<u32, Fault> {
 ///
 /// Each move runs with `foreign_keys = OFF`, as SQLite's page on changing a table asks (its steps 1, 10 and 12), so that a move may rebuild a table that another references, and no row is deleted, nor a move refused, for a reference along the way. Before a move commits, `PRAGMA foreign_key_check` is run in its transaction, and a move that leaves a row whose reference names no row is rolled back. `foreign_keys = ON` is given back, and read back, on every way out of `forward`, a fault's too.
 ///
-/// A move's text begins and ends no transaction and writes no version, since `forward` does both: one that ends its transaction, by `COMMIT`, `END` or `ROLLBACK`, fails, and may leave part of itself made.
+/// A move's text begins and ends no transaction and writes no version, since `forward` does both. While a move's text runs, SQLite's authorizer refuses a statement that begins or ends a transaction, so such a move is [`Fault::Failed`] and nothing of it is made; a savepoint is allowed, since it stays inside the move's transaction. A connection has one authorizer: `forward` takes it for the moves, and leaves none.
 ///
 /// # Errors
 ///
-/// [`Fault::Newer`] where the version is past the count of `moves`, and [`Fault::BelowZero`] where it is below 0: the database is left as it is. A move that SQLite refuses is [`Fault::Failed`], and one that leaves a row whose reference names no row is [`Fault::Dangling`]: the database is left at the version before it. [`Fault::Unsettled`] where `foreign_keys` reads back as another value than the one given: then a move would not run as this says, or the connection would go on without its keys. Where `forward` fails twice, a move's fault and then the giving back of `foreign_keys = ON`, it answers the first. Otherwise as SQLite fails ([`Fault::Busy`] where another connection held the write lock for longer than the busy time, and the rest).
+/// [`Fault::Newer`] where the version is past the count of `moves`, and [`Fault::BelowZero`] where it is below 0: the database is left as it is. A move that SQLite refuses, one that begins or ends a transaction among them, is [`Fault::Failed`], and one that leaves a row whose reference names no row is [`Fault::Dangling`]: the database is left at the version before it. [`Fault::Unsettled`] where `foreign_keys` reads back as another value than the one given: then a move would not run as this says, or the connection would go on without its keys. Where `forward` fails twice, a move's fault and then the giving back of `foreign_keys = ON`, it answers the first. Otherwise as SQLite fails ([`Fault::Busy`] where another connection held the write lock for longer than the busy time, and the rest).
 pub fn forward(connection: &mut Connection, moves: &[&str]) -> Result<Moved, Fault> {
-    let outcome = foreign_keys(connection, &Keys::Off).and_then(|()| applied(connection, moves));
+    let moving = Arc::new(AtomicBool::new(false));
+    let outcome = foreign_keys(connection, &Keys::Off)
+        .and_then(|()| guarded(connection, &moving))
+        .and_then(|()| applied(connection, moves, &moving));
+    let unguarded = connection
+        .authorizer(None::<fn(AuthContext<'_>) -> Authorization>)
+        .map_err(|error| fault(&error));
     let restored = foreign_keys(connection, &Keys::On);
     let outcome = outcome?;
-    restored.map(|()| outcome)
+    unguarded.and(restored).map(|()| outcome)
 }
 
-/// Applies each of `moves` past the version, as [`forward`] says, on a connection with `foreign_keys = OFF`.
-fn applied(connection: &mut Connection, moves: &[&str]) -> Result<Moved, Fault> {
+/// Gives `connection` an authorizer that refuses a statement that begins or ends a transaction while `moving` is set, as it is while a move's text runs, and allows every other.
+///
+/// A connection has one authorizer, which rusqlite sets on the connection itself, and a transaction lends its connection only to be read: so the authorizer stands for the whole of [`forward`], and `moving` says when it refuses.
+fn guarded(connection: &mut Connection, moving: &Arc<AtomicBool>) -> Result<(), Fault> {
+    let moving = Arc::clone(moving);
+    connection
+        .authorizer(Some(move |context: AuthContext<'_>| {
+            let ends = matches!(context.action, AuthAction::Transaction { operation: _ });
+            if ends && moving.load(Ordering::SeqCst) {
+                Authorization::Deny
+            } else {
+                Authorization::Allow
+            }
+        }))
+        .map_err(|error| fault(&error))
+}
+
+/// Applies each of `moves` past the version, as [`forward`] says, on a connection with `foreign_keys = OFF`, setting `moving` while each move's text runs.
+fn applied(
+    connection: &mut Connection,
+    moves: &[&str],
+    moving: &AtomicBool,
+) -> Result<Moved, Fault> {
     let given = u32::try_from(moves.len()).unwrap_or(u32::MAX);
     let mut found = None;
     loop {
@@ -68,9 +99,10 @@ fn applied(connection: &mut Connection, moves: &[&str]) -> Result<Moved, Fault> 
                 left: now,
             });
         };
-        transaction
-            .execute_batch(step)
-            .map_err(|error| fault(&error))?;
+        moving.store(true, Ordering::SeqCst);
+        let ran = transaction.execute_batch(step);
+        moving.store(false, Ordering::SeqCst);
+        ran.map_err(|error| fault(&error))?;
         let dangling: Option<String> = transaction
             .query_row("PRAGMA foreign_key_check", [], |row| row.get(0))
             .optional()
