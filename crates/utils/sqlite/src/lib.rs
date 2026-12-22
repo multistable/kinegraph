@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The one crate that names SQLite's library: a database opened with its settings, its version and the moves that take it forward, and its two transactions.
 //!
-//! Each crate that keeps tables in a SQLite database reads SQLite through this one, and names no other crate of it: [`Connection`], [`Transaction`], [`Row`], [`Error`] and the rest are the library's own types, given again under this crate's name, and none is made again here.
+//! A crate that reaches SQLite reads it through this one, and names no other crate of it; which crates may read this one, the architecture skill says (`references/layers.md`, question 3). [`Connection`], [`Transaction`], [`Row`], [`Error`] and the rest are the library's own types, given again under this crate's name, and none is made again here.
 //!
 //! **Opening.** [`make`] opens the file at a path, and makes it where it is missing, with the folders above it; [`open`] opens a file that is there and makes none; [`memory`] opens a database in memory, which is lost with its connection. A connection to a file takes its busy time first, so that whatever it waits for, it waits that long; then the write-ahead log, in which a writer does not stop a reader; then `synchronous = FULL`, so that a commit is answered once it is written to the log and flushed; then `foreign_keys = ON`. Each setting is read back, and a connection that holds another value is refused: a commit on it might be answered before it is kept. A connection in memory takes `foreign_keys = ON` alone.
 //!

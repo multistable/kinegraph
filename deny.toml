@@ -37,7 +37,9 @@ multiple-versions = "allow"
 # `wrappers`, and the library is refused in every other crate; a line with no `wrappers`
 # refuses it everywhere. The change that adds a wrapper names it on its library's line,
 # and the library's own crate below it on the line of that crate. A supplier that is not
-# here gets a line.
+# here gets a line. Which crates may read a wrapper that names a library for several
+# contexts, the architecture skill says (`.agents/skills/architecture/references/layers.md`,
+# question 3).
 deny = [
     { crate = "rusqlite", wrappers = ["kinegraph-sqlite"], reason = "SQLite's library is named by `kinegraph-sqlite` alone" },
     { crate = "libsqlite3-sys", wrappers = ["rusqlite"], reason = "SQLite's library is named by `kinegraph-sqlite` alone, through `rusqlite`" },
