@@ -1,45 +1,55 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The failures of a kind's own code: what a kind states of each (errors §4), and the failure that its handler gives back.
 //!
-//! A kind states a failure as a [`StatedFailure`], a constant of its error type, its description and the type of its details, and lists it with [`Effect::failure`](crate::Effect::failure). Its handler gives back a [`Failed`] of it: one that the stated failure makes, so that its error type is one that the kind states.
+//! A kind states a failure as a [`StatedFailure`], a constant of its error type, its description and the type of its details, and lists it with [`Effect::failure`](crate::Effect::failure). Its handler gives back a [`Failed`], which a stated failure makes. The library does not compare a handler's failure with the kind's list: where its error type is none that the kind states, the engine fails the attempt with `failure.violated` (errors §4).
 
 use std::fmt;
 use std::marker::PhantomData;
 use std::time::Duration;
 
-use schemars::JsonSchema;
-use schemars::generate::Contract;
 use serde::Serialize;
-use serde_json::{Map, Value};
-
-use crate::NotAnEffect;
-use crate::manifested::schema_of;
+use serde_json::Value;
 
 /// The details of an error that holds none, which no value is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoDetails {}
 
-/// The type of an error's details, of which a manifest states the schema: a type that serde writes and schemars describes, or [`NoDetails`].
-pub trait Details {
-    /// Returns the schema of the error's details, as they are written, or none where the error holds none.
-    ///
-    /// # Errors
-    ///
-    /// Where no manifest can state the schema, with the reason.
-    fn schema() -> Option<Result<Map<String, Value>, NotAnEffect>>;
-}
+/// The type of an error's details, of which a manifest states the schema: a type that serde writes and schemars describes, or [`NoDetails`]. It is sealed: the library alone says what schema a type of details has, which is the schema of what [`StatedFailure::failed_with`] writes.
+pub trait Details: sealed::Sealed {}
 
-impl Details for NoDetails {
-    fn schema() -> Option<Result<Map<String, Value>, NotAnEffect>> {
-        None
+impl<T: sealed::Sealed> Details for T {}
+
+/// The seal of [`Details`], which a type outside the library cannot take.
+mod sealed {
+    use schemars::JsonSchema;
+    use schemars::generate::Contract;
+    use serde::Serialize;
+    use serde_json::{Map, Value};
+
+    use super::NoDetails;
+    use crate::NotAnEffect;
+    use crate::manifested::schema_of;
+
+    /// How a type of details states its schema.
+    pub trait Sealed {
+        /// Returns the schema of the error's details, as they are written, or none where the error holds none, or why no manifest can state it.
+        fn schema() -> Option<Result<Map<String, Value>, NotAnEffect>>;
+    }
+
+    impl Sealed for NoDetails {
+        fn schema() -> Option<Result<Map<String, Value>, NotAnEffect>> {
+            None
+        }
+    }
+
+    impl<T: Serialize + JsonSchema> Sealed for T {
+        fn schema() -> Option<Result<Map<String, Value>, NotAnEffect>> {
+            Some(schema_of::<T>(Contract::Serialize))
+        }
     }
 }
 
-impl<T: Serialize + JsonSchema> Details for T {
-    fn schema() -> Option<Result<Map<String, Value>, NotAnEffect>> {
-        Some(schema_of::<T>(Contract::Serialize))
-    }
-}
+pub(crate) use sealed::Sealed;
 
 /// A failure of a kind's own code, as the kind states it: its error type, which opens with the kind's namespace (errors §2), what went wrong where the kind fails so, and the type of the error's details.
 ///

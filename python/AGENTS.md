@@ -12,6 +12,7 @@
 - **What more than one test file reads is written once, in a file of its own in `tests/aids/`,** which a test imports by its module's name from any folder of the tests, as the settings `pythonpath` and `extraPaths` name the folder; a fixture that more than one test file takes stands once in `kinegraph/conftest.py`, where pytest finds it for every test file; a test file holds what it alone reads. Held by a reader.
 - **A test ends within 4 seconds, and a warning fails it.** Held by the settings `timeout` and `filterwarnings` in `[tool.pytest.ini_options]`.
 - **The code is read as Python 3.11,** the oldest that the packages support. Held by the setting `pythonVersion` in `[tool.pyright]`.
+- **The example kind, `shop.refund@1`, has a twin in the Rust library,** and [`crates/sdk/AGENTS.md`](../crates/sdk/AGENTS.md) says what the two share and where their pinned lock files differ. Held by a reader.
 - **Change this file in the change that adds a package, or a rule that is Python's alone.**
 
 ## Map
@@ -31,7 +32,7 @@ Owns:
 - **not in form**: said of a job handed out whose read of a secret names no position of its configuration that holds null, which is not a job as worker §2 writes it; the library's own judging raises `NotInForm`, which the worker ends as **not served**, a reply not read.
 - **not served**: said of a worker whose server refused a call in a way that asking again does not mend, or handed it a job not in form; `run()` ends with `NotServed`, which carries the refusal as a leaf says it.
 - **not started**: said of a worker that what it is told would refuse as a leaf of the command line, or whose code gives it no kind or names a number of slots that a `take` cannot ask for; `NotStarted` says why, by the command line's reason.
-- **slot**: room for one attempt that a worker holds at once, which counts until the attempt is over: its settlement answered, or its work ended where it settles nothing; `max_jobs` is how many a worker has.
+- **slot**: room for one attempt that a worker holds at once, which counts until the attempt is over: its settlement answered, or its work ended where it settles nothing; `max_jobs` is how many a worker has. Not graphs' slot, a path in a template.
 
 ## Commands
 

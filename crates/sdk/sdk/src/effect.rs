@@ -14,7 +14,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-use crate::failure::Details;
+use crate::failure::{Details, Sealed};
 use crate::manifested::{error_type, exact, example_of, kind_named, schema_of};
 use crate::{Failed, Job, NotAnEffect, StatedFailure};
 
@@ -129,7 +129,7 @@ where
         self.failures.push(Failure {
             error_type: stated.error_type(),
             description: stated.description(),
-            details: D::schema,
+            details: <D as Sealed>::schema,
         });
         self
     }
@@ -190,26 +190,28 @@ where
         })
     }
 
-    /// Returns the kind's manifest, worked out of its code and of what is stated beside it.
+    /// Returns the kind's manifest, worked out of its code and of what is stated beside it, or why none is, opening with the kind, so that a worker of several kinds says which is refused.
     pub(crate) fn stated(&self) -> Result<graphs::Effect, NotAnEffect> {
+        self.worked().map_err(|refused| refused.of(&self.kind))
+    }
+
+    /// Returns the kind's manifest, worked out of its code and of what is stated beside it, or why none is.
+    fn worked(&self) -> Result<graphs::Effect, NotAnEffect> {
         let (kind, version) = kind_named(&self.kind)?;
         if self.description.trim().is_empty() {
-            return Err(NotAnEffect::because(format!(
-                "{}: a kind says what its node does, in its description",
-                self.kind
-            )));
+            return Err(NotAnEffect::because(
+                "a kind says what its node does, in its description".to_owned(),
+            ));
         }
         if self.timeout_seconds == Some(0) {
-            return Err(NotAnEffect::because(format!(
-                "{}: `timeout_seconds` is a whole number of seconds, 1 at least",
-                self.kind
-            )));
+            return Err(NotAnEffect::because(
+                "`timeout_seconds` is a whole number of seconds, 1 at least".to_owned(),
+            ));
         }
         if self.examples.is_empty() {
-            return Err(NotAnEffect::because(format!(
-                "{}: a kind of a handler's library holds one example at least (manifest §4)",
-                self.kind
-            )));
+            return Err(NotAnEffect::because(
+                "a kind of a handler's library holds one example at least (manifest §4)".to_owned(),
+            ));
         }
         let config = schema_of::<C>(Contract::Deserialize)?;
         exact::<C>(&config)?;
@@ -219,8 +221,8 @@ where
             let named = error_type(failure.error_type, &kind)?;
             if failures.contains_key(&named) {
                 return Err(NotAnEffect::because(format!(
-                    "{}: `{}` is stated twice, and a kind states it once",
-                    self.kind, failure.error_type
+                    "`{}` is stated twice, and a kind states it once",
+                    failure.error_type
                 )));
             }
             if failure.description.trim().is_empty() {
