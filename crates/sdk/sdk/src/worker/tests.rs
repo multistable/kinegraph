@@ -22,14 +22,11 @@ mod desk;
 mod given;
 
 use std::cell::RefCell;
-use std::collections::HashMap;
-use std::ffi::OsString;
 use std::future::pending;
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::thread::{self, ThreadId};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
-use runs::Instant;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -37,7 +34,7 @@ use serde_json::{Value, json};
 use super::{NotRun, Pace, Worker};
 use crate::{Effect, Failed, Job, Refused, effect};
 use desk::{Desk, PROBLEM, Reply, answered, problem};
-use given::ran;
+use given::{NAMED, beat_body, instant, job, ran, told};
 
 /// The pace of a worker here: a beat every twentieth of a second, and waits from a hundredth of a second to two.
 pub(super) const QUICK: Pace = Pace {
@@ -154,48 +151,6 @@ pub(super) fn ending() -> Reply {
     )
 }
 
-/// How the worker names the attempt at each job here in what it says: its run, its node and the SHA-256 of its tag.
-pub(super) const NAMED: &str =
-    "run `r1`, node `n1`, tag 628b49d96dcde97a430dd4f597705899e09a968f793491e4b704cae33a40dc02";
-
-/// Returns the instant that is the seconds given away, as a job's deadline is written.
-pub(super) fn instant(seconds: f64) -> String {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a deadline is an instant of the wall's clock, as the engine writes one"
-    )]
-    let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
-    let epoch: Instant = "1970-01-01T00:00:00Z".parse().unwrap();
-    epoch
-        .later_by(since + Duration::from_secs_f64(seconds))
-        .to_string()
-}
-
-/// Returns the first attempt at a job of a kind, with the deadline, the configuration and the reads of secrets given, or half a minute away, an order's, and none.
-pub(super) fn job(
-    key: &str,
-    kind: &str,
-    deadline: Option<String>,
-    config: Option<Value>,
-    reads: &[(&str, &str)],
-) -> Value {
-    let (name, version) = kind.split_once('@').unwrap();
-    json!({
-        "key": key,
-        "attempt": 1,
-        "kind": name,
-        "version": version,
-        "run": "r1",
-        "node": "n1",
-        "tag": "t1",
-        "space": "shop",
-        "given": {"config": config.unwrap_or_else(|| json!({"order_id": "o1"}))},
-        "secrets": reads.iter().map(|(name, at)| json!({"name": name, "at": at})).collect::<Vec<_>>(),
-        "deadline": deadline.unwrap_or_else(|| instant(30.0)),
-        "trace": format!("00-{}-{}-01", "1".repeat(32), "2".repeat(16)),
-    })
-}
-
 /// Returns the first attempt at a job of `shop.order@1`, of the key given.
 pub(super) fn plain(key: &str) -> Value {
     job(key, "shop.order@1", None, None, &[])
@@ -235,8 +190,7 @@ pub(super) fn take(max_jobs: u8, wait_seconds: u8, kinds: &[&str]) -> (String, V
 
 /// Returns a `beat` as a worker asks it for the attempt at the job `k1`.
 pub(super) fn beat() -> (String, Value) {
-    let body = json!({"protocol": 1, "key": "k1", "attempt": 1});
-    ("beat".to_owned(), body)
+    ("beat".to_owned(), beat_body())
 }
 
 /// Returns why a worker that carries the kinds given ended, against the test server at its quick pace, with `max_jobs` slots and the variables given beside the server and the space.
@@ -249,12 +203,8 @@ pub(super) fn served(
         pace: QUICK,
         ..worker.server(&desk.address).space("shop")
     };
-    let variables = variables
-        .iter()
-        .map(|(name, value)| (OsString::from(name), OsString::from(value)))
-        .collect::<HashMap<_, _>>();
     lines();
-    ran(worker.serve(&variables, pending::<()>()))
+    ran(worker.serve(&told(variables), pending::<()>()))
 }
 
 /// The lines that the worker said, by the thread that said them.

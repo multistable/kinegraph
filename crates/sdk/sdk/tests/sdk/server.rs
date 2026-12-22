@@ -7,16 +7,9 @@ mod reached;
 mod read_past;
 mod told;
 
+use crate::aids::given::{beat_body, ran};
 use kinegraph_sdk::{Answered, Context, Refused, Server};
 use runs::BeatReply;
-use serde_json::{Value, json};
-
-use crate::aids::given::ran;
-
-/// Returns the body of a beat of the job `k1`'s first attempt.
-pub(crate) fn beat_body() -> Value {
-    json!({"protocol": 1, "key": "k1", "attempt": 1})
-}
 
 /// Returns what the server answers to one `beat`, on a runtime of its own.
 pub(crate) fn beat(at: &Server, hold_seconds: u32) -> Result<Answered<BeatReply>, Refused> {

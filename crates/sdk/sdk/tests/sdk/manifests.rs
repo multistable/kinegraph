@@ -3,39 +3,22 @@
 
 use std::time::Duration;
 
-use check::{check_lock_file, check_manifest, parse};
+use check::{check_manifest, parse};
 use kinegraph_sdk::{ConnectionField, Failed, Job, Retryable, StatedFailure, effect};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::json;
 
+use crate::aids::held::unmet;
 use crate::shop::{Receipt, Refund, manifest_of, order, refund};
 
 /// The schema that every manifest passes.
 const SCHEMA: &str = include_str!("../../../../../contracts/schemas/manifest.v1.json");
 
-/// The schema that every lock file passes.
-const LOCK_SCHEMA: &str = include_str!("../../../../../contracts/schemas/lock.v1.json");
-
-/// Returns what keeps a text from passing a schema, each as the validator says it.
-fn unmet(schema: &str, text: &str) -> Vec<String> {
-    let schema: Value = serde_json::from_str(schema).unwrap();
-    let validator = jsonschema::validator_for(&schema).unwrap();
-    (validator.iter_errors(&serde_json::from_str(text).unwrap()))
-        .map(|error| error.to_string())
-        .collect()
-}
-
 /// Refuses a manifest, as text, that does not pass the schema of a manifest or that the check refuses.
 pub(crate) fn passes(manifest: &str) {
     assert_eq!(unmet(SCHEMA, manifest), Vec::<String>::new());
     check_manifest(&parse(manifest, None).unwrap()).unwrap();
-}
-
-/// Refuses a lock file, as text, that does not pass the schema of a lock file or that the check refuses.
-pub(crate) fn locks(lock_file: &str) {
-    assert_eq!(unmet(LOCK_SCHEMA, lock_file), Vec::<String>::new());
-    check_lock_file(&parse(lock_file, None).unwrap()).unwrap();
 }
 
 /// The manifest of manifest §1's example is worked out of its handler, passes its schema and the check.
