@@ -4,14 +4,17 @@
 use std::collections::BTreeSet;
 use std::convert::Infallible;
 use std::num::NonZeroU32;
+use std::time::Duration;
 
 use check::{DurationSeconds, Edge, Graph, Node, Shape, Wait};
 use graphs::Name;
 use runs::{Command, Firing, Instant, OpenTimer, Phase, Reached, State, TimerName, Token, TokenId};
 use serde_json::json;
 
+use crate::attempts::{Begun, first_attempt};
+use crate::not_applied::NotApplied;
 use crate::phase::advance;
-use crate::reading::node_sources;
+use crate::values::reading::node_sources;
 use crate::values::{resolve, transform_value};
 use crate::{EdgeState, ErrorEdge, Judgment, Port, edge_state, errors, judge, root_tag, timer_key};
 
@@ -19,8 +22,18 @@ use crate::{EdgeState, ErrorEdge, Judgment, Port, edge_state, errors, judge, roo
 ///
 /// A join that is satisfied fires its node: a transform settles at once, and emits on `main` an object whose one key, `value`, holds what its value gives, left out where it gives none; or fails, with `expression.failed`, where an expression of its value fails as it runs (kinds §2). A wait sets its timer, to `now` and its `duration_seconds` more, and runs until the timer fires (kinds §4, machine §5.2). A join that is not satisfied settles its node as skipped or as upstream failed (foundations §2.2). A node of a shape that this build does not fire stays pending: the start refuses a graph that holds one, so none is met here.
 ///
+/// An effect starts its first attempt, through [`first_attempt`], and runs until an attempt settles; or fails at once where its configuration cannot be worked out or does not pass (machine §5.2).
+///
 /// The commands come in the order of the document's nodes, whichever pass made each node ready (machine §6, item 4): each node fires once under the root tag, so its place in the document orders them.
-pub(crate) fn fire_ready(graph: &Graph, state: &mut State, now: Instant) -> Vec<Command> {
+///
+/// # Errors
+///
+/// Returns [`NotApplied::NotCarriedOut`] where an effect's `config` is a schema that the validator cannot read, which the start refuses, so it is never met.
+pub(crate) fn fire_ready(
+    graph: &Graph,
+    state: &mut State,
+    now: Instant,
+) -> Result<Vec<Command>, NotApplied> {
     let root = root_tag();
     let mut asked: Vec<(usize, Command)> = Vec::new();
     loop {
@@ -67,8 +80,17 @@ pub(crate) fn fire_ready(graph: &Graph, state: &mut State, now: Instant) -> Vec<
                         asked.push((place, command));
                         Reached::Running
                     }
-                    // A trigger settles at the start, and the start refuses a choice and an effect.
-                    Shape::Trigger(_) | Shape::Choice(_) | Shape::Effect(_) => {
+                    Shape::Effect(effect) => {
+                        match first_attempt(graph, state, place, node, effect, &firing, now)? {
+                            Begun::Asked(command) => {
+                                asked.push((place, command));
+                                Reached::Running
+                            }
+                            Begun::Failed(error) => Reached::Failed { error },
+                        }
+                    }
+                    // A trigger settles at the start, and the start refuses a choice.
+                    Shape::Trigger(_) | Shape::Choice(_) => {
                         continue;
                     }
                 },
@@ -81,7 +103,7 @@ pub(crate) fn fire_ready(graph: &Graph, state: &mut State, now: Instant) -> Vec<
         }
         if !moved {
             asked.sort_by_key(|(place, _)| *place);
-            return asked.into_iter().map(|(_, command)| command).collect();
+            return Ok(asked.into_iter().map(|(_, command)| command).collect());
         }
     }
 }
@@ -92,7 +114,7 @@ fn set_timer(state: &mut State, firing: &Firing, wait: &Wait, now: Instant) -> O
         DurationSeconds::Literal(seconds) => seconds.get(),
         DurationSeconds::Expression(_) => return None,
     };
-    let at = now.later_by(seconds);
+    let at = now.later_by(Duration::from_secs(u64::from(seconds)));
     let key = timer_key(
         &state.run,
         &firing.node,

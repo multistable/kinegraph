@@ -69,3 +69,37 @@ fn a_call_names_the_types_of_its_keys_ids_tags_and_instants() {
         );
     }
 }
+
+/// A violation's schema is the one that its type states: its three members and no other, `at` a pointer, and `found` one of the seven words (errors §1).
+///
+/// Scenario: `Violation::schema` is read.
+///
+/// Expected behavior:
+/// - it requires `at`, `expected` and `found`, and takes no other member;
+/// - `at` is a string with the pattern of RFC 6901, and `expected` a string;
+/// - `found` names a definition of one of the words `null`, `boolean`, `number`, `string`, `array`, `object` and `missing`.
+#[test]
+fn a_violation_s_schema_is_the_one_that_its_type_states() {
+    let schema = kinegraph_runs::Violation::schema();
+    assert_eq!(schema["required"], json!(["at", "expected", "found"]));
+    assert_eq!(schema["additionalProperties"], json!(false));
+    let properties = &schema["properties"];
+    assert_eq!(
+        properties["at"],
+        json!({"type": "string", "pattern": "^(/([^~/]|~[01])*)*$", "description": properties["at"]["description"]})
+    );
+    assert_eq!(properties["expected"]["type"], json!("string"));
+    let found = properties["found"]["$ref"].as_str().unwrap_or_default();
+    let defined = schema.pointer(&found.replacen('#', "", 1)).cloned();
+    let words: Vec<Value> = [
+        "null", "boolean", "number", "string", "array", "object", "missing",
+    ]
+    .into_iter()
+    .map(Value::from)
+    .collect();
+    let stated: Option<Vec<Value>> = defined
+        .as_ref()
+        .and_then(|defined| defined["oneOf"].as_array())
+        .map(|words| words.iter().map(|word| word["const"].clone()).collect());
+    assert_eq!(stated, Some(words));
+}
