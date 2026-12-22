@@ -119,8 +119,8 @@ class Worker:
             sys.stdout.buffer.flush()
             raise SystemExit(0)
         if not carried:
-            why = "the worker carries no kind: give it one handler at least"
-            details = {"argument": "handlers", "expected": "one handler at least"}
+            why = "the worker carries no kind: give it one kind at least"
+            details = {"argument": "handlers", "expected": "one kind at least"}
             raise NotStarted(why, reason="invalid_argument", details=details)
         if not FEWEST_JOBS <= self._max_jobs <= MOST_JOBS:
             expected = f"a whole number from {FEWEST_JOBS} to {MOST_JOBS}"

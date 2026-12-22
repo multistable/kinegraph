@@ -9,7 +9,7 @@
 use kinegraph_sdk::{NotCarried, Worker, effect};
 use serde_json::Value;
 
-use crate::manifests::locks;
+use crate::aids::held::locks;
 use crate::shop::{Receipt, order, refund, refunds};
 
 /// The lock file of a worker that carries the example kind alone, as a program writes it, ended by its line feed, as it was written when it was pinned.

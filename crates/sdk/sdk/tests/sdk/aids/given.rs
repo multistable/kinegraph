@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the tests of a worker and its server share beside the test server: the runtime that a call runs on, the variables that a worker is told, a folder for a test's files, and the certificate of a server over TLS, which `openssl` makes for the test.
+//! What the tests of a worker and its server share beside the test server: the runtime that a call runs on, the variables that a worker is told, a job that it is handed, a beat of it and how it names its attempt, a folder for a test's files, and the certificate of a server over TLS, which `openssl` makes for the test.
 //!
 //! The library's own tests of its worker read this file too, beside the loop, as they read the test server's: it names nothing of the library, so that both trees build it.
 
@@ -9,10 +9,13 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use runs::Instant;
 use rustls::ServerConfig;
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+use serde_json::{Value, json};
 
 /// The variable of the environment that names the file which holds a worker's credential.
 pub(crate) const CREDENTIAL_FILE: &str = "KINEGRAPH_CREDENTIAL_FILE";
@@ -32,6 +35,53 @@ pub(crate) fn told(pairs: &[(&str, &str)]) -> HashMap<OsString, OsString> {
         .iter()
         .map(|(name, value)| (OsString::from(name), OsString::from(value)))
         .collect()
+}
+
+/// How a worker names the attempt at a job that `job` makes in what it says: its run, its node and the SHA-256 of its tag.
+pub(crate) const NAMED: &str =
+    "run `r1`, node `n1`, tag 628b49d96dcde97a430dd4f597705899e09a968f793491e4b704cae33a40dc02";
+
+/// Returns the instant that is the seconds given away, as a job's deadline is written.
+pub(crate) fn instant(seconds: f64) -> String {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a deadline is an instant of the wall's clock, as the engine writes one"
+    )]
+    let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+    let epoch: Instant = "1970-01-01T00:00:00Z".parse().unwrap();
+    epoch
+        .later_by(since + Duration::from_secs_f64(seconds))
+        .to_string()
+}
+
+/// Returns the first attempt at a job of a kind, with the deadline, the configuration and the reads of secrets given, or half a minute away, an order's, and none.
+pub(crate) fn job(
+    key: &str,
+    kind: &str,
+    deadline: Option<String>,
+    config: Option<Value>,
+    reads: &[(&str, &str)],
+) -> Value {
+    let (name, version) = kind.split_once('@').unwrap();
+    json!({
+        "key": key,
+        "attempt": 1,
+        "kind": name,
+        "version": version,
+        "run": "r1",
+        "node": "n1",
+        "tag": "t1",
+        "space": "shop",
+        "given": {"config": config.unwrap_or_else(|| json!({"order_id": "o1"}))},
+        "secrets": reads.iter().map(|(name, at)| json!({"name": name, "at": at})).collect::<Vec<_>>(),
+        "deadline": deadline.unwrap_or_else(|| instant(30.0)),
+        "trace": format!("00-{}-{}-01", "1".repeat(32), "2".repeat(16)),
+    })
+}
+
+/// Returns the body of a beat of the job `k1`'s first attempt.
+pub(crate) fn beat_body() -> Value {
+    json!({"protocol": 1, "key": "k1", "attempt": 1})
 }
 
 /// A folder of a test's own, under the system's folder for temporary files, which is removed with it. It is not under the build's folder for tests, which cargo names to the integration tree alone, as the library's own tests read this file too.
