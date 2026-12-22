@@ -13,7 +13,7 @@ const CLI: &str = include_str!("../../../../../../docs/spec/cli.md");
 const NOT_WRITTEN: [&str; 2] = ["not_verified", "other_runner"];
 
 /// The keys that only a `postgres` store writes, which this build does not, and the kinds of store that a cell of keys quotes beside its keys.
-const NOT_KEYS: [&str; 5] = ["sqlstate", "schema", "host", "sqlite", "postgres"];
+const NOT_KEYS: [&str; 4] = ["sqlstate", "schema", "sqlite", "postgres"];
 
 /// Returns the words that a cell of keys quotes and that this build writes as keys.
 fn keys(cell: &str) -> Vec<String> {
