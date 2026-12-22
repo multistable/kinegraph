@@ -46,7 +46,8 @@ impl Validator {
     /// Returns [`Unread`] where `schema` names a draft other than the 2020-12 draft and Draft 7,
     /// states `$schema` or `$id` below its root, holds a `$ref` or a `$dynamicRef` that does not
     /// resolve inside it, holds a pattern that the package compiles and the `regex` crate does
-    /// not read, states at its root an `$id` that is no URI, or is no schema of its draft.
+    /// not build, since it does not read it or finds it too large, states at its root an `$id`
+    /// that is no URI, or is no schema of its draft.
     ///
     /// # Examples
     ///
