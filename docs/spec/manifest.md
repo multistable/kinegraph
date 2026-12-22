@@ -228,7 +228,7 @@ The check validates each example against the manifest that holds it: `with` agai
 
 ## 5. From the code to a run
 
-**A manifest is worked out, never written by hand.** The library that a kind's code is written with makes it from the code: the types of what the code takes and gives become the schemas.
+**A manifest is worked out, never written by hand.** The library that a kind's code is written with makes it from the code: the types of what the code takes and gives become the schemas. The engine does not see the text of a secret (document §4), so it holds a configuration to every keyword of the schema of `config` but those whose truth turns on that text, at the secret's position or above it. There the kind's type alone can refuse, where the work runs (worker §2). So whatever the schema states that turns on a secret's text is the author's to have the type hold, as a version's promise is the author's to keep, and what the type does not hold of it is held by nothing. The type may hold more than a schema can state: a configuration that it refuses for such a rule fails the attempt with `config.violated`, and a version keeps such a rule as it keeps a refinement (§6).
 
 **A project keeps its manifests in one file, the *lock file*,** `kinds.lock.json`, in its repository beside its documents. It is a JSON object with two fields: `lock`, the version of the file's format, which is `1`, and `kinds`, a list that holds one manifest, as a JSON object, for each kind and version. Whoever writes the file sorts the list by kind and then by version, each compared as text, so that the file changes only where a kind does. The order binds its writer alone: the check takes the list in whatever order it stands. `contracts/schemas/lock.v1.json` states the file's form. The check reads a document beside its project's lock file, so it needs neither the code nor a server.
 
@@ -253,7 +253,7 @@ A version is a promise, and the types page says when its types keep it: what the
 - each `x-stated-by`;
 - its `node_ports`: it is neither added nor taken away, and `stated_by` stays as it is. Its `schema` is the type of a port, and is kept as one (types §2.7);
 - its `node_kinds`: it is neither added nor taken away, and `stated_by` stays as it is;
-- what the schemas of what it takes say beyond a type, in `config`, in each message and in `state`: a refinement, and any other keyword that can refuse a value (types §2.1). None is added and none is changed, though one may be taken away. Fit does not see these (types §2.3), and a narrower one would refuse a value that a document already writes or that a process already saved.
+- what the schemas of what it takes say beyond a type, in `config`, in each message and in `state`: a refinement, and any other keyword that can refuse a value (types §2.1). None is added and none is changed, though one may be taken away. Fit does not see these (types §2.3), and a narrower one would refuse a value that a document already writes or that a process already saved. A rule that the type of `config` holds and no schema states (§5) is kept in the same way: none is added and none is changed, though one may be taken away. No manifest shows such a rule, so no check can say that it changed.
 
 A change to any of these owes a new version. The description, each failure's `description`, the examples, and what `retry` and `timeout_seconds` are where a node leaves them out may change under one version. No document that was right becomes wrong by them, though a node that left one out follows the new number.
 

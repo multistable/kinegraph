@@ -21,12 +21,12 @@ Every way in which the work of a run fails has a name, its *error type*. The eng
 | `retryable` | false where another attempt could not help |
 | `retry_after_seconds` | how long to wait before another attempt, where what failed said so. It is left out otherwise |
 
-**A violation** describes a value that does not pass a schema (types §2.5), a bound ([bounds](bounds.md) §1), or a rule of what a process may ask for ([machine](machine.md) §5.11). It is an exact object of three keys:
+**A violation** describes a value that does not pass a schema (types §2.5), a bound ([bounds](bounds.md) §1) or a rule of what a process may ask for ([machine](machine.md) §5.11), or a configuration that its kind's own type refuses in a worker (worker §2). It is an exact object of three keys:
 
 | Key | What it holds |
 |---|---|
-| `at` | a JSON Pointer (RFC 6901) to the position in the value. It is empty where the whole value is meant, as for a bound |
-| `expected` | what the schema, the bound or the rule expected there, as text |
+| `at` | a JSON Pointer (RFC 6901) to the position in the value. It is empty where the whole value is meant, as for a bound. Of a configuration that its kind's type refuses, it is the place that the library's reader names: the fault's own, or the nearest above it that the reader can say, and never a place beside the fault. `found` is said of that place |
+| `expected` | what the schema, the bound, the rule or the type expected there, as text. The wording is its writer's own, the engine's or the library's, and never text that a kind's code wrote |
 | `found` | the kind of value that was found there, as text, or `missing` where a required key, or the whole value, is not there |
 
 A violation never carries the value. It does not say where the value entered: what carries it says that. An error says it by its error type, and the error's `details` are then the violation. A refusal says it by its reason ([API](api.md) §4), and a message by its verdict ([foundations](foundations.md) §2.5).
@@ -59,7 +59,7 @@ Each of these is the error of a firing that failed, or of one that closed on `fa
 | `failure.violated` | a failure did not pass. One that arrived for a firing's attempt or an asked job's (§4) was not in the form of a failure (§1), or named an error type that the kind does not state and that no library or provider makes, or held details that do not pass what is stated for its error type. One that a provider's worker gave of an upkeep was not in the form that §3.4 gives | the violation, with `at` counted from the failure | as the failure said |
 | `secret.not_found` | the library found no value of a secret that the configuration reads (worker §2) | `name`, the secret's, and `what`, which says what the library did not find: `folder`, where nothing names a folder of secrets, or what is named is no folder that the library can enter; `space`, where that folder holds no folder of the job's space that the library can enter; `file`, where the space's folder holds no file of the name that the library can read; or `text`, where the file is not UTF-8 | not allowed |
 | `connection.not_found` | the provider knows no connection of the name that the node gives ([providers](providers.md) §3) | `name`, the connection's | not allowed |
-| `config.violated` | the node's configuration does not pass its kind's schema: as the engine found with its reads resolved, when the firing started, or as the library found with its secrets in. Of a job that a process asked for, its configuration does not pass its kind's schema, or the turn's `with` gives a field that the node's item gives (machine §5.11), or a position that its kind's manifest says takes a secret alone ([manifest](manifest.md) §2) | the violation | not allowed |
+| `config.violated` | the node's configuration does not pass its kind's schema, as the engine found with its reads resolved, when the firing started. Of a job that a process asked for, its configuration does not pass its kind's schema, or the turn's `with` gives a field that the node's item gives (machine §5.11), or a position that its kind's manifest says takes a secret alone ([manifest](manifest.md) §2). Of either, its kind's own type refuses it with its secrets in, as the library found (worker §2) | the violation | not allowed |
 | `expression.failed` | an expression of the node failed as it ran (types §2.4), or a guard gave no boolean | `position`, a JSON Pointer into the document to the expression | |
 | `emission.violated` | a value that the engine worked out for a port, or an emission that arrives as an occurrence of its own and closes a firing, does not pass what types §2.5 holds it to: the port's schema, a value's bound, and on `failed` the errors that the kind states (§4) | the violation | |
 | `collect.tolerance_exceeded` | more items failed than the collect tolerates ([kinds](kinds.md) §3) | `failure_count` and `count`, as the collect emits them | |
@@ -136,7 +136,7 @@ Where a law has a holder in this build, its cell names it after "so far", and th
 | **details** | what an error holds beside its error type and its message, by keys that the error type states. §3.4 states the one exception |
 | **stated failure** | what a kind's manifest states in `failures` of one error type: the error type, its description and, where it states one, the schema of its details (§4) |
 
-*Error type* is [graphs](graphs.md)' word, said whole, since a type alone is what a value may be (types §2.1). A *failure* is [runs](runs.md)' word for the value that an attempt settles with where its work did not succeed, and a *violation* is the [types](types.md) page's for what describes a value that does not pass. This page states the form of both (§1).
+*Error type* is [graphs](graphs.md)' word, said whole, since a type alone is what a value may be (types §2.1). A *failure* is [runs](runs.md)' word for the value that an attempt settles with where its work did not succeed, and a *violation* is the [types](types.md) page's for what describes a value that does not pass, or a configuration that its kind's type refuses. This page states the form of both (§1).
 
 | Not said | Said |
 |---|---|

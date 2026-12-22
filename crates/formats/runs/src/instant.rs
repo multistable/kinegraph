@@ -81,28 +81,40 @@ impl Instant {
             return Number::from(between.as_secs());
         }
         // The nearest double to the seconds is read from their exact decimal, the whole seconds and the nine digits of the nanoseconds, which rounds once; adding the nanoseconds over 10^9 to the seconds would round twice.
+        let sign = if between.is_negative() { "-" } else { "" };
         let decimal = format!(
-            "{}.{:09}",
+            "{sign}{}.{:09}",
             between.as_secs().unsigned_abs(),
             nanos.unsigned_abs()
         );
-        let negative = between.is_negative();
-        if let Some(magnitude) = decimal
-            .parse::<f64>()
-            .ok()
-            .filter(|seconds| seconds.fract() != 0.0)
-            && let Some(number) = Number::from_f64(if negative { -magnitude } else { magnitude })
-        {
-            return number;
-        }
-        // The nearest double has no fraction, so it is the nearest integer to the seconds: the whole seconds, carried by one where the nanoseconds are half a second or more.
-        let carry = match nanos {
-            500_000_000.. => 1,
-            ..=-500_000_000 => -1,
-            _ => 0,
-        };
-        Number::from(between.as_secs() + carry)
+        // The decimal is always read, and its double is finite, since two instants are less than 2^39 seconds apart: the whole seconds stand where a number cannot be missing.
+        (decimal.parse().ok())
+            .and_then(number::json)
+            .unwrap_or_else(|| Number::from(between.as_secs()))
     }
+}
+
+/// Returns `seconds` as a duration, as the engine takes the seconds that it adds to an instant (types §2.6): to the nearest nanosecond, and to the even one of two that are equally near. More seconds than a duration holds, about 584 billion years, are the longest duration: from any instant it reaches past the last, and [`Instant::later_by`] it is the last, as the page has it. There is none where `seconds` is below 0 or is no number.
+///
+/// A retry's wait and the wait that a failure names are both read by it, so that the two are one rule.
+///
+/// # Examples
+///
+/// ```
+/// use std::time::Duration;
+///
+/// use kinegraph_runs::duration_of;
+///
+/// assert_eq!(duration_of(1.5), Some(Duration::from_millis(1_500)));
+/// assert_eq!(duration_of(1e30), Some(Duration::MAX));
+/// assert_eq!(duration_of(-1.0), None);
+/// ```
+#[must_use]
+pub fn duration_of(seconds: f64) -> Option<Duration> {
+    // The standard library refuses seconds below 0, seconds that are no number, and more seconds than a duration holds; of the three, only the last are above 0.
+    Duration::try_from_secs_f64(seconds)
+        .ok()
+        .or_else(|| (seconds > 0.0).then_some(Duration::MAX))
 }
 
 impl FromStr for Instant {

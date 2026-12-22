@@ -249,6 +249,7 @@ layers = [
     "serving",
     "handlers | server",
     "manifested",
+    "placed",
     "(intake) | (rehearsals)",
     "runs",
     "(releases)",

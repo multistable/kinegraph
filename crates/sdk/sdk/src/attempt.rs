@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The library's part of one attempt at a job (worker §2, errors §3.1): the secrets put in, the configuration read, the kind's code run, and the body that settles the attempt, withheld.
 //!
-//! Every way that the attempt can end gives a body. A secret that is not found fails it with `secret.not_found`, and the kind's code is not run. A configuration that its type does not read fails it with `config.violated`, whose details are the violation. What the handler gives is the result; a failure that it gives back fails the attempt with its own error type. A panic of the kind's code, wherever it stands, an output that serde cannot write, details that it could not write and a failure that the format would not read back fail the attempt with `attempt.crashed`, which another attempt may mend.
+//! Every way that the attempt can end gives a body. A secret that is not found fails it with `secret.not_found`, and the kind's code is not run. A configuration that its type does not read fails it with `config.violated`, whose details are the violation. What the handler gives is the result; a failure that it gives back fails the attempt with its own error type. A panic of the kind's code, wherever it stands, an output that serde cannot write, and details that it cannot write or that are no object fail the attempt with `attempt.crashed`, which another attempt may mend.
 //!
 //! Everything of the kind's code runs inside one future whose panics are caught: the reading of the configuration into its type, whose reader may be written by hand, the handler's call and each poll of what it returns, and the writing of its output. Where a panic's message is written is in the head of `effect.rs`, among the ways in which the library differs from Python's.
 
@@ -30,7 +30,7 @@ where
 {
     /// Does one attempt at a job as a worker is handed it, and returns the body that settles it, withheld.
     ///
-    /// `secrets` is the folder of secrets, as `KINEGRAPH_SECRETS` names it, or none where nothing names one. Each secret that the configuration reads is found in its file there, now, and put at its position; the first that is not found fails the attempt with `secret.not_found`, and the kind's code is not run. The configuration with its secrets in is read by the library's one reader into the type that the handler takes; one that it does not read fails the attempt with `config.violated`. This build's library does not hold a filled configuration to the kind's schema (worker §2): it reads it into the type that the handler takes, so a keyword that the type does not hold, such as a bound that an attribute states, is not judged here. The handler's output is the result. A failure that the handler gives back fails the attempt with its error type, and a panic, an output that serde cannot write, details that it could not write, or a failure that the format would not read back, such as a wait too long for it, with `attempt.crashed`. Where a panic's message is written is in the head of `src/effect.rs`. The body is then withheld of each secret's value that the attempt was given.
+    /// `secrets` is the folder of secrets, as `KINEGRAPH_SECRETS` names it, or none where nothing names one. Each secret that the configuration reads is found in its file there, now, and put at its position; the first that is not found fails the attempt with `secret.not_found`, and the kind's code is not run. The configuration with its secrets in is read by the library's one reader into the type that the handler takes; one that it does not read fails the attempt with `config.violated`. This build's library does not hold a filled configuration to the kind's schema (worker §2): it reads it into the type that the handler takes, so a keyword that the type does not hold, such as a bound that an attribute states, is not judged here. The handler's output is the result. A failure that the handler gives back fails the attempt with its error type, and a panic, an output that serde cannot write, and details that it cannot write or that are no object, with `attempt.crashed`. Where a panic's message is written is in the head of `src/effect.rs`. The body is then withheld of each secret's value that the attempt was given.
     ///
     /// # Errors
     ///
@@ -115,7 +115,7 @@ enum Ran {
     Gave(serde_json::Result<Value>),
 }
 
-/// Returns the failure that a handler gave back, as the attempt settles with it, or `attempt.crashed` where its details could not be written.
+/// Returns the failure that a handler gave back, as the attempt settles with it, or `attempt.crashed` where its details could not be written or are no object. Its wait is written whatever its length: the format reads every wait that it writes, the longest that a duration holds among them.
 fn failed_with(failed: &Failed) -> Settlement {
     if let Some(said) = failed.unwritten() {
         return crashed(format!(
@@ -135,7 +135,7 @@ fn failed_with(failed: &Failed) -> Settlement {
         }
         None => None,
     };
-    let given = Failure {
+    Settlement::Failure(Failure {
         error: Error {
             error_type: ErrorType(failed.error_type().to_owned()),
             message: failed.message().to_owned(),
@@ -143,16 +143,7 @@ fn failed_with(failed: &Failed) -> Settlement {
         },
         retryable: failed.retryable() == Retryable::Yes,
         retry_after_seconds: failed.wait(),
-    };
-    // The failure is judged by the format's own reader, as the engine reads it: a wait too long for it is not read back.
-    let read_back = serde_json::to_value(&given).and_then(serde_json::from_value::<Failure>);
-    match read_back {
-        Ok(_) => Settlement::Failure(given),
-        Err(said) => crashed(format!(
-            "the failure `{}` is not one that the format reads: {said}",
-            failed.error_type()
-        )),
-    }
+    })
 }
 
 /// Returns the failure of an error type that the library makes, as an attempt settles with it.
