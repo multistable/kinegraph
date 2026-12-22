@@ -14,8 +14,8 @@ use std::fmt;
 use std::fs;
 use std::path::Path;
 
-use graphs::ErrorType;
-use runs::{Error, Failure, SecretRead};
+use graphs::EngineErrorType;
+use runs::{Error, Failure, SecretNotFound, SecretRead, SecretWhat};
 use serde_json::{Map, Value};
 
 /// Why a job is not one as worker §2 writes it. It names no position, since a position's steps can be keys of the configuration, which are the run's content (security §4).
@@ -45,19 +45,6 @@ pub(crate) enum Filled {
     },
     /// The failure `secret.not_found` of the first secret whose value is not found.
     Missing(Failure),
-}
-
-/// What the library did not find of a secret, as `secret.not_found` says it (errors §3.1).
-#[derive(Clone, Copy)]
-enum What {
-    /// Nothing names a folder of secrets, or what is named is no folder that it can enter.
-    Folder,
-    /// The folder of secrets holds no folder of the job's space that it can enter.
-    Space,
-    /// The space's folder holds no file of the secret's name that it can read.
-    File,
-    /// The secret's file is not UTF-8.
-    Text,
 }
 
 /// Returns a job's configuration with its secrets' values in, or the failure of the first that is not found.
@@ -98,20 +85,20 @@ pub(crate) fn filled(
 }
 
 /// Returns a secret's value, read from its file now, or what the library did not find.
-fn value(folder: Option<&Path>, space: &str, name: &str) -> Result<String, What> {
-    let folder = folder.ok_or(What::Folder)?;
+fn value(folder: Option<&Path>, space: &str, name: &str) -> Result<String, SecretWhat> {
+    let folder = folder.ok_or(SecretWhat::Folder)?;
     let Ok(read) = fs::read(folder.join(space).join(name)) else {
         if !entered(folder) {
-            return Err(What::Folder);
+            return Err(SecretWhat::Folder);
         }
         return Err(if entered(&folder.join(space)) {
-            What::File
+            SecretWhat::File
         } else {
-            What::Space
+            SecretWhat::Space
         });
     };
     // Strict: a byte-order mark is part of the value.
-    let text = String::from_utf8(read).map_err(|_| What::Text)?;
+    let text = String::from_utf8(read).map_err(|_| SecretWhat::Text)?;
     if text.matches('\n').count() == 1
         && let Some(line) = text.strip_suffix('\n')
     {
@@ -125,32 +112,25 @@ fn entered(path: &Path) -> bool {
     fs::metadata(path.join(".")).is_ok_and(|status| status.is_dir())
 }
 
-/// Returns the failure of a secret whose value is not found, which holds no path.
-fn missing(name: &str, what: What) -> Failure {
-    let (word, said) = match what {
-        What::Folder => (
-            "folder",
-            "nothing names a folder of secrets, or what is named is no folder to enter",
-        ),
-        What::Space => (
-            "space",
-            "the folder of secrets holds no folder of the job's space to enter",
-        ),
-        What::File => (
-            "file",
-            "the space's folder holds no file of its name to read",
-        ),
-        What::Text => ("text", "its file is not UTF-8"),
+/// Returns the failure of a secret whose value is not found, which holds no path: its details are the type's (errors §3.1), and its message says the same to a person.
+fn missing(name: &str, what: SecretWhat) -> Failure {
+    let said = match what {
+        SecretWhat::Folder => {
+            "nothing names a folder of secrets, or what is named is no folder to enter"
+        }
+        SecretWhat::Space => "the folder of secrets holds no folder of the job's space to enter",
+        SecretWhat::File => "the space's folder holds no file of its name to read",
+        SecretWhat::Text => "its file is not UTF-8",
     };
-    let details = Map::from_iter([
-        ("name".to_owned(), Value::from(name)),
-        ("what".to_owned(), Value::from(word)),
-    ]);
+    let details = SecretNotFound {
+        name: name.to_owned(),
+        what,
+    };
     Failure {
         error: Error {
-            error_type: ErrorType("secret.not_found".to_owned()),
+            error_type: EngineErrorType::SecretNotFound.error_type(),
             message: format!("No value of the secret `{name}` is found: {said}."),
-            details: Some(details),
+            details: Some(details.details()),
         },
         retryable: false,
         retry_after_seconds: None,
