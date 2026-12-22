@@ -15,6 +15,9 @@ from schemas import definition, validate
 from kinegraph import Example, Job, StatedFailure, Takes, effect
 from kinegraph.runs.calls import EffectJob
 
+# A value that a test writes in a secret's file, invented for the tests.
+INVENTED = "an-invented-key"
+
 
 def same(written: object, expected: object) -> bool:
     """Returns whether two values are one JSON value, each number and each boolean of its type.
