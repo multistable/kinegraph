@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Where a file writes a value: the line and the column, each from 1, the column in code points (types §3), a line ending at a line feed, at a carriage return and a line feed, or at a carriage return alone.
+//! Where a file writes a value: the line and the column, each from 1, the column in code points (types §3), a line ending at a line feed, at a carriage return and a line feed, or at a carriage return alone; and a deployment's finding, which has no place in a file.
 
 use kinegraph_check::{Location, parse};
 use pointer::Pointer;
@@ -109,4 +109,22 @@ fn a_long_key_over_many_items_is_parsed_and_located() {
     let last = Pointer::root().key(&key).index(49_999);
     let found = parsed.location(&last).unwrap();
     assert_eq!((found.line, found.column), (1, text.len() - 2));
+}
+
+/// A finding becomes a deployment's with its `at` and its message, and with no place in a file, since a deployment gives its documents and its manifests in a request (types §3).
+///
+/// Scenario: the finding of a number that no double holds, on line 2 of a file, becomes a deployment's.
+///
+/// Expected behavior:
+/// - it is the deployment's finding of the same `at` and message, which has no file, line or column.
+#[test]
+fn a_finding_becomes_a_deployment_s_with_no_place_in_a_file() {
+    let found = refused("[1,\n2e999]").remove(0);
+    assert_eq!(
+        found.location.as_ref().map(|location| location.line),
+        Some(2)
+    );
+    let (at, message) = (found.at.clone(), found.message.clone());
+    let deployment = graphs::Finding::from(found);
+    assert_eq!(deployment, graphs::Finding { at, message });
 }

@@ -75,6 +75,15 @@
 //! and the error types that `non_retryable_error_types` names (item 12). Where it reads the type
 //! of a position in a manifest's schema, a `$ref`, a `$dynamicRef`, an `anyOf` and a `oneOf` are
 //! refused as not checked, since it reads none of them.
+//!
+//! [`check_manifest`] judges one manifest alone, as [`check_lock_file`] judges each in its list,
+//! its findings pointing into the manifest, and gives beside them the manifest's kind and
+//! version where both are written in their forms. [`LockFile::of`] makes the lock file of
+//! manifests so judged, which holds each kind and version once, or names each given more than
+//! once. [`named`] reads a document's workflow's name and the kind of each of its nodes, with its
+//! version, by their forms alone, judging nothing; not the kinds that a configuration lists in a
+//! field that its kind's manifest marks `node_kinds`. A [`Finding`] becomes a
+//! deployment's, `graphs::Finding`, with no file, line or column (types §3).
 
 mod attempts;
 mod check;
@@ -97,6 +106,7 @@ pub use graph::{
     Case, Choice, DurationSeconds, Edge, Effect, Graph, Mode, Node, Retry, Shape, Transform,
     Trigger, Wait,
 };
-pub use lock::{LockFile, Manifest, check_lock_file};
+pub use lock::{LockFile, Manifest, ManifestFindings, check_lock_file, check_manifest};
+pub use names::{Named, named};
 pub use parse::{Parsed, parse};
 pub use scan::MOST_NESTING;
