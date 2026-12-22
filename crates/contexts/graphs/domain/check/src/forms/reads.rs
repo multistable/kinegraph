@@ -127,67 +127,72 @@ pub(crate) fn judge(
 
 /// Adds a finding at each read of the node `read`, from `document`, that names what the node or
 /// its mapping may not read, or what is not there to read, by `links` where they were read.
-fn node_reads(findings: &mut Findings, document: &Value, read: &ReadNode, links: Option<&Links<'_>>) {
-        let Some(node) = &read.node else {
-            return;
-        };
-        let at = &read.at;
-        let reading = |reader| Reading {
-            reader,
-            nodes: links.map(|links| readable(links, &node.id, None)),
-        };
-        if let Some(when) = &node.when {
-            guard(
+fn node_reads(
+    findings: &mut Findings,
+    document: &Value,
+    read: &ReadNode,
+    links: Option<&Links<'_>>,
+) {
+    let Some(node) = &read.node else {
+        return;
+    };
+    let at = &read.at;
+    let reading = |reader| Reading {
+        reader,
+        nodes: links.map(|links| readable(links, &node.id, None)),
+    };
+    if let Some(when) = &node.when {
+        guard(
+            findings,
+            document,
+            &at.key("when"),
+            when,
+            &reading(Reader::Node),
+        );
+    }
+    let with = at.key("with");
+    match &node.shape {
+        Shape::Trigger(trigger) => {
+            if let Some(mapping) = &trigger.input_mapping {
+                let at = with.key("input_mapping");
+                let reading = reading(Reader::Mapping);
+                formed(findings, &at, mapping, &reading, Stands::Elsewhere);
+            }
+        }
+        Shape::Transform(transform) => {
+            let reading = reading(Reader::Node);
+            formed(
                 findings,
-                document,
-                &at.key("when"),
-                when,
-                &reading(Reader::Node),
+                &with.key("value"),
+                &transform.value,
+                &reading,
+                Stands::Elsewhere,
             );
         }
-        let with = at.key("with");
-        match &node.shape {
-            Shape::Trigger(trigger) => {
-                if let Some(mapping) = &trigger.input_mapping {
-                    let at = with.key("input_mapping");
-                    let reading = reading(Reader::Mapping);
-                    formed(findings, &at, mapping, &reading, Stands::Elsewhere);
-                }
-            }
-            Shape::Transform(transform) => {
-                let reading = reading(Reader::Node);
-                formed(
-                    findings,
-                    &with.key("value"),
-                    &transform.value,
-                    &reading,
-                    Stands::Elsewhere,
-                );
-            }
-            Shape::Choice(choice) => {
-                let reading = reading(Reader::Node);
-                for (index, case) in choice.cases.iter().enumerate() {
-                    let at = with.key("cases").index(index).key("when");
-                    guard(findings, document, &at, &case.when, &reading);
-                }
-            }
-            Shape::Wait(wait) => match &wait.duration_seconds {
-                DurationSeconds::Literal(_) => {}
-                DurationSeconds::Expression(expression) => {
-                    let at = with.key("duration_seconds");
-                    let reading = reading(Reader::Node);
-                    let parsed = expression.parsed();
-                    self::expression(findings, &at, parsed, &reading, Stands::Elsewhere);
-                }
-            },
-            Shape::Effect(effect) => {
-                let reading = reading(Reader::Node);
-                for (field, value) in &effect.configuration {
-                    let at = with.key(field);
-                    formed(findings, &at, value, &reading, Stands::Configuration);
-                }
+        Shape::Choice(choice) => {
+            let reading = reading(Reader::Node);
+            for (index, case) in choice.cases.iter().enumerate() {
+                let at = with.key("cases").index(index).key("when");
+                guard(findings, document, &at, &case.when, &reading);
             }
         }
+        Shape::Wait(wait) => match &wait.duration_seconds {
+            DurationSeconds::Literal(_) => {}
+            DurationSeconds::Expression(expression) => {
+                let at = with.key("duration_seconds");
+                let reading = reading(Reader::Node);
+                let parsed = expression.parsed();
+                self::expression(findings, &at, parsed, &reading, Stands::Elsewhere);
+            }
+        },
+        Shape::Effect(effect) => {
+            let reading = reading(Reader::Node);
+            for (field, value) in &effect.configuration {
+                let at = with.key(field);
+                formed(findings, &at, value, &reading, Stands::Configuration);
+            }
+        }
+    }
 }
 
 /// Returns the document's nodes and edges, where every node's id and every edge's three fields
@@ -283,7 +288,13 @@ fn guard(
 ) {
     match guard {
         Guard::Expression(expression) => {
-            self::expression(findings, at, expression.parsed(), reading, Stands::Elsewhere);
+            self::expression(
+                findings,
+                at,
+                expression.parsed(),
+                reading,
+                Stands::Elsewhere,
+            );
         }
         Guard::Predicate(predicate) => {
             let written = document.pointer(at.as_str()).unwrap_or(&Value::Null);
