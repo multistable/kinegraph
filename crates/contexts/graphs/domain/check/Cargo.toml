@@ -20,15 +20,18 @@ workspace = true
 # graph gives in its format's own types. `canonical` writes a value's canonical form, and sha2
 # hashes it into its digest. `jsonata` parses an expression and a predicate's path, and
 # `predicate` builds a predicate and a pattern, each within its bounds, which a graph gives.
+# `number` makes a number that the text writes a JSON number.
 # `validator` reads each schema of an effect's manifest and of a document once, holds each
 # literal of a node's configuration and each example to them, and its validators are handed
-# out with a graph.
+# out with a graph. `access` reads a secret's name, as its published language writes one.
 [dependencies]
+access.workspace = true
 canonical.workspace = true
 graphs.workspace = true
 jsonata.workspace = true
 jsonc-parser.workspace = true
 nesting.workspace = true
+number.workspace = true
 pointer.workspace = true
 predicate.workspace = true
 serde_json.workspace = true

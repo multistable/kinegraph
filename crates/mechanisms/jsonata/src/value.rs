@@ -8,9 +8,6 @@ use serde_json::{Map, Number, Value};
 
 use crate::failure::Failure;
 
-/// The largest whole number that a number of `JSONata` holds exactly, 2^53.
-const EXACT: f64 = 9_007_199_254_740_992.0;
-
 /// Returns the value of `tree` over `data`, by `JSONata`'s evaluator that walks the tree,
 /// or `None` where it is missing. It takes `data` whole, since the evaluator reads a value
 /// of its own.
@@ -57,26 +54,10 @@ fn json(value: &JValue) -> Result<Option<Value>, Failure> {
     }))
 }
 
-/// Returns `number` as a JSON number: a whole one where `JSONata` holds it exactly, so that
-/// `100` stays `100` and is never written `100.0`.
+/// Returns `number` as a JSON number, as [`number::json`] makes one, so that `100` stays
+/// `100` and is never written `100.0`; a failure where it is not finite.
 fn json_number(number: f64) -> Result<Number, Failure> {
-    match whole(number) {
-        Some(whole) => Ok(Number::from(whole)),
-        None => Number::from_f64(number).ok_or(Failure::NotFinite),
-    }
-}
-
-/// Returns `number` as a whole number, where it is one that `JSONata` holds exactly.
-pub(crate) fn whole(number: f64) -> Option<i64> {
-    if number.fract() != 0.0 || number.abs() > EXACT {
-        return None;
-    }
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "a whole number within 2^53 is an i64 exactly"
-    )]
-    let whole = number as i64;
-    Some(whole)
+    number::json(number).ok_or(Failure::NotFinite)
 }
 
 /// What no path gives, and an expression may: a value that JSON cannot hold, a stop of

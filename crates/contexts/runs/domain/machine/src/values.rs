@@ -4,6 +4,7 @@
 pub(crate) mod configuration;
 pub(crate) mod guard;
 pub(crate) mod reading;
+pub(crate) mod violation;
 
 use check::Formed;
 use pointer::Pointer;

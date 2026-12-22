@@ -6,9 +6,9 @@
 - **A module imports only what is below it.** `[tool.importlinter]` holds the order, the six contexts as `crates/map.toml` lists them, and a module that no line names is refused: name a new module on its line in the change that adds it. Held by the check `imports`.
 - **Every name has its type:** pyright reads the packages and their tests as strict, and neither `Any` nor `cast` is imported. Held by the check `pyright` and by `ruff/TID251`.
 - **Every family of ruff's rules is on,** and each exception stands in the settings with its reason. Held by the check `ruff`.
-- **A model is written from its schema, never by hand,** by the generator that its head names. Held by the checks `models`, `worker-models`, `manifest-models` and `problem-models`.
+- **A model is written from its schema, never by hand,** by the generator that its head names. Held by the checks `models`, `worker-models`, `manifest-models` and `problem-models`, and by each model's test, which runs its check over a copy with a fault planted, through `python/kinegraph/tests/aids/generated.py`.
 - **A model writes a body and reads a reply; its schema judges a body that another wrote,** as a model takes text for a number and reads null as left out. Held by a reader.
-- **A test file mirrors its module,** under `python/kinegraph/`: `tests/test_<module>.py` for `src/kinegraph/<module>.py`, and `tests/<package>/test_<module>.py` for one inside a package; where a file would pass the size limit, more files `test_<module>_<behaviour>.py` stand beside it while its folder has room, and when it has none, the module's files stand together in a folder named after it, as `tests/worker/`. Held by a reader.
+- **A test file mirrors its module,** under `python/kinegraph/`: `tests/test_<module>.py` for `src/kinegraph/<module>.py`, and `tests/<package>/test_<module>.py` for one inside a package; where a file would pass the size limit, more files `test_<module>_<behaviour>.py` stand beside it while its folder has room, and when it has none, the module's files stand together in a folder named after it, as `tests/worker/`, which holds `serving.py`'s too, the loop that `Worker` runs. Held by a reader.
 - **What more than one test file reads is written once, in a file of its own in `tests/aids/`,** which a test imports by its module's name from any folder of the tests, as the settings `pythonpath` and `extraPaths` name the folder; a fixture that more than one test file takes stands once in `kinegraph/conftest.py`, where pytest finds it for every test file; a test file holds what it alone reads. Held by a reader.
 - **A test ends within 4 seconds, and a warning fails it.** Held by the settings `timeout` and `filterwarnings` in `[tool.pytest.ini_options]`.
 - **The code is read as Python 3.11,** the oldest that the packages support. Held by the setting `pythonVersion` in `[tool.pyright]`.
@@ -31,12 +31,9 @@ Reads from the [Rust library's hub](../crates/sdk/AGENTS.md):
 
 - **handler**: here the `async def` that does a kind's work. A `Worker` takes each decorated handler under `handlers`.
 - **not in form**: the library's own judging raises `NotInForm`, which the worker ends as **not served**, a reply not read.
+- **not served**: here `NotServed` of `serving.py`, with which `run()` ends.
 - **not started**: here `NotStarted` of `server.py`, which `Worker.run` raises, but for a folder of secrets that cannot be named, as the Rust worker's head lists.
-
-Owns:
-
-- **not served**: said of a worker whose server refused a call in a way that asking again does not mend, or handed it a job not in form; `run()` ends with `NotServed`, of `serving.py`, which carries the refusal as a leaf says it.
-- **slot**: room for one attempt that a worker holds at once, which counts until the attempt is over: its settlement answered, or its work ended where it settles nothing; `max_jobs` is how many a worker has. Not graphs' slot, a path in a template.
+- **slot**: here as there, of the `max_jobs` that `Worker` takes; a slot counts until the attempt's work has ended, which cancelled work may run on to, as the Rust worker's head lists.
 
 ## Commands
 

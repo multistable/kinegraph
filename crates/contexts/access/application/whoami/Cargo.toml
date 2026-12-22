@@ -16,3 +16,7 @@ workspace = true
 access.workspace = true
 deployed-spaces.workspace = true
 principals.workspace = true
+
+# `at-once` runs the use case in its tests, over an adapter that answers at once.
+[dev-dependencies]
+at-once.workspace = true

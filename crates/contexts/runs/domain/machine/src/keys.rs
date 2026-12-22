@@ -5,6 +5,7 @@ use std::num::NonZeroU32;
 
 use canonical::{list, text, whole};
 use graphs::Name;
+use runs::record::TokenId;
 use runs::{AttemptKey, FinishKey, JobKey, RunId, Tag, TimerKey, TimerName};
 
 /// Returns the root tag, which has no parts: `[]`.
@@ -87,6 +88,24 @@ pub fn timer_key(
 #[must_use]
 pub fn finish_key(run: &RunId) -> FinishKey {
     FinishKey(list([text(&run.0).as_str(), text("finish").as_str()]))
+}
+
+/// Returns the id of the token that the firing of `node` under `tag` emitted on `port`: the firing and the port (machine §4). A firing emits on a port once, so its token's id is its firing's key and the port. It is the id that a record writes of the token (record §2.4).
+///
+/// `tag` must be a tag that the machine wrote: the id is canonical only where the tag is, and the tag's text is not checked.
+///
+/// # Examples
+///
+/// ```
+/// use graphs::Name;
+/// use kinegraph_machine::{root_tag, token_id};
+///
+/// let token = token_id(&Name("restock".to_owned()), &root_tag(), &Name("main".to_owned()));
+/// assert_eq!(token.0, r#"[["restock",[]],"main"]"#);
+/// ```
+#[must_use]
+pub fn token_id(node: &Name, tag: &Tag, port: &Name) -> TokenId {
+    TokenId(list([firing(node, tag).as_str(), text(&port.0).as_str()]))
 }
 
 /// Returns a firing as a part of a key: the list of its node's id and its tag.

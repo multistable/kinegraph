@@ -8,12 +8,11 @@ use std::sync::Arc;
 use jsonata_core::ast::{AstNode, BinaryOp, PathStep, Stage, UnaryOp};
 use jsonata_core::evaluator::Evaluator;
 use jsonata_core::value::JValue;
-use serde_json::{Number, Value};
+use serde_json::Value;
 
 use crate::path::{Step, index, plain};
 use crate::read::{Read, Within};
 use crate::tree::inside;
-use crate::value::whole;
 
 /// What an expression gives, by the form of its tree. Each case holds what it is worked
 /// out from, its operands, and says what it demands of them; each operand says what it
@@ -100,7 +99,7 @@ impl Gives {
 
 /// Returns what `tree` gives, evaluated over the whole of a value.
 pub(crate) fn gives(tree: &AstNode) -> Gives {
-    Walk { bound: bound(tree) }.gives(tree, &Some(Within::default()))
+    Walk::of(tree).gives(tree, &Some(Within::default()))
 }
 
 /// Where a tree is evaluated: at what a read reaches, or at a place that is not known, as
@@ -109,14 +108,24 @@ type At = Option<Within>;
 
 /// A walk over a tree, which knows the names that the expression binds, so that a bound
 /// name is not taken for `JSONata`'s function of that name.
-struct Walk {
+pub(crate) struct Walk {
     /// The names that the expression binds.
     bound: HashSet<String>,
 }
 
 impl Walk {
+    /// Returns the walk over `tree`, which knows the names that it binds.
+    pub(crate) fn of(tree: &AstNode) -> Self {
+        Self { bound: bound(tree) }
+    }
+
+    /// Returns whether the expression binds `name`.
+    pub(crate) fn binds(&self, name: &str) -> bool {
+        self.bound.contains(name)
+    }
+
     /// Returns what `node` gives, evaluated at `at`.
-    fn gives(&self, node: &AstNode, at: &At) -> Gives {
+    pub(crate) fn gives(&self, node: &AstNode, at: &At) -> Gives {
         match node {
             AstNode::String(text) => Gives::Literal(Value::String(text.clone())),
             AstNode::Number(number) => literal(*number),
@@ -215,7 +224,7 @@ impl Walk {
     /// Returns whether `name` is of one of `JSONata`'s functions, as `jsonata-core`
     /// evaluates a name that nothing binds, where the expression binds no name of it.
     fn function(&self, name: &str) -> bool {
-        !self.bound.contains(name)
+        !self.binds(name)
             && Evaluator::new()
                 .evaluate(&AstNode::Variable(name.to_owned()), &JValue::Null)
                 .is_ok_and(|value| value.is_builtin())
@@ -409,15 +418,13 @@ fn items(input: &Gives) -> At {
     }
 }
 
-/// Returns the literal `number`, as a whole number where it is one.
+/// Returns the literal `number`, as [`number::json`] makes a JSON number of it, and anything
+/// where it makes none.
 fn literal(number: f64) -> Gives {
-    whole(number)
-        .map(Number::from)
-        .or_else(|| Number::from_f64(number))
-        .map_or_else(
-            || Gives::Unknown(Vec::new()),
-            |number| Gives::Literal(Value::Number(number)),
-        )
+    number::json(number).map_or_else(
+        || Gives::Unknown(Vec::new()),
+        |number| Gives::Literal(Value::Number(number)),
+    )
 }
 
 /// Returns the names that `tree` binds: by `:=`, and by `@` and `#`.

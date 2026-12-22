@@ -121,7 +121,7 @@ fn a_reason_is_found_by_its_name_alone() {
 /// Scenario: the title and the fix of every reason are read.
 ///
 /// Expected behavior:
-/// - each opens with a capital and ends with a full stop, and holds no line feed;
+/// - each opens with a capital and ends with a full stop, and holds no line feed and no full stop followed by a space;
 /// - no two reasons share a title, nor a fix;
 /// - no fix is its reason's title.
 #[test]
@@ -133,7 +133,8 @@ fn every_reason_has_two_sentences_of_its_own() {
             assert!(
                 sentence.starts_with(|first: char| first.is_ascii_uppercase())
                     && sentence.ends_with('.')
-                    && !sentence.contains('\n'),
+                    && !sentence.contains('\n')
+                    && !sentence.contains(". "),
                 "{}: {sentence}",
                 reason.name()
             );

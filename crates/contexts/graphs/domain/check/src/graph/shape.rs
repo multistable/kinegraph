@@ -97,8 +97,16 @@ pub struct Effect {
     pub(crate) main_schema: Schema,
     pub(crate) configuration: BTreeMap<String, Formed>,
     pub(crate) config_schema: Schema,
-    pub(crate) failures: BTreeMap<ErrorType, StatedFailure>,
-    pub(crate) details: BTreeMap<ErrorType, Schema>,
+    pub(crate) failures: BTreeMap<ErrorType, Failure>,
+}
+
+/// A failure that an effect's kind states, as the check holds it once: its description, and
+/// the schema of its details with the validator that read it, where the kind states them
+/// (errors §4).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Failure {
+    pub(crate) description: String,
+    pub(crate) details: Option<Schema>,
 }
 
 /// How an effect's work is tried again, resolved once: each field as the node states it, else
@@ -115,15 +123,9 @@ pub struct Retry {
 }
 
 impl Trigger {
-    /// Returns the schema of the event that a start gives, as the document writes it, where
-    /// it writes one.
-    #[must_use]
-    pub fn event_schema(&self) -> Option<&Map<String, Value>> {
-        self.event_schema.as_ref().map(Schema::written)
-    }
-
-    /// Returns the validator of [`Self::event_schema`], which the check read once, where the
-    /// document writes one: a run holds the event to it as it enters (document §5, types §2.5).
+    /// Returns the validator of the event that a start gives, of its `event_schema` as the
+    /// document writes it, which the check read once, where the document writes one: a run
+    /// holds the event to it as it enters (document §5, types §2.5).
     #[must_use]
     pub fn event_validator(&self) -> Option<&Validator> {
         self.event_schema.as_ref().map(Schema::validator)
@@ -211,8 +213,8 @@ impl Effect {
         self.timeout_seconds
     }
 
-    /// Returns the schema of what the node emits on its port `main`: its kind's manifest's, in
-    /// which each position that the manifest leaves to the node with `x-stated-by` is the
+    /// Returns the validator of what the node emits on its port `main`, which the check read
+    /// once, of its kind's manifest's schema, in which each position that the manifest leaves to the node with `x-stated-by` is the
     /// schema that the node's field of that name holds, or, where the node leaves the field
     /// out, `{}`, the schema of `unknown` (manifest §3, types §2.1).
     ///
@@ -222,14 +224,9 @@ impl Effect {
     /// one text `https://json-schema.org/draft/2020-12/schema`, whatever draft it names. It
     /// refuses `x-stated-by` in the node's schema too, so that this schema holds no position
     /// left to a node, whatever the node wrote.
-    #[must_use]
-    pub fn main_schema(&self) -> &Map<String, Value> {
-        self.main_schema.written()
-    }
-
-    /// Returns the validator of [`Self::main_schema`], which the check read once: the
-    /// manifest's, shared by the kind's nodes, where it leaves no position to the node; else
-    /// this node's. A run holds what the node emits on `main` to it.
+    ///
+    /// The validator is the manifest's, shared by the kind's nodes, where it leaves no position
+    /// to the node; else this node's. A run holds what the node emits on `main` to it.
     #[must_use]
     pub fn main_validator(&self) -> &Validator {
         self.main_schema.validator()
@@ -247,13 +244,6 @@ impl Effect {
         &self.configuration
     }
 
-    /// Returns the kind's `config`, as its manifest writes it: the schema of an exact object, which
-    /// the configuration is validated against with its reads resolved (types §2.5).
-    #[must_use]
-    pub fn config_schema(&self) -> &Map<String, Value> {
-        self.config_schema.written()
-    }
-
     /// Returns the validator of the kind's `config`, which the check read once, shared by the
     /// kind's nodes: a run holds the configuration, its reads resolved, to it (types §2.5).
     #[must_use]
@@ -265,10 +255,21 @@ impl Effect {
     /// type, with its description and the schema of its details where it states one; none where
     /// the manifest states none (errors §4). The check refuses an error type that is not of its
     /// form, that does not open with the kind's namespace or that the engine makes, and details
-    /// that are not the schema of an object (manifest §7, 11).
+    /// that are not the schema of an object (manifest §7, 11). The map is made at each call, of
+    /// what the check holds once, beside each one's validator.
     #[must_use]
-    pub fn failures(&self) -> &BTreeMap<ErrorType, StatedFailure> {
-        &self.failures
+    pub fn failures(&self) -> BTreeMap<ErrorType, StatedFailure> {
+        (self.failures.iter())
+            .map(|(error_type, failure)| {
+                let details = (failure.details.as_ref()).map(|details| details.written().clone());
+                let description = failure.description.clone();
+                let failure = StatedFailure {
+                    description,
+                    details,
+                };
+                (error_type.clone(), failure)
+            })
+            .collect()
     }
 
     /// Returns the validator of the `details` that the kind states for `error_type`, which the
@@ -276,7 +277,8 @@ impl Effect {
     /// (errors §4). None where the kind states no failure of that type, or one with no details.
     #[must_use]
     pub fn details_validator(&self, error_type: &ErrorType) -> Option<&Validator> {
-        self.details.get(error_type).map(Schema::validator)
+        let failure = self.failures.get(error_type)?;
+        failure.details.as_ref().map(Schema::validator)
     }
 }
 

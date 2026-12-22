@@ -22,8 +22,8 @@ use serde_json::{Map, Value};
 use validator::Validator;
 
 use crate::findings::{Findings, Object};
-use crate::forms::{Form, NO_EXPRESSION, form};
-use crate::manifested::{HeldTo, stated_by, stated_main, stated_schema, unfit};
+use crate::forms::takes::{self, Because, Takes};
+use crate::manifested::{HeldTo, stated_main, stated_schema, unfit};
 use crate::read::Schema;
 
 /// The fields that an example takes (manifest §4).
@@ -40,22 +40,23 @@ pub(super) struct Holding<'m> {
     /// refused: where it was, its own findings stand alone.
     main: Option<&'m Schema>,
     /// The fields of `config` that hold a schema for a position of `main`.
-    stated_by: BTreeSet<String>,
+    stated_by: &'m BTreeSet<String>,
 }
 
 impl<'m> Holding<'m> {
-    /// Returns what the effect's manifest `object` holds an example to, with `config`, the
-    /// validator of its `config`, and `main`, the schema of `main` with its validator, each
-    /// where it was read and taken.
+    /// Returns what an effect's manifest holds an example to: `config`, the validator of its
+    /// `config`, and `main`, the schema of `main` with its validator, each where it was read
+    /// and taken; and `stated_by`, the fields of `config` that `x-stated-by` names in that
+    /// schema.
     pub(super) fn of(
-        object: &Map<String, Value>,
         config: Option<&'m Validator>,
         main: Option<&'m Schema>,
+        stated_by: &'m BTreeSet<String>,
     ) -> Self {
         Self {
             config,
             main,
-            stated_by: stated_by(object),
+            stated_by,
         }
     }
 }
@@ -97,12 +98,13 @@ fn configuration(
         findings.add(at.clone(), message.to_owned());
         return None;
     };
-    if !literals(findings, at, with) {
+    let literal = Takes::Literal(Because::Example);
+    if takes::formed(findings, at, with, literal, None).is_err() {
         return Some(BTreeMap::new());
     }
     if let Some(validator) = holding.config {
         for unmet in validator.unmet(with) {
-            let (place, message) = unfit(at, with, &unmet, HeldTo::Config);
+            let (place, message) = unfit(at, &unmet, HeldTo::Config);
             findings.add(place, message);
         }
     }
@@ -137,42 +139,8 @@ fn port(findings: &mut Findings, at: &Pointer, port: &Value) -> bool {
 /// to a node taking the schema that the example states there, as [`stated_main`] reads it.
 fn held(findings: &mut Findings, at: &Pointer, output: &Value, validator: &Validator) {
     for unmet in validator.unmet(output) {
-        let (place, message) = unfit(at, output, &unmet, HeldTo::Port("main"));
+        let (place, message) = unfit(at, &unmet, HeldTo::Port("main"));
         findings.add(place, message);
-    }
-}
-
-/// Adds a finding at each object in `value`, at `at`, that is written as an expression is: an
-/// example's configuration has its reads resolved, so it holds literals alone (manifest §4).
-/// Returns whether it adds none.
-fn literals(findings: &mut Findings, at: &Pointer, value: &Value) -> bool {
-    match form(value) {
-        Form::Literal => {}
-        Form::Expression => {
-            let message = "An example's configuration holds literals alone, and this object is \
-                           written as an expression is.";
-            findings.add(at.clone(), message.to_owned());
-            return false;
-        }
-        Form::NoExpression => {
-            findings.add(at.clone(), NO_EXPRESSION.to_owned());
-            return false;
-        }
-    }
-    match value {
-        Value::Object(object) => {
-            let each: Vec<bool> = (object.iter())
-                .map(|(key, value)| literals(findings, &at.key(key), value))
-                .collect();
-            each.into_iter().all(|literal| literal)
-        }
-        Value::Array(items) => {
-            let each: Vec<bool> = (items.iter().enumerate())
-                .map(|(index, value)| literals(findings, &at.index(index), value))
-                .collect();
-            each.into_iter().all(|literal| literal)
-        }
-        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => true,
     }
 }
 
@@ -184,32 +152,14 @@ pub(super) fn examples(object: &Map<String, Value>) -> Vec<Example> {
     (examples.into_iter().flatten())
         .filter_map(|example| {
             let with = example.get("with")?.as_object()?;
+            let with = (with.iter())
+                .map(|(key, value)| Some((key.clone(), Literal::of(value)?)))
+                .collect::<Option<_>>()?;
             Some(Example {
-                with: graphs::Object(
-                    with.iter()
-                        .map(|(key, value)| (key.clone(), literal(value)))
-                        .collect(),
-                ),
+                with: graphs::Object(with),
                 port: Name(example.get("port")?.as_str()?.to_owned()),
                 output: example.get("output")?.clone(),
             })
         })
         .collect()
-}
-
-/// Returns `value`, which holds no expression, as a literal.
-fn literal(value: &Value) -> Literal {
-    match value {
-        Value::Null => Literal::Null,
-        Value::Bool(boolean) => Literal::Boolean(*boolean),
-        Value::Number(number) => Literal::Number(number.clone()),
-        Value::String(text) => Literal::Text(text.clone()),
-        Value::Array(items) => Literal::List(items.iter().map(literal).collect()),
-        Value::Object(object) => Literal::Object(graphs::Object(
-            object
-                .iter()
-                .map(|(key, value)| (key.clone(), literal(value)))
-                .collect(),
-        )),
-    }
 }

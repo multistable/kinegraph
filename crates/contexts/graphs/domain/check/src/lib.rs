@@ -8,7 +8,7 @@
 //! character in a text, outside a text no white space but JSON's four and no character beyond
 //! ASCII, and one value. A pass over the text judges, apart, each character that JSON writes
 //! nowhere or in a text only as an escape, and how deep the text nests, as `nesting` counts it:
-//! one that nests deeper than [`MOST_NESTING`] is refused at the bracket that opens the level
+//! one that nests deeper than [`nesting::DEEPEST`] is refused at the bracket that opens the level
 //! past it, however deep it goes (bounds §1). Of the two faults, the pass's is the one written
 //! first. The parser judges the rest. A `\u` escape that writes half of a surrogate pair
 //! alone, which RFC 8259's grammar writes, is refused too, as `serde_json` refuses it: no
@@ -41,11 +41,12 @@
 //! as its manifest gives them (manifest §2, §3). It refuses a kind with a namespace whose manifest
 //! the lock file does not hold. It refuses a node of any other kind, of a process or a trigger, a
 //! wait's `until`, a message edge, a guard in CEL, and of an effect's node
-//! `non_retryable_error_types`, `connection` and what a template's or a secret's position holds,
+//! `non_retryable_error_types`, `connection` and what a template's position holds,
 //! with a finding that says "This build does not check" and what: the kind with its version, or the field by its name; and so a reference, a
 //! base, an anchor or `$schema` in a schema that a node states for a position of a port, and, in a
 //! port's schema that leaves a position to the node, a `$schema` that is not the one text of
-//! 2020-12, whatever draft it names. A node's schema holds no `x-stated-by` either. A schema is
+//! 2020-12, whatever draft it names. A position that takes a secret holds the read of one alone,
+//! as `forms/reads.rs` says. A node's schema holds no `x-stated-by` either. A schema is
 //! kept as written, but for an effect's schema of `main`, in which each position that the node
 //! states is the node's schema. Each expression is parsed as `JSONata` within its bounds, and each
 //! guard built as an expression or a predicate within its own (bounds §2), before the graph is made
@@ -63,7 +64,7 @@
 //! and `timeout_seconds`, each field the node's, else its manifest's, else document §2's, with the
 //! schema of its `main`, in which a position that the manifest leaves to the node is the node's
 //! schema; its configuration, each field [`Formed`] as a literal or an [`Expression`] by what its
-//! position takes, the schema of its kind's `config`, and the failures that its kind states. A
+//! position takes, the validator of its kind's `config`, and the failures that its kind states. A
 //! document's findings stand in the order of the places that they point at, as the file writes
 //! them, and then by message as text (types §3).
 //!
@@ -95,6 +96,9 @@
 //! version, by their forms alone, judging nothing; not the kinds that a configuration lists in a
 //! field that its kind's manifest marks `node_kinds`. A [`Finding`] becomes a
 //! deployment's, `graphs::Finding`, with no file, line or column (types §3).
+//! [`NODE_FIELDS`] and [`RUN_FIELDS`] state once the fields at which a node is read and the keys
+//! of the run, in document §4's order, by which the check judges a read and the machine builds
+//! what a run's expressions read.
 
 mod attempts;
 mod check;
@@ -114,6 +118,7 @@ mod structure;
 pub use check::check;
 pub use digest::digest;
 pub use findings::{Finding, Location};
+pub use forms::reads::{NODE_FIELDS, RUN_FIELDS};
 pub use graph::{
     Case, Choice, DurationSeconds, Edge, Effect, Expression, Formed, Graph, Guard, Mode, Node,
     Retry, Shape, Transform, Trigger, Wait,
@@ -121,4 +126,3 @@ pub use graph::{
 pub use lock::{LockFile, Manifest, ManifestFindings, check_lock_file, check_manifest};
 pub use names::{Named, named};
 pub use parse::{Parsed, parse};
-pub use scan::MOST_NESTING;

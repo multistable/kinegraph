@@ -9,17 +9,18 @@
 //! file's check read, each keyword that it does not meet a finding in our words. What this build
 //! does not check is refused, never tried: a node of a kind whose manifest states
 //! `non_retryable_error_types` or `connection`; a node's own `non_retryable_error_types` and
-//! `connection`; what a position that takes a template or a secret holds; and, in a schema that
+//! `connection`; what a position that takes a template holds; and, in a schema that
 //! a field named by `x-stated-by` holds, a reference, a base, an anchor, which would be resolved
 //! against the port's whole schema, or `$schema`, since the draft of such a schema is not the
 //! schema's to name. Such a schema holds no `x-stated-by` either: that
 //! keyword marks a position of a manifest's port. It is read by the validator, as `config` is,
-//! and what the validator does not read in it is refused (manifest §3). An expression stands where its position takes
+//! and what the validator does not read in it is refused (manifest §3). A position that takes a
+//! secret holds the read of one alone, as `forms/reads.rs` says. An expression stands where its position takes
 //! one, parsed within its bounds (bounds §2), and the judgment of each field gives it by its form.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
-use graphs::{ErrorType, Name, StatedFailure};
+use graphs::{ErrorType, Name};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 use validator::{Unmet, Validator};
@@ -29,7 +30,7 @@ use crate::findings::{Findings, Object, Refused};
 use crate::forms::Form;
 use crate::forms::form;
 use crate::forms::takes::{self, Because, Position, Takes};
-use crate::graph::{Effect, Formed, Shape};
+use crate::graph::{Effect, Failure, Formed, Shape};
 use crate::kinds::Ports;
 use crate::lock::Manifest;
 use crate::lock::schemas;
@@ -79,8 +80,10 @@ pub(crate) fn judge(
         let empty = Value::Object(Map::new());
         let validator = manifest.schemas().config.as_ref().map(Schema::validator);
         match object.get("with") {
-            Some(with) => configuration(findings, &at.key("with"), with, config, stated, validator),
-            None => configuration(findings, at, &empty, config, stated, validator),
+            Some(with) => {
+                configuration(findings, &at.key("with"), with, config, manifest, validator)
+            }
+            None => configuration(findings, at, &empty, config, manifest, validator),
         }
     });
     let ports = [Name::main(), Name::error()]
@@ -93,7 +96,7 @@ pub(crate) fn judge(
 }
 
 /// Judges `with`, a node's configuration at `at`, by `config`, the schema of an exact object
-/// that the kind's manifest, `stated`, gives it: no field that `config` does not declare, each
+/// that the kind's `manifest` gives it: no field that `config` does not declare, each
 /// that `config`'s own `required` names, and in each field a form that its position takes, as
 /// the table of `takes.rs` says. `with` is an empty object where the node writes none, at the
 /// node. Each literal part of a field is held to `config` at its position, where a schema
@@ -104,7 +107,7 @@ fn configuration(
     at: &Pointer,
     with: &Value,
     config: &Value,
-    stated: &Map<String, Value>,
+    manifest: &Manifest,
     validator: Option<&Validator>,
 ) -> Option<BTreeMap<String, Formed>> {
     let empty = Map::new();
@@ -122,7 +125,7 @@ fn configuration(
     }
     let root = Position::root(config);
     let whole = root.takes().unwrap_or(Takes::Literal(Because::Manifest));
-    let stated_by = stated_by(stated);
+    let stated_by = &manifest.schemas().stated_by;
     let fields: Vec<_> = with
         .iter()
         .filter(|(field, _)| declared.contains_key(field.as_str()))
@@ -160,7 +163,7 @@ fn held(
                 return;
             };
             for unmet in validator.unmet(value) {
-                let (place, message) = unfit(at, value, &unmet, HeldTo::Config);
+                let (place, message) = unfit(at, &unmet, HeldTo::Config);
                 findings.add(place, message);
             }
         }
@@ -210,21 +213,16 @@ impl HeldTo<'_> {
     }
 }
 
-/// Returns the finding of `unmet`, a keyword that `value`, a literal at `at`, does not meet:
-/// where it stands, and what the schema that it is `held_to` takes there and what stands
-/// there, in our words: the one sentence of such a keyword, of a node's configuration and of an
+/// Returns the finding of `unmet`, a keyword that a literal at `at` does not meet: where it
+/// stands, and what the schema that it is `held_to` takes there and what stands there, in the
+/// validator's words: the one sentence of such a keyword, of a node's configuration and of an
 /// example alike. A key that is not there is found at the object that does not hold it, and so
 /// is a key that does not fit, which the validator says of the object's keys.
-pub(crate) fn unfit(
-    at: &Pointer,
-    value: &Value,
-    unmet: &Unmet,
-    held_to: HeldTo<'_>,
-) -> (Pointer, String) {
+pub(crate) fn unfit(at: &Pointer, unmet: &Unmet, held_to: HeldTo<'_>) -> (Pointer, String) {
     let mut steps: Vec<String> = unmet.at.steps().collect();
     let expectation = unmet.expectation();
     let schema = held_to.named();
-    let message = match value.pointer(unmet.at.as_str()) {
+    let message = match unmet.found_in_words() {
         None => {
             let key = Value::from(steps.pop().unwrap_or_default());
             format!("This object does not hold {key}, and the {schema} takes {expectation} here.")
@@ -233,25 +231,10 @@ pub(crate) fn unfit(
             "The {schema} takes {expectation} here, and this object holds a key that does not \
              fit."
         ),
-        Some(found) => {
-            let found = kind(found);
-            format!("The {schema} takes {expectation} here, and this value is {found}.")
-        }
+        Some(found) => format!("The {schema} takes {expectation} here, and this value is {found}."),
     };
     let place = steps.iter().fold(at.clone(), |place, step| place.key(step));
     (place, message)
-}
-
-/// Returns the kind of `value`, in our words.
-fn kind(value: &Value) -> &'static str {
-    match value {
-        Value::Null => "null",
-        Value::Bool(_) => "a boolean",
-        Value::Number(_) => "a number",
-        Value::String(_) => "text",
-        Value::Array(_) => "a list",
-        Value::Object(_) => "an object",
-    }
 }
 
 /// Adds a finding at each keyword that `schema`, the schema that a node's field at `at` states
@@ -331,25 +314,6 @@ fn unstated(keyword: &str) -> Option<String> {
     }
 }
 
-/// Returns the fields of `config` that `x-stated-by` names in the schema of the manifest's
-/// port `main`, each of which holds a schema on a node (manifest §3).
-pub(crate) fn stated_by(stated: &Map<String, Value>) -> BTreeSet<String> {
-    let mut named = BTreeSet::new();
-    let schema = stated
-        .get("ports")
-        .and_then(|ports| ports.get("main"))
-        .and_then(|main| main.get("schema"))
-        .and_then(Value::as_object);
-    if let Some(schema) = schema {
-        schemas::positions(schema, &Pointer::root(), &mut |position, _| {
-            if let Some(field) = position.get("x-stated-by").and_then(Value::as_str) {
-                named.insert(field.to_owned());
-            }
-        });
-    }
-    named
-}
-
 /// Returns the shape of a node of an effect, `object`, by its kind's `manifest`: its `retry`
 /// and `timeout_seconds` resolved, the schema of what it emits on `main`, its `configuration` by
 /// form, as [`configuration`] judged it, its kind's `config`, and the failures that its kind
@@ -372,13 +336,13 @@ fn effect(
     let with = object.get("with").and_then(Value::as_object);
     let with_at = with.map_or_else(|| at.clone(), |_| at.key("with"));
     let mut given = BTreeMap::new();
-    for field in stated_by(stated) {
-        let Some(value) = with.and_then(|with| with.get(&field)) else {
+    for field in &read.stated_by {
+        let Some(value) = with.and_then(|with| with.get(field)) else {
             continue;
         };
         match (value, form(value)) {
             (Value::Object(schema), Form::Literal) => {
-                given.insert(field, schema.clone());
+                given.insert(field.clone(), schema.clone());
             }
             (_, Form::Literal | Form::Expression | Form::NoExpression) => return None,
         }
@@ -393,15 +357,18 @@ fn effect(
         main_schema,
         configuration,
         config_schema: read.config.clone()?,
-        failures: failures(stated.get("failures"))?,
-        details: read.details.clone(),
+        failures: failures(stated.get("failures"), &read.details)?,
     }))
 }
 
-/// Returns the failures that `failures`, a manifest's field as written, states, by error type;
-/// none stated where it is left out (errors §4). None where one is not of its form, which the
-/// lock file's check refuses.
-fn failures(failures: Option<&Value>) -> Option<BTreeMap<ErrorType, StatedFailure>> {
+/// Returns the failures that `failures`, a manifest's field as written, states, by error type,
+/// each with its `details` as `read`, the schemas that the lock file's check read, holds them;
+/// none stated where it is left out (errors §4). None where one is not of its form, or its
+/// `details` were not read, which the lock file's check refuses.
+fn failures(
+    failures: Option<&Value>,
+    read: &BTreeMap<ErrorType, Schema>,
+) -> Option<BTreeMap<ErrorType, Failure>> {
     let Some(failures) = failures else {
         return Some(BTreeMap::new());
     };
@@ -409,16 +376,17 @@ fn failures(failures: Option<&Value>) -> Option<BTreeMap<ErrorType, StatedFailur
         .as_object()?
         .iter()
         .map(|(error_type, failure)| {
+            let error_type = ErrorType(error_type.clone());
             let description = failure.get("description")?.as_str()?.to_owned();
             let details = match failure.get("details") {
-                Some(details) => Some(details.as_object()?.clone()),
+                Some(_) => Some(read.get(&error_type)?.clone()),
                 None => None,
             };
-            let failure = StatedFailure {
+            let failure = Failure {
                 description,
                 details,
             };
-            Some((ErrorType(error_type.clone()), failure))
+            Some((error_type, failure))
         })
         .collect()
 }

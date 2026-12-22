@@ -9,8 +9,8 @@ use found::Found;
 use graphs::{AnotherAttempt, EngineErrorType, Name};
 use pointer::Pointer;
 use runs::{
-    Attempt, AttemptKey, Command, ConnectionNotFound, Error, Failure, Firing, Instant, JobKey,
-    OpenJob, Phase, Reached, SecretNotFound, Settlement, State, Taken, Violation,
+    Attempt, AttemptKey, Command, Error, Failure, Firing, Instant, JobKey, OpenJob, Phase, Reached,
+    Settlement, State, Taken, Violation, attempt_error_details,
 };
 use serde_json::{Map, Value, json};
 use validator::{Unmet, Validator};
@@ -18,7 +18,7 @@ use validator::{Unmet, Validator};
 use crate::phase::advance;
 use crate::values::configuration::resolve_configuration;
 use crate::values::reading::node_sources;
-use crate::violation::{held, violation};
+use crate::values::violation::{violated, violation};
 use crate::{attempt_key, errors, job_key, ready};
 
 /// What an effect's firing comes to as it starts (machine §5.2).
@@ -30,7 +30,7 @@ pub(crate) enum Begun {
 }
 
 /// What a settlement comes to once it is judged (machine §5.3).
-enum Judged {
+pub(crate) enum Judged {
     /// A result that passes the schema of `main`.
     Passed(Value),
     /// A failed attempt.
@@ -66,7 +66,7 @@ pub(crate) fn first_attempt(
             return Begun::Failed(errors::expression_failed(&failed.position));
         }
     };
-    if let Some(violation) = held(effect.config_validator(), &Value::Object(config.clone())) {
+    if let Some(violation) = violated(effect.config_validator(), &Value::Object(config.clone())) {
         return Begun::Failed(errors::config_violated(&violation));
     }
     let job = job_key(&state.run, &firing.node, &firing.tag);
@@ -227,7 +227,7 @@ fn run(
 }
 
 /// Returns the node `id` of `graph` with its effect, or none where it is not an effect's.
-fn effect_of<'g>(graph: &'g Graph, id: &Name) -> Option<(&'g Node, &'g Effect)> {
+pub(crate) fn effect_of<'g>(graph: &'g Graph, id: &Name) -> Option<(&'g Node, &'g Effect)> {
     let node = graph.node(id)?;
     match node.shape() {
         Shape::Effect(effect) => Some((node, effect)),
@@ -236,9 +236,9 @@ fn effect_of<'g>(graph: &'g Graph, id: &Name) -> Option<(&'g Node, &'g Effect)> 
 }
 
 /// Returns what `settlement` of an attempt at the work of `effect` comes to (machine §5.3, errors §4).
-fn judged(effect: &Effect, settlement: &Settlement) -> Judged {
+pub(crate) fn judged(effect: &Effect, settlement: &Settlement) -> Judged {
     match settlement {
-        Settlement::Result(result) => match held(effect.main_validator(), result) {
+        Settlement::Result(result) => match violated(effect.main_validator(), result) {
             None => Judged::Passed(result.clone()),
             Some(violation) => Judged::Failed(FailedAttempt {
                 error: errors::result_violated(&violation),
@@ -279,8 +279,8 @@ fn failure_violation(effect: &Effect, failure: &Failure) -> Option<Violation> {
     let read = if effect.failures().contains_key(error_type) {
         effect.details_validator(error_type).map(Ok)
     } else if let Some(made) = EngineErrorType::of(error_type).filter(|made| made.in_a_failure()) {
-        // A row's schema is its type's in the published language, which the validator reads, as `a_library_type_s_failure_is_held_to_its_row`, which passes a failure of each row's type, holds; one that it did not read is answered below as details that do not pass.
-        row = row_details(made).map(|schema| Validator::new(&Value::Object(schema)));
+        // A row's schema is its type's in the published language, which the validator reads, as `a_library_type_s_failure_is_validated_against_its_row`, which passes a failure of each row's type, holds; one that it did not read is answered below as details that do not pass.
+        row = attempt_error_details(made).map(|schema| Validator::new(&schema));
         row.as_ref().map(Result::as_ref)
     } else {
         let types = (effect.failures().keys().cloned())
@@ -315,44 +315,11 @@ fn failure_violation(effect: &Effect, failure: &Failure) -> Option<Violation> {
         (None, None) => None,
         (None | Some(Err(_)), Some(_)) => unmet("false", Value::Bool(false), Found::Object),
         (Some(_), None) => unmet("required", json!(["details"]), Found::Missing),
-        (Some(Ok(validator)), Some(details)) => held(validator, &Value::Object(details.clone()))
-            .map(|violation| Violation {
+        (Some(Ok(validator)), Some(details)) => {
+            violated(validator, &Value::Object(details.clone())).map(|violation| Violation {
                 at: (violation.at.steps()).fold(details_at.clone(), |at, step| at.key(&step)),
                 ..violation
-            }),
-    }
-}
-
-/// Returns the schema of the `details` that the row of errors §3.1 states for `made`, one of the four that a library or a provider makes, each as its type of the published language states it, or none where it states none: `attempt.crashed`, and every type that is not of the four, whose `details` no failure is judged by here.
-fn row_details(made: EngineErrorType) -> Option<Map<String, Value>> {
-    match made {
-        EngineErrorType::SecretNotFound => SecretNotFound::schema().as_object().cloned(),
-        EngineErrorType::ConnectionNotFound => ConnectionNotFound::schema().as_object().cloned(),
-        EngineErrorType::ConfigViolated => Violation::schema().as_object().cloned(),
-        EngineErrorType::AttemptCrashed
-        | EngineErrorType::AttemptLost
-        | EngineErrorType::AttemptTimedOut
-        | EngineErrorType::AttemptNoWorker
-        | EngineErrorType::AttemptNoRunner
-        | EngineErrorType::ClosingMissing
-        | EngineErrorType::ResultViolated
-        | EngineErrorType::FailureViolated
-        | EngineErrorType::ExpressionFailed
-        | EngineErrorType::EmissionViolated
-        | EngineErrorType::CollectToleranceExceeded
-        | EngineErrorType::CallNotLive
-        | EngineErrorType::CallNotCallable
-        | EngineErrorType::CallArgumentsViolated
-        | EngineErrorType::CallTooDeep
-        | EngineErrorType::CallNotCompleted
-        | EngineErrorType::RunEnded
-        | EngineErrorType::ItemUpstreamFailed
-        | EngineErrorType::ItemSkipped
-        | EngineErrorType::RunUnansweredFailure
-        | EngineErrorType::RunStalled
-        | EngineErrorType::RunNoOutput
-        | EngineErrorType::EngineFailed
-        | EngineErrorType::EngineLost
-        | EngineErrorType::SubscriptionNoResult => None,
+            })
+        }
     }
 }

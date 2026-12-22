@@ -21,8 +21,8 @@ fn unread(schema: &Value) -> Option<Unread> {
 /// as a schema in a file that is, by a relative name and under a base that `$id` gives; a `$ref`
 /// to a pointer and to an anchor that the schema does not hold, in either draft; a `$ref` whose
 /// percent-encoding no URI writes, one whose pointer is percent-encoded as no UTF-8, one that
-/// indexes a list by a word, and one that is no URI; and a `$dynamicRef` to an anchor that it
-/// does not hold.
+/// indexes a list by a word, and one that is no URI reference; and a `$dynamicRef` to an anchor
+/// that it does not hold.
 ///
 /// Expected behavior:
 /// - each is `Unread::Reference`, the schema in a file that is there among them, since nothing
@@ -83,11 +83,13 @@ fn a_reference_into_the_schema_resolves() {
     }
 }
 
-/// A pattern that the `regex` crate does not read is unread, at the pattern, in either draft.
+/// A pattern that the `regex` crate does not build is unread, at the pattern, in either draft:
+/// one that it does not read, and one too large for it, since a schema's pattern has no bound of
+/// its own.
 ///
-/// Scenario: a `pattern` with a look-ahead, one with a back-reference and one that is not
-/// closed, in the 2020-12 draft and in Draft 7; and a key of `patternProperties` with a
-/// look-ahead.
+/// Scenario: a `pattern` with a look-ahead, one with a back-reference, one that is not closed
+/// and one too large for the crate to build, in the 2020-12 draft and in Draft 7; and a key of
+/// `patternProperties` with a look-ahead.
 ///
 /// Expected behavior:
 /// - each is `Unread::Pattern`, at the pointer to the `pattern` or to the key.
@@ -95,7 +97,7 @@ fn a_reference_into_the_schema_resolves() {
 fn a_pattern_that_the_regex_crate_does_not_read_is_unread() {
     let draft_7 = "http://json-schema.org/draft-07/schema#";
     let at = |at: &str| Some(Unread::Pattern { at: crate::at(at) });
-    for pattern in ["(?=a)", "(a)\\1", "("] {
+    for pattern in ["(?=a)", "(a)\\1", "(", "a{1000}{1000}"] {
         let schema = json!({"properties": {"a": {"pattern": pattern}}});
         assert_eq!(unread(&schema), at("/properties/a/pattern"), "{schema}");
         let schema = json!({"$schema": draft_7, "properties": {"a": {"pattern": pattern}}});
@@ -146,9 +148,9 @@ fn a_pattern_is_read_as_the_regex_crate_reads_one() {
 /// A schema that its draft's own schema refuses is unread, at the pointer to what it refuses.
 ///
 /// Scenario: a `type` that is a number, one that names no type, a `minimum` that is text, a
-/// `$schema` that is no text, a root `$id` that is no URI, in two forms and in either draft,
-/// and, in Draft 7, a `contentMediaType` that is a number and a `required` that names one key
-/// twice.
+/// `$schema` that is no text, a root `$id` with a fragment, which the 2020-12 draft's own schema
+/// refuses, and, in Draft 7, a `contentMediaType` that is a number and a `required` that names
+/// one key twice.
 ///
 /// Expected behavior:
 /// - each is `Unread::Schema`, at the pointer to the keyword that is wrong.
@@ -163,10 +165,7 @@ fn a_schema_that_its_draft_refuses_is_unread() {
         ),
         (json!({"minimum": "1"}), "/minimum"),
         (json!({"$schema": 5}), "/$schema"),
-        (json!({"$id": "a b c"}), "/$id"),
-        (json!({"$id": "http://[bad"}), "/$id"),
-        (json!({"$schema": draft_7, "$id": "a b c"}), "/$id"),
-        (json!({"$schema": draft_7, "$id": "http://[bad"}), "/$id"),
+        (json!({"$id": "https://shop.test/c.json#frag"}), "/$id"),
         (
             json!({"$schema": draft_7, "required": ["a", "a"]}),
             "/required",
@@ -181,6 +180,25 @@ fn a_schema_that_its_draft_refuses_is_unread() {
             Some(Unread::Schema { at: crate::at(at) }),
             "{schema}"
         );
+    }
+}
+
+/// A root's `$id` that is no URI reference is unread as such, in either draft, before its
+/// draft's own schema is asked.
+///
+/// Scenario: a root `$id` of `a b c`, of `http://[bad` and of 5, each in the 2020-12 draft and in
+/// Draft 7.
+///
+/// Expected behavior:
+/// - each is `Unread::Id`, at `/$id`.
+#[test]
+fn a_root_id_that_is_no_uri_reference_is_unread() {
+    let draft_7 = "http://json-schema.org/draft-07/schema#";
+    for id in [json!("a b c"), json!("http://[bad"), json!(5)] {
+        for schema in [json!({"$id": id}), json!({"$schema": draft_7, "$id": id})] {
+            let at = crate::at("/$id");
+            assert_eq!(unread(&schema), Some(Unread::Id { at }), "{schema}");
+        }
     }
 }
 
