@@ -3,8 +3,12 @@
 
 Each push to `main` that changes what the release is built from makes a development
 build: the workflow `.github/workflows/release.yml` builds every artefact once,
-proves each on its own platform, lists them in `SHA256SUMS`, attests them, and
-publishes them under one name, `dev-<commit>`, the full commit id. The files go to
+lists them in `SHA256SUMS`, attests them, and publishes them under one name,
+`dev-<commit>`, the full commit id. It publishes once the Linux programs have run on
+Alpine and the clients have read what the program says. The same run also runs each
+platform's program on its own platform and is red when one fails, but the
+development build does not wait for those runs: GitHub's Apple-silicon runner often
+does not come at all. A release waits for every run. The files go to
 a pre-release of that tag on GitHub, and the image to
 `ghcr.io/multistable/kinegraph:dev-<commit>`. A push that changes nothing the
 release is built from makes none, so the newest `dev-<commit>` is the last commit

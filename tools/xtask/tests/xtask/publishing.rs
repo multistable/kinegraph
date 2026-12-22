@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The publishing jobs of `release.yml`: when they run, and the exact text of what runs while the release is dry; and where each program is built and run.
+//! The publishing jobs of `release.yml`: when they run, what they wait on, and the exact text of what runs while the release is dry; and where each program is built and run.
 
 use crate::workflow::{held, steps};
 
@@ -222,6 +222,30 @@ fn head_line<'a>(workflow: &'a str, job: &str, key: &str) -> &'a str {
     head.lines()
         .find_map(|line| line.strip_prefix(&format!("    {key}: ")))
         .unwrap()
+}
+
+/// A release waits on every run of the program, and a development build on none of `prove`, whose Apple-silicon runner often does not come.
+///
+/// Scenario: the `needs` of each publishing job and of the job `dev` of `release.yml` are read.
+///
+/// Expected behavior:
+/// - `publish-npm` needs `attest` and every job that runs the program: `prove`, `prove-musl` and `prove-clients`; each later publishing job needs the one before it;
+/// - `dev` needs `attest`, `prove-musl` and `prove-clients`, and not `prove`.
+#[test]
+fn a_release_waits_on_every_run_and_a_development_build_on_no_run_of_prove() {
+    let release = held("workflows/release.yml");
+    assert_eq!(
+        head_line(&release, "publish-npm", "needs"),
+        "[plan, attest, prove, prove-musl, prove-clients]"
+    );
+    for pair in PUBLISHING.windows(2) {
+        let before = format!("[plan, {}]", pair[0]);
+        assert_eq!(head_line(&release, pair[1], "needs"), before, "{}", pair[1]);
+    }
+    assert_eq!(
+        head_line(&release, "dev", "needs"),
+        "[attest, prove-musl, prove-clients]"
+    );
 }
 
 /// Each program is built on its platform's builder and run on its runner, and a macOS program is held to its processor and its signature before it is packed.

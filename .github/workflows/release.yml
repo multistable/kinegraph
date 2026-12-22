@@ -920,7 +920,10 @@ jobs:
   dev:
     name: development build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'multistable/kinegraph'
-    needs: [attest, prove, prove-musl, prove-clients]
+    # It waits on no run of `prove`, whose Apple-silicon runner often does not come at
+    # all: a development build is no release. `prove` still runs each platform's program
+    # in the same run, red when one fails, and each publishing job still needs it.
+    needs: [attest, prove-musl, prove-clients]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
