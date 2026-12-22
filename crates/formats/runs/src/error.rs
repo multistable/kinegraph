@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An error: what a run ends with where it fails, and what a firing fails with (errors §1).
+//! An error: what a run ends with where it fails, and what a firing fails with (errors §1), and the details of two of the error types as types of their own (errors §3.1).
+
+mod details;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 
 use graphs::ErrorType;
+
+pub use details::{ConnectionNotFound, SecretNotFound, SecretWhat};
 
 /// An error: its type, text for a person, and the details that its type states.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
