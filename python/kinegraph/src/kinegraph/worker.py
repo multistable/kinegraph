@@ -32,6 +32,9 @@ Laws:
   says so of every attempt that it took, whether or not the attempt's task had begun, and a stop
   runs no step of a handler.
 
+This build leaves out a beat while a settlement is asked again, in both libraries: a `settle`
+refused for more than 90 seconds loses its attempt, against worker §4.
+
 The handlers run on the worker's one event loop, beside its calls. A handler that holds the loop,
 as code that is not `async` does, holds the beats of every attempt for as long, and one that holds
 it for 90 seconds loses them all (worker §4).
