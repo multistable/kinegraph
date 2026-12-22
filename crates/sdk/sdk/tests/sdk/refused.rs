@@ -234,26 +234,19 @@ enum Wrapping {
     },
 }
 
-/// How a parcel is packed, each field of each variant described.
-#[derive(Serialize, Deserialize, JsonSchema)]
-enum Packing {
-    /// Loose.
-    Loose,
-    /// In a crate of a size.
-    Crated(u32),
-    /// In a box.
-    Boxed {
-        /// The box's width.
-        width: u32,
-    },
-}
-
-/// What a packed parcel takes: how it is packed.
+/// A note, of one field that says nothing of itself.
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct Packed {
-    /// How it is packed.
-    packing: Packing,
+struct Note {
+    text: String,
+}
+
+/// What a noted order takes: a note.
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Noted {
+    /// The note.
+    note: Note,
 }
 
 /// What a wrapped parcel takes: how it is wrapped.
@@ -274,11 +267,10 @@ struct Window {
 
 /// Every field has a description at any depth: of a type that a field names, of a variant of an enum, and of a failure's details.
 ///
-/// Scenario: kinds are made whose configuration names a type with a field that has no doc comment; whose configuration names an enum with a variant of such a field; and that states a failure whose details are of a type with one.
+/// Scenario: kinds are made whose configuration names a type with a field that has no doc comment; whose configuration names a type of that one field alone; whose configuration names an enum with a variant of such a field; and that states a failure whose details are of a type with one.
 ///
 /// Expected behavior:
-/// - each is refused, and the refusal names the type that the schema is of and the field;
-/// - an enum whose variants hold values, each field of which is described, is not refused: a variant is described by its own doc comment.
+/// - each is refused, and the refusal names the type that the schema is of and the field: a type of one field is no variant of an enum.
 #[test]
 fn a_field_with_no_description_is_refused_at_any_depth() {
     const CLOSED: StatedFailure<Window> = StatedFailure::new("shop.closed", "Closed.");
@@ -298,8 +290,15 @@ fn a_field_with_no_description_is_refused_at_any_depth() {
         },
     };
 
+    let noted = Noted {
+        note: Note {
+            text: "t".to_owned(),
+        },
+    };
+
     let refusals = [
         refused(parcel, slip.clone()),
+        refused(noted, slip.clone()),
         refused(wrapped, slip),
         refusal("shop.refund@1", |kind| kind.failure(&CLOSED)),
     ];
@@ -308,22 +307,54 @@ fn a_field_with_no_description_is_refused_at_any_depth() {
         refusals,
         [
             "shop.order@1: Parcel: every field has a description, a doc comment, and `street` has none",
+            "shop.order@1: Noted: every field has a description, a doc comment, and `text` has none",
             "shop.order@1: Wrapped: every field has a description, a doc comment, and `height` has none",
             "shop.refund@1: Window: every field has a description, a doc comment, and `closes_at` has none",
         ]
     );
-    let packed = effect("shop.pack@1", "Pack.", |_job: Job, _config: Packed| async {
-        Ok::<Receipt, Failed>(Receipt {
-            refund_id: "r".to_owned(),
-        })
-    })
-    .example(
-        Packed {
-            packing: Packing::Boxed { width: 1 },
+}
+
+/// What an order takes, which its schema says is an object and which serde writes and reads as a text.
+#[derive(JsonSchema)]
+#[schemars(deny_unknown_fields)]
+struct Texted {
+    /// The order.
+    order_id: String,
+}
+
+impl Serialize for Texted {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.order_id)
+    }
+}
+
+impl<'de> Deserialize<'de> for Texted {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        String::deserialize(deserializer).map(|order_id| Self { order_id })
+    }
+}
+
+/// A configuration that serde writes as no object, where its schema says it is one, is refused.
+///
+/// Scenario: a kind takes a type whose schema is an exact object, which serde writes and reads as a text, by code written by hand.
+///
+/// Expected behavior:
+/// - it is refused as an example's configuration written as a text.
+#[test]
+fn a_configuration_that_serde_writes_as_no_object_is_refused() {
+    let slip = Receipt {
+        refund_id: "r".to_owned(),
+    };
+
+    let refusal = refused(
+        Texted {
+            order_id: "o1".to_owned(),
         },
-        Receipt {
-            refund_id: "r".to_owned(),
-        },
+        slip,
     );
-    assert!(packed.manifest().is_ok(), "{:?}", packed.manifest());
+
+    assert_eq!(
+        refusal,
+        "shop.order@1: an example's configuration is written as `\"o1\"`, and a configuration is an object"
+    );
 }

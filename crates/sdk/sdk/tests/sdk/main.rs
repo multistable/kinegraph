@@ -14,6 +14,8 @@ mod reading;
 #[cfg(test)]
 mod refused;
 #[cfg(test)]
+mod representations;
+#[cfg(test)]
 mod secrets;
 #[cfg(test)]
 mod shop;
