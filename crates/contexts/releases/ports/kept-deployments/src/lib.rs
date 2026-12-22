@@ -3,6 +3,8 @@
 //!
 //! A revision is kept as the texts of its document and its manifests, a [`Kept`], and read back as those texts, byte for byte: what keeps them judges nothing, so a build parses and checks again whatever it reads back. A deployment is kept with the revisions that it made live, numbered in its space from 1 with no gap, over the number that it was judged against; where another was kept in the space since, it is [`NotKept::Moved`] and nothing of it is kept, so no deployment is kept over what it did not judge.
 //!
+//! Of what deployments §5 says is kept of a deployment, this build keeps its number and what it made live. Who made it and when, its labels and its evidence are not kept: `deploy` takes no labels and no evidence in this build, and no call of it reads a deployment back by its number. So [`suite`] holds an adapter to what [`KeptDeployments::live`], [`KeptDeployments::revisions`] and [`KeptDeployments::workflows`] answer after each deployment, and to nothing else of the deployment itself.
+//!
 //! Each adapter passes [`suite`], which it is handed empty. An adapter whose store can fail to answer holds its [`Unavailable`] in its own tests, since only it can make its store stop. [`at_once`] runs the suite, or a caller of the port, over an adapter that answers at once, with no runtime.
 
 mod suite;
