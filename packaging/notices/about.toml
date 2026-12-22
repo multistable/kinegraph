@@ -6,7 +6,7 @@
 # crate the program links, which each archive, wheel and image holds.
 # `accepted` is `allow` of `deny.toml`, the project's licence policy; the
 # producer's cases hold that the two lists are the same.
-accepted = ["Apache-2.0", "MIT", "MIT-0", "Unicode-3.0", "Zlib"]
+accepted = ["Apache-2.0", "BSD-3-Clause", "ISC", "MIT", "MIT-0", "Unicode-3.0", "Zlib"]
 targets = [
     "aarch64-apple-darwin",
     "x86_64-apple-darwin",

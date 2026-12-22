@@ -205,7 +205,7 @@ fn tally(
         }
     }
     for (firing, reached) in &step.state.firings {
-        let node = graph.nodes().iter().find(|node| node.id() == &firing.node);
+        let node = graph.node(&firing.node);
         let choice = match node.map(check::Node::shape) {
             Some(check::Shape::Choice(choice)) => Some(choice),
             Some(

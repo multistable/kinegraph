@@ -69,14 +69,19 @@ fn document(
     document
 }
 
+/// Returns the lock file that the check makes of one that holds `manifests`.
+#[cfg(test)]
+fn lock_file(manifests: &[serde_json::Value]) -> check::LockFile {
+    let lock = serde_json::json!({"lock": 1, "kinds": manifests}).to_string();
+    check::check_lock_file(&check::parse(&lock, None).unwrap()).unwrap()
+}
+
 /// Returns the graph that the check makes of `document`, beside a lock file that holds `manifests`.
 #[cfg(test)]
 fn graph_beside(document: &serde_json::Value, manifests: &[serde_json::Value]) -> check::Graph {
-    let lock = serde_json::json!({"lock": 1, "kinds": manifests}).to_string();
-    let lock_file = check::check_lock_file(&check::parse(&lock, None).unwrap()).unwrap();
     check::check(
         &check::parse(&document.to_string(), None).unwrap(),
-        &lock_file,
+        &lock_file(manifests),
     )
     .unwrap()
 }
@@ -125,4 +130,64 @@ fn step_at(
 ) -> Result<kinegraph_machine::Step, kinegraph_machine::NotApplied> {
     let digest = digest();
     kinegraph_machine::apply(graph, &digest, state, occurrence, now)
+}
+
+/// Returns the firing of `node` under the root tag.
+#[cfg(test)]
+fn firing(node: &str) -> runs::Firing {
+    runs::Firing {
+        node: graphs::Name(node.to_owned()),
+        tag: kinegraph_machine::root_tag(),
+    }
+}
+
+/// Returns the phase, with what it holds, that the firing of `node` under the root tag has reached in the run of `state`.
+#[cfg(test)]
+fn reached<'s>(state: &'s runs::State, node: &str) -> &'s runs::Reached {
+    &state.firings[&firing(node)]
+}
+
+/// Returns the end of a firing that succeeded with `ports` active.
+#[cfg(test)]
+fn succeeded(ports: &[&str]) -> runs::Reached {
+    runs::Reached::Succeeded {
+        active: (ports.iter())
+            .map(|port| graphs::Name((*port).to_owned()))
+            .collect(),
+    }
+}
+
+/// Returns how `step` ended its run, where it asked `finish`.
+#[cfg(test)]
+fn ended(step: &kinegraph_machine::Step) -> Option<&runs::Ended> {
+    step.commands.iter().find_map(|command| match command {
+        runs::Command::Finish { key: _, ended } => Some(ended),
+        runs::Command::Run(_) | runs::Command::SetTimer { key: _, at: _ } => None,
+    })
+}
+
+/// Returns the key of the first timer of the wait `node` in the run `r1`.
+#[cfg(test)]
+fn wait_timer(node: &str) -> runs::TimerKey {
+    kinegraph_machine::timer_key(
+        &runs::RunId("r1".to_owned()),
+        &graphs::Name(node.to_owned()),
+        &kinegraph_machine::root_tag(),
+        runs::TimerName::Wait,
+        std::num::NonZeroU32::MIN,
+    )
+}
+
+/// Returns the `attempt_settled` of the attempt numbered `number`, from 1, at the job of the effect `node` in the run `r1`, with `settlement`.
+#[cfg(test)]
+fn settled(node: &str, number: u32, settlement: runs::Settlement) -> runs::Occurrence {
+    let job = kinegraph_machine::job_key(
+        &runs::RunId("r1".to_owned()),
+        &graphs::Name(node.to_owned()),
+        &kinegraph_machine::root_tag(),
+    );
+    runs::Occurrence::AttemptSettled {
+        key: kinegraph_machine::attempt_key(&job, std::num::NonZeroU32::new(number).unwrap()),
+        settlement,
+    }
 }
