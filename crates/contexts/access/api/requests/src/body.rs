@@ -10,9 +10,6 @@ use pointer::Pointer;
 use serde::Deserialize as _;
 use serde_json::{Map, Value};
 
-/// The deepest that a body nests: twice what a value may (bounds §1).
-pub(crate) const DEEPEST: usize = 256;
-
 /// Returns whether a request whose `Content-Type` is `header`, where it has one, names JSON: `application/json`, or a type that ends in `+json`. One that names none is read as JSON.
 pub(crate) fn names_json(header: Option<&HeaderValue>) -> bool {
     let Some(header) = header else {

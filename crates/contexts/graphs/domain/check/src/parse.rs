@@ -102,7 +102,7 @@ impl Parsed {
 /// # Errors
 ///
 /// Returns one finding where the text is not JSON, or nests deeper than
-/// [`crate::MOST_NESTING`]: the first fault in it, which says why. Else returns one for each
+/// [`nesting::DEEPEST`]: the first fault in it, which says why. Else returns one for each
 /// number that no finite double holds, and one for each key that an object names a second
 /// time.
 pub fn parse(text: &str, file: Option<&str>) -> Result<Parsed, Vec<Finding>> {
