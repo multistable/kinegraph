@@ -7,7 +7,7 @@ use std::borrow::Cow;
 
 use access::Whoami;
 use graphs::{Document, LockFile, Manifest};
-use runs::{Beat, BeatReply, Settle, SettleReply, Take, TakeReply};
+use runs::{Beat, BeatReply, Settle, SettleReply, Take, TakeReply, record};
 use schemars::transform::RecursiveTransform;
 use schemars::{JsonSchema, Schema, SchemaGenerator, generate::SchemaSettings, json_schema};
 use serde_json::{Map, Value, json};
@@ -60,6 +60,10 @@ pub fn generated() -> Vec<Generated> {
             text: schema::<Reasons>(),
         },
         Generated {
+            path: "contracts/schemas/record.v1.json",
+            text: schema::<RecordParts>(),
+        },
+        Generated {
             path: "contracts/schemas/whoami.v1.json",
             text: schema::<Whoami>(),
         },
@@ -92,6 +96,26 @@ impl JsonSchema for WorkerCalls {
                 generator.subschema_for::<BeatReply>(),
                 generator.subschema_for::<Settle>(),
                 generator.subschema_for::<SettleReply>(),
+            ],
+        })
+    }
+}
+
+/// The parts of a run's record, which one file states: the run's own fields, a firing and a token (record §2, §7), each under `$defs`, where a reader takes the one that it reads.
+struct RecordParts;
+
+impl JsonSchema for RecordParts {
+    fn schema_name() -> Cow<'static, str> {
+        "RecordParts".into()
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "description": "The parts of a run's record (record §2, §7): the run's own fields, a firing and a token, each under `$defs`. A part is judged by the definition of its own; any of them passes this one.",
+            "anyOf": [
+                generator.subschema_for::<record::Run>(),
+                generator.subschema_for::<record::Firing>(),
+                generator.subschema_for::<record::Token>(),
             ],
         })
     }

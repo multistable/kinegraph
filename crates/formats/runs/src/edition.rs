@@ -3,6 +3,9 @@
 //!
 //! An edition is written as a number, as the versions page writes it. This build carries one, edition `1`, so a state of another edition is refused when it is read: no rule here would answer for it as its own edition does.
 
+use std::borrow::Cow;
+
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -46,5 +49,19 @@ impl<'de> Deserialize<'de> for Edition {
                 "an edition that this build does not carry",
             )),
         }
+    }
+}
+
+impl JsonSchema for Edition {
+    fn schema_name() -> Cow<'static, str> {
+        "Edition".into()
+    }
+
+    /// States an edition as the number that it is written as, of the editions that this build carries.
+    fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "description": "The edition of the engine's rules that a run keeps from its start (versions §2), written as its number: of the editions, those that this build carries.",
+            "enum": [Self::One.number()],
+        })
     }
 }

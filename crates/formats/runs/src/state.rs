@@ -9,6 +9,7 @@ mod lists;
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
 
+use schemars::JsonSchema;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
@@ -195,7 +196,7 @@ pub struct OpenTimer {
 }
 
 /// A timer's name, which says what it is for (machine §4): of the machine's own, the one that is here so far. Each other comes with what sets it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum TimerName {
     /// A wait node's timer (machine §5.5).

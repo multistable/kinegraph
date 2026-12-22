@@ -9,6 +9,8 @@
 //!
 //! A run's [`State`] holds them, and is written as one object, as a runner saves it as a snapshot (machine §7). It is read by an exact reader: what this build writes reads back as itself, and nothing else is read. [`State`] says how it is stored, and what the reader refuses.
 //!
+//! A run's [`record`] is what a reader is shown of the run (record §2), one type for each part that this build writes, each with its schema; a [`StartRefusal`] says which step of a start's judging refused it (starts §2). Both are written and never read here: a reader in Rust comes when a store or a client first reads a record. Of record §2, these are not written yet, each with the delivery that first writes it: a run's `caller`, its `stop` and its `expires_at`, an ending that a runner writes and its `written_by` of `runner`, an attempt's `worker`, a firing's `asked`, `turns` and `called_run`, messages and receipts (§2.5), what a process asked for (§2.7), and what is open of a called run, an approval, a held firing and a process.
+//!
 //! A [`Violation`] and a [`SecretRead`] hold a [`Pointer`], and a violation a [`Found`]: two types of the workspace's plumbing. This crate exports them again, so that a crate which imports the published language alone can name what it must write.
 //!
 //! # Examples
@@ -33,6 +35,8 @@ mod instant;
 mod keys;
 mod occurrence;
 mod phase;
+pub mod record;
+mod refusal;
 mod state;
 mod status;
 mod violation;
@@ -51,6 +55,7 @@ pub use keys::{AttemptKey, FinishKey, JobKey, RunId, Tag, TimerKey};
 pub use occurrence::Occurrence;
 pub use phase::Phase;
 pub use pointer::Pointer;
+pub use refusal::{StartRefusal, StartStep};
 pub use state::{Firing, OpenJob, OpenTimer, Reached, State, Taken, TimerName, Token, TokenId};
 pub use status::Status;
 pub use violation::Violation;
