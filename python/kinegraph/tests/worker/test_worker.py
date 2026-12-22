@@ -298,14 +298,14 @@ DESK_KEY = ("desk_key", "/key")
         pytest.param("", {"failure": {"name": "desk_key", "what": "folder"}}, id="empty"),
     ],
 )
-def test_a_worker_finds_its_secrets_where_its_variable_named_them_when_it_started(
+def test_a_worker_finds_its_secrets_under_the_folder_that_its_variable_names(
     desk: Desk,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     named: str | None,
     settled: dict[str, JsonValue],
 ) -> None:
-    """A worker reads `KINEGRAPH_SECRETS` once, where it starts, from the folder it starts in.
+    """A worker finds its secrets under the folder that `KINEGRAPH_SECRETS` names at its start.
 
     Scenario: the program starts in a folder that holds `secrets/shop/desk_key`, with the
     variable naming `secrets`, unset or empty; it is handed two jobs of a call, each reading the
@@ -409,3 +409,37 @@ def test_a_job_whose_connection_is_null_is_done_as_one_that_names_none(
     asked = calls(desk)
     assert [name for name, _ in asked] == ["take", "settle", "take"]
     assert asked[1][1] == {"protocol": 1, "key": "k1", "attempt": 1, "result": {"slip_id": "k1o1"}}
+
+
+@pytest.mark.parametrize(
+    ("named", "starts"),
+    [
+        pytest.param("/run/secrets", True, id="absolute"),
+        pytest.param("secrets", False, id="relative"),
+    ],
+)
+def test_the_folder_of_secrets_is_named_from_the_folder_that_the_program_runs_in(
+    desk: Desk, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, named: str, starts: bool
+) -> None:
+    """The folder that the program runs in is read for a relative `KINEGRAPH_SECRETS` alone.
+
+    Scenario: the program runs in a folder that is then removed, so that it cannot be read, and
+    the variable names an absolute path, or a relative one; the test server ends the worker at
+    its first `take`.
+
+    Expected behavior:
+    - absolute, the worker starts, and asks its `take`;
+    - relative, the start raises Python's own `OSError`, and nothing is asked.
+    """
+    gone = tmp_path / "gone"
+    gone.mkdir()
+    monkeypatch.chdir(gone)
+    gone.rmdir()
+    monkeypatch.setattr(sys, "argv", ["worker"])
+    monkeypatch.setenv("KINEGRAPH_SECRETS", named)
+    desk.replies += by_call(take=[ENDING])
+
+    with pytest.raises(NotServed if starts else OSError):
+        Worker([ORDER], server=desk.address, space="shop").run()
+
+    assert [name for name, _ in calls(desk)] == (["take"] if starts else [])

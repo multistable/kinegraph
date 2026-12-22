@@ -13,6 +13,8 @@
 //! - a stopped worker takes nothing more, drops the work of its attempts and settles nothing: the engine ends them as lost or timed out, and the node's `retry` tries them again (worker §4).
 //!
 //! The worker and the Python package's are twins, whose tests bear the same names, and they differ in these ways, each for its reason:
+//! - the twin `a_worker_finds_its_secrets_under_the_folder_that_its_variable_names` does not move the folder that the program runs in between attempts, which a test in the tests' own process cannot do, where Python's moves it at each call; `the_folder_of_secrets_is_named_from_the_folder_that_the_program_runs_in` holds the join against the folder that the program started in;
+//! - `take`'s bounds are constants here, which `a_worker_asks_for_jobs_within_what_take_states` holds to `Take`'s schema, where Python reads them from its model as it is imported, so Python's `test_a_field_of_take_with_no_whole_least_and_most_is_refused_where_it_is_read` has no twin;
 //! - a handler's future cannot end cancelled by itself, so Python's crash of work that ends cancelled unasked has no twin;
 //! - work is cancelled by dropping its future, at once, where Python's cancelled work may run on until it ends;
 //! - the library installs no logger, so a program that installs none writes nothing, where Python's last resort writes a warning on standard error;

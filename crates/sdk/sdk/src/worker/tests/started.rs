@@ -207,7 +207,7 @@ fn relative(to: &Path) -> String {
     format!("{}{}", "../".repeat(up), below.display())
 }
 
-/// A worker reads `KINEGRAPH_SECRETS` once, where it starts, from the folder that the program runs in.
+/// A worker finds its secrets under the folder that `KINEGRAPH_SECRETS` names, a relative path from the folder that the program runs in.
 ///
 /// Scenario: a folder holds `secrets/shop/desk_key`, and the variable names that folder's `secrets` by a relative path from the folder that the test runs in, or is unset or empty; the worker is handed two jobs of a call, each reading the key.
 ///
@@ -215,7 +215,7 @@ fn relative(to: &Path) -> String {
 /// - with the variable named, both attempts find the key, and each result holds `[withheld]` where the key stood;
 /// - with it unset or empty, each fails with `secret.not_found`, saying `folder`.
 #[test]
-fn a_worker_finds_its_secrets_where_its_variable_named_them_when_it_started() {
+fn a_worker_finds_its_secrets_under_the_folder_that_its_variable_names() {
     let folder = Folder::new();
     std::fs::create_dir_all(folder.path().join("secrets/shop")).unwrap();
     std::fs::write(

@@ -148,7 +148,9 @@ class Serving:
         """Holds what the worker was told, the kinds that it carries, its slots and its secrets."""
         self._told = told
         named = os.environ.get("KINEGRAPH_SECRETS")
-        self._secrets = Path.cwd() / named if named else None
+        folder = Path(named) if named else None
+        # The folder that the program runs in is read for a relative path alone, as in Rust's twin.
+        self._secrets = folder if folder is None or folder.is_absolute() else Path.cwd() / folder
         self._carried = {(handler.kind, handler.version): handler for handler in carried}
         self._take = Take(
             protocol=1,
