@@ -2,7 +2,7 @@
 
 ## Rules
 
-- **graphs uses access alone,** to know in which space a document is checked. Held by the check `map`.
+- **graphs uses access alone,** and reads from it a secret's name, as `SecretName` reads one. Held by the check `map`.
 - **Change this file with a change that adds a crate to the context or a rule of its own.**
 
 ## Map
