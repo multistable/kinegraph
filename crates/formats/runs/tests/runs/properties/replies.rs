@@ -184,7 +184,7 @@ fn a_member_that_a_reply_does_not_know_is_read_past() {
 
 /// A verdict that a reply's type does not have is refused: the protocol's version says which verdicts there are.
 ///
-/// Scenario: what `beat` answers with the verdict `pause`, and what `settle` answers with the verdict `lost`, with `violated` and no violation, and with `Accepted` in another case, are read.
+/// Scenario: what `beat` answers with the verdict `pause`, and what `settle` answers with the verdict `lost`, alone and beside a violation, with `violated` and no violation, and with `Accepted` in another case, are read.
 ///
 /// Expected behavior:
 /// - each is refused.
@@ -193,6 +193,7 @@ fn a_verdict_that_a_reply_does_not_have_is_refused() {
     assert_eq!(read::<BeatReply>(&json!({"verdict": "pause"})), None);
     for reply in [
         json!({"verdict": "lost"}),
+        json!({"verdict": "lost", "violation": written(&calls::violation())}),
         json!({"verdict": "violated"}),
         json!({"verdict": "Accepted"}),
     ] {
