@@ -248,13 +248,13 @@ fn a_release_waits_on_every_run_and_a_development_build_on_no_run_of_prove() {
     );
 }
 
-/// Each program is built on its platform's builder and run on its runner, and a macOS program is held to its processor, and an Apple-silicon one to its signature, before it is packed.
+/// Each program is built on its platform's builder and run on its runner, and the Apple-silicon program is held to its signature before it is packed.
 ///
 /// Scenario: the jobs `build`, `prove` and `prove-musl` of `release.yml` are read, and the steps of `build`.
 ///
 /// Expected behavior:
 /// - `build` runs on the matrix's `builder`, and `prove` and `prove-musl` on its `runner`;
-/// - for a macOS target alone, a step after the build and before the packing checks the program's processor by `lipo -archs`, and for `aarch64-apple-darwin` alone its signature by `codesign --verify`, since the linker signs no Intel program.
+/// - one step of `build`, for `aarch64-apple-darwin` alone, after the build and before the packing, runs `codesign --verify` on the program, since the linker signs no Intel program; no other step of `build` runs `codesign`.
 #[test]
 fn a_program_is_built_on_its_builder_and_run_on_its_runner() {
     let release = held("workflows/release.yml");
@@ -269,11 +269,13 @@ fn a_program_is_built_on_its_builder_and_run_on_its_runner() {
     );
     let steps = steps(&release, "build");
     let at = |text: &str| steps.iter().position(|step| step.contains(text)).unwrap();
-    let checked = steps[at("lipo -archs")];
-    assert!(checked.contains("\n        if: endsWith(matrix.target, '-apple-darwin')\n"));
-    let signed = "\n          [ \"$TARGET\" != aarch64-apple-darwin ] || codesign --verify --verbose \"$program\"\n";
-    assert!(checked.contains(signed));
-    assert_eq!(checked.matches("codesign").count(), 1);
-    assert!(at("cargo build") < at("lipo -archs"));
-    assert!(at("lipo -archs") < at("package.py platform"));
+    let signed = steps[at("codesign")];
+    assert!(signed.contains("\n        if: matrix.target == 'aarch64-apple-darwin'\n"));
+    assert!(signed.contains(
+        "\n        run: codesign --verify --verbose \"target/$TARGET/release/kinegraph\"\n"
+    ));
+    let codesigns = steps.iter().map(|step| step.matches("codesign").count());
+    assert_eq!(codesigns.sum::<usize>(), 1);
+    assert!(at("cargo build") < at("codesign"));
+    assert!(at("codesign") < at("package.py platform"));
 }
