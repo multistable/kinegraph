@@ -179,7 +179,7 @@ fn steps(graph: &Graph, state: &State, reader: Reader<'_>) -> Map<String, Value>
             Some(
                 Reached::Pending
                 | Reached::Running
-                | Reached::Succeeded { active: _ }
+                | Reached::Succeeded { ports: _ }
                 | Reached::Skipped
                 | Reached::UpstreamFailed
                 | Reached::Cancelled,
@@ -189,7 +189,7 @@ fn steps(graph: &Graph, state: &State, reader: Reader<'_>) -> Map<String, Value>
         let source = [
             emitted.map(|token| token.payload.clone()),
             Some(is(|reached| {
-                matches!(reached, Reached::Succeeded { active: _ })
+                matches!(reached, Reached::Succeeded { ports: _ })
             })),
             Some(is(|reached| matches!(reached, Reached::Skipped))),
             Some(is(|reached| matches!(reached, Reached::UpstreamFailed))),

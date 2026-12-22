@@ -86,7 +86,7 @@ mod tests {
     fn a_firing_moves_only_where_its_phase_goes_forward() {
         let mut skipped = Reached::Skipped;
         let succeeded = Reached::Succeeded {
-            active: [Name::main()].into(),
+            ports: [Name::main()].into(),
         };
         assert!(!advance(&mut skipped, succeeded));
         assert_eq!(skipped, Reached::Skipped);

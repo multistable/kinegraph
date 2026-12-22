@@ -92,7 +92,7 @@ fn a_result_that_passes_succeeds_the_firing_and_emits_it_on_main() {
     .unwrap();
     assert!(matches!(
         reached(&made.state, "refund"),
-        Reached::Succeeded { active: _ }
+        Reached::Succeeded { ports: _ }
     ));
     assert!(made.state.tokens.contains(&Token {
         id: TokenId::Firing,
