@@ -306,7 +306,9 @@ impl Walk {
     /// each step through which it does not go on gives where that step stands, and what
     /// stands between its brackets. What stands between brackets is evaluated within the
     /// read, which it shares; a filter that is no index works out its condition against what
-    /// it stands at, so it gives the read of that, whole, beside what its condition gives. `*` and `**` give the read of where they stand, `%` the read
+    /// it stands at, so it gives the read of that, whole, beside what its condition gives, and
+    /// `[]` and `#`, which keep what they stand at a list or number its items, each give the
+    /// read of that, whole, too. `*` and `**` give the read of where they stand, `%` the read
     /// of the whole, which it may reach from a path that holds its own; a step that binds
     /// `@` ends the read at its input, from which the steps after it read; and `$$` after the
     /// first step, where it binds no name by `@`, ends the read so far and opens a read of the
@@ -339,18 +341,24 @@ impl Walk {
             } else if matches!(node, AstNode::Name(_)) {
                 count += 1;
             }
+            if step.index_var.is_some() {
+                let here = reading.as_ref().map(|read| Within::part(read, count));
+                operands.push(read(&here, Vec::new()));
+            }
             for stage in &step.stages {
-                let Stage::Filter(between) = stage else {
-                    keys_alone = false;
-                    continue;
-                };
-                if index(between).is_some() {
-                    count += 1;
-                } else {
-                    keys_alone = false;
-                    let here = reading.as_ref().map(|read| Within::part(read, count));
-                    operands.push(read(&here, Vec::new()));
-                    operands.push(self.gives(between, &here));
+                match stage {
+                    Stage::Filter(between) if index(between).is_some() => count += 1,
+                    Stage::Filter(between) => {
+                        keys_alone = false;
+                        let here = reading.as_ref().map(|read| Within::part(read, count));
+                        operands.push(read(&here, Vec::new()));
+                        operands.push(self.gives(between, &here));
+                    }
+                    Stage::KeepArray | Stage::Index(_) => {
+                        keys_alone = false;
+                        let here = reading.as_ref().map(|read| Within::part(read, count));
+                        operands.push(read(&here, Vec::new()));
+                    }
                 }
             }
         }

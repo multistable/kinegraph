@@ -41,13 +41,13 @@ fn holds_a_function(gives: &Gives) -> bool {
     }
 }
 
-/// A path of keys and indexes is a read of them, from the whole of the value, however it names the whole; a path that binds a name by `#`, or keeps a list by `[]`, is none, and gives anything with that read. A read says the keys and indexes that lead from the whole to where it starts, and those that it reads from there.
+/// A path of keys and indexes is a read of them, from the whole of the value, however it names the whole; a path that binds a name by `#`, or keeps a list by `[]`, is none, and gives anything with the read of what the `#` or the `[]` stands at, whole, and that read. A read says the keys and indexes that lead from the whole to where it starts, and those that it reads from there.
 ///
 /// Scenario: `order.lines[-1].sku`, `$.order.lines[-1].sku` and `$$.order.lines[-1].sku`; then `items#$i.id` and `items[].id`; then the read of `price` in `order.lines[parts[price > 10]]`, which stands within two filters.
 ///
 /// Expected behavior:
 /// - each of the first three is the read of `order`, `lines`, the last item and `sku`, from the whole;
-/// - each of the next two gives anything, with the read of `items.id`;
+/// - each of the next two gives anything, with the read of `items`, whole, and that of `items.id`;
 /// - the last starts where `order.lines.parts` reaches, and reads `price` from there.
 #[test]
 fn a_path_of_keys_and_indexes_is_a_read_of_them() {
@@ -68,10 +68,11 @@ fn a_path_of_keys_and_indexes_is_a_read_of_them() {
     ] {
         assert_eq!(gives(text), read, "{text}");
     }
+    let kept = Gives::Read(Read::new(keys(&["items"]), Vec::new()));
     for text in ["items#$i.id", "items[].id"] {
         assert_eq!(
             gives(text),
-            Gives::Unknown(vec![whole(&["items", "id"])]),
+            Gives::Unknown(vec![kept.clone(), whole(&["items", "id"])]),
             "{text}"
         );
     }
