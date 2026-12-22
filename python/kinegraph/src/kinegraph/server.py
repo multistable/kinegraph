@@ -242,7 +242,8 @@ class Server:
         model, written as its schema takes it, or the JSON object of a body of `settle` that an
         attempt gives, written as it is, which may no longer be in its model's form once a secret
         was withheld from it, and which the engine judges. `reply` reads the call's reply: its
-        model, or an adapter of the models of which it is one.
+        model, or an adapter of the models of which it is one; a member that the model does not
+        know is read past, at any depth, whatever the model says of such members (API §9).
         `hold_seconds` is how long the call asks the server to hold it (API §6), beyond which a
         reply is waited for 60 seconds.
         """
@@ -258,9 +259,9 @@ class Server:
         if status == http.HTTPStatus.OK:
             try:
                 if isinstance(reply, TypeAdapter):
-                    read = reply.validate_json(given)
+                    read = reply.validate_json(given, extra="ignore")
                 else:
-                    read = reply.model_validate_json(given)
+                    read = reply.model_validate_json(given, extra="ignore")
             except ValidationError:
                 return unread(status)
             return Answered(read)

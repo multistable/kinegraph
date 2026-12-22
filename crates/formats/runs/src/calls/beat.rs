@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `beat`: a worker's word that it still holds an attempt, and whether it is to go on (worker §3, §4).
+//!
+//! A verdict that is none of the three is refused where a reply is read: the protocol's version says which verdicts there are, and a later `/v1` adds none.
 
 use std::num::NonZeroU32;
 
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use graphs::One;
 
@@ -23,14 +25,14 @@ pub struct Beat {
 }
 
 /// What `beat` answers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct BeatReply {
     /// Whether the worker goes on with the attempt.
     pub verdict: BeatVerdict,
 }
 
 /// Whether a worker goes on with an attempt that it beats for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum BeatVerdict {
     /// The attempt is the worker's still.
