@@ -29,16 +29,18 @@ impl Revision {
     ///
     /// [`NotItsDocument`] where `document` is not the document that the check made `graph` of: where its digest is not the graph's.
     pub fn new(graph: Graph, document: &Parsed) -> Result<Self, NotItsDocument> {
-        let Value::Object(written) = document.value() else {
-            return Err(NotItsDocument);
-        };
-        if digest(document.value()) != *graph.digest() {
+        if !document.value().is_object() || digest(document.value()) != *graph.digest() {
             return Err(NotItsDocument);
         }
+        Ok(Self::checked(graph, document))
+    }
+
+    /// Returns the revision of `graph`, which the check made of `document` just now, so that the two need not be compared.
+    pub(crate) fn checked(graph: Graph, document: &Parsed) -> Self {
         let kinds: Map<String, Value> = (graph.manifests().iter())
             .map(|manifest| {
                 (
-                    format!("{}@{}", manifest.kind().0, manifest.version().0),
+                    manifest.kind_and_version().0,
                     Value::String(manifest.digest().as_str().to_owned()),
                 )
             })
@@ -49,11 +51,11 @@ impl Revision {
             Value::String(graph.digest().as_str().to_owned()),
         );
         named.insert("kinds".to_owned(), Value::Object(kinds));
-        Ok(Self {
+        Self {
             digest: digest(&Value::Object(named)),
-            document: written.clone(),
+            document: document.value().as_object().cloned().unwrap_or_default(),
             graph,
-        })
+        }
     }
 
     /// Returns the name of the revision's workflow: the `name` of its document (deployments §1).
