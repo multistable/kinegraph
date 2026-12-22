@@ -13,7 +13,7 @@ struct Inner {
     count: u32,
 }
 
-/// Defines two enums of one representation, with a unit, a newtype and a struct variant: one with every field documented, and one whose struct variant leaves `width` undocumented.
+/// Defines two enums of one representation, with a unit, a newtype and a struct variant: one with every field documented, and one whose struct variant leaves `width` undocumented, its first field, so that it stands where a tag's content would.
 macro_rules! represented {
     ($documented:ident, $bare:ident, #[$($representation:tt)*]) => {
         /// A packing, every field documented.
@@ -26,10 +26,10 @@ macro_rules! represented {
             Crated(Inner),
             /// In a box.
             Boxed {
-                /// The box's height.
-                height: u32,
                 /// The box's width.
                 width: u32,
+                /// The box's height.
+                height: u32,
             },
         }
 
@@ -43,9 +43,9 @@ macro_rules! represented {
             Crated(Inner),
             /// In a box.
             Boxed {
+                width: u32,
                 /// The box's height.
                 height: u32,
-                width: u32,
             },
         }
     };
