@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The committed files against the types that they are written from.
 
-use kinegraph_output::{Generated, generated};
+use kinegraph_output::{Generated, generated, scenario_schema};
 use pointer::Pointer;
+
+/// The schema of a scenario, as the repository holds it.
+const SCENARIO: &str = include_str!("../../../../../contracts/schemas/scenario.v1.json");
 
 /// The schema of `describe`, as the repository holds it.
 const DESCRIBE: &str = include_str!("../../../../../contracts/schemas/describe.v1.json");
@@ -199,4 +202,16 @@ fn no_schema_asserts_a_format() {
             file.path
         );
     }
+}
+
+/// The schema that a scenario is held to as a rehearsal reads it is the one that its committed file states.
+///
+/// Scenario: `scenario_schema` is read, and the committed `contracts/schemas/scenario.v1.json` is parsed as JSON.
+///
+/// Expected behavior:
+/// - the two are the same value.
+#[test]
+fn a_scenario_is_read_against_the_schema_that_its_file_states() {
+    let committed: serde_json::Value = serde_json::from_str(SCENARIO).unwrap();
+    assert_eq!(scenario_schema(), committed);
 }
