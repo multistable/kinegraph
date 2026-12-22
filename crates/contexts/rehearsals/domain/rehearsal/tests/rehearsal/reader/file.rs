@@ -165,7 +165,7 @@ fn a_file_from_which_no_value_can_be_read_is_refused_with_the_check_s_findings()
 /// - the member is refused at its place, as no key of that name, found a number;
 /// - the version at `/scenario`, as the value 1, found a number;
 /// - the missing `document` at `/document`, as a key that is required, found nothing;
-/// - the stand-in at its place, found an object.
+/// - the stand-in at `/stand_ins/refund`, as a value that a schema of "anyOf" takes, found an object.
 #[test]
 fn a_scenario_that_does_not_pass_its_schema_is_refused_with_its_first_violation() {
     let violation = |at: &str, expected: &str, found: Found| {
@@ -192,15 +192,13 @@ fn a_scenario_that_does_not_pass_its_schema_is_refused_with_its_first_violation(
         violation("/document", "this key, which is required", Found::Missing)
     );
     let both = scenario(&json!({"stand_ins": {"refund": {"output": {}, "error": {}}}}));
-    let Some(ScenarioRefusal { reasons }) = refused(&both) else {
-        panic!("a stand-in with both answers is refused");
-    };
-    let [Unfit::Malformed { violation }] = reasons.as_slice() else {
-        panic!("{reasons:?}");
-    };
-    assert!(
-        violation.at.as_str().starts_with("/stand_ins/refund"),
-        "{violation:?}"
+    assert_eq!(
+        refused(&both),
+        violation(
+            "/stand_ins/refund",
+            "a value that a schema of \"anyOf\" takes",
+            Found::Object
+        )
     );
 }
 
