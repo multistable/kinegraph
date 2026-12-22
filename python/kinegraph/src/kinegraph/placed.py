@@ -5,11 +5,13 @@ The walk reads `pydantic_core`'s core schema along the error's `loc`, which tell
 names a place of the configuration from one that names a member of a union. A node, a step or a
 member that it does not know ends it at the nearest place above, so a later pydantic-core that
 brings a node of a new type makes the place shorter and never wrong, and the pinned cases fail;
-no bound on pydantic's version is needed for the place to be right. A kind's own code that runs
-before its schema reads the value (a function before or around it, a model's own `__init__`)
-ends the walk at its own place, since such code can move, drop or rename what it is given and
-nothing tells the walk whether it did; so does a model that sets `loc_by_alias` off, whose `loc`
-names fields and not the keys that were read.
+no bound on pydantic's version is needed for the place to be right. The walk ends wherever a
+kind's own code runs (a function before, around or after a schema, a model's own `__init__`), at
+that code's own place: code that runs first can move, drop or rename what it is given, code that
+runs after can let out a refusal of its own judging under the place, and nothing in the error
+says whose refusal the walk reads. The cost: a member's fault below a model whose validator runs
+after it is told at the model, and an item's fault below a validated list at the list. A model
+that sets `loc_by_alias` off ends it too, since its `loc` names fields and not the keys read.
 """
 
 from collections.abc import Sequence
@@ -74,11 +76,7 @@ class _Walk:
             return None
         if node["type"] == "model" or node["type"] == "dataclass":
             return node["schema"]
-        if (
-            node["type"] == "default"
-            or node["type"] == "nullable"
-            or node["type"] == "function-after"
-        ):
+        if node["type"] == "default" or node["type"] == "nullable":
             return node["schema"]
         return self._stepped(node) if self.steps else None
 
@@ -119,10 +117,14 @@ class _Walk:
     def _ends_at(self, node: CoreSchema) -> bool:
         """Returns whether the walk ends at a node, taking the settings of a model that it enters.
 
-        It ends where a kind's own code runs before the schema reads the value, and at a model, a
-        dataclass or a typed dictionary whose `loc` names fields and not the keys that were read.
+        It ends wherever a kind's own code runs, and at a model, a dataclass or a typed dictionary
+        whose `loc` names fields and not the keys that were read.
         """
-        if node["type"] == "function-before" or node["type"] == "function-wrap":
+        if (
+            node["type"] == "function-before"
+            or node["type"] == "function-wrap"
+            or node["type"] == "function-after"
+        ):
             return True
         if node["type"] == "model" and node.get("custom_init", False):
             return True

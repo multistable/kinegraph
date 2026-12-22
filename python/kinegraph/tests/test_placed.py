@@ -3,7 +3,7 @@
 
 import json
 from dataclasses import dataclass
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
 import pytest
 from pydantic import (
@@ -14,10 +14,13 @@ from pydantic import (
     ConfigDict,
     Field,
     JsonValue,
+    PositiveInt,
+    TypeAdapter,
     ValidationError,
     ValidationInfo,
     WrapValidator,
     field_validator,
+    model_validator,
 )
 from pydantic_core import CoreSchema, SchemaValidator, core_schema
 from typing_extensions import TypedDict
@@ -106,6 +109,23 @@ def _limit(line: JsonValue) -> int:
     return limit if isinstance(limit, int) else 0
 
 
+def _descending(counts: list[int]) -> list[int]:
+    """Reads counts again from the greatest, as positive, which lets out a refusal of its own."""
+    return TypeAdapter(list[PositiveInt]).validate_python(sorted(counts, reverse=True))
+
+
+class Checked(BaseModel):
+    """An amount, whose model is checked again once it is read."""
+
+    cents: int = 0
+    """The amount."""
+
+    @model_validator(mode="after")
+    def _checked(self) -> Self:
+        """Gives back the model as it was read."""
+        return self
+
+
 class Line(BaseModel):
     """A line of an order, whose amount is within its limit."""
 
@@ -179,10 +199,10 @@ class Shapes(BaseModel):
     """A count in a dataclass."""
     notice: Annotated[Email | Sms, Field(discriminator="type")] | None = None
     """How the buyer is told."""
-    after: Annotated[list[int], AfterValidator(lambda value: value)] = Field(
-        default_factory=list[int]
-    )
-    """Counts read before a function after."""
+    after: Annotated[list[int], AfterValidator(_descending)] = Field(default_factory=list[int])
+    """Counts read before a function after, which judges them again."""
+    checked: Checked | None = None
+    """An amount in a model that a function after it checks again."""
     wrapped: Annotated[list[int], WrapValidator(lambda value, read: read(value))] = Field(
         default_factory=list[int]
     )
@@ -320,7 +340,9 @@ def placed(schema: CoreSchema, given: JsonValue) -> str:
         ),
         pytest.param({"notice": {"type": "fax"}}, "/notice", id="a-tag-that-no-member-has"),
         pytest.param({"told": 5}, "/told", id="a-function-before-a-text"),
-        pytest.param({"after": ["x"]}, "/after/0", id="before-a-function-after"),
+        pytest.param({"after": ["x"]}, "/after", id="a-function-after-a-list"),
+        pytest.param({"after": [-1, 5]}, "/after", id="a-function-after-that-judges-again"),
+        pytest.param({"checked": {"cents": "x"}}, "/checked", id="a-function-after-a-model"),
         pytest.param({"wrapped": ["x"]}, "/wrapped", id="a-function-around-a-list"),
         pytest.param({"sheets": {"pages": ["x"]}}, "/sheets", id="two-members-of-one-name"),
         pytest.param(
@@ -342,10 +364,11 @@ def test_a_fault_is_placed_where_the_schema_says_its_steps_go(given: JsonValue, 
       place above it where the walk cannot say a step: a field read from a path, a key that a
       dictionary refuses, a member that cannot be built on its own, whatever the others' names,
       two members of one name, and a tag that no member has;
-    - where a kind's own code runs before the schema reads the value, a function before or around
-      it, the place is that code's own, since the code can move or drop what it is given: exact
-      for a text, and the list's place above an item, even where an item moved holds an amount
-      equal to the one refused.
+    - wherever a kind's own code runs, a function before, around or after a schema, the place is
+      that code's own: code that runs first can move or drop what it is given, even where an item
+      moved holds an amount equal to the one refused, and code that runs after can refuse under
+      the place by a judgment of its own, so nothing says whose refusal `loc` tells; the place is
+      exact for a text, the list's above an item, and the model's above a member.
     """
     assert placed(Shapes.__pydantic_core_schema__, given) == at
 
