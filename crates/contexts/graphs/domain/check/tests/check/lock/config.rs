@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An effect's `config` and the schema of its port `main`, each read by the one validator: each
-//! case that it does not read, and each reference that leads outside the schema, is refused in a
-//! sentence of ours.
+//! An effect's `config`, the schema of its port `main` and each failure's `details`, each read by
+//! the one validator: each case that it does not read, and each reference that leads outside
+//! the schema, is refused in a sentence of ours.
 
 use serde_json::{Value, json};
 

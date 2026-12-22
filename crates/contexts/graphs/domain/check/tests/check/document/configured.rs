@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What an effect gives the machine of its kind and its configuration: each field of its
 //! configuration by its form, as its position's `x-takes` says (manifest §2, document §4), the
-//! schema of its kind's `config`, and the failures that its kind states (errors §4).
+//! schema of its kind's `config`, the failures that its kind states (errors §4), and the
+//! validators that the check read its kind's schemas with.
 
 use graphs::ErrorType;
 use kinegraph_check::Effect;
 use serde_json::{Value, json};
+use validator::Validator;
 
 use crate::document::{effect, form, found, pinged};
 
@@ -16,6 +18,13 @@ fn forms(effect: &Effect) -> Vec<(String, Value)> {
         .configuration()
         .iter()
         .map(|(field, formed)| (field.clone(), form(formed)))
+        .collect()
+}
+
+/// Returns where in its schema each keyword stands that `value` does not meet, by `validator`.
+fn unmet(validator: &Validator, value: &Value) -> Vec<String> {
+    (validator.unmet(value).iter())
+        .map(|unmet| unmet.keyword_at.as_str().to_owned())
         .collect()
 }
 
@@ -195,4 +204,59 @@ fn a_start_and_an_effect_of_no_configuration_check_into_a_graph() {
         .map(|port| port.0.as_str())
         .collect();
     assert_eq!(ports, ["main", "error"]);
+}
+
+/// An effect gives the validators that the check read its kind's schemas with, once: its
+/// `config`'s; its `main`'s, with the schema that the node states put in; and the `details` of
+/// each failure that states them.
+///
+/// Scenario: the kind's `config` declares `data_schema`, an object, to which `main` leaves the
+/// position `data`; the kind states `shop.full`, with details of an integer `left`, and
+/// `shop.busy`, with none; the node states `{"type": "integer"}` for `data`.
+///
+/// Expected behavior:
+/// - `config`'s validator refuses a field `x`, by `additionalProperties`, and takes `{}`;
+/// - `main`'s refuses a `data` of text, by the node's `type`, and takes a `data` of 1;
+/// - the details of `shop.full` refuse a `left` of text and take one of 1; `shop.busy`, of no
+///   details, and `shop.none`, which the kind does not state, give none.
+#[test]
+fn an_effect_gives_the_validators_of_its_kind_s_schemas() {
+    let config = json!({
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"data_schema": {"type": "object"}}
+    });
+    let main = json!({"type": "object", "properties": {"data": {"x-stated-by": "data_schema"}}});
+    let details = json!({"type": "object", "properties": {"left": {"type": "integer"}}});
+    let failures = json!({
+        "shop.full": {"description": "The desk is full.", "details": details},
+        "shop.busy": {"description": "The desk is closed."}
+    });
+    let manifest =
+        json!({"config": config, "ports": {"main": {"schema": main}}, "failures": failures});
+    let with = json!({"with": {"data_schema": {"type": "integer"}}});
+    let graph = pinged(&with, &manifest).unwrap();
+    let ping = effect(&graph, "ping");
+    let config = ping.config_validator();
+    assert_eq!(unmet(config, &json!({"x": 1})), ["/additionalProperties"]);
+    assert_eq!(unmet(config, &json!({})), [""; 0]);
+    let main = ping.main_validator();
+    assert_eq!(
+        unmet(main, &json!({"data": "a"})),
+        ["/properties/data/type"]
+    );
+    assert_eq!(unmet(main, &json!({"data": 1})), [""; 0]);
+    let full = ping.details_validator(&ErrorType("shop.full".to_owned()));
+    assert_eq!(
+        unmet(full.unwrap(), &json!({"left": "a"})),
+        ["/properties/left/type"]
+    );
+    assert_eq!(unmet(full.unwrap(), &json!({"left": 1})), [""; 0]);
+    for none in ["shop.busy", "shop.none"] {
+        assert!(
+            ping.details_validator(&ErrorType(none.to_owned()))
+                .is_none(),
+            "{none}"
+        );
+    }
 }

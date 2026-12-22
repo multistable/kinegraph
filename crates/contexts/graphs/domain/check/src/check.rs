@@ -162,9 +162,7 @@ fn document(findings: &mut Findings, value: &Value, lock_file: &LockFile) -> Opt
     let input_at = at.key("input_schema");
     let input_schema = document.get("input_schema").and_then(|schema| {
         let schema = findings.schema(&input_at, schema).ok()?;
-        read::validator(findings, &input_at, &schema, Reading::Input)
-            .ok()
-            .map(|_| schema)
+        read::schema(findings, &input_at, &schema, Reading::Input).ok()
     });
     let nodes = findings
         .required(&at, document, Object::Document, "nodes")

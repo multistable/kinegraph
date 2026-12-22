@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A schema that the check or a run holds a value to, read by the one validator, once: an
+//! A schema that the check or a run holds a value to, read by the one validator, once, and kept
+//! with its validator, so that a run holds a value to it by that validator and never reads it
+//! again: an
 //! effect's `config`, so that each literal of a node's configuration is held to it at its
 //! position (manifest §2, document §4); the schema of its port `main`, so that each example's
 //! `output` is held to it (manifest §4); the `details` of each failure that it states (errors
@@ -17,12 +19,44 @@
 //! `a_schema_that_the_validator_does_not_read_is_refused_where_a_node_states_it` and
 //! `a_document_s_schema_that_the_validator_does_not_read_is_refused`.
 
+use std::sync::Arc;
+
 use pointer::Pointer;
 use serde_json::{Map, Value};
 use validator::{Unread, Validator};
 
 use crate::findings::{Findings, Refused};
 use crate::lock::schemas;
+
+/// A schema as written, with the validator that read it once. A kind's nodes share its
+/// validators, not copies of them: a validator's clone copies the schema that it holds. Two are
+/// equal where they were written alike, as two manifests are: the validator is read of what is
+/// written.
+#[derive(Debug, Clone)]
+pub(crate) struct Schema {
+    /// The schema, as written.
+    written: Map<String, Value>,
+    /// The validator that read it.
+    validator: Arc<Validator>,
+}
+
+impl PartialEq for Schema {
+    fn eq(&self, other: &Self) -> bool {
+        self.written == other.written
+    }
+}
+
+impl Schema {
+    /// Returns the schema, as written.
+    pub(crate) fn written(&self) -> &Map<String, Value> {
+        &self.written
+    }
+
+    /// Returns the validator that read it.
+    pub(crate) fn validator(&self) -> &Validator {
+        &self.validator
+    }
+}
 
 /// A schema that the check reads, as its findings name it.
 #[derive(Debug, Clone, Copy)]
@@ -35,6 +69,9 @@ pub(crate) enum Reading<'s> {
     Details(&'s str),
     /// A schema that a node or an example states for a position of `main`.
     Stated,
+    /// The schema of an effect's port `main` with the schemas that a node or an example states
+    /// for its positions put in.
+    Composed,
     /// A trigger's `event_schema`.
     Event,
     /// The document's `input_schema`.
@@ -49,6 +86,7 @@ impl Reading<'_> {
             Self::Main => "the schema of \"main\"".to_owned(),
             Self::Details(error_type) => format!("the \"details\" of {}", Value::from(error_type)),
             Self::Stated => "the stated schema".to_owned(),
+            Self::Composed => "the schema of \"main\" with the stated schemas put in".to_owned(),
             Self::Event => "\"event_schema\"".to_owned(),
             Self::Input => "\"input_schema\"".to_owned(),
         }
@@ -64,14 +102,25 @@ impl Reading<'_> {
     }
 }
 
-/// Returns the validator of `schema`, the one of `reading` at `at`; refused, with a finding,
-/// where a reference in it leads outside it or the validator does not read it.
-pub(crate) fn validator(
+/// Returns `schema`, the one of `reading` at `at`, with its validator; refused, with a finding,
+/// where a reference in it leads outside it or the validator does not read it. The finding of
+/// [`Reading::Composed`] stands at `at`, the configuration that states the schemas put in,
+/// since none of its places is written anywhere.
+pub(crate) fn schema(
     findings: &mut Findings,
     at: &Pointer,
     schema: &Map<String, Value>,
     reading: Reading<'_>,
-) -> Result<Validator, Refused> {
+) -> Result<Schema, Refused> {
+    let located = |place: Pointer| match reading {
+        Reading::Composed => at.clone(),
+        Reading::Config
+        | Reading::Main
+        | Reading::Details(_)
+        | Reading::Stated
+        | Reading::Event
+        | Reading::Input => place,
+    };
     let whole = Value::Object(schema.clone());
     let mut outside = None;
     schemas::positions(schema, at, &mut |position, at| {
@@ -86,19 +135,23 @@ pub(crate) fn validator(
                      document.",
                     reading.named()
                 );
-                outside = Some(findings.add(at.key(keyword), message));
+                outside = Some(findings.add(located(at.key(keyword)), message));
             }
         }
     });
     if let Some(refused) = outside {
         return Err(refused);
     }
-    Validator::new(&whole).map_err(|unread| {
+    let validator = Validator::new(&whole).map_err(|unread| {
         let (within, message) = unread_finding(&unread, reading);
         let place = within
             .steps()
             .fold(at.clone(), |place, step| place.key(&step));
-        findings.add(place, message)
+        findings.add(located(place), message)
+    })?;
+    Ok(Schema {
+        written: schema.clone(),
+        validator: Arc::new(validator),
     })
 }
 
