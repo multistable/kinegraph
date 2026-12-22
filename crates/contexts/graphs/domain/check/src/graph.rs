@@ -7,13 +7,13 @@ mod shape;
 use std::collections::BTreeMap;
 
 use graphs::{Digest, Join, KindName, KindVersion, Name, OnError, WorkflowName};
-use serde_json::{Map, Value};
 use validator::Validator;
 
 use crate::lock::Manifest;
 use crate::read::Schema;
 
 pub use formed::{Expression, Formed, Guard};
+pub(crate) use shape::Failure;
 pub use shape::{
     Case, Choice, DurationSeconds, Effect, Mode, Retry, Shape, Transform, Trigger, Wait,
 };
@@ -109,14 +109,9 @@ impl Graph {
         &self.name
     }
 
-    /// Returns the schema of a run's input, as the document writes it, where it writes one.
-    #[must_use]
-    pub fn input_schema(&self) -> Option<&Map<String, Value>> {
-        self.input_schema.as_ref().map(Schema::written)
-    }
-
-    /// Returns the validator of [`Self::input_schema`], which the check read once, where the
-    /// document writes one: a run holds its input to it as it enters (document §5, types §2.5).
+    /// Returns the validator of a run's input, of the `input_schema` that the document writes,
+    /// which the check read once, where the document writes one: a run holds its input to it as
+    /// it enters (document §5, types §2.5).
     #[must_use]
     pub fn input_validator(&self) -> Option<&Validator> {
         self.input_schema.as_ref().map(Schema::validator)

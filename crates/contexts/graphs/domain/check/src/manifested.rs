@@ -9,17 +9,18 @@
 //! file's check read, each keyword that it does not meet a finding in our words. What this build
 //! does not check is refused, never tried: a node of a kind whose manifest states
 //! `non_retryable_error_types` or `connection`; a node's own `non_retryable_error_types` and
-//! `connection`; what a position that takes a template or a secret holds; and, in a schema that
+//! `connection`; what a position that takes a template holds; and, in a schema that
 //! a field named by `x-stated-by` holds, a reference, a base, an anchor, which would be resolved
 //! against the port's whole schema, or `$schema`, since the draft of such a schema is not the
 //! schema's to name. Such a schema holds no `x-stated-by` either: that
 //! keyword marks a position of a manifest's port. It is read by the validator, as `config` is,
-//! and what the validator does not read in it is refused (manifest §3). An expression stands where its position takes
+//! and what the validator does not read in it is refused (manifest §3). A position that takes a
+//! secret holds the read of one alone, as `forms/reads.rs` says. An expression stands where its position takes
 //! one, parsed within its bounds (bounds §2), and the judgment of each field gives it by its form.
 
 use std::collections::BTreeMap;
 
-use graphs::{ErrorType, Name, StatedFailure};
+use graphs::{ErrorType, Name};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 use validator::{Unmet, Validator};
@@ -29,7 +30,7 @@ use crate::findings::{Findings, Object, Refused};
 use crate::forms::Form;
 use crate::forms::form;
 use crate::forms::takes::{self, Because, Position, Takes};
-use crate::graph::{Effect, Formed, Shape};
+use crate::graph::{Effect, Failure, Formed, Shape};
 use crate::kinds::Ports;
 use crate::lock::Manifest;
 use crate::lock::schemas;
@@ -356,15 +357,18 @@ fn effect(
         main_schema,
         configuration,
         config_schema: read.config.clone()?,
-        failures: failures(stated.get("failures"))?,
-        details: read.details.clone(),
+        failures: failures(stated.get("failures"), &read.details)?,
     }))
 }
 
-/// Returns the failures that `failures`, a manifest's field as written, states, by error type;
-/// none stated where it is left out (errors §4). None where one is not of its form, which the
-/// lock file's check refuses.
-fn failures(failures: Option<&Value>) -> Option<BTreeMap<ErrorType, StatedFailure>> {
+/// Returns the failures that `failures`, a manifest's field as written, states, by error type,
+/// each with its `details` as `read`, the schemas that the lock file's check read, holds them;
+/// none stated where it is left out (errors §4). None where one is not of its form, or its
+/// `details` were not read, which the lock file's check refuses.
+fn failures(
+    failures: Option<&Value>,
+    read: &BTreeMap<ErrorType, Schema>,
+) -> Option<BTreeMap<ErrorType, Failure>> {
     let Some(failures) = failures else {
         return Some(BTreeMap::new());
     };
@@ -372,16 +376,17 @@ fn failures(failures: Option<&Value>) -> Option<BTreeMap<ErrorType, StatedFailur
         .as_object()?
         .iter()
         .map(|(error_type, failure)| {
+            let error_type = ErrorType(error_type.clone());
             let description = failure.get("description")?.as_str()?.to_owned();
             let details = match failure.get("details") {
-                Some(details) => Some(details.as_object()?.clone()),
+                Some(_) => Some(read.get(&error_type)?.clone()),
                 None => None,
             };
-            let failure = StatedFailure {
+            let failure = Failure {
                 description,
                 details,
             };
-            Some((ErrorType(error_type.clone()), failure))
+            Some((error_type, failure))
         })
         .collect()
 }

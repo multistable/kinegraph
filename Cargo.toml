@@ -30,6 +30,7 @@ members = [
     "crates/utils/json-strategies",
     "crates/utils/listen",
     "crates/utils/nesting",
+    "crates/utils/number",
     "crates/utils/pointer",
     "crates/utils/ui-files",
     "tools/replay",
@@ -74,6 +75,7 @@ json-strategies = { package = "kinegraph-json-strategies", path = "crates/utils/
 jsonata = { package = "kinegraph-jsonata", path = "crates/mechanisms/jsonata" }
 listen = { package = "kinegraph-listen", path = "crates/utils/listen" }
 nesting = { package = "kinegraph-nesting", path = "crates/utils/nesting" }
+number = { package = "kinegraph-number", path = "crates/utils/number" }
 output = { package = "kinegraph-output", path = "crates/formats/output" }
 pointer = { package = "kinegraph-pointer", path = "crates/utils/pointer" }
 predicate = { package = "kinegraph-predicate", path = "crates/mechanisms/predicate" }
