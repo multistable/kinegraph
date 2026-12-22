@@ -221,7 +221,7 @@ fn a_planted_table_of_a_store_differs() {
     }
 }
 
-/// The details of each refusal are written as the line's `error` holds them: `why` first, then the keys beside it, a store's version left out where there is no store.
+/// The details of each refusal are written as the line's `error` holds them, a store's version left out where there is no store.
 ///
 /// Scenario: the details of each `why`, of `version` with no store's version, and of `store_unreachable` are written as JSON.
 ///
