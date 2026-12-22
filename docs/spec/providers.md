@@ -10,7 +10,7 @@ A provider is known by a namespace (document §2), and every kind of that namesp
 
 **A kind and version, one manifest.** A provider answers the same manifest for a kind and version whenever it is asked. A changed contract is then a changed name, which a document must take up to follow.
 
-**An action is an effect.** Its manifest is one as an author's own kind has (manifest §1), its work is done in attempts by a worker, and it emits on `main` or fails to `error`. The machine, a runner and a rehearsal learn nothing new from it.
+**An action is an effect.** Its manifest is one as an author's own kind has (manifest §1), its work is done in attempts by a worker, and its firing emits on `main` or fails, as that of any node that settles once does (foundations §2.3). The machine, a runner and a rehearsal learn nothing new from it.
 
 **An event is a trigger,** and its kind has a manifest of a third shape (§2).
 

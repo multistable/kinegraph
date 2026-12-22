@@ -90,7 +90,7 @@ A plan binds nothing. It answers for the space as it stands when it is asked, an
 
 ## 8. What a deployment refuses
 
-A refusal says which stage refused, and gives each reason of that stage with every workflow that the reason is about: the caller and its callee, the two whose triggers share a slug, each workflow of a cycle. A stage and a reason are each said by a name, which this list gives. The reasons come in the order of this list, and within one item by the workflows' names, a reason that names no workflow after those that do. Within one item, reasons that name no workflow come in the order in which the deployment gives what they are about. The reasons of a refused manifest and of a refused document, one for each finding, come as the check orders its findings ([types](types.md) §3). The [API](api.md) page says how a refusal is written (§7.2).
+A refusal says which stage refused, and gives each reason of that stage with every workflow that the reason is about: the caller and its callee, the two whose triggers share a slug, each workflow of a cycle. A stage and a reason are each said by a name, which this list gives. The reasons come in the order of this list, and within one item by the workflows' names, a reason that names no workflow after those that do. Within one item, reasons that name no workflow come in the order in which the deployment gives what they are about. The reasons of one refused manifest, and of one refused document, one for each finding, come as the check orders the findings of one ([types](types.md) §3). The [API](api.md) page says how a refusal is written (§7.2).
 
 At the first stage, `given`:
 
@@ -118,9 +118,9 @@ At the third, `together`:
 |---|---|---|
 | D1 | **Whole or not at all.** A deployment that is refused changes nothing. One that is made is made whole: no reader finds some of its revisions live and others not yet, nor a deployment under its number with only some of its changes | a suite of properties over each store, with a failure planted at each write |
 | D2 | **One live revision.** A workflow has at most one live revision at every instant, and a start or a call finds that one or none | a suite of properties over each store, with deployments and starts that race |
-| D3 | **A digest, one revision.** A revision is never changed, and one document beside the same manifests is one revision however often it is deployed | a suite of properties over generated documents and manifests |
+| D3 | **A digest, one revision.** A revision is never changed, and one document beside the same manifests is one revision however often it is deployed | a suite of properties over generated documents and manifests; so far `a_digest_is_one_revision`, over generated pairs of values that are equal though written apart, each given by a transform's document beside one manifest and beside another |
 | D4 | **A plan is what is made.** For a space as it stands, the changes that a plan shows are the changes that the deployment given the same makes, and a plan's refusal is that deployment's | a suite of properties over generated spaces |
-| D5 | **Twice is once.** A deployment that is made again on the space that it left makes no change | the same suite |
+| D5 | **Twice is once.** A deployment that is made again on the space that it left makes no change | the same suite; so far `twice_is_once`, over generated spaces of what is live and generated deployments of up to three workflows |
 | D6 | **What is live fits together.** After every deployment, the live revisions of a space pass the five of §4 | a suite of properties over generated sequences of deployments |
 
 The six are releases' to keep.
