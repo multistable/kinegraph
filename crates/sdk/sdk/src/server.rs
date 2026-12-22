@@ -178,6 +178,8 @@ impl Server {
     }
 
     /// Returns the space whose jobs the worker takes.
+    ///
+    /// It is the text that the worker is told, and not `access::Space`: the command line refuses only a space that is not given (`no_space`, command line §6), and names a space in a next action only where it is written as principals §1 writes one, so it supposes that a leaf may be told a space of another form, which the server is left to refuse.
     #[must_use]
     pub fn space(&self) -> &str {
         &self.space

@@ -154,7 +154,7 @@ class Server:
         `KINEGRAPH_CREDENTIAL_FILE` names, or nothing, and `Server.told` judges it first.
         """
         self.address = address.geturl()
-        self.space = space
+        self.space = space  # A text, for the reason that Rust's `Server::space` gives.
         self._host = address.hostname or ""
         self._port = address.port or (443 if address.scheme == "https" else 80)
         self._netloc = address.netloc
