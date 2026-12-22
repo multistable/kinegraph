@@ -7,7 +7,7 @@
 //!
 //! A call runs on the runtime of the program that makes it, which tokio's sockets and time must be enabled on, as `enable_all` enables them: the library makes no runtime of its own.
 //!
-//! The body is written whole before the reply is read. So a problem that a server answers before it has read the body, and then closes on it, may be lost as the body is written, and the call refused as `server_unreachable`.
+//! The body is written whole before the reply is read. So a problem that a server answers before it has read the body, and then closes on it, may be lost as the body is written, and the call refused as `server_unreachable`. kinegraph's server reads off a body that it refuses within its call's bound, so against it only a body longer than that, which it refuses as `too_large` (API §4), meets this.
 //!
 //! Laws:
 //! - the credential is read again for each call, and where what is read would refuse a leaf, the one read last is presented, and never none (worker §5);

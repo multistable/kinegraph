@@ -13,10 +13,10 @@ with a refusal as a leaf says one: a server's problem whole, or the program's ow
 problem came (command line §5). What to do with a refusal is the caller's to say, by its class.
 
 The body is written whole before the reply is read. So a problem that a server answers before it
-has read the body, and then closes on it, is lost as the body is written, and the call is refused
-as `server_unreachable`. kinegraph's server reads off a body that it refuses within its call's
-bound, so against it only a body longer than that, which it refuses as `too_large` (API §4),
-meets this.
+has read the body, and then closes on it, may be lost as the body is written, and the call
+refused as `server_unreachable`. kinegraph's server reads off a body that it refuses within its
+call's bound, so against it only a body longer than that, which it refuses as `too_large` (API
+§4), meets this.
 
 Laws:
 - the credential is read again for each call, and where what is read would refuse a leaf, the one
