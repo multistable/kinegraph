@@ -18,7 +18,7 @@ What a value may be, where a workflow says so, and what the check proves before 
 
 **7. Types reach wherever a read is legal:** the run's input, what any earlier node emitted, a map's item, a collect's list, what a called workflow gives, a trigger's event, and the graph's own output.
 
-**8. A declared schema is enforced wherever a value enters, or it cannot be declared.** One validator validates a value against a schema. A value that does not pass is described in one way, and each point of entry has one consequence.
+**8. A declared schema is enforced wherever a value enters, or it cannot be declared.** One validator validates a value against a schema. A value that does not pass is described in one way, and each point of entry has one consequence. One thing that a schema states is enforced at no point of entry: what it states of a secret's text, which the engine does not see. The kind's type answers for it (§2.5).
 
 **9. There is one model of a value.** Every form of expression and every runner carries the same values: what a number is, when two values are equal, and that no value changes its type by itself. What a form does with a missing operand is stated once for each form.
 
@@ -61,7 +61,7 @@ A schema may say more than a type:
 - Any other keyword that can refuse a value says what the language cannot: a union with no tag, `allOf`, `not`, `if`, a name that leads back to itself.
 - A keyword that only describes refuses no value and is no part of a type: a title, a description, a default. So is `format`, which the engine never asserts.
 
-Each keyword only narrows what a schema takes. So the check may leave a keyword out and still be right: it then reckons with more values than the schema takes, never with fewer. For a value that is read, that is safe as it stands. For a destination, the run closes the gap, because it validates the value against the whole schema as the value enters (§2.5). So the check reads the keywords of the language and leaves the rest to the run. A literal is the one value that the check has in hand, and it holds a literal to the whole schema at its position ([document](document.md) §4). A position with no keyword of the language is `unknown`.
+Each keyword only narrows what a schema takes. So the check may leave a keyword out and still be right: it then reckons with more values than the schema takes, never with fewer. For a value that is read, that is safe as it stands. For a destination, the run closes the gap, because it validates the value against the whole schema as the value enters (§2.5); for a secret's text, which the engine does not see, the kind's type answers (§2.5). So the check reads the keywords of the language and leaves the rest to the run. A literal is the one value that the check has in hand, and it holds a literal to the whole schema at its position ([document](document.md) §4). A position with no keyword of the language is `unknown`.
 
 Two keywords of the language speak of what a neighbour leaves over, and the check reads each only where that neighbour is absent:
 
@@ -126,7 +126,7 @@ Whether a read may be missing is no part of its type. It shows in the object tha
 
 Three values a document writes whole, with no object around them whose schema could let them go: the graph's `output`, a trigger's `input_mapping` and a message edge's `payload`. Nothing can leave such a value out, so it has to be there. The check refuses one whose tree may be missing, as it refuses a read at a key that its destination requires. In a run where one gives no value all the same, as where its type is `unknown`, it cannot be worked out, and the page that states it says what follows. What those pages say of the value left out, they say of a document that does not write it, and of nothing else.
 
-A refinement is no part of fit. Where a destination has a refinement, the check answers for the type, and the run validates the value against the refinement as it enters (§2.5). The check holds a literal to the refinement too, as to every keyword at its position (§2.1).
+A refinement is no part of fit. Where a destination has a refinement, the check answers for the type, and the run validates the value against the refinement as it enters (§2.5). Where a secret fills the position, the engine does not see the text, and the kind's type answers for the refinement where the work runs (§2.5). The check holds a literal to the refinement too, as to every keyword at its position (§2.1).
 
 So `unknown` flows only into a destination that takes any value. A value that the check knows nothing about never reaches a field that expects a type: the author states its type first. A guard is the one exception, and it is validated when it runs (§2.4).
 
@@ -197,7 +197,7 @@ A value that does not pass a schema, a bound ([bounds](bounds.md) §1) or a rule
 
 Every schema that a document or a manifest can state belongs to one row of this table, and so does the one schema that a turn gives, a question's `answer_schema`. There is no field for a schema that nothing enforces.
 
-A worker is not among these points. The engine validates a node's configuration before its secrets are in, with each position that reads one counted as text (document §4). Where the work runs, the library puts the values in and reads the configuration into the type that the kind's code takes, and refuses what the type refuses, by no schema and with no validator ([worker](worker.md) §2). A kind's schema states nothing that its type does not hold ([manifest](manifest.md) §5), so the type refuses what the schema would, a secret's text included. What it refuses fails the attempt with `config.violated`, and is described by a violation as at any point of entry.
+A worker is not among these points. The engine validates a configuration, a node's or that of a job that a process asked for, before its secrets are in, with each position that reads one counted as text (document §4). Where the work runs, the library puts the values in and reads the configuration into the type that the kind's code takes, and refuses what the type refuses, by no schema and with no validator ([worker](worker.md) §2). So what a kind's schema states of a secret's text is enforced at none of these points: the kind's type holds it, where its author has the type do so ([manifest](manifest.md) §5). What the type refuses fails the attempt with `config.violated`, and is described by a violation ([errors](errors.md) §1).
 
 ### 2.6 Values
 
@@ -276,7 +276,7 @@ These add to the words of the foundations. The page that owns a word says more a
 | **validate** | to try a value against a schema, in a run. Before a run, the check is of a document |
 | **pass** | a value passes a schema when every keyword of the schema is true of it |
 | **point of entry** | one of the points of §2.5, where a value is validated |
-| **violation** | the one description of a value that does not pass a schema, a bound or a rule of what a process may ask for |
+| **violation** | the one description of a value that does not pass a schema, a bound or a rule of what a process may ask for, or of a configuration that its kind's type refuses in a worker (§2.5) |
 | **interface** | what a workflow takes and gives, worked out from its checked graph |
 | **kind** | a named sort of node, with a version |
 | **manifest** | what a kind states of itself: its configuration and its ports, as schemas |
@@ -317,7 +317,7 @@ Never said, with what is said instead:
 
 **Why `unknown` fits nothing but a destination that takes any value.** Any softer answer needs a third outcome, "cannot say", and a document full of those is a document that the check has not checked.
 
-**Why a refinement is no part of fit.** Whether text matches a pattern depends on the value, which exists only in a run. The check answers what it can prove, and the point of entry answers for the rest.
+**Why a refinement is no part of fit.** Whether text matches a pattern depends on the value, which exists only in a run. The check answers what it can prove, and the point of entry answers for the rest, or for a secret's text the kind's type (§2.5).
 
 **Why one validator and one violation.** A fault that is described in another way at each point where it can arise has to be learned once for each point. One description lets an agent mend the fault from the message alone, wherever it arose.
 
