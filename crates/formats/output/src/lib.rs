@@ -17,7 +17,7 @@ mod store;
 pub use class::Class;
 pub use context::Context;
 pub use description::Description;
-pub use generated::{Generated, generated};
+pub use generated::{Generated, generated, scenario_schema};
 pub use problem::Problem;
 pub use problem_read::ProblemRead;
 pub use reason::Reason;
