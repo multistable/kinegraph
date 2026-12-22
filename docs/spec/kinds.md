@@ -45,7 +45,7 @@ A switch has a port for each case and one for `default_port`. Under `first_match
 
 Each active port emits an object with one key, `active_ports`: the names of the ports made active in that firing.
 
-No two cases name one port, though `default_port` may name a case's port. Neither a case nor `default_port` names the port `error`, by which a node's failure leaves (foundations §2.2). Every port that a case or `default_port` names has an edge that leaves it: the check refuses a switch with such a port that leads nowhere. A guard that cannot be evaluated fails the switch (foundations §2.2).
+No two cases name one port, though `default_port` may name a case's port. Neither a case nor `default_port` names the port `error`, which a node that settles once has (foundations §2.3). Every port that a case or `default_port` names has an edge that leaves it: the check refuses a switch with such a port that leads nowhere. A guard that cannot be evaluated fails the switch (foundations §2.2).
 
 ### if_else
 
