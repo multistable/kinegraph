@@ -26,10 +26,13 @@
 
 ## Language
 
+Reads from the [Rust library's hub](../crates/sdk/AGENTS.md):
+
+- **handler**: here the `async def` that does a kind's work. A `Worker` takes each decorated handler under `handlers`.
+- **not in form**: the library's own judging raises `NotInForm`, which the worker ends as **not served**, a reply not read.
+
 Owns:
 
-- **handler**: the `async def` that does a kind's work, which `effect` makes a kind of; the pages call it "a kind's code". A `Worker` takes each decorated handler under `handlers`.
-- **not in form**: said of a job handed out whose read of a secret names no position of its configuration that holds null, which is not a job as worker §2 writes it; the library's own judging raises `NotInForm`, which the worker ends as **not served**, a reply not read.
 - **not served**: said of a worker whose server refused a call in a way that asking again does not mend, or handed it a job not in form; `run()` ends with `NotServed`, which carries the refusal as a leaf says it.
 - **not started**: said of a worker that what it is told would refuse as a leaf of the command line, or whose code gives it no kind or names a number of slots that a `take` cannot ask for; `NotStarted` says why, by the command line's reason.
 - **slot**: room for one attempt that a worker holds at once, which counts until the attempt is over: its settlement answered, or its work ended where it settles nothing; `max_jobs` is how many a worker has. Not graphs' slot, a path in a template.

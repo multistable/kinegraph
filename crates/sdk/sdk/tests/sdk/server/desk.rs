@@ -1,0 +1,446 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The test server that a worker's calls are made to, on this machine, the Python package's twin, and the replies that it writes.
+//!
+//! The test server answers each request with the next reply that its test gives it, on a thread of its own for each connection, and keeps what it was asked. It is written from the worker calls' schemas: it judges each body that it is asked by the schema of its call, and each reply that it writes whole, with a JSON body, as a worker's client reads it: by the schema of the call's reply where its status is `200`, and of a problem where it is another, whatever its `Content-Type`. A test that it served fails with each fault, by the call's name and the pointer of the fault, where the server is dropped. Over TLS it serves the configuration that its test gives it, as `given.rs` makes one.
+
+use std::collections::{HashMap, VecDeque};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
+
+use hyper::StatusCode;
+use rustls::{ServerConfig, ServerConnection, StreamOwned};
+use serde_json::{Value, json};
+
+/// The schema of the worker's calls.
+const WORKER: &str = include_str!("../../../../../../contracts/schemas/worker.v1.json");
+
+/// The schema of a problem.
+const PROBLEM_SCHEMA: &str = include_str!("../../../../../../contracts/schemas/problem.v1.json");
+
+/// What every refusal of the test server sends beside its problem.
+pub(crate) const PROBLEM: (&str, &str) = ("Content-Type", "application/problem+json");
+
+/// The definitions of `worker.v1.json` that each call's body and its reply are judged by.
+pub(crate) const CALLS: [(&str, &str, &str); 3] = [
+    ("take", "Take", "TakeReply"),
+    ("beat", "Beat", "BeatReply"),
+    ("settle", "Settle", "SettleReply"),
+];
+
+/// A reply that the test server writes: its bytes, whether they are judged, and how long it waits first.
+pub(crate) struct Reply {
+    /// The bytes written, after which the connection closes.
+    bytes: Vec<u8>,
+    /// Whether the reply is judged by its schema.
+    judged: bool,
+    /// How long the server waits before it writes the reply, unless it stops.
+    late: Duration,
+}
+
+impl Reply {
+    /// Returns the reply, written without judging it by its schema: one that a test's scenario says is out of the schema on purpose. The body that the call was asked is still judged.
+    pub(crate) fn unjudged(self) -> Self {
+        Self {
+            judged: false,
+            ..self
+        }
+    }
+
+    /// Returns the reply, written after a wait, or at once where the server stops first.
+    pub(crate) fn late(self, wait: Duration) -> Self {
+        Self { late: wait, ..self }
+    }
+}
+
+/// Returns a reply of a status and a body, with its length and the headers given.
+pub(crate) fn replied(status: u16, content: &[u8], headers: &[(&str, &str)]) -> Reply {
+    let reason = StatusCode::from_u16(status)
+        .ok()
+        .and_then(|status| status.canonical_reason())
+        .unwrap_or("");
+    let mut bytes = format!("HTTP/1.1 {status} {reason}\r\n").into_bytes();
+    for (name, value) in headers {
+        bytes.extend(format!("{name}: {value}\r\n").bytes());
+    }
+    bytes.extend(format!("Content-Length: {}\r\n\r\n", content.len()).bytes());
+    bytes.extend(content);
+    raw(&bytes)
+}
+
+/// Returns a reply of a status and a JSON body.
+pub(crate) fn answered(status: u16, value: &Value, headers: &[(&str, &str)]) -> Reply {
+    replied(status, value.to_string().as_bytes(), headers)
+}
+
+/// Returns a reply of the bytes given and nothing else, after which the connection closes.
+pub(crate) fn raw(bytes: &[u8]) -> Reply {
+    Reply {
+        bytes: bytes.to_vec(),
+        judged: true,
+        late: Duration::ZERO,
+    }
+}
+
+/// Returns the reply to a `beat` that says `go_on`: the worker goes on with the attempt.
+pub(crate) fn go_on() -> Reply {
+    answered(200, &json!({"verdict": "go_on"}), &[])
+}
+
+/// Returns a server's refusal of a call as `unavailable`: the body of its 503.
+pub(crate) fn unavailable() -> Value {
+    problem(503, "transient", "unavailable", &json!({})).unwrap()
+}
+
+/// Returns a server's problem of a class and a reason, with the details that the test gives, or the faults of one that `problem.v1.json` refuses, so that no test serves a problem that no server writes.
+pub(crate) fn problem(
+    status: u16,
+    code: &str,
+    reason: &str,
+    details: &Value,
+) -> Result<Value, String> {
+    let built = json!({
+        "type": format!("/v1/reasons/{reason}"),
+        "status": status,
+        "title": format!("The {reason} title."),
+        "code": code,
+        "reason": reason,
+        "details": details,
+        "fix": format!("The {reason} fix."),
+    });
+    let faults = judged(
+        &format!("a problem of `{reason}`"),
+        &built,
+        &serde_json::from_str(PROBLEM_SCHEMA).unwrap(),
+    );
+    if faults.is_empty() {
+        Ok(built)
+    } else {
+        Err(faults.join("; "))
+    }
+}
+
+/// A request that the test server was sent: its path, its headers and its body.
+#[derive(Clone, Debug)]
+pub(crate) struct Asked {
+    /// The request's path.
+    pub(crate) path: String,
+    /// Its headers, each name in lower case.
+    pub(crate) headers: HashMap<String, String>,
+    /// Its body, read as JSON.
+    pub(crate) body: Value,
+}
+
+/// What the test server holds: the replies to give, what it was asked, and the faults found.
+#[derive(Default)]
+struct Held {
+    /// The replies, the next first.
+    replies: VecDeque<Reply>,
+    /// What it was asked, in order.
+    asked: Vec<Asked>,
+    /// The faults of what it was asked and answered.
+    faults: Vec<String>,
+}
+
+/// The stop of a test server, which a late reply waits on beside its wait.
+#[derive(Default)]
+struct Stop {
+    /// Whether the server is stopped.
+    stopped: Mutex<bool>,
+    /// Rung where the server stops.
+    rung: Condvar,
+}
+
+impl Stop {
+    /// Returns whether the server is stopped.
+    fn is_stopped(&self) -> bool {
+        *self.stopped.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Stops the server, and wakes what waits on its stop.
+    fn ring(&self) {
+        *self.stopped.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        self.rung.notify_all();
+    }
+
+    /// Waits for a time, or until the server stops.
+    fn wait(&self, wait: Duration) {
+        let stopped = self.stopped.lock().unwrap_or_else(PoisonError::into_inner);
+        let _ = self
+            .rung
+            .wait_timeout_while(stopped, wait, |stopped| !*stopped);
+    }
+}
+
+/// The threads that serve the connections that a test server took.
+type Serving = Arc<Mutex<Vec<JoinHandle<()>>>>;
+
+/// A test server on this machine, which answers each request with the next of its replies.
+pub(crate) struct Desk {
+    /// The address at which it is asked.
+    pub(crate) address: String,
+    /// What it holds, shared with its threads.
+    held: Arc<Mutex<Held>>,
+    /// Its stop.
+    stop: Arc<Stop>,
+    /// The thread that takes connections, and those that serve them, while the server runs.
+    threads: Option<(JoinHandle<()>, Serving)>,
+}
+
+impl Desk {
+    /// Serves a test server for as long as it lives, over TLS where a configuration is given, judging each call by the definitions of `calls`.
+    pub(crate) fn serving_by(
+        tls: Option<Arc<ServerConfig>>,
+        calls: &'static [(&'static str, &'static str, &'static str)],
+    ) -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let scheme = if tls.is_some() { "https" } else { "http" };
+        let held = Arc::new(Mutex::new(Held::default()));
+        let stop = Arc::new(Stop::default());
+        let serving = Arc::new(Mutex::new(Vec::new()));
+        let taking = {
+            let (held, stop, serving) =
+                (Arc::clone(&held), Arc::clone(&stop), Arc::clone(&serving));
+            thread::spawn(move || {
+                for stream in listener.incoming() {
+                    if stop.is_stopped() {
+                        break;
+                    }
+                    let Ok(stream) = stream else { continue };
+                    let (held, stop, tls) = (Arc::clone(&held), Arc::clone(&stop), tls.clone());
+                    let one = thread::spawn(move || served(stream, tls, &held, &stop, calls));
+                    serving
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .push(one);
+                }
+            })
+        };
+        Self {
+            address: format!("{scheme}://127.0.0.1:{port}"),
+            held,
+            stop,
+            threads: Some((taking, serving)),
+        }
+    }
+
+    /// Serves a test server for as long as it lives, over TLS where a configuration is given.
+    pub(crate) fn serving(tls: Option<Arc<ServerConfig>>) -> Self {
+        Self::serving_by(tls, &CALLS)
+    }
+
+    /// Gives the test server the next reply that it writes.
+    pub(crate) fn reply(&self, reply: Reply) {
+        self.held().replies.push_back(reply);
+    }
+
+    /// Returns what the test server was asked, in order.
+    pub(crate) fn asked(&self) -> Vec<Asked> {
+        self.held().asked.clone()
+    }
+
+    /// Stops the test server and returns the faults of what it was asked and answered, which it then fails no test with.
+    pub(crate) fn stopped(mut self) -> Vec<String> {
+        self.halt();
+        std::mem::take(&mut self.held().faults)
+    }
+
+    /// Returns what the test server holds.
+    fn held(&self) -> std::sync::MutexGuard<'_, Held> {
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Stops taking connections, wakes the thread that takes them with one of its own, and waits for each connection taken to be served.
+    fn halt(&mut self) {
+        let Some((taking, serving)) = self.threads.take() else {
+            return;
+        };
+        self.stop.ring();
+        let _ = TcpStream::connect(self.address.rsplit('/').next().unwrap_or_default());
+        let _ = taking.join();
+        let served = std::mem::take(&mut *serving.lock().unwrap_or_else(PoisonError::into_inner));
+        for one in served {
+            let _ = one.join();
+        }
+    }
+}
+
+impl Drop for Desk {
+    /// Stops the test server, and fails the test with each fault of what it was asked and answered.
+    fn drop(&mut self) {
+        self.halt();
+        let faults = std::mem::take(&mut self.held().faults);
+        assert!(
+            faults.is_empty() || thread::panicking(),
+            "the test server was asked or answered out of its schemas: {}",
+            faults.join("; ")
+        );
+    }
+}
+
+/// Serves one connection: reads its request, keeps and judges it, and writes the next reply. A connection that sends nothing for ten seconds is dropped, so that no test waits on it.
+fn served(
+    stream: TcpStream,
+    tls: Option<Arc<ServerConfig>>,
+    held: &Mutex<Held>,
+    stop: &Stop,
+    calls: &[(&str, &str, &str)],
+) {
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
+    match tls {
+        None => answer(stream, held, stop, calls),
+        Some(tls) => {
+            let Ok(connection) = ServerConnection::new(tls) else {
+                return;
+            };
+            answer(StreamOwned::new(connection, stream), held, stop, calls);
+        }
+    }
+}
+
+/// Answers one request on a connection, which is dropped where it holds no whole request, as one that does not verify the server's certificate.
+fn answer<S: Read + Write>(
+    stream: S,
+    held: &Mutex<Held>,
+    stop: &Stop,
+    calls: &[(&str, &str, &str)],
+) {
+    let mut reader = BufReader::new(stream);
+    let mut line = String::new();
+    if reader.read_line(&mut line).is_err() || line.is_empty() {
+        return;
+    }
+    let path = line.split(' ').nth(1).unwrap_or("").to_owned();
+    let mut headers = HashMap::new();
+    loop {
+        let mut field = String::new();
+        if reader.read_line(&mut field).is_err() || field.is_empty() {
+            return;
+        }
+        let field = field.trim_end();
+        if field.is_empty() {
+            break;
+        }
+        if let Some((name, value)) = field.split_once(':') {
+            headers.insert(name.to_ascii_lowercase(), value.trim().to_owned());
+        }
+    }
+    let length = headers
+        .get("content-length")
+        .and_then(|length| length.parse().ok())
+        .unwrap_or(0);
+    let mut content = vec![0; length];
+    if reader.read_exact(&mut content).is_err() {
+        return;
+    }
+    let body: Value = serde_json::from_slice(&content).unwrap_or(Value::Null);
+    let name = path.rsplit('/').next().unwrap_or("").to_owned();
+    let call = calls.iter().find(|(called, _, _)| *called == name);
+    let mut faults = match call {
+        None => vec![format!("`{name}` is no call of `worker.v1.json`")],
+        Some((_, asked, _)) => definition(asked).map_or_else(
+            |error| vec![format!("the body of `{name}` could not be judged: {error}")],
+            |by| judged(&format!("the body of `{name}`"), &body, &by),
+        ),
+    };
+    let reply = {
+        let mut held = held.lock().unwrap_or_else(PoisonError::into_inner);
+        held.asked.push(Asked {
+            path,
+            headers,
+            body,
+        });
+        held.replies.pop_front()
+    };
+    let Some(reply) = reply else {
+        held.lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .faults
+            .push(format!("`{name}` was asked, and no reply was given"));
+        return;
+    };
+    if let (Some((_, _, answer)), true) = (call, reply.judged) {
+        faults.extend(reply_faults(&name, answer, &reply.bytes));
+    }
+    held.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .faults
+        .extend(faults);
+    stop.wait(reply.late);
+    let mut stream = reader.into_inner();
+    let _ = stream.write_all(&reply.bytes);
+    let _ = stream.flush();
+}
+
+/// Returns one definition of `worker.v1.json`, to be read alone: the schema's dialect and its definitions, and a reference to the one named, or why it cannot be read.
+fn definition(defined: &str) -> Result<Value, String> {
+    let whole: Value = serde_json::from_str(WORKER).map_err(|error| error.to_string())?;
+    let alone = json!({"$schema": whole["$schema"], "$defs": whole["$defs"], "$ref": format!("#/$defs/{defined}")});
+    jsonschema::validator_for(&alone).map_err(|error| error.to_string())?;
+    Ok(alone)
+}
+
+/// Returns the fault of a value by a schema, as what is judged and the pointer of the fault.
+fn judged(what: &str, value: &Value, by: &Value) -> Vec<String> {
+    let Ok(validator) = jsonschema::validator_for(by) else {
+        return vec![format!("{what} could not be judged")];
+    };
+    validator
+        .iter_errors(value)
+        .take(1)
+        .map(|fault| {
+            let pointer = fault.instance_path().to_string();
+            let place = if pointer.is_empty() {
+                "the root".to_owned()
+            } else {
+                format!("`{pointer}`")
+            };
+            format!("{what} does not pass at {place}: {fault}")
+        })
+        .collect()
+}
+
+/// Returns the faults of a reply to a call, where it is written whole with a JSON body.
+///
+/// It is judged as `Server::call` reads it: a reply of `200` by the definition of the call's reply, and one of any other status by `problem.v1.json`, whatever its `Content-Type`. A reply that is not one whole message, whose length is its body's, with a JSON body, is how a test serves what no server writes, and is not judged.
+fn reply_faults(name: &str, answer: &str, written: &[u8]) -> Vec<String> {
+    let text = String::from_utf8_lossy(written);
+    let Some((head, content)) = text.split_once("\r\n\r\n") else {
+        return Vec::new();
+    };
+    let mut lines = head.split("\r\n");
+    let status_line = lines.next().unwrap_or("");
+    let status = status_line.split(' ').nth(1).unwrap_or("");
+    if !status_line.starts_with("HTTP/")
+        || status.len() != 3
+        || !status.bytes().all(|byte| byte.is_ascii_digit())
+    {
+        return Vec::new();
+    }
+    let length = lines
+        .filter_map(|field| field.split_once(':'))
+        .find(|(field, _)| field.eq_ignore_ascii_case("content-length"))
+        .map(|(_, value)| value.trim().to_owned());
+    if length != Some(content.len().to_string()) {
+        return Vec::new();
+    }
+    let Ok(value) = serde_json::from_str::<Value>(content) else {
+        return Vec::new();
+    };
+    let what = format!("the reply to `{name}`");
+    if status == "200" {
+        definition(answer).map_or_else(
+            |error| vec![format!("{what} could not be judged: {error}")],
+            |by| judged(&what, &value, &by),
+        )
+    } else {
+        judged(
+            &what,
+            &value,
+            &serde_json::from_str(PROBLEM_SCHEMA).unwrap(),
+        )
+    }
+}

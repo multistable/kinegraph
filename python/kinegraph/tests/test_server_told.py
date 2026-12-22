@@ -48,13 +48,13 @@ def test_what_the_code_names_wins_over_its_variable_which_is_not_read() -> None:
     """The server and the space that the code names win over their variables, as options do.
 
     Scenario: the code names a server and a space, and the variables name others, the server's
-    one that is no address.
+    one that is no address and the space's one of bytes that are not UTF-8.
 
     Expected behavior:
     - the worker asks the code's server, in the code's space;
-    - the variable's address refuses nothing, as it is not read.
+    - neither variable refuses anything, as neither is read.
     """
-    environ = {"KINEGRAPH_SERVER": "not an address", "KINEGRAPH_SPACE": "other"}
+    environ = {"KINEGRAPH_SERVER": "not an address", "KINEGRAPH_SPACE": "oth\udcffer"}
 
     told = Server.told("https://kinegraph.example", "shop", environ)
 
@@ -87,12 +87,22 @@ def test_an_address_of_a_scheme_a_host_and_a_port_is_taken(address: str) -> None
         pytest.param("http://a.b/v1", id="path"),
         pytest.param("http://a.b?q=1", id="query"),
         pytest.param("http://a.b#f", id="fragment"),
+        pytest.param("http://a.b\n", id="line-feed-after"),
+        pytest.param(" http://a.b", id="space-before"),
+        pytest.param("http://a\t.b", id="tab-in-host"),
+        pytest.param("http://a.b?", id="empty-query"),
+        pytest.param("http://a.b#", id="empty-fragment"),
+        pytest.param("http://[fe80::1%25eth0]:5463", id="ipv6-zone"),
+        pytest.param("http://a.b:0", id="port-0"),
+        pytest.param("http://[v1.x]:5463", id="bracketed-not-ipv6"),
     ],
 )
 def test_an_address_of_anything_more_or_less_is_refused(address: str) -> None:
     """What is not a scheme, a host and a port alone is no server's address.
 
-    Scenario: the code names each address that holds one thing that an address may not.
+    Scenario: the code names each address that holds one thing that an address may not, among them
+    white space or a control character after, before and inside, an empty query and an empty
+    fragment, an IPv6 host with a zone, the port 0, and a bracketed host that is no IPv6 address.
 
     Expected behavior:
     - the start is refused as `invalid_argument`, whose details name the server, and say how an
