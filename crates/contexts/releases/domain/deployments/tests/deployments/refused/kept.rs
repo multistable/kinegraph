@@ -56,6 +56,31 @@ fn texts_that_make_another_revision_make_nothing_and_are_no_refusal() {
     }
 }
 
+/// A revision's own texts, given back under its digest and another workflow's name, make nothing: a digest is said of one workflow's revision.
+///
+/// Scenario: a revision of `orders` is kept; a deployment states a document of `alpha` that the check refuses, and then `refunds` by the digest of `orders`' revision, and is given back, under `refunds` and that digest, the texts of `orders`' revision unchanged.
+///
+/// Expected behavior:
+/// - it makes nothing, and is `KeptAstray` of `refunds` with the digest of `orders`' revision, and not the refusal of `alpha`.
+#[test]
+fn a_revisions_texts_kept_under_another_workflow_make_nothing() {
+    let orders = kept(&paying("orders", &json!(1)), &[pay("Pay an order.")]);
+    let under_refunds = Kept {
+        workflow: WorkflowName("refunds".to_owned()),
+        ..orders.clone()
+    };
+
+    let made = stated_as(&orders, under_refunds);
+
+    assert_eq!(
+        made,
+        Err(Unmade::KeptAstray {
+            workflow: WorkflowName("refunds".to_owned()),
+            revision: orders.digest,
+        })
+    );
+}
+
 /// A kept manifest that the parse refuses is left out of its revision's lock file alone: the other kinds' manifests stand.
 ///
 /// Scenario: a revision of `refunds` whose document names `shop.pay@1` and `shop.ship@1` is kept beside a manifest of each; the text of the first is then no JSON; it is stated by its digest.
