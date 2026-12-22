@@ -110,7 +110,7 @@ An upkeep's job is of no kind (providers §5), so no manifest states what its wo
 
 ## 5. What an author reads and names
 
-**The error of a node is a tagged union, told apart by its `type`** (types §2.1). Its members are the errors of §3.1 and those that the node's kind states, each an exact object. A read below `steps.<id>.error`, or below what an `error` or a `failed` port emitted, is checked as any read into a tagged union is (types §2.2, rule 4): a key that no member declares is a mistake, and a key that only some declare may be missing.
+**The error of a node is a tagged union, told apart by its `type`** (types §2.1). Its members are the errors of §3.1 and those that the node's kind states, each an exact object. A read below `steps.<id>.error`, or below what a `failed` port emitted, is checked as any read into a tagged union is (types §2.2, rule 4): a key that no member declares is a mistake, and a key that only some declare may be missing.
 
 **`non_retryable_error_types` names error types that an attempt of the node can fail with** (document §2): one that the node's kind states, or one of §3.1 whose last column is not empty. Of those, `attempt.no_runner` and `closing.missing` are never among them, since they are made for a mounted process alone, which takes no `retry`; and `connection.not_found` is among them only where the kind takes a connection (providers §3). The check refuses any other entry, in a node's `retry` and in the `retry` of a manifest alike (manifest §7).
 
