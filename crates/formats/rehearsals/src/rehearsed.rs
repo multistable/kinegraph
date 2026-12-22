@@ -12,7 +12,7 @@ use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-use crate::ScenarioName;
+use crate::{ExpectedToken, ScenarioName};
 
 /// What a rehearsal gives (scenario §6): the scenario's name, how the rehearsal stopped, written under the member `stopped`, with what that way holds, and the differences that it found.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
@@ -49,29 +49,38 @@ pub enum Rehearsed {
     },
 }
 
-/// A way in which what happened is not what was expected (scenario §6).
-#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
-pub struct Difference {
-    /// A JSON Pointer (RFC 6901) to the expectation in the scenario: `/expect/status`, or an entry of `/expect/tokens`.
-    pub at: Pointer,
-    /// What the scenario holds there.
-    pub expected: Value,
-    /// What happened instead, where something did. It is left out where an entry of `tokens` found no token of its node, on its port where it names one, after the point from which it was tried.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub found: Option<Happened>,
-}
-
-/// What happened in the stead of an expectation (scenario §6): the run's status, or a token that did not fit.
+/// A way in which what happened is not what was expected (scenario §6), by the expectation that it is of: each holds `at`, a JSON Pointer (RFC 6901) to the expectation in the scenario, `expected`, what the scenario holds there, and `found`, of that expectation's own kind.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(untagged)]
-pub enum Happened {
-    /// For `status`: the run's status.
-    Status(Status),
-    /// For an entry of `tokens`: the first token of the entry's node, on the entry's port where it names one, after the point from which the entry was tried.
-    Token {
-        /// The token's port.
-        port: Name,
-        /// What its payload holds at each of the entry's pointers. A pointer that leads nowhere in the payload is left out.
-        holds: BTreeMap<Pointer, Value>,
+#[schemars(deny_unknown_fields)]
+pub enum Difference {
+    /// Of `status`: the run stopped with another status.
+    Status {
+        /// `/expect/status`.
+        at: Pointer,
+        /// The status that the scenario expects.
+        expected: Status,
+        /// The run's status.
+        found: Status,
     },
+    /// Of an entry of `tokens`: no token after the point from which the entry was tried fits it.
+    Token {
+        /// The entry, under `/expect/tokens`.
+        at: Pointer,
+        /// The entry, as the scenario holds it.
+        expected: ExpectedToken,
+        /// The first token of the entry's node, on the entry's port where it names one, after the point from which the entry was tried. It is left out where there was none.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        found: Option<FoundToken>,
+    },
+}
+
+/// A token found in the stead of an entry of `tokens` (scenario §6): its port, and what its payload holds at each of the entry's pointers.
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct FoundToken {
+    /// The token's port.
+    pub port: Name,
+    /// What its payload holds at each of the entry's pointers. A pointer that leads nowhere in the payload is left out.
+    pub holds: BTreeMap<Pointer, Value>,
 }

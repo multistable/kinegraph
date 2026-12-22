@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use graphs::{ErrorType, Finding, Name};
 use kinegraph_rehearsals::{
     Answer, ApprovalAnswer, Arrival, ArrivedAnswer, Difference, Emission, Expect, ExpectedReceipt,
-    ExpectedToken, Happened, HoldAnswer, Message, Rehearsed, Scenario, ScenarioName,
+    ExpectedToken, FoundToken, HoldAnswer, Message, Rehearsed, Scenario, ScenarioName,
     ScenarioRefusal, StandIn, Stop, Unfit,
 };
 use kinegraph_runs::{Error, Failure, Found, StartRefusal, StartStep, Status, Tag, Violation};
@@ -213,22 +213,33 @@ pub(crate) fn rehearsals() -> [Rehearsed; 3] {
             scenario: scenario_name(),
             record,
             differences: vec![
-                Difference {
+                Difference::Status {
                     at: pointer("/expect/status"),
-                    expected: json!("completed"),
-                    found: Some(Happened::Status(Status::Failed)),
+                    expected: Status::Completed,
+                    found: Status::Failed,
                 },
-                Difference {
+                Difference::Token {
                     at: pointer("/expect/tokens/1"),
-                    expected: json!({"node": "refund", "holds": {"/refund_id": "r1", "/note": "late"}}),
-                    found: Some(Happened::Token {
+                    expected: ExpectedToken {
+                        node: name("refund"),
+                        port: None,
+                        holds: Some(BTreeMap::from([
+                            (pointer("/refund_id"), json!("r1")),
+                            (pointer("/note"), json!("late")),
+                        ])),
+                    },
+                    found: Some(FoundToken {
                         port: name("main"),
                         holds: BTreeMap::from([(pointer("/refund_id"), json!("r2"))]),
                     }),
                 },
-                Difference {
+                Difference::Token {
                     at: pointer("/expect/tokens/2"),
-                    expected: json!({"node": "notify"}),
+                    expected: ExpectedToken {
+                        node: name("notify"),
+                        port: None,
+                        holds: None,
+                    },
                     found: None,
                 },
             ],

@@ -134,7 +134,7 @@ fn a_scenario_s_schema_takes_what_the_page_allows_and_nothing_else() {
 
 /// What a rehearsal gives holds what its way of stopping holds: an ended or unanswered rehearsal needs its record, and an unanswered or refused one has no difference. A member that no case holds is read past (API §1, §9).
 ///
-/// Scenario: the values are planted with one fault at a time and validated against their definitions: an ended rehearsal with no `record`, and with no `differences`; an unanswered one with no `node`, and with a difference; a refused one with no `refusal`, and with a difference; a rehearsal that stopped `waiting`, which this build does not write; and a difference with no `at`. Then an ended rehearsal and a refusal with a member that no case holds.
+/// Scenario: the values are planted with one fault at a time and validated against their definitions: an ended rehearsal with no `record`, and with no `differences`; an unanswered one with no `node`, and with a difference; a refused one with no `refusal`, and with a difference; a rehearsal that stopped `waiting`, which this build does not write; a difference with no `at`; and a difference of `status` whose `found` is a token's, as only a difference of an entry of `tokens` holds. Then an ended rehearsal and a refusal with a member that no case holds.
 ///
 /// Expected behavior:
 /// - each planted value has a complaint;
@@ -167,6 +167,15 @@ fn a_rehearsal_holds_what_its_way_of_stopping_holds() {
             with(&ended, "", "stopped", Some(json!("waiting"))),
         ),
         ("Rehearsed", with(&ended, "/differences/0", "at", None)),
+        (
+            "Rehearsed",
+            with(
+                &ended,
+                "/differences/0",
+                "found",
+                Some(json!({"port": "main", "holds": {}})),
+            ),
+        ),
     ];
     for (definition, value) in planted {
         assert_ne!(

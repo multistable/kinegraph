@@ -52,7 +52,7 @@ mod scenario;
 
 pub use arrival::{ApprovalAnswer, Arrival, ArrivedAnswer, HoldAnswer, Message, Stop};
 pub use refusal::{ScenarioRefusal, Unfit};
-pub use rehearsed::{Difference, Happened, Rehearsed};
+pub use rehearsed::{Difference, FoundToken, Rehearsed};
 pub use scenario::{
     Answer, Emission, Expect, ExpectedReceipt, ExpectedToken, Scenario, ScenarioName, StandIn,
 };

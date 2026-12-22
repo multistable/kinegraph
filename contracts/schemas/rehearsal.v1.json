@@ -836,56 +836,56 @@
       "description": "A token's id, as machine §4 writes it: the canonical form of the JSON list of its parts. A token that a firing emitted has its firing's key and its port. It is compared and sent back as it is written, and no part is read out of it."
     },
     "Difference": {
-      "type": "object",
-      "properties": {
-        "at": {
-          "type": "string",
-          "pattern": "^(/([^~/]|~[01])*)*$",
-          "description": "A JSON Pointer (RFC 6901) to the expectation in the scenario: `/expect/status`, or an entry of `/expect/tokens`."
-        },
-        "expected": {
-          "description": "What the scenario holds there."
-        },
-        "found": {
-          "description": "What happened instead, where something did. It is left out where an entry of `tokens` found no token of its node, on its port where it names one, after the point from which it was tried.",
-          "$ref": "#/$defs/Happened"
-        }
-      },
-      "required": [
-        "at",
-        "expected"
-      ],
-      "description": "A way in which what happened is not what was expected (scenario §6)."
-    },
-    "Happened": {
       "anyOf": [
         {
-          "$ref": "#/$defs/Status",
-          "description": "For `status`: the run's status."
-        },
-        {
           "type": "object",
+          "description": "Of `status`: the run stopped with another status.",
           "properties": {
-            "port": {
-              "$ref": "#/$defs/Name",
-              "description": "The token's port."
+            "at": {
+              "type": "string",
+              "pattern": "^(/([^~/]|~[01])*)*$",
+              "description": "`/expect/status`."
             },
-            "holds": {
-              "type": "object",
-              "description": "What its payload holds at each of the entry's pointers. A pointer that leads nowhere in the payload is left out.",
-              "patternProperties": {
-                "^(/([^~/]|~[01])*)*$": true
-              }
+            "expected": {
+              "$ref": "#/$defs/Status",
+              "description": "The status that the scenario expects."
+            },
+            "found": {
+              "$ref": "#/$defs/Status",
+              "description": "The run's status."
             }
           },
           "required": [
-            "port",
-            "holds"
-          ],
-          "description": "For an entry of `tokens`: the first token of the entry's node, on the entry's port where it names one, after the point from which the entry was tried."
+            "at",
+            "expected",
+            "found"
+          ]
+        },
+        {
+          "type": "object",
+          "description": "Of an entry of `tokens`: no token after the point from which the entry was tried fits it.",
+          "properties": {
+            "at": {
+              "type": "string",
+              "pattern": "^(/([^~/]|~[01])*)*$",
+              "description": "The entry, under `/expect/tokens`."
+            },
+            "expected": {
+              "$ref": "#/$defs/ExpectedToken",
+              "description": "The entry, as the scenario holds it."
+            },
+            "found": {
+              "description": "The first token of the entry's node, on the entry's port where it names one, after the point from which the entry was tried. It is left out where there was none.",
+              "$ref": "#/$defs/FoundToken"
+            }
+          },
+          "required": [
+            "at",
+            "expected"
+          ]
         }
       ],
-      "description": "What happened in the stead of an expectation (scenario §6): the run's status, or a token that did not fit."
+      "description": "A way in which what happened is not what was expected (scenario §6), by the expectation that it is of: each holds `at`, a JSON Pointer (RFC 6901) to the expectation in the scenario, `expected`, what the scenario holds there, and `found`, of that expectation's own kind."
     },
     "Status": {
       "oneOf": [
@@ -911,6 +911,51 @@
         }
       ],
       "description": "Where a run that has started stands: `running`, or one of the three final statuses that the machine works out (foundations §2.3)."
+    },
+    "ExpectedToken": {
+      "type": "object",
+      "description": "A token that the run must have emitted (scenario §5). A token fits it where its node is the entry's, its port is the entry's where the entry names one, and its payload holds, at each of the entry's pointers, a value equal to the entry's (types §2.6).",
+      "properties": {
+        "node": {
+          "$ref": "#/$defs/Name",
+          "description": "The node that emitted it."
+        },
+        "port": {
+          "description": "The port that it was emitted on, where the scenario cares for it.",
+          "$ref": "#/$defs/Name"
+        },
+        "holds": {
+          "type": "object",
+          "description": "What its payload must hold, by JSON Pointer (RFC 6901). A pointer that leads nowhere in the payload equals nothing.",
+          "patternProperties": {
+            "^(/([^~/]|~[01])*)*$": true
+          }
+        }
+      },
+      "required": [
+        "node"
+      ]
+    },
+    "FoundToken": {
+      "type": "object",
+      "description": "A token found in the stead of an entry of `tokens` (scenario §6): its port, and what its payload holds at each of the entry's pointers.",
+      "properties": {
+        "port": {
+          "$ref": "#/$defs/Name",
+          "description": "The token's port."
+        },
+        "holds": {
+          "type": "object",
+          "description": "What its payload holds at each of the entry's pointers. A pointer that leads nowhere in the payload is left out.",
+          "patternProperties": {
+            "^(/([^~/]|~[01])*)*$": true
+          }
+        }
+      },
+      "required": [
+        "port",
+        "holds"
+      ]
     },
     "StartRefusal": {
       "type": "object",
