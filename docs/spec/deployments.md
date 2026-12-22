@@ -90,14 +90,14 @@ A plan binds nothing. It answers for the space as it stands when it is asked, an
 
 ## 8. What a deployment refuses
 
-A refusal says which stage refused, and gives each reason of that stage with every workflow that the reason is about: the caller and its callee, the two whose triggers share a slug, each workflow of a cycle. A stage and a reason are each said by a name, which this list gives. The reasons come in the order of this list, and within one item by the workflows' names, a reason that names no workflow after those that do. The reasons of a refused manifest and of a refused document, one for each finding, come as the check orders its findings ([types](types.md) §3). The [API](api.md) page says how a refusal is written (§7.2).
+A refusal says which stage refused, and gives each reason of that stage with every workflow that the reason is about: the caller and its callee, the two whose triggers share a slug, each workflow of a cycle. A stage and a reason are each said by a name, which this list gives. The reasons come in the order of this list, and within one item by the workflows' names, a reason that names no workflow after those that do. Within one item, reasons that name no workflow come in the order in which the deployment gives what they are about. The reasons of a refused manifest and of a refused document, one for each finding, come as the check orders its findings ([types](types.md) §3). The [API](api.md) page says how a refusal is written (§7.2).
 
 At the first stage, `given`:
 
 1. `name_twice`: two of the workflows that it states have one name;
 2. `digest_unknown`: a workflow is stated with a digest that is not written as §1 says, or that names no revision of that workflow;
 3. `manifest_unasked`: a manifest is given of a kind and version that none of the documents it was given names, or of a kind that is kinegraph's own, or two are given of one kind and version;
-4. `manifest_refused`: a manifest that the check refuses (manifest §7).
+4. `manifest_refused`: a manifest that the check refuses (manifest §7), where item 3 has not refused it already.
 
 At the second, `alone`:
 

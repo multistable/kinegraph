@@ -90,7 +90,7 @@ The keyword covers its position and every position inside it. A position inside 
 | `closes` | `true`, where an emission on the port is its firing's closing emission | a process's port alone |
 | `cap` | the most emissions that one firing makes on the port, an integer of 1 or more. Left out, the port emits once | a process's port that does not close |
 
-**An effect states one port, `main`.** Its shape gives it a second, `error`, which has the type of an error (errors §1). **A process states each port that it emits on, but for those that it leaves to its nodes (below), and at least one that closes.** An emission on a port that closes ends the firing (foundations §2.1), so such a port emits once. Its shape gives it one more port that closes, `failed`, on which it closes where its work fails (foundations §2.3), also with the type of an error. A manifest states no port named `error` or `failed`.
+**An effect states one port, `main`.** It has a second, `error`, as every node that settles once does: nothing is emitted on it, and an effect that fails fails as a firing, whose error has the type of an error (foundations §2.3, errors §1). **A process states each port that it emits on, but for those that it leaves to its nodes (below), and at least one that closes.** An emission on a port that closes ends the firing (foundations §2.1), so such a port emits once. Its shape gives it one more port that closes, `failed`, on which it closes where its work fails (foundations §2.3), emitting an error (errors §1). A manifest states no port named `error` or `failed`.
 
 **A kind states its own failures.** `failures` gives each error type that the kind's code fails with a `description` and, where such an error holds any, the schema of its `details` ([errors](errors.md) §4). A process states there the errors that it closes on `failed` with, too.
 
@@ -305,7 +305,7 @@ Never said, with what is said instead:
 
 **Why the configuration is exact.** A field that a kind does not take is a mistake in the document, most often a misspelt name. An exact object lets the check say so, where a loose one would carry the field to the code and lose it there.
 
-**Why an effect states `main` alone.** Every effect fails in one way: on its other port, `error`, whose errors are told apart by their error type (errors §5). A port that each manifest wrote out again could differ from one kind to the next, and every reader of an error would have to ask which kind it came from.
+**Why an effect states `main` alone.** Every effect fails in one way: its firing fails, with an error that is told apart by its error type (errors §5), and an edge on its other port, `error`, reads that failure. A port that each manifest wrote out again could differ from one kind to the next, and every reader of an error would have to ask which kind it came from.
 
 **Why a port says whether it closes.** Whether an emission ends a firing is a fact about the port, and the same for every node of the kind. Stated once in the manifest, it is there for an author to read before any run, and the kind's code has no second way to say it.
 
