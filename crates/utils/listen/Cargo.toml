@@ -8,7 +8,7 @@
 # and a body kept whole is read to one bound, as `src/body.rs` says.
 [package]
 name = "kinegraph-listen"
-description = "The HTTP listener that holds every caller to the bounds its user gives it: the accept loop, the reading off of a call's body, the stop and its drain."
+description = "The HTTP listener that holds every caller to the bounds its user gives it: the accept loop, the reading of a call's body, whole or off, the stop and its drain."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

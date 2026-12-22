@@ -1,6 +1,6 @@
 # The chart
 
-This Helm chart runs one kinegraph server on Kubernetes. kinegraph is not ready for use, and no image of it is published yet.
+This Helm chart runs one kinegraph server on Kubernetes. kinegraph is not ready for use, and no release of it is published yet. Each push to `main` that changes what the release is built from publishes a development image, `ghcr.io/multistable/kinegraph:dev-<commit>`, which is taken by its digest as [`docs/guide/release.md`](../../docs/guide/release.md) says.
 
 ```sh
 helm install kinegraph charts/kinegraph --namespace kinegraph \
