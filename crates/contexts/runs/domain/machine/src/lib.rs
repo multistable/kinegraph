@@ -22,7 +22,6 @@ mod ready;
 mod start;
 mod timer;
 mod values;
-mod violation;
 
 pub use apply::{Step, apply};
 pub use edge::{EdgeState, ErrorEdge, Port, edge_state};
@@ -32,4 +31,4 @@ pub use keys::{attempt_key, finish_key, job_key, root_tag, timer_key};
 pub use not_applied::{ExpressionField, NotApplied, NotCarriedOut};
 pub use phase::{NotForward, move_phase};
 pub use start::judging::judge_start;
-pub use violation::violation;
+pub use values::violation::violation;

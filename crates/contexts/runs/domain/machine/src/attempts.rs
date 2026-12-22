@@ -18,7 +18,7 @@ use validator::{Unmet, Validator};
 use crate::phase::advance;
 use crate::values::configuration::resolve_configuration;
 use crate::values::reading::node_sources;
-use crate::violation::{held, violation};
+use crate::values::violation::{held, violation};
 use crate::{attempt_key, errors, job_key, ready};
 
 /// What an effect's firing comes to as it starts (machine §5.2).
