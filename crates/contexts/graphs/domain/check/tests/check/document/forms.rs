@@ -63,18 +63,22 @@ fn an_input_schema_that_is_no_object_is_refused() {
 
 /// The document's `input_schema`, a trigger's `event_schema` and a transform's `value_schema`
 /// are each read by the validator, once, as a kind's `config` is, and what it does not read is
-/// refused in the sentence of `config`'s, naming the schema.
+/// refused in the sentence of `config`'s, naming the schema; a schema in which a finding
+/// already stands is not read.
 ///
 /// Scenario: `input_schema`, the start's `event_schema`, and then the first transform's
-/// `value_schema`, gives a property `a` a pattern
-/// that looks ahead, a `type` of 5, a `$ref` that leads nowhere, or one that names another
-/// document; or names Draft 4 in its `$schema`; then, in documents that are taken, each gives
-/// `a` a `$ref` into its own `$defs`.
+/// `value_schema`, gives a property `a` a pattern that looks ahead, a `type` of 5, a `$ref` that
+/// leads nowhere, or one that names another document; or names Draft 4 in its `$schema`; then,
+/// in documents that are taken, each gives `a` a `$ref` into its own `$defs`. Then
+/// `event_schema` and `value_schema`, which are judged as literals, give `a` a pattern written
+/// as an expression.
 ///
 /// Expected behavior:
 /// - each is refused with one finding, at the keyword, or at the schema where the validator
 ///   does not say where the reference stands;
-/// - a `$ref` into the schema's own `$defs` is taken.
+/// - a `$ref` into the schema's own `$defs` is taken;
+/// - the pattern written as an expression is the one finding, at the pattern, which says that a
+///   schema holds no expression: the schema is not read.
 #[test]
 fn a_document_s_schema_that_the_validator_does_not_read_is_refused() {
     let pattern = "A pattern is a regular expression that Rust's \"regex\" crate builds, which \
@@ -126,6 +130,15 @@ fn a_document_s_schema_that_the_validator_does_not_read_is_refused() {
             Some(json!({"n": {"type": "integer"}})),
         );
         assert!(crate::document::checked(&defined).is_ok(), "{at}");
+    }
+    let literal = "A schema is a literal, which holds no expression at any position inside it, and \
+                   this object is one.";
+    for at in ["/nodes/0/with/event_schema", "/nodes/1/with/value_schema"] {
+        let configured = changed(document(), "/nodes/0/with", Some(json!({})));
+        let pattern = json!({"type": "object", "properties": {"a": {"pattern": {"$expr": "x"}}}});
+        let refused = super::refused(&changed(configured, at, Some(pattern)));
+        let place = format!("{at}/properties/a/pattern");
+        assert_eq!(refused, [found(&place, literal)], "{at}");
     }
 }
 
