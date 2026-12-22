@@ -170,6 +170,9 @@ fn under_each(at: &Value, marked: &Value) -> Value {
 /// Expected behavior:
 /// - at each marked position that the validator reads as a subschema, `main`'s validator judges
 ///   a value as the integer's schema does;
+/// - under `dependencies`, which the validator applies and `Validator::at` does not reach, an
+///   object with the key `a` is judged against the integer's schema written there, and one
+///   without it is not;
 /// - the property named `x-stated-by`, which is a property, never the mark, is judged as the
 ///   text's schema written there;
 /// - `const` and `enum` take the mark and refuse another value, each expecting the mark as
@@ -183,6 +186,15 @@ fn a_stated_position_under_each_keyword_is_put_in_and_enum_const_default_and_exa
     for at in POSITIONS {
         judges_as(main, at, &integer, &[json!(1), json!("a")]);
     }
+    let dependencies = |value: &Value| -> Vec<_> {
+        (main.unmet(value).into_iter())
+            .map(|unmet| (unmet.keyword, unmet.keyword_at.as_str().to_owned()))
+            .filter(|(_, keyword_at)| keyword_at.starts_with("/dependencies/"))
+            .collect()
+    };
+    let unmet = [("type".to_owned(), "/dependencies/a/type".to_owned())];
+    assert_eq!(dependencies(&json!({"a": 1})), unmet);
+    assert_eq!(dependencies(&json!({"b": 1})), []);
     let text = json!({"type": "string"});
     judges_as(
         main,
@@ -204,9 +216,10 @@ fn a_stated_position_under_each_keyword_is_put_in_and_enum_const_default_and_exa
     assert_eq!(kept(&json!(true)), refused);
 }
 
-/// The positions at which `under_each` holds a schema, each of which the validator reads as a
-/// subschema in the 2020-12 draft: not `additionalItems` nor `dependencies`, which that draft
-/// does not read so, and at which a run holds nothing.
+/// The positions at which `under_each` holds a schema that `Validator::at` reaches as a
+/// subschema in the 2020-12 draft: not `additionalItems`, which that draft does not read, and
+/// at which a run holds nothing; nor `dependencies`, which the validator applies and `at` does
+/// not reach, and which the test holds by what the validator judges.
 const POSITIONS: [&str; 20] = [
     "/additionalProperties",
     "/items",
