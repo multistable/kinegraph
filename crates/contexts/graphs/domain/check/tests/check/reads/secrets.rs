@@ -58,29 +58,19 @@ fn a_secret_is_read_only_as_the_whole_of_an_expression_in_an_effect_s_configurat
     );
 }
 
-/// A secret's name is written as a space's name is: groups of lower-case letters and digits,
-/// joined by single hyphens or underscores, 63 characters at most (principals §1).
+/// A secret's name is written as a space's name is, as the published language's `SecretName`
+/// reads one (document §4, principals §1); the form's own cases are that type's.
 ///
-/// Scenario: a node of `shop.ping@1` whose `key` reads a secret named with a capital, with
-/// two hyphens in a row, with 64 letters, with a hyphen and an underscore, and with 63 letters.
+/// Scenario: a node of `shop.ping@1` whose `key` reads a secret named with a capital, which
+/// `SecretName` refuses.
 ///
 /// Expected behavior:
-/// - the first three are refused at `key`, naming the name;
-/// - the last two are taken.
+/// - it is refused at `key`, naming the name.
 #[test]
 fn a_secret_s_name_is_written_as_a_space_s_name_is() {
-    let key = |name: &str| ping(&json!({"with": {"key": expr(&format!("secrets.`{name}`"))}}));
-    let long = "a".repeat(64);
-    for name in ["Shop", "a--b", long.as_str()] {
-        assert_eq!(
-            key(name),
-            [found("/nodes/1/with/key", &named(name))],
-            "{name}"
-        );
-    }
-    for name in ["shop-desk_2", &"a".repeat(63)] {
-        assert_eq!(key(name), [], "{name}");
-    }
+    let read = expr("secrets.Shop");
+    let refused = ping(&json!({"with": {"key": read}}));
+    assert_eq!(refused, [found("/nodes/1/with/key", &named("Shop"))]);
 }
 
 /// A position that takes a secret holds the read of one, whole, and nothing else (document §7,

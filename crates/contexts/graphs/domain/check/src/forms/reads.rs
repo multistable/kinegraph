@@ -26,6 +26,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use access::SecretName;
 use graphs::Name;
 use jsonata::{Gives, Step};
 use pointer::Pointer;
@@ -49,9 +50,6 @@ pub const NODE_FIELDS: [&str; 5] = [
 /// The keys of the run, in document §4's order: the one statement of their names, by which the
 /// check judges a read of the run, and the machine builds the run's record.
 pub const RUN_FIELDS: [&str; 4] = ["id", "revision", "started_at", "depth"];
-
-/// The most characters of a secret's name, as of a space's (principals §1).
-const LONGEST_SECRET: usize = 63;
 
 /// What reads, by which the sources that it may read are told (types §2.2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -392,7 +390,7 @@ fn named<'s>(
         }
         ("secrets", Reader::Node | Reader::Edge | Reader::Output) if secret.is_some() => {
             let name = keys.next()?;
-            (!named_as_a_space(name)).then(|| {
+            name.parse::<SecretName>().is_err().then(|| {
                 format!(
                     "A secret's name is written as a space's name is, in groups of lower-case \
                      letters and digits joined by single hyphens or underscores, 63 characters \
@@ -455,16 +453,4 @@ fn one_of(what: &str, keys: &[&str], key: &str) -> String {
         keys.join(", "),
         Value::from(key)
     )
-}
-
-/// Returns whether `name` is written as a space's name is: groups of lower-case letters and
-/// digits, joined by single hyphens or underscores, 63 characters at most (principals §1).
-fn named_as_a_space(name: &str) -> bool {
-    name.len() <= LONGEST_SECRET
-        && name.split(['-', '_']).all(|group| {
-            !group.is_empty()
-                && group
-                    .chars()
-                    .all(|character| character.is_ascii_lowercase() || character.is_ascii_digit())
-        })
 }
