@@ -4,7 +4,7 @@
 use found::Found;
 use kinegraph_runs::{StartKey, StartRefusal, StartStep, Violation};
 use pointer::Pointer;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::record_values::{self as values, JOB};
 use crate::calls::written;
@@ -75,7 +75,7 @@ fn an_ended_run_writes_what_its_ending_holds_and_leaves_out_what_it_has_not() {
 /// Expected behavior:
 /// - the pending, the skipped and the upstream-failed firings are exactly their node, tag, phase and `changed`;
 /// - the running firing writes `started_at`, its configuration with the secret's position null, the read of the secret, and its attempt with no `ended_at` and no `failure`;
-/// - the succeeded firing writes `ports`, `started_at` and `ended_at`, the failed attempt with its failure and its wait, and the second with its `ended_at`;
+/// - the succeeded firing is exactly its node, tag, `phase`, `ports`, `started_at`, `ended_at`, its configuration, the read of the secret, the failed attempt with its failure and its wait, the second with its `ended_at`, and `changed`;
 /// - the failed firing writes its `error`, `started_at` and `ended_at`, and no work.
 #[test]
 fn a_firing_writes_its_phase_with_what_the_phase_holds_and_its_work() {
@@ -94,20 +94,29 @@ fn a_firing_writes_its_phase_with_what_the_phase_holds_and_its_work() {
             json!({"node": node, "tag": "[]", "phase": phase, "changed": 2})
         );
     }
-    let mut expected = json!({"node": "refund", "tag": "[]", "phase": "running", "started_at": started_at, "changed": 2});
-    expected
-        .as_object_mut()
-        .unwrap()
-        .extend(work(json!([{"attempt": 1}])).as_object().unwrap().clone());
-    assert_eq!(running, expected);
-    assert_eq!(succeeded["ports"], json!(["main"]));
-    assert_eq!(succeeded["ended_at"], "2026-12-22T09:30:05.5Z");
+    let with_work = |firing: Value, attempts: Value| {
+        let mut whole = firing;
+        if let (Some(whole), Some(work)) = (whole.as_object_mut(), work(attempts).as_object()) {
+            whole.extend(work.clone());
+        }
+        whole
+    };
     assert_eq!(
-        succeeded["attempts"],
-        json!([
-            {"attempt": 1, "ended_at": "2026-12-22T09:30:01Z", "failure": {"type": "shop.busy", "message": "the shop is busy", "retryable": true, "retry_after_seconds": 2.0}},
-            {"attempt": 2, "ended_at": "2026-12-22T09:30:05.5Z"}
-        ])
+        running,
+        with_work(
+            json!({"node": "refund", "tag": "[]", "phase": "running", "started_at": started_at, "changed": 2}),
+            json!([{"attempt": 1}])
+        )
+    );
+    assert_eq!(
+        succeeded,
+        with_work(
+            json!({"node": "refund", "tag": "[]", "phase": "succeeded", "ports": ["main"], "started_at": started_at, "ended_at": "2026-12-22T09:30:05.5Z", "changed": 2}),
+            json!([
+                {"attempt": 1, "ended_at": "2026-12-22T09:30:01Z", "failure": {"type": "shop.busy", "message": "the shop is busy", "retryable": true, "retry_after_seconds": 2.0}},
+                {"attempt": 2, "ended_at": "2026-12-22T09:30:05.5Z"}
+            ])
+        )
     );
     assert_eq!(
         failed,
