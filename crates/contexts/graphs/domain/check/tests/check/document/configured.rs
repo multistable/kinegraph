@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What an effect gives the machine of its kind and its configuration: each field of its
 //! configuration by its form, as its position's `x-takes` says (manifest §2, document §4), the
-//! schema of its kind's `config`, the failures that its kind states (errors §4), and the
-//! validators that the check read its kind's schemas with.
+//! failures that its kind states (errors §4), and the validators that the check read its kind's
+//! schemas with.
 
 use graphs::ErrorType;
 use kinegraph_check::Effect;
