@@ -25,6 +25,7 @@ Owns, each word with the page that defines it:
 | **error** | [errors](errors.md) |
 | **error type** | [errors](errors.md) |
 | **details** | [errors](errors.md) |
+| **stated failure** | [errors](errors.md) |
 | **kind** | [types](types.md) |
 | **manifest** | [types](types.md) |
 | **type** | [types](types.md) |

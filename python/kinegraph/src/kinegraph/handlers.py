@@ -88,14 +88,14 @@ class Takes(Enum):
         return schema
 
 
-class StatedFailure(Exception):  # noqa: N818 -- runs' word for what an attempt settles with
-    """A failure of a kind's own code, of an error type that the kind states.
+class StatedFailure(Exception):  # noqa: N818 -- the word of errors §4 for what a kind states
+    """The base of a kind's stated failures, each what it states of one error type (errors §4).
 
-    A class that derives from it states one failure, and `effect` lists it among the kind's
-    `failures`: `error_type` names it, and opens with the kind's namespace; the class's docstring
-    is its description; and the model `Details`, where the error holds details, gives their schema.
-    One that the handler itself raises is an attempt's failure of that type; one inside an
-    exception group is not looked for, and the group fails the attempt as crashed.
+    A class that derives from it is one, and `effect` lists it among the kind's `failures`:
+    `error_type` names it, and opens with the kind's namespace; the class's docstring is its
+    description; and the model `Details`, where the error holds details, gives their schema.
+    An instance that the handler itself raises is an attempt's failure of that error type; one
+    inside an exception group is not looked for, and the group fails the attempt as crashed.
     """
 
     error_type: ClassVar[str]
@@ -198,7 +198,7 @@ class Effect(Generic[ConfigT, OutputT]):
         handler gives is the result, as the port's schema writes it. A `StatedFailure` that the
         handler raises fails the attempt with its own error type. Any other error fails it with
         `attempt.crashed`, which another attempt may mend (errors §3.1): an error of the kind's
-        code, and one of a body that the library's models refuse or cannot write, such as a stated
+        code, and one of a body that the library's models refuse or cannot write, such as a raised
         failure whose wait is negative or a result that holds `inf`. So every error gives a body.
         A cancel is not caught: where the worker asked for it, the attempt settles nothing, and
         where it did not, as a handler that raises `CancelledError` itself does, the worker fails

@@ -177,7 +177,7 @@ def test_a_handler_is_handed_the_trace_of_its_own_attempt() -> None:
     assert second == Job(key="k1", trace=traces[1])
 
 
-def test_a_stated_failure_settles_with_its_own_error_type() -> None:
+def test_a_raised_stated_failure_settles_with_its_own_error_type() -> None:
     """A failure that the handler raises of a class that states one is the attempt's failure.
 
     Scenario: the handler raises `Closed`, with details and a wait, and then `Busy`, with none.
@@ -264,8 +264,8 @@ def test_an_error_that_gives_no_body_of_its_own_settles_as_a_crash(
 ) -> None:
     """An error that the handler raises and that no body of its own holds fails it as crashed.
 
-    Scenario: the handler raises an error that states no failure, a stated failure inside an
-    exception group, a stated failure that the library's models refuse, an error whose text
+    Scenario: the handler raises an error that states no failure, a `StatedFailure` inside an
+    exception group, a `StatedFailure` that the library's models refuse, an error whose text
     cannot be read or written as it is, or one whose text ends with line feeds.
 
     Expected behavior:

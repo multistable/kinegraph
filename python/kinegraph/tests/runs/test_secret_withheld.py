@@ -320,7 +320,7 @@ def test_no_value_leaves_the_worker_in_a_body_a_line_or_an_error(
     """Nothing that leaves a worker holds a secret's value, nor a path under its folder.
 
     Scenario: a worker is handed three jobs whose code puts the key in its result, in an error and
-    in a stated failure, and a fourth that reads a secret with no file; every settlement is
+    in a raised `StatedFailure`, and a fourth that reads a secret with no file; every settlement is
     answered `accepted`, and the next `take` is refused for good. The key is of each sort.
 
     Expected behavior:
