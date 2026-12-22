@@ -115,15 +115,9 @@ pub struct Retry {
 }
 
 impl Trigger {
-    /// Returns the schema of the event that a start gives, as the document writes it, where
-    /// it writes one.
-    #[must_use]
-    pub fn event_schema(&self) -> Option<&Map<String, Value>> {
-        self.event_schema.as_ref().map(Schema::written)
-    }
-
-    /// Returns the validator of [`Self::event_schema`], which the check read once, where the
-    /// document writes one: a run holds the event to it as it enters (document §5, types §2.5).
+    /// Returns the validator of the event that a start gives, of its `event_schema` as the
+    /// document writes it, which the check read once, where the document writes one: a run
+    /// holds the event to it as it enters (document §5, types §2.5).
     #[must_use]
     pub fn event_validator(&self) -> Option<&Validator> {
         self.event_schema.as_ref().map(Schema::validator)
@@ -211,8 +205,8 @@ impl Effect {
         self.timeout_seconds
     }
 
-    /// Returns the schema of what the node emits on its port `main`: its kind's manifest's, in
-    /// which each position that the manifest leaves to the node with `x-stated-by` is the
+    /// Returns the validator of what the node emits on its port `main`, which the check read
+    /// once, of its kind's manifest's schema, in which each position that the manifest leaves to the node with `x-stated-by` is the
     /// schema that the node's field of that name holds, or, where the node leaves the field
     /// out, `{}`, the schema of `unknown` (manifest §3, types §2.1).
     ///
@@ -222,14 +216,9 @@ impl Effect {
     /// one text `https://json-schema.org/draft/2020-12/schema`, whatever draft it names. It
     /// refuses `x-stated-by` in the node's schema too, so that this schema holds no position
     /// left to a node, whatever the node wrote.
-    #[must_use]
-    pub fn main_schema(&self) -> &Map<String, Value> {
-        self.main_schema.written()
-    }
-
-    /// Returns the validator of [`Self::main_schema`], which the check read once: the
-    /// manifest's, shared by the kind's nodes, where it leaves no position to the node; else
-    /// this node's. A run holds what the node emits on `main` to it.
+    ///
+    /// The validator is the manifest's, shared by the kind's nodes, where it leaves no position
+    /// to the node; else this node's. A run holds what the node emits on `main` to it.
     #[must_use]
     pub fn main_validator(&self) -> &Validator {
         self.main_schema.validator()
