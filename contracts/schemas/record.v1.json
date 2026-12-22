@@ -63,9 +63,9 @@
           },
           "description": "What the run waits for (record §2.6). A run that is live and whose `open` is empty is between two steps."
         },
-        "number": {
+        "changed": {
           "type": "integer",
-          "description": "The record's number: how many writes have changed it, from 1 (record §1).",
+          "description": "The record's number at the write that last changed these fields.",
           "minimum": 1
         }
       },
@@ -79,7 +79,7 @@
         "input",
         "started_at",
         "open",
-        "number"
+        "changed"
       ],
       "oneOf": [
         {

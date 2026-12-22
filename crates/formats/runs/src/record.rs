@@ -47,8 +47,8 @@ pub struct Run {
     pub started_at: Instant,
     /// What the run waits for (record §2.6). A run that is live and whose `open` is empty is between two steps.
     pub open: Vec<Open>,
-    /// The record's number: how many writes have changed it, from 1 (record §1).
-    pub number: NonZeroU64,
+    /// The record's number at the write that last changed these fields.
+    pub changed: NonZeroU64,
 }
 
 /// Where a run stands (record §2.1, foundations §2.3): `running`, or how it ended, with what its ending holds. It is written under the member `status`. Of the statuses, these are the three that this build writes; each other comes with what makes it.

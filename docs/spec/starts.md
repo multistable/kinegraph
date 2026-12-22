@@ -26,7 +26,7 @@ A start runs the revision of the workflow that is live at the instant at which t
 A start is settled in this order, at the first step that settles it. What steps 3 to 5 work out, the machine's own code works out, with no run yet (machine §2).
 
 1. **Its key, where the start carries one already:** a caller's, or a call's. A start whose key names a run is answered with that run (§3).
-2. **Its workflow and trigger,** `workflow`. The start is refused where no workflow of that name is live in the space, where the workflow has no trigger that takes a start this way, or where the start names a trigger that is not one of them.
+2. **Its workflow and trigger,** `workflow`. The start is refused where no workflow of that name is live in the space, where the workflow has no trigger that takes a start this way, where the start names a trigger that is not one of them, or where more than one of them takes it and the start names none (§1).
 3. **Its event,** `event`. The start is refused where the event does not pass the trigger's `event_schema`.
 4. **Its key, where the trigger works one out** (§4.1), `key`. The start is refused where `key` cannot be worked out, or gives anything but a text of at least one character. A start whose key names a run is answered with that run.
 5. **Its input,** `input`. The start is refused where `input_mapping` cannot be worked out, or where the input does not pass the workflow's `input_schema`.

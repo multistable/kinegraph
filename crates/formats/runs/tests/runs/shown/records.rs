@@ -14,7 +14,7 @@ use crate::calls::written;
 /// Scenario: the run's own fields of a run that is running, started by `rehearsal` with the key `order-42`, and waits for `refund`'s job and `pause`'s timer, are written as JSON.
 ///
 /// Expected behavior:
-/// - they are exactly the run's id, the workflow, the revision, the edition 1, the status `running` written by `machine`, the trigger, `started_by`, the key, the input, `started_at`, `open` and the number 3;
+/// - they are exactly the run's id, the workflow, the revision, the edition 1, the status `running` written by `machine`, the trigger, `started_by`, the key, the input, `started_at`, `open` and `changed`, 3;
 /// - the job names its firing by `node` and `tag`, its key, its node's kind and version in `kind`, and `handed_out`; the timer names its firing, its key, its `name` and its `at`.
 #[test]
 fn a_running_run_writes_its_own_fields_and_what_is_open() {
@@ -36,7 +36,7 @@ fn a_running_run_writes_its_own_fields_and_what_is_open() {
                 {"open": "job", "node": "refund", "tag": "[]", "key": JOB, "kind": "shop.refund@1", "handed_out": false},
                 {"open": "timer", "node": "pause", "tag": "[]", "key": r#"["rehearsal",["pause",[]],"wait",1]"#, "name": "wait", "at": "2026-12-22T10:30:00Z"}
             ],
-            "number": 3
+            "changed": 3
         })
     );
 }
@@ -130,7 +130,7 @@ fn a_token_writes_its_id_its_firing_its_port_and_its_payload() {
 }
 
 /// Returns a start's refusal at each step: the workflow's, with no violation, and each other's with a violation at the top of what it judged.
-fn refusals() -> [StartRefusal; 4] {
+fn refusals() -> [StartRefusal; 3] {
     let violation = Some(Violation {
         at: Pointer::root().key("cents"),
         expected: "\"type\": \"integer\"".to_owned(),
@@ -146,10 +146,6 @@ fn refusals() -> [StartRefusal; 4] {
             violation: violation.clone(),
         },
         StartRefusal {
-            step: StartStep::Key,
-            violation: violation.clone(),
-        },
-        StartRefusal {
             step: StartStep::Input,
             violation,
         },
@@ -158,18 +154,18 @@ fn refusals() -> [StartRefusal; 4] {
 
 /// A start's refusal writes the step that refused it by the name that starts §2 gives the step, and the violation where there is one.
 ///
-/// Scenario: a refusal at each of the four steps is written as JSON, the workflow's with no violation.
+/// Scenario: a refusal at each of the three steps that this build's judging gives is written as JSON, the workflow's with no violation.
 ///
 /// Expected behavior:
 /// - the first is `{"step": "workflow"}`, with no member `violation`;
-/// - the others name `event`, `key` and `input`, in that order, each with its violation.
+/// - the others name `event` and `input`, in that order, each with its violation.
 #[test]
 fn a_start_s_refusal_writes_its_step_and_its_violation() {
-    let [workflow, event, key, input] = refusals().map(|refusal| written(&refusal));
+    let [workflow, event, input] = refusals().map(|refusal| written(&refusal));
     let violation = json!({"at": "/cents", "expected": "\"type\": \"integer\"", "found": "string"});
 
     assert_eq!(workflow, json!({"step": "workflow"}));
-    for (refusal, step) in [(event, "event"), (key, "key"), (input, "input")] {
+    for (refusal, step) in [(event, "event"), (input, "input")] {
         assert_eq!(refusal, json!({"step": step, "violation": violation}));
     }
 }

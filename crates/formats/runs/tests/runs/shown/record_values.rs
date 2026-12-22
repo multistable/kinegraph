@@ -41,7 +41,7 @@ fn error(error_type: &str, message: &str) -> Error {
     }
 }
 
-/// Returns the run's own fields of the run `rehearsal` of `refunds`, as `status` and `open` leave them, started by `rehearsal` with the key `order-42`.
+/// Returns the run's own fields of the run `rehearsal` of `refunds`, as `status` and `open` leave them, started by `rehearsal` with the key `order-42`, last changed at the record's number 3.
 pub(crate) fn run(status: Status, open: Vec<Open>) -> Run {
     Run {
         run: RunId("rehearsal".to_owned()),
@@ -56,7 +56,7 @@ pub(crate) fn run(status: Status, open: Vec<Open>) -> Run {
         input: json!({"cents": 150}),
         started_at: instant("2026-12-22T09:30:00Z"),
         open,
-        number: number(3),
+        changed: number(3),
     }
 }
 

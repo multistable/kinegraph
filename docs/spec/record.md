@@ -35,8 +35,10 @@ A record is not what a run goes on from. A run goes on from the occurrences that
 | `started_at`, `ended_at` | the instants at which the run started and ended |
 | `stop` | where the run was asked to stop: who asked, and the instant |
 | `open` | what the run waits for (§2.6) |
-| `number` | the record's number |
+| `changed` | the record's number at the write that last changed these fields |
 | `expires_at` | the instant at which the record's time is up (§5), once the run has ended |
+
+The record's number (§1) is not one of the run's own fields: it is written beside the record's parts (API §7.1).
 
 ### 2.2 Of a firing
 
