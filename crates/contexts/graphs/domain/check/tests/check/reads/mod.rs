@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The checks of what each read names (document §4, §5, §6, §7 items 11 and 14; types §2.2,
-//! rules 1 and 4): the sources that each reader may read, a reference to a node from which a
-//! path of edges leads to its reader, a read of what a node emitted where only its `error`
-//! leads, and where a secret is read; and what they share: a document of a start and the nodes
-//! given, and the sentence of each finding.
+//! The checks of what each read names (document §4, §5, §6, §7 items 11, 14 and 15; types
+//! §2.2, rules 1 and 4): the sources that each reader may read, a reference to a node from which
+//! a path of edges leads to its reader, a read of what a node emitted where only its `error`
+//! leads, where a secret is read, and what an expression takes whole; and what they share: a
+//! document of a start and the nodes given, and the sentence of each finding.
 
 mod errors;
 mod references;
 mod secrets;
 mod sources;
+mod whole;
 
 use serde_json::{Value, json};
 
