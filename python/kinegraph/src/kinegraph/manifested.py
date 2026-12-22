@@ -14,13 +14,12 @@ puts that context into pydantic's message, and the library cannot tell it from p
 
 import json
 from collections.abc import Callable, Sequence
-from typing import Protocol, get_args, get_type_hints
+from typing import Protocol, get_type_hints
 
 from pydantic import BaseModel, JsonValue, TypeAdapter, ValidationError
 from pydantic.errors import PydanticInvalidForJsonSchema
 from pydantic.json_schema import GenerateJsonSchema, JsonSchemaMode
-from pydantic_core import CoreSchema, ErrorDetails, PydanticKnownError
-from pydantic_core.core_schema import ErrorType
+from pydantic_core import CoreSchema, ErrorDetails
 
 from kinegraph.graphs import manifest
 from kinegraph.placed import place_of, reached
@@ -44,9 +43,6 @@ TYPE_KEYS = frozenset({
 
 # The keys of pydantic's own templates that are refused, each said in the library's own words.
 ERROR_KEYS = frozenset({"actual_length", "encoding_error", "error", "tag", "tz_actual"})
-
-# The types of error that pydantic-core states in words of its own.
-_PYDANTIC_TYPES: dict[str, ErrorType] = {name: name for name in get_args(ErrorType)}
 
 # What a violation expects where pydantic's message is not kept: the Rust library's words.
 OWN_READER = "a value that the type's own reader takes"
@@ -253,21 +249,14 @@ def violation_of(error: ValidationError, given: JsonValue, schema: CoreSchema) -
 def expected_of(error: ErrorDetails) -> str:
     """Returns what a violation says was expected: pydantic's message, or the library's words.
 
-    pydantic's message is kept where its type is one of pydantic's own, its message is the one
-    that pydantic makes of that type, so that a kind's error that borrows the type's name with
-    words of its own is not, and all that it puts in is given by the type; a bound of a length
-    that the input's length would be put beside is said without it; anything else is
-    `OWN_READER`.
+    pydantic's message is kept where the error is of one of pydantic's own types, which carries
+    the `url` that pydantic-core gives those and no error of a kind's own type carries, even one
+    that borrows the name of one of pydantic's, and all that it puts in is given by the type; a
+    bound of a length that the input's length would be put beside is said without it; anything
+    else is `OWN_READER`.
     """
     context = error.get("ctx", {})
-    known = _PYDANTIC_TYPES.get(error["type"])
-    if known is None:
-        return OWN_READER
-    try:
-        made = PydanticKnownError(known, context or None).message()
-    except (KeyError, TypeError, ValueError):
-        return OWN_READER
-    if made != error["msg"]:
+    if "url" not in error:
         return OWN_READER
     if set(context) <= TYPE_KEYS:
         return error["msg"]

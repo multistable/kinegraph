@@ -172,6 +172,25 @@ def test_a_value_that_a_message_would_say_is_said_in_the_librarys_words(
     assert PLANTED not in json.dumps(violation)
 
 
+def test_a_message_of_pydantics_own_is_kept_as_it_words_json() -> None:
+    """A failure of pydantic's own is said in the words that pydantic gives a JSON input.
+
+    Scenario: a kind that takes a list of lines is handed an object there, which pydantic words
+    as an array, where its words for a Python input name a list.
+
+    Expected behavior:
+    - the attempt fails with `config.violated` at the lines, expecting a valid array, in
+      pydantic's words for JSON.
+    """
+    violation = violated({**GIVEN, "lines": {}})
+
+    assert violation == {
+        "at": "/lines",
+        "expected": "Input should be a valid array",
+        "found": "object",
+    }
+
+
 def test_a_bound_of_a_length_is_said_without_the_length_found() -> None:
     """A list longer than its type takes is said to be held to its bound, and not how long it is.
 
