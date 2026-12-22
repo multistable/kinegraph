@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An attempt that settles (machine §5.3, errors §4): a result held to the schema of `main`, a failure held to what its kind states, and another attempt after its wait, or the firing's end.
+//! An attempt that settles (machine §5.3, errors §4): a result validated against the schema of `main`, a failure judged against what its kind states, and another attempt after its wait, or the firing's end.
 
 use std::num::NonZeroU32;
 use std::time::Duration;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The laws that a step starts to hold (foundations §4: L1 to L4 and L9 to L11), over the generated cases of [`cases`].
 
-mod cases;
+pub(crate) mod cases;
 
 use std::time::Duration;
 
