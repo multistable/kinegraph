@@ -310,3 +310,24 @@ fn a_wait_s_length_that_is_an_expression_is_given_parsed() {
     let data = json!({"input": {"seconds": 30}});
     assert_eq!(expression.parsed().evaluate(&data), Ok(Some(json!(60))));
 }
+
+/// Two expressions are equal where their texts are, and only there, whatever else they share.
+///
+/// Scenario: the first transform's value is `input.a` in one document, `input.a` in a second
+/// and `input.b`, a text of as many characters, in a third.
+///
+/// Expected behavior:
+/// - the first two values are equal;
+/// - the first and the third are not.
+#[test]
+fn two_expressions_are_equal_where_their_texts_are() {
+    let value = |text: &str| {
+        let graph = checked(&expressed(text)).unwrap();
+        let Shape::Transform(amount) = graph.nodes()[1].shape() else {
+            panic!("amount is no transform");
+        };
+        amount.value().clone()
+    };
+    assert_eq!(value("input.a"), value("input.a"));
+    assert_ne!(value("input.a"), value("input.b"));
+}
