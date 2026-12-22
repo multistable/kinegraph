@@ -204,7 +204,7 @@ impl Worker {
 
     /// Is a worker until `stop` resolves, or until a call is refused in a way that asking again does not mend (worker §1 to §5).
     ///
-    /// `variables` are the program's environment, as `std::env::vars_os` gives it, which the worker is told by as [`Server::told`] says, and which name the folder of secrets in `KINEGRAPH_SECRETS`: none where it is unset or empty, and a relative path from the folder that the program runs in when the worker starts. Of the process it reads no argument, no environment and no signal, and the folder that the program runs in, once, as it starts, for a `KINEGRAPH_SECRETS` that is relative. Each attempt runs on a task of its own, so the runtime is the program's.
+    /// `variables` are the program's environment, as `std::env::vars_os` gives it, which the worker is told by as [`Server::told`] says, and which name the folder of secrets in `KINEGRAPH_SECRETS`: none where it is unset or empty, and a relative path from the folder that the program runs in when the worker starts. Of the process it reads no argument and no signal, and of its environment only the two variables of certificates, where `variables` holds neither and the server is reached by `https://`, as [`Server::told`] says; and the folder that the program runs in, once, as it starts, for a `KINEGRAPH_SECRETS` that is relative. Each attempt runs on a task of its own, so the runtime is the program's.
     ///
     /// # Errors
     ///
