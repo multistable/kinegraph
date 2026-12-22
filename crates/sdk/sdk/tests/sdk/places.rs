@@ -237,3 +237,41 @@ fn a_map_keyed_by_a_number_a_boolean_or_a_newtype_is_read() {
     );
     assert_eq!(serde_json::to_value(body).unwrap()["result"], handed_counts);
 }
+
+/// A key read as a number is read as `serde_json` reads one: by JSON's grammar of a number, with nothing around it.
+///
+/// Scenario: counts by a number are given under one key at a time, of `1`, `-1`, `-0`, `1e2`, `1.0`, `+1`, `01`, `1.`, `.5`, `inf`, `NaN`, ` 1` and `1 `, to a kind that gives back what it is given.
+///
+/// Expected behavior:
+/// - `1` is read as the number 1, and every other key is refused with `config.violated`;
+/// - `serde_json` reads each so too.
+#[test]
+fn a_key_read_as_a_number_is_held_to_the_grammar_of_a_number() {
+    let none = Indexed {
+        numbered: BTreeMap::new(),
+        flagged: BTreeMap::new(),
+        labelled: BTreeMap::new(),
+        sided: BTreeMap::new(),
+    };
+    let handler = |_job: Job, given: Indexed| async move { Ok::<Indexed, Failed>(given) };
+    let kind = effect("shop.tally@1", "Give back counts.", handler).example(none.clone(), none);
+    let keys = [
+        "1", "-1", "-0", "1e2", "1.0", "+1", "01", "1.", ".5", "inf", "NaN", " 1", "1 ",
+    ];
+
+    let read: Vec<(&str, bool, bool)> = keys
+        .into_iter()
+        .map(|key| {
+            let config = json!({"numbered": {key: 2}, "flagged": {}, "labelled": {}, "sided": {}});
+            let body = ready(kind.attempt(&handed("shop.tally@1", &config, &[]), None)).unwrap();
+            let gave = serde_json::to_value(body).unwrap().get("result").is_some();
+            (key, gave, serde_json::from_value::<Indexed>(config).is_ok())
+        })
+        .collect();
+
+    let expected: Vec<(&str, bool, bool)> = keys
+        .into_iter()
+        .map(|key| (key, key == "1", key == "1"))
+        .collect();
+    assert_eq!(read, expected);
+}
