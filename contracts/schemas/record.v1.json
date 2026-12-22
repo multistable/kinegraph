@@ -144,6 +144,26 @@
             "ended_at"
           ],
           "description": "The run failed."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "cancelled"
+            },
+            "ended_at": {
+              "$ref": "#/$defs/Instant",
+              "description": "The instant at which the run ended."
+            },
+            "output": false,
+            "error": false
+          },
+          "required": [
+            "status",
+            "ended_at"
+          ],
+          "description": "The run was asked to stop, and stopped."
         }
       ],
       "description": "The run's own fields (record §2.1): one part of its record."
@@ -510,6 +530,30 @@
             "phase"
           ],
           "description": "It did no work, and an in-edge failed."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "phase": {
+              "type": "string",
+              "const": "cancelled"
+            },
+            "started_at": {
+              "description": "The instant at which the firing started, left out where it had not.",
+              "$ref": "#/$defs/Instant"
+            },
+            "ended_at": {
+              "$ref": "#/$defs/Instant",
+              "description": "The instant at which it settled."
+            },
+            "ports": false,
+            "error": false
+          },
+          "required": [
+            "phase",
+            "ended_at"
+          ],
+          "description": "It was cancelled, whether it had started or not (foundations §2.4)."
         }
       ],
       "description": "A firing, as a record holds it (record §2.2): one part of the record, by its node and its tag. What a firing emitted is in the record's tokens, not here.",

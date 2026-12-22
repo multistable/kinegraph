@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A value held to a schema at a point of entry (types §2.5), and the violation that describes one that does not pass (errors §1).
+//! A value validated against a schema at a point of entry (types §2.5), and the violation that describes one that does not pass (errors §1).
 
 use runs::Violation;
 use serde_json::Value;
@@ -34,6 +34,6 @@ pub fn violation(unmet: &Unmet) -> Violation {
 }
 
 /// Returns nothing where `value` passes what `validator` read, or the violation that describes it: of the keywords that it does not meet, the first in the validator's order, by the place in the value, then by the keyword's place in the schema, then by the keyword (types §2.5). That order is the validator's own and reads no order of keys, so the same value and schema always give the same violation.
-pub(crate) fn held(validator: &Validator, value: &Value) -> Option<Violation> {
+pub(crate) fn violated(validator: &Validator, value: &Value) -> Option<Violation> {
     validator.unmet(value).first().map(violation)
 }

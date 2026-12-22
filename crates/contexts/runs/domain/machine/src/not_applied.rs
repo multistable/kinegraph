@@ -24,7 +24,7 @@ pub enum NotApplied {
     NoRun,
     /// The state is of a run that started from another revision.
     OtherRevision,
-    /// The start names a node that is not one of the graph's triggers. The start's judgment keeps such a start from reaching a step once it is built; a step stays total meanwhile, since an occurrence is data that a runner recorded.
+    /// The start names a node that is not one of the graph's triggers. [`judge_start`](crate::judge_start) refuses such a start at `workflow` before it is recorded; a step stays total, since an occurrence is data that a runner recorded.
     NotATrigger {
         /// The node that the start names.
         node: Name,

@@ -3,10 +3,9 @@
 //!
 //! A schema is the one that schemars writes in the 2020-12 draft of JSON Schema, which names no draft, since a schema that names none is read as that one (types §2.1). No type's `title` is written, which no reader of a manifest reads, so the type's name in the code is no part of it. Each schema stands whole on its own, its `$defs` in it (types §2.1).
 
-use std::collections::BTreeMap;
 use std::fmt;
 
-use graphs::{ErrorType, KindAndVersion, KindName, KindVersion, Literal, Object, Takes};
+use graphs::{ErrorType, KindAndVersion, KindName, KindVersion, Literal, Takes};
 use schemars::JsonSchema;
 use schemars::generate::{Contract, SchemaSettings};
 use serde::Serialize;
@@ -154,42 +153,19 @@ where
             violation.expected, violation.at, violation.found
         )));
     }
-    let Value::Object(given) = given else {
+    if !given.is_object() {
         return Err(NotAnEffect::because(format!(
             "an example's configuration is written as `{given}`, and a configuration is an object"
         )));
+    }
+    let Some(Literal::Object(with)) = Literal::of(&given) else {
+        return Err(NotAnEffect::because(
+            "an example's configuration holds an object with the key `$expr`, which a document reads as an expression, and an example's configuration holds literals alone (manifest §4)".to_owned(),
+        ));
     };
     Ok(graphs::Example {
-        with: literals(given)?,
+        with,
         port: graphs::Name::main(),
         output: gave,
-    })
-}
-
-/// Returns an object of JSON as an object of literals, or refuses one that holds, at any depth, an object with the key `$expr`, which a document reads as an expression (document §4).
-fn literals(object: Map<String, Value>) -> Result<Object<Literal>, NotAnEffect> {
-    let mut held = BTreeMap::new();
-    for (key, value) in object {
-        if key == "$expr" {
-            return Err(NotAnEffect::because(
-                "an example's configuration holds an object with the key `$expr`, which a document reads as an expression, and an example's configuration holds literals alone (manifest §4)".to_owned(),
-            ));
-        }
-        held.insert(key, literal(value)?);
-    }
-    Ok(Object(held))
-}
-
-/// Returns a value of JSON as a literal, or refuses one that holds an object with the key `$expr`.
-fn literal(value: Value) -> Result<Literal, NotAnEffect> {
-    Ok(match value {
-        Value::Null => Literal::Null,
-        Value::Bool(boolean) => Literal::Boolean(boolean),
-        Value::Number(number) => Literal::Number(number),
-        Value::String(text) => Literal::Text(text),
-        Value::Array(items) => {
-            Literal::List(items.into_iter().map(literal).collect::<Result<_, _>>()?)
-        }
-        Value::Object(members) => Literal::Object(literals(members)?),
     })
 }

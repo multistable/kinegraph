@@ -14,7 +14,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::handed::{Folder, handed};
+use crate::aids::given::Folder;
+use crate::handed::handed;
 use crate::shop::{ready, texts};
 
 /// The stand-in that the page names.
@@ -219,7 +220,7 @@ fn kept(value: &str) -> bool {
 /// - no value of four characters or more is left in any text or key of what the code wrote.
 #[test]
 fn withholding_is_the_pages_rule_over_any_body_of_settle() {
-    let folder = Folder::new("rule");
+    let folder = Folder::new();
     TestRunner::default()
         .run(&secrets_and_bodies(), |(values, gives)| {
             let (expected, part) = match &gives {
@@ -298,7 +299,7 @@ fn leaked(folder: &Folder, mode: &str, value: &str) -> Value {
 /// - where it is shorter, it is left as it was.
 #[test]
 fn no_value_of_four_characters_or_more_leaves_an_attempt() {
-    let folder = Folder::new("leaks");
+    let folder = Folder::new();
     let escaped = vec(
         select(
             &[
@@ -361,7 +362,7 @@ fn no_value_of_four_characters_or_more_leaves_an_attempt() {
 /// - its `result` holds a stand-in where the value stood.
 #[test]
 fn the_body_beside_its_result_is_as_it_was() {
-    let folder = Folder::new("beside");
+    let folder = Folder::new();
     folder.holds("value0", b"order-1234");
     let kind = effect("shop.leak@1", "Give back.", leaks).example(
         Given {

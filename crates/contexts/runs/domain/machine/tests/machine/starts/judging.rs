@@ -163,7 +163,7 @@ fn a_start_is_refused_by_the_first_step_that_refuses_it() {
     );
 }
 
-/// A start is judged by the trigger that it names, of several: the `started` names that trigger, and the event is held to its `event_schema` alone (starts §2).
+/// A start is judged by the trigger that it names, of several: the `started` names that trigger, and the event is validated against its `event_schema` alone (starts §2).
 ///
 /// Scenario: a document of two triggers, `a`, which states no `event_schema`, and `b`, whose `event_schema` takes an object whose `cents` is an integer; started naming `b` with `{"cents": 10}`, naming `b` with `{"cents": "ten"}`, and naming `a` with `{"cents": "ten"}`.
 ///

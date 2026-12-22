@@ -13,16 +13,11 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::aids::desk::{Desk, PROBLEM, answered, raw, unavailable};
+use crate::aids::given::{NAMED, job};
+use crate::aids::held::locks;
 
 /// How long a test waits for the program to make its first calls and then to end, both together: less than the time that a test is given.
 const ALLOWED: Duration = Duration::from_secs(3);
-
-/// How the worker names the attempt at the job here in what it says: its run, its node and the SHA-256 of its tag.
-const NAMED: &str =
-    "run `r1`, node `n1`, tag 628b49d96dcde97a430dd4f597705899e09a968f793491e4b704cae33a40dc02";
-
-/// The schema that every lock file passes.
-const LOCK: &str = include_str!("../../../../../contracts/schemas/lock.v1.json");
 
 /// Returns the path of the example program, which `cargo test` builds in the folder of the build's profile, among the folders that hold this test's binary.
 fn example() -> PathBuf {
@@ -88,7 +83,7 @@ fn ended(running: Child, within: Duration) -> Ended {
 /// Scenario: the example program is run with `--manifests`, a server's variable that is no address and no space, once with its standard output read and once with it a pipe whose read end is closed before the program starts, so that no write to it can succeed, whichever process runs first.
 ///
 /// Expected behavior:
-/// - read, it ends with status 0 and the lock file of its one kind alone on standard output, one line ended by a line feed, which passes the lock file's schema, and says nothing on standard error;
+/// - read, it ends with status 0 and the lock file of its one kind alone on standard output, one line ended by a line feed, which passes the lock file's schema and the check, and says nothing on standard error;
 /// - closed, it ends with status 1, and says on standard error that the lock file was not written, with io's words.
 #[test]
 fn the_program_writes_its_manifests_or_nothing_and_needs_nothing_it_is_told() {
@@ -117,9 +112,8 @@ fn the_program_writes_its_manifests_or_nothing_and_needs_nothing_it_is_told() {
     );
     assert_eq!(read.out.matches('\n').count(), 1);
     assert!(read.out.ends_with("}\n") && !read.out.contains('\r'));
+    locks(&read.out);
     let lock: Value = serde_json::from_str(&read.out).unwrap();
-    let schema: Value = serde_json::from_str(LOCK).unwrap();
-    assert!(jsonschema::is_valid(&schema, &lock));
     assert_eq!(lock["kinds"][0]["kind"], json!("shop.remind"));
     assert_eq!(closed.status.code(), Some(1));
     assert_eq!(closed.err.len(), 1, "{:?}", closed.err);
@@ -210,12 +204,13 @@ fn a_signal_stops_the_worker_which_cancels_its_work_and_settles_nothing() {
     for stop in ["INT", "TERM"] {
         let desk = Desk::serving(None);
         let config = json!({"order_id": "o1", "after_seconds": 3600});
-        let handed = json!({
-            "key": "k1", "attempt": 1, "kind": "shop.remind", "version": "1", "run": "r1",
-            "node": "n1", "tag": "t1", "space": "shop", "given": {"config": config},
-            "secrets": [], "deadline": "9999-12-31T23:59:59Z",
-            "trace": format!("00-{}-{}-01", "1".repeat(32), "2".repeat(16)),
-        });
+        let handed = job(
+            "k1",
+            "shop.remind@1",
+            Some("9999-12-31T23:59:59Z".to_owned()),
+            Some(config),
+            &[],
+        );
         desk.reply_to("take", answered(200, &json!({"jobs": [handed]}), &[]));
 
         let gave = stopped(&desk, stop, 1, None);

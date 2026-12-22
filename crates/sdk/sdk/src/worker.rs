@@ -16,6 +16,8 @@
 //!
 //! The worker and the Python package's are twins, whose tests bear the same names, and they differ in these ways, each for its reason:
 //! - the twin `a_worker_finds_its_secrets_under_the_folder_that_its_variable_names` does not move the folder that the program runs in between attempts, which a test in the tests' own process cannot do, where Python's moves it at each call; `the_folder_of_secrets_is_named_from_the_folder_that_the_program_runs_in` holds the join against the folder that the program started in;
+//! - Python's `test_the_manifests_are_written_as_one_lock_file_sorted_as_text` and `test_two_kinds_of_one_kind_and_version_write_no_lock_file` run the program and read what it writes, where their twins, `a_lock_file_lists_its_kinds_by_kind_and_then_by_version` and `a_worker_of_no_lock_file_gives_none_and_says_why` of `tests/sdk/lock_files.rs`, ask [`Worker::lock_file`], which Python has not, and the second refuses a kind of no manifest too, which Python's `effect` refuses as it makes the kind;
+//! - a worker of no kind is refused with the details `{"argument": "carry", "expected": "one kind at least"}`, where Python's name its argument, `handlers`, since each names the argument that its own code takes;
 //! - `take`'s bounds are constants here, which `a_worker_asks_for_jobs_within_what_take_states` holds to `Take`'s schema, where Python reads them from its model as it is imported, so Python's `test_a_field_of_take_with_no_whole_least_and_most_is_refused_where_it_is_read` has no twin;
 //! - a handler's future cannot end cancelled by itself, so Python's crash of work that ends cancelled unasked has no twin;
 //! - work is cancelled by dropping its future, at once, where Python's cancelled work may run on until it ends;
@@ -23,8 +25,7 @@
 //! - `take`'s `name` is an empty text, where Python sends the machine's name, until the server first reads a worker's name;
 //! - `run()` returns where Python's ends the program: the program's `main` gives the status, and says the error;
 //! - where the lock file's line is not written, or no handler for `SIGINT` or `SIGTERM` is given, `run()` gives [`NotRun::NotWritten`] or [`NotRun::NotStoppable`], where Python raises its own `OSError`, and where `KINEGRAPH_SECRETS` is relative and the folder that the program runs in cannot be read, the start is refused as `invalid_variable`, where Python raises its own `OSError`;
-//! - tokio's handlers of the two signals stay for as long as the process does, so a signal after `run()` returns no longer ends the program by itself, where Python gives the signals back;
-//! - the program's own panic hook writes a panic's message, by default on standard error with whatever the kind's code put there, where Python writes nothing of a crashed attempt.
+//! - tokio's handlers of the two signals stay for as long as the process does, so a signal after `run()` returns no longer ends the program by itself, where Python gives the signals back.
 
 mod attempting;
 mod serving;
@@ -185,7 +186,7 @@ impl Worker {
     ///
     /// Started with `--manifests` as its last argument, it writes one line to standard output, the lock file of its kinds' manifests, as [`Worker::lock_file`] gives it, and returns. It reads nothing that a worker is told, takes no job and asks no server.
     ///
-    /// Started otherwise, it is the worker that [`Worker::serve`] is, over the program's own variables, until `SIGINT` or `SIGTERM` stops it, and then returns. tokio's handlers of the two signals stay for as long as the process does. The library installs no panic hook: a panic of a kind's code settles its attempt as `attempt.crashed`, and the program's own hook writes its message, by default on standard error, with whatever the code put there.
+    /// Started otherwise, it is the worker that [`Worker::serve`] is, over the program's own variables, until `SIGINT` or `SIGTERM` stops it, and then returns. tokio's handlers of the two signals stay for as long as the process does. A panic of a kind's code settles its attempt as `attempt.crashed`; where its message is written is in the head of `src/effect.rs`.
     ///
     /// # Errors
     ///
@@ -224,7 +225,7 @@ impl Worker {
         let stated = self.stated().map_err(NotRun::NotCarried)?;
         if stated.is_empty() {
             return Err(NotRun::NotStarted(NotStarted::new(
-                "the worker carries no kind: carry one at least".to_owned(),
+                "the worker carries no kind: give it one kind at least".to_owned(),
                 Unstarted::InvalidArgument,
                 &[("argument", "carry"), ("expected", "one kind at least")],
             )));
