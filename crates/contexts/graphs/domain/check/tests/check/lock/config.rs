@@ -14,14 +14,14 @@ const CONFIG: &str = "/kinds/0/config";
 /// `config` is read by the validator, and each case that it does not read is told where it
 /// stands; a reference leads to a position of `config` alone.
 ///
-/// Scenario: in the page's effect's `config`, a field's `$ref` names another document, and
-/// then the 2020-12 draft's own schema, and so does a field's `$dynamicRef`; one names a pointer that leads nowhere; the root's
-/// `$schema` names Draft 4; a field states `$schema`, and then `$id`; a `pattern` looks ahead, and
-/// then is `\w{50000}`, which has no look-around and is larger than the crate builds;
-/// a `minimum` is text; the root's `$id` is a number; and a `$ref` names the document that the
-/// root's `$id` names, and then a pointer from `#`; then, in Draft 7, a root whose `$id` ends in
-/// `#` has a `$ref` that names it with no `#` of its own before the pointer; and a root whose
-/// `$id` stands in a folder has a `$ref` relative to it.
+/// Scenario: in the page's effect's `config`, a field's `$ref` names another document, and then the
+/// 2020-12 draft's own schema, and so does a field's `$dynamicRef`; one names a pointer that leads
+/// nowhere; the root's `$schema` names Draft 4; a field states `$schema`, and then `$id`; a
+/// `pattern` looks ahead, and then is `\w{50000}`, which has no look-around and is larger than the
+/// crate builds; a `minimum` is text; and a `$ref` names the document that the root's `$id` names,
+/// and then a pointer from `#`; then, in Draft 7, a root whose `$id` ends in `#` has a `$ref` that
+/// names it with no `#` of its own before the pointer; and a root whose `$id` stands in a folder
+/// has a `$ref` relative to it.
 ///
 /// Expected behavior:
 /// - each is refused with one finding, at the keyword, or at `config` where the validator does
@@ -73,9 +73,6 @@ fn config_is_read_by_the_validator_and_each_case_it_does_not_read_is_told() {
     let schema = "\"config\" is a schema of its draft, and the draft's own schema refuses it here.";
     let refused = refused_with(&format!("{cents}/minimum"), Some(json!("one")));
     assert_eq!(refused, [found(&format!("{cents}/minimum"), schema)]);
-    let id = "The root's \"$id\" is a URI, and this one is not.";
-    let refused = refused_with(&format!("{CONFIG}/$id"), Some(json!(5)));
-    assert_eq!(refused, [found(&format!("{CONFIG}/$id"), id)]);
     let root = json!({
         "$id": "https://shop.test/refund.json",
         "type": "object",
@@ -108,6 +105,28 @@ fn config_is_read_by_the_validator_and_each_case_it_does_not_read_is_told() {
         "additionalProperties": false
     });
     assert!(taken_with(CONFIG, Some(relative)));
+}
+
+/// A root's `$id` that is no URI reference is told as such, and one that is, which the draft's
+/// own schema refuses, as no schema of its draft.
+///
+/// Scenario: the root of the page's effect's `config` states an `$id` of 5, of `a b`, and of
+/// `https://shop.test/c.json#frag`, a URI with a fragment, which the 2020-12 draft's own schema
+/// refuses.
+///
+/// Expected behavior:
+/// - each is refused with one finding, at `$id`: the first two as no URI reference, the third as
+///   no schema of its draft.
+#[test]
+fn a_root_s_id_is_told_as_no_uri_reference_or_as_refused_by_its_draft() {
+    let at = format!("{CONFIG}/$id");
+    let id = "The root's \"$id\" is a URI reference, and this one is not.";
+    for not_one in [json!(5), json!("a b")] {
+        assert_eq!(refused_with(&at, Some(not_one)), [found(&at, id)]);
+    }
+    let schema = "\"config\" is a schema of its draft, and the draft's own schema refuses it here.";
+    let fragment = json!("https://shop.test/c.json#frag");
+    assert_eq!(refused_with(&at, Some(fragment)), [found(&at, schema)]);
 }
 
 /// The schema of `main` is read by the validator once, as `config` is, and each case that it
