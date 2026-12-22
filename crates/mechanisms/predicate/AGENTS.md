@@ -15,6 +15,7 @@ Owns, in the predicates' sense:
 - **subject**: what a test tests (document §8). Here it is of a type that the caller chooses, whose value the caller reads.
 - **test**: of a subject, one of the nineteen operators that test a subject, with what stands beside it, such as `equals 1`. Not an expression's test, nor a test of the code.
 - **pattern**: a regular expression as the `regex` crate reads one, found anywhere in a text.
+- **unread**, of a pattern: the `regex` crate reads no pattern in its text. Not a schema's unread, nor a text's.
 - **depth**, of a predicate: a test is 1 deep, and what joins others is one deeper than the deepest of them. Not an expression's depth.
 
 ## Commands

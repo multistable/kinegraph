@@ -26,6 +26,7 @@ Owns, in the validator's sense:
 
 - **validator**: a schema read once, against which values are validated.
 - **unmet**, of a keyword: one that a value does not meet, or a key of it, with where it stands in the value and in the schema, what the schema holds there and the kind of value found.
+- **pattern**, of a schema: what `pattern` and `patternProperties` write, unbounded (bounds §4), which the package compiles and the `regex` crate builds. Not a predicate's pattern.
 - **draft**: the version of JSON Schema that a schema is read in, Draft 7 or the 2020-12 draft.
 - **another document**, of a reference: one whose target, resolved against the schema's base, lies outside the schema.
 - **expectation**, of an unmet keyword: what it expected, as one phrase.
