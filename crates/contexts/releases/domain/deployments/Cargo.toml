@@ -14,10 +14,10 @@ workspace = true
 
 # A deployment's judgment reads no clock, no store and no network: what it is given, what
 # is live in a space and the revisions kept under the digests that it states are given to
-# it as values, and its refusal or what it makes comes back as one. `check` gives what a
-# document names, the check of a document and of a manifest alone, the lock file of
-# manifests, the checked graph and the digest of a value, which names a revision
-# (deployments §1); `graphs` gives a workflow's name, a node's `Name`, a kind with its
+# it as values, and its refusal or what it makes comes back as one. `check` gives a document
+# or a manifest as it parsed it, what a document names, the check of a document and of a
+# manifest alone, the lock file of manifests, the checked graph and the digest of a value,
+# which names a revision (deployments §1); `graphs` gives a workflow's name, a node's `Name`, a kind with its
 # version, a `Digest` and a deployment's finding; `releases` gives the refusal and its
 # reasons, a change and what differs in it, as `deploy` answers them; and `serde_json`
 # holds a document as written.

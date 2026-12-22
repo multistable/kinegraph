@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a deployment refuses, by its first two stages: what it was given, and each document alone (deployments §3, §8); and what it makes, where neither refuses it.
 //!
-//! The first stage, `given`, finds in the order of deployments §8: each name that two workflows stated have (`name_twice`), each by its name; each workflow stated with a digest that is not written as §1 says, or that names no revision kept of it (`digest_unknown`), by the workflows' names; each kind and version of which a manifest is given that is kinegraph's own, that no document given names, or of which one was given before (`manifest_unasked`), once each, where its first such manifest is given; and each finding of a manifest that the check refuses (`manifest_refused`), in the order in which the manifests are given and then as the check orders its findings. A manifest that item 3 refuses is not judged again, and of two of one kind and version, the first is judged.
+//! The first stage, `given`, finds in the order of deployments §8: each name that two workflows stated have (`name_twice`), each by its name; each workflow stated with a digest that is not written as §1 says, or that names no revision kept of it (`digest_unknown`), by the workflows' names; each kind and version of which a manifest is given that is kinegraph's own, that no document given names, or of which one was given before (`manifest_unasked`), once each, where its first such manifest is given; and each finding of a manifest that the check refuses (`manifest_refused`), in the order in which the manifests are given and then as the check orders its findings. A manifest that item 3 refuses is not judged again, and of two of one kind and version, the first is judged. This build reads no `node_kinds`: a document names here the kind of each of its nodes alone, so a manifest of a kind that a node lists only in the field that its kind's manifest marks `node_kinds` is `manifest_unasked` until the check takes a process.
 //!
-//! The second stage, `alone`, comes only where the first found nothing. It checks each document stated beside the manifests given, and the document of each revision stated by its digest beside that revision's own; each finding is `document_refused`, by the workflows' names, a document whose name cannot be read after those that have one, in the order given. A kept manifest that the check refuses now, or that repeats a kind and version, is left out of its revision's lock file, so the document is refused at the node that names its kind.
+//! The second stage, `alone`, comes only where the first found nothing. It checks each document stated beside the manifests given, and the document of each revision stated by its digest beside that revision's own; each finding is `document_refused`, by the workflows' names, a document whose name cannot be read after those that have one, in the order given. A kept manifest that the check refuses now is left out of its revision's lock file, so the document is refused at the node that names its kind.
 //!
 //! `placeholder` is not found in this build: the check refuses a node of `placeholder` as not checked, so a document that holds one is `document_refused`. It gets its own case where the check takes a placeholder. The third stage, `together`, is not judged: the check refuses at `alone` every node whose work it judges, a call, `on_call` and a trigger with a slug, so no revision that a deployment leaves holds one; each such kind gets its case where the check takes it.
 
@@ -107,6 +107,8 @@ fn first<'g>(
     if !reasons.is_empty() {
         return Err(reasons);
     }
+    // `manifests` has taken each kind and version once, so `LockFile::of` finds no two of one,
+    // and this refusal is never made; it is written only because `LockFile::of` may refuse.
     LockFile::of(manifests)
         .map(|lock_file| (lock_file, found))
         .map_err(|twice| {
@@ -239,11 +241,11 @@ fn alone(lock_file: &LockFile, found: &[Found<'_>]) -> Result<Vec<Revision>, Vec
         .collect())
 }
 
-/// Returns the lock file of a kept revision's manifests that the check takes now, each kind and version once. With none repeated, it is always made; were it not, the empty lock file stands, and the document is refused at each kind that it names.
+/// Returns the lock file of a kept revision's manifests that the check takes now.
 fn kept_lock_file(kept: &Kept) -> LockFile {
-    let mut seen = BTreeSet::new();
-    let taken = (kept.manifests.iter())
-        .filter_map(|manifest| check_manifest(manifest).ok())
-        .filter(|manifest| seen.insert(manifest.kind_and_version().0));
+    let taken = (kept.manifests.iter()).filter_map(|manifest| check_manifest(manifest).ok());
+    // A kept revision holds each kind and version once, since its `kinds` is an object
+    // (deployments §1), so `LockFile::of` refuses none of a revision that was kept. Were it to,
+    // the empty lock file stands, and the document is refused at each kind that it names.
     LockFile::of(taken).unwrap_or_else(|_| LockFile::empty())
 }
