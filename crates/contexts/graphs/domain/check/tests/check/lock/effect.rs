@@ -5,8 +5,8 @@
 
 use serde_json::json;
 
-use super::{refused_with, taken_with};
-use crate::document::found;
+use super::{lock_file, refused, refused_with, taken_with};
+use crate::document::{changed, found};
 
 /// An effect's manifest takes its fields and no other, states the required ones, and is of the
 /// format's version 1.
@@ -122,6 +122,34 @@ fn an_effect_states_main_alone_with_its_schema() {
     let message = "A port of an effect is an object, and this value is not one.";
     let listed = refused_with("/kinds/0/ports/main", Some(json!([])));
     assert_eq!(listed, [found("/kinds/0/ports/main", message)]);
+}
+
+/// A kind's failures are its own code's alone: an error type that the engine makes is refused
+/// among them, whatever the kind's namespace (manifest §7, 11; errors §3).
+///
+/// Scenario: the effect states a failure `attempt.crashed`; then the effect's kind is
+/// `attempt.refund`, of the namespace `attempt`, its own failure `shop.busy` is left out, and it
+/// states `attempt.crashed` and `attempt.stuck`.
+///
+/// Expected behavior:
+/// - the first is refused with the one finding that the engine makes the error type, and none
+///   of the namespace;
+/// - of the second, `attempt.crashed` alone is refused, so, and `attempt.stuck`, which the
+///   engine does not make, is taken.
+#[test]
+fn an_error_type_that_the_engine_makes_is_refused_among_a_kind_s_failures() {
+    let message = "The engine makes this error type, and a kind's failures are its own code's \
+                   alone.";
+    let failure = json!({"description": "It stopped."});
+    let at = "/kinds/0/failures/attempt.crashed";
+    assert_eq!(
+        refused_with(at, Some(failure.clone())),
+        [found(at, message)]
+    );
+    let failures = json!({"attempt.crashed": failure, "attempt.stuck": failure});
+    let lock_file = changed(lock_file(), "/kinds/0/kind", Some(json!("attempt.refund")));
+    let lock_file = changed(lock_file, "/kinds/0/failures", Some(failures));
+    assert_eq!(refused(&lock_file), [found(at, message)]);
 }
 
 /// Each failure is named by an error type that opens with the kind's namespace, and states its
