@@ -72,6 +72,7 @@ listen = { package = "kinegraph-listen", path = "crates/utils/listen" }
 nesting = { package = "kinegraph-nesting", path = "crates/utils/nesting" }
 output = { package = "kinegraph-output", path = "crates/formats/output" }
 pointer = { package = "kinegraph-pointer", path = "crates/utils/pointer" }
+predicate = { package = "kinegraph-predicate", path = "crates/mechanisms/predicate" }
 principals = { package = "kinegraph-principals", path = "crates/contexts/access/domain/principals" }
 releases = { package = "kinegraph-releases", path = "crates/formats/releases" }
 requests = { package = "kinegraph-requests", path = "crates/contexts/access/api/requests" }

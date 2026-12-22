@@ -11,7 +11,7 @@ use kinegraph_check::{
 };
 use serde_json::{Value, json};
 
-use crate::document::{changed, checked, document, effect, pinged};
+use crate::document::{changed, checked, document, effect, form, guarded, pinged};
 
 /// Returns the name of a node or a port.
 fn name(name: &str) -> Name {
@@ -56,7 +56,7 @@ fn wait<'g>(graph: &'g Graph, id: &str) -> &'g Wait {
 }
 
 /// Each node of kinegraph's own kinds gives its work by its shape, each value that may be an
-/// expression or a guard as the document writes it.
+/// expression, and each guard, by its form.
 ///
 /// Scenario: the document of a start, a transform, a switch, a wait and a transform is checked;
 /// then the start is given an `event_schema` and an `input_mapping`, the first transform a
@@ -64,30 +64,33 @@ fn wait<'g>(graph: &'g Graph, id: &str) -> &'g Wait {
 /// against the order of their names, and the wait a length worked out by an expression.
 ///
 /// Expected behavior:
-/// - the start is a trigger of no event schema and no mapping, and then of those written;
-/// - the first transform's value is its expression as written, of no schema, and then of the
-///   schema written; the last one's value is `true`;
-/// - the switch's cases are its one case, `large`, with its guard as written, its default port
-///   `small` and its mode `first_match`, which it leaves out, and then `all_matches`, with its
-///   two cases in the order written, `small` first;
-/// - the wait lasts 86,400 seconds, and then the expression as written.
+/// - the start is a trigger of no event schema and no mapping, and then of the schema written
+///   and the mapping by its form, an object whose one member is an expression;
+/// - the first transform's value is its expression, of no schema, and then of the schema
+///   written; the last one's value is the literal `true`;
+/// - the switch's cases are its one case, `large`, with its guard, an expression, its default
+///   port `small` and its mode `first_match`, which it leaves out, and then `all_matches`, with
+///   its two cases in the order written, `small` first;
+/// - the wait lasts 86,400 seconds, and then the expression written.
 #[test]
 fn each_of_kinegraph_s_own_kinds_gives_its_work_by_its_shape() {
     let graph = checked(&document()).unwrap();
     assert_eq!(trigger(&graph, "start").event_schema(), None);
     assert_eq!(trigger(&graph, "start").input_mapping(), None);
     let amount = transform(&graph, "amount");
-    assert_eq!(amount.value(), &json!({"$expr": "input.cents"}));
+    assert_eq!(form(amount.value()), json!({"expression": "input.cents"}));
     assert_eq!(amount.value_schema(), None);
-    assert_eq!(transform(&graph, "done").value(), &json!(true));
+    let done = form(transform(&graph, "done").value());
+    assert_eq!(done, json!({"literal": true}));
     let route = choice(&graph, "route");
-    let guard = json!({"$expr": "steps.amount.output.value > 100"});
-    let cases: Vec<(&Name, &Value)> = route
+    let large = "steps.amount.output.value > 100";
+    let guard = json!({"$expr": large});
+    let cases: Vec<(&Name, Value)> = route
         .cases()
         .iter()
-        .map(|case| (case.port(), case.when()))
+        .map(|case| (case.port(), guarded(case.when())))
         .collect();
-    assert_eq!(cases, [(&name("large"), &guard)]);
+    assert_eq!(cases, [(&name("large"), json!({"expression": large}))]);
     assert_eq!(route.default_port(), Some(&name("small")));
     assert_eq!(route.mode(), Mode::FirstMatch);
     let day = NonZeroU32::new(86_400).unwrap();
@@ -99,38 +102,41 @@ fn each_of_kinegraph_s_own_kinds_gives_its_work_by_its_shape() {
     let mapping = json!({"order_id": {"$expr": "event.order_id"}});
     let document = changed(document(), "/nodes/0/with", Some(json!({})));
     let document = changed(document, "/nodes/0/with/event_schema", Some(schema.clone()));
-    let document = changed(
-        document,
-        "/nodes/0/with/input_mapping",
-        Some(mapping.clone()),
-    );
+    let document = changed(document, "/nodes/0/with/input_mapping", Some(mapping));
     let document = changed(document, "/nodes/1/with/value_schema", Some(schema.clone()));
     let document = changed(document, "/nodes/2/with/mode", Some(json!("all_matches")));
-    let small = json!({"$expr": "steps.amount.output.value <= 100"});
-    let cases = json!([{"port": "small", "when": small}, {"port": "large", "when": guard}]);
+    let small = "steps.amount.output.value <= 100";
+    let cases =
+        json!([{"port": "small", "when": {"$expr": small}}, {"port": "large", "when": guard}]);
     let document = changed(document, "/nodes/2/with/cases", Some(cases));
     let seconds = json!({"$expr": "input.seconds"});
     let at = "/nodes/3/with/duration_seconds";
-    let document = changed(document, at, Some(seconds.clone()));
+    let document = changed(document, at, Some(seconds));
     let graph = checked(&document).unwrap();
     assert_eq!(trigger(&graph, "start").event_schema(), schema.as_object());
-    assert_eq!(trigger(&graph, "start").input_mapping(), Some(&mapping));
+    let mapping = trigger(&graph, "start").input_mapping().map(form);
+    let by_form = json!({"object": [["order_id", {"expression": "event.order_id"}]]});
+    assert_eq!(mapping, Some(by_form));
     assert_eq!(
         transform(&graph, "amount").value_schema(),
         schema.as_object()
     );
     let route = choice(&graph, "route");
     assert_eq!(route.mode(), Mode::AllMatches);
-    let cases: Vec<(&Name, &Value)> = route
+    let cases: Vec<(&Name, Value)> = route
         .cases()
         .iter()
-        .map(|case| (case.port(), case.when()))
+        .map(|case| (case.port(), guarded(case.when())))
         .collect();
-    assert_eq!(cases, [(&name("small"), &small), (&name("large"), &guard)]);
-    assert_eq!(
-        wait(&graph, "hold").duration_seconds(),
-        &DurationSeconds::Expression(seconds)
-    );
+    let expected = [
+        (&name("small"), json!({"expression": small})),
+        (&name("large"), json!({"expression": large})),
+    ];
+    assert_eq!(cases, expected);
+    let DurationSeconds::Expression(seconds) = wait(&graph, "hold").duration_seconds() else {
+        panic!("the wait lasts no expression");
+    };
+    assert_eq!(seconds.text(), "input.seconds");
 }
 
 /// An effect's node gives its work by its kind's manifest: its `retry` and `timeout_seconds`

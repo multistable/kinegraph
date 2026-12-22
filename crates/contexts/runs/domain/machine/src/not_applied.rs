@@ -66,7 +66,7 @@ pub enum NotCarriedOut {
         /// The node.
         node: Name,
     },
-    /// A position that holds an object with the key `$expr` whose text this build does not read: one that is no expression (document §4); or an expression in which `JSONata` reads none, that is past its bound, or that writes what an expression may not (document §4, §7, items 10 and 12). The check keeps an expression as written in this build, so the start refuses each that the check is to refuse.
+    /// A position that holds an object with the key `$expr` whose text this build does not read: one that is no expression (document §4); or an expression in which `JSONata` reads none, that is past its bound, or that writes what an expression may not (document §4, §7, items 10 and 12). The check refuses each such expression before a graph is made, so no checked graph meets this case; it stays while the machine reads a value as the document writes it.
     Unread {
         /// Where it stands: a JSON Pointer into the document.
         position: Pointer,
@@ -166,7 +166,7 @@ pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
             Shape::Transform(transform) => {
                 things.extend(unread_in(
                     graph,
-                    transform.value(),
+                    &transform.value().written(),
                     &transform_value(place),
                     Reader::Node(id),
                 ));
@@ -202,7 +202,12 @@ pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
         }
     }
     if let Some(written) = graph.output() {
-        things.extend(unread_in(graph, written, &output(), Reader::Output));
+        things.extend(unread_in(
+            graph,
+            &written.written(),
+            &output(),
+            Reader::Output,
+        ));
     }
     if things.is_empty() {
         Ok(())
@@ -221,7 +226,13 @@ fn unread_in(graph: &Graph, value: &Value, at: &Pointer, reader: Reader<'_>) -> 
                 Written::Expression(text) => text,
                 Written::NoExpression => return Some(NotCarriedOut::Unread { position }),
             };
-            let Ok(expression) = Expression::parse(text) else {
+            let Ok(expression) = Expression::parse(
+                text,
+                jsonata::Bounds {
+                    characters: graphs::bounds::MOST_EXPRESSION_CHARACTERS,
+                    depth: graphs::bounds::MOST_EXPRESSION_DEPTH,
+                },
+            ) else {
                 return Some(NotCarriedOut::Unread { position });
             };
             unread(&expression, reader, &nodes)

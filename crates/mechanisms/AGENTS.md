@@ -22,6 +22,8 @@ Owns, each in one sense that two mechanisms share:
 - **missing**: no value at all, which `JSONata` calls undefined.
 - **refusal**: why a text, a predicate or a pattern is refused, before anything of it is evaluated: it is long, deep, unread, writes a function, calls one in part, names one that it may not, writes an operator that it may not, or is no path, or it is a pattern that builds past its bound.
 
+**test** and **depth** each have two senses, one owned by the hub of `crates/mechanisms/jsonata` and one by that of `crates/mechanisms/predicate`: neither is the row's.
+
 Never says:
 
 - **undefined**, of a value: it is missing, and `None`.

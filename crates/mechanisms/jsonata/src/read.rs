@@ -126,7 +126,13 @@ mod tests {
     use std::sync::Arc;
 
     use super::Read;
-    use crate::Expression;
+    use crate::{Bounds, Expression};
+
+    /// The bounds that these checks hold a text to.
+    const BOUNDS: Bounds = Bounds {
+        characters: 8_192,
+        depth: 64,
+    };
 
     /// Returns how many steps `reads` hold, counting the steps of a read that others share
     /// once.
@@ -158,7 +164,7 @@ mod tests {
         let each = vec!["a[b]"; 100].join(".");
 
         for text in [format!("{keys}{filters}"), each] {
-            let expression = Expression::parse(&text).unwrap();
+            let expression = Expression::parse(&text, BOUNDS).unwrap();
             assert_eq!(held(&expression.reads()), 200, "{text}");
         }
     }

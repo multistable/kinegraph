@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 import pytest
-from desk import Desk, answered, raw
+from desk import GO_ON, Desk, raw
 from jobs import NAMED, beat, by_call, calls, job, jobs, take
 from programs import environment, program
 
@@ -123,7 +123,7 @@ def test_a_signal_stops_the_worker_which_cancels_its_work_and_settles_nothing(
     - the program ends with status 0, once the work has ended and `run()` has returned;
     - the work is cancelled, the worker says so, and nothing is settled.
     """
-    go_on = [answered(200, {"verdict": "go_on"})] * 40
+    go_on = [GO_ON] * 40
     desk.replies += by_call(take=[jobs(job("k1", "shop.wait@1"))], beat=go_on)
 
     status, out, err = stopped(desk, tmp_path, stop, 2)

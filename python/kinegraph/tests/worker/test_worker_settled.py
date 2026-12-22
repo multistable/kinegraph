@@ -7,7 +7,7 @@ one attempt makes its body, outside a worker, is in `test_handlers_attempt.py` a
 """
 
 import pytest
-from desk import Desk, answered
+from desk import ACCEPTED, Desk
 from jobs import ENDING, by_call, calls, job, jobs, take
 from pydantic import BaseModel, ConfigDict, Field
 from shop import EXAMPLES, ORDER, Order, Slip, same
@@ -36,10 +36,6 @@ async def closes(_job: Job, config: Order) -> Slip:
     """Find the payment desk closed."""
     closed = f"closed for {config.order_id} until nine"
     raise Closed(closed, retryable=True, details=Window(opensAt="09:00"), retry_after_seconds=60.5)
-
-
-# A settlement's answer that takes it.
-ACCEPTED = answered(200, {"verdict": "accepted"})
 
 
 @pytest.fixture(autouse=True)
