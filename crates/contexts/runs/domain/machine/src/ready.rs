@@ -120,7 +120,7 @@ fn transformed(
     sources: Map<String, Value>,
 ) -> Reached {
     match resolve(
-        &transform.value().written(),
+        transform.value(),
         &transform_value(place),
         &Value::Object(sources),
     ) {
