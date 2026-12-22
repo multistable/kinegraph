@@ -136,11 +136,12 @@ fn a_start_whose_input_cannot_be_worked_out_or_does_not_pass_is_refused_at_input
 
 /// A start is judged in the page's order, and the first step that refuses it answers (starts §2).
 ///
-/// Scenario: a trigger whose `event_schema` takes an object whose `cents` is an integer, with no mapping, beside an `input_schema` that takes the same; started with `{"cents": "ten"}`, which passes neither; and the same document started naming `t`.
+/// Scenario: a trigger whose `event_schema` takes an object whose `cents` is an integer, with no mapping, beside an `input_schema` that takes the same; started with `{"cents": "ten"}`, which passes neither; the same document started naming `t`; and a trigger with that `event_schema` and the `input_mapping` `$number("x")`, which fails as it runs, started with `{"cents": "ten"}`.
 ///
 /// Expected behavior:
 /// - the first is refused at `event`, not at `input`;
-/// - the second at `workflow`, not at `event`.
+/// - the second at `workflow`, not at `event`;
+/// - the third at `event`, with its violation, before its mapping runs.
 #[test]
 fn a_start_is_refused_by_the_first_step_that_refuses_it() {
     let schema = json!({"type": "object", "properties": {"cents": {"type": "integer"}}});
@@ -149,11 +150,16 @@ fn a_start_is_refused_by_the_first_step_that_refuses_it() {
     let violation = json!({"at": "/cents", "expected": "an integer", "found": "string"});
     assert_eq!(
         judged(&graph, None, event.clone()),
-        refused(StartStep::Event, Some(violation))
+        refused(StartStep::Event, Some(violation.clone()))
     );
     assert_eq!(
-        judged(&graph, Some("t"), event),
+        judged(&graph, Some("t"), event.clone()),
         refused(StartStep::Workflow, None)
+    );
+    let failing = json!({"event_schema": schema, "input_mapping": {"$expr": "$number(\"x\")"}});
+    assert_eq!(
+        judged(&starting(&failing, None), None, event),
+        refused(StartStep::Event, Some(violation))
     );
 }
 
@@ -175,6 +181,67 @@ fn a_schema_that_the_validator_cannot_read_refuses_its_step_with_no_violation() 
     assert_eq!(
         judged(&input, None, json!({})),
         refused(StartStep::Input, None)
+    );
+}
+
+/// A start is judged by the trigger that it names, of several: the `started` names that trigger, and the event is held to its `event_schema` alone (starts §2).
+///
+/// Scenario: a document of two triggers, `a`, which states no `event_schema`, and `b`, whose `event_schema` takes an object whose `cents` is an integer; started naming `b` with `{"cents": 10}`, naming `b` with `{"cents": "ten"}`, and naming `a` with `{"cents": "ten"}`.
+///
+/// Expected behavior:
+/// - the first becomes a `started` that names `b`, whose event and input are `{"cents": 10}`;
+/// - the second is refused at `event`, at `/cents`, expecting an integer, with `string` found;
+/// - the third becomes a `started` that names `a`, since `b`'s schema is not `a`'s.
+#[test]
+fn a_start_is_judged_by_the_trigger_that_it_names() {
+    let schema = json!({"type": "object", "properties": {"cents": {"type": "integer"}}});
+    let graph = graph(&document(
+        &json!([
+            {"id": "a", "kind": "on_start@1"},
+            {"id": "b", "kind": "on_start@1", "with": {"event_schema": schema}}
+        ]),
+        &json!([]),
+        None,
+    ));
+    let from = |trigger: &str, event: Value| {
+        Ok(Occurrence::Started {
+            run: RunId("r1".to_owned()),
+            trigger: Name(trigger.to_owned()),
+            event: event.clone(),
+            input: event,
+            space: "shop".parse().unwrap(),
+        })
+    };
+    assert_eq!(
+        judged(&graph, Some("b"), json!({"cents": 10})),
+        from("b", json!({"cents": 10}))
+    );
+    assert_eq!(
+        judged(&graph, Some("b"), json!({"cents": "ten"})),
+        refused(
+            StartStep::Event,
+            Some(json!({"at": "/cents", "expected": "an integer", "found": "string"}))
+        )
+    );
+    assert_eq!(
+        judged(&graph, Some("a"), json!({"cents": "ten"})),
+        from("a", json!({"cents": "ten"}))
+    );
+}
+
+/// A mapping that gives `null` gives a value, and the input is `null`: only a mapping that gives nothing is refused (types §2.4, T6).
+///
+/// Scenario: a trigger whose `input_mapping` is `event.n`, started with `{"n": null}`.
+///
+/// Expected behavior:
+/// - it becomes a `started` whose event is `{"n": null}` and whose input is `null`.
+#[test]
+fn a_mapping_that_gives_null_gives_the_input_null() {
+    let graph = starting(&json!({"input_mapping": {"$expr": "event.n"}}), None);
+    let event = json!({"n": null});
+    assert_eq!(
+        judged(&graph, None, event.clone()),
+        Ok(started(event, Value::Null))
     );
 }
 
