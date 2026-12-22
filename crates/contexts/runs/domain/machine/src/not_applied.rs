@@ -60,7 +60,7 @@ pub enum NotCarriedOut {
         /// The node.
         node: Name,
     },
-    /// An expression, or a path that a predicate tests, that names by its keys what its reader is given no value of in this build (document §4, types §2.2): a source that it may not read, `secrets` by any, `event` by any but a trigger's `input_mapping`, and every other by a mapping, a node that is not before it, or a field that a node's source or the run's does not have; and, in the output, `now`, `run` and `space`. An index between the keys is passed over, since an index into an object reads it as a list of one. The check refuses a read that takes a value whole and not by the key of a source (document §7 item 15), so a checked graph brings none here.
+    /// An expression, or a path that a predicate tests, that names by its keys what its reader is given no value of in this build (document §4, types §2.2): a source that it may not read, `secrets` by any, `event` by any but a trigger's `input_mapping`, and every other by a mapping, a node that is not before it, or a field that a node's source or the run's does not have; and, in the output, `now`, `run` and `space`. An index between the keys is passed over, since an index into an object reads it as a list of one. The check refuses each such read but a secret's, whole, in an effect's configuration, and each read that takes a value whole and not by the key of a source (document §4, §7 items 11, 14 and 15), so that secret's read is the one of a checked graph that this names.
     Source {
         /// Where the expression, or the guard that tests the path, stands: a JSON Pointer into the document.
         position: Pointer,
