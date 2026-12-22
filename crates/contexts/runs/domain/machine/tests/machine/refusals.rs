@@ -275,42 +275,36 @@ fn an_expression_is_refused_where_it_reads_what_is_not_given() {
     );
 }
 
-/// A start from a graph that holds an effect is refused, naming the effect's node by its kind and version, as a choice and a wait are named.
+/// A start from a graph that holds a choice is refused, naming the choice's node by its kind and version, as the document writes them, as a choice is named.
 ///
-/// Scenario: a document of a start and an effect `ping` of `shop.ping@1`, checked beside a lock file that holds the manifest of `shop.ping` at version `1`, is started.
+/// Scenario: a document of a start, a switch `c` after it, whose one case makes `yes` active and whose default is `no`, and a transform `y` after both of its ports, is started.
 ///
 /// Expected behavior:
-/// - the start is refused with one thing: the node `ping`, of the kind `shop.ping` at version `1`;
-/// - the refusal names it as the document writes it: "the node `ping`, of the kind `shop.ping@1`".
+/// - the start is refused with one thing: the node `c`, of the kind `switch` at version `1`;
+/// - the refusal names it as the document writes it: "the node `c`, of the kind `switch@1`".
 #[test]
-fn a_start_from_a_graph_with_an_effect_is_refused_naming_its_kind() {
-    let manifest = json!({
-        "manifest": 1,
-        "kind": "shop.ping",
-        "version": "1",
-        "shape": "effect",
-        "description": "Do one thing.",
-        "config": {"type": "object", "additionalProperties": false},
-        "ports": {"main": {"schema": {"type": "object"}}}
-    });
-    let lock = json!({"lock": 1, "kinds": [manifest]}).to_string();
-    let lock_file = check::check_lock_file(&check::parse(&lock, None).unwrap()).unwrap();
-    let ping = json!({"id": "ping", "kind": "shop.ping@1"});
-    let text = document(&[ping], None, None).to_string();
-    let graph = check::check(&check::parse(&text, None).unwrap(), &lock_file).unwrap();
-    let refused = step(&graph, None, &started("start", json!({}))).err();
+fn a_start_from_a_graph_with_a_choice_is_refused_naming_its_kind() {
+    let switch = json!({"id": "c", "kind": "switch@1", "with": {"cases": [{"port": "yes", "when": {"$expr": "true"}}], "default_port": "no"}});
+    let joined =
+        json!({"id": "y", "kind": "transform@1", "join": "any_success", "with": {"value": true}});
+    let edges = json!([
+        {"from": "start", "to": "c"},
+        {"from": "c", "port": "yes", "to": "y"},
+        {"from": "c", "port": "no", "to": "y"}
+    ]);
+    let refused = refusal(&document(&[switch, joined], Some(edges), None));
     assert_eq!(
         refused,
         Some(NotApplied::NotCarriedOut(vec![NotCarriedOut::Kind {
-            node: name("ping"),
-            kind: KindAndVersion("shop.ping@1".to_owned()),
+            node: name("c"),
+            kind: KindAndVersion("switch@1".to_owned()),
         }]))
     );
     assert_eq!(
         refused.map(|refused| refused.to_string()).as_deref(),
         Some(
             "The run is not started, since its graph holds what this build does not carry out: \
-             the node `ping`, of the kind `shop.ping@1`."
+             the node `c`, of the kind `switch@1`."
         )
     );
 }

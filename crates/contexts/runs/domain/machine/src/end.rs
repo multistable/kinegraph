@@ -7,7 +7,7 @@ use runs::{Command, Ended, Phase, Reached, State, Status};
 use serde_json::{Map, Value};
 
 use crate::phase::advance;
-use crate::reading::output_sources;
+use crate::values::reading::output_sources;
 use crate::values::{output, resolve};
 use crate::{errors, finish_key};
 
@@ -284,7 +284,7 @@ mod tests {
             "edges": [{"from": "start", "to": "t"}]
         }));
         let mut state = start(&at_once, &digest, &started, now).unwrap();
-        fire_ready(&at_once, &mut state, now);
+        fire_ready(&at_once, &mut state, now).unwrap();
         ends_completed_as_it_was(&at_once, state);
         let held = checked(&json!({
             "kinegraph": 1,
@@ -311,8 +311,9 @@ mod tests {
             TimerName::Wait,
             NonZeroU32::MIN,
         );
-        let (state, _) =
-            timer_fired(&held, &waiting, &key, now.later_by(Duration::from_mins(1))).unwrap();
+        let (state, _) = timer_fired(&held, &waiting, &key, now.later_by(Duration::from_mins(1)))
+            .unwrap()
+            .unwrap();
         ends_completed_as_it_was(&held, state);
     }
 }

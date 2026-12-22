@@ -3,11 +3,12 @@
 //!
 //! An edge that reads a firing has a state once that firing has settled ([`edge_state`]), and a node's join judges once each of its in-edges has one ([`judge`]): by the table of the six joins, from those states alone (law L8). A firing's [`Phase`](runs::Phase) moves only forward ([`move_phase`]), from pending, through running or not, to one settled phase (law L3). Each key is the canonical form of the list of its parts ([`root_tag`], [`job_key`], [`attempt_key`], [`timer_key`], [`finish_key`]), so that two runners that take the same occurrences make the same keys. A step ([`apply`]) takes one occurrence in, fires every node that becomes ready, and ends a run that is then quiet ([`ending`]); it asks for the commands of machine §6 in their order.
 //!
-//! This build carries out a run of triggers, of transforms, and of waits whose `duration_seconds` are literals, over edges with no guard: a run ends in the step that leaves it with no timer open, and stays open while it has one. A transform's value and the output are literals with an expression at any position (document §4, §6). Each expression is evaluated by `JSONata` over what its reader reads, built in one place: a node's expression reads the input, each node before it, the step's `now`, the run and its space, and the output the input and every node; a read that names anything else by its keys, `secrets` and `event` among them, is refused at the start, and a read made through the whole of what an expression reads from is evaluated over those sources alone, and gives no value where it reaches what is not there. An expression that fails fails its transform's firing with `expression.failed`, and the run then fails with `run.unanswered_failure` where its node does not say `on_error: continue`; an output that cannot be worked out fails the run with `run.no_output`. What a checked graph holds beyond that, a guard, an expression elsewhere or one that the check keeps as written and does not judge yet, a `value_schema`, or a node of a choice or an effect, is refused once, at the run's start, and whole ([`NotApplied::NotCarriedOut`]); it is a limit of this build, and the set of graphs that it refuses only shrinks. It takes three occurrences, a start, a timer that fired and an attempt that settled, and a stop and a message come with their own changes. A value is not yet held to its bound or to its port's schema (bounds §1): a transform's value past the bound fires as a good emission, an output past it completes the run, and a wait's emission, `{resumed_at, waited_seconds}`, is held to no schema, until the change that holds an emission to its port's schema holds each.
+//! This build carries out a run of triggers, of transforms, of waits whose `duration_seconds` are literals, and of effects, over edges with no guard: a run ends in the step that leaves it with no timer and no job open, and stays open while it has one. An effect's firing works out its configuration, holds it to its kind's `config`, and asks `run` for its first attempt (machine §5.2); each attempt that settles is judged against what its kind states, a result against the schema of `main` and a failure against its stated failures and the four that a library or a provider makes (errors §4), and the firing then succeeds, fails, or asks `run` for another attempt after its wait (machine §5.3). A violation's `expected` is written in one place ([`violation`]). A transform's value and the output are literals with an expression at any position (document §4, §6). Each expression is evaluated by `JSONata` over what its reader reads, built in one place: a node's expression reads the input, each node before it, the step's `now`, the run and its space, and the output the input and every node; a read that names anything else by its keys, `secrets` and `event` among them, is refused at the start, and a read made through the whole of what an expression reads from is evaluated over those sources alone, and gives no value where it reaches what is not there. An expression that fails fails its transform's or its effect's firing with `expression.failed`, and the run then fails with `run.unanswered_failure` where its node does not say `on_error: continue`; an output that cannot be worked out fails the run with `run.no_output`. What a checked graph holds beyond that, a guard, an expression elsewhere or one that the check keeps as written and does not judge yet, a `value_schema`, a node of a choice, an effect's `exhausted: hold`, or a schema of an effect's kind that the validator cannot read, is refused once, at the run's start, and whole ([`NotApplied::NotCarriedOut`]); it is a limit of this build, and the set of graphs that it refuses only shrinks. It takes three occurrences, a start, a timer that fired and an attempt that settled, and a stop and a message come with their own changes. A value is not yet held to its bound or to its port's schema (bounds §1): a transform's value past the bound fires as a good emission, an output past it completes the run, and a wait's emission, `{resumed_at, waited_seconds}`, is held to no schema, until the change that holds an emission to its port's schema holds each.
 //!
 //! Everything here takes values and gives values: no clock, no random source and no network (law L1).
 
 mod apply;
+mod attempts;
 mod edge;
 mod end;
 mod errors;
@@ -15,16 +16,17 @@ mod join;
 mod keys;
 mod not_applied;
 mod phase;
-mod reading;
 mod ready;
 mod start;
 mod timer;
 mod values;
+mod violation;
 
 pub use apply::{Step, apply};
 pub use edge::{EdgeState, ErrorEdge, Port, edge_state};
 pub use end::ending;
 pub use join::{Judgment, judge};
 pub use keys::{attempt_key, finish_key, job_key, root_tag, timer_key};
-pub use not_applied::{ExpressionField, NotApplied, NotCarriedOut};
+pub use not_applied::{ExpressionField, KindSchema, NotApplied, NotCarriedOut};
 pub use phase::{NotForward, move_phase};
+pub use violation::violation;

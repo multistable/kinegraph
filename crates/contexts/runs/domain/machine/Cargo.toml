@@ -22,17 +22,22 @@ workspace = true
 # what it reads (document §4): its evaluator reads the wall clock as each evaluation starts,
 # for `JSONata`'s functions of time, and it refuses every expression that names one that
 # reads it or draws at random, so what an expression gives depends on what it reads alone;
-# `pointer` writes where an expression stands in the document (errors §3.1, §3.3); and
-# `serde_json` holds the values that a run carries.
+# `pointer` writes where an expression stands in the document (errors §3.1, §3.3);
+# `validator` holds a configuration, a result and a failure's details to the schemas that
+# an effect's kind states (types §2.5), and `found` names the kind of value that a
+# violation found, where the machine describes one itself (errors §1); and `serde_json`
+# holds the values that a run carries.
 [dependencies]
 access.workspace = true
 canonical.workspace = true
 check.workspace = true
+found.workspace = true
 graphs.workspace = true
 jsonata.workspace = true
 pointer.workspace = true
 runs.workspace = true
 serde_json.workspace = true
+validator.workspace = true
 
 # proptest generates the documents whose runs the laws are checked over, and
 # json-strategies the literal values that their transforms give.
