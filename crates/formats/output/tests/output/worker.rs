@@ -2,7 +2,7 @@
 //! The worker's calls, against the schema that the crate writes for them. The values are the runs crate's, whose own test holds the exact JSON that they write.
 
 use access::{ConnectionName, SecretName, Space};
-use kinegraph_runs::Instant;
+use kinegraph_runs::{Instant, SecretNotFound, SecretWhat};
 use serde_json::{Value, json};
 
 use crate::connection_texts::{admitted, refused};
@@ -226,6 +226,57 @@ fn plant(value: &mut Value, pointer: &str, fault: Option<Value>) {
             Some(fault) => object.insert(key.to_owned(), fault),
             None => object.remove(key),
         };
+    }
+}
+
+/// The details of `secret.not_found`, as a worker's library writes them, pass their definition, and no call takes them.
+///
+/// Scenario: the details of a secret not found are written by `details()` with each of the four words of `SecretWhat`, and validated against the definition `SecretNotFound` of `contracts/schemas/worker.v1.json`, read alone, and against the schema's root; then the details are planted with the word `drawer`, and with one member more.
+///
+/// Expected behavior:
+/// - each passes `SecretNotFound` and writes its word, and the root, which takes the calls alone, has a complaint about each;
+/// - the word `drawer` and the member more each have a complaint.
+#[test]
+fn the_details_of_a_secret_not_found_pass_their_definition() {
+    let words = [
+        SecretWhat::Folder,
+        SecretWhat::Space,
+        SecretWhat::File,
+        SecretWhat::Text,
+    ];
+
+    for what in words {
+        let word = match what {
+            SecretWhat::Folder => "folder",
+            SecretWhat::Space => "space",
+            SecretWhat::File => "file",
+            SecretWhat::Text => "text",
+        };
+        let details = Value::Object(
+            SecretNotFound {
+                name: "shop_key".to_owned(),
+                what,
+            }
+            .details(),
+        );
+        assert_eq!(details["what"], word);
+        assert_eq!(
+            complaints("SecretNotFound", &details),
+            Ok(Vec::new()),
+            "{details}"
+        );
+        assert_ne!(complaints_at(SCHEMA, &details), Ok(Vec::new()), "{details}");
+    }
+    let planted = [
+        json!({"name": "shop_key", "what": "drawer"}),
+        json!({"name": "shop_key", "what": "file", "note": "one more"}),
+    ];
+    for details in planted {
+        assert_ne!(
+            complaints("SecretNotFound", &details),
+            Ok(Vec::new()),
+            "{details}"
+        );
     }
 }
 
