@@ -8,12 +8,12 @@ use std::sync::Arc;
 use jsonata_core::ast::{AstNode, BinaryOp, PathStep, Stage, UnaryOp};
 use jsonata_core::evaluator::Evaluator;
 use jsonata_core::value::JValue;
+use number::whole;
 use serde_json::{Number, Value};
 
 use crate::path::{Step, index, plain};
 use crate::read::{Read, Within};
 use crate::tree::inside;
-use crate::value::whole;
 
 /// What an expression gives, by the form of its tree. Each case holds what it is worked
 /// out from, its operands, and says what it demands of them; each operand says what it
