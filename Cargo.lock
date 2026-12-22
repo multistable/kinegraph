@@ -837,6 +837,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-releases-sqlite"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+ "kinegraph-at-once",
+ "kinegraph-deployed-spaces",
+ "kinegraph-deployments",
+ "kinegraph-graphs",
+ "kinegraph-kept-deployments",
+ "kinegraph-releases",
+ "kinegraph-sqlite",
+]
+
+[[package]]
 name = "kinegraph-requests"
 version = "0.1.0-alpha.0"
 dependencies = [

@@ -18,18 +18,21 @@
 - **`placeholder` and the third stage wait on the check:** it refuses a placeholder, a call, `on_call` and a trigger with a slug as not checked, so each is `document_refused`; each gets its own case where the check takes it. Held by `a_placeholder_and_each_kind_of_the_third_stage_are_refused_at_alone`.
 - **What passes both stages makes what `make` makes of its revisions.** Held by `a_deployment_that_passes_makes_what_make_makes`.
 - **What keeps the deployments judges nothing:** a revision is kept as the texts that were given, and read back byte for byte, so a build judges again whatever it reads. A deployment is kept all of it or none of it, numbered in its space from 1 with no gap, and only over the number that it was judged against, which it compares and keeps in one step, so no two deployments of a space share a number; a revision is never changed or dropped, and is found for its own workflow alone, in no stated order; names are ordered as their bytes compare, and a list of workflows starts past any `after`, a workflow's name or not. Held by the port's suite, which each adapter passes and `an_adapter_that_keeps_to_the_port_passes` runs, and by `an_adapter_with_a_fault_breaks_its_clause`, which holds the suite to each clause; and, for the one step, by each adapter's own tests with two connections to its store, since the suite's adapters answer at once.
+- **releases' SQLite tables are its own:** `MAKE_TABLES`, the move that a host lists, makes four `STRICT` tables named `releases_…`, and each refuses a row that no deployment makes. Held by `every_name_that_releases_move_makes_is_releases_own` and `each_table_refuses_a_row_that_no_deployment_makes`.
+- **The SQLite adapter answers `Unavailable` where SQLite fails a call or a row cannot be read, and never panics on a row.** Held by `a_keep_that_waits_past_its_busy_time_is_unavailable_and_keeps_nothing`, `each_call_that_sqlite_fails_is_unavailable` and `a_row_that_the_adapter_cannot_read_is_answered_as_unavailable`; its one step, by `of_two_kept_at_once_over_one_number_one_is_kept_and_the_other_has_moved`.
 - **Change this file in the change that adds a crate to the context, or a rule of its own.**
 
 ## Map
 
 - `ports/kept-deployments`: the port by which releases keeps the deployments of each space and the revisions that they made live, and reads back what is live, a revision by its digest and the space's workflows; the suite that each adapter passes, which `crates/utils/at-once` runs with no runtime; and, in its tests, `keeping.rs`, an adapter in memory that the tests of its callers include by its path.
+- `infrastructure/releases-sqlite`: releases' tables in SQLite, the move that makes them, and the adapter of `ports/kept-deployments` and of access's `deployed-spaces`.
 - `domain/deployments`: what a deployment refuses, by its first two stages (deployments §3, §8), and what it makes: the revisions that it states, each a checked graph with its manifests and named by its digest, made live over what is live in a space, with the changes that it makes and what differs in each (deployments §1, §5, §6).
 
 ## Language
 
 Owns the words that [its page](../../../docs/spec/releases.md) lists, each as the page that it names defines it.
 
-Reads from below: a space's name, from access's format; what a document names, the check of a document and of a manifest alone, the lock file of manifests, the checked graph, its manifests, the document that the check read and a digest, from graphs' check; a workflow's name, a node's id, a kind with its version, a digest and a finding, from graphs' format; the refusal and its reasons, a change and what differs in it, from releases' format.
+Reads from below: a space's name, from access's format; what a document names, the check of a document and of a manifest alone, the lock file of manifests, the checked graph, its manifests, the document that the check read and a digest, from graphs' check; a workflow's name, a node's id, a kind with its version, a digest and a finding, from graphs' format; the refusal and its reasons, a change and what differs in it, from releases' format. A database's move, from `crates/utils/sqlite`.
 
 What it never says, and what it says at a boundary instead, are its page's.
 
@@ -38,4 +41,5 @@ What it never says, and what it says at a boundary instead, are its page's.
 ```sh
 cargo test --package kinegraph-deployments  # what a deployment refuses and makes, and the laws D3 and D5
 cargo test --package kinegraph-kept-deployments  # the port's suite, against an adapter that keeps to it and each fault
+cargo test --package kinegraph-releases-sqlite  # both ports' suites over SQLite, the one step of a keep, and its tables
 ```

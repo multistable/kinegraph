@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: Apache-2.0
+//! What the adapter writes: a deployment, in one transaction that takes the write lock at its start, over the number that it was judged against.
+
+use std::num::NonZeroU32;
+
+use access::Space;
+use deployments::Kept;
+use kept_deployments::{Deployment, NotKept, Unavailable};
+use sqlite::{Connection, Transaction, params, write};
+
+use crate::reading::{failed, last};
+
+/// Keeps `deployment` in `space`, all of it or none of it, and returns its number.
+///
+/// The transaction takes the write lock before it reads the space's last number, so no other connection keeps a deployment between that read and this one's write.
+pub(crate) fn keep(
+    connection: &mut Connection,
+    space: &Space,
+    deployment: &Deployment,
+) -> Result<NonZeroU32, NotKept> {
+    kept(connection, space, deployment).unwrap_or(Err(NotKept::Unavailable))
+}
+
+/// Keeps `deployment` in `space`, or returns [`NotKept::Moved`], or [`Unavailable`] where the database did not answer; a transaction that is not committed rolls back as it is dropped.
+fn kept(
+    connection: &mut Connection,
+    space: &Space,
+    deployment: &Deployment,
+) -> Result<Result<NonZeroU32, NotKept>, Unavailable> {
+    let writing = write(connection).map_err(failed)?;
+    let last = last(&writing, space)?;
+    if last != deployment.after {
+        return Ok(Err(NotKept::Moved));
+    }
+    let number = last
+        .map_or(Some(NonZeroU32::MIN), |last| last.checked_add(1))
+        .ok_or(Unavailable)?;
+    writing
+        .execute(
+            "INSERT INTO releases_deployments (space, number) VALUES (?1, ?2)",
+            params![space.as_str(), number.get()],
+        )
+        .map_err(failed)?;
+    for made in &deployment.live {
+        made_live(&writing, space, made)?;
+    }
+    writing.commit().map_err(failed)?;
+    Ok(Ok(number))
+}
+
+/// Keeps `made` in `space` where it is not kept yet, with its manifests in their places, and makes it its workflow's live revision.
+///
+/// A revision kept already is left as it is: `ON CONFLICT DO NOTHING` passes over the row of its key alone, where `INSERT OR IGNORE` would pass over a row that a `CHECK` refuses as well.
+fn made_live(writing: &Transaction<'_>, space: &Space, made: &Kept) -> Result<(), Unavailable> {
+    let key = params![space.as_str(), made.workflow.0, made.digest.as_str()];
+    let added = writing
+        .execute(
+            "INSERT INTO releases_revisions (space, workflow, digest, document) \
+             VALUES (?1, ?2, ?3, ?4) ON CONFLICT DO NOTHING",
+            params![
+                space.as_str(),
+                made.workflow.0,
+                made.digest.as_str(),
+                made.document
+            ],
+        )
+        .map_err(failed)?;
+    if added == 1 {
+        for (place, manifest) in made.manifests.iter().enumerate() {
+            let place = i64::try_from(place).map_err(|_| Unavailable)?;
+            writing
+                .execute(
+                    "INSERT INTO releases_manifests (space, workflow, digest, place, manifest) \
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
+                    params![
+                        space.as_str(),
+                        made.workflow.0,
+                        made.digest.as_str(),
+                        place,
+                        manifest
+                    ],
+                )
+                .map_err(failed)?;
+        }
+    }
+    writing
+        .execute(
+            "INSERT INTO releases_live (space, workflow, digest) VALUES (?1, ?2, ?3) \
+             ON CONFLICT (space, workflow) DO UPDATE SET digest = excluded.digest",
+            key,
+        )
+        .map_err(failed)?;
+    Ok(())
+}

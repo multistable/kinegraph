@@ -12,6 +12,7 @@ members = [
     "crates/contexts/access/ports/deployed-spaces",
     "crates/contexts/graphs/domain/check",
     "crates/contexts/releases/domain/deployments",
+    "crates/contexts/releases/infrastructure/releases-sqlite",
     "crates/contexts/releases/ports/kept-deployments",
     "crates/contexts/runs/domain/machine",
     "crates/formats/access",
@@ -75,6 +76,7 @@ found = { package = "kinegraph-found", path = "crates/utils/found" }
 graphs = { package = "kinegraph-graphs", path = "crates/formats/graphs" }
 json-strategies = { package = "kinegraph-json-strategies", path = "crates/utils/json-strategies" }
 jsonata = { package = "kinegraph-jsonata", path = "crates/mechanisms/jsonata" }
+kept-deployments = { package = "kinegraph-kept-deployments", path = "crates/contexts/releases/ports/kept-deployments" }
 listen = { package = "kinegraph-listen", path = "crates/utils/listen" }
 nesting = { package = "kinegraph-nesting", path = "crates/utils/nesting" }
 number = { package = "kinegraph-number", path = "crates/utils/number" }
@@ -87,6 +89,7 @@ releases = { package = "kinegraph-releases", path = "crates/formats/releases" }
 requests = { package = "kinegraph-requests", path = "crates/contexts/access/api/requests" }
 runs = { package = "kinegraph-runs", path = "crates/formats/runs" }
 settings = { package = "kinegraph-settings", path = "crates/cli/settings" }
+sqlite = { package = "kinegraph-sqlite", path = "crates/utils/sqlite" }
 ui-files = { package = "kinegraph-ui-files", path = "crates/utils/ui-files" }
 validator = { package = "kinegraph-validator", path = "crates/mechanisms/validator" }
 whoami = { package = "kinegraph-whoami", path = "crates/contexts/access/application/whoami" }
