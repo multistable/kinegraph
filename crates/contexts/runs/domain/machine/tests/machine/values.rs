@@ -119,6 +119,41 @@ fn a_node_s_expression_reads_each_source_that_it_is_given() {
     );
 }
 
+/// A node's source says, of a node that was skipped and of one whose upstream failed, which of the two it is, each by its own field (document §4).
+///
+/// Scenario: two triggers, `start` and `other`, the run started from `start`, so that `other` is skipped; a transform `f` after `start` whose value `$number("x")` fails as it runs, and a transform `g` after `f`, whose upstream so fails; and a transform `r` that joins `other` and `g` by `all_done` and reads, of each, `skipped` and `upstream_failed`.
+///
+/// Expected behavior:
+/// - `other` is skipped and `g` upstream failed;
+/// - `r` emits `[true, false, false, true]`: `other` skipped and not upstream failed, and `g` not skipped and upstream failed.
+#[test]
+fn a_node_s_source_says_whether_it_was_skipped_or_its_upstream_failed() {
+    let value = json!({"$expr": "[steps.other.skipped, steps.other.upstream_failed, steps.g.skipped, steps.g.upstream_failed]"});
+    let graph = graph(&document(
+        &json!([
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "other", "kind": "on_start@1"},
+            {"id": "f", "kind": "transform@1", "with": {"value": {"$expr": "$number(\"x\")"}}},
+            {"id": "g", "kind": "transform@1", "with": {"value": 1}},
+            {"id": "r", "kind": "transform@1", "join": "all_done", "with": {"value": value}}
+        ]),
+        &json!([
+            {"from": "start", "to": "f"},
+            {"from": "f", "to": "g"},
+            {"from": "other", "to": "r"},
+            {"from": "g", "to": "r"}
+        ]),
+        None,
+    ));
+    let made = step(&graph, None, &started("start", json!({}))).unwrap();
+    assert_eq!(reached(&made.state, "other"), &Reached::Skipped);
+    assert_eq!(reached(&made.state, "g"), &Reached::UpstreamFailed);
+    assert_eq!(
+        emitted(&made.state, "r"),
+        Some(&json!({"value": [true, false, false, true]}))
+    );
+}
+
 /// An expression that fails as it runs fails its transform's firing with `expression.failed`, at the expression's position; a firing that failed and that nothing answers for fails the run with `run.unanswered_failure`, and a node that says `on_error: continue` answers for its own (kinds §2, errors §3.1, §3.3, foundations §2.3).
 ///
 /// Scenario: a start with the input `{"cents": "text"}`, a transform `f` after it whose value is `{"a": [1, {"$expr": "input.cents + 1"}]}`, and a literal transform `g` after `f`; started once as written, and once with `f` saying `on_error: continue`; and each again with `f`'s list opening with an expression that gives no value, `{"a": [{"$expr": "input.none"}, {"$expr": "input.cents + 1"}]}`, so that the position counts the items as the document writes them.
