@@ -51,11 +51,11 @@ fn every_part_that_the_types_write_passes_its_schema() {
 
 /// The schema of a case of a closed set refuses a member that only another case holds, and one that its own case requires and that is missing; a member that no case holds is read past (API §1). A firing's work is written whole or not at all.
 ///
-/// Scenario: parts that the types write are planted with one fault at a time and validated against their definitions: a running run with an `ended_at`, and with an `output`; a completed run with an `error`, and with no `output`; a pending firing with a `started_at`; a skipped firing with an `error`; a succeeded firing with no `ports`; a running firing with its `attempts` taken out; a job that is open with a timer's `name`, and a timer with a job's `handed_out`. Then a running run with a member that no case holds.
+/// Scenario: parts that the types write are planted with one fault at a time and validated against their definitions: a running run with an `ended_at`, and with an `output`; a completed run with an `error`, and with no `output`; a pending firing with a `started_at`; a skipped firing with an `error`; a succeeded firing with no `ports`; a running firing with its `attempts` taken out; a job that is open with a timer's `name`, and a timer with a job's `handed_out`. Then a running run with a member that no case holds, and a succeeded firing whose first attempt's failure holds one.
 ///
 /// Expected behavior:
 /// - each planted part has a complaint;
-/// - the run with a member that no case holds has none.
+/// - the run and the firing with a member that no case holds have none.
 #[test]
 fn a_member_of_another_case_is_refused_and_one_of_no_case_is_read_past() {
     let running = written(&values::running_run());
@@ -97,6 +97,54 @@ fn a_member_of_another_case_is_refused_and_one_of_no_case_is_read_past() {
             "{definition}: {value}"
         );
     }
-    let unknown = with(&running, "later", Some(json!(1)));
-    assert_eq!(complaints_of_at(SCHEMA, "Run", &unknown), Ok(Vec::new()));
+    let mut failure_past = succeeded.clone();
+    failure_past["attempts"][0]["failure"]["later"] = json!(1);
+    for (definition, unknown) in [
+        ("Run", with(&running, "later", Some(json!(1)))),
+        ("Firing", failure_past),
+    ] {
+        assert_eq!(
+            complaints_of_at(SCHEMA, definition, &unknown),
+            Ok(Vec::new()),
+            "{definition}: {unknown}"
+        );
+    }
+}
+
+/// No object of the record's schema refuses a member that it does not know, whatever type stated it, since a reader of a record reads past one (API §1, §9).
+///
+/// Scenario: the committed `contracts/schemas/record.v1.json` is read, and each object in it is looked at.
+///
+/// Expected behavior:
+/// - none holds `additionalProperties` or `unevaluatedProperties` as `false`.
+#[test]
+fn no_object_of_the_record_s_schema_refuses_a_member_that_it_does_not_know() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let text = std::fs::read_to_string(root.join(SCHEMA)).unwrap();
+    let schema: Value = serde_json::from_str(&text).unwrap();
+    let mut refusing = Vec::new();
+    let mut values = vec![(String::new(), &schema)];
+    while let Some((at, value)) = values.pop() {
+        match value {
+            Value::Object(object) => {
+                for keyword in ["additionalProperties", "unevaluatedProperties"] {
+                    if object.get(keyword) == Some(&Value::Bool(false)) {
+                        refusing.push(format!("{at}/{keyword}"));
+                    }
+                }
+                values.extend(
+                    object
+                        .iter()
+                        .map(|(key, value)| (format!("{at}/{key}"), value)),
+                );
+            }
+            Value::Array(items) => {
+                values.extend(
+                    (items.iter().enumerate()).map(|(index, item)| (format!("{at}/{index}"), item)),
+                );
+            }
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
+        }
+    }
+    assert_eq!(refusing, Vec::<String>::new());
 }

@@ -61,7 +61,7 @@ pub fn generated() -> Vec<Generated> {
         },
         Generated {
             path: "contracts/schemas/record.v1.json",
-            text: schema::<RecordParts>(),
+            text: read_past(&schema::<RecordParts>()),
         },
         Generated {
             path: "contracts/schemas/whoami.v1.json",
@@ -128,6 +128,29 @@ fn schema<T: JsonSchema>() -> String {
         .into_generator()
         .into_root_schema_for::<T>();
     format!("{:#}\n", schema.to_value())
+}
+
+/// Returns the schema `text` with no object that refuses a member that it does not know, whatever type stated it: a reader of a record reads past such a member (API §1, §9), so the record's file says so of every object in it.
+fn read_past(text: &str) -> String {
+    let Ok(mut schema) = serde_json::from_str::<Value>(text) else {
+        return text.to_owned();
+    };
+    let mut objects = vec![&mut schema];
+    while let Some(value) = objects.pop() {
+        match value {
+            Value::Object(object) => {
+                for keyword in ["additionalProperties", "unevaluatedProperties"] {
+                    if object.get(keyword) == Some(&Value::Bool(false)) {
+                        object.remove(keyword);
+                    }
+                }
+                objects.extend(object.values_mut());
+            }
+            Value::Array(items) => objects.extend(items.iter_mut()),
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
+        }
+    }
+    format!("{schema:#}\n")
 }
 
 /// Removes from one schema what no published format means.

@@ -578,7 +578,7 @@
     },
     "Failure": {
       "type": "object",
-      "additionalProperties": false,
+      "description": "An error, with whether another attempt could help.",
       "properties": {
         "type": {
           "$ref": "#/$defs/ErrorType",
@@ -607,8 +607,7 @@
         "type",
         "message",
         "retryable"
-      ],
-      "description": "An error, with whether another attempt could help."
+      ]
     },
     "Token": {
       "type": "object",
