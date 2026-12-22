@@ -43,15 +43,16 @@ fn a_running_run_writes_its_own_fields_and_what_is_open() {
 
 /// A run that ended writes what its ending holds beside its status, and a run with no key and no principal that started it leaves both out, never writing null.
 ///
-/// Scenario: the run's own fields of a run that completed, of one that failed, and of one that completed with no key and no `started_by`, are written as JSON.
+/// Scenario: the run's own fields of a run that completed, of one that failed, of one that was cancelled, and of one that completed with no key and no `started_by`, are written as JSON.
 ///
 /// Expected behavior:
 /// - the completed run writes `status` `completed`, its `output` and its `ended_at`, and no `error`;
 /// - the failed run writes `status` `failed`, its `error` and its `ended_at`, and no `output`;
-/// - the third has no member `key` and no member `started_by`.
+/// - the cancelled run writes `status` `cancelled` and its `ended_at`, and neither `output` nor `error`;
+/// - the fourth has no member `key` and no member `started_by`.
 #[test]
 fn an_ended_run_writes_what_its_ending_holds_and_leaves_out_what_it_has_not() {
-    let [completed, failed, bare] = values::ended_runs().map(|run| written(&run));
+    let [completed, failed, cancelled, bare] = values::ended_runs().map(|run| written(&run));
     let ended_at = json!("2026-12-22T09:31:00Z");
 
     assert_eq!(completed["status"], "completed");
@@ -65,22 +66,37 @@ fn an_ended_run_writes_what_its_ending_holds_and_leaves_out_what_it_has_not() {
     );
     assert_eq!(failed["ended_at"], ended_at);
     assert_eq!(failed.get("output"), None);
+    assert_eq!(cancelled["status"], "cancelled");
+    assert_eq!(cancelled["ended_at"], ended_at);
+    assert_eq!(
+        (cancelled.get("output"), cancelled.get("error")),
+        (None, None)
+    );
     assert_eq!((bare.get("key"), bare.get("started_by")), (None, None));
 }
 
 /// A firing writes its node, its tag, its phase with what that phase holds, its work where it has some, and the number of the write that last changed it.
 ///
-/// Scenario: a firing of each of the six phases that this build writes is written as JSON: pending; running with its first attempt open; succeeded on `main` after an attempt that failed with a wait and one that ended; failed; skipped; and upstream failed.
+/// Scenario: a firing of each of the seven phases is written as JSON: pending; running with its first attempt open; succeeded on `main` after an attempt that failed with a wait and one that ended; failed; skipped; upstream failed; and cancelled, once after it had started and once before.
 ///
 /// Expected behavior:
 /// - the pending, the skipped and the upstream-failed firings are exactly their node, tag, phase and `changed`;
 /// - the running firing writes `started_at`, its configuration with the secret's position null, the read of the secret, and its attempt with no `ended_at` and no `failure`;
 /// - the succeeded firing is exactly its node, tag, `phase`, `ports`, `started_at`, `ended_at`, its configuration, the read of the secret, the failed attempt with its failure and its wait, the second with its `ended_at`, and `changed`;
-/// - the failed firing writes its `error`, `started_at` and `ended_at`, and no work.
+/// - the failed firing writes its `error`, `started_at` and `ended_at`, and no work;
+/// - the firing that was cancelled after it had started is exactly its node, tag, `phase`, `started_at`, `ended_at` and `changed`, and the one that was cancelled before it had has no member `started_at`.
 #[test]
 fn a_firing_writes_its_phase_with_what_the_phase_holds_and_its_work() {
-    let [pending, running, succeeded, failed, skipped, upstream] =
-        values::firings().map(|firing| written(&firing));
+    let [
+        pending,
+        running,
+        succeeded,
+        failed,
+        skipped,
+        upstream,
+        stopped,
+        never_started,
+    ] = values::firings().map(|firing| written(&firing));
     let started_at = "2026-12-22T09:30:00Z";
     let work = |attempts| json!({"config": {"order": "o1", "token": null}, "secrets": [{"name": "refund_token", "at": "/token"}], "attempts": attempts});
 
@@ -121,6 +137,14 @@ fn a_firing_writes_its_phase_with_what_the_phase_holds_and_its_work() {
     assert_eq!(
         failed,
         json!({"node": "total", "tag": "[]", "phase": "failed", "error": {"type": "expression.failed", "message": "an expression failed"}, "started_at": started_at, "ended_at": started_at, "changed": 2})
+    );
+    assert_eq!(
+        stopped,
+        json!({"node": "pause", "tag": "[]", "phase": "cancelled", "started_at": started_at, "ended_at": "2026-12-22T09:30:05.5Z", "changed": 2})
+    );
+    assert_eq!(
+        never_started,
+        json!({"node": "notify", "tag": "[]", "phase": "cancelled", "ended_at": "2026-12-22T09:30:05.5Z", "changed": 2})
     );
 }
 
