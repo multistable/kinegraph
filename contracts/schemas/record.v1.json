@@ -1,5 +1,5 @@
 {
-  "description": "The parts of a run's record (record §2, §7): the run's own fields, a firing and a token, each under `$defs`. A part is judged by the definition of its own; any of them passes this one. Of the cases that the pages name (record §2.6, §3; versions §2), this file states those that a record holds so far; each other is added with what first writes it (API §9).",
+  "description": "The parts of a run's record (record §2, §7): the run's own fields, a firing and a token, each under `$defs`. A part is judged by the definition of its own; any of them passes this one. Of the cases that the pages name (foundations §2.3; record §2.6, §3; machine §4; versions §2), this file states those that a record holds so far; each other is added with what first writes it (API §9).",
   "anyOf": [
     {
       "$ref": "#/$defs/Run"
