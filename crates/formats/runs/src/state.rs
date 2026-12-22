@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A run's state (machine §7): one value, which the machine works out from the run's occurrences, and which a runner saves as a snapshot.
+//! A run's state (machine §7): one value, which the machine works out from the run's occurrences, and which a runner saves as a snapshot. No reader is shown it: what a reader is shown of a run is its [`record`](crate::record), a reading of the state with what its runner saw beside it (record §1).
 //!
-//! These are the parts that the three occurrences here make: the run's edition and revision, its id, space and start, its trigger and input; every firing with its phase; the log of tokens; the ids that were taken; the jobs and the timers that are open; and the run's status. Each other part comes with the occurrence that makes it, and the run's caller with calls.
+//! These are the parts that the three occurrences that this build takes make: the run's edition and revision, its id, space and start, its trigger and input; every firing with its phase; the log of tokens; the ids that were taken; the jobs and the timers that are open; and the run's status. Each other part comes with the occurrence that makes it, and the run's caller with calls.
 
 mod exact;
 mod lists;
@@ -21,7 +21,7 @@ use crate::{
     AttemptKey, Edition, Error, Instant, JobKey, Phase, RunId, SecretRead, Status, Tag, TimerKey,
 };
 
-/// A run's state, of the parts that the three occurrences here make (machine §7). It is read only where its value is one that this build writes.
+/// A run's state, of the parts that the three occurrences that this build takes make (machine §7). It is read only where its value is one that this build writes.
 ///
 /// A state is written as an object, and what it holds by a key as a list in the order of the keys: firings by node, then by tag, each by its text; taken ids by kind, then by key; and jobs and timers by the key's text. A state is read only where its value is one that this build writes. An edition fixes how a state is written (versions §2), and a runner reads a snapshot to save the next one, so a member that the build does not know would be lost, and a list out of order would be saved in another order. The reader reads the value, reads the state from it, writes the state again, and refuses the value where the two differ, with the place of the first difference as a pointer and never a value. It judges the value, never the text: the order of an object's members, white space, how a text is spelled and how a number inside a payload is spelled are not judged, and of a member named twice the last is read; a whole-number member written with a fraction or an exponent is refused. What a state holds is read so within it; a part read alone is read as serde derives its reader, past a member that it does not know. Inside what is data, the input, a payload and a configuration, nothing can differ: a value is written as it was read.
 ///
@@ -151,7 +151,7 @@ pub enum TokenId {
     Firing,
 }
 
-/// An id that was taken (machine §2): an occurrence's kind with the key that names it, of the occurrences here whose id a key names. A start's id is the run's id, which the state holds. It is written as an object whose member `occurrence` names the kind, as the occurrence is; the order of its cases is the order in which a state writes taken ids: by kind, then by key.
+/// An id that was taken (machine §2): an occurrence's kind with the key that names it, of the occurrences that this build takes whose id a key names. A start's id is the run's id, which the state holds. It is written as an object whose member `occurrence` names the kind, as the occurrence is; the order of its cases is the order in which a state writes taken ids: by kind, then by key.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(tag = "occurrence", rename_all = "snake_case")]
 pub enum Taken {
