@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The machine's core against `docs/spec/foundations.md` §2.2 and §2.3: what a join comes to over every combination of the states of its in-edges, the state that an edge reads from a firing, the phase of a firing, which moves only forward; against `docs/spec/machine.md` §4 the keys that the machine makes; and against machine §1, §5.1, §5.2, §5.5 and §5.10 a step: a run's start, what it fires, a wait and its timer, how it ends, what a start refuses, and the laws L1 to L4 and L9 to L11 over generated documents.
+//! The machine's core against `docs/spec/foundations.md` §2.2 and §2.3: what a join comes to over every combination of the states of its in-edges, the state that an edge reads from a firing, the phase of a firing, which moves only forward; against `docs/spec/machine.md` §4 the keys that the machine makes; and against machine §1, §5.1, §5.2, §5.5 and §5.10 a step: a run's start, what it fires, a wait and its timer, the values that a run reads and its output, how it ends, what a start refuses, and the laws L1 to L4 and L9 to L11 over generated documents.
 
 #[cfg(test)]
 mod edges;
@@ -17,6 +17,8 @@ mod refusals;
 mod starts;
 #[cfg(test)]
 mod statuses;
+#[cfg(test)]
+mod values;
 #[cfg(test)]
 mod waits;
 

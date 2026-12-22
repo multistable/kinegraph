@@ -11,11 +11,13 @@ use runs::{Command, Firing, Instant, OpenTimer, Phase, Reached, State, TimerName
 use serde_json::json;
 
 use crate::phase::advance;
-use crate::{EdgeState, ErrorEdge, Judgment, Port, edge_state, judge, root_tag, timer_key};
+use crate::reading::node_sources;
+use crate::values::{resolve, transform_value};
+use crate::{EdgeState, ErrorEdge, Judgment, Port, edge_state, errors, judge, root_tag, timer_key};
 
 /// Fires each node under the root tag whose firing is pending and whose join can judge, pass after pass over the nodes in the document's order, until a pass moves none; returns the commands that the firings ask for.
 ///
-/// A join that is satisfied fires its node: a transform settles at once, and a wait sets its timer, to `now` and its `duration_seconds` more, and runs until the timer fires (kinds §4, machine §5.2). A join that is not satisfied settles its node as skipped or as upstream failed (foundations §2.2). A node of a shape that this build does not fire stays pending: the start refuses a graph that holds one, so none is met here.
+/// A join that is satisfied fires its node: a transform settles at once, and emits on `main` an object whose one key, `value`, holds what its value gives, left out where it gives none; or fails, with `expression.failed`, where an expression of its value fails as it runs (kinds §2). A wait sets its timer, to `now` and its `duration_seconds` more, and runs until the timer fires (kinds §4, machine §5.2). A join that is not satisfied settles its node as skipped or as upstream failed (foundations §2.2). A node of a shape that this build does not fire stays pending: the start refuses a graph that holds one, so none is met here.
 ///
 /// The commands come in the order of the document's nodes, whichever pass made each node ready (machine §6, item 4): each node fires once under the root tag, so its place in the document orders them.
 pub(crate) fn fire_ready(graph: &Graph, state: &mut State, now: Instant) -> Vec<Command> {
@@ -37,15 +39,24 @@ pub(crate) fn fire_ready(graph: &Graph, state: &mut State, now: Instant) -> Vec<
             let reached = match judgment {
                 Judgment::Satisfied => match node.shape() {
                     Shape::Transform(transform) => {
-                        state.tokens.push(Token {
-                            id: TokenId::Firing,
-                            node: node.id().clone(),
-                            port: Name::main(),
-                            tag: root.clone(),
-                            payload: json!({"value": transform.value()}),
-                        });
-                        Reached::Succeeded {
-                            active: BTreeSet::from([Name::main()]),
+                        let data = node_sources(graph, state, node.id(), now);
+                        match resolve(transform.value(), &transform_value(place), &data) {
+                            Ok(value) => {
+                                state.tokens.push(Token {
+                                    id: TokenId::Firing,
+                                    node: node.id().clone(),
+                                    port: Name::main(),
+                                    tag: root.clone(),
+                                    payload: value
+                                        .map_or_else(|| json!({}), |value| json!({"value": value})),
+                                });
+                                Reached::Succeeded {
+                                    active: BTreeSet::from([Name::main()]),
+                                }
+                            }
+                            Err(failed) => Reached::Failed {
+                                error: errors::expression_failed(&failed.position),
+                            },
                         }
                     }
                     Shape::Wait(wait) => {

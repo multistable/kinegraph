@@ -71,24 +71,9 @@ fn after_start(nodes: Vec<Value>, refused: NotCarriedOut) -> Thing {
 /// Returns each thing that this build does not carry out, in the order of the document that holds them all.
 fn things() -> Vec<Thing> {
     let transform = |id: &str, with: Value| json!({"id": id, "kind": "transform@1", "with": with});
-    let expressed = |id: &str| NotCarriedOut::Expression {
-        node: name(id),
-        field: ExpressionField::Value,
-    };
     let mut guarded = transform("g", json!({"value": true}));
     guarded["when"] = json!({"$expr": "true"});
     vec![
-        after_start(
-            vec![transform("e", json!({"value": {"$expr": "input.a"}}))],
-            expressed("e"),
-        ),
-        after_start(
-            vec![transform(
-                "n",
-                json!({"value": [true, {"k": {"$expr": "input.a"}}]}),
-            )],
-            expressed("n"),
-        ),
         after_start(
             vec![transform(
                 "s",
@@ -132,18 +117,21 @@ fn things() -> Vec<Thing> {
         Thing {
             nodes: vec![],
             edges: vec![],
-            output: Some(json!({"o": [{"$expr": "input.a"}]})),
-            refused: NotCarriedOut::Output,
+            output: Some(json!({"o": [{"$expr": "now"}]})),
+            refused: NotCarriedOut::Source {
+                position: "/output/o/0".parse().unwrap(),
+                source: "now".to_owned(),
+            },
         },
     ]
 }
 
 /// A start is refused where its graph holds what this build does not carry out, and the refusal names each such thing by its place, in the document's order.
 ///
-/// Scenario: one document for each thing: a transform's value that is an expression, one that holds an expression in a list, a transform's `value_schema`, a node's guard, an edge's guard, a switch, a wait whose `duration_seconds` is an expression, and an output that holds an expression in a list; one document that holds all of them; and one transform `x` that holds four: an expression in `value`, a `value_schema`, its own guard, and an in-edge with a guard.
+/// Scenario: one document for each thing: a transform's `value_schema`, a node's guard, an edge's guard, a switch, a wait whose `duration_seconds` is an expression, and an output that reads `now` in a list; one document that holds all of them; and one transform `x` that holds four: an expression in `value` that reads `secrets`, a `value_schema`, its own guard, and an in-edge with a guard.
 ///
 /// Expected behavior:
-/// - each document of one thing is refused with that thing alone, named by its node and field, its edge, its node and kind, or the output;
+/// - each document of one thing is refused with that thing alone, named by its node and field, its edge, its node and kind, or the position of an expression and what it reads;
 /// - the document of all of them is refused with each, in the order of its nodes, each node's own before the guards of the edges that enter it, and the output last;
 /// - `x` is refused with its four in that order: the expression in `value`, the `value_schema`, its guard, and its in-edge's guard.
 #[test]
@@ -173,15 +161,15 @@ fn a_start_is_refused_with_each_thing_that_this_build_does_not_carry_out() {
         "id": "x",
         "kind": "transform@1",
         "when": {"$expr": "true"},
-        "with": {"value": {"$expr": "input.a"}, "value_schema": {"type": "number"}}
+        "with": {"value": {"$expr": "secrets.k"}, "value_schema": {"type": "number"}}
     });
     let guarded = json!([{"from": "start", "to": "x", "when": {"$expr": "true"}}]);
     assert_eq!(
         refusal(&document(&[x], Some(guarded), None)),
         Some(NotApplied::NotCarriedOut(vec![
-            NotCarriedOut::Expression {
-                node: name("x"),
-                field: ExpressionField::Value,
+            NotCarriedOut::Source {
+                position: "/nodes/1/with/value".parse().unwrap(),
+                source: "secrets".to_owned(),
             },
             NotCarriedOut::ValueSchema { node: name("x") },
             NotCarriedOut::Guard { node: name("x") },
@@ -191,6 +179,100 @@ fn a_start_is_refused_with_each_thing_that_this_build_does_not_carry_out() {
                 to: name("x"),
             },
         ]))
+    );
+}
+
+/// Returns the value of `b` in `an_expression_is_refused_where_it_reads_what_is_not_given`: a list of expressions, each in its place, of which the eleventh's `$expr` is no text and the twelfth has a second key.
+fn reads_everywhere() -> Value {
+    let reads = [
+        "secrets.key",
+        "event",
+        "nothing.here",
+        "steps.later.output",
+        "steps.b.output",
+        "steps.a.outputs",
+        "run.deep",
+        "steps.ghost.output",
+        "&& x",
+        "$now()",
+    ];
+    let given = [
+        "input.cents",
+        "$keys($)",
+        "steps.a.output.value",
+        "steps.a[0].outputs",
+        "$[0].secrets",
+        "steps[0].later",
+        "run[0].deep",
+    ];
+    let expression = |text: &&str| json!({"$expr": text});
+    (reads.iter().map(expression))
+        .chain([
+            json!({"$expr": 5}),
+            json!({"$expr": "input", "lang": "cel"}),
+        ])
+        .chain(given.iter().map(expression))
+        .collect()
+}
+
+/// A start is refused where an expression that it would work out reads what its reader is given no value of, or is not read: each named by its position, in the order in which the document writes them, so that no read named by its keys is taken for nothing (document §4, §6, types §2.2).
+///
+/// Scenario: a start, a literal transform `a` after it, a transform `b` after `a` and a transform `later` after `b`. `b`'s value is a list of expressions that read `secrets`, `event`, a key that names no source, `later`, which is after it, `b` itself, a field that `a`'s source does not have, a field that the run does not have and a node that the graph does not hold; of a text in which `JSONata` reads nothing, of one that names `$now`, of an object whose `$expr` is no text, and of one with a second key; of three that read what `b` is given: `input`, the whole of its sources, and `a`'s value; and of four that write an index between their keys: `steps.a[0].outputs`, `$[0].secrets`, `steps[0].later` and `run[0].deep`. The output reads `now`, the run's id, the space and `later`.
+///
+/// Expected behavior:
+/// - the start is refused with the eight reads, named by their positions under `/nodes/2/with/value` and by what each names up to what is not given; the four texts that are not read, by their positions; the four reads with an index, each named by its keys, the index passed over; and the output's three reads of what it may not read, under `/output`;
+/// - the refusal of a read and of a text that is not read say so, in its sentence.
+#[test]
+fn an_expression_is_refused_where_it_reads_what_is_not_given() {
+    let value = reads_everywhere();
+    let nodes = [
+        json!({"id": "a", "kind": "transform@1", "with": {"value": 1}}),
+        json!({"id": "b", "kind": "transform@1", "with": {"value": value}}),
+        json!({"id": "later", "kind": "transform@1", "with": {"value": 1}}),
+    ];
+    let edges = json!([{"from": "start", "to": "a"}, {"from": "a", "to": "b"}, {"from": "b", "to": "later"}]);
+    let output = json!({"now": {"$expr": "now"}, "run": {"$expr": "run.id"}, "space": {"$expr": "space"}, "later": {"$expr": "steps.later.output"}});
+    let source = |position: &str, source: &str| NotCarriedOut::Source {
+        position: position.parse().unwrap(),
+        source: source.to_owned(),
+    };
+    let unread = |position: &str| NotCarriedOut::Unread {
+        position: position.parse().unwrap(),
+    };
+    let at = |index: usize| format!("/nodes/2/with/value/{index}");
+    let refused = refusal(&document(&nodes, Some(edges), Some(output)));
+    assert_eq!(
+        refused,
+        Some(NotApplied::NotCarriedOut(vec![
+            source(&at(0), "secrets"),
+            source(&at(1), "event"),
+            source(&at(2), "nothing"),
+            source(&at(3), "steps.later"),
+            source(&at(4), "steps.b"),
+            source(&at(5), "steps.a.outputs"),
+            source(&at(6), "run.deep"),
+            source(&at(7), "steps.ghost"),
+            unread(&at(8)),
+            unread(&at(9)),
+            unread(&at(10)),
+            unread(&at(11)),
+            source(&at(15), "steps.a.outputs"),
+            source(&at(16), "secrets"),
+            source(&at(17), "steps.later"),
+            source(&at(18), "run.deep"),
+            source("/output/now", "now"),
+            source("/output/run", "run"),
+            source("/output/space", "space"),
+        ]))
+    );
+    let NotApplied::NotCarriedOut(things) = refused.unwrap() else {
+        panic!("not carried out");
+    };
+    assert_eq!(
+        NotApplied::NotCarriedOut(vec![things[0].clone(), things[8].clone()]).to_string(),
+        "The run is not started, since its graph holds what this build does not carry out: \
+         the expression at `/nodes/2/with/value/0`, which reads `secrets`; \
+         the expression at `/nodes/2/with/value/8`, which is not read."
     );
 }
 
