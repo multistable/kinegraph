@@ -3,6 +3,7 @@
 //!
 //! The certificate of a server over TLS is made for each test by `openssl`, as `desk.rs` says, and no system holds it.
 
+use std::ffi::OsString;
 use std::net::TcpListener;
 use std::time::Duration;
 
@@ -52,6 +53,36 @@ fn an_https_server_is_verified_against_this_machines_certificates() {
         unverified.fix()
     );
     assert_eq!(asked_before, 0);
+    assert!(answered.is_ok(), "{answered:?}");
+}
+
+/// The folders that `SSL_CERT_DIR` names verify a server by each file that they hold, whatever its name, a link followed.
+///
+/// Scenario: a server over TLS is beaten for with `SSL_CERT_DIR` naming two folders, joined as the platform joins paths: an empty one, and one that holds a link named `server.crt` to the server's certificate.
+///
+/// Expected behavior:
+/// - the call is answered.
+#[test]
+fn the_folders_of_ssl_cert_dir_verify_a_server_by_each_file_that_they_hold() {
+    let folder = Folder::new();
+    let (tls, certificate) = certified(&folder, "IP:127.0.0.1");
+    let desk = Desk::serving(Some(tls));
+    desk.reply(go_on());
+    let (empty, held) = (folder.path().join("empty"), folder.path().join("held"));
+    std::fs::create_dir(&empty).unwrap();
+    std::fs::create_dir(&held).unwrap();
+    std::os::unix::fs::symlink(&certificate, held.join("server.crt")).unwrap();
+    let mut trusting = told(&[]);
+    trusting.insert(
+        OsString::from("SSL_CERT_DIR"),
+        std::env::join_paths([empty, held]).unwrap(),
+    );
+
+    let answered = beat(
+        &Server::told(Some(&desk.address), Some("shop"), &trusting).unwrap(),
+        0,
+    );
+
     assert!(answered.is_ok(), "{answered:?}");
 }
 
