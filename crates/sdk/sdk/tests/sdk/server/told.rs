@@ -107,7 +107,7 @@ fn an_address_of_a_scheme_a_host_and_a_port_is_taken() {
 
 /// What is not a scheme, a host and a port alone is no server's address.
 ///
-/// Scenario: the code names each address that holds one thing that an address may not: another scheme, no host, a host of another form, a user, a port past the last, a path, a query and a fragment.
+/// Scenario: the code names each address that holds one thing that an address may not: another scheme, no host, a host of another form, a user, a port past the last, a path, a query and a fragment, white space or a control character after, before and inside, an empty query and an empty fragment, an IPv6 host with a zone, and the port 0.
 ///
 /// Expected behavior:
 /// - the start is refused as `invalid_argument`, whose details name the server, and say how an address is written;
@@ -123,6 +123,13 @@ fn an_address_of_anything_more_or_less_is_refused() {
         "http://a.b/v1",
         "http://a.b?q=1",
         "http://a.b#f",
+        "http://a.b\n",
+        " http://a.b",
+        "http://a\t.b",
+        "http://a.b?",
+        "http://a.b#",
+        "http://[fe80::1%25eth0]:5463",
+        "http://a.b:0",
     ] {
         let refusal = refused(Some(address), Some("shop"), &HashMap::new());
 

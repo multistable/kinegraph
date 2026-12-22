@@ -368,8 +368,8 @@ def unread(status: int | None) -> Refused:
 def _address(text: str) -> SplitResult | None:
     """Returns a server's address, or None where the text is none (command line §6).
 
-    An address is `http://` or `https://`, a host, and a port, and nothing else: no user, no path
-    but `/`, no query and no fragment.
+    An address is `http://` or `https://`, a host, and a port from 1 to 65535, and nothing else:
+    no user, path but `/`, query or fragment, even empty, IPv6 zone, white space or control.
     """
     try:
         address = urlsplit(text)
@@ -382,6 +382,8 @@ def _address(text: str) -> SplitResult | None:
     if (
         address.scheme not in {"http", "https"}
         or not named
+        or address.port == 0
+        or re.search(r"[\s\x00-\x1f\x7f?#%]", text) is not None
         or address.username is not None
         or address.path not in {"", "/"}
         or address.query
@@ -442,9 +444,8 @@ def _utf8(text: str) -> bytes | None:
 async def _received(reader: asyncio.StreamReader) -> tuple[int, http.client.HTTPMessage, bytes]:
     """Returns a reply's status, headers and body, read whole, as HTTP/1.1 writes them.
 
-    The head is bounded, as a line is, and the body is read whole: no page bounds a reply, and the
-    server is the one that the worker is told and trusts with its credential. The call's bound is
-    what ends a body that does not end.
+    The head is bounded, as a line is; the body is read whole, as no page bounds the reply of a
+    server that the worker trusts, and the call's bound ends one that never ends.
     """
     try:
         first = await reader.readline()

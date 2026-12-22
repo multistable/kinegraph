@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a worker is told: its server's address, its space and its credential, each judged as a leaf of the command line judges it (command line §5, §6).
 //!
-//! An address is `http://` or `https://`, a host, and a port, and nothing else: no user, no path but `/`, no query and no fragment. A credential is what its variable or its file holds, less the white space around it, and is none where what is left is empty, not UTF-8, longer than 8 KiB, or holds white space inside or a control character. White space is what Python's `str.isspace` takes, so that both libraries judge one credential alike: Rust's own, and the four separators from U+001C to U+001F.
+//! An address is `http://` or `https://`, a host, and a port, from 1 to 65535, and nothing else: no user, no path but `/`, no query and no fragment, not even an empty one, no zone of an IPv6 host, and no white space or control character. A credential is what its variable or its file holds, less the white space around it, and is none where what is left is empty, not UTF-8, longer than 8 KiB, or holds white space inside or a control character. White space is what Python's `str.isspace` takes, so that both libraries judge one credential alike: Rust's own, and the four separators from U+001C to U+001F.
 
 use std::ffi::OsString;
 use std::fmt;
@@ -75,10 +75,14 @@ pub(crate) fn address(text: &str) -> Option<Address> {
         if !digits.bytes().all(|byte| byte.is_ascii_digit()) {
             return None;
         }
-        (!digits.is_empty())
+        let port = (!digits.is_empty())
             .then(|| digits.parse::<u16>())
             .transpose()
-            .ok()?
+            .ok()?;
+        if port == Some(0) {
+            return None;
+        }
+        port
     };
     Some(Address {
         written: text.to_owned(),

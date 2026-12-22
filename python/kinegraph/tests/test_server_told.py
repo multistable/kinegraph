@@ -87,12 +87,21 @@ def test_an_address_of_a_scheme_a_host_and_a_port_is_taken(address: str) -> None
         pytest.param("http://a.b/v1", id="path"),
         pytest.param("http://a.b?q=1", id="query"),
         pytest.param("http://a.b#f", id="fragment"),
+        pytest.param("http://a.b\n", id="line-feed-after"),
+        pytest.param(" http://a.b", id="space-before"),
+        pytest.param("http://a\t.b", id="tab-in-host"),
+        pytest.param("http://a.b?", id="empty-query"),
+        pytest.param("http://a.b#", id="empty-fragment"),
+        pytest.param("http://[fe80::1%25eth0]:5463", id="ipv6-zone"),
+        pytest.param("http://a.b:0", id="port-0"),
     ],
 )
 def test_an_address_of_anything_more_or_less_is_refused(address: str) -> None:
     """What is not a scheme, a host and a port alone is no server's address.
 
-    Scenario: the code names each address that holds one thing that an address may not.
+    Scenario: the code names each address that holds one thing that an address may not, among them
+    white space or a control character after, before and inside, an empty query and an empty
+    fragment, an IPv6 host with a zone, and the port 0.
 
     Expected behavior:
     - the start is refused as `invalid_argument`, whose details name the server, and say how an
