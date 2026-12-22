@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The suite that each adapter of the port passes: it reads back what it keeps as it was kept, numbers the deployments of a space from 1 with no gap, and keeps one only over the number that it was judged against.
+//! The suite that each adapter of the port passes: it reads back what it keeps as it was kept, numbers the deployments of each space from 1 with no gap, keeps one only over the number that it was judged against, and orders names by their bytes.
+
+mod revisions;
 
 use std::collections::BTreeSet;
 use std::num::{NonZeroU8, NonZeroU32};
 
 use access::Space;
-use check::digest;
 use deployments::Kept;
 use graphs::{Digest, WorkflowName};
 use releases::Workflow;
-use serde_json::{Map, Value, json};
 
+use self::revisions::Revisions;
 use crate::{Deployment, KeptDeployments, LiveKept, NotKept, Unavailable};
 
 /// A clause of the port, in the order in which [`suite`] holds an adapter to them.
@@ -22,16 +23,18 @@ pub enum Clause {
     Numbered,
     /// What is live is read back as it was kept, each text byte for byte, in the order of the workflows' names, compared byte by byte; a revision asked for by its workflow and its digest is read back so too, in no stated order.
     ReadBack,
-    /// A deployment over a number that is not the space's last is not kept, and nothing of it is.
+    /// A deployment over a number that is not the space's last, below it or above it, is not kept, and nothing of it is.
     Moved,
-    /// A later deployment's revision is the live one of its workflow, and the one that it took the place of is kept still: a revision is never changed or dropped (deployments §1).
+    /// A later deployment's revision is the live one of its workflow, and the one that it took the place of is kept still: a revision is never dropped (deployments §1).
     Later,
-    /// A revision kept before is made live again by a later deployment, and stays kept once.
+    /// A revision kept before, made live again by a later deployment that gives it with other texts of the same digest, stays kept once, with the texts that it was first kept with: a revision is never changed (deployments §1, §5).
     Again,
     /// A revision is found under its digest for its own workflow alone.
     OfItsWorkflow,
     /// What is kept in one space is not in another.
     Apart,
+    /// Each space numbers its own deployments from 1, and keeping one in a space leaves every other as it was.
+    EachSpace,
     /// The workflows of a space are answered in the order of their names, compared byte by byte, from the first name past the one given, whether or not it names a workflow, as many as asked at most.
     Workflows,
 }
@@ -47,7 +50,7 @@ pub enum Broken {
 
 /// Holds an adapter to each clause of the port, in order, and returns how it breaks the first that it breaks, if it does.
 ///
-/// The adapter is handed empty, and `space` and `other` are two spaces of it. The suite keeps four deployments in `space`, and reads `other` alone.
+/// The adapter is handed empty, and `space` and `other` are two spaces of it. The suite keeps four deployments in `space`, and then one in `other`.
 ///
 /// # Errors
 ///
@@ -62,36 +65,11 @@ pub async fn suite(
     numbered(adapter, space, &kept).await?;
     moved(adapter, space, &kept).await?;
     later(adapter, space, &kept).await?;
+    again(adapter, space, &kept).await?;
     empty(adapter, other, &kept, Clause::Apart).await?;
+    each_space(adapter, space, other, &kept).await?;
     workflows(adapter, space, &kept).await
 }
-
-/// The revisions that the suite keeps.
-struct Revisions {
-    /// A revision of `orders` that names no kind.
-    orders: Kept,
-    /// A revision of `refunds` whose manifest's text is no JSON: what keeps it judges nothing.
-    refunds: Kept,
-    /// A later revision of `orders`, with a manifest.
-    changed: Kept,
-}
-
-impl Revisions {
-    /// Returns the three.
-    fn new() -> Self {
-        Self {
-            orders: revision("orders", &json!(1), &[]),
-            refunds: Kept {
-                manifests: vec![ANY_TEXT.to_owned()],
-                ..revision("refunds", &json!(1), &[pay()])
-            },
-            changed: revision("orders", &json!(2), &[pay()]),
-        }
-    }
-}
-
-/// A manifest's text that no parse takes.
-const ANY_TEXT: &str = "{ \"manifest\": 1,\n  not JSON";
 
 /// Holds that `space` is empty: no deployment, no live revision, no workflow, and none of the suite's revisions kept.
 async fn empty(
@@ -102,10 +80,8 @@ async fn empty(
 ) -> Result<(), Broken> {
     let live = read(adapter.live(space).await, clause)?;
     let listed = read(adapter.workflows(space, None, NonZeroU8::MAX).await, clause)?;
-    let found = read(
-        (adapter.revisions(space, &asked(&[&kept.orders, &kept.refunds, &kept.changed]))).await,
-        clause,
-    )?;
+    let every = [&kept.orders, &kept.rerun, &kept.refunds, &kept.changed];
+    let found = read(adapter.revisions(space, &asked(&every)).await, clause)?;
     same(
         &(live, listed, found),
         &(standing(None, &[]), Vec::new(), Vec::new()),
@@ -119,9 +95,8 @@ async fn numbered(
     space: &Space,
     kept: &Revisions,
 ) -> Result<(), Broken> {
-    let first = adapter
-        .keep(space, &over(0, &[&kept.refunds, &kept.orders]))
-        .await;
+    let made = [&kept.refunds, &kept.orders, &kept.rerun];
+    let first = adapter.keep(space, &over(0, &made)).await;
     numbers(first, Ok(number(1)), Clause::Numbered)?;
     let second = adapter.keep(space, &over(1, &[])).await;
     numbers(second, Ok(number(2)), Clause::Numbered)?;
@@ -134,14 +109,14 @@ async fn numbered(
     same(
         &(live, unordered(found)),
         &(
-            standing(Some(2), &[&kept.orders, &kept.refunds]),
+            standing(Some(2), &[&kept.orders, &kept.rerun, &kept.refunds]),
             unordered(vec![kept.refunds.clone(), kept.orders.clone()]),
         ),
         Clause::ReadBack,
     )
 }
 
-/// Holds deployments over a number that is not the space's last to [`Clause::Moved`].
+/// Holds deployments over a number that is not the space's last, below it, none, and above it, to [`Clause::Moved`].
 async fn moved(
     adapter: &impl KeptDeployments,
     space: &Space,
@@ -159,14 +134,14 @@ async fn moved(
     same(
         &(live, found),
         &(
-            standing(Some(2), &[&kept.orders, &kept.refunds]),
+            standing(Some(2), &[&kept.orders, &kept.rerun, &kept.refunds]),
             Vec::new(),
         ),
         Clause::Moved,
     )
 }
 
-/// Holds a third deployment to [`Clause::Later`], a fourth to [`Clause::Again`], and what they keep to [`Clause::OfItsWorkflow`].
+/// Holds a third deployment to [`Clause::Later`].
 async fn later(
     adapter: &impl KeptDeployments,
     space: &Space,
@@ -180,20 +155,28 @@ async fn later(
     same(
         &(live, unordered(found)),
         &(
-            standing(Some(3), &[&kept.changed, &kept.refunds]),
+            standing(Some(3), &[&kept.changed, &kept.rerun, &kept.refunds]),
             unordered(vec![kept.orders.clone(), kept.changed.clone()]),
         ),
         Clause::Later,
-    )?;
+    )
+}
 
-    let fourth = adapter.keep(space, &over(3, &[&kept.orders])).await;
+/// Holds a fourth deployment, which makes the first revision of `orders` live again written another way, to [`Clause::Again`], and what the four keep to [`Clause::OfItsWorkflow`].
+async fn again(
+    adapter: &impl KeptDeployments,
+    space: &Space,
+    kept: &Revisions,
+) -> Result<(), Broken> {
+    let fourth = adapter.keep(space, &over(3, &[&kept.orders_again])).await;
     numbers(fourth, Ok(number(4)), Clause::Again)?;
     let live = read(adapter.live(space).await, Clause::Again)?;
+    let both = asked(&[&kept.orders, &kept.changed]);
     let found = read(adapter.revisions(space, &both).await, Clause::Again)?;
     same(
         &(live, unordered(found)),
         &(
-            standing(Some(4), &[&kept.orders, &kept.refunds]),
+            standing(Some(4), &[&kept.orders, &kept.rerun, &kept.refunds]),
             unordered(vec![kept.orders.clone(), kept.changed.clone()]),
         ),
         Clause::Again,
@@ -207,23 +190,47 @@ async fn later(
     same(&found, &Vec::new(), Clause::OfItsWorkflow)
 }
 
-/// Holds the lists of the space's workflows to [`Clause::Workflows`].
+/// Holds a first deployment in `other`, after the four of `space`, to [`Clause::EachSpace`].
+async fn each_space(
+    adapter: &impl KeptDeployments,
+    space: &Space,
+    other: &Space,
+    kept: &Revisions,
+) -> Result<(), Broken> {
+    let first = adapter.keep(other, &over(0, &[&kept.changed])).await;
+    numbers(first, Ok(number(1)), Clause::EachSpace)?;
+    let there = read(adapter.live(other).await, Clause::EachSpace)?;
+    let here = read(adapter.live(space).await, Clause::EachSpace)?;
+    same(
+        &(there, here),
+        &(
+            standing(Some(1), &[&kept.changed]),
+            standing(Some(4), &[&kept.orders, &kept.rerun, &kept.refunds]),
+        ),
+        Clause::EachSpace,
+    )
+}
+
+/// Holds the lists of the space's workflows to [`Clause::Workflows`]: whole, in pages, and from names that name no workflow.
 async fn workflows(
     adapter: &impl KeptDeployments,
     space: &Space,
     kept: &Revisions,
 ) -> Result<(), Broken> {
-    let orders = Some(&kept.orders.workflow);
-    let refunds = Some(&kept.refunds.workflow);
+    let past = |name: &str| Some(WorkflowName(name.to_owned()));
+    let all = [&kept.orders, &kept.rerun, &kept.refunds];
     let lists = [
-        (None, NonZeroU8::MAX, vec![&kept.orders, &kept.refunds]),
+        (None, NonZeroU8::MAX, all.to_vec()),
         (None, NonZeroU8::MIN, vec![&kept.orders]),
-        (orders, NonZeroU8::MAX, vec![&kept.refunds]),
-        (refunds, NonZeroU8::MAX, Vec::new()),
+        (past("orders"), NonZeroU8::MIN, vec![&kept.rerun]),
+        (past("re-run"), NonZeroU8::MAX, vec![&kept.refunds]),
+        (past("refunds"), NonZeroU8::MAX, Vec::new()),
+        (past("re"), NonZeroU8::MAX, vec![&kept.rerun, &kept.refunds]),
+        (past("re-s"), NonZeroU8::MAX, vec![&kept.refunds]),
     ];
     for (after, limit, expected) in lists {
         let listed = read(
-            adapter.workflows(space, after, limit).await,
+            adapter.workflows(space, after.as_ref(), limit).await,
             Clause::Workflows,
         )?;
         same(
@@ -307,47 +314,5 @@ fn workflow(kept: &Kept) -> Workflow {
     Workflow {
         name: kept.workflow.clone(),
         revision: Some(kept.digest.clone()),
-    }
-}
-
-/// Returns the manifest of the effect `shop.pay@1`.
-fn pay() -> Value {
-    json!({
-        "manifest": 1,
-        "kind": "shop.pay",
-        "version": "1",
-        "shape": "effect",
-        "description": "Pay an order.",
-        "config": {"type": "object", "additionalProperties": false},
-        "ports": {"main": {"schema": {"type": "object"}}}
-    })
-}
-
-/// Returns the revision of the workflow `name` as it is kept: a document that makes `value`, and where `manifests` holds one, that names `shop.pay@1` after it; each text written across lines, as a person writes one; named by its digest (deployments §1).
-fn revision(name: &str, value: &Value, manifests: &[Value]) -> Kept {
-    let mut nodes = vec![
-        json!({"id": "start", "kind": "on_start@1"}),
-        json!({"id": "make", "kind": "transform@1", "with": {"value": value}}),
-    ];
-    let mut edges = vec![json!({"from": "start", "to": "make"})];
-    let mut kinds = Map::new();
-    for manifest in manifests {
-        nodes.push(json!({"id": "pay", "kind": "shop.pay@1"}));
-        edges.push(json!({"from": "make", "to": "pay"}));
-        kinds.insert(
-            "shop.pay@1".to_owned(),
-            Value::String(digest(manifest).as_str().to_owned()),
-        );
-    }
-    let document = json!({"kinegraph": 1, "name": name, "nodes": nodes, "edges": edges});
-    let named = json!({"document": digest(&document).as_str(), "kinds": kinds});
-    Kept {
-        workflow: WorkflowName(name.to_owned()),
-        digest: digest(&named),
-        document: format!("{document:#}\n"),
-        manifests: manifests
-            .iter()
-            .map(|manifest| format!("{manifest:#}\n"))
-            .collect(),
     }
 }

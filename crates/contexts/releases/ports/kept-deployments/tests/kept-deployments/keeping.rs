@@ -21,22 +21,38 @@ pub(crate) enum Fault {
     Gap,
     /// It keeps each text with its white space trimmed at its ends.
     Trimmed,
+    /// It keeps each text with its byte order mark taken off and each carriage return before a line feed dropped.
+    Normalised,
     /// It reads back the live revisions in the order in which they were made live.
     InOrderMade,
+    /// It orders names as a collation does that skips `-`, in `live` and in `workflows`.
+    HyphenSkipped,
     /// It keeps a deployment over any number.
     OverAny,
     /// It answers a deployment over a number that is not the last with the next number, and keeps nothing of it.
     Unrefused,
+    /// It answers a deployment over a number that is not the last as moved, and keeps its revisions.
+    MovedButKept,
+    /// It refuses a deployment only over a number below the last, and keeps one over a number ahead.
+    AheadTaken,
     /// It drops a revision when another of its workflow is made live.
     Dropped,
     /// It keeps a revision again each time it is made live.
     Twice,
+    /// It keeps the texts given last of a revision made live again.
+    Replaced,
     /// It finds a revision under its digest for any workflow.
     AnyWorkflow,
     /// It keeps every space's deployments as one space's.
     OneSpace,
+    /// It numbers the deployments of every space from one counter.
+    OneCounter,
     /// It lists every workflow of a space, whatever it is asked.
     WholeList,
+    /// It lists the workflows as a collation does that skips `-`, and reads back `live` in byte order.
+    ListHyphenSkipped,
+    /// It lists from the start where `after` names no workflow of the space.
+    AfterUnknown,
 }
 
 /// What it keeps of a space.
@@ -57,6 +73,8 @@ pub(crate) struct Keeping {
     fault: Option<Fault>,
     /// What it keeps, by space.
     spaces: Mutex<BTreeMap<String, InSpace>>,
+    /// How many deployments it kept, in every space.
+    counted: Mutex<u32>,
 }
 
 impl Keeping {
@@ -68,36 +86,132 @@ impl Keeping {
         }
     }
 
+    /// Returns whether it keeps with `fault`.
+    fn has(&self, fault: Fault) -> bool {
+        self.fault == Some(fault)
+    }
+
     /// Returns what `answer` gives of the kept state of `space`, or [`Unavailable`] where it keeps with that fault.
     fn reading<T>(
         &self,
         space: &Space,
-        answer: impl FnOnce(&mut InSpace, Option<Fault>) -> T,
+        answer: impl FnOnce(&mut InSpace) -> T,
     ) -> Result<T, Unavailable> {
-        if self.fault == Some(Fault::Unavailable) {
+        if self.has(Fault::Unavailable) {
             return Err(Unavailable);
         }
-        let key = if self.fault == Some(Fault::OneSpace) {
+        let key = if self.has(Fault::OneSpace) {
             String::new()
         } else {
             space.as_str().to_owned()
         };
         let mut spaces = self.spaces.lock().unwrap();
-        Ok(answer(spaces.entry(key).or_default(), self.fault))
+        Ok(answer(spaces.entry(key).or_default()))
+    }
+
+    /// Returns whether it keeps with any of `faults`.
+    fn has_any(&self, faults: &[Fault]) -> bool {
+        faults.iter().any(|&fault| self.has(fault))
+    }
+
+    /// Returns the live workflows of `kept`, each by its name with its live digest, in the order of their names: with `-` skipped where it keeps with one of `skipping`, else by their bytes.
+    fn ordered(&self, kept: &InSpace, skipping: &[Fault]) -> Vec<(String, Digest)> {
+        let mut live = kept.live.clone();
+        if self.has_any(skipping) {
+            live.sort_by_key(|(name, _)| name.replace('-', ""));
+        } else {
+            live.sort();
+        }
+        live
+    }
+
+    /// Keeps `deployment` in `kept`, where its `after` passes, and returns its number.
+    fn kept(&self, kept: &mut InSpace, deployment: &Deployment) -> Result<NonZeroU32, NotKept> {
+        let after = deployment.after.map_or(0, NonZeroU32::get);
+        if after != kept.last {
+            if self.has(Fault::Unrefused) {
+                return Ok(NonZeroU32::MIN.saturating_add(kept.last));
+            }
+            if self.has(Fault::MovedButKept) {
+                kept.revisions.extend(deployment.live.iter().cloned());
+                return Err(NotKept::Moved);
+            }
+            let ahead = self.has(Fault::AheadTaken) && after > kept.last;
+            if !(self.has(Fault::OverAny) || ahead) {
+                return Err(NotKept::Moved);
+            }
+        }
+        for made in &deployment.live {
+            self.keep_one(kept, made);
+        }
+        let mut counted = self.counted.lock().unwrap();
+        *counted += 1;
+        kept.last = if self.has(Fault::OneCounter) {
+            *counted
+        } else {
+            kept.last + if self.has(Fault::Gap) { 2 } else { 1 }
+        };
+        Ok(NonZeroU32::new(kept.last).unwrap())
+    }
+
+    /// Keeps `made` in `kept`, where it is not kept yet, and makes it its workflow's live one.
+    fn keep_one(&self, kept: &mut InSpace, made: &Kept) {
+        let mut made = made.clone();
+        if self.has(Fault::Trimmed) {
+            made.document = made.document.trim().to_owned();
+            made.manifests = made
+                .manifests
+                .iter()
+                .map(|text| text.trim().to_owned())
+                .collect();
+        }
+        if self.has(Fault::Normalised) {
+            let normal = |text: &str| text.trim_start_matches('\u{feff}').replace("\r\n", "\n");
+            made.document = normal(&made.document);
+            made.manifests = made.manifests.iter().map(|text| normal(text)).collect();
+        }
+        let workflow = made.workflow.0.clone();
+        if self.has(Fault::Dropped) {
+            kept.revisions
+                .retain(|other| other.workflow != made.workflow);
+        }
+        if self.has(Fault::Replaced) {
+            kept.revisions
+                .retain(|other| (&other.workflow, &other.digest) != (&made.workflow, &made.digest));
+        }
+        if self.has(Fault::Twice) || self.found(kept, &workflow, &made.digest).is_empty() {
+            kept.revisions.push(made.clone());
+        }
+        kept.live.retain(|(other, _)| *other != workflow);
+        kept.live.push((workflow, made.digest));
+    }
+
+    /// Returns each revision kept in `kept` under `digest` of the workflow `workflow`, or of any workflow where it keeps with that fault.
+    fn found(&self, kept: &InSpace, workflow: &str, digest: &Digest) -> Vec<Kept> {
+        let any = self.has(Fault::AnyWorkflow);
+        (kept.revisions.iter())
+            .filter(|revision| {
+                revision.digest == *digest && (any || revision.workflow.0 == workflow)
+            })
+            .cloned()
+            .collect()
     }
 }
 
 impl KeptDeployments for Keeping {
     fn live(&self, space: &Space) -> impl Future<Output = Result<LiveKept, Unavailable>> + Send {
-        ready(self.reading(space, |kept, fault| {
-            let mut live = kept.live.clone();
-            if fault != Some(Fault::InOrderMade) {
-                live.sort();
-            }
+        ready(self.reading(space, |kept| {
+            let live = if self.has(Fault::InOrderMade) {
+                kept.live.clone()
+            } else {
+                self.ordered(kept, &[Fault::HyphenSkipped])
+            };
             LiveKept {
                 last: NonZeroU32::new(kept.last),
                 revisions: (live.iter())
-                    .filter_map(|(workflow, digest)| found(kept, workflow, digest, fault).next())
+                    .filter_map(|(workflow, digest)| {
+                        self.found(kept, workflow, digest).into_iter().next()
+                    })
                     .collect(),
             }
         }))
@@ -108,9 +222,9 @@ impl KeptDeployments for Keeping {
         space: &Space,
         asked: &BTreeSet<(WorkflowName, Digest)>,
     ) -> impl Future<Output = Result<Vec<Kept>, Unavailable>> + Send {
-        ready(self.reading(space, |kept, fault| {
+        ready(self.reading(space, |kept| {
             (asked.iter())
-                .flat_map(|(workflow, digest)| found(kept, &workflow.0, digest, fault))
+                .flat_map(|(workflow, digest)| self.found(kept, &workflow.0, digest))
                 .collect()
         }))
     }
@@ -121,12 +235,26 @@ impl KeptDeployments for Keeping {
         after: Option<&WorkflowName>,
         limit: NonZeroU8,
     ) -> impl Future<Output = Result<Vec<Workflow>, Unavailable>> + Send {
-        ready(self.reading(space, |kept, fault| {
-            let mut live = kept.live.clone();
-            live.sort();
-            let whole = fault == Some(Fault::WholeList);
+        ready(self.reading(space, |kept| {
+            let skipping = [Fault::HyphenSkipped, Fault::ListHyphenSkipped];
+            let skipped = self.has_any(&skipping);
+            let live = self.ordered(kept, &skipping);
+            let whole = self.has(Fault::WholeList);
+            let known = after.is_none_or(|after| live.iter().any(|(name, _)| *name == after.0));
+            let from = if whole || (self.has(Fault::AfterUnknown) && !known) {
+                None
+            } else {
+                after
+            };
+            let key = |name: &str| {
+                if skipped {
+                    name.replace('-', "")
+                } else {
+                    name.to_owned()
+                }
+            };
             (live.into_iter())
-                .filter(|(workflow, _)| whole || after.is_none_or(|after| *workflow > after.0))
+                .filter(|(workflow, _)| from.is_none_or(|after| key(workflow) > key(&after.0)))
                 .take(if whole {
                     usize::MAX
                 } else {
@@ -145,58 +273,7 @@ impl KeptDeployments for Keeping {
         space: &Space,
         deployment: &Deployment,
     ) -> impl Future<Output = Result<NonZeroU32, NotKept>> + Send {
-        let kept = self.reading(space, |kept, fault| {
-            let after = deployment.after.map_or(0, NonZeroU32::get);
-            if after != kept.last && fault == Some(Fault::Unrefused) {
-                return Ok(NonZeroU32::MIN.saturating_add(kept.last));
-            }
-            if after != kept.last && fault != Some(Fault::OverAny) {
-                return Err(NotKept::Moved);
-            }
-            for made in &deployment.live {
-                keep_one(kept, made, fault);
-            }
-            kept.last += if fault == Some(Fault::Gap) { 2 } else { 1 };
-            Ok(NonZeroU32::new(kept.last).unwrap())
-        });
+        let kept = self.reading(space, |kept| self.kept(kept, deployment));
         ready(kept.unwrap_or(Err(NotKept::Unavailable)))
     }
-}
-
-/// Keeps `made` in `kept`, where it is not kept yet, and makes it its workflow's live one.
-fn keep_one(kept: &mut InSpace, made: &Kept, fault: Option<Fault>) {
-    let mut made = made.clone();
-    if fault == Some(Fault::Trimmed) {
-        made.document = made.document.trim().to_owned();
-        made.manifests = made
-            .manifests
-            .iter()
-            .map(|text| text.trim().to_owned())
-            .collect();
-    }
-    let workflow = &made.workflow.0;
-    if fault == Some(Fault::Dropped) {
-        kept.revisions
-            .retain(|other| other.workflow != made.workflow);
-    }
-    if fault == Some(Fault::Twice) || found(kept, workflow, &made.digest, None).next().is_none() {
-        kept.revisions.push(made.clone());
-    }
-    kept.live.retain(|(other, _)| other != workflow);
-    kept.live.push((workflow.clone(), made.digest));
-}
-
-/// Returns each revision kept in `kept` under `digest` of the workflow `workflow`, or of any workflow where it keeps with that fault.
-fn found<'k>(
-    kept: &'k InSpace,
-    workflow: &'k str,
-    digest: &'k Digest,
-    fault: Option<Fault>,
-) -> impl Iterator<Item = Kept> + 'k {
-    (kept.revisions.iter())
-        .filter(move |revision| {
-            revision.digest == *digest
-                && (fault == Some(Fault::AnyWorkflow) || revision.workflow.0 == workflow)
-        })
-        .cloned()
 }
