@@ -47,9 +47,10 @@ pub enum Guard {
 }
 
 impl Formed {
-    /// Returns the value as the document writes it, each expression as an object with the one
-    /// key `$expr`. The machine reads a value so until it reads one by form; this reader goes then
-    /// if nothing else reads it.
+    /// Returns the value as the document writes it, each object in which an expression stands
+    /// with its members in the order of their keys, as [`Formed::Object`] holds them, each
+    /// expression as an object with the one key `$expr`. The machine reads a value so until it
+    /// reads one by form; this reader goes then if nothing else reads it.
     #[must_use]
     pub fn written(&self) -> Value {
         match self {

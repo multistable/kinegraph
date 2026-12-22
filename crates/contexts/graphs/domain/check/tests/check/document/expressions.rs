@@ -57,13 +57,14 @@ fn a_value_is_given_by_its_form_at_each_position() {
     assert_eq!(graph.output().map(form), Some(json!({"literal": [true]})));
 }
 
-/// A value read by its form and written again is the value that the document wrote.
+/// A value read by its form and written again is the value that the document wrote, as
+/// `serde_json` compares values, which does not see the order of an object's members.
 ///
 /// Scenario: for generated values, the first transform's value is an object that holds the
 /// value, an expression, and a list of the value and an expression.
 ///
 /// Expected behavior:
-/// - the value that the graph gives, written again, is the value that the parse read there.
+/// - the value that the graph gives, written again, equals the value that the parse read there.
 #[test]
 fn a_value_read_by_its_form_and_written_again_is_the_value_written() {
     TestRunner::default()
