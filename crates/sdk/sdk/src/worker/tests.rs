@@ -22,8 +22,6 @@ mod desk;
 mod given;
 
 use std::cell::RefCell;
-use std::collections::HashMap;
-use std::ffi::OsString;
 use std::future::pending;
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::thread::{self, ThreadId};
@@ -36,7 +34,7 @@ use serde_json::{Value, json};
 use super::{NotRun, Pace, Worker};
 use crate::{Effect, Failed, Job, Refused, effect};
 use desk::{Desk, PROBLEM, Reply, answered, problem};
-use given::{NAMED, instant, job, ran};
+use given::{NAMED, instant, job, ran, told};
 
 /// The pace of a worker here: a beat every twentieth of a second, and waits from a hundredth of a second to two.
 pub(super) const QUICK: Pace = Pace {
@@ -206,12 +204,8 @@ pub(super) fn served(
         pace: QUICK,
         ..worker.server(&desk.address).space("shop")
     };
-    let variables = variables
-        .iter()
-        .map(|(name, value)| (OsString::from(name), OsString::from(value)))
-        .collect::<HashMap<_, _>>();
     lines();
-    ran(worker.serve(&variables, pending::<()>()))
+    ran(worker.serve(&told(variables), pending::<()>()))
 }
 
 /// The lines that the worker said, by the thread that said them.
