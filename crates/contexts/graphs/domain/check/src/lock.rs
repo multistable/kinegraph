@@ -4,9 +4,9 @@
 //!
 //! Each manifest's shape, kind and version are read, and its kind has a namespace: kinegraph's
 //! own kinds, which have none, are carried by the check (manifest §1). An effect's manifest is
-//! checked as manifest §7 refuses it, but for its examples' ports and values (item 10) and the
-//! error types that `non_retryable_error_types` names (item 12); of a process's or a trigger's
-//! no more is read.
+//! checked as manifest §7 refuses it, its examples held to it as `example.rs` says (item 10),
+//! but for the error types that `non_retryable_error_types` names (item 12); of a process's or
+//! a trigger's no more is read.
 //! Where it reads the type of a position in a manifest's schema, a `$ref`, a `$dynamicRef`, an
 //! `anyOf` and a `oneOf` are refused as not checked, as `schemas.rs` says. Held by
 //! `of_a_process_s_or_a_trigger_s_manifest_its_shape_kind_and_version_alone_are_read`,
@@ -20,14 +20,15 @@
 //! past it in a lock file. [`LockFile::of`] gathers manifests that were judged alone, and
 //! [`check_lock_file`] those of its list, through one gathering: each kind and version once.
 
-mod config;
+pub(crate) mod config;
 mod effect;
+mod example;
 pub(crate) mod schemas;
 
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 
-use graphs::{Digest, KindAndVersion, KindName, KindVersion};
+use graphs::{Digest, Example, KindAndVersion, KindName, KindVersion};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 use validator::Validator;
@@ -35,7 +36,6 @@ use validator::Validator;
 use crate::check::list;
 use crate::digest::digest;
 use crate::findings::{Finding, Findings, Object};
-use crate::names;
 use crate::parse::Parsed;
 
 /// A kind's name and its version, each as written: what a lock file holds a manifest by, and a
@@ -116,6 +116,9 @@ pub struct Manifest {
     /// The validator of an effect's `config`, read once, by which a node's literals are held;
     /// none of a process's or a trigger's, whose `config` is not read.
     config: Option<Validator>,
+    /// An effect's examples, which the check held to its schemas, as the formats state one;
+    /// none of a process's or a trigger's, whose examples are not read.
+    examples: Vec<Example>,
 }
 
 impl PartialEq for Manifest {
@@ -227,6 +230,15 @@ impl Manifest {
     pub(crate) fn config(&self) -> Option<&Validator> {
         self.config.as_ref()
     }
+
+    /// Returns the examples of an effect's manifest, in the order that it writes them, each
+    /// held to the manifest's schemas (manifest §4, §7 item 10); none of a process's or a
+    /// trigger's, whose examples this build does not read. Which example a rehearsal answers
+    /// from is the rehearsal's to say.
+    #[must_use]
+    pub fn examples(&self) -> &[Example] {
+        &self.examples
+    }
 }
 
 /// Returns the lock file that `parsed` holds, or the findings that refuse it, in the order of
@@ -236,8 +248,8 @@ impl Manifest {
 /// list of manifests; that holds two manifests of one kind and version, at the second; and each
 /// manifest whose shape, kind or version is not written as manifest §1 writes them, or whose
 /// kind has no namespace. Of an effect's manifest it refuses what manifest §7 refuses, but for
-/// its examples' ports and values (item 10) and the error types that
-/// `non_retryable_error_types` names (item 12). Of a process's and a trigger's it reads no more.
+/// the error types that `non_retryable_error_types` names (item 12). Of a process's and a
+/// trigger's it reads no more.
 ///
 /// # Errors
 ///
@@ -379,8 +391,8 @@ fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> Read {
     };
     let config = match shape {
         Some(Written::Effect) => {
-            let namespace = kind.as_ref().and_then(|kind| kind.0.split_once('.'));
-            effect::judge(findings, at, object, namespace.map(|(space, _)| space))
+            let namespace = kind.as_ref().and_then(KindName::namespace);
+            effect::judge(findings, at, object, namespace)
         }
         Some(Written::Process | Written::Trigger) | None => None,
     };
@@ -398,30 +410,32 @@ fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> Read {
             written: object.clone(),
             digest: digest(value),
             config,
+            examples: match shape {
+                Written::Effect => example::examples(object),
+                Written::Process | Written::Trigger => Vec::new(),
+            },
         });
     read
 }
 
 /// Returns the kind's name that `value` writes, with a finding where it is none (manifest §1).
 fn kind_name(findings: &mut Findings, at: &Pointer, value: &Value) -> Option<KindName> {
-    let Some(name) = value.as_str().filter(|name| names::kind_name(name)) else {
+    let name = value.as_str().and_then(KindName::written);
+    if name.is_none() {
         let message = "This is not a kind's name, which is a namespace and a dot, and then 1 to \
                        128 of letters, digits, `_`, `.` and `-`.";
         findings.add(at.clone(), message.to_owned());
-        return None;
-    };
-    Some(KindName(name.to_owned()))
+    }
+    name
 }
 
 /// Returns the kind's version that `value` writes, with a finding where it is none.
 fn kind_version(findings: &mut Findings, at: &Pointer, value: &Value) -> Option<KindVersion> {
-    let version = value
-        .as_str()
-        .filter(|version| names::kind_version(version));
+    let version = value.as_str().and_then(KindVersion::written);
     if version.is_none() {
         let message = "This is not a kind's version, which is 1 to 64 of letters, digits, `_`, \
                        `.` and `-`.";
         findings.add(at.clone(), message.to_owned());
     }
-    version.map(|version| KindVersion(version.to_owned()))
+    version
 }

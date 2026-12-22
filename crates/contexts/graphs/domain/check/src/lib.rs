@@ -79,8 +79,8 @@
 //! any finding gives none, and [`LockFile::empty`] is the one of a project of no kinds of its own
 //! (manifest §5). It refuses two manifests of one kind and version, at the second, and a manifest's
 //! kind with no namespace. Of a process's manifest and a trigger's it reads the shape, the kind and
-//! the version alone. An effect's it checks as manifest §7 refuses it, but for its examples' ports
-//! and values (item 10) and the error types that `non_retryable_error_types` names (item 12). Where
+//! the version alone. An effect's it checks as manifest §7 refuses it, its examples held to it
+//! (item 10), but for the error types that `non_retryable_error_types` names (item 12). Where
 //! it reads the type of a position in a manifest's schema, a `$ref`, a `$dynamicRef`, an `anyOf`
 //! and a `oneOf` are refused as not checked, since it reads none of them. An effect's `config`
 //! is read by the one validator, a reference in it leads inside it, and what the validator does

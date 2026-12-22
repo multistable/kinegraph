@@ -6,25 +6,10 @@ use std::collections::BTreeSet;
 use graphs::{EngineErrorType, Name};
 use kinegraph_machine::{Step, root_tag};
 use runs::state::TokenId;
-use runs::{Command, Ended, Firing, Reached, State, Status, Token};
+use runs::{Ended, Reached, State, Status, Token};
 use serde_json::{Value, json};
 
-use crate::{document, graph, started, step};
-
-/// Returns the firing that `node` has reached in the run of `state`.
-fn reached<'s>(state: &'s State, node: &str) -> &'s Reached {
-    &state.firings[&Firing {
-        node: Name(node.to_owned()),
-        tag: root_tag(),
-    }]
-}
-
-/// Returns a firing that succeeded with `ports` active.
-fn succeeded(ports: &[&str]) -> Reached {
-    Reached::Succeeded {
-        active: ports.iter().map(|port| Name((*port).to_owned())).collect(),
-    }
-}
+use crate::{document, ended, graph, reached, started, step, succeeded};
 
 /// Returns the tokens that `node` emitted in the run of `state`, in the log's order.
 fn tokens<'s>(state: &'s State, node: &str) -> Vec<&'s Token> {
@@ -63,14 +48,6 @@ fn switch_step(with: &Value, ports: &[&str], input: Value) -> Step {
     }
     let graph = graph(&document(&Value::from(nodes), &Value::from(edges), None));
     step(&graph, None, &started("start", input)).unwrap()
-}
-
-/// Returns how the run ended in `step`, where it finished.
-fn ended(step: &Step) -> Option<&Ended> {
-    step.commands.iter().find_map(|command| match command {
-        Command::Finish { key: _, ended } => Some(ended),
-        Command::Run(_) | Command::SetTimer { key: _, at: _ } => None,
-    })
 }
 
 /// Returns the step that starts a run of a document of a start, the switch `c` after it under `first_match`, whose case `a`'s guard is false and case `b`'s holds, and `more_nodes` and `more_edges`, with an output that reads `c`.

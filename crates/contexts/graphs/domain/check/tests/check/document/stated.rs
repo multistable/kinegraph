@@ -2,9 +2,9 @@
 //! A schema that a node states for a position of `main` (manifest §3, types §2.1): refused, as not
 //! checked, where it holds a reference, a base or an anchor, which would be resolved against the
 //! port's whole schema, or `$schema`, since the draft of such a schema is not the schema's to
-//! name; refused where it holds `x-stated-by`, which marks a position of a manifest's port; and
-//! put in at every position that names its field, under each keyword that holds schemas, while
-//! every value that is no position is kept.
+//! name; refused where it holds `x-stated-by`, which marks a position of a manifest's port, or
+//! where the validator does not read it; and put in at every position that names its field,
+//! under each keyword that holds schemas, while every value that is no position is kept.
 
 use kinegraph_check::Graph;
 use serde_json::{Value, json};
@@ -90,6 +90,31 @@ fn a_reference_a_draft_or_a_marker_in_a_schema_that_a_node_states_is_refused() {
     }
 }
 
+/// A schema that a node states is read by the validator, as `config` is, and what it does not
+/// read is refused, at the node's field, in the sentence of `config`'s that names the stated
+/// schema.
+///
+/// Scenario: the node states a schema whose `type` is 5; one whose `type` is `strin`; and one
+/// of text whose pattern looks ahead, which the pages take and the validator does not read.
+///
+/// Expected behavior:
+/// - each is refused with one finding, at the keyword.
+#[test]
+fn a_schema_that_the_validator_does_not_read_is_refused_where_a_node_states_it() {
+    let at = "/nodes/1/with/data_schema";
+    let draft = "The stated schema is a schema of its draft, and the draft's own schema refuses it \
+                 here.";
+    let refused = stating(&data(), &json!({"type": 5})).unwrap_err();
+    assert_eq!(refused, [found(&format!("{at}/type"), draft)]);
+    let refused = stating(&data(), &json!({"type": "strin"})).unwrap_err();
+    assert_eq!(refused, [found(&format!("{at}/type"), draft)]);
+    let pattern = "A pattern is a regular expression as Rust's \"regex\" crate reads one, which \
+                   has no look-around and no back-reference, and this one is not.";
+    let ahead = json!({"type": "string", "pattern": "(?=a)"});
+    let refused = stating(&data(), &ahead).unwrap_err();
+    assert_eq!(refused, [found(&format!("{at}/pattern"), pattern)]);
+}
+
 /// `$defs` alone is no reference, and a value of `enum`, `const`, `default` or `examples` is no
 /// position: none of them is refused.
 ///
@@ -114,15 +139,15 @@ fn defs_alone_and_a_reference_in_enum_const_default_or_examples_are_taken() {
     }
 }
 
-/// Returns a schema that holds `at` under each keyword whose value is one schema, an object of
-/// them by key or a list of them, `items` as both; and `marked` as the value of `enum`, `const`,
-/// `default` and `examples`, and the property named `x-stated-by`, which hold no position.
+/// Returns a schema of 2020-12 that holds `at` under each keyword whose value is one schema, an
+/// object of them by key or a list of them; `marked` as the value of `enum`, `const`, `default`
+/// and `examples`, which hold no position; and a property named `x-stated-by`, a schema of text.
 fn under_each(at: &Value, marked: &Value) -> Value {
     json!({
         "additionalProperties": at, "items": at, "additionalItems": at, "contains": at,
         "not": at, "if": at, "then": at, "else": at, "propertyNames": at,
         "unevaluatedItems": at, "unevaluatedProperties": at, "contentSchema": at,
-        "properties": {"a": at, "b": {"items": [at]}, "x-stated-by": "data_schema"},
+        "properties": {"a": at, "x-stated-by": {"type": "string"}},
         "patternProperties": {"^a": at}, "$defs": {"a": at}, "definitions": {"a": at},
         "dependentSchemas": {"a": at}, "dependencies": {"a": at},
         "allOf": [at], "anyOf": [at], "oneOf": [at], "prefixItems": [at],
@@ -134,14 +159,14 @@ fn under_each(at: &Value, marked: &Value) -> Value {
 /// holds schemas, and every value that is no position is kept as written.
 ///
 /// Scenario: `main`'s schema marks a position under each keyword whose value is one schema, an
-/// object of schemas or a list of them, `items` as both; and writes a marked position as the
-/// value of `enum`, `const`, `default` and `examples`, and `properties` names a property
-/// `x-stated-by` whose value is the field's name. The node states an integer's schema.
+/// object of schemas or a list of them; writes a marked position as the value of `enum`,
+/// `const`, `default` and `examples`; and `properties` names a property `x-stated-by`, a schema
+/// of text. The node states an integer's schema.
 ///
 /// Expected behavior:
 /// - `main`'s schema is the same with each marked position the integer's schema, but for the
-///   values of `enum`, `const`, `default` and `examples`, and the property named
-///   `x-stated-by`, each as written.
+///   values of `enum`, `const`, `default` and `examples`, each as written, and the property
+///   named `x-stated-by`, which is a property, never the mark, and is kept as written.
 #[test]
 fn a_stated_position_under_each_keyword_is_put_in_and_enum_const_default_and_examples_are_kept() {
     let marked = json!({"x-stated-by": "data_schema"});

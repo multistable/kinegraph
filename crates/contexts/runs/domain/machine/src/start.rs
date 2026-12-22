@@ -6,11 +6,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use access::Space;
 use check::{Graph, Shape};
 use graphs::{Digest, Name};
-use runs::state::TokenId;
-use runs::{Edition, Firing, Instant, Reached, RunId, State, Status, Token};
+use runs::{Edition, Firing, Instant, Reached, RunId, State, Status};
 use serde_json::{Value, json};
 
-use crate::{NotApplied, root_tag};
+use crate::{NotApplied, ready, root_tag};
 
 /// What a `started` carries, borrowed from it.
 pub(crate) struct Started<'o> {
@@ -48,14 +47,18 @@ pub(crate) fn start(
         });
     }
     let root = root_tag();
+    let matched = Firing {
+        node: started.trigger.clone(),
+        tag: root.clone(),
+    };
+    let payload = json!({"event": started.event, "matched_at": now});
+    let (succeeded, token) = ready::succeeded_on_main(&matched, payload);
     let firings: BTreeMap<Firing, Reached> = graph
         .nodes()
         .iter()
         .map(|node| {
             let reached = match node.shape() {
-                Shape::Trigger(_) if node.id() == started.trigger => Reached::Succeeded {
-                    active: BTreeSet::from([Name::main()]),
-                },
+                Shape::Trigger(_) if node.id() == started.trigger => succeeded.clone(),
                 Shape::Trigger(_) => Reached::Skipped,
                 Shape::Transform(_) | Shape::Choice(_) | Shape::Wait(_) | Shape::Effect(_) => {
                     Reached::Pending
@@ -70,13 +73,6 @@ pub(crate) fn start(
             )
         })
         .collect();
-    let token = Token {
-        id: TokenId::Firing,
-        node: started.trigger.clone(),
-        port: Name::main(),
-        tag: root,
-        payload: json!({"event": started.event, "matched_at": now}),
-    };
     Ok(State {
         edition: Edition::One,
         revision: revision.clone(),
