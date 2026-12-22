@@ -65,17 +65,10 @@ pub fn named(parsed: &Parsed) -> Named {
     Named { name, kinds }
 }
 
-/// Returns the workflow's name that `value` writes, where it is one: groups of lower-case
-/// letters and digits, joined by single hyphens (document §1).
+/// Returns the workflow's name that `value` writes, where it is one (document §1), as the
+/// published language judges the form.
 pub(crate) fn workflow_name(value: &Value) -> Option<WorkflowName> {
-    let group = |group: &str| {
-        !group.is_empty()
-            && group
-                .chars()
-                .all(|character| character.is_ascii_lowercase() || character.is_ascii_digit())
-    };
-    let name = value.as_str().filter(|name| name.split('-').all(group));
-    name.map(|name| WorkflowName(name.to_owned()))
+    WorkflowName::written(value.as_str()?)
 }
 
 /// Returns the kind's name and version that `value` writes, `name@version`, where it is

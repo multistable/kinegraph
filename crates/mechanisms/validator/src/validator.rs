@@ -46,7 +46,8 @@ impl Validator {
     /// Returns [`Unread`] where `schema` names a draft other than the 2020-12 draft and Draft 7,
     /// states `$schema` or `$id` below its root, holds a `$ref` or a `$dynamicRef` that does not
     /// resolve inside it, holds a pattern that the package compiles and the `regex` crate does
-    /// not read, states at its root an `$id` that is no URI, or is no schema of its draft.
+    /// not build, since it does not read it or finds it too large, states at its root an `$id`
+    /// that is no URI, or is no schema of its draft.
     ///
     /// # Examples
     ///
@@ -134,9 +135,10 @@ impl Validator {
     /// then by `keyword_at`, each compared step by step: a step written as a whole number with
     /// no leading zero, a list's index or an object's key alike, is read as that number and
     /// comes before every other step, and the rest come by their text; then by `keyword`'s
-    /// text, and then a keyword that this schema writes before one that a draft's own schema
-    /// writes. Two unmets that tie there are equal, since `found` is read from the value at
-    /// `at`, and no order of keys changes the list. An empty list means that `value` passes.
+    /// text, then a keyword that this schema writes before one that a draft's own schema
+    /// writes, and then one of the value before one of a key (`of_a_key`). Two unmets that tie
+    /// there are equal, since `found` is read from the value at `at`, and no order of keys
+    /// changes the list. An empty list means that `value` passes.
     ///
     /// # Examples
     ///

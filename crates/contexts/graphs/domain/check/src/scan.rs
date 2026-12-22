@@ -1,21 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What is judged of a file's text over its bytes, beside the parser: how deep it nests
-//! (bounds §1), as `nesting` counts it, and, in a pass of its own, each character that JSON
-//! writes nowhere, or in a text only as an escape. What stands inside a text in double quotes
-//! is judged as a text's: a bracket there opens nothing.
+//! What is judged of a file's text over its bytes, beside the parser: how deep it nests, at
+//! most [`DEEPEST`] levels (bounds §1), as `nesting` counts it, and, in a pass of its own, each
+//! character that JSON writes nowhere, or in a text only as an escape. What stands inside a
+//! text in double quotes is judged as a text's: a bracket there opens nothing.
 
-/// The most levels that a file may nest (bounds §1). A value that is no object and no list
-/// nests 0 deep, and an object or a list one deeper than the deepest value that it holds, and
-/// 1 deep where it holds none.
-pub const MOST_NESTING: usize = 256;
+use nesting::DEEPEST;
 
 /// Returns the byte offset and the sentence of the first thing in `text` that the two passes
 /// refuse, where they refuse one: a control character inside a text in double quotes; outside one, a
 /// control character but the tab, the line feed and the carriage return, or any character
-/// beyond ASCII; or the bracket or the brace that opens a level past [`MOST_NESTING`].
+/// beyond ASCII; or the bracket or the brace that opens a level past [`DEEPEST`].
 pub(crate) fn refused(text: &str) -> Option<(usize, String)> {
     let character = characters(text);
-    match (character, nesting::past(text.as_bytes(), MOST_NESTING)) {
+    match (character, nesting::past(text.as_bytes(), DEEPEST)) {
         (Some((offset, message)), Some(deep)) if offset < deep => Some((offset, message)),
         (_, Some(deep)) => Some((deep, too_deep())),
         (character, None) => character,
@@ -55,8 +52,8 @@ fn characters(text: &str) -> Option<(usize, String)> {
 /// Returns the sentence of a text that opens a level past the bound.
 pub(crate) fn too_deep() -> String {
     format!(
-        "The file opens more than {MOST_NESTING} brackets and braces outside its texts in double \
-         quotes before it closes them, and a file nests {MOST_NESTING} levels at most."
+        "The file opens more than {DEEPEST} brackets and braces outside its texts in double \
+         quotes before it closes them, and a file nests {DEEPEST} levels at most."
     )
 }
 

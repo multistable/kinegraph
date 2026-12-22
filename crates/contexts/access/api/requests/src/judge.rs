@@ -13,7 +13,7 @@ use principals::{Authorization, Denied, Gate, NoPrincipal, Principal};
 use serde_json::{Map, Value};
 
 use crate::Calls;
-use crate::body::{DEEPEST, names_json, object};
+use crate::body::{names_json, object};
 use crate::calls::Named;
 
 /// What judges every request that a server takes, but those of the routes that ask no credential (API §2), over calls of which those in a space are answered by `S` and those outside every space by `O`.
@@ -122,7 +122,7 @@ impl<S: Clone, O: Clone> Judge<S, O> {
             Came::Over => Err(Refusal::TooLarge(TooLargeDetails {
                 limit_bytes: u64::try_from(passed.body).unwrap_or(u64::MAX),
             })),
-            Came::Whole(bytes) => object(&bytes, DEEPEST).map_err(Refusal::Malformed),
+            Came::Whole(bytes) => object(&bytes, nesting::DEEPEST).map_err(Refusal::Malformed),
         };
         Ok(match read {
             Ok(read) => {
