@@ -164,3 +164,78 @@ fn two_that_move_one_database_at_once_make_each_move_once() {
     assert_eq!(version(&gate), Ok(3));
     assert_eq!(tables(&gate), ["one", "three", "two"]);
 }
+
+/// The first move of the tests of references: a table `parent`, and a table `child` whose rows reference it and are deleted with it, each with one row.
+const REFERENCED: &str = "
+    CREATE TABLE parent (id INTEGER PRIMARY KEY) STRICT;
+    CREATE TABLE child (
+        id INTEGER PRIMARY KEY,
+        parent INTEGER NOT NULL REFERENCES parent (id) ON DELETE CASCADE
+    ) STRICT;
+    INSERT INTO parent VALUES (1);
+    INSERT INTO child VALUES (1, 1);
+";
+
+/// Returns how many rows the table `table` holds, and whether the connection's `foreign_keys` is on.
+#[cfg(test)]
+fn rows_and_keys(connection: &Connection, table: &str) -> (i64, bool) {
+    let rows = connection
+        .query_row(&format!("SELECT count(*) FROM {table}"), [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    let keys: i64 = connection
+        .query_row("PRAGMA foreign_keys", [], |row| row.get(0))
+        .unwrap();
+    (rows, keys == 1)
+}
+
+/// A move rebuilds a table that another references, as SQLite's page on changing a table does it, and every row is kept.
+///
+/// Scenario: a database in memory is moved by `REFERENCED`, and then by a move that makes a new `parent` with another column, copies the rows into it, drops the old and renames the new.
+///
+/// Expected behavior:
+/// - it is moved from 0 to 2;
+/// - `child` still holds its row, and `parent` its row;
+/// - `foreign_keys` is on again.
+#[test]
+fn a_move_rebuilds_a_table_that_another_references_and_every_row_is_kept() {
+    let mut kept = memory().unwrap();
+    let rebuilt = "
+        CREATE TABLE parent_new (id INTEGER PRIMARY KEY, name TEXT) STRICT;
+        INSERT INTO parent_new (id) SELECT id FROM parent;
+        DROP TABLE parent;
+        ALTER TABLE parent_new RENAME TO parent;
+    ";
+
+    let moved = forward(&mut kept, &[REFERENCED, rebuilt]);
+
+    assert_eq!(moved, Ok(Moved { found: 0, left: 2 }));
+    assert_eq!(rows_and_keys(&kept, "child"), (1, true));
+    assert_eq!(rows_and_keys(&kept, "parent"), (1, true));
+}
+
+/// A move that leaves a row whose reference names no row is refused, and rolled back.
+///
+/// Scenario: a database in memory is moved by `REFERENCED`, and then by a move that deletes the row of `parent` that `child`'s row references.
+///
+/// Expected behavior:
+/// - it is `Dangling`, naming `child`;
+/// - the version stays 1, and `parent` still holds its row;
+/// - `foreign_keys` is on again.
+#[test]
+fn a_move_that_leaves_a_reference_to_no_row_is_refused() {
+    let mut kept = memory().unwrap();
+    forward(&mut kept, &[REFERENCED]).unwrap();
+
+    let moved = forward(&mut kept, &[REFERENCED, "DELETE FROM parent"]);
+
+    assert_eq!(
+        moved,
+        Err(Fault::Dangling {
+            table: "child".to_owned(),
+        })
+    );
+    assert_eq!(version(&kept), Ok(1));
+    assert_eq!(rows_and_keys(&kept, "parent"), (1, true));
+}

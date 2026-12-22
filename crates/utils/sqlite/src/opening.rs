@@ -115,10 +115,16 @@ fn logged(connection: &Connection) -> Result<String, Fault> {
 
 /// Gives a connection `foreign_keys = ON`, and reads it back.
 fn keys(connection: &Connection) -> Result<(), Fault> {
+    foreign_keys(connection, true)
+}
+
+/// Gives a connection `foreign_keys = ON` where `on`, else `OFF`, and reads it back. Outside a transaction alone does it change anything.
+pub(crate) fn foreign_keys(connection: &Connection, on: bool) -> Result<(), Fault> {
+    let (given, read) = if on { ("ON", "1") } else { ("OFF", "0") };
     connection
-        .pragma_update(None, "foreign_keys", "ON")
+        .pragma_update(None, "foreign_keys", given)
         .map_err(|error| fault(&error))?;
-    held("foreign_keys", &value(connection, "foreign_keys")?, "1")
+    held("foreign_keys", &value(connection, "foreign_keys")?, read)
 }
 
 /// Returns the value of the whole-number setting `setting`, as its digits.

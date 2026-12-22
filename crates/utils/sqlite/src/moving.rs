@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A database's version, SQLite's `user_version`, and the moves that take it forward: each move whole, with the version's step, in one transaction that takes the write lock at its start.
 
-use rusqlite::{Connection, TransactionBehavior};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 
 use crate::fault::{Fault, fault};
+use crate::opening::foreign_keys;
 
 /// What [`forward`] did: the version that it found, and the version that it left.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,12 +31,22 @@ pub fn version(connection: &Connection) -> Result<u32, Fault> {
 ///
 /// `moves` is every move, in their one order, each the text of its statements: the version is how many of them the database holds. Each move is applied with the version's step to the next in one transaction, which takes the write lock at its start and reads the version inside it. So a move is made whole or not at all, two that move one database at once apply each move once, and one that is stopped leaves a version from which the next goes on. A database at the count of `moves` is left as it is.
 ///
+/// Each move runs with `foreign_keys = OFF`, as SQLite's page on changing a table asks (its steps 1, 10 and 12), so that a move may rebuild a table that another references, and no row is deleted, nor a move refused, for a reference along the way. Before a move commits, `PRAGMA foreign_key_check` is run in its transaction, and a move that leaves a row whose reference names no row is rolled back. `foreign_keys = ON` is given back, and read back, on every way out of `forward`, a fault's too.
+///
 /// A move's text begins and ends no transaction and writes no version, since `forward` does both: one that ends its transaction, by `COMMIT`, `END` or `ROLLBACK`, fails, and may leave part of itself made.
 ///
 /// # Errors
 ///
-/// [`Fault::Newer`] where the version is past the count of `moves`, and [`Fault::BelowZero`] where it is below 0: the database is left as it is. A move that SQLite refuses is [`Fault::Failed`], and the database is left at the version before it. Otherwise as SQLite fails ([`Fault::Busy`] where another connection held the write lock for longer than the busy time, and the rest).
+/// [`Fault::Newer`] where the version is past the count of `moves`, and [`Fault::BelowZero`] where it is below 0: the database is left as it is. A move that SQLite refuses is [`Fault::Failed`], and one that leaves a row whose reference names no row is [`Fault::Dangling`]: the database is left at the version before it. [`Fault::Unsettled`] where `foreign_keys` reads back as another value than the one given: then a move would not run as this says, or the connection would go on without its keys. Where `forward` fails twice, a move's fault and then the giving back of `foreign_keys = ON`, it answers the first. Otherwise as SQLite fails ([`Fault::Busy`] where another connection held the write lock for longer than the busy time, and the rest).
 pub fn forward(connection: &mut Connection, moves: &[&str]) -> Result<Moved, Fault> {
+    let moved = foreign_keys(connection, false).and_then(|()| applied(connection, moves));
+    let restored = foreign_keys(connection, true);
+    let moved = moved?;
+    restored.map(|()| moved)
+}
+
+/// Applies each of `moves` past the version, as [`forward`] says, on a connection with `foreign_keys = OFF`.
+fn applied(connection: &mut Connection, moves: &[&str]) -> Result<Moved, Fault> {
     let given = u32::try_from(moves.len()).unwrap_or(u32::MAX);
     let mut found = None;
     loop {
@@ -60,6 +71,13 @@ pub fn forward(connection: &mut Connection, moves: &[&str]) -> Result<Moved, Fau
         transaction
             .execute_batch(step)
             .map_err(|error| fault(&error))?;
+        let dangling: Option<String> = transaction
+            .query_row("PRAGMA foreign_key_check", [], |row| row.get(0))
+            .optional()
+            .map_err(|error| fault(&error))?;
+        if let Some(table) = dangling {
+            return Err(Fault::Dangling { table });
+        }
         transaction
             .pragma_update(None, "user_version", now + 1)
             .map_err(|error| fault(&error))?;

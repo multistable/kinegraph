@@ -35,6 +35,11 @@ pub enum Fault {
         /// How many moves were given.
         moves: u32,
     },
+    /// A move left a row of `table` whose reference names no row, so it was rolled back.
+    Dangling {
+        /// The table, as SQLite's `PRAGMA foreign_key_check` names it.
+        table: String,
+    },
     /// SQLite failed for another cause, among them a lock that a statement of the same connection holds, which no wait frees.
     Failed {
         /// What SQLite says, in its words.
