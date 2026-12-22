@@ -15,6 +15,7 @@ what each is asked and writes the layout that a build would.
 import hashlib
 import io
 import json
+import os
 import re
 import tarfile
 import tempfile
@@ -39,6 +40,7 @@ from producer.image import (
     context,
     fetch,
     found,
+    head,
     pack,
     pushed,
 )
@@ -354,7 +356,8 @@ def asked_for(release: Release, commit: Commit, given: list[str]) -> list[str]:
 
 
 def fetches(release: Release, programs: dict[str, bytes]) -> list[tuple[str, bool]]:
-    """The cases of the fetch, and of a program that the command does not find."""
+    """The cases of the fetch, of a program that the command does not find, and of a
+    folder where git finds no commit."""
     results: list[tuple[str, bool]] = []
     fresh = StandIn(release, programs, made=False)
     fetch(release, fresh)
@@ -384,6 +387,16 @@ def fetches(release: Release, programs: dict[str, bytes]) -> list[tuple[str, boo
             refused(lambda: found("kinegraph-no-such-program"), "is on the `PATH`"),
         )
     )
+    # Git looks for a checkout in each folder upward, so it is told to stop above this one.
+    with tempfile.TemporaryDirectory() as folder:
+        above = {"GIT_CEILING_DIRECTORIES": str(Path(folder).resolve().parent)}
+        with mock.patch.dict(os.environ, above):
+            results.append(
+                (
+                    "a folder that is no checkout of git's is refused",
+                    refused(lambda: head(Path(folder)), "ended with 128"),
+                )
+            )
     again = StandIn(release, programs, made=True)
     fetch(release, again)
     results.append(

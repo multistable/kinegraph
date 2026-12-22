@@ -86,12 +86,12 @@ class Commit(NamedTuple):
     seconds: int
 
 
-def head() -> Commit:
-    """The commit that the checkout stands at, which the image names, and whose time it
-    takes for every file it writes."""
+def head(root: Path = ROOT) -> Commit:
+    """The commit that the checkout at `root` stands at, which the image names, and whose
+    time it takes for every file it writes."""
     arguments = ["log", "-1", "--format=%H %ct"]
     done = subprocess.run(
-        [found("git"), *arguments], cwd=ROOT, check=False, stdout=subprocess.PIPE, text=True
+        [found("git"), *arguments], cwd=root, check=False, stdout=subprocess.PIPE, text=True
     )
     if done.returncode != 0:
         ended = f"`git {' '.join(arguments)}` ended with {done.returncode}"
