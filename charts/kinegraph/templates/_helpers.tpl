@@ -2,7 +2,7 @@
 SPDX-License-Identifier: Apache-2.0
 */ -}}
 
-{{- /* The name of both objects: the release's, with `kinegraph` after it unless
+{{- /* The name of the three objects: the release's, with `kinegraph` after it unless
 it holds it already. Helm admits a release's name of 53 characters, so the longest
 is the 63 that a Service's name may have. */ -}}
 {{- define "kinegraph.fullname" -}}
