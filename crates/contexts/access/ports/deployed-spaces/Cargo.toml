@@ -14,3 +14,7 @@ workspace = true
 
 [dependencies]
 access.workspace = true
+
+# `at-once` runs the suite in the port's tests, with no runtime.
+[dev-dependencies]
+at-once.workspace = true

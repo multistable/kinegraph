@@ -12,6 +12,7 @@
 
 ## Map
 
+- `crates/utils/at-once`: what runs a future that is ready when it is first asked, with no runtime: a port's suite, or a caller of a port, over an adapter that answers at once.
 - `crates/utils/found`: the kind of value found at a position: one of JSON's six, or missing, each written as its word.
 - `crates/utils/json-strategies`: the values that properties over JSON are checked over: values of every form (null, booleans, finite doubles, whole numbers of 64 bits, texts, lists and objects), nested three deep; pairs made equal by construction; pairs of two types that look alike; and a value changed at one position.
 - `crates/utils/listen`: the HTTP listener that holds every caller to its bounds.
@@ -42,6 +43,7 @@ Owns, in the sense of the checks of properties over JSON:
 ## Commands
 
 ```sh
+cargo test --package kinegraph-at-once  # what runs a future at once
 cargo test --package kinegraph-found    # the checks of a kind found
 cargo test --package kinegraph-pointer  # the checks of a pointer
 cargo test --package kinegraph-nesting  # the checks of nesting

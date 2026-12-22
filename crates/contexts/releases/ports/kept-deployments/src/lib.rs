@@ -5,14 +5,12 @@
 //!
 //! Of what deployments §5 says is kept of a deployment, this build keeps its number and what it made live. Who made it and when, its labels and its evidence are not kept: `deploy` takes no labels and no evidence in this build, and no call of it reads a deployment back by its number. So [`suite`] holds an adapter to what [`KeptDeployments::live`], [`KeptDeployments::revisions`] and [`KeptDeployments::workflows`] answer after each deployment, and to nothing else of the deployment itself.
 //!
-//! Each adapter passes [`suite`], which it is handed empty. An adapter whose store can fail to answer holds its [`Unavailable`] in its own tests, since only it can make its store stop. [`at_once`] runs the suite, or a caller of the port, over an adapter that answers at once, with no runtime.
+//! Each adapter passes [`suite`], which it is handed empty. An adapter whose store can fail to answer holds its [`Unavailable`] in its own tests, since only it can make its store stop. `kinegraph-at-once` runs the suite, or a caller of the port, over an adapter that answers at once, with no runtime.
 
 mod suite;
 
 use std::future::Future;
 use std::num::{NonZeroU8, NonZeroU32};
-use std::pin::pin;
-use std::task::{Context, Poll, Waker};
 
 use access::Space;
 use deployments::Kept;
@@ -82,14 +80,4 @@ pub enum NotKept {
     Moved,
     /// What keeps the deployments did not answer.
     Unavailable,
-}
-
-/// Returns the output of `future` where it is ready when it is first asked, or none where it is not.
-///
-/// A test runs [`suite`], or what calls the port, with it over an adapter that answers at once, with no runtime.
-pub fn at_once<F: Future>(future: F) -> Option<F::Output> {
-    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(output) => Some(output),
-        Poll::Pending => None,
-    }
 }

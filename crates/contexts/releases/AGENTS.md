@@ -22,7 +22,7 @@
 
 ## Map
 
-- `ports/kept-deployments`: the port by which releases keeps the deployments of each space and the revisions that they made live, and reads back what is live, a revision by its digest and the space's workflows; the suite that each adapter passes, and `at_once`, which runs it with no runtime; and, in its tests, `keeping.rs`, an adapter in memory that the tests of its callers include by its path.
+- `ports/kept-deployments`: the port by which releases keeps the deployments of each space and the revisions that they made live, and reads back what is live, a revision by its digest and the space's workflows; the suite that each adapter passes, which `crates/utils/at-once` runs with no runtime; and, in its tests, `keeping.rs`, an adapter in memory that the tests of its callers include by its path.
 - `domain/deployments`: what a deployment refuses, by its first two stages (deployments §3, §8), and what it makes: the revisions that it states, each a checked graph with its manifests and named by its digest, made live over what is live in a space, with the changes that it makes and what differs in each (deployments §1, §5, §6).
 
 ## Language

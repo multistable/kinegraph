@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The suite passes an adapter that keeps to the port, and catches each fault at its clause.
 
+use at_once::at_once;
 use kinegraph_access::Space;
-use kinegraph_kept_deployments::{Broken, Clause, at_once, suite};
+use kinegraph_kept_deployments::{Broken, Clause, suite};
 
 use crate::keeping::{Fault, Keeping};
 

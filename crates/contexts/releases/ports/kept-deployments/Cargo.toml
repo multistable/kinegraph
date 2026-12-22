@@ -23,3 +23,7 @@ deployments.workspace = true
 graphs.workspace = true
 releases.workspace = true
 serde_json.workspace = true
+
+# `at-once` runs the suite in the port's tests, with no runtime.
+[dev-dependencies]
+at-once.workspace = true

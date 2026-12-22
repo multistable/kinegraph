@@ -3,8 +3,9 @@
 
 use std::slice;
 
+use at_once::at_once;
 use kinegraph_deployments::{Given, Kept, Live, Stated, Unmade, deploy};
-use kinegraph_kept_deployments::{KeptDeployments, at_once, suite};
+use kinegraph_kept_deployments::{KeptDeployments, suite};
 use kinegraph_releases::Refusal;
 
 use crate::keeping::Keeping;

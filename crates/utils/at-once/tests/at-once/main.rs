@@ -5,7 +5,7 @@ use std::future::{pending, poll_fn, ready};
 use std::mem;
 use std::task::Poll;
 
-use kinegraph_deployed_spaces::at_once;
+use kinegraph_at_once::at_once;
 
 /// A future that is ready when it is first asked gives its output, and one that is pending gives none.
 ///
