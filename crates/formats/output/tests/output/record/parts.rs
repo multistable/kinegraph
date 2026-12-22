@@ -51,7 +51,7 @@ fn every_part_that_the_types_write_passes_its_schema() {
 
 /// The schema of a case of a closed set refuses a member that only another case holds, and one that its own case requires and that is missing; a member that no case holds is read past (API §1). A firing's work is written whole or not at all.
 ///
-/// Scenario: parts that the types write are planted with one fault at a time and validated against their definitions: a running run with an `ended_at`, and with an `output`; a completed run with an `error`, and with no `output`; a cancelled run with an `output`, and with no `ended_at`; a running run whose `key` is empty, and one of the edition 2; a pending firing with a `started_at`; a skipped firing with an `error`; a succeeded firing with no `ports`; a cancelled firing with `ports`, and with no `ended_at`; a running firing with its `attempts` taken out; a job that is open with a timer's `name`, and a timer with a job's `handed_out`. Then a running run with a member that no case holds, and a succeeded firing whose first attempt's failure holds one.
+/// Scenario: parts that the types write are planted with one fault at a time and validated against their definitions: a running run with an `ended_at`, and with an `output`; a completed run with an `error`, and with no `output`; a cancelled run with an `output`, with an `error`, and with no `ended_at`; a running run whose `key` is empty, and one of the edition 2; a pending firing with a `started_at`; a skipped firing with an `error`; a succeeded firing with no `ports`; a cancelled firing with `ports`, with an `error`, and with no `ended_at`; a running firing with its `attempts` taken out; a job that is open with a timer's `name`, and a timer with a job's `handed_out`. Then a running run with a member that no case holds, and a succeeded firing whose first attempt's failure holds one.
 ///
 /// Expected behavior:
 /// - each planted part has a complaint;
@@ -72,33 +72,23 @@ fn a_member_of_another_case_is_refused_and_one_of_no_case_is_read_past() {
     ] = values::firings().map(|firing| written(&firing));
     let at = json!("2026-12-22T09:31:00Z");
     let open = |index: usize| running["open"][index].clone();
+    let no_output = json!({"type": "run.no_output", "message": "no output"});
+    let ended = json!({"type": "run.ended", "message": "the run ended"});
     let planted = [
         ("Run", with(&running, "ended_at", Some(at.clone()))),
         ("Run", with(&running, "output", Some(json!({})))),
-        (
-            "Run",
-            with(
-                &completed,
-                "error",
-                Some(json!({"type": "run.no_output", "message": "no output"})),
-            ),
-        ),
+        ("Run", with(&completed, "error", Some(no_output.clone()))),
         ("Run", with(&completed, "output", None)),
         ("Run", with(&cancelled, "output", Some(json!({})))),
+        ("Run", with(&cancelled, "error", Some(no_output))),
         ("Run", with(&cancelled, "ended_at", None)),
         ("Run", with(&running, "key", Some(json!("")))),
         ("Run", with(&running, "edition", Some(json!(2)))),
         ("Firing", with(&pending, "started_at", Some(at.clone()))),
-        (
-            "Firing",
-            with(
-                &skipped,
-                "error",
-                Some(json!({"type": "run.ended", "message": "the run ended"})),
-            ),
-        ),
+        ("Firing", with(&skipped, "error", Some(ended.clone()))),
         ("Firing", with(&succeeded, "ports", None)),
         ("Firing", with(&stopped, "ports", Some(json!(["main"])))),
+        ("Firing", with(&stopped, "error", Some(ended))),
         ("Firing", with(&stopped, "ended_at", None)),
         ("Firing", with(&running_firing, "attempts", None)),
         ("Open", with(&open(0), "name", Some(json!("wait")))),
