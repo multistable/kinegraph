@@ -13,30 +13,45 @@ const SCHEMA: &str = "contracts/schemas/worker.v1.json";
 /// Whether a text is of a form.
 type Judge = fn(&str) -> bool;
 
-/// Returns the four names: the definition that states each, whether `written` takes a text as one, and the texts of its form.
-fn names() -> [(&'static str, Judge, Texts); 4] {
+/// Texts of a name's form, in each of which `X` stands at one position, where a character is tried.
+type Shapes = &'static [&'static str];
+
+/// Returns the four names: the definition that states each, whether `written` takes a text as one, the texts of its form, and its shapes.
+fn names() -> [(&'static str, Judge, Texts, Shapes); 4] {
     [
         (
             "KindName",
             |text| KindName::written(text).is_some(),
             kind_names(),
+            &["X", "aX", "Xa", "Xa.b", "aX.b", "a.X", "a.bX"],
         ),
         (
             "KindVersion",
             |text| KindVersion::written(text).is_some(),
             kind_versions(),
+            &["X", "1X", "X1"],
         ),
         (
             "KindAndVersion",
             |text| KindAndVersion::written(text).is_some(),
             kinds_and_versions(),
+            &["X@1", "aX@1", "aX.b@1", "a.X@1", "a.bX@1", "a@X", "a.b@1X"],
         ),
         (
             "ErrorType",
             |text| ErrorType::written(text).is_some(),
             error_types(),
+            &["X.a", "aX.b", "a.X", "a.bX"],
         ),
     ]
+}
+
+/// Returns each character that is tried at a position: the 128 of ASCII, and four outside it, a letter (`é`), a letter that lower-cases to one of ASCII's (the Kelvin sign), a digit (an Arabic-Indic one) and a line's end (U+2028).
+fn every_character() -> Vec<char> {
+    (0..=127_u8)
+        .map(char::from)
+        .chain(['\u{e9}', '\u{212a}', '\u{661}', '\u{2028}'])
+        .collect()
 }
 
 /// Returns every text of at most `longest` characters, each one of `alphabet`.
@@ -61,7 +76,7 @@ fn every_text(alphabet: &[char], longest: usize) -> Vec<String> {
 /// - each refused text does not.
 #[test]
 fn each_name_s_schema_takes_the_texts_of_its_form_and_no_other() {
-    for (definition, _, texts) in names() {
+    for (definition, _, texts, _) in names() {
         let validator = validator_of_at(SCHEMA, definition).unwrap();
         let passes = |text: &String| validator.is_valid(&json!(text));
         let admitted: Vec<&String> = (texts.admitted.iter())
@@ -85,12 +100,39 @@ fn each_name_s_schema_takes_the_texts_of_its_form_and_no_other() {
 #[test]
 fn a_judge_and_its_pattern_agree_on_every_short_text() {
     let texts = every_text(&['a', 'A', '0', '_', '-', '.', '@'], 5);
-    for (definition, written, _) in names() {
+    for (definition, written, _, _) in names() {
         let validator = validator_of_at(SCHEMA, definition).unwrap();
         let differ: Vec<&String> = (texts.iter())
             .filter(|text| validator.is_valid(&json!(text)) != written(text))
             .take(5)
             .collect();
         assert_eq!(differ, Vec::<&String>::new(), "{definition}");
+    }
+}
+
+/// A judge and the pattern of its schema agree on every character at every position, so neither takes a character that the other refuses, such as the `+` of a version written `1.0.0+build`.
+///
+/// Scenario: for each of the four names, each of the 128 characters of ASCII and four outside it (`é`, the Kelvin sign, an Arabic-Indic digit and U+2028) is put where `X` stands in each of the name's shapes, which hold a position at the start, in the middle and at the end of each of its parts; each text is validated against the name's definition and given to its `written`.
+///
+/// Expected behavior:
+/// - for each name, no text passes the definition that `written` refuses, and none is refused that it takes;
+/// - for each name, some character is taken and some is refused, so the shapes try both.
+#[test]
+fn a_judge_and_its_pattern_agree_on_every_character_at_every_position() {
+    let characters = every_character();
+    for (definition, written, _, shapes) in names() {
+        let validator = validator_of_at(SCHEMA, definition).unwrap();
+        let texts: Vec<String> = (shapes.iter())
+            .flat_map(|shape| {
+                (characters.iter()).map(move |tried| shape.replace('X', &tried.to_string()))
+            })
+            .collect();
+        let differ: Vec<&String> = (texts.iter())
+            .filter(|text| validator.is_valid(&json!(text)) != written(text))
+            .take(5)
+            .collect();
+        assert_eq!(differ, Vec::<&String>::new(), "{definition}");
+        let taken = texts.iter().filter(|text| written(text)).count();
+        assert!(0 < taken && taken < texts.len(), "{definition}: {taken}");
     }
 }
