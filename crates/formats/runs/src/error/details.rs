@@ -2,12 +2,17 @@
 //! The details of the two error types that say what was not found (errors §3.1): `secret.not_found`, which a worker's library makes (worker §2), and `connection.not_found`, which a provider makes (providers §3).
 //!
 //! Each is a type with its schema, as a [`Violation`](crate::Violation) is for `config.violated`, so that what writes such a failure and what holds one to its row go by one statement. A [`SecretNotFound`] gives itself as an error's `details` too, for the library that writes it; a [`ConnectionNotFound`] will where a provider first writes one. A row that states no details has no type here.
+//!
+//! [`row_details`] gives the schema of the details that a row states, for the errors of an attempt: whatever holds a failure of an attempt to its row reads it there.
 
 use std::fmt;
 
+use graphs::EngineErrorType;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+
+use crate::Violation;
 
 /// The details of `secret.not_found`: the secret, and what of it was not found.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -99,5 +104,51 @@ impl ConnectionNotFound {
     #[must_use]
     pub fn schema() -> Value {
         schemars::schema_for!(Self).to_value()
+    }
+}
+
+/// Returns the schema of the `details` that the row of errors §3.1 states for `made`, where `made` is the error of an attempt, a row whose last column is not empty: the details of [`SecretNotFound`] and of [`ConnectionNotFound`], and a [`Violation`] for `config.violated`, `result.violated` and `failure.violated`. It is none for the other errors of an attempt, whose rows state no details, and for each row whose last column is empty, which no attempt is held to.
+///
+/// # Examples
+///
+/// ```
+/// use graphs::EngineErrorType;
+/// use kinegraph_runs::{SecretNotFound, Violation, row_details};
+///
+/// assert_eq!(row_details(EngineErrorType::SecretNotFound), Some(SecretNotFound::schema()));
+/// assert_eq!(row_details(EngineErrorType::ResultViolated), Some(Violation::schema()));
+/// assert_eq!(row_details(EngineErrorType::AttemptTimedOut), None);
+/// ```
+#[must_use]
+pub fn row_details(made: EngineErrorType) -> Option<Value> {
+    match made {
+        EngineErrorType::SecretNotFound => Some(SecretNotFound::schema()),
+        EngineErrorType::ConnectionNotFound => Some(ConnectionNotFound::schema()),
+        EngineErrorType::ConfigViolated
+        | EngineErrorType::ResultViolated
+        | EngineErrorType::FailureViolated => Some(Violation::schema()),
+        EngineErrorType::AttemptLost
+        | EngineErrorType::AttemptTimedOut
+        | EngineErrorType::AttemptNoWorker
+        | EngineErrorType::AttemptNoRunner
+        | EngineErrorType::AttemptCrashed
+        | EngineErrorType::ClosingMissing
+        | EngineErrorType::ExpressionFailed
+        | EngineErrorType::EmissionViolated
+        | EngineErrorType::CollectToleranceExceeded
+        | EngineErrorType::CallNotLive
+        | EngineErrorType::CallNotCallable
+        | EngineErrorType::CallArgumentsViolated
+        | EngineErrorType::CallTooDeep
+        | EngineErrorType::CallNotCompleted
+        | EngineErrorType::RunEnded
+        | EngineErrorType::ItemUpstreamFailed
+        | EngineErrorType::ItemSkipped
+        | EngineErrorType::RunUnansweredFailure
+        | EngineErrorType::RunStalled
+        | EngineErrorType::RunNoOutput
+        | EngineErrorType::EngineFailed
+        | EngineErrorType::EngineLost
+        | EngineErrorType::SubscriptionNoResult => None,
     }
 }

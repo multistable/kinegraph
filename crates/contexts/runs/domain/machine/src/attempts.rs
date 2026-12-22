@@ -9,8 +9,8 @@ use found::Found;
 use graphs::{AnotherAttempt, EngineErrorType, Name};
 use pointer::Pointer;
 use runs::{
-    Attempt, AttemptKey, Command, ConnectionNotFound, Error, Failure, Firing, Instant, JobKey,
-    OpenJob, Phase, Reached, SecretNotFound, Settlement, State, Taken, Violation,
+    Attempt, AttemptKey, Command, Error, Failure, Firing, Instant, JobKey, OpenJob, Phase, Reached,
+    Settlement, State, Taken, Violation, row_details,
 };
 use serde_json::{Map, Value, json};
 use validator::{Unmet, Validator};
@@ -280,7 +280,7 @@ fn failure_violation(effect: &Effect, failure: &Failure) -> Option<Violation> {
         effect.details_validator(error_type).map(Ok)
     } else if let Some(made) = EngineErrorType::of(error_type).filter(|made| made.in_a_failure()) {
         // A row's schema is its type's in the published language, which the validator reads, as `a_library_type_s_failure_is_validated_against_its_row`, which passes a failure of each row's type, holds; one that it did not read is answered below as details that do not pass.
-        row = row_details(made).map(|schema| Validator::new(&Value::Object(schema)));
+        row = row_details(made).map(|schema| Validator::new(&schema));
         row.as_ref().map(Result::as_ref)
     } else {
         let types = (effect.failures().keys().cloned())
@@ -321,39 +321,5 @@ fn failure_violation(effect: &Effect, failure: &Failure) -> Option<Violation> {
                 ..violation
             })
         }
-    }
-}
-
-/// Returns the schema of the `details` that the row of errors §3.1 states for `made`, one of the four that a library or a provider makes, each as its type of the published language states it, or none where it states none: `attempt.crashed`, and every type that is not of the four, whose `details` no failure is judged by here.
-fn row_details(made: EngineErrorType) -> Option<Map<String, Value>> {
-    match made {
-        EngineErrorType::SecretNotFound => SecretNotFound::schema().as_object().cloned(),
-        EngineErrorType::ConnectionNotFound => ConnectionNotFound::schema().as_object().cloned(),
-        EngineErrorType::ConfigViolated => Violation::schema().as_object().cloned(),
-        EngineErrorType::AttemptCrashed
-        | EngineErrorType::AttemptLost
-        | EngineErrorType::AttemptTimedOut
-        | EngineErrorType::AttemptNoWorker
-        | EngineErrorType::AttemptNoRunner
-        | EngineErrorType::ClosingMissing
-        | EngineErrorType::ResultViolated
-        | EngineErrorType::FailureViolated
-        | EngineErrorType::ExpressionFailed
-        | EngineErrorType::EmissionViolated
-        | EngineErrorType::CollectToleranceExceeded
-        | EngineErrorType::CallNotLive
-        | EngineErrorType::CallNotCallable
-        | EngineErrorType::CallArgumentsViolated
-        | EngineErrorType::CallTooDeep
-        | EngineErrorType::CallNotCompleted
-        | EngineErrorType::RunEnded
-        | EngineErrorType::ItemUpstreamFailed
-        | EngineErrorType::ItemSkipped
-        | EngineErrorType::RunUnansweredFailure
-        | EngineErrorType::RunStalled
-        | EngineErrorType::RunNoOutput
-        | EngineErrorType::EngineFailed
-        | EngineErrorType::EngineLost
-        | EngineErrorType::SubscriptionNoResult => None,
     }
 }
