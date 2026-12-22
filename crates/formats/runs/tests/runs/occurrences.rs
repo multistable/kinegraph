@@ -147,6 +147,33 @@ fn a_wait_of_more_seconds_than_a_duration_holds_is_read_as_the_longest() {
     assert_eq!(read::<Occurrence>(&again), Some(longest));
 }
 
+/// A failure's wait is read from the double that JSON's reader takes its numeral to, the nearest one: a numeral past the largest double is refused where it rounds past it and is the longest wait where it does not, and one below 0 that rounds to 0 is a wait of no time.
+///
+/// Scenario: a failure whose `retry_after_seconds` is written `1.7976931348623158e308`, which is past the largest double and nearer to it than to where the next double would be; one written `1e309`; and one written `-1e-400`; each read from its text.
+///
+/// Expected behavior:
+/// - the first is read as the failure with the longest wait that a duration holds;
+/// - the second is refused;
+/// - the third is read as the failure with a wait of no time at all.
+#[test]
+fn a_wait_is_read_from_the_double_nearest_to_its_numeral() {
+    let read = |numeral: &str| {
+        let text = format!(
+            r#"{{"type": "shop.busy", "message": "The shop is busy.", "retryable": true, "retry_after_seconds": {numeral}}}"#
+        );
+        serde_json::from_str::<Failure>(&text).ok()
+    };
+
+    assert_eq!(
+        ["1.7976931348623158e308", "1e309", "-1e-400"].map(read),
+        [
+            Some(busy(Some(Duration::MAX))),
+            None,
+            Some(busy(Some(Duration::ZERO)))
+        ]
+    );
+}
+
 /// An occurrence that is not written as one is refused: a kind that the build does not know, a member that it knows in another shape, a member that it needs and is not there, a settlement with a second member, a wait that no wait is, and null where errors §1 leaves a member out.
 ///
 /// Scenario: each case below, read as an occurrence, beside the start that each of the first is changed from.
