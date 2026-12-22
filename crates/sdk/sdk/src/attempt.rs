@@ -3,7 +3,7 @@
 //!
 //! Every way that the attempt can end gives a body. A secret that is not found fails it with `secret.not_found`, and the kind's code is not run. A configuration that its type does not read fails it with `config.violated`, whose details are the violation. What the handler gives is the result; a failure that it gives back fails the attempt with its own error type. A panic of the kind's code, wherever it stands, an output that serde cannot write, details that it could not write and a failure that the format would not read back fail the attempt with `attempt.crashed`, which another attempt may mend.
 //!
-//! Everything of the kind's code runs inside one future whose panics are caught: the reading of the configuration into its type, whose reader may be written by hand, the handler's call and each poll of what it returns, and the writing of its output. The library installs no panic hook, as it installs no other state of the whole process, so a panic's message is written where the program's own hook writes it.
+//! Everything of the kind's code runs inside one future whose panics are caught: the reading of the configuration into its type, whose reader may be written by hand, the handler's call and each poll of what it returns, and the writing of its output. The attempt installs no panic hook, nor any other state of the whole process, so a panic's message is written where the program's own hook writes it.
 
 use std::any::Any;
 use std::future::Future;

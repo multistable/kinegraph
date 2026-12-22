@@ -296,16 +296,18 @@ fn a_run_completes_with_its_output_worked_out() {
 
 /// A run that would complete and whose output cannot be worked out fails with `run.no_output`, at the position of what could not be: an output that is an expression and gives no value, or an expression in it that fails; and a failure that nothing answered comes before it (foundations §2.3, errors §3.3).
 ///
-/// Scenario: a start and a literal transform `t` after it, with the output `{"$expr": "input.none"}`; with `{"a": [{"$expr": "$number(\"x\")"}]}`; with `{"a": [{"$expr": "input.none"}, {"$expr": "$number(\"x\")"}]}`, whose first item gives no value; and the second output again with `t` failing, as `$number("y")`.
+/// Scenario: a start and a literal transform `t` after it, with the output `{"$expr": "input.none"}`; with `{"a": [{"$expr": "$number(\"x\")"}]}`; with `{"a": [{"$expr": "input.none"}, {"$expr": "$number(\"x\")"}]}`, whose first item gives no value; with `{"b": [fail, fail], "a": fail}`, each `fail` being `$number("x")`, written against the keys' order; with that output where `a` is the literal 1; and the second output again with `t` failing, as `$number("y")`.
 ///
 /// Expected behavior:
 /// - the first run fails with `run.no_output`, whose `details` are `{"position": "/output"}`;
 /// - the second with `run.no_output` at `/output/a/0`;
 /// - the third at `/output/a/1`, counting the items as the document writes them;
-/// - the fourth with `run.unanswered_failure`, naming `t`.
+/// - the fourth at `/output/a`, and the fifth at `/output/b/0`: of several failures, the first is named, an object's members taken by their keys and a list's items in their order;
+/// - the sixth with `run.unanswered_failure`, naming `t`.
 #[test]
 fn an_output_that_cannot_be_worked_out_fails_the_run() {
-    let failing = json!({"a": [{"$expr": "$number(\"x\")"}]});
+    let fail = json!({"$expr": "$number(\"x\")"});
+    let failing = json!({"a": [fail]});
     let cases = [
         (
             json!(1),
@@ -324,6 +326,18 @@ fn an_output_that_cannot_be_worked_out_fails_the_run() {
             json!({"a": [{"$expr": "input.none"}, {"$expr": "$number(\"x\")"}]}),
             EngineErrorType::RunNoOutput,
             json!({"position": "/output/a/1"}),
+        ),
+        (
+            json!(1),
+            json!({"b": [fail, fail], "a": fail}),
+            EngineErrorType::RunNoOutput,
+            json!({"position": "/output/a"}),
+        ),
+        (
+            json!(1),
+            json!({"b": [fail, fail], "a": 1}),
+            EngineErrorType::RunNoOutput,
+            json!({"position": "/output/b/0"}),
         ),
         (
             json!({"$expr": "$number(\"y\")"}),

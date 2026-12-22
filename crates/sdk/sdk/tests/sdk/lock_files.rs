@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The lock file of the kinds that a worker carries (manifest §5), held to the schema of a lock file, to the check, and to its pin.
+//!
+//! The pin is the Python package's twin, `python/kinegraph/tests/refund.lock.json`, and differs from it in three ways, each for its reason:
+//! - an example's `with` is the configuration written whole, as serde writes it, where Python's holds the fields given alone, so that Rust's holds `"note": ""`;
+//! - a schema holds the format of an integer that its type gives, such as `uint32`, which schemars writes and Pydantic does not;
+//! - a schema's keys stand in the order that each generator writes them.
 
 use kinegraph_sdk::{NotCarried, Worker, effect};
 use serde_json::Value;

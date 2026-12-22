@@ -12,6 +12,7 @@ use kinegraph_output::{
 };
 use pointer::Pointer;
 use releases::GivenReason;
+use runs::{StartRefusal, StartStep, Violation};
 use serde_json::{Value, json};
 
 use crate::schemas::complaints_at;
@@ -19,8 +20,8 @@ use crate::schemas::complaints_at;
 /// Where the crate writes the schema of a problem.
 pub(crate) const SCHEMA: &str = "contracts/schemas/problem.v1.json";
 
-/// The reasons that the registry lists and of which no code can make a problem yet: a start's step has no type, and `answer_refused` waits for its route.
-pub(crate) const NOT_YET: [Reason; 2] = [Reason::StartRefused, Reason::AnswerRefused];
+/// The reason that the registry lists and of which no code can make a problem yet: `answer_refused` waits for its route.
+pub(crate) const NOT_YET: [Reason; 1] = [Reason::AnswerRefused];
 
 /// Returns a refusal for the reason, with every key of details that the reason states, or none where no problem can be made of the reason.
 fn refusal(reason: Reason) -> Option<Refusal> {
@@ -62,7 +63,15 @@ fn refusal(reason: Reason) -> Option<Refusal> {
                 workflows: vec![WorkflowName("refund".to_owned())],
             }],
         }),
-        Reason::StartRefused | Reason::AnswerRefused => return None,
+        Reason::StartRefused => Refusal::StartRefused(StartRefusal {
+            step: StartStep::Input,
+            violation: Some(Violation {
+                at: Pointer::root().key("cents"),
+                expected: "an integer".to_owned(),
+                found: Found::String,
+            }),
+        }),
+        Reason::AnswerRefused => return None,
     })
 }
 
@@ -71,15 +80,15 @@ pub(crate) fn written(reason: Reason) -> Option<Value> {
     serde_json::to_value(Problem::from(refusal(reason)?)).ok()
 }
 
-/// A problem is made of every reason but the two whose details have no type yet, and each refusal is of the reason that it is made for.
+/// A problem is made of every reason but `answer_refused`, which waits for its route, and each refusal is of the reason that it is made for.
 ///
 /// Scenario: a refusal is made for each reason that the registry lists.
 ///
 /// Expected behavior:
-/// - one is made for each reason but `start_refused` and `answer_refused`;
+/// - one is made for each reason but `answer_refused`;
 /// - each gives the reason that it was made for, and so does its problem's status.
 #[test]
-fn a_problem_is_made_of_every_reason_but_two() {
+fn a_problem_is_made_of_every_reason_but_one() {
     let mut none = Vec::new();
     for reason in Reason::ALL {
         match refusal(reason) {
@@ -96,7 +105,7 @@ fn a_problem_is_made_of_every_reason_but_two() {
 
 /// A problem writes its seven members in the page's order, each its reason's, and details under its reason's keys alone.
 ///
-/// Scenario: the problem of each reason of which one can be made is written as JSON, with every key of details that the reason states; and those of `forbidden` and `sender_unproven` with the key that may be left out left out.
+/// Scenario: the problem of each reason of which one can be made is written as JSON, with every key of details that the reason states; and those of `forbidden`, `sender_unproven` and `start_refused` with the key that may be left out left out.
 ///
 /// Expected behavior:
 /// - each holds `type`, `status`, `title`, `code`, `reason`, `details` and `fix`, in that order, and nothing else;
@@ -133,15 +142,21 @@ fn a_problem_writes_its_reasons_keys_alone() {
             role: None,
         }),
         Refusal::SenderUnproven(SenderUnprovenDetails { step: None }),
+        Refusal::StartRefused(StartRefusal {
+            step: StartStep::Workflow,
+            violation: None,
+        }),
     ];
-    let [forbidden, unproven] = bare.map(|made| serde_json::to_value(Problem::from(made)).unwrap());
+    let [forbidden, unproven, start] =
+        bare.map(|made| serde_json::to_value(Problem::from(made)).unwrap());
     assert_eq!(forbidden["details"], json!({"permission": "read"}));
     assert_eq!(unproven["details"], json!({}));
+    assert_eq!(start["details"], json!({"step": "workflow"}));
 }
 
-/// The problem of each reason passes the schema, and so does one of a reason that the schema does not know.
+/// The problem of each reason passes the schema, and so do one of a reason that the schema does not know and one whose details hold a member that it does not know.
 ///
-/// Scenario: the problem of each reason of which one can be made is validated against `contracts/schemas/problem.v1.json`, and so is a problem of a reason that a later version could add, with details of its own.
+/// Scenario: the problem of each reason of which one can be made is validated against `contracts/schemas/problem.v1.json`; so is a problem of a reason that a later version could add, with details of its own; and so is the problem of `start_refused` with one more member in its violation, which a type of another context states and closes for its own readers.
 ///
 /// Expected behavior:
 /// - none has a complaint.
@@ -168,11 +183,14 @@ fn every_problem_passes_its_schema() {
         "fix": "Ask for another.",
     });
     assert_eq!(complaints_at(SCHEMA, &later), Ok(Vec::new()));
+    let mut wider = written(Reason::StartRefused).unwrap();
+    wider["details"]["violation"]["hint"] = json!("a later member");
+    assert_eq!(complaints_at(SCHEMA, &wider), Ok(Vec::new()));
 }
 
 /// A problem that does not keep to its reason fails the schema.
 ///
-/// Scenario: the problem of `forbidden`, and once that of `credential_refused`, are planted with one fault at a time: another status, another class, another address, a key of its details taken out, a permission that is none, a check that is none, a member taken out, and a class that is none for a reason that the schema does not know.
+/// Scenario: the problem of `forbidden`, and once each those of `credential_refused` and of `start_refused`, are planted with one fault at a time: another status, another class, another address, a key of its details taken out, a permission that is none, a check that is none, a refused start's step taken out, a member taken out, and a class that is none for a reason that the schema does not know.
 ///
 /// Expected behavior:
 /// - each planted problem has a complaint.
@@ -180,6 +198,7 @@ fn every_problem_passes_its_schema() {
 fn a_problem_that_breaks_its_reason_fails_the_schema() {
     let forbidden = written(Reason::Forbidden).unwrap();
     let refused = written(Reason::CredentialRefused).unwrap();
+    let start = written(Reason::StartRefused).unwrap();
     let plant = |mut problem: Value, pointer: &str, value: Option<Value>| {
         let (parent, key) = pointer.rsplit_once('/').unwrap();
         let object = problem
@@ -206,6 +225,7 @@ fn a_problem_that_breaks_its_reason_fails_the_schema() {
         plant(forbidden.clone(), "/details/permission", None),
         plant(forbidden.clone(), "/details/permission", Some(json!("fly"))),
         plant(refused, "/details/check", Some(json!("password"))),
+        plant(start, "/details/step", None),
         plant(forbidden, "/fix", None),
         plant(later, "/code", Some(json!("lost"))),
     ];
@@ -251,7 +271,7 @@ fn a_problem_of_a_later_reason_keeps_the_form_of_its_members() {
 /// Scenario: the clauses of the generated schema that each name one reason are read.
 ///
 /// Expected behavior:
-/// - they name the reasons of which a problem can be made, in the registry's order: every reason but the two.
+/// - they name the reasons of which a problem can be made, in the registry's order: every reason but the one.
 #[test]
 fn the_schema_binds_the_reasons_of_which_a_problem_can_be_made() {
     let schema: Value = serde_json::from_str(

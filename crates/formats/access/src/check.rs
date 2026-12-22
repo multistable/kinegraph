@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The checks of a credential, by the names that principals §2.1 and §2.3 give them.
+//! A credential's longest (principals §2), and its checks, by the names that principals §2.1 and §2.3 give them.
 //!
 //! A credential that fails one is refused as `credential_refused`, and the refusal names the check and nothing else: neither what was expected nor what the credential holds.
 
 use schemars::JsonSchema;
 use serde::Serialize;
+
+/// The most bytes of a credential (principals §2): a longer one fails the check [`Check::Form`] before anything else of it is read.
+pub const LONGEST_CREDENTIAL: usize = 8_192;
 
 /// A check of a credential: those of a signed credential in their order (principals §2.1), then that of a listed one (§2.3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, JsonSchema)]

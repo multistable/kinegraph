@@ -13,7 +13,6 @@ use runs::{Command, Firing, Instant, OpenTimer, Phase, Reached, State, TimerName
 use serde_json::{Map, Value, json};
 
 use crate::attempts::{Begun, first_attempt};
-use crate::not_applied::NotApplied;
 use crate::phase::advance;
 use crate::values::guard::{case_position, holds};
 use crate::values::reading::node_sources;
@@ -27,15 +26,7 @@ use crate::{EdgeState, ErrorEdge, Judgment, Port, edge_state, errors, judge, roo
 /// An effect starts its first attempt, through [`first_attempt`], and runs until an attempt settles; or fails at once where its configuration cannot be worked out or does not pass (machine §5.2).
 ///
 /// The commands come in the order of the document's nodes, whichever pass made each node ready (machine §6, item 4): each node fires once under the root tag, so its place in the document orders them.
-///
-/// # Errors
-///
-/// Returns [`NotApplied::NotCarriedOut`] where an effect's `config` is a schema that the validator cannot read, which the check refuses before a graph is made, so it is never met.
-pub(crate) fn fire_ready(
-    graph: &Graph,
-    state: &mut State,
-    now: Instant,
-) -> Result<Vec<Command>, NotApplied> {
+pub(crate) fn fire_ready(graph: &Graph, state: &mut State, now: Instant) -> Vec<Command> {
     let root = root_tag();
     let mut asked: Vec<(usize, Command)> = Vec::new();
     loop {
@@ -69,7 +60,7 @@ pub(crate) fn fire_ready(
                         Reached::Running
                     }
                     Shape::Effect(effect) => {
-                        match first_attempt(graph, state, place, node, effect, &firing, now)? {
+                        match first_attempt(graph, state, place, node, effect, &firing, now) {
                             Begun::Asked(command) => {
                                 asked.push((place, command));
                                 Reached::Running
@@ -91,7 +82,7 @@ pub(crate) fn fire_ready(
         }
         if !moved {
             asked.sort_by_key(|(place, _)| *place);
-            return Ok(asked.into_iter().map(|(_, command)| command).collect());
+            return asked.into_iter().map(|(_, command)| command).collect();
         }
     }
 }
@@ -106,7 +97,7 @@ pub(crate) fn succeeded_on_main(firing: &Firing, payload: Value) -> (Reached, To
         payload,
     };
     let succeeded = Reached::Succeeded {
-        active: BTreeSet::from([Name::main()]),
+        ports: BTreeSet::from([Name::main()]),
     };
     (succeeded, token)
 }
@@ -120,7 +111,7 @@ fn transformed(
     sources: Map<String, Value>,
 ) -> Reached {
     match resolve(
-        &transform.value().written(),
+        transform.value(),
         &transform_value(place),
         &Value::Object(sources),
     ) {
@@ -155,7 +146,7 @@ fn chose(
                 payload: payload.clone(),
             }));
             Reached::Succeeded {
-                active: active.into_iter().collect(),
+                ports: active.into_iter().collect(),
             }
         }
         Err(failed) => Reached::Failed {
@@ -236,7 +227,7 @@ fn read(graph: &Graph, state: &State, edge: &Edge) -> Option<EdgeState> {
         ErrorEdge::Absent
     };
     let active = match source {
-        Reached::Succeeded { active } => active.contains(edge.port()),
+        Reached::Succeeded { ports } => ports.contains(edge.port()),
         Reached::Pending
         | Reached::Running
         | Reached::Failed { error: _ }

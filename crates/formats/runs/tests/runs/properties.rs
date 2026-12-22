@@ -247,7 +247,7 @@ fn reached() -> impl Strategy<Value = Reached> {
     prop_oneof![
         Just(Reached::Pending),
         Just(Reached::Running),
-        btree_set(names(), 0..4).prop_map(|active| Reached::Succeeded { active }),
+        btree_set(names(), 0..4).prop_map(|ports| Reached::Succeeded { ports }),
         errors().prop_map(|error| Reached::Failed { error }),
         Just(Reached::Skipped),
         Just(Reached::UpstreamFailed),

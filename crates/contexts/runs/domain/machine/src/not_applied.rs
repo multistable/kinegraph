@@ -3,23 +3,22 @@
 //!
 //! What a build does not carry out is refused once, at a run's start, and whole: [`apply`](crate::apply) of a `started` walks the graph and names each such thing before any state exists. A state that exists was started by the same build, so no later step meets one, and the step never takes one for something else: a guard is never read as true, nor an expression as a literal. The set is a limit of this build, not of a page: it only shrinks, and it is gone once everything is built.
 
+use std::collections::BTreeSet;
 use std::fmt;
 
 use check::{Choice, DurationSeconds, Effect, Formed, Graph, Guard, Shape};
-use graphs::{ErrorType, Exhausted, Name};
+use graphs::{Exhausted, Name};
 use pointer::Pointer;
-use serde_json::Value;
 
 use crate::values::configuration::configuration_position;
 use crate::values::guard::case_position;
 use crate::values::reading::{Reader, readable, unread, unread_path};
-use crate::values::{Written, expressions, output, parse, transform_value};
-use crate::violation;
+use crate::values::{output, transform_value};
 
 /// Why an occurrence was not applied (machine §1). A later build, which takes occurrences that this one does not carry out, adds a case for one that reaches a run that has not ended; this build takes no such occurrence.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotApplied {
-    /// The graph holds what this build does not carry out: each such thing, node by node in the document's order and last the output, as the start walks the graph. A start gives it, and a later step gives it only where a schema of an effect's kind is one that the validator cannot read, which the start refuses.
+    /// The graph holds what this build does not carry out: each such thing, node by node in the document's order and last the output, as the start walks the graph. A start alone gives it.
     NotCarriedOut(Vec<NotCarriedOut>),
     /// The occurrence is not a start, and the run has not started.
     NoRun,
@@ -61,11 +60,6 @@ pub enum NotCarriedOut {
         /// The node.
         node: Name,
     },
-    /// A position that holds an object with the key `$expr` whose text this build does not read: one that is no expression (document §4); or an expression in which `JSONata` reads none, that is past its bound, or that writes what an expression may not (document §4, §7, items 10 and 12). The check refuses each such expression before a graph is made, so no checked graph meets this case; it stays while the machine reads a value as the document writes it.
-    Unread {
-        /// Where it stands: a JSON Pointer into the document.
-        position: Pointer,
-    },
     /// An expression, or a path that a predicate tests, that names by its keys what its reader is given no value of in this build (document §4, types §2.2): a source that it may not read, `secrets` by any, `event` by any but a trigger's `input_mapping`, and every other by a mapping, a node that is not before it, or a field that a node's source or the run's does not have; and, in the output, `now`, `run` and `space`. An index between the keys is passed over, since an index into an object reads it as a list of one. A read made through the whole of what the expression reads from, as `$lookup($, "secrets")`, names nothing by its keys: it is evaluated over exactly the sources that its reader is given, and gives no value where it reaches what is not there.
     Source {
         /// Where the expression, or the guard that tests the path, stands: a JSON Pointer into the document.
@@ -77,27 +71,6 @@ pub enum NotCarriedOut {
     Hold {
         /// The node.
         node: Name,
-    },
-    /// A schema that an effect's kind states and that the validator cannot read, as one in a draft that it does not read, or with a reference that does not resolve inside it (types §2.5). A checked graph gives none, since the check refuses such a kind, so this case is never met.
-    Schema {
-        /// The node.
-        node: Name,
-        /// Which of its kind's schemas.
-        schema: KindSchema,
-    },
-}
-
-/// A schema that an effect's kind states (manifest §2, §3, errors §4).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum KindSchema {
-    /// `config`, which the configuration is validated against. A checked graph gives no `config` that the validator cannot read, since the check refuses one; the case is here because the machine still builds a validator of its own for `config`.
-    Config,
-    /// The schema of `main`, which a result is validated against.
-    Main,
-    /// The schema of the `details` of a failure that the kind states.
-    Details {
-        /// The failure's error type.
-        error_type: ErrorType,
     },
 }
 
@@ -160,12 +133,6 @@ impl fmt::Display for NotCarriedOut {
             Self::ValueSchema { node } => {
                 write!(formatter, "the `value_schema` of the node `{}`", node.0)
             }
-            Self::Unread { position } => {
-                write!(
-                    formatter,
-                    "the expression at `{position}`, which is not read"
-                )
-            }
             Self::Source { position, source } => write!(
                 formatter,
                 "the expression at `{position}`, which reads `{source}`"
@@ -173,28 +140,11 @@ impl fmt::Display for NotCarriedOut {
             Self::Hold { node } => {
                 write!(formatter, "`exhausted: hold` of the node `{}`", node.0)
             }
-            Self::Schema { node, schema } => match schema {
-                KindSchema::Config => write!(
-                    formatter,
-                    "the `config` of the kind of the node `{}`, which is not read",
-                    node.0
-                ),
-                KindSchema::Main => write!(
-                    formatter,
-                    "the schema of `main` of the node `{}`, which is not read",
-                    node.0
-                ),
-                KindSchema::Details { error_type } => write!(
-                    formatter,
-                    "the schema of the `details` of `{}` of the kind of the node `{}`, which is not read",
-                    error_type.0, node.0
-                ),
-            },
         }
     }
 }
 
-/// Returns nothing where this build carries out all that `graph` holds, or each thing that it does not, node by node in the document's order: each node's own, then the guards of the edges that enter it, and last the output. Of a trigger's `input_mapping`, whose reads may name `event` alone, of a transform's value and of the output, the expressions come with an object's members by their keys, since the graph keeps no order in which they were written, and a list's items in their order; of a choice, its cases' guards in their order; of an effect, the expressions of its configuration by their fields' names, for the same reason, and within a field as a mapping's do, then `exhausted: hold`, then its kind's schemas.
+/// Returns nothing where this build carries out all that `graph` holds, or each thing that it does not, node by node in the document's order: each node's own, then the guards of the edges that enter it, and last the output. Of a trigger's `input_mapping`, whose reads may name `event` alone, of a transform's value and of the output, the expressions come with an object's members by their keys, since the graph keeps no order in which they were written, and a list's items in their order; of a choice, its cases' guards in their order; of an effect, the expressions of its configuration by their fields' names, for the same reason, and within a field as a mapping's do, then `exhausted: hold`.
 pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
     let mut things = Vec::new();
     for (place, node) in graph.nodes().iter().enumerate() {
@@ -207,9 +157,9 @@ pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
                 }
             }
             Shape::Transform(transform) => {
-                things.extend(unread_in(
+                things.extend(formed_things(
                     graph,
-                    &transform.value().written(),
+                    transform.value(),
                     &transform_value(place),
                     Reader::Node(id),
                 ));
@@ -240,13 +190,8 @@ pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
             }
         }
     }
-    if let Some(written) = graph.output() {
-        things.extend(unread_in(
-            graph,
-            &written.written(),
-            &output(),
-            Reader::Output,
-        ));
+    if let Some(formed) = graph.output() {
+        things.extend(formed_things(graph, formed, &output(), Reader::Output));
     }
     if things.is_empty() {
         Ok(())
@@ -274,7 +219,7 @@ fn choice_things(graph: &Graph, place: usize, id: &Name, choice: &Choice) -> Vec
         .collect()
 }
 
-/// Returns what the effect `effect` of the node `id`, at `place` in the document's `nodes`, holds that this build does not carry out: each expression of its configuration whose reads name what the node is given no value of, by the fields' names; `exhausted: hold`; and each of its kind's schemas that the validator cannot read, `config`, then `main`, then the `details` of each stated failure by its error type.
+/// Returns what the effect `effect` of the node `id`, at `place` in the document's `nodes`, holds that this build does not carry out: each expression of its configuration whose reads name what the node is given no value of, by the fields' names; and `exhausted: hold`.
 fn effect_things(graph: &Graph, place: usize, id: &Name, effect: &Effect) -> Vec<NotCarriedOut> {
     let mut things: Vec<NotCarriedOut> = (effect.configuration().iter())
         .flat_map(|(field, formed)| {
@@ -286,78 +231,49 @@ fn effect_things(graph: &Graph, place: usize, id: &Name, effect: &Effect) -> Vec
         Exhausted::Fail => {}
         Exhausted::Hold => things.push(NotCarriedOut::Hold { node: id.clone() }),
     }
-    let details = (effect.failures().iter()).filter_map(|(error_type, stated)| {
-        stated.details.as_ref().map(|details| {
-            (
-                KindSchema::Details {
-                    error_type: error_type.clone(),
-                },
-                details,
-            )
-        })
-    });
-    let schemas = [
-        (KindSchema::Config, effect.config_schema()),
-        (KindSchema::Main, effect.main_schema()),
-    ]
-    .into_iter()
-    .chain(details);
-    things.extend(
-        schemas
-            .filter(|(_, schema)| !violation::is_read(schema))
-            .map(|(schema, _)| NotCarriedOut::Schema {
-                node: id.clone(),
-                schema,
-            }),
-    );
     things
 }
 
-/// Returns each expression of `formed`, a value that the check gave a form and that stands at `at`, whose reads name what `reader` is given no value of: a literal has none; an expression is named at `at`, by its first such read; and an object or a list as [`unread_in`] names those in it.
+/// Returns each expression of `formed`, a value by the form that the check gave it, which stands at `at`, one of whose reads names what `reader` is given no value of: a literal has none; an expression is named at `at`, by its first such read; and each in an object or a list at its own position, an object's members by their keys, as the graph holds them, and a list's items in their order.
 fn formed_things(
     graph: &Graph,
     formed: &Formed,
     at: &Pointer,
     reader: Reader<'_>,
 ) -> Vec<NotCarriedOut> {
+    let nodes = readable(graph, reader);
+    let mut things = Vec::new();
+    unread_in(formed, at, reader, &nodes, &mut things);
+    things
+}
+
+/// Puts in `things` each expression of `formed`, which stands at `at`, one of whose reads names what `reader`, which may read `nodes`, is given no value of: an expression at its position, by its first such read, and each in an object or a list at its own, in that order.
+fn unread_in(
+    formed: &Formed,
+    at: &Pointer,
+    reader: Reader<'_>,
+    nodes: &BTreeSet<Name>,
+    things: &mut Vec<NotCarriedOut>,
+) {
     match formed {
-        Formed::Literal(_) => Vec::new(),
+        Formed::Literal(_) => {}
         Formed::Expression(expression) => {
-            let nodes = readable(graph, reader);
-            (unread(expression.parsed(), reader, &nodes))
-                .map(|source| NotCarriedOut::Source {
+            things.extend(unread(expression.parsed(), reader, nodes).map(|source| {
+                NotCarriedOut::Source {
                     position: at.clone(),
                     source,
-                })
-                .into_iter()
-                .collect()
+                }
+            }));
         }
-        // The check gives a field an object or a list where a literal part stands beside an expression in it. Such a value is read as a transform's value is, through the value as written, each read in it at its own position.
-        Formed::Object(_) | Formed::List(_) => unread_in(graph, &formed.written(), at, reader),
+        Formed::Object(members) => {
+            for (key, member) in members {
+                unread_in(member, &at.key(key), reader, nodes, things);
+            }
+        }
+        Formed::List(items) => {
+            for (index, item) in items.iter().enumerate() {
+                unread_in(item, &at.index(index), reader, nodes, things);
+            }
+        }
     }
-}
-
-/// Returns why the expression whose text is `text`, at `position`, is not carried out for `reader`, which may read `nodes`: its text is not read, or a read of it names what `reader` is given no value of; or none where it is carried out.
-fn read(
-    text: &str,
-    position: Pointer,
-    reader: Reader<'_>,
-    nodes: &std::collections::BTreeSet<Name>,
-) -> Option<NotCarriedOut> {
-    let Some(expression) = parse(text) else {
-        return Some(NotCarriedOut::Unread { position });
-    };
-    unread(&expression, reader, nodes).map(|source| NotCarriedOut::Source { position, source })
-}
-
-/// Returns each expression of `value`, which stands at `at`, that this build does not read, or whose reads name what `reader` is given no value of, in the order in which the document writes them.
-fn unread_in(graph: &Graph, value: &Value, at: &Pointer, reader: Reader<'_>) -> Vec<NotCarriedOut> {
-    let nodes = readable(graph, reader);
-    expressions(value, at)
-        .into_iter()
-        .filter_map(|(position, written)| match written {
-            Written::Expression(text) => read(text, position, reader, &nodes),
-            Written::NoExpression => Some(NotCarriedOut::Unread { position }),
-        })
-        .collect()
 }

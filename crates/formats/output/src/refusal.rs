@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A refusal that a server can give: a reason, with its details typed.
 //!
-//! A [`Refusal`] is the one way to make a [`Problem`](crate::Problem), so a problem holds a reason of the list, with its status and its class, and details under that reason's keys alone (API §10, H2). Two reasons have no case here, and no problem can be made of them: `start_refused`, whose details, a start's step, are another context's words with no type yet; and `answer_refused`, whose details are runs' violation, and which waits for the route that answers a question. `deployment_refused`'s details are releases' refusal of a deployment, in releases' own type.
+//! A [`Refusal`] is the one way to make a [`Problem`](crate::Problem), so a problem holds a reason of the list, with its status and its class, and details under that reason's keys alone (API §10, H2). One reason has no case here, and no problem can be made of it: `answer_refused`, whose details are runs' violation, and which waits for the route that answers a question. The details of two reasons are another context's words, each in that context's own type: `start_refused`'s are runs' refusal of a start, and `deployment_refused`'s are releases' refusal of a deployment.
 
 use std::borrow::Cow;
 use std::num::NonZeroU8;
@@ -52,6 +52,8 @@ pub enum Refusal {
     Malformed(MalformedDetails),
     /// Its `protocol` is a version that the server does not speak.
     VersionUnspoken(VersionUnspokenDetails),
+    /// A start is refused, with the step of its judging that refused it, and the violation where there is one (starts §2).
+    StartRefused(runs::StartRefusal),
     /// A deployment is refused, with the stage that refused it and each reason of that stage (deployments §8).
     DeploymentRefused(releases::Refusal),
     /// It asks to delete the record of a run that is live.
@@ -84,6 +86,7 @@ impl Refusal {
             Self::TooLarge(_) => Reason::TooLarge,
             Self::Malformed(_) => Reason::Malformed,
             Self::VersionUnspoken(_) => Reason::VersionUnspoken,
+            Self::StartRefused(_) => Reason::StartRefused,
             Self::DeploymentRefused(_) => Reason::DeploymentRefused,
             Self::RunLive => Reason::RunLive,
             Self::NotOpen => Reason::NotOpen,

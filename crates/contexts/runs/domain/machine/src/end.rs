@@ -48,13 +48,13 @@ pub fn ending(graph: &Graph, state: &State) -> Option<Ended> {
             error: errors::unanswered(&unanswered),
         });
     }
-    let Some(written) = graph.output() else {
+    let Some(formed) = graph.output() else {
         return Some(Ended::Completed {
             output: Value::Object(Map::new()),
         });
     };
     Some(
-        match resolve(&written.written(), &output(), &output_sources(graph, state)) {
+        match resolve(formed, &output(), &output_sources(graph, state)) {
             Ok(Some(output)) => Ended::Completed { output },
             Ok(None) => Ended::Failed {
                 error: errors::no_output(&output()),
@@ -284,7 +284,7 @@ mod tests {
             "edges": [{"from": "start", "to": "t"}]
         }));
         let mut state = start(&at_once, &digest, &started, now).unwrap();
-        fire_ready(&at_once, &mut state, now).unwrap();
+        fire_ready(&at_once, &mut state, now);
         ends_completed_as_it_was(&at_once, state);
         let held = checked(&json!({
             "kinegraph": 1,
@@ -311,9 +311,8 @@ mod tests {
             TimerName::Wait,
             NonZeroU32::MIN,
         );
-        let (state, _) = timer_fired(&held, &waiting, &key, now.later_by(Duration::from_mins(1)))
-            .unwrap()
-            .unwrap();
+        let (state, _) =
+            timer_fired(&held, &waiting, &key, now.later_by(Duration::from_mins(1))).unwrap();
         ends_completed_as_it_was(&held, state);
     }
 }

@@ -171,12 +171,36 @@ fn a_planted_list_of_reasons_fails_its_schema() {
     }
 }
 
+/// The two 401s that API §3 gives, `unauthenticated` and `credential_refused`, state the challenge `Bearer`, and no other reason states one (API §4).
+///
+/// Scenario: every reason is asked for the challenge that a reply refusing for it carries.
+///
+/// Expected behavior:
+/// - `unauthenticated` and `credential_refused` state `Bearer`, and each is a 401;
+/// - every other reason states none, `sender_unproven`, the third 401, and `start_refused` among them.
+#[test]
+fn unauthenticated_and_credential_refused_state_the_bearer_challenge_and_no_other_reason_does() {
+    for reason in Reason::ALL {
+        let challenged = [Reason::Unauthenticated, Reason::CredentialRefused].contains(&reason);
+        assert_eq!(
+            reason.challenge(),
+            challenged.then_some("Bearer"),
+            "{}",
+            reason.name()
+        );
+        assert!(reason.challenge().is_none() || reason.status() == 401);
+    }
+    assert_eq!(Reason::SenderUnproven.status(), 401);
+    assert_eq!(Reason::SenderUnproven.challenge(), None);
+    assert_eq!(Reason::StartRefused.challenge(), None);
+}
+
 /// The list of reasons names every reason, in the table's order, with what a problem of it says each time, and passes its schema.
 ///
 /// Scenario: the list that `GET /v1/reasons` answers is written as JSON, and the file that the crate generates for it is read.
 ///
 /// Expected behavior:
-/// - it holds `items` alone, an item for each reason, in the type's order, the two of which no problem can be made among them;
+/// - it holds `items` alone, an item for each reason, in the type's order, the one of which no problem can be made among them;
 /// - `forbidden`'s item is its name, 403, `refused`, its title, its two keys and its fix, in that order;
 /// - the list passes the schema of `contracts/schemas/reasons.v1.json`;
 /// - the file that the crate generates at `contracts/reasons.json` holds the list.
@@ -197,9 +221,7 @@ fn the_list_names_every_reason_with_what_it_says() {
         Reason::ALL.map(Reason::name),
         "every reason, in order"
     );
-    for listed in ["start_refused", "deployment_refused", "answer_refused"] {
-        assert!(names.contains(&listed), "{listed}");
-    }
+    assert!(names.contains(&Reason::AnswerRefused.name()));
     assert_eq!(
         written["items"][6],
         json!({
