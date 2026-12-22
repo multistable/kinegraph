@@ -8,6 +8,21 @@
 //! A firing's [`Phase`], a run's [`Status`] and an [`Edition`] are written as the pages write them and read back as written. A phase or a status that the build does not know is refused, and so is an edition that it does not carry.
 //!
 //! A run's [`State`] holds them, and is written as one object, as a runner saves it as a snapshot (machine §7). It is read by an exact reader: what this build writes reads back as itself, and nothing else is read. [`State`] says how it is stored, and what the reader refuses.
+//!
+//! A [`Violation`] and a [`SecretRead`] hold a [`Pointer`], and a violation a [`Found`]: two types of the workspace's plumbing. This crate exports them again, so that a crate which imports the published language alone can name what it must write.
+//!
+//! # Examples
+//!
+//! ```
+//! use kinegraph_runs::{Found, Pointer, Violation};
+//!
+//! let violation = Violation {
+//!     at: Pointer::root().key("cents"),
+//!     expected: "\"type\": \"integer\"".to_owned(),
+//!     found: Found::Missing,
+//! };
+//! assert_eq!(violation.at.as_str(), "/cents");
+//! ```
 
 mod calls;
 mod command;
@@ -30,10 +45,12 @@ pub use command::{Attempt, Command, Ended};
 pub use edition::Edition;
 pub use error::Error;
 pub use failure::Failure;
+pub use found::Found;
 pub use instant::{Instant, NotAnInstant};
 pub use keys::{AttemptKey, FinishKey, JobKey, RunId, Tag, TimerKey};
 pub use occurrence::Occurrence;
 pub use phase::Phase;
+pub use pointer::Pointer;
 pub use state::{Firing, OpenJob, OpenTimer, Reached, State, Taken, TimerName, Token, TokenId};
 pub use status::Status;
 pub use violation::Violation;

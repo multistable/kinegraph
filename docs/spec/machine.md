@@ -8,7 +8,7 @@ What a run does with each thing that arrives: the one function that every runner
 apply(graph, state, occurrence, now) → state, commands, and of a message or an answer what the step made of it
 ```
 
-- `graph` is a checked graph with the manifests of the kinds that it names: a revision (manifest §5).
+- `graph` is a checked graph with the manifests of the kinds that it names: a revision (manifest §5), given with the digest that names it ([deployments](deployments.md) §1).
 - `state` is the run's state, and nothing where the run has not started.
 - `occurrence` is one thing that happened to the run (§2).
 - `now` is the instant at which the runner recorded the occurrence. The runner keeps it with the occurrence, so that applying the occurrences again gives the same answer.

@@ -4,7 +4,7 @@
 use crate::tree::Tree;
 
 /// Each crate, with the crates of the workspace that it imports.
-const CRATES: [(&str, &[&str]); 15] = [
+const CRATES: [(&str, &[&str]); 16] = [
     ("packs/first", &["packs/two"]),
     ("packs/two", &[]),
     ("contexts/rehearsals/domain/trial", &[]),
@@ -17,6 +17,7 @@ const CRATES: [(&str, &[&str]); 15] = [
     ("utils/up", &["hosts/top"]),
     ("formats/words", &["utils/low"]),
     ("mechanisms/each", &["formats/words"]),
+    ("sdk/kind", &["formats/words", "utils/low"]),
     (
         "contexts/runs/api/serve",
         &[
@@ -43,7 +44,7 @@ const CRATES: [(&str, &[&str]); 15] = [
 
 /// The map refuses what imports upward or across its exceptions, a crate or folder at no place, and an order of Python's that is not its own, and allows the rest.
 ///
-/// Scenario: the repository's own map, over a workspace in which some crates import downward, one imports upward for its tests alone, and one of each kind imports where the map says no, a build's import and a pack's of a pack among them; a Python package whose layers swap two contexts, with a module named for none; two TypeScript packages with an import down, an import up in double quotes and by `import(` in single ones, a context's import of the UI's shell in single quotes, one that leaves its package, a folder named for no context, the UI's shell, and a planted folder that the words leave out; and a contexts' page with a block above its map, and whose map swaps two contexts; then that page with no block, and no page; then no map, and a map that is not of its form.
+/// Scenario: the repository's own map, over a workspace in which some crates import downward, one imports upward for its tests alone, and one of each kind imports where the map says no, a build's import, a pack's of a pack and the library's of plumbing among them; a Python package whose layers swap two contexts, with a module named for none; two TypeScript packages with an import down, an import up in double quotes and by `import(` in single ones, a context's import of the UI's shell in single quotes, one that leaves its package, a folder named for no context, the UI's shell, and a planted folder that the words leave out; and a contexts' page with a block above its map, and whose map swaps two contexts; then that page with no block, and no page; then no map, and a map that is not of its form.
 ///
 /// Expected behavior:
 /// - `map` exits 1, and prints each refused crate, import and folder once, and nothing that the map allows;
@@ -133,6 +134,7 @@ fn the_map_refuses_what_imports_against_it_and_allows_the_rest() {
         "crates/odd/one: the crate stands at no place of the map, which is `crates/<row>/<crate>`, or `crates/contexts/<context>/<layer>/<crate>`",
         "crates/utils/up/Cargo.toml: it imports `top`, and the row `hosts` is above `utils`",
         "crates/mechanisms/each/Cargo.toml: it imports `words`, and `mechanisms` imports `utils` alone",
+        "crates/sdk/kind/Cargo.toml: it imports `low`, and `sdk` imports `formats` alone",
         "crates/contexts/runs/api/serve/Cargo.toml: it imports `store`, and only `hosts` imports `infrastructure`",
         "crates/contexts/runs/domain/core/Cargo.toml: it imports `serve`, and the layer `api` is above `domain`",
         "crates/contexts/graphs/domain/text/Cargo.toml: it imports `core`, and the context `runs` is not below `graphs`",
