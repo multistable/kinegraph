@@ -5,13 +5,13 @@
 
 use std::fmt;
 
-use check::{DurationSeconds, Effect, Graph, Shape};
+use check::{DurationSeconds, Effect, Formed, Graph, Shape};
 use graphs::{ErrorType, Exhausted, KindAndVersion, Name};
 use jsonata::Expression;
 use pointer::Pointer;
 use serde_json::Value;
 
-use crate::values::configuration::{configuration_position, formed_expressions};
+use crate::values::configuration::configuration_position;
 use crate::values::reading::{Reader, readable, unread};
 use crate::values::{Written, expressions, output, transform_value};
 use crate::violation;
@@ -265,19 +265,28 @@ pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
     }
 }
 
-/// Returns what the effect `effect` of the node `id`, at `place` in the document's `nodes`, holds that this build does not carry out: each expression of its configuration that it does not read or whose reads name what the node is given no value of, by the fields' names and, inside a field, by key and in the order of a list's items; `exhausted: hold`; and each of its kind's schemas that the validator cannot read, `config`, then `main`, then the `details` of each stated failure by its error type.
+/// Returns what the effect `effect` of the node `id`, at `place` in the document's `nodes`, holds that this build does not carry out: each expression of its configuration that it does not read or whose reads name what the node is given no value of, by the fields' names; `exhausted: hold`; and each of its kind's schemas that the validator cannot read, `config`, then `main`, then the `details` of each stated failure by its error type.
 fn effect_things(graph: &Graph, place: usize, id: &Name, effect: &Effect) -> Vec<NotCarriedOut> {
     let nodes = readable(graph, Reader::Node(id));
-    let mut expressions = Vec::new();
-    for (field, formed) in effect.configuration() {
-        formed_expressions(
-            formed,
-            &configuration_position(place, field),
-            &mut expressions,
-        );
-    }
-    let mut things: Vec<NotCarriedOut> = (expressions.into_iter())
-        .filter_map(|(position, text)| read(text, position, Reader::Node(id), &nodes))
+    let mut things: Vec<NotCarriedOut> = (effect.configuration().iter())
+        .flat_map(|(field, formed)| match formed {
+            Formed::Literal(_) => Vec::new(),
+            Formed::Expression(expression) => read(
+                expression.text(),
+                configuration_position(place, field),
+                Reader::Node(id),
+                &nodes,
+            )
+            .into_iter()
+            .collect(),
+            // No checked graph of this build gives a configuration an object or a list, since the check refuses a literal of that form there. Such a value is read as a transform's value is, through the value as written, until the machine reads every value by its form.
+            Formed::Object(_) | Formed::List(_) => unread_in(
+                graph,
+                &formed.written(),
+                &configuration_position(place, field),
+                Reader::Node(id),
+            ),
+        })
         .collect();
     match effect.retry().exhausted() {
         Exhausted::Fail => {}
