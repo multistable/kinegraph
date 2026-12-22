@@ -13,9 +13,8 @@ use runs::{
     OpenJob, Phase, Reached, SecretNotFound, Settlement, State, Taken, Violation,
 };
 use serde_json::{Map, Value, json};
-use validator::Unmet;
+use validator::{Unmet, Validator};
 
-use crate::not_applied::{KindSchema, NotApplied, NotCarriedOut};
 use crate::phase::advance;
 use crate::values::configuration::resolve_configuration;
 use crate::values::reading::node_sources;
@@ -51,10 +50,6 @@ pub(crate) struct FailedAttempt {
 /// Starts the firing `firing` of the effect `effect`, whose node `node` stands at `place` in the document's `nodes`, at `now` (machine §5.2, types §2.5).
 ///
 /// Its configuration is worked out over what the node reads, a field that gives no value left out, and validated against its kind's `config`. Where an expression of it fails, the firing fails with `expression.failed`, and where the configuration does not pass, with `config.violated`, whose `details` are the violation counted from the configuration; nothing is asked for. Otherwise the job opens, with the configuration as it was resolved, and the step asks `run` for attempt 1, which must not start before `now`. This build reads no secret, so the configuration fills no position from one and the `run` names none.
-///
-/// # Errors
-///
-/// Returns [`NotApplied::NotCarriedOut`] where the validator cannot read `config`. The check refuses such a graph before it is made, so this is never met.
 pub(crate) fn first_attempt(
     graph: &Graph,
     state: &mut State,
@@ -63,18 +58,16 @@ pub(crate) fn first_attempt(
     effect: &Effect,
     firing: &Firing,
     now: Instant,
-) -> Result<Begun, NotApplied> {
+) -> Begun {
     let data = Value::Object(node_sources(graph, state, node.id(), now));
     let config = match resolve_configuration(effect, place, &data) {
         Ok(config) => config,
         Err(failed) => {
-            return Ok(Begun::Failed(errors::expression_failed(&failed.position)));
+            return Begun::Failed(errors::expression_failed(&failed.position));
         }
     };
-    let passed = held(effect.config_schema(), &Value::Object(config.clone()))
-        .map_err(|_| unreadable(node, KindSchema::Config))?;
-    if let Some(violation) = passed {
-        return Ok(Begun::Failed(errors::config_violated(&violation)));
+    if let Some(violation) = held(effect.config_validator(), &Value::Object(config.clone())) {
+        return Begun::Failed(errors::config_violated(&violation));
     }
     let job = job_key(&state.run, &firing.node, &firing.tag);
     let command = run(
@@ -95,37 +88,28 @@ pub(crate) fn first_attempt(
             secrets: Vec::new(),
         },
     );
-    Ok(Begun::Asked(command))
+    Begun::Asked(command)
 }
 
 /// Returns the state and the commands, before its end, of the step that takes the `attempt_settled` of `key` with `settlement` at `now`; or none where `key` is not the key of the newest attempt of a job that is open, as of an attempt that settled before, one after which another was asked for, or one that the run never asked for. Such an occurrence changes nothing and records no taken id (machine §5.3, §5.9).
 ///
 /// The attempt's key is taken, and the settlement is judged. A result is validated against the schema of `main`: one that passes closes the job, and the firing succeeds and emits it on `main`; one that does not is a failed attempt, with `result.violated`. A failure is judged against what the kind states (errors §4): one that does not pass is a failed attempt with `failure.violated`, which keeps what the failure said of another attempt. After a failed attempt, [`another_attempt`] decides: the step asks `run` for the next attempt under the job's key, with the configuration as it was resolved, not to start before `now` and [`wait_before`] it; or the job closes and the firing fails with the attempt's error. Every node that then becomes ready fires.
-///
-/// # Errors
-///
-/// Returns [`NotApplied::NotCarriedOut`] where the validator cannot read the schema of `main` or the schema of a stated failure's `details`. The start refuses such a graph, so this is never met.
 pub(crate) fn attempt_settled(
     graph: &Graph,
     state: &State,
     key: &AttemptKey,
     settlement: &Settlement,
     now: Instant,
-) -> Result<Option<(State, Vec<Command>)>, NotApplied> {
-    let Some((job, open)) =
-        (state.jobs.iter()).find(|(job, open)| attempt_key(job, open.attempt) == *key)
-    else {
-        return Ok(None);
-    };
+) -> Option<(State, Vec<Command>)> {
+    let (job, open) =
+        (state.jobs.iter()).find(|(job, open)| attempt_key(job, open.attempt) == *key)?;
     if state.firings.get(&open.firing).map(Reached::phase) != Some(Phase::Running) {
-        return Ok(None);
+        return None;
     }
     // A job that this build opens is an effect's, so a job of another node is none that it opened.
-    let Some((node, effect)) = effect_of(graph, &open.firing.node) else {
-        return Ok(None);
-    };
+    let (node, effect) = effect_of(graph, &open.firing.node)?;
     let (job, open) = (job.clone(), open.clone());
-    let judged = judged(node, effect, settlement)?;
+    let judged = judged(effect, settlement);
     let mut state = state.clone();
     state
         .taken
@@ -170,8 +154,8 @@ pub(crate) fn attempt_settled(
             advance(current, reached);
         }
     }
-    commands.extend(ready::fire_ready(graph, &mut state, now)?);
-    Ok(Some((state, commands)))
+    commands.extend(ready::fire_ready(graph, &mut state, now));
+    Some((state, commands))
 }
 
 /// Returns the number of the next attempt at a job after its attempt numbered `made` failed as `failed` says, or none where no other attempt is made (machine §5.3): another is made where the failure allows one and fewer than the `attempts` of `retry` have been made, counted from the job's first. The page's clause on `non_retryable_error_types` waits for the check to give that list, which it refuses so far.
@@ -252,11 +236,9 @@ fn effect_of<'g>(graph: &'g Graph, id: &Name) -> Option<(&'g Node, &'g Effect)> 
 }
 
 /// Returns what `settlement` of an attempt at the work of `effect`, of the node `node`, comes to (machine §5.3, errors §4).
-fn judged(node: &Node, effect: &Effect, settlement: &Settlement) -> Result<Judged, NotApplied> {
-    Ok(match settlement {
-        Settlement::Result(result) => match held(effect.main_schema(), result)
-            .map_err(|_| unreadable(node, KindSchema::Main))?
-        {
+fn judged(effect: &Effect, settlement: &Settlement) -> Judged {
+    match settlement {
+        Settlement::Result(result) => match held(effect.main_validator(), result) {
             None => Judged::Passed(result.clone()),
             Some(violation) => Judged::Failed(FailedAttempt {
                 error: errors::result_violated(&violation),
@@ -264,7 +246,7 @@ fn judged(node: &Node, effect: &Effect, settlement: &Settlement) -> Result<Judge
                 named: None,
             }),
         },
-        Settlement::Failure(failure) => match failure_violation(node, effect, failure)? {
+        Settlement::Failure(failure) => match failure_violation(effect, failure) {
             None => Judged::Failed(FailedAttempt {
                 error: failure.error.clone(),
                 retryable: failure.retryable,
@@ -276,7 +258,7 @@ fn judged(node: &Node, effect: &Effect, settlement: &Settlement) -> Result<Judge
                 named: failure.retry_after_seconds,
             }),
         },
-    })
+    }
 }
 
 /// Returns whether another attempt may follow an attempt that the engine failed with `made`, by its row's last column (errors §3.1): allowed, not allowed, or as `said`, the failure that did not pass, said.
@@ -291,16 +273,15 @@ fn engine_retryable(made: EngineErrorType, said: Option<&Failure>) -> bool {
 /// Returns nothing where `failure` passes what `effect`'s kind states, or the violation that describes it, counted from the failure (errors §4).
 ///
 /// A failure passes where its error type is one that the kind states, with the `details` that it states for it, and none where it states none; or one of the four that a library or a provider makes, with the `details` that its row of errors §3.1 states. A stated type whose failure holds no `details` though its kind states them does not pass: an error holds the `details` that its type states (errors §1).
-fn failure_violation(
-    node: &Node,
-    effect: &Effect,
-    failure: &Failure,
-) -> Result<Option<Violation>, NotApplied> {
+fn failure_violation(effect: &Effect, failure: &Failure) -> Option<Violation> {
     let error_type = &failure.error.error_type;
-    let schema = if let Some(stated) = effect.failures().get(error_type) {
-        stated.details.clone()
+    let row;
+    let read = if effect.failures().contains_key(error_type) {
+        effect.details_validator(error_type).map(Ok)
     } else if let Some(made) = EngineErrorType::of(error_type).filter(|made| made.in_a_failure()) {
-        row_details(made)
+        // A row's schema is its type's in the published language, which the validator reads, as the tests that pass a failure of each row's type hold; one that it did not read is answered below as details that do not pass.
+        row = row_details(made).map(|schema| Validator::new(&Value::Object(schema)));
+        row.as_ref().map(Result::as_ref)
     } else {
         let types = (effect.failures().keys().cloned())
             .chain(
@@ -310,14 +291,14 @@ fn failure_violation(
             )
             .map(|error_type| Value::String(error_type.0))
             .collect();
-        return Ok(Some(violation(&Unmet {
+        return Some(violation(&Unmet {
             at: Pointer::root().key("type"),
             keyword: "enum".to_owned(),
             keyword_at: Pointer::root().key("enum"),
             expected: Some(Value::Array(types)),
             found: Found::String,
             of_a_key: false,
-        })));
+        }));
     };
     let details_at = Pointer::root().key("details");
     let unmet = |keyword: &str, expected: Value, found: Found| {
@@ -330,25 +311,16 @@ fn failure_violation(
             of_a_key: false,
         }))
     };
-    Ok(match (schema, &failure.error.details) {
+    match (read, &failure.error.details) {
         (None, None) => None,
-        (None, Some(_)) => unmet("false", Value::Bool(false), Found::Object),
+        (None | Some(Err(_)), Some(_)) => unmet("false", Value::Bool(false), Found::Object),
         (Some(_), None) => unmet("required", json!(["details"]), Found::Missing),
-        (Some(schema), Some(details)) => held(&schema, &Value::Object(details.clone()))
-            // A stated schema that the validator cannot read is refused at the start, and a row's is its type's in the published language, which the validator reads, so this is never met.
-            .map_err(|_| {
-                unreadable(
-                    node,
-                    KindSchema::Details {
-                        error_type: error_type.clone(),
-                    },
-                )
-            })?
+        (Some(Ok(validator)), Some(details)) => held(validator, &Value::Object(details.clone()))
             .map(|violation| Violation {
                 at: (violation.at.steps()).fold(details_at.clone(), |at, step| at.key(&step)),
                 ..violation
             }),
-    })
+    }
 }
 
 /// Returns the schema of the `details` that the row of errors §3.1 states for `made`, one of the four that a library or a provider makes, each as its type of the published language states it, or none where it states none: `attempt.crashed`, and every type that is not of the four, whose `details` no failure is judged by here.
@@ -383,12 +355,4 @@ fn row_details(made: EngineErrorType) -> Option<Map<String, Value>> {
         | EngineErrorType::EngineLost
         | EngineErrorType::SubscriptionNoResult => None,
     }
-}
-
-/// Returns the refusal of the graph whose node `node` states, through its kind, the schema `schema` that the validator cannot read.
-fn unreadable(node: &Node, schema: KindSchema) -> NotApplied {
-    NotApplied::NotCarriedOut(vec![NotCarriedOut::Schema {
-        node: node.id().clone(),
-        schema,
-    }])
 }
