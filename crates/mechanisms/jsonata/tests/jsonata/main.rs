@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The checks of `JSONata` and its paths: the bounds that a text is refused past, how deep a tree is counted, what an expression may not name, what it gives and reads, how it compares two values and what it does with one that is missing, which expressions are paths, and what a path reads.
+//! The checks of `JSONata` and its paths: the bounds that a text is refused past, how deep a tree is counted, what an expression may not name, what it gives and reads, how it compares two values and what it does with one that is missing, which expressions are paths, what a path reads, and the signatures of its functions.
 
 #[cfg(test)]
 use kinegraph_jsonata::Bounds;
@@ -26,6 +26,8 @@ mod paths;
 mod reading;
 #[cfg(test)]
 mod refused;
+#[cfg(test)]
+mod signatures;
 #[cfg(test)]
 mod texts;
 

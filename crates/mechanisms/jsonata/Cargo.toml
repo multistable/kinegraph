@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-jsonata"
-description = "JSONata and its paths: each text parsed once into a tree, refused before anything is evaluated where it passes its bounds or writes what it may not, worked out for what it gives and reads, and evaluated over a JSON value."
+description = "JSONata and its paths: each text parsed once into a tree, refused before anything is evaluated where it passes its bounds or writes what it may not, worked out for what it gives and reads, whether a call takes its context, by its function's signature, and evaluated over a JSON value."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
