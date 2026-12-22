@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 //! How a worker takes jobs, beats for their attempts and settles them, against the test server; the twin of the Python package's `test_worker_served.py`.
 //!
-//! How a worker asks a refused call again, and which refusals end it, is in `refused.rs`; what it refuses to start with, and where it finds its secrets, in `started.rs`; how a signal stops a program's worker in `tests/sdk/worker.rs`. Each worker here ends where the test server refuses a `take` for good. Python's test of work that ends cancelled unasked has no twin: a handler's future cannot end cancelled by itself.
+//! How a worker asks a refused call again, and which refusals end it, is in `refused.rs`; what it refuses to start with, and where it finds its secrets, in `started.rs`; how a signal stops a program's worker in `tests/sdk/worker.rs`, but for the twin of `test_worker_stopped.py`'s stop while a beat waits, which stands here, since the wait that it stops is the library's pace, which the tests shorten. Each worker here ends where the test server refuses a `take` for good. Python's test of work that ends cancelled unasked has no twin: a handler's future cannot end cancelled by itself.
 
 use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::desk::{Desk, Reply, answered, go_on};
+use super::desk::{Desk, Reply, answered, go_on, raw};
+use super::given::{ran, told};
 use super::{
     NAMED, beat, by_call, calls, done, ending, job, jobs, kind, lines, order, plain, refusal,
     served, started, take, wait,
 };
-use crate::worker::NotRun;
+use crate::worker::{NotRun, Pace};
 use crate::{Failed, Job, Worker};
 
 use super::{Order, Slip};
@@ -252,4 +253,58 @@ fn a_job_of_a_kind_that_the_worker_does_not_carry_is_said_and_not_settled() {
         "the job of the attempt at {NAMED} is of a kind that the worker does not carry: it settles nothing, and its attempt ends as lost"
     );
     assert_eq!(lines(), [said.clone(), said]);
+}
+
+/// A stop that arrives while a refused `beat` waits to be asked again settles nothing.
+///
+/// Scenario: a worker's attempt waits, its beat gets no reply, and the worker is stopped a tenth of a second into the second that it waits to ask again, as `run()` is by `SIGTERM`; it beats every twentieth of a second, and waits a second after a refusal.
+///
+/// Expected behavior:
+/// - `serve` returns, at its stop, once the work has ended, before the beat would be asked again;
+/// - the beat is not asked again, and nothing is settled;
+/// - the worker says that it waits, and that the stop cancels the work.
+#[test]
+fn a_signal_stops_a_worker_whose_beat_waits_to_be_asked_again() {
+    let desk = Desk::serving(None);
+    by_call(
+        &desk,
+        vec![
+            ("take", jobs(&[job("k1", "shop.wait@1", None, None, &[])])),
+            ("beat", raw(b"")),
+        ],
+    );
+    let worker = Worker {
+        pace: Pace {
+            beat: Duration::from_millis(50),
+            first_wait: Duration::from_secs(1),
+            last_wait: Duration::from_secs(1),
+        },
+        ..Worker::default()
+            .carry(wait())
+            .server(&desk.address)
+            .space("shop")
+    };
+    let stop = async {
+        while desk.asked().len() < 2 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    };
+    lines();
+
+    let ended = ran(worker.serve(&told(&[]), stop));
+
+    assert!(ended.is_ok(), "{ended:?}");
+    let kinds = ["shop.wait@1"];
+    assert_eq!(calls(&desk), [take(1, 60, &kinds), beat()]);
+    let since = desk.asked()[1].at.elapsed();
+    assert!(since < Duration::from_secs(1), "{since:?}");
+    assert_eq!(done().1.len(), 1);
+    assert_eq!(
+        lines(),
+        [
+            "`beat` is refused as `server_unreachable`: asking again after 1.0 seconds, and again until it is answered".to_owned(),
+            format!("the work of the attempt at {NAMED} is cancelled: the worker stopped"),
+        ]
+    );
 }
