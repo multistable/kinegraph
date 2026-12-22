@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The manifest that `effect` works out of a handler's types and of what is stated beside them, held to the schema of a manifest and to the check.
 
+use std::time::Duration;
+
 use check::{check_manifest, parse};
 use kinegraph_sdk::{ConnectionField, Failed, Job, Retryable, StatedFailure, effect};
 use schemars::JsonSchema;
@@ -121,7 +123,7 @@ async fn closes(_job: Job, config: Refund) -> Result<Receipt, Failed> {
     };
     Err(CLOSED
         .failed_with(message, Retryable::Yes, &window)
-        .retry_after(60.5))
+        .retry_after(Duration::from_millis(60_500)))
 }
 
 /// A failure is stated with the schema of its details as they are written, and the handler gives one back with them.
@@ -164,8 +166,11 @@ fn a_failure_is_stated_with_the_schema_of_its_details() {
         ("shop.closed", "closed for o1 until nine", Retryable::Yes)
     );
     assert_eq!(
-        (failed.details(), failed.retry_after_seconds()),
-        (Some(&json!({"opensAt": "09:00"})), Some(60.5))
+        (failed.details(), failed.wait()),
+        (
+            Some(&json!({"opensAt": "09:00"})),
+            Some(Duration::from_millis(60_500))
+        )
     );
 }
 

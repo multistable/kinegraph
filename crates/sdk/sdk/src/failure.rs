@@ -5,6 +5,7 @@
 
 use std::fmt;
 use std::marker::PhantomData;
+use std::time::Duration;
 
 use schemars::JsonSchema;
 use schemars::generate::Contract;
@@ -88,7 +89,7 @@ impl<D> StatedFailure<D> {
                 message,
                 retryable,
                 details,
-                retry_after_seconds: None,
+                retry_after: None,
             }),
         }
     }
@@ -180,14 +181,14 @@ struct Said {
     /// The error's details.
     details: Given,
     /// How long to wait before another attempt, where the code knows.
-    retry_after_seconds: Option<f64>,
+    retry_after: Option<Duration>,
 }
 
 impl Failed {
-    /// Returns the failure with how long to wait before another attempt, in seconds, where the code knows.
+    /// Returns the failure with how long to wait before another attempt, where the code knows.
     #[must_use]
-    pub fn retry_after(mut self, seconds: f64) -> Self {
-        self.said.retry_after_seconds = Some(seconds);
+    pub fn retry_after(mut self, wait: Duration) -> Self {
+        self.said.retry_after = Some(wait);
         self
     }
 
@@ -227,10 +228,10 @@ impl Failed {
         }
     }
 
-    /// Returns how long to wait before another attempt, in seconds, or none.
+    /// Returns how long to wait before another attempt, or none.
     #[must_use]
-    pub fn retry_after_seconds(&self) -> Option<f64> {
-        self.said.retry_after_seconds
+    pub fn wait(&self) -> Option<Duration> {
+        self.said.retry_after
     }
 }
 

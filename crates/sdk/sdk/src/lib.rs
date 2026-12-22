@@ -5,11 +5,15 @@
 //!
 //! The library imports the published language alone (`crates/map.toml`), so a kind's author takes no part of the engine with it.
 
+mod attempt;
 mod effect;
 mod failure;
 mod job;
 mod manifested;
+mod read;
+mod secret;
 pub mod takes;
+mod withheld;
 mod worker;
 
 pub use effect::{Effect, effect};
@@ -17,4 +21,6 @@ pub use failure::{Details, Failed, NoDetails, Retryable, StatedFailure};
 pub use graphs::{ConnectionField, Exhausted, Retry};
 pub use job::Job;
 pub use manifested::NotAnEffect;
+pub use secret::NotInForm;
+pub use withheld::Withheld;
 pub use worker::{NotCarried, Worker};

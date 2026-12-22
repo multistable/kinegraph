@@ -177,7 +177,7 @@ fn a_type_or_an_example_that_no_manifest_states_is_refused() {
             "Open: a configuration is an exact object, so its type is a struct that says `#[serde(deny_unknown_fields)]`".to_owned(),
             "Plain: a configuration is an exact object, so its type is a struct that says `#[serde(deny_unknown_fields)]`".to_owned(),
             "Misnamed: `x-takes` is `\"literal\"`, and a position is marked by `kinegraph_sdk::takes`: `expression`, `template` or `secret`".to_owned(),
-            "an example's configuration, as the manifest writes it, is not read by `Stamped`: unknown field `stamped`, expected `order_id`. A type may write what it does not read, such as a field that serde skips as it reads".to_owned(),
+            "an example's configuration, as the manifest writes it, is not read by `Stamped`: it expected one of the fields `order_id` at `/stamped`, and found string. A type may write what it does not read, such as a field that serde skips as it reads".to_owned(),
             "an example's configuration holds an object with the key `$expr`, which a document reads as an expression, and an example's configuration holds literals alone (manifest §4)".to_owned(),
             "an example's output cannot be written as JSON: key must be a string".to_owned(),
             "shop.order@1: a kind of a handler's library holds one example at least (manifest §4)".to_owned(),
