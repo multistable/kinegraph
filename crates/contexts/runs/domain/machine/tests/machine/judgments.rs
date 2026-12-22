@@ -80,11 +80,11 @@ fn a_settlement_is_judged_against_what_its_kind_states() {
 
 /// A failure of one of the four types that a library or a provider makes passes, whatever the kind states, with the `details` that its row of errors §3.1 states, and with no others; each row is the one that its type of `runs` states, as a violation's is `runs::Violation`'s (errors §1, §4).
 ///
-/// Scenario: runs of `refunding` whose node says `retry: {"attempts": 1}`; attempt 1 settles with, in turn: `attempt.crashed`, with no `details` and with `{"why": 1}`; `secret.not_found` with `{"name": "k", "what": "file"}`, with a key too many, with no `what`, and with a `what` that is none of the four words; `connection.not_found` with `{"name": "crm"}`, with a `name` that is a number, and with a secret's `what` beside its name; and `config.violated` with a violation, with one whose `at` is no pointer, and with one whose `found` is no word of a violation's.
+/// Scenario: runs of `refunding` whose node says `retry: {"attempts": 1}`; attempt 1 settles with, in turn: `attempt.crashed`, with no `details` and with `{"why": 1}`; `secret.not_found` with `{"name": "k", "what": "file"}`, with no `details`, with a key too many, with no `what`, and with a `what` that is none of the four words; `connection.not_found` with `{"name": "crm"}`, with a `name` that is a number, and with a secret's `what` beside its name; and `config.violated` with a violation, with one whose `at` is no pointer, and with one whose `found` is no word of a violation's.
 ///
 /// Expected behavior:
 /// - `attempt.crashed` with no `details`, the `secret.not_found` and the `connection.not_found` that their rows state, and the violation fail `refund` with their own error;
-/// - each other fails it with `failure.violated`: `attempt.crashed` with `details` at `/details`, expecting "no value", since its row states none; at `/details/more`, expecting "no key of this name"; at `/details/what`, expecting "this key, which is required", and there again, for a word that is none of `runs::SecretNotFound`'s, expecting "a value that exactly one schema of \"oneOf\" takes"; at `/details/name`; at `/details/what` of a connection, expecting "no key of this name"; at `/details/at`, expecting the pattern of a pointer; and at `/details/found`, for a word that is none of `runs::Violation`'s, expecting the same;
+/// - each other fails it with `failure.violated`: `attempt.crashed` with `details` at `/details`, expecting "no value", since its row states none; at `/details`, expecting "this key, which is required", for a `secret.not_found` with none, since its row states them; at `/details/more`, expecting "no key of this name"; at `/details/what`, expecting "this key, which is required", and there again, for a word that is none of `runs::SecretNotFound`'s, expecting "a value that exactly one schema of \"oneOf\" takes"; at `/details/name`; at `/details/what` of a connection, expecting "no key of this name"; at `/details/at`, expecting the pattern of a pointer; and at `/details/found`, for a word that is none of `runs::Violation`'s, expecting the same;
 /// - in each, attempt 1's key is taken.
 #[test]
 fn a_library_type_s_failure_is_held_to_its_row() {
@@ -106,6 +106,11 @@ fn a_library_type_s_failure_is_held_to_its_row() {
             "attempt.crashed",
             json!({"why": 1}),
             violated("/details", "no value", "object"),
+        ),
+        (
+            "secret.not_found",
+            Value::Null,
+            violated("/details", required, "missing"),
         ),
         (
             "secret.not_found",

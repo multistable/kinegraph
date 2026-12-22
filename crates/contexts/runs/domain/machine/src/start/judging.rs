@@ -5,7 +5,7 @@
 //!
 //! A trigger's `input_mapping` that reads a source other than `event` is refused by `apply` of the `started`, whole, as not carried out (document §7, item 14). One that gives no value for it, as `input.x` alone does, is refused here first, at `input`, with no violation, since the check does not judge what a mapping reads yet: the judging refuses what the mapping gives, not what it reads, and a start of such a graph never reaches `apply`.
 //!
-//! A schema that the validator cannot read refuses its step with no violation, since the event or the input cannot be judged against it. A checked graph gives no `event_schema` and no `input_schema` that the validator cannot read, since the check refuses one, so this is never met.
+//! A refusal leaves its violation out at `workflow`, and at `input` where the mapping fails or gives no value; at `event`, and at `input` where the input does not pass `input_schema`, it carries the violation that the validator which the graph hands out describes.
 
 use access::Space;
 use check::{Graph, Node, Shape, Trigger};
@@ -39,11 +39,9 @@ pub fn judge_start(
     let refused = |step: StartStep, violation| StartRefusal { step, violation };
     let (place, node, taken) =
         triggered(graph, trigger).ok_or_else(|| refused(StartStep::Workflow, None))?;
-    if let Some(schema) = taken.event_schema() {
-        let passed = held(schema, &event).map_err(|_| refused(StartStep::Event, None))?;
-        if let Some(violation) = passed {
-            return Err(refused(StartStep::Event, Some(violation)));
-        }
+    if let Some(violation) = (taken.event_validator()).and_then(|validator| held(validator, &event))
+    {
+        return Err(refused(StartStep::Event, Some(violation)));
     }
     let input = match taken.input_mapping() {
         None => event.clone(),
@@ -55,11 +53,9 @@ pub fn judge_start(
                 .ok_or_else(|| refused(StartStep::Input, None))?
         }
     };
-    if let Some(schema) = graph.input_schema() {
-        let passed = held(schema, &input).map_err(|_| refused(StartStep::Input, None))?;
-        if let Some(violation) = passed {
-            return Err(refused(StartStep::Input, Some(violation)));
-        }
+    if let Some(violation) = (graph.input_validator()).and_then(|validator| held(validator, &input))
+    {
+        return Err(refused(StartStep::Input, Some(violation)));
     }
     Ok(Occurrence::Started {
         run,
