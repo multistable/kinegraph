@@ -74,8 +74,7 @@ impl SecretRead {
     /// # Examples
     ///
     /// ```
-    /// use kinegraph_runs::SecretRead;
-    /// use pointer::Pointer;
+    /// use kinegraph_runs::{Pointer, SecretRead};
     ///
     /// let name = "shop_key".parse().unwrap();
     /// assert!(SecretRead::new(name, Pointer::root()).is_none());
