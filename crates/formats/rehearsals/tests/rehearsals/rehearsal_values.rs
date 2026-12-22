@@ -225,50 +225,62 @@ pub(crate) fn rehearsals() -> [Rehearsed; 3] {
     ]
 }
 
-/// Returns a scenario's refusal with one thing of each reason that this build writes, in the order of the page's items.
-pub(crate) fn refusal() -> ScenarioRefusal {
+/// Returns a scenario's refusals, each of what the first item of scenario §6 that it does not meet finds: of item 1, the file's two findings, two keys named a second time, and the one violation of a scenario as a value; of item 2, a document that cannot be read, and one that the check refuses; and of items 3 to 5, read together, one refusal with a trigger that the document does not have and one thing of each other reason, and one with no trigger, which stands where `trigger` would. Each holds its things in the order of the scenario's fields (§1), a list's entries in their order, and stand-ins by their nodes' ids as bytes compare: `desk`, `notify`, `pick`, `refnud`, `refund`, `total`.
+pub(crate) fn refusals() -> [ScenarioRefusal; 6] {
+    let one = |reason: Unfit| ScenarioRefusal {
+        reasons: vec![reason],
+    };
+    [
+        one(Unfit::FileRefused {
+            findings: vec![
+                Finding {
+                    at: pointer("/stand_ins/refund"),
+                    message: "The key \"refund\" is named a second time in this object.".to_owned(),
+                },
+                Finding {
+                    at: pointer("/expect/status"),
+                    message: "The key \"status\" is named a second time in this object.".to_owned(),
+                },
+            ],
+        }),
+        one(Unfit::Malformed {
+            violation: Violation {
+                at: pointer("/stand_in"),
+                expected: "no key of this name".to_owned(),
+                found: Found::Object,
+            },
+        }),
+        one(Unfit::DocumentUnreadable {
+            at: pointer("/document"),
+        }),
+        one(Unfit::DocumentRefused {
+            at: pointer("/document"),
+            findings: vec![Finding {
+                at: pointer("/nodes/0/kind"),
+                message: "The kind `shop.refnud@1` is not in the lock file.".to_owned(),
+            }],
+        }),
+        of_items_three_to_five(),
+        ScenarioRefusal {
+            reasons: vec![
+                Unfit::NoTrigger { at: pointer("") },
+                Unfit::StandInNotTaken {
+                    at: pointer("/stand_ins/total"),
+                },
+            ],
+        },
+    ]
+}
+
+/// Returns the refusal of items 3 to 5 of scenario §6 that holds a trigger that the document does not have and one thing of each other reason of those items, in the order of the scenario's fields, `refund`'s error twice: once of a type that its node cannot fail with, and once with details that do not pass.
+fn of_items_three_to_five() -> ScenarioRefusal {
     ScenarioRefusal {
         reasons: vec![
-            Unfit::Malformed {
-                violation: Violation {
-                    at: pointer("/stand_in"),
-                    expected: "no key of this name".to_owned(),
-                    found: Found::Object,
-                },
-            },
-            Unfit::DocumentUnreadable {
-                at: pointer("/document"),
-            },
-            Unfit::DocumentRefused {
-                at: pointer("/document"),
-                findings: vec![Finding {
-                    at: pointer("/nodes/0/kind"),
-                    message: "The kind `shop.refnud@1` is not in the lock file.".to_owned(),
-                }],
-            },
-            Unfit::NoTrigger { at: pointer("") },
             Unfit::UnknownTrigger {
                 at: pointer("/trigger"),
             },
-            Unfit::UnknownNode {
-                at: pointer("/stand_ins/refnud"),
-            },
-            Unfit::StandInNotTaken {
-                at: pointer("/stand_ins/total"),
-            },
-            Unfit::StandInOfAnotherShape {
-                at: pointer("/stand_ins/pick"),
-            },
             Unfit::UnknownPort {
                 at: pointer("/stand_ins/desk/emits/0/port"),
-            },
-            Unfit::PayloadRefused {
-                at: pointer("/stand_ins/refund/attempts/1/output"),
-                violation: violation(),
-            },
-            Unfit::ErrorRefused {
-                at: pointer("/stand_ins/refund/attempts/0/error"),
-                violation: None,
             },
             Unfit::ErrorRefused {
                 at: pointer("/stand_ins/notify/error"),
@@ -278,11 +290,31 @@ pub(crate) fn refusal() -> ScenarioRefusal {
                     found: Found::Missing,
                 }),
             },
+            Unfit::StandInOfAnotherShape {
+                at: pointer("/stand_ins/pick"),
+            },
+            Unfit::UnknownNode {
+                at: pointer("/stand_ins/refnud"),
+            },
+            Unfit::ErrorRefused {
+                at: pointer("/stand_ins/refund/attempts/0/error"),
+                violation: None,
+            },
+            Unfit::PayloadRefused {
+                at: pointer("/stand_ins/refund/attempts/1/output"),
+                violation: violation(),
+            },
+            Unfit::StandInNotTaken {
+                at: pointer("/stand_ins/total"),
+            },
             Unfit::UnknownNode {
                 at: pointer("/expect/tokens/0/node"),
             },
             Unfit::UnknownPort {
                 at: pointer("/expect/tokens/1/port"),
+            },
+            Unfit::UnknownEdge {
+                at: pointer("/expect/receipts/0/edge"),
             },
         ],
     }

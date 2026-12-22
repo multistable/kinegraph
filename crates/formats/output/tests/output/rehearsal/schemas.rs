@@ -38,7 +38,7 @@ fn with(value: &Value, parent: &str, member: &str, to: Option<Value>) -> Value {
 
 /// What the types write passes its schema: a scenario its file's, and what a rehearsal gives and a refusal their definitions and the schema's root.
 ///
-/// Scenario: the scenario with only what it needs and the one that gives every field are validated against `contracts/schemas/scenario.v1.json`; a rehearsal that ended, one that stopped unanswered and one whose start was refused against the definition `Rehearsed` of `contracts/schemas/rehearsal.v1.json`, and a refusal with one thing of each reason against `ScenarioRefusal`, each read alone, and each against the schema's root.
+/// Scenario: the scenario with only what it needs and the one that gives every field are validated against `contracts/schemas/scenario.v1.json`; a rehearsal that ended, one that stopped unanswered and one whose start was refused against the definition `Rehearsed` of `contracts/schemas/rehearsal.v1.json`, and the six refusals, of item 1, of item 2 and of items 3 to 5, with one thing of each reason among them, against `ScenarioRefusal`, each read alone, and each against the schema's root.
 ///
 /// Expected behavior:
 /// - each passes, with no complaint.
@@ -56,7 +56,11 @@ fn every_value_that_the_types_write_passes_its_schema() {
         .iter()
         .map(|rehearsed| ("Rehearsed", written(rehearsed)))
         .collect();
-    given.push(("ScenarioRefusal", written(&values::refusal())));
+    given.extend(
+        values::refusals()
+            .iter()
+            .map(|refusal| ("ScenarioRefusal", written(refusal))),
+    );
     for (definition, value) in given {
         assert_eq!(
             complaints_of_at(REHEARSAL, definition, &value),
@@ -127,9 +131,9 @@ fn a_scenario_s_schema_takes_what_the_page_allows_and_nothing_else() {
     }
 }
 
-/// What a rehearsal gives holds what its way of stopping holds: an ended or unanswered rehearsal needs its record, an unanswered or refused one has no difference, and a refusal holds at least one thing, each of a reason that the page's items name, with what that reason needs. A member that no case holds is read past (API §1, §9).
+/// What a rehearsal gives holds what its way of stopping holds: an ended or unanswered rehearsal needs its record, and an unanswered or refused one has no difference. A member that no case holds is read past (API §1, §9).
 ///
-/// Scenario: the values are planted with one fault at a time and validated against their definitions: an ended rehearsal with no `record`, and with no `differences`; an unanswered one with no `node`, and with a difference; a refused one with no `refusal`, and with a difference; a rehearsal that stopped `waiting`, which this build does not write; a difference with no `at`; a refusal with no thing; a thing of a reason that the page does not name; a `document_refused` with no `findings`; and a `payload_violated` with no `violation`. Then an ended rehearsal and a refusal with a member that no case holds.
+/// Scenario: the values are planted with one fault at a time and validated against their definitions: an ended rehearsal with no `record`, and with no `differences`; an unanswered one with no `node`, and with a difference; a refused one with no `refusal`, and with a difference; a rehearsal that stopped `waiting`, which this build does not write; and a difference with no `at`. Then an ended rehearsal and a refusal with a member that no case holds.
 ///
 /// Expected behavior:
 /// - each planted value has a complaint;
@@ -137,7 +141,7 @@ fn a_scenario_s_schema_takes_what_the_page_allows_and_nothing_else() {
 #[test]
 fn a_rehearsal_holds_what_its_way_of_stopping_holds() {
     let [ended, unanswered, refused] = values::rehearsals().map(|rehearsed| written(&rehearsed));
-    let refusal = written(&values::refusal());
+    let refusal = written(&values::refusals()[4]);
     let difference = ended["differences"][0].clone();
     let planted = [
         ("Rehearsed", with(&ended, "", "record", None)),
@@ -162,27 +166,6 @@ fn a_rehearsal_holds_what_its_way_of_stopping_holds() {
             with(&ended, "", "stopped", Some(json!("waiting"))),
         ),
         ("Rehearsed", with(&ended, "/differences/0", "at", None)),
-        (
-            "ScenarioRefusal",
-            with(&refusal, "", "reasons", Some(json!([]))),
-        ),
-        (
-            "ScenarioRefusal",
-            with(
-                &refusal,
-                "/reasons/1",
-                "reason",
-                Some(json!("document_lost")),
-            ),
-        ),
-        (
-            "ScenarioRefusal",
-            with(&refusal, "/reasons/2", "findings", None),
-        ),
-        (
-            "ScenarioRefusal",
-            with(&refusal, "/reasons/9", "violation", None),
-        ),
     ];
     for (definition, value) in planted {
         assert_ne!(
@@ -229,5 +212,39 @@ fn the_reader_and_the_scenario_s_schema_admit_the_same_given_instants() {
     for text in GIVEN_REFUSED_FOR_CALENDAR {
         assert!(text.parse::<GivenInstant>().is_err(), "{text:?}");
         assert_eq!(at(text), Ok(Vec::new()), "{text:?}");
+    }
+}
+
+/// A scenario's refusal holds at least one thing, each of a reason that the page's items name, with what that reason needs.
+///
+/// Scenario: the refusals are planted with one fault at a time and validated against the definition `ScenarioRefusal` of `contracts/schemas/rehearsal.v1.json`: a refusal with no thing; a thing of a reason that the page does not name; a `file_refused` with no `findings`, and with none in them; a `document_refused` with no `findings`, and with none in them; a `payload_refused` with no `violation`; and an `unknown_edge` with no `at`.
+///
+/// Expected behavior:
+/// - each planted value has a complaint.
+#[test]
+fn a_refusal_holds_what_each_of_its_reasons_holds() {
+    let [file_refused, _, _, document_refused, refusal, _] =
+        values::refusals().map(|refusal| written(&refusal));
+    let planted = [
+        with(&refusal, "", "reasons", Some(json!([]))),
+        with(
+            &refusal,
+            "/reasons/1",
+            "reason",
+            Some(json!("document_lost")),
+        ),
+        with(&file_refused, "/reasons/0", "findings", None),
+        with(&file_refused, "/reasons/0", "findings", Some(json!([]))),
+        with(&document_refused, "/reasons/0", "findings", None),
+        with(&document_refused, "/reasons/0", "findings", Some(json!([]))),
+        with(&refusal, "/reasons/6", "violation", None),
+        with(&refusal, "/reasons/10", "at", None),
+    ];
+    for value in planted {
+        assert_ne!(
+            complaints_of_at(REHEARSAL, "ScenarioRefusal", &value),
+            Ok(Vec::new()),
+            "{value}"
+        );
     }
 }

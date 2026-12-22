@@ -122,37 +122,51 @@ fn a_rehearsal_writes_how_it_stopped_with_what_that_way_holds() {
     );
 }
 
-/// A scenario's refusal writes each thing that does not fit under `reasons`, each by its `reason` with its pointer into the scenario, and with the violation or the check's findings where its reason holds them (scenario §6).
+/// A scenario's refusal writes what it finds under `reasons`, each thing by its `reason`, with its pointer into the scenario where it has one, and with the violation or the check's findings where its reason holds them; and it holds what the first item of scenario §6 that the scenario does not meet finds, in the page's order.
 ///
-/// Scenario: a refusal that holds one thing of each reason that this build writes, and the error of a stand-in twice, once of a type that its node cannot fail with and once with details that do not pass, is written as JSON.
+/// Scenario: the six refusals of the values are written as JSON: of item 1, the file's two findings, and a malformed scenario; of item 2, a document that cannot be read, and one that the check refuses; of items 3 to 5, one with each reason that those items name, and one with no trigger.
 ///
 /// Expected behavior:
-/// - it is exactly `{"reasons": […]}`, in the order of the page's items;
-/// - `malformed` holds its violation alone, whose `at` is the place in the scenario;
-/// - `document_refused` holds the check's finding; `payload_refused` its violation; `error_refused` a violation only where the details do not pass;
-/// - each other holds its `at` alone; `no_trigger`'s is the scenario's root, the empty pointer.
+/// - each is exactly `{"reasons": […]}`;
+/// - `file_refused` holds the check's findings alone, each with its own `at`; `malformed` its violation alone, whose `at` is the place in the scenario;
+/// - an item 1's or an item 2's refusal holds one thing;
+/// - the refusal of items 3 to 5 holds its things in the order of the scenario's fields: `trigger`, then the stand-ins by their nodes' ids as bytes compare (`desk`, `notify`, `pick`, `refnud`, `refund`, `total`), `refund`'s attempts in their order, then `expect`'s `tokens` and `receipts` in theirs;
+/// - `no_trigger`'s `at` is the scenario's root, the empty pointer, and it stands where `trigger` would, first;
+/// - `document_refused` holds the check's finding; `payload_refused` its violation; `error_refused` a violation only where the details do not pass; each other holds its `at` alone.
 #[test]
-fn a_refusal_writes_each_thing_that_does_not_fit_by_its_reason() {
+fn a_refusal_writes_what_the_first_item_that_is_not_met_finds_in_the_page_s_order() {
     let violation = json!({"at": "/cents", "expected": "an integer", "found": "string"});
     assert_eq!(
-        written(&values::refusal()),
-        json!({"reasons": [
-            {"reason": "malformed", "violation": {"at": "/stand_in", "expected": "no key of this name", "found": "object"}},
-            {"reason": "document_unreadable", "at": "/document"},
-            {"reason": "document_refused", "at": "/document", "findings": [
+        values::refusals().map(|refusal| written(&refusal)),
+        [
+            json!({"reasons": [{"reason": "file_refused", "findings": [
+                {"at": "/stand_ins/refund", "message": "The key \"refund\" is named a second time in this object."},
+                {"at": "/expect/status", "message": "The key \"status\" is named a second time in this object."}
+            ]}]}),
+            json!({"reasons": [
+                {"reason": "malformed", "violation": {"at": "/stand_in", "expected": "no key of this name", "found": "object"}}
+            ]}),
+            json!({"reasons": [{"reason": "document_unreadable", "at": "/document"}]}),
+            json!({"reasons": [{"reason": "document_refused", "at": "/document", "findings": [
                 {"at": "/nodes/0/kind", "message": "The kind `shop.refnud@1` is not in the lock file."}
-            ]},
-            {"reason": "no_trigger", "at": ""},
-            {"reason": "unknown_trigger", "at": "/trigger"},
-            {"reason": "unknown_node", "at": "/stand_ins/refnud"},
-            {"reason": "stand_in_not_taken", "at": "/stand_ins/total"},
-            {"reason": "stand_in_of_another_shape", "at": "/stand_ins/pick"},
-            {"reason": "unknown_port", "at": "/stand_ins/desk/emits/0/port"},
-            {"reason": "payload_refused", "at": "/stand_ins/refund/attempts/1/output", "violation": violation},
-            {"reason": "error_refused", "at": "/stand_ins/refund/attempts/0/error"},
-            {"reason": "error_refused", "at": "/stand_ins/notify/error", "violation": {"at": "/details/name", "expected": "this key, which is required", "found": "missing"}},
-            {"reason": "unknown_node", "at": "/expect/tokens/0/node"},
-            {"reason": "unknown_port", "at": "/expect/tokens/1/port"}
-        ]})
+            ]}]}),
+            json!({"reasons": [
+                {"reason": "unknown_trigger", "at": "/trigger"},
+                {"reason": "unknown_port", "at": "/stand_ins/desk/emits/0/port"},
+                {"reason": "error_refused", "at": "/stand_ins/notify/error", "violation": {"at": "/details/name", "expected": "this key, which is required", "found": "missing"}},
+                {"reason": "stand_in_of_another_shape", "at": "/stand_ins/pick"},
+                {"reason": "unknown_node", "at": "/stand_ins/refnud"},
+                {"reason": "error_refused", "at": "/stand_ins/refund/attempts/0/error"},
+                {"reason": "payload_refused", "at": "/stand_ins/refund/attempts/1/output", "violation": violation},
+                {"reason": "stand_in_not_taken", "at": "/stand_ins/total"},
+                {"reason": "unknown_node", "at": "/expect/tokens/0/node"},
+                {"reason": "unknown_port", "at": "/expect/tokens/1/port"},
+                {"reason": "unknown_edge", "at": "/expect/receipts/0/edge"}
+            ]}),
+            json!({"reasons": [
+                {"reason": "no_trigger", "at": ""},
+                {"reason": "stand_in_not_taken", "at": "/stand_ins/total"}
+            ]}),
+        ]
     );
 }
