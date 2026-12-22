@@ -289,18 +289,17 @@ fn a_configuration_s_position_names_its_expression_in_the_document() {
     }
 }
 
-/// A start is refused where an effect holds what this build does not carry out: an expression of its configuration that reads what its node is given no value of, `exhausted: hold`, and each schema of its kind that the validator cannot read; each is named in one sentence (machine §5.3, types §2.5). The check reads a kind's `config` with the validator and refuses one that it cannot read, so no checked graph gives this test one.
+/// A start is refused where an effect holds what this build does not carry out: an expression of its configuration that reads what its node is given no value of, `exhausted: hold`, and each schema of its kind that the validator cannot read; each is named in one sentence (machine §5.3, types §2.5). The check reads a kind's `config` and the schema of its `main` with the validator and refuses one that it cannot read, so no checked graph gives this test either.
 ///
-/// Scenario: a run of `refunding` whose `cents` reads `secrets.k`, and that says `exhausted: hold`, of a kind whose schema of `main` and `details` of `shop.refused` each hold a reference that resolves nowhere.
+/// Scenario: a run of `refunding` whose `cents` reads `secrets.k`, and that says `exhausted: hold`, of a kind whose `details` of `shop.refused` hold a reference that resolves nowhere.
 ///
 /// Expected behavior:
-/// - the start is refused with: `Source` at `/nodes/1/with/cents`, reading `secrets`; `Hold` of `refund`; and `Schema` of `refund`, for `main` and the `details` of `shop.refused`, in that order;
+/// - the start is refused with: `Source` at `/nodes/1/with/cents`, reading `secrets`; `Hold` of `refund`; and `Schema` of `refund`, for the `details` of `shop.refused`, in that order;
 /// - the refusal says them in one sentence.
 #[test]
 fn an_effect_is_refused_where_this_build_does_not_carry_it_out() {
     let mut manifest = refund();
     let nowhere = json!({"$ref": "#/$defs/nowhere"});
-    manifest["ports"]["main"]["schema"]["properties"]["refund_id"] = nowhere.clone();
     manifest["failures"]["shop.refused"]["details"]["properties"]["reason"] = nowhere;
     let with = json!({
         "order_id": {"$expr": "\"o1\""},
@@ -324,7 +323,6 @@ fn an_effect_is_refused_where_this_build_does_not_carry_it_out() {
                 source: "secrets".to_owned(),
             },
             NotCarriedOut::Hold { node: node.clone() },
-            schema(KindSchema::Main),
             schema(KindSchema::Details {
                 error_type: ErrorType("shop.refused".to_owned()),
             }),
@@ -336,7 +334,6 @@ fn an_effect_is_refused_where_this_build_does_not_carry_it_out() {
             "The run is not started, since its graph holds what this build does not carry out: \
              the expression at `/nodes/1/with/cents`, which reads `secrets`; \
              `exhausted: hold` of the node `refund`; \
-             the schema of `main` of the node `refund`, which is not read; \
              the schema of the `details` of `shop.refused` of the kind of the node `refund`, which is not read."
         )
     );

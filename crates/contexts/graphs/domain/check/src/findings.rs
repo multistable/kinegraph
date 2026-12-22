@@ -117,6 +117,12 @@ impl Findings {
         Refused(())
     }
 
+    /// Returns whether something has been found at `at`, or inside the value there.
+    pub(crate) fn within(&self, at: &Pointer) -> bool {
+        let inside = format!("{}/", at.as_str());
+        (self.found.iter()).any(|(place, _)| place == at || place.as_str().starts_with(&inside))
+    }
+
     /// Returns whether nothing has been found.
     pub(crate) fn is_empty(&self) -> bool {
         self.found.is_empty()
