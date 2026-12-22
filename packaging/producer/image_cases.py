@@ -332,6 +332,27 @@ class StandIn:
         return Ran(0, "")
 
 
+def asked_for(release: Release, commit: Commit, given: list[str]) -> list[str]:
+    """What a build of `commit` asks `docker` for, whole, from the context and the layout
+    that `given` names: the pinned builder and base, each label with its value, the platforms
+    of the archives, no cache, provenance or bill of materials, and an index written as a
+    layout whose times are rewritten to the commit's."""
+    context = given[-1]
+    output = next(a for a in given if a.startswith("type=oci,tar=false,dest="))
+    layout = output.split(",")[2].removeprefix("dest=")
+    platforms = ",".join(f"linux/{architecture}" for architecture in ARCHITECTURES.values())
+    return [
+        *["buildx", "build", "--builder", BUILDER, "--platform", platforms, "--no-cache"],
+        *["--build-arg=BUILDKIT_MULTI_PLATFORM=1", "--provenance=false", "--sbom=false"],
+        f"--build-arg=BASE={release.image['base']}",
+        f"--build-arg=SOURCE={release.repository}",
+        f"--build-arg=VERSION={release.version}",
+        f"--build-arg=REVISION={commit.revision}",
+        *["--file", f"{context}/Containerfile"],
+        *["--output", f"type=oci,tar=false,dest={layout},rewrite-timestamp=true", context],
+    ]
+
+
 def builds(release: Release, programs: dict[str, bytes], archives: Path) -> list[tuple[str, bool]]:
     """The cases of the fetch, and of the build that it readies."""
     results: list[tuple[str, bool]] = []
@@ -385,6 +406,12 @@ def builds(release: Release, programs: dict[str, bytes], archives: Path) -> list
                 and [variables for _, variables in both]
                 == [{"SOURCE_DATE_EPOCH": str(commit.seconds)}] * 2
                 and all(f"--build-arg=REVISION={commit.revision}" in given for given, _ in both),
+            )
+        )
+        results.append(
+            (
+                "each build asks for the image as stated, every argument with its value",
+                all(given == asked_for(release, commit, given) for given, _ in both),
             )
         )
         results.append(
