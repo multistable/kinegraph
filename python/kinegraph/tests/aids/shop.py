@@ -68,6 +68,8 @@ async def plain(job: Job, config: Order) -> Slip:
 ORDER = effect("shop.order@1", examples=EXAMPLES)(plain)
 
 
+# What `shop.refund@1` gives, which the tests' other kinds give too, on purpose: a kind whose
+# output says nothing of its test needs none of its own. Its doc is the lock files' golden text.
 class Receipt(BaseModel):
     """What a refund gives."""
 
