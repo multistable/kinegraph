@@ -54,7 +54,7 @@ pub use edition::Edition;
 pub use error::{ConnectionNotFound, Error, SecretNotFound, SecretWhat, attempt_error_details};
 pub use failure::Failure;
 pub use found::Found;
-pub use instant::{GivenInstant, Instant, NotAnInstant};
+pub use instant::{GivenInstant, Instant, NotAnInstant, duration_of};
 pub use keys::{AttemptKey, FinishKey, JobKey, RunId, StartKey, Tag, TimerKey};
 pub use occurrence::Occurrence;
 pub use phase::Phase;

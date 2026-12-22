@@ -853,6 +853,7 @@ dependencies = [
  "kinegraph-access",
  "kinegraph-found",
  "kinegraph-graphs",
+ "kinegraph-number",
  "kinegraph-pointer",
  "proptest",
  "schemars",
