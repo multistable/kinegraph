@@ -137,7 +137,7 @@ fn ends(findings: &mut Findings, ids: &BTreeMap<&Name, &ReadNode>, edge: &ReadEd
         let (port, listed) = (quoted(port), listed.join(", "));
         let message = format!("The node it leaves has no port {port}, and its ports are {listed}.");
         findings.add(at.clone(), message);
-    } else if port.0 == "error" && from.on_error == Some(OnError::FailRun) {
+    } else if *port == Name::error() && from.on_error == Some(OnError::FailRun) {
         let message = "The node it leaves does not say \"on_error\": \"continue\", and only a node \
                        that says so has an edge on its port \"error\".";
         findings.add(at.clone(), message.to_owned());
@@ -187,9 +187,9 @@ fn entered(
     }
 }
 
-/// Adds a finding of each of `ports`, of the switch `id`, where they were read, that no edge
-/// leaves (kinds §9, 2): where every edge's `from` was read, and every edge that leaves the
-/// switch has its port read.
+/// Adds a finding of each of `ports`, of the switch `id`, where they were read, that a case or
+/// `default_port` names, and that no edge leaves (kinds §9, 2): where every edge's `from` was
+/// read, and every edge that leaves the switch has its port read. `error` is no such port.
 fn leads(findings: &mut Findings, id: &Name, ports: Option<&Ports>, edges: &[ReadEdge]) {
     let Some(ports) = ports else {
         return;
@@ -204,11 +204,12 @@ fn leads(findings: &mut Findings, id: &Name, ports: Option<&Ports>, edges: &[Rea
     if leaving.iter().any(|edge| edge.port.is_none()) {
         return;
     }
-    for (port, at) in ports {
+    for (port, at) in ports.iter().filter(|(port, _)| *port != Name::error()) {
         let leaves = |edge: &&ReadEdge| edge.port.as_ref().is_some_and(|(named, _)| named == port);
         if !leaving.iter().any(leaves) {
             let message = format!(
-                "No edge leaves the port {}, and every port of a switch leads somewhere.",
+                "No edge leaves the port {}, and every port that a switch's case or default names \
+                 leads somewhere.",
                 quoted(port)
             );
             findings.add(at.clone(), message);

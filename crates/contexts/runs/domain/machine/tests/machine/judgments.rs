@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: Apache-2.0
+//! How a settlement is judged (machine §5.3, errors §4): a result against the schema of `main`, a failure against the failures that its kind states and the rows of the four types that a library or a provider makes.
+
+use graphs::{EngineErrorType, ErrorType};
+use runs::{Attempt, Settlement, Status};
+use serde_json::{Map, Value, json};
+
+use crate::effects::{failed_with, runs};
+use crate::settlements::{Again, begun, failure, object, refunds, settled, taken};
+use crate::step;
+
+/// Returns the error type and the `details` of the `failure.violated` whose violation is at `at`, expects `expected` and found `found`.
+fn violated(at: &str, expected: &str, found: &str) -> (ErrorType, Option<Map<String, Value>>) {
+    (
+        EngineErrorType::FailureViolated.error_type(),
+        object(&json!({"at": at, "expected": expected, "found": found})),
+    )
+}
+
+/// A settlement is judged against what the kind states: a result against the schema of `main`, and a failure against its stated failures, each with the `details` that the kind states for it, and its attempt's key is taken (types §2.5, errors §3.1, §4).
+///
+/// Scenario: runs of `refunding` whose node says `retry: {"attempts": 1}`, so that the first failed attempt fails the firing; attempt 1 settles with, in turn: a result with no `refund_id`; `shop.busy` with no `details`; `shop.busy` with `details`; `shop.refused` with `{"reason": "closed"}`; `shop.refused` with `{"reason": 5}`; `shop.refused` with no `details`; and `shop.lost`, which the kind does not state.
+///
+/// Expected behavior:
+/// - the result fails `refund` with `result.violated`, at `/refund_id`, expecting `"required": ["refund_id"]`, with `missing` found;
+/// - a failure that passes fails it with its own error: `shop.busy`, and `shop.refused` with its `details`;
+/// - one that does not fails it with `failure.violated`: `shop.busy` with `details` at `/details`, expecting `"false": false`; `shop.refused` at `/details/reason`, expecting `"type": "string"`, and with no `details` at `/details`, expecting `"required": ["details"]`; and `shop.lost` at `/type`, expecting the six types that may stand there;
+/// - in each, attempt 1's key is taken, no `run` is asked for, no job is open, and the run fails.
+#[test]
+fn a_settlement_is_judged_against_what_its_kind_states() {
+    let own =
+        |error_type: &str, details: &Value| (ErrorType(error_type.to_owned()), object(details));
+    let types = "\"enum\": [\"shop.busy\",\"shop.refused\",\"attempt.crashed\",\"secret.not_found\",\"connection.not_found\",\"config.violated\"]";
+    let cases = [
+        (
+            Settlement::Result(json!({"id": "r1"})),
+            (
+                EngineErrorType::ResultViolated.error_type(),
+                object(
+                    &json!({"at": "/refund_id", "expected": "\"required\": [\"refund_id\"]", "found": "missing"}),
+                ),
+            ),
+        ),
+        (
+            failure("shop.busy", &Value::Null, Again::May),
+            own("shop.busy", &Value::Null),
+        ),
+        (
+            failure("shop.busy", &json!({"why": 1}), Again::May),
+            violated("/details", "\"false\": false", "object"),
+        ),
+        (
+            failure("shop.refused", &json!({"reason": "closed"}), Again::May),
+            own("shop.refused", &json!({"reason": "closed"})),
+        ),
+        (
+            failure("shop.refused", &json!({"reason": 5}), Again::May),
+            violated("/details/reason", "\"type\": \"string\"", "number"),
+        ),
+        (
+            failure("shop.refused", &Value::Null, Again::May),
+            violated("/details", "\"required\": [\"details\"]", "missing"),
+        ),
+        (
+            failure("shop.lost", &Value::Null, Again::May),
+            violated("/type", types, "string"),
+        ),
+    ];
+    let graph = refunds(&json!({"retry": {"attempts": 1}}));
+    let state = begun(&graph);
+    for (settlement, (error_type, details)) in cases {
+        let made = step(&graph, Some(&state), &settled(1, settlement)).unwrap();
+        assert_eq!(failed_with(&made.state, "refund"), (error_type, details));
+        assert!(made.state.taken.contains(&taken(1)));
+        assert_eq!(runs(&made), Vec::<&Attempt>::new());
+        assert!(made.state.jobs.is_empty());
+        assert_eq!(made.state.status, Status::Failed);
+    }
+}
+
+/// A failure of one of the four types that a library or a provider makes passes, whatever the kind states, with the `details` that its row of errors §3.1 states, and with no others; a violation's row is the one that `runs::Violation` states (errors §1, §4).
+///
+/// Scenario: runs of `refunding` whose node says `retry: {"attempts": 1}`; attempt 1 settles with, in turn: `attempt.crashed`; `secret.not_found` with `{"name": "k", "what": "file"}`, with a key too many, and with no `what`; `connection.not_found` with `{"name": 5}`; and `config.violated` with a violation, with one whose `at` is no pointer, and with one whose `found` is no word of a violation's.
+///
+/// Expected behavior:
+/// - `attempt.crashed`, the `secret.not_found` that its row states, and the violation fail `refund` with their own error;
+/// - each other fails it with `failure.violated`: at `/details/more`, expecting `"additionalProperties": false`; at `/details/what`, expecting `"required": ["name","what"]`; at `/details/name`; at `/details/at`, expecting the pattern of a pointer; and at `/details/found`, expecting the words that `runs::Violation`'s schema states;
+/// - in each, attempt 1's key is taken.
+#[test]
+fn a_library_type_s_failure_is_held_to_its_row() {
+    let violation = json!({"at": "/cents", "expected": "\"minimum\": 1", "found": "number"});
+    let secret = json!({"name": "k", "what": "file"});
+    let words = format!(
+        "\"oneOf\": {}",
+        runs::Violation::schema()["$defs"]["Found"]["oneOf"]
+    );
+    let own =
+        |error_type: &str, details: &Value| (ErrorType(error_type.to_owned()), object(details));
+    let cases = [
+        (
+            "attempt.crashed",
+            Value::Null,
+            own("attempt.crashed", &Value::Null),
+        ),
+        (
+            "secret.not_found",
+            secret.clone(),
+            own("secret.not_found", &secret),
+        ),
+        (
+            "secret.not_found",
+            json!({"name": "k", "what": "file", "more": 1}),
+            violated("/details/more", "\"additionalProperties\": false", "number"),
+        ),
+        (
+            "secret.not_found",
+            json!({"name": "k"}),
+            violated(
+                "/details/what",
+                "\"required\": [\"name\",\"what\"]",
+                "missing",
+            ),
+        ),
+        (
+            "connection.not_found",
+            json!({"name": 5}),
+            violated("/details/name", "\"type\": \"string\"", "number"),
+        ),
+        (
+            "config.violated",
+            violation.clone(),
+            own("config.violated", &violation),
+        ),
+        (
+            "config.violated",
+            json!({"at": "cents", "expected": "1", "found": "number"}),
+            violated(
+                "/details/at",
+                "\"pattern\": \"^(/([^~/]|~[01])*)*$\"",
+                "string",
+            ),
+        ),
+        (
+            "config.violated",
+            json!({"at": "/cents", "expected": "1", "found": "nothing"}),
+            violated("/details/found", &words, "string"),
+        ),
+    ];
+    let graph = refunds(&json!({"retry": {"attempts": 1}}));
+    let state = begun(&graph);
+    for (error_type, details, judged) in cases {
+        let made = step(
+            &graph,
+            Some(&state),
+            &settled(1, failure(error_type, &details, Again::May)),
+        )
+        .unwrap();
+        assert_eq!(
+            failed_with(&made.state, "refund"),
+            judged,
+            "{error_type} {details}"
+        );
+        assert!(
+            made.state.taken.contains(&taken(1)),
+            "{error_type} {details}"
+        );
+    }
+}

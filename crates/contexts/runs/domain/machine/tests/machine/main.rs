@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The machine's core against `docs/spec/foundations.md` §2.2 and §2.3: what a join comes to over every combination of the states of its in-edges, the state that an edge reads from a firing, the phase of a firing, which moves only forward; against `docs/spec/machine.md` §4 the keys that the machine makes; and against machine §1, §5.1, §5.2, §5.5 and §5.10 a step: a run's start, what it fires, a wait and its timer, the values that a run reads and its output, how it ends, what a start refuses, and the laws L1 to L4 and L9 to L11 over generated documents.
+//! The machine's core against `docs/spec/foundations.md` §2.2 and §2.3: what a join comes to over every combination of the states of its in-edges, the state that an edge reads from a firing, the phase of a firing, which moves only forward; against `docs/spec/machine.md` §4 the keys that the machine makes; and against machine §1, §5.1, §5.2, §5.3, §5.5 and §5.10 a step: a run's start, what it fires, an effect and its attempts, a wait and its timer, the values that a run reads and its output, how it ends, what a start refuses, and the laws L1 to L4 and L9 to L11 over generated documents.
 
 #[cfg(test)]
 mod edges;
 #[cfg(test)]
+mod effects;
+#[cfg(test)]
 mod joins;
+#[cfg(test)]
+mod judgments;
 #[cfg(test)]
 mod keys;
 #[cfg(test)]
@@ -13,6 +17,8 @@ mod laws;
 mod phases;
 #[cfg(test)]
 mod refusals;
+#[cfg(test)]
+mod settlements;
 #[cfg(test)]
 mod starts;
 #[cfg(test)]
@@ -42,6 +48,33 @@ fn graph(document: &serde_json::Value) -> check::Graph {
     check::check(
         &check::parse(&document.to_string(), None).unwrap(),
         &check::LockFile::empty(),
+    )
+    .unwrap()
+}
+
+/// Returns a document named `graph` of `nodes` and `edges`, with `output` where it is given.
+#[cfg(test)]
+fn document(
+    nodes: &serde_json::Value,
+    edges: &serde_json::Value,
+    output: Option<serde_json::Value>,
+) -> serde_json::Value {
+    let mut document =
+        serde_json::json!({"kinegraph": 1, "name": "graph", "nodes": nodes, "edges": edges});
+    if let Some(output) = output {
+        document["output"] = output;
+    }
+    document
+}
+
+/// Returns the graph that the check makes of `document`, beside a lock file that holds `manifests`.
+#[cfg(test)]
+fn graph_beside(document: &serde_json::Value, manifests: &[serde_json::Value]) -> check::Graph {
+    let lock = serde_json::json!({"lock": 1, "kinds": manifests}).to_string();
+    let lock_file = check::check_lock_file(&check::parse(&lock, None).unwrap()).unwrap();
+    check::check(
+        &check::parse(&document.to_string(), None).unwrap(),
+        &lock_file,
     )
     .unwrap()
 }

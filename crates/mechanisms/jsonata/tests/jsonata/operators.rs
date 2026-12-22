@@ -3,6 +3,8 @@
 
 use kinegraph_jsonata::{Expression, Refusal};
 
+use crate::BOUNDS;
+
 /// Returns the refusal of an expression that writes `operator`.
 fn writes(operator: &str) -> Refusal {
     Refusal::WritesOperator {
@@ -48,7 +50,7 @@ fn an_expression_that_writes_either_operator_is_refused() {
             format!("$f(a)(b {operator} c)"),
         ] {
             assert_eq!(
-                Expression::parse(&text).err(),
+                Expression::parse(&text, BOUNDS).err(),
                 Some(writes(operator)),
                 "{text}"
             );
@@ -69,7 +71,7 @@ fn a_condition_in_parentheses_is_parsed_alone_or_as_an_operand() {
         "(a ? a : b)",
         "a or ($exists(b) ? b : c)",
     ] {
-        assert_eq!(Expression::parse(text).err(), None, "{text}");
+        assert_eq!(Expression::parse(text, BOUNDS).err(), None, "{text}");
     }
 }
 
@@ -88,6 +90,6 @@ fn a_mark_that_is_no_operator_is_parsed() {
         "a /* ?? */",
         "$match(a, /(?:b)+/)",
     ] {
-        assert_eq!(Expression::parse(text).err(), None, "{text}");
+        assert_eq!(Expression::parse(text, BOUNDS).err(), None, "{text}");
     }
 }

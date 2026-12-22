@@ -8,6 +8,7 @@
 mod alone;
 mod effect;
 mod file;
+pub(crate) mod projects;
 mod schemas;
 
 use kinegraph_check::{LockFile, check_lock_file, parse};

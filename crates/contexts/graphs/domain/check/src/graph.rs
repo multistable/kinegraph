@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The graph: a document that the check took, which only the check makes (types §1).
 
+mod formed;
 mod shape;
 
 use std::collections::BTreeMap;
@@ -10,9 +11,9 @@ use serde_json::{Map, Value};
 
 use crate::lock::Manifest;
 
+pub use formed::{Expression, Formed, Guard};
 pub use shape::{
-    Case, Choice, DurationSeconds, Effect, Expression, Formed, Mode, Retry, Shape, Transform,
-    Trigger, Wait,
+    Case, Choice, DurationSeconds, Effect, Mode, Retry, Shape, Transform, Trigger, Wait,
 };
 
 /// A workflow's graph: its document, checked. Only [`check`](crate::check) makes one, so what
@@ -25,7 +26,7 @@ pub struct Graph {
     digest: Digest,
     name: WorkflowName,
     input_schema: Option<Map<String, Value>>,
-    output: Option<Value>,
+    output: Option<Formed>,
     nodes: Vec<Node>,
     ids: BTreeMap<Name, usize>,
     edges: Vec<Edge>,
@@ -41,9 +42,8 @@ pub struct Node {
     pub(crate) shape: Shape,
     pub(crate) ports: Vec<Name>,
     pub(crate) join: Join,
-    pub(crate) when: Option<Value>,
+    pub(crate) when: Option<Guard>,
     pub(crate) on_error: OnError,
-    pub(crate) with: Option<Map<String, Value>>,
 }
 
 /// An edge of a graph: from a port of one node to another node.
@@ -52,7 +52,7 @@ pub struct Edge {
     pub(crate) from: Name,
     pub(crate) port: Name,
     pub(crate) to: Name,
-    pub(crate) when: Option<Value>,
+    pub(crate) when: Option<Guard>,
 }
 
 impl Graph {
@@ -62,7 +62,7 @@ impl Graph {
         digest: Digest,
         name: WorkflowName,
         input_schema: Option<Map<String, Value>>,
-        output: Option<Value>,
+        output: Option<Formed>,
         nodes: Vec<Node>,
         edges: Vec<Edge>,
         manifests: Vec<Manifest>,
@@ -113,10 +113,10 @@ impl Graph {
         self.input_schema.as_ref()
     }
 
-    /// Returns what a run that completes returns, as the document writes it, where it writes
-    /// it.
+    /// Returns what a run that completes returns, by its form, where the document writes it: a
+    /// position that takes an expression (document §4).
     #[must_use]
-    pub fn output(&self) -> Option<&Value> {
+    pub fn output(&self) -> Option<&Formed> {
         self.output.as_ref()
     }
 
@@ -189,7 +189,8 @@ impl Node {
     }
 
     /// Returns the node's ports, each once: of a choice, its cases' in their order, then its
-    /// default; of an effect, `main` and then `error` (manifest §3); of any other node, `main`.
+    /// default; of any other node, `main`; and then `error`, which every node that settles once
+    /// has, on which nothing is emitted and which is never active (foundations §2.3).
     #[must_use]
     pub fn ports(&self) -> &[Name] {
         &self.ports
@@ -203,9 +204,10 @@ impl Node {
         self.join
     }
 
-    /// Returns the node's own guard, as the document writes it, where it writes one.
+    /// Returns the node's own guard, where the document writes one: an expression or a
+    /// predicate.
     #[must_use]
-    pub fn when(&self) -> Option<&Value> {
+    pub fn when(&self) -> Option<&Guard> {
         self.when.as_ref()
     }
 
@@ -214,14 +216,6 @@ impl Node {
     #[must_use]
     pub fn on_error(&self) -> OnError {
         self.on_error
-    }
-
-    /// Returns the node's configuration, as the document writes it, where it writes one. The
-    /// node's [`shape`](Self::shape) is the way to read its work; this reader goes once nothing
-    /// reads it.
-    #[must_use]
-    pub fn with(&self) -> Option<&Map<String, Value>> {
-        self.with.as_ref()
     }
 }
 
@@ -244,9 +238,9 @@ impl Edge {
         &self.to
     }
 
-    /// Returns the edge's guard, as the document writes it, where it writes one.
+    /// Returns the edge's guard, where the document writes one: an expression or a predicate.
     #[must_use]
-    pub fn when(&self) -> Option<&Value> {
+    pub fn when(&self) -> Option<&Guard> {
         self.when.as_ref()
     }
 }

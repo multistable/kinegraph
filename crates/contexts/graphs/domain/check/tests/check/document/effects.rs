@@ -6,19 +6,14 @@
 
 use graphs::{Join, Name};
 use kinegraph_check::{LockFile, Shape};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
-use crate::document::{NO_EXPRESSION, changed, checked, checked_beside, document, found};
-use crate::lock::{lock_file, pick, refund};
+use crate::document::{NO_EXPRESSION, changed, checked, checked_beside, document, form, found};
+use crate::lock::{lock_file, pick, projects, refund};
 
 /// Returns the name of a node or a port.
 fn name(name: &str) -> Name {
     Name(name.to_owned())
-}
-
-/// Returns the lock file that the check makes of `manifests`.
-fn lock_of(manifests: &[Value]) -> LockFile {
-    crate::lock::checked(&json!({"lock": 1, "kinds": manifests})).unwrap()
 }
 
 /// Returns the lock file of the page's effect and process.
@@ -80,7 +75,8 @@ fn configured(kind: &str, with: &Value, lock_file: &LockFile) -> Vec<(String, St
 /// Expected behavior:
 /// - it is a graph;
 /// - the refund is of the kind `shop.refund` at version `1`, an effect, with the ports `main`
-///   and `error` in that order, its join `any_success`, and its configuration as written.
+///   and `error` in that order, its join `any_success`, and each field of its configuration an
+///   expression.
 #[test]
 fn the_thin_path_s_document_checks_beside_its_lock_file() {
     let graph = checked_beside(&refunds(), &lock()).unwrap();
@@ -92,37 +88,15 @@ fn the_thin_path_s_document_checks_beside_its_lock_file() {
     assert!(matches!(refund.shape(), Shape::Effect(_)));
     assert_eq!(refund.ports(), [name("main"), name("error")]);
     assert_eq!(refund.join(), Join::AnySuccess);
-    let with = json!({"order_id": {"$expr": "input.order_id"}, "cents": {"$expr": "input.cents"}});
-    assert_eq!(refund.with(), with.as_object());
-}
-
-/// A start and an effect whose `config` declares no field, on a node that writes no `with`,
-/// check into a graph: the first document that a machine runs.
-///
-/// Scenario: the document of a start and a node of `shop.ping@1`, one edge between them, is
-/// checked beside a lock file that holds the manifest of `shop.ping@1`, whose `config` is an
-/// exact object of no field.
-///
-/// Expected behavior:
-/// - it is a graph of the two nodes, `start` the one trigger;
-/// - `ping` is an effect, with no configuration and the ports `main` and `error`.
-#[test]
-fn a_start_and_an_effect_of_no_configuration_check_into_a_graph() {
-    let config = json!({"type": "object", "additionalProperties": false});
-    let ping = effect("shop.ping", &config, &json!({"type": "object"}));
-    let document = json!({
-        "kinegraph": 1,
-        "name": "pings",
-        "nodes": [{"id": "start", "kind": "on_start@1"}, {"id": "ping", "kind": "shop.ping@1"}],
-        "edges": [{"from": "start", "to": "ping"}]
-    });
-    let graph = checked_beside(&document, &lock_of(&[ping])).unwrap();
-    let triggers: Vec<&str> = graph.triggers().map(|node| node.id().0.as_str()).collect();
-    assert_eq!(triggers, ["start"]);
-    let ping = graph.node(&name("ping")).unwrap();
-    assert!(matches!(ping.shape(), Shape::Effect(_)));
-    assert_eq!(ping.with(), None);
-    assert_eq!(ping.ports(), [name("main"), name("error")]);
+    let Shape::Effect(effect) = refund.shape() else {
+        panic!("the refund is no effect");
+    };
+    let configuration = effect.configuration().iter();
+    let forms: Map<String, Value> = configuration
+        .map(|(at, formed)| (at.clone(), form(formed)))
+        .collect();
+    let by_form = json!({"cents": {"expression": "input.cents"}, "order_id": {"expression": "input.order_id"}});
+    assert_eq!(Value::Object(forms), by_form);
 }
 
 /// A node of a kind with a namespace is refused at its kind where the lock file holds no
@@ -167,7 +141,7 @@ fn a_node_of_a_process_or_a_trigger_is_refused_as_not_checked() {
     let says = "This build does not check \"shop.pick@1\".";
     assert_eq!(process, [found("/nodes/4/kind", says)]);
     let trigger = json!({"shape": "trigger", "kind": "shop.on_order", "version": "1"});
-    let lock_file = lock_of(&[refund(), pick(), trigger]);
+    let lock_file = projects::lock_file(&[refund(), pick(), trigger]);
     let document = changed(refunds(), "/nodes/4/kind", Some(json!("shop.on_order@1")));
     let says = "This build does not check \"shop.on_order@1\".";
     assert_eq!(
@@ -257,7 +231,7 @@ fn what_an_effect_s_node_or_manifest_states_that_is_not_checked_is_refused() {
             "This build does not check \"{field}\", which the manifest of \"shop.refund@1\" states."
         );
         assert_eq!(
-            checked_beside(&refunds(), &lock_of(&[manifest])).unwrap_err(),
+            checked_beside(&refunds(), &projects::lock_file(&[manifest])).unwrap_err(),
             [found("/nodes/4/kind", &says)]
         );
     }
@@ -384,7 +358,7 @@ fn each_field_holds_a_form_that_its_position_takes() {
         "properties": {"tag": {"type": "string"}},
         "additionalProperties": false
     });
-    let labels = lock_of(&[
+    let labels = projects::lock_file(&[
         effect("shop.label", &config, &data),
         effect("shop.tag", &tag_config, &json!({"type": "object"})),
     ]);
@@ -475,10 +449,10 @@ fn an_edge_leaves_the_port_error_only_of_a_node_that_says_on_error_continue() {
 #[test]
 fn a_graph_holds_the_manifests_of_the_kinds_that_its_nodes_name() {
     let page = checked_beside(&refunds(), &lock()).unwrap();
-    let alone = checked_beside(&refunds(), &lock_of(&[refund()])).unwrap();
+    let alone = checked_beside(&refunds(), &projects::lock_file(&[refund()])).unwrap();
     assert_eq!(page, alone);
     let described = changed(refund(), "/description", Some(json!("Refund an order.")));
-    let other = checked_beside(&refunds(), &lock_of(&[described])).unwrap();
+    let other = checked_beside(&refunds(), &projects::lock_file(&[described])).unwrap();
     assert_ne!(page, other);
     let four = checked_beside(&document(), &lock()).unwrap();
     assert_eq!(four, checked(&document()).unwrap());

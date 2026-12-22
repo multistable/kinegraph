@@ -594,8 +594,10 @@ dependencies = [
  "kinegraph-canonical",
  "kinegraph-graphs",
  "kinegraph-json-strategies",
+ "kinegraph-jsonata",
  "kinegraph-nesting",
  "kinegraph-pointer",
+ "kinegraph-predicate",
  "proptest",
  "serde_json",
  "sha2",
@@ -675,11 +677,13 @@ dependencies = [
  "kinegraph-access",
  "kinegraph-canonical",
  "kinegraph-check",
+ "kinegraph-found",
  "kinegraph-graphs",
  "kinegraph-json-strategies",
  "kinegraph-jsonata",
  "kinegraph-pointer",
  "kinegraph-runs",
+ "kinegraph-validator",
  "proptest",
  "serde_json",
 ]
@@ -778,6 +782,18 @@ dependencies = [
  "kinegraph-graphs",
  "kinegraph-pointer",
  "proptest",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "kinegraph-sdk"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "jsonschema",
+ "kinegraph-check",
+ "kinegraph-graphs",
  "schemars",
  "serde",
  "serde_json",

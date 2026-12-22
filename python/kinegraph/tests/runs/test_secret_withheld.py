@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import pytest
-from desk import Desk, answered
+from desk import ACCEPTED, Desk
 from hypothesis import HealthCheck, assume, event, example, given, settings
 from hypothesis import strategies as st
 from jobs import ENDING, by_call, calls, job, jobs
@@ -345,8 +345,7 @@ def test_no_value_leaves_the_worker_in_a_body_a_line_or_an_error(
             ]
         )
     ]
-    accepted = answered(200, {"verdict": "accepted"})
-    desk.replies += by_call(take=[jobs(*handing), ENDING], settle=[accepted] * len(handing))
+    desk.replies += by_call(take=[jobs(*handing), ENDING], settle=[ACCEPTED] * len(handing))
     caplog.set_level(logging.DEBUG)
 
     with pytest.raises(NotServed) as ended:
