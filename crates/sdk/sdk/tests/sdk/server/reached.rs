@@ -12,8 +12,9 @@ use runs::BeatReply;
 use rustls::crypto::CryptoProvider;
 use serde_json::json;
 
-use super::desk::{Desk, go_on};
-use super::given::{Folder, beat, certified, told};
+use super::beat;
+use crate::aids::desk::{Desk, go_on};
+use crate::aids::given::{Folder, certified, told};
 
 /// A server over TLS is verified against this machine's certificates, or those that `SSL_CERT_FILE` names.
 ///

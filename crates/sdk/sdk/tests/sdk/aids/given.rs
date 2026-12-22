@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the tests of a worker's server share beside the test server: a beat asked of a server, the runtime that a call runs on, the variables that a worker is told, a folder for a test's files, and the certificate of a server over TLS, which `openssl` makes for the test.
+//! What the tests of a worker and its server share beside the test server: the runtime that a call runs on, the variables that a worker is told, a folder for a test's files, and the certificate of a server over TLS, which `openssl` makes for the test.
+//!
+//! The library's own tests of its worker read this file too, beside the loop, as they read the test server's: it names nothing of the library, so that both trees build it.
 
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -8,25 +10,12 @@ use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use kinegraph_sdk::{Answered, Context, Refused, Server};
-use runs::BeatReply;
 use rustls::ServerConfig;
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
-use serde_json::{Value, json};
 
 /// The variable of the environment that names the file which holds a worker's credential.
 pub(crate) const CREDENTIAL_FILE: &str = "KINEGRAPH_CREDENTIAL_FILE";
-
-/// Returns the body of a beat of the job `k1`'s first attempt.
-pub(crate) fn beat_body() -> Value {
-    json!({"protocol": 1, "key": "k1", "attempt": 1})
-}
-
-/// Returns what the server answers to one `beat`, on a runtime of its own.
-pub(crate) fn beat(at: &Server, hold_seconds: u32) -> Result<Answered<BeatReply>, Refused> {
-    ran(at.call(Context::Runs, "beat", &beat_body(), hold_seconds))
-}
 
 /// Returns what a future gives, run to its end on a runtime of one thread with tokio's sockets and time.
 pub(crate) fn ran<F: Future>(work: F) -> F::Output {

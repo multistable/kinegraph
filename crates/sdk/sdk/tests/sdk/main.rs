@@ -2,6 +2,8 @@
 //! The tests of `kinegraph-sdk`, one file for each behaviour.
 
 #[cfg(test)]
+mod aids;
+#[cfg(test)]
 mod attempts;
 #[cfg(test)]
 mod handed;
