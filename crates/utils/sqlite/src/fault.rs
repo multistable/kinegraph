@@ -35,7 +35,7 @@ pub enum Fault {
         /// How many moves were given.
         moves: u32,
     },
-    /// A move left a row of `table` whose reference names no row, so it was rolled back.
+    /// After a move, a row of `table` references no row, so the move was not made. The row may have been there before the move: `PRAGMA foreign_key_check`, asked of the database as it stands, then lists it, and the database is moved no further until the row is mended.
     Dangling {
         /// The table, as SQLite's `PRAGMA foreign_key_check` names it.
         table: String,

@@ -278,3 +278,33 @@ fn a_move_that_begins_or_ends_a_transaction_is_made_not_at_all() {
     assert_eq!(own, Ok(()));
     assert_eq!(tables(&saved), ["a", "b"]);
 }
+
+/// A database that already holds a row that references no row is moved no further until the row is mended.
+///
+/// Scenario: a database in memory is moved by `REFERENCED`; its connection, with its keys turned off, deletes `parent`'s row, and turns them on again; it is then moved by one more move, which makes an unrelated table; then `child`'s row is deleted, and the move is asked again.
+///
+/// Expected behavior:
+/// - the first ask is `Dangling`, naming `child`, and the version stays 1, with no new table;
+/// - once the row is mended, the move is made, from 1 to 2.
+#[test]
+fn a_database_that_holds_a_reference_to_no_row_is_moved_no_further_until_it_is_mended() {
+    let mut kept = memory().unwrap();
+    forward(&mut kept, &[REFERENCED]).unwrap();
+    kept.execute_batch("PRAGMA foreign_keys = OFF; DELETE FROM parent; PRAGMA foreign_keys = ON")
+        .unwrap();
+    let moves = [REFERENCED, "CREATE TABLE unrelated (x INTEGER) STRICT"];
+
+    let refused = forward(&mut kept, &moves);
+    let held = (version(&kept), tables(&kept));
+    kept.execute_batch("DELETE FROM child").unwrap();
+    let mended = forward(&mut kept, &moves);
+
+    assert_eq!(
+        refused,
+        Err(Fault::Dangling {
+            table: "child".to_owned(),
+        })
+    );
+    assert_eq!(held, (Ok(1), vec!["child".to_owned(), "parent".to_owned()]));
+    assert_eq!(mended, Ok(Moved { found: 1, left: 2 }));
+}
