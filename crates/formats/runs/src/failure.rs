@@ -3,7 +3,7 @@
 //!
 //! A failure is an [`Error`], its type, its message and its details, with two keys more, which say whether another attempt could help and how long to wait for one. It is written flat, the error's keys beside the two. Which error types an attempt may fail with, and what details each states, is the kind's manifest's to say, and the engine's to judge (errors §4).
 //!
-//! The wait is a number of seconds of 0 or more, and every such number is a wait: the engine holds it as [`duration_of`] gives it, so that a wait of more seconds than a duration holds is the longest one, and the instant before which the next attempt must not start is the last (types §2.6).
+//! The wait is a number of seconds of 0 or more, and every such number that a double holds is a wait: the engine holds it as [`duration_of`] gives it, so that a wait of more seconds than a duration holds is the longest one, and the instant before which the next attempt must not start is the last (types §2.6).
 
 use std::time::Duration;
 
@@ -42,7 +42,7 @@ fn in_seconds<S: Serializer>(wait: &Option<Duration>, serializer: S) -> Result<S
     wait.map(|wait| wait.as_secs_f64()).serialize(serializer)
 }
 
-/// Reads a wait from its number of seconds, as [`in_seconds`] writes it, by [`duration_of`], so that the longest wait, which is written as 2^64 seconds, is read back as itself. It refuses null, which errors §1 does not write, and a wait below 0. A wait that is left out is none.
+/// Reads a wait from its number of seconds, as [`in_seconds`] writes it, by [`duration_of`], so that the longest wait, which is written as 2^64 seconds, is read back as itself. It refuses null, which errors §1 does not write, and a wait below 0. A numeral past the largest double does not reach it: the reader of JSON refuses the text that holds one. A wait that is left out is none.
 fn from_seconds<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Duration>, D::Error> {
     let seconds = f64::deserialize(deserializer)?;
     duration_of(seconds)
