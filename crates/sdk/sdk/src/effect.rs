@@ -9,7 +9,6 @@
 //! - where serde reads a value out of what it first took whole, as for a flattened struct and an internally tagged, adjacently tagged or untagged enum, a violation stands at the place that the reader reached and says that what it names was expected inside it, where Python's names the place inside, since serde gives none there;
 //! - an attempt installs no panic hook, nor any other state of the whole process, so a panic's message is written where the program's own hook writes it, by default on standard error with whatever the kind's code put there, where Python writes nothing of a crashed attempt;
 //! - a number that is not finite, which a handler gives, is written as null, as `serde_json` writes one, where Python's attempt crashes;
-//! - a failure's wait of 2^64 seconds or more settles as `attempt.crashed`, since the format does not read it back, where Python sends it;
 //! - a violation's `expected` and a crash's message are each language's own words, since nothing decides by either.
 
 use std::collections::BTreeMap;

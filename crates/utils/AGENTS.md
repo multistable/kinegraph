@@ -8,7 +8,7 @@
 - **A step is an index only as the RFC writes one:** `0`, or digits with no sign and no leading zero. Held by `a_text_that_the_rfc_writes_as_no_index_is_none`.
 - **A bracket or a brace opens a level of nesting only outside texts in double quotes,** inside which a backslash escapes the byte after it; a closing bracket or brace closes one level, whichever opened it. Held by `what_stands_inside_a_text_opens_nothing`, `a_closed_level_is_counted_no_more` and `a_level_past_the_bound_is_found_where_it_opens`.
 - **How deep what is read may nest is stated once, `nesting::DEEPEST`, which cites its page (bounds §1);** a reader gives it, never a number of its own, as the check and the reader of a request's body do. Held, for the number, by `a_body_nests_no_deeper_than_256` and `a_file_nested_as_deep_as_the_bound_is_parsed`; that each of the two gives `DEEPEST` and no number of its own, and the citation, by a reader.
-- **A double is made a JSON number in one place, `crates/utils/number`, by types §2.6:** whole where it has no fraction and its magnitude is at most 2^53, `-0` as `0`, else the double, and none where it is not finite; the check's parse and `jsonata`'s values, literals and path indexes each read it, and no other arithmetic enters the crate. Held, for the rule, by `a_double_with_no_fraction_within_2_53_is_a_whole_number`, `a_double_with_a_fraction_or_past_2_53_is_the_double_itself` and `a_double_that_is_not_finite_is_no_json_number`; that it is written once and read by those four, by a reader.
+- **A double is made a JSON number in one place, `crates/utils/number`, by types §2.6:** whole where it has no fraction and its magnitude is at most 2^53, `-0` as `0`, else the double, and none where it is not finite; the check's parse, `jsonata`'s values, literals and path indexes, and the seconds between two instants of the runs format each read it, and no other arithmetic enters the crate. Held, for the rule, by `a_double_with_no_fraction_within_2_53_is_a_whole_number`, `a_double_with_a_fraction_or_past_2_53_is_the_double_itself` and `a_double_that_is_not_finite_is_no_json_number`; that it is written once and read by those five, by a reader.
 - **Change this file in the change that adds a crate to the row, or a rule of its own.**
 
 ## Map
@@ -20,6 +20,7 @@
 - `crates/utils/nesting`: how deep JSON's bytes nest: the bracket or the brace that opens the first level past a bound, counted outside texts in double quotes; and `DEEPEST`, the bound on how deep what is read may nest.
 - `crates/utils/number`: what a double is as a JSON number, by types §2.6: whole where it has no fraction and its magnitude is at most 2^53, else the double, and none where it is not finite.
 - `crates/utils/pointer`: a JSON Pointer, as RFC 6901 writes one: built from keys and indexes, read from its text (or leniently, as a JSON Schema package writes a reference's target), and read back as its steps.
+- [`crates/utils/sqlite`](sqlite/AGENTS.md): the one crate that names SQLite's library: a database opened on a file or in memory with its settings read back, its version, the moves that take it forward, and its two transactions.
 - `crates/utils/ui-files`: the files of the web page, embedded when the program is built.
 
 ## Language
@@ -46,6 +47,7 @@ Owns, in the sense of the checks of properties over JSON:
 
 ```sh
 cargo test --package kinegraph-at-once  # what runs a future at once
+cargo test --package kinegraph-number   # the checks of a double as a JSON number
 cargo test --package kinegraph-found    # the checks of a kind found
 cargo test --package kinegraph-pointer  # the checks of a pointer
 cargo test --package kinegraph-nesting  # the checks of nesting
