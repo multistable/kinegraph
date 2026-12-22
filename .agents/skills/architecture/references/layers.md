@@ -6,7 +6,7 @@ How to choose between two layers, and when a port is earned. The skill's table s
 
 1. **Can it be stated with no clock, no network, no environment and no random source, as a function of what it is given?** `domain`. A decision belongs here even when one caller uses it; the time is passed in, never read.
 2. **Is it a trait that the layers above call, and that something outside implements?** `ports`, with the suite that every implementation passes.
-3. **Does it speak to one supplier, such as a database driver, a vendor's client or a file system?** `infrastructure`. It is the only way in for that supplier: no other layer names the supplier's library.
+3. **Does it speak to one supplier, such as a database, a vendor's client or a file system?** `infrastructure`. It is its context's only way in to that supplier: no other layer of the context reaches it. Where several contexts each keep their own tables in one database, the driver's library is named once, by a crate of `utils` that carries no policy, and each of their adapters reads that crate.
 4. **Does it do one thing that a caller asks, by applying the domain's decisions and calling ports?** `application`.
 5. **Does it coordinate over time, keep state between events, and wake on a timer or a message?** `processes`.
 6. **Does it turn a request from outside into a call, and the answer into a response?** `api`.

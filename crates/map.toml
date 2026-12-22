@@ -97,7 +97,7 @@ says = "Long coordination that keeps state."
 says = "Use cases: they apply the domain's decisions, and talk to ports."
 
 [layer.infrastructure]
-says = "Driven adapters: each is the only way in for one supplier."
+says = "Driven adapters: each is its context's only way in to one supplier."
 
 [layer.ports]
 says = "The traits that the layers above call and infrastructure implements."
