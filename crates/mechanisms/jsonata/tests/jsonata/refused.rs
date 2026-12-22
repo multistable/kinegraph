@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An expression is refused where it writes a function, calls one in part, or names one of `JSONata`'s functions that evaluates a text, reads the clock or draws at random.
+//! An expression is refused where it writes a function, calls one in part, or names one of `JSONata`'s functions that evaluates a text, reads the clock or draws at random; and where a `:=` binds no name, as `JSONata`'s parser refuses it.
 
-use kinegraph_jsonata::{Expression, Refusal};
+use kinegraph_jsonata::{Expression, Refusal, Unread};
 
 use crate::BOUNDS;
 use crate::texts::lists;
@@ -167,4 +167,32 @@ fn a_text_is_given_the_first_of_its_refusals() {
     assert_eq!(refusal("[(a ?? b), function($x) { 1 }]"), Some(coalesces));
     assert_eq!(refusal("$now() ~> $random()"), Some(names("$now")));
     assert_eq!(refusal("$random() ~> $now()"), Some(names("$random")));
+}
+
+/// A `:=` whose left side is no `$name` is refused as `JSONata`'s parser refuses it, with the code `S0212`, before the depth and what the text may not write are judged; one whose left side is a `$name` is parsed.
+///
+/// Scenario: `a := 1`; a bind to a path inside a block; a bind to a text inside a list; one of no name beside a function; one of no name past the depth's bound; and `$x := 1`, and a block that binds `$x` and reads it.
+///
+/// Expected behavior:
+/// - each of the first five is refused as unread, with the code `S0212`, and no place;
+/// - the last two are parsed.
+#[test]
+fn a_bind_of_no_name_is_refused_as_jsonata_s_parser_refuses_it() {
+    let unbound = Refusal::Unread(Unread {
+        code: Some("S0212".to_owned()),
+        at: None,
+    });
+    let deep = format!("[a := 1, {}]", lists(BOUNDS.depth));
+    for text in [
+        "a := 1",
+        "($x := 1; a.b := 2)",
+        "[1, (\"x\" := 2)]",
+        "function($y) { a := $y }",
+        &deep,
+    ] {
+        assert_eq!(refusal(text), Some(unbound.clone()), "{text}");
+    }
+    for text in ["$x := 1", "($x := 2; $x + 1)"] {
+        assert_eq!(refusal(text), None, "{text}");
+    }
 }

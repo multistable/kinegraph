@@ -10,7 +10,7 @@ use crate::bounds::{Bounds, depth};
 use crate::failure::{Failure, Refusal, Unread};
 use crate::gives::{Gives, gives};
 use crate::read::Read;
-use crate::refused::refused;
+use crate::refused::{binds_no_name, refused};
 use crate::value;
 
 /// An expression in `JSONata`, within its bounds.
@@ -23,10 +23,12 @@ pub struct Expression {
 }
 
 impl Expression {
-    /// Parses `text`, and refuses it where it holds more code points than `bounds` allow,
-    /// where `JSONata` reads no expression in it, where its tree is deeper than `bounds`
-    /// allow, or where it writes what it may not: a function, a call of one in part, the
-    /// name of a function that it may not name, or `??` or `?:`.
+    /// Parses `text`, and refuses it where it holds more code points than `bounds` allow;
+    /// where `JSONata` reads no expression in it, a `:=` whose left side is no `$name` among
+    /// them, which `jsonata-core`'s parser reads and `JSONata`'s refuses with `S0212`; where
+    /// its tree is deeper than `bounds` allow; or where it writes what it may not: a
+    /// function, a call of one in part, the name of a function that it may not name, or `??`
+    /// or `?:`.
     ///
     /// # Errors
     ///
@@ -40,6 +42,9 @@ impl Expression {
             return Err(Refusal::Long { characters });
         }
         let tree = parser::parse(text).map_err(|error| unread(text, &error))?;
+        if let Some(refusal) = binds_no_name(&tree) {
+            return Err(refusal);
+        }
         if depth(&tree, bounds.depth) > bounds.depth {
             return Err(Refusal::Deep);
         }

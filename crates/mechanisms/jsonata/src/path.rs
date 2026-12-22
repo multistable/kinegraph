@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 
 use crate::bounds::Bounds;
 use crate::expression::Expression;
-use crate::failure::{Failure, Refusal};
+use crate::failure::Refusal;
 use crate::value::{self, whole};
 
 /// One step of a path.
@@ -60,11 +60,14 @@ impl Path {
     /// its items, so that `items.id` gives the `id` of each item, and the value itself
     /// where there is one alone.
     ///
-    /// # Errors
-    ///
-    /// Returns the [`Failure`] of `JSONata`'s evaluator, which a path is never known to give.
-    pub fn evaluate(&self, data: &Map<String, Value>) -> Result<Option<Value>, Failure> {
+    /// A path never fails as it is read over a value of JSON: `JSONata`'s evaluator fails a
+    /// read only on a function, a number that is not finite, or a stop of its own, and a path
+    /// over JSON meets none of them. So what it reads is a value or nothing.
+    #[must_use]
+    pub fn evaluate(&self, data: &Map<String, Value>) -> Option<Value> {
         value::evaluate(self.expression.tree(), Value::Object(data.clone()))
+            .ok()
+            .flatten()
     }
 }
 

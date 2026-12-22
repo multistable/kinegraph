@@ -8,7 +8,7 @@
 
 use jsonata_core::ast::{AstNode, BinaryOp, Stage};
 
-use crate::failure::Refusal;
+use crate::failure::{Refusal, Unread};
 use crate::tree::inside;
 
 /// The functions that an expression never names: `$eval` evaluates a text, `$now` and
@@ -51,6 +51,31 @@ pub(crate) fn refused(tree: &AstNode) -> Option<Refusal> {
         } else {
             trees.extend(inside(tree).into_iter().rev().map(|inner| (inner, stands)));
         }
+    }
+    None
+}
+
+/// Returns the refusal of `tree` where a `:=` in it binds no name: its left side is no
+/// `$name`. `JSONata`'s parser reads no such text, with the code `S0212`, where
+/// `jsonata-core`'s parser reads it and its evaluator stops at it; so it is refused as the
+/// parse would refuse it, before its depth and what it may not write are judged. Where the
+/// refusal stands in the text is not said: the tree carries no place.
+pub(crate) fn binds_no_name(tree: &AstNode) -> Option<Refusal> {
+    let mut trees = vec![tree];
+    while let Some(tree) = trees.pop() {
+        if let AstNode::Binary {
+            op: BinaryOp::ColonEqual,
+            lhs,
+            rhs: _,
+        } = tree
+            && !matches!(**lhs, AstNode::Variable(_))
+        {
+            return Some(Refusal::Unread(Unread {
+                code: Some("S0212".to_owned()),
+                at: None,
+            }));
+        }
+        trees.extend(inside(tree));
     }
     None
 }
