@@ -39,9 +39,10 @@ USER = "65532:65532"
 ENTRYPOINT = [f"/{PROGRAM}"]
 # Where the image holds the licence files, as each archive holds them.
 DOCS = f"usr/share/doc/{PROGRAM}"
-# The builder that builds the image: the pinned BuildKit in a container of Docker's,
-# which `fetch` makes and `build` alone uses, so that no other builder of the machine is
-# taken or changed.
+# The builder that builds the image: the pinned BuildKit in a container of Docker's. The
+# builder of this name is the command's own: `fetch` removes it, whoever made it, and makes
+# it again at each run, and `build` alone uses it. No builder of another name is taken or
+# changed.
 BUILDER = f"{PROGRAM}-image"
 # How far apart, in seconds, the files of the two builds' contexts are dated.
 DAY = 86_400
