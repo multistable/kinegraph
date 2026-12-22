@@ -29,8 +29,9 @@ pub enum Unread {
     /// stands. A reference to a draft's own schema resolves, since the package holds those
     /// schemas; what a schema may reference is the caller's to refuse.
     Reference,
-    /// A pattern that the package compiles and that the `regex` crate does not read, at `at`:
-    /// a `pattern`, or a key of `patternProperties`. The package compiles a pattern where a
+    /// A pattern that the package compiles and that the `regex` crate does not build, at `at`,
+    /// since it does not read it or finds it too large: a `pattern`, or a key of
+    /// `patternProperties`. The package compiles a pattern where a
     /// value can meet it, and not, for one, in `$defs` where no `$ref` names it, or in an `if`
     /// with neither `then` nor `else`.
     Pattern {

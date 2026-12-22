@@ -7,27 +7,11 @@ import math
 from datetime import UTC, datetime
 
 import pytest
-from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from pydantic import BaseModel, ConfigDict, JsonValue
 from schemas import validate
-from shop import GIVEN, Busy, Reimbursed, Reimbursement, handed, same, settled
+from shop import GIVEN, Busy, Closed, Reimbursed, Reimbursement, Window, handed, same, settled
 
 from kinegraph import Example, Job, StatedFailure, effect
-
-
-class Window(BaseModel):
-    """When the payment desk opens again."""
-
-    model_config = ConfigDict(use_attribute_docstrings=True)
-
-    opens_at: str = Field(alias="opensAt")
-    """The hour, as the desk says it."""
-
-
-class Closed(StatedFailure):
-    """The payment desk is closed, and says when it opens."""
-
-    error_type = "shop.closed"
-    Details = Window
 
 
 class Untyped(StatedFailure):

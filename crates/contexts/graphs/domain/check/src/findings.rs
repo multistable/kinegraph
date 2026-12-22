@@ -221,16 +221,10 @@ impl Findings {
         })
     }
 
-    /// Returns `value` as a name in a document: one or more of letters, digits, `_` and `-`
+    /// Returns `value` as a name in a document, as the published language judges the form
     /// (document §2); refused, with a finding, where it is none.
     pub(crate) fn name(&mut self, at: &Pointer, value: &Value) -> Result<Name, Refused> {
-        let name = value.as_str().filter(|text| {
-            !text.is_empty()
-                && text
-                    .chars()
-                    .all(|character| character.is_ascii_alphanumeric() || "_-".contains(character))
-        });
-        name.map(|name| Name(name.to_owned())).ok_or_else(|| {
+        (value.as_str().and_then(Name::written)).ok_or_else(|| {
             let message =
                 "This is not a name, which is one or more of letters, digits, `_` and `-`.";
             self.add(at.clone(), message.to_owned())

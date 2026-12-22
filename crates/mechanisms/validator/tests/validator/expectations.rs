@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What each keyword that a value does not meet expected, said once in our words.
+//! What each keyword that a value does not meet expected, and the kind of value found there, said once in our words.
 
 use serde_json::{Value, json};
 
@@ -63,4 +63,38 @@ fn each_keyword_that_a_value_does_not_meet_says_what_it_expected() {
     let unmet = unmet(&drafted, &json!({"type": 1}));
     let keyword = Value::from(unmet[0].keyword.as_str());
     assert_eq!(unmet[0].expectation(), format!("what {keyword} says"));
+}
+
+/// The kind of value found where a keyword is not met is said in the words of its type, and none is said where no value stands.
+///
+/// Scenario: a value of each of JSON's six kinds is given to a schema whose `type` none of them meets; and an object that lacks a key is given to a schema that requires it.
+///
+/// Expected behavior:
+/// - each kind is said as its type is: `null`, `a boolean`, `a number`, `text`, `a list` and `an object`;
+/// - the key that is not there is said by none.
+#[test]
+fn what_is_found_is_said_in_the_words_of_its_type() {
+    let schema = json!({"type": "integer"});
+    let values = [
+        json!(null),
+        json!(true),
+        json!(1.5),
+        json!("a"),
+        json!([]),
+        json!({}),
+    ];
+    let found: Vec<Option<&str>> = (values.iter())
+        .map(|value| unmet(&schema, value)[0].found_in_words())
+        .collect();
+    let said = [
+        "null",
+        "a boolean",
+        "a number",
+        "text",
+        "a list",
+        "an object",
+    ];
+    assert_eq!(found, said.map(Some));
+    let missing = unmet(&json!({"required": ["id"]}), &json!({}));
+    assert_eq!(missing[0].found_in_words(), None);
 }

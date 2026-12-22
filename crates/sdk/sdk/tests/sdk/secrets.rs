@@ -7,7 +7,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::handed::{Folder, handed};
+use crate::aids::given::Folder;
+use crate::handed::handed;
 use crate::shop::ready;
 
 /// What a call to the desk takes: a key, which takes a secret, and other keys in a list.
@@ -77,7 +78,7 @@ fn key() -> Pointer {
 /// - the handler is given the text less one closing `\n` or `\r\n` where the file holds one line, and every character otherwise.
 #[test]
 fn a_value_is_its_file_text_less_one_closing_line_ending_alone() {
-    let folder = Folder::new("ending");
+    let folder = Folder::new();
     let config = json!({"key": null});
     let read = |bytes: &[u8]| {
         folder.holds("shop_key", bytes);
@@ -105,8 +106,8 @@ fn a_value_is_its_file_text_less_one_closing_line_ending_alone() {
 #[cfg(unix)]
 #[test]
 fn a_value_is_found_through_a_link() {
-    let folder = Folder::new("link");
-    let outside = Folder::new("outside");
+    let folder = Folder::new();
+    let outside = Folder::new();
     outside.holds("real_key", b"abcdefg");
     folder.holds("placeholder", b"");
     std::os::unix::fs::symlink(
@@ -128,7 +129,7 @@ fn a_value_is_found_through_a_link() {
 /// - the handler is given each value at its position, and null where no secret reads.
 #[test]
 fn each_value_is_put_at_its_position() {
-    let folder = Folder::new("positions");
+    let folder = Folder::new();
     folder
         .holds("shop_key", b"abcdef")
         .holds("other_key", b"xyz");
@@ -157,12 +158,12 @@ fn a_secret_with_no_value_fails_its_attempt_with_what_was_not_found() {
         ("shop_key", key()),
         ("other_key", Pointer::root().key("others").index(0)),
     ];
-    let empty = Folder::new("empty");
-    let unspaced = Folder::new("unspaced");
+    let empty = Folder::new();
+    let unspaced = Folder::new();
     std::fs::create_dir_all(unspaced.path().join("bank")).unwrap();
-    let spaced = Folder::new("spaced");
+    let spaced = Folder::new();
     spaced.holds("other_key", b"abcd");
-    let unreadable = Folder::new("unreadable");
+    let unreadable = Folder::new();
     unreadable
         .holds("shop_key", b"\xff\xfe")
         .holds("other_key", b"abcd");

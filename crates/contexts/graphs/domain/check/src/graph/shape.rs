@@ -247,13 +247,6 @@ impl Effect {
         &self.configuration
     }
 
-    /// Returns the kind's `config`, as its manifest writes it: the schema of an exact object, which
-    /// the configuration is validated against with its reads resolved (types §2.5).
-    #[must_use]
-    pub fn config_schema(&self) -> &Map<String, Value> {
-        self.config_schema.written()
-    }
-
     /// Returns the validator of the kind's `config`, which the check read once, shared by the
     /// kind's nodes: a run holds the configuration, its reads resolved, to it (types §2.5).
     #[must_use]

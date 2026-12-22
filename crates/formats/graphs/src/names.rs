@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The names that the three files write, each with the form that its page gives it.
 //!
-//! A name is compared exactly as it is written, so its form is all that a schema can say of it. [`Name`], [`KindName`], [`KindVersion`] and [`ErrorType`] are read back as they are written, judging nothing, as their constructors judge nothing. A text whose form is yet to be judged is given to `written`, of a [`KindName`], a [`KindVersion`], a [`KindAndVersion`] or an [`ErrorType`]: each gives the name only where the text has the form that the type's pattern states, so the form is judged in one place, here, for whoever reads such a text. In every form a letter is one of ASCII's and a digit one of its ten (foundations §5): each pattern says so, and no judge takes another. Whether the name names something that is there, such as a node that an edge leaves, is the check's.
+//! A name is compared exactly as it is written, so its form is all that a schema can say of it. [`Name`], [`KindName`], [`KindVersion`] and [`ErrorType`] are read back as they are written, judging nothing, as their constructors judge nothing. A text whose form is yet to be judged is given to `written`, of a [`WorkflowName`], a [`Name`], a [`KindName`], a [`KindVersion`], a [`KindAndVersion`] or an [`ErrorType`]: each gives the name only where the text has the form that the type's pattern states, so the form is judged in one place, here, for whoever reads such a text. In every form a letter is one of ASCII's and a digit one of its ten (foundations §5): each pattern says so, and no judge takes another. Whether the name names something that is there, such as a node that an edge leaves, is the check's.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -10,11 +10,48 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
 pub struct WorkflowName(#[schemars(pattern(r"^[a-z0-9]+(-[a-z0-9]+)*$"))] pub String);
 
+impl WorkflowName {
+    /// Returns the workflow's name that `text` writes, or none where `text` is not written as a workflow's name is: groups of lower-case letters and digits, joined by single hyphens (document §1).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_graphs::WorkflowName;
+    ///
+    /// assert_eq!(WorkflowName::written("refund-2"), Some(WorkflowName("refund-2".to_owned())));
+    /// assert_eq!(WorkflowName::written("refund--2"), None);
+    /// ```
+    #[must_use]
+    pub fn written(text: &str) -> Option<Self> {
+        let group = |group: &str| {
+            !group.is_empty()
+                && (group.chars())
+                    .all(|character| character.is_ascii_lowercase() || character.is_ascii_digit())
+        };
+        text.split('-').all(group).then(|| Self(text.to_owned()))
+    }
+}
+
 /// A name in a document: letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
 pub struct Name(#[schemars(pattern(r"^[A-Za-z0-9_-]+$"))] pub String);
 
 impl Name {
+    /// Returns the name that `text` writes, or none where `text` is not written as a name in a document is: one or more of letters, digits, `_` and `-` (document §2).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_graphs::Name;
+    ///
+    /// assert_eq!(Name::written("fetch_order"), Some(Name("fetch_order".to_owned())));
+    /// assert_eq!(Name::written("fetch.order"), None);
+    /// ```
+    #[must_use]
+    pub fn written(text: &str) -> Option<Self> {
+        of(text, usize::MAX, "_-").then(|| Self(text.to_owned()))
+    }
+
     /// Returns the port `main`, on which a node emits what its work gives: the one port that an effect states, and the port of a trigger, a transform, a wait and a collect (manifest §3, document §5, kinds §2 to §4).
     #[must_use]
     pub fn main() -> Self {
@@ -174,7 +211,7 @@ impl KindVersion {
     }
 }
 
-/// Returns whether `text` is 1 to `most` characters, each a letter, a digit or one of `beside`.
+/// Returns whether `text` is 1 to `most` characters, each a letter, a digit or one of `beside`. A `most` of `usize::MAX` is no bound, for a name whose form has none.
 fn of(text: &str, most: usize, beside: &str) -> bool {
     (1..=most).contains(&text.chars().count())
         && (text.chars())

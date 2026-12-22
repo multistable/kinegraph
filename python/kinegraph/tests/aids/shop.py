@@ -15,6 +15,9 @@ from schemas import definition, validate
 from kinegraph import Example, Job, StatedFailure, Takes, effect
 from kinegraph.runs.calls import EffectJob
 
+# A value that a test writes in a secret's file, invented for the tests.
+INVENTED = "an-invented-key"
+
 
 def same(written: object, expected: object) -> bool:
     """Returns whether two values are one JSON value, each number and each boolean of its type.
@@ -65,6 +68,8 @@ async def plain(job: Job, config: Order) -> Slip:
 ORDER = effect("shop.order@1", examples=EXAMPLES)(plain)
 
 
+# What `shop.refund@1` gives, which the tests' other kinds give too, on purpose: a kind whose
+# output says nothing of its test needs none of its own. Its doc is the lock files' golden text.
 class Receipt(BaseModel):
     """What a refund gives."""
 
@@ -78,6 +83,22 @@ class Busy(StatedFailure):
     """The payment desk is closed, and opens again."""
 
     error_type = "shop.busy"
+
+
+class Window(BaseModel):
+    """When the payment desk opens again."""
+
+    model_config = ConfigDict(use_attribute_docstrings=True)
+
+    opens_at: str = Field(alias="opensAt")
+    """The hour at which it opens."""
+
+
+class Closed(StatedFailure):
+    """The payment desk is closed until it opens again."""
+
+    error_type = "shop.closed"
+    Details = Window
 
 
 def decorated(handler: object, **given: object) -> None:
