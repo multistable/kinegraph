@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The names that the three files write, each with the form that its page gives it.
 //!
-//! A name is compared exactly as it is written, so its form is all that a schema can say of it. [`Name`], [`KindName`], [`KindVersion`] and [`ErrorType`] are read back as they are written, judging nothing, as their constructors judge nothing. Whether the name names something that is there, such as a node that an edge leaves, is the check's.
+//! A name is compared exactly as it is written, so its form is all that a schema can say of it. [`Name`], [`KindName`], [`KindVersion`] and [`ErrorType`] are read back as they are written, judging nothing, as their constructors judge nothing. A text whose form is yet to be judged is given to `written`, of a [`KindName`], a [`KindVersion`], a [`KindAndVersion`] or an [`ErrorType`]: each gives the name only where the text has the form that the type's pattern states, so the form is judged in one place, here, for whoever reads such a text. In every form a letter is one of ASCII's and a digit one of its ten (foundations §5): each pattern says so, and no judge takes another. Whether the name names something that is there, such as a node that an edge leaves, is the check's.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// A workflow's name in its space: groups of lower-case letters and digits, joined by single hyphens (document §1).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
 pub struct WorkflowName(#[schemars(pattern(r"^[a-z0-9]+(-[a-z0-9]+)*$"))] pub String);
 
 /// A name in a document: letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too.
@@ -38,13 +38,31 @@ pub struct KindAndVersion(
 );
 
 /// A kind's name, as a document writes it before the `@` (manifest §1).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
 pub struct KindName(
     #[schemars(pattern(r"^([a-z][a-z0-9_]*\.[A-Za-z0-9_.-]{1,128}|[A-Za-z0-9_-]{1,128})$"))]
     pub  String,
 );
 
 impl KindAndVersion {
+    /// Returns the kind and version that `text` writes, or none where `text` is not written `name@version`: a kind's name as [`KindName::written`] takes it, an `@`, and a version as [`KindVersion::written`] takes it (document §2).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_graphs::{KindAndVersion, KindName};
+    ///
+    /// let written = KindAndVersion::written("shop.refund@1");
+    /// assert_eq!(written.map(|both| both.kind()), Some(KindName("shop.refund".to_owned())));
+    /// assert_eq!(KindAndVersion::written("shop.refund"), None);
+    /// ```
+    #[must_use]
+    pub fn written(text: &str) -> Option<Self> {
+        let (kind, version) = text.split_once('@')?;
+        (KindName::written(kind).is_some() && KindVersion::written(version).is_some())
+            .then(|| Self(text.to_owned()))
+    }
+
     /// Returns `kind` and `version` joined as a document writes them, `name@version` (document §2).
     #[must_use]
     pub fn of(kind: &KindName, version: &KindVersion) -> Self {
@@ -70,10 +88,35 @@ impl KindAndVersion {
 }
 
 impl KindName {
+    /// Returns the kind's name that `text` writes, or none where `text` is not written as a kind's name is: a namespace, a dot, and then 1 to 128 of letters, digits, `_`, `.` and `-`; or, with no namespace, 1 to 128 of letters, digits, `_` and `-` (manifest §1). A namespace is a lower-case letter and then lower-case letters, digits and `_`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_graphs::KindName;
+    ///
+    /// assert_eq!(KindName::written("shop.refund"), Some(KindName("shop.refund".to_owned())));
+    /// assert_eq!(KindName::written("Shop.refund"), None);
+    /// ```
+    #[must_use]
+    pub fn written(text: &str) -> Option<Self> {
+        let named = match text.split_once('.') {
+            Some((namespace, rest)) => word(namespace) && of(rest, 128, "_.-"),
+            None => of(text, 128, "_-"),
+        };
+        named.then(|| Self(text.to_owned()))
+    }
+
+    /// Returns the kind's namespace, which is what stands before its first dot, or none for one of kinegraph's own (manifest §1).
+    #[must_use]
+    pub fn namespace(&self) -> Option<&str> {
+        self.0.split_once('.').map(|(namespace, _)| namespace)
+    }
+
     /// Returns whether the kind is one of kinegraph's own: a name with no namespace (manifest §1).
     #[must_use]
     pub fn is_own(&self) -> bool {
-        !self.0.contains('.')
+        self.namespace().is_none()
     }
 }
 
@@ -87,6 +130,62 @@ pub struct TriggerKindName(
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
 pub struct ErrorType(#[schemars(pattern(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$"))] pub String);
 
+impl ErrorType {
+    /// Returns the error type that `text` writes, or none where `text` is not written as an error type is: two or more parts joined by dots, each a lower-case letter and then lower-case letters, digits and `_` (errors §2).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_graphs::ErrorType;
+    ///
+    /// assert_eq!(ErrorType::written("shop.busy"), Some(ErrorType("shop.busy".to_owned())));
+    /// assert_eq!(ErrorType::written("busy"), None);
+    /// ```
+    #[must_use]
+    pub fn written(text: &str) -> Option<Self> {
+        (text.contains('.') && text.split('.').all(word)).then(|| Self(text.to_owned()))
+    }
+
+    /// Returns whether the error type opens with `namespace`, as a kind's own error type opens with the kind's (errors §2): its first part is that namespace. A text of one part, which is no error type's form, opens with none.
+    #[must_use]
+    pub fn opens_with(&self, namespace: &str) -> bool {
+        (self.0.split_once('.')).is_some_and(|(first, _)| first == namespace)
+    }
+}
+
 /// A kind's version, as a document writes it after the `@`: 1 to 64 of letters, digits, `_`, `.` and `-` (document §2).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
 pub struct KindVersion(#[schemars(pattern(r"^[A-Za-z0-9_.-]{1,64}$"))] pub String);
+
+impl KindVersion {
+    /// Returns the kind's version that `text` writes, or none where `text` is not written as a version is: 1 to 64 of letters, digits, `_`, `.` and `-` (document §2).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_graphs::KindVersion;
+    ///
+    /// assert_eq!(KindVersion::written("1"), Some(KindVersion("1".to_owned())));
+    /// assert_eq!(KindVersion::written(""), None);
+    /// ```
+    #[must_use]
+    pub fn written(text: &str) -> Option<Self> {
+        of(text, 64, "_.-").then(|| Self(text.to_owned()))
+    }
+}
+
+/// Returns whether `text` is 1 to `most` characters, each a letter, a digit or one of `beside`.
+fn of(text: &str, most: usize, beside: &str) -> bool {
+    (1..=most).contains(&text.chars().count())
+        && (text.chars())
+            .all(|character| character.is_ascii_alphanumeric() || beside.contains(character))
+}
+
+/// Returns whether `text` is a lower-case letter and then lower-case letters, digits and `_`: a namespace, and each part of an error type.
+fn word(text: &str) -> bool {
+    let mut characters = text.chars();
+    (characters.next()).is_some_and(|first| first.is_ascii_lowercase())
+        && characters.all(|character| {
+            character.is_ascii_lowercase() || character.is_ascii_digit() || character == '_'
+        })
+}

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The forms of the names that a document and a manifest write of a kind: its name, its
-//! namespace and its version (document §2), and an error type (errors §2); a workflow's name
-//! and a kind and its version read from a value by their forms; and a document's workflow's name
-//! and the kind of each of its nodes, read so, judging nothing.
+//! A workflow's name, read from a value by its form (document §1), and a kind and its version,
+//! read from one by the form that the published language judges (document §2); and a document's
+//! workflow's name and the kind of each of its nodes, read so, judging nothing.
 
 use std::collections::BTreeSet;
 
@@ -80,52 +79,8 @@ pub(crate) fn workflow_name(value: &Value) -> Option<WorkflowName> {
 }
 
 /// Returns the kind's name and version that `value` writes, `name@version`, where it is
-/// written so (document §2).
+/// written so (document §2), as the published language judges the form.
 pub(crate) fn kind_and_version(value: &Value) -> Option<(KindName, KindVersion)> {
-    let written = value.as_str().and_then(|text| text.split_once('@'));
-    let (kind, version) =
-        written.filter(|(kind, version)| kind_name(kind) && kind_version(version))?;
-    Some((KindName(kind.to_owned()), KindVersion(version.to_owned())))
-}
-
-/// Returns whether `text` is 1 to `most` of letters, digits, `_`, `.` and `-`.
-fn written(text: &str, most: usize) -> bool {
-    (1..=most).contains(&text.len())
-        && text
-            .chars()
-            .all(|character| character.is_ascii_alphanumeric() || "_.-".contains(character))
-}
-
-/// Returns whether `text` is a namespace, or a part of an error type: a lower-case letter and
-/// then lower-case letters, digits and `_`.
-pub(crate) fn namespace(text: &str) -> bool {
-    let mut characters = text.chars();
-    characters
-        .next()
-        .is_some_and(|first| first.is_ascii_lowercase())
-        && characters.all(|character| {
-            character.is_ascii_lowercase() || character.is_ascii_digit() || character == '_'
-        })
-}
-
-/// Returns whether `name` is written as a kind's name is: a namespace, a dot, and then 1 to 128
-/// of letters, digits, `_`, `.` and `-`; or, with no namespace, 1 to 128 of letters, digits,
-/// `_` and `-`.
-pub(crate) fn kind_name(name: &str) -> bool {
-    match name.split_once('.') {
-        Some((space, rest)) => namespace(space) && written(rest, 128),
-        None => written(name, 128),
-    }
-}
-
-/// Returns whether `version` is written as a kind's version is: 1 to 64 of letters, digits,
-/// `_`, `.` and `-`.
-pub(crate) fn kind_version(version: &str) -> bool {
-    written(version, 64)
-}
-
-/// Returns whether `text` is written as an error type is: two or more parts joined by dots,
-/// each a namespace's form (errors §2).
-pub(crate) fn error_type(text: &str) -> bool {
-    text.contains('.') && text.split('.').all(namespace)
+    let written = KindAndVersion::written(value.as_str()?)?;
+    Some((written.kind(), written.version()))
 }
