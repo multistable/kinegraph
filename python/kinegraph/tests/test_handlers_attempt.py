@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from schemas import validate
-from shop import GIVEN, Busy, Refund, handed, same, settled
+from shop import GIVEN, Busy, Reimbursement, handed, same, settled
 
 from kinegraph import Example, Job, StatedFailure, effect
 
@@ -68,7 +68,7 @@ class Weighed(BaseModel):
 # The instant of `GIVEN`, and what the handler gives for it.
 PAID_AT = datetime(2026, 12, 1, 9, 30, tzinfo=UTC)
 PAID = Refunded(refund_id="k1/o1", paidAt=PAID_AT)
-CONFIG = Refund.model_validate_json(json.dumps(GIVEN))
+CONFIG = Reimbursement.model_validate_json(json.dumps(GIVEN))
 EXAMPLES = [Example(CONFIG, PAID)]
 
 # The words that close a message of the model library, which name its version.
@@ -78,18 +78,18 @@ LINK = "\n    For further information visit"
 RAISED: list[BaseException] = []
 
 # Whether the handler ran.
-RAN: list[Refund] = []
+RAN: list[Reimbursement] = []
 # The jobs that the handler was handed.
 HANDED: list[Job] = []
 
 
 @effect(
-    "shop.refund@1",
+    "shop.reimburse@1",
     examples=EXAMPLES,
     failures=[Busy, Closed],
 )
-async def refund(job: Job, config: Refund) -> Refunded:
-    """Refund an order at the shop's payment desk."""
+async def refund(job: Job, config: Reimbursement) -> Refunded:
+    """Reimburse an order at the shop's payment desk."""
     HANDED.append(job)
     RAN.append(config)
     if RAISED:
@@ -102,7 +102,7 @@ WEIGHED: list[Weighed] = []
 
 
 @effect("shop.weigh@1", examples=[Example(CONFIG, Weighed(grams=1.0, scale="s1"))])
-async def weigh(_job: Job, _config: Refund) -> Weighed:
+async def weigh(_job: Job, _config: Reimbursement) -> Weighed:
     """Weigh an order's parcel."""
     return WEIGHED[0]
 
@@ -151,7 +151,7 @@ def test_an_attempt_that_succeeds_settles_its_result_as_the_port_writes_it() -> 
     (given,) = RAN
     (job,) = HANDED
     assert job == Job(key="k1", trace=f"00-{'1' * 32}-{'2' * 16}-01")
-    assert given == Refund(order_id="o1", paid_at=PAID_AT)
+    assert given == Reimbursement(order_id="o1", paid_at=PAID_AT)
     result = {"refund_id": "k1/o1", "paidAt": "2026-12-01T09:30:00Z"}
     assert same(body, {"protocol": 1, "key": "k1", "attempt": 2, "result": result})
     validate(result, json.loads(refund.manifest())["ports"]["main"]["schema"])
@@ -335,7 +335,7 @@ def test_a_cancelled_attempt_settles_nothing() -> None:
         started = asyncio.Event()
 
         @effect("shop.wait@1", examples=EXAMPLES)
-        async def wait(job: Job, config: Refund) -> Refunded:
+        async def wait(job: Job, config: Reimbursement) -> Refunded:
             """Wait for the desk."""
             started.set()
             await asyncio.Event().wait()

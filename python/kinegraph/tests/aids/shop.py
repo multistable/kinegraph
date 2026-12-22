@@ -101,26 +101,26 @@ def settled(body: dict[str, JsonValue]) -> dict[str, JsonValue]:
     return body
 
 
-class Refund(BaseModel):
-    """What a refund takes, which takes no value of another type than its field's."""
+class Reimbursement(BaseModel):
+    """What a reimbursement takes, which takes no value of another type than its field's."""
 
     model_config = ConfigDict(extra="forbid", strict=True, use_attribute_docstrings=True)
 
     order_id: Annotated[str, Takes.expression]
-    """The order to refund."""
+    """The order to reimburse."""
     paid_at: Annotated[datetime, Takes.expression]
     """When the order was paid."""
 
 
-# The configuration of a refund that a job of the handlers' tests is handed: the order, and when
-# it was paid.
+# The configuration of a reimbursement that a job of the handlers' tests is handed: the order, and
+# when it was paid.
 GIVEN: dict[str, JsonValue] = {"order_id": "o1", "paid_at": "2026-12-01T09:30:00Z"}
 
 
 def handed(config: dict[str, JsonValue], *reads: tuple[str, str]) -> EffectJob:
-    """Returns the second attempt at a job of the kind `shop.refund@1`, with its configuration.
+    """Returns the second attempt at a job of the kind `shop.reimburse@1`, with its configuration.
 
     Each read given is a secret's name and the position in the configuration that it fills.
     """
-    first = job("k1", "shop.refund@1", "2026-12-21T10:00:00Z", config, reads)
+    first = job("k1", "shop.reimburse@1", "2026-12-21T10:00:00Z", config, reads)
     return EffectJob.model_validate({**first, "attempt": 2, "node": "refund"})

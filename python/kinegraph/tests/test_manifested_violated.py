@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 
 import pytest
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, JsonValue
-from shop import GIVEN, Receipt, Refund, handed, same, settled
+from shop import GIVEN, Receipt, Reimbursement, handed, same, settled
 
 from kinegraph import Example, Job, Takes, effect
 
@@ -86,7 +86,7 @@ class Box(BaseModel):
     """The parcel in it."""
 
 
-class Itemized(Refund):
+class Itemized(Reimbursement):
     """What a refund takes line by line, which takes no value of another type than its field's."""
 
     lines: Annotated[list[int], Takes.expression] = Field(default_factory=list[int])
@@ -126,11 +126,11 @@ RAN: list[Itemized] = []
 
 
 @effect(
-    "shop.refund@1",
+    "shop.reimburse@1",
     examples=[Example(Itemized.model_validate_json(json.dumps(GIVEN)), Receipt(refund_id="r1"))],
 )
 async def refund(job: Job, config: Itemized) -> Receipt:
-    """Refund an order at the shop's payment desk."""
+    """Reimburse an order at the shop's payment desk."""
     RAN.append(config)
     return Receipt(refund_id=job.key)
 
@@ -314,7 +314,7 @@ def test_a_configuration_that_its_model_refuses_fails_the_attempt_with_its_viola
     failed = {"type": "config.violated", "details": violation, "retryable": False}
     assert same(body, {"protocol": 1, "key": "k1", "attempt": 2, "failure": failed})
     assert message == (
-        "The configuration is refused by the model of `shop.refund@1`: "
+        "The configuration is refused by the model of `shop.reimburse@1`: "
         f"{violation['expected']}, at `{violation['at']}`."
     )
     assert not RAN
