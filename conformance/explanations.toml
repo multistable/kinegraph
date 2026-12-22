@@ -1,0 +1,1262 @@
+# Written by `cargo run --package replay -- write conformance` from `lists/explanations.jsonl` and `closed.toml`, and never by hand.
+# 315 rows: 0 closed, 315 open.
+
+[[row]]
+kind = "guide"
+id = "1bed66fd69"
+
+[[row]]
+kind = "guide"
+id = "2b41e1f721"
+
+[[row]]
+kind = "guide"
+id = "446a846914"
+
+[[row]]
+kind = "guide"
+id = "6b586fbe6a"
+
+[[row]]
+kind = "guide"
+id = "7730c03101"
+
+[[row]]
+kind = "guide"
+id = "c88d71dac6"
+
+[[row]]
+kind = "guide"
+id = "d43b78ea43"
+
+[[row]]
+kind = "guide"
+id = "dea851a7aa"
+
+[[row]]
+kind = "module"
+id = "01799bbc39"
+
+[[row]]
+kind = "module"
+id = "0189bcbefe"
+
+[[row]]
+kind = "module"
+id = "04cefee8c9"
+
+[[row]]
+kind = "module"
+id = "054ed4dbe2"
+
+[[row]]
+kind = "module"
+id = "060261a198"
+
+[[row]]
+kind = "module"
+id = "0656641f86"
+
+[[row]]
+kind = "module"
+id = "070203b16e"
+
+[[row]]
+kind = "module"
+id = "077e3d933b"
+
+[[row]]
+kind = "module"
+id = "087d680f7a"
+
+[[row]]
+kind = "module"
+id = "0886d182a2"
+
+[[row]]
+kind = "module"
+id = "09755bec54"
+
+[[row]]
+kind = "module"
+id = "09aa1dd8e3"
+
+[[row]]
+kind = "module"
+id = "0b317ac353"
+
+[[row]]
+kind = "module"
+id = "0ceece453b"
+
+[[row]]
+kind = "module"
+id = "0d71278a00"
+
+[[row]]
+kind = "module"
+id = "10faa2cfb5"
+
+[[row]]
+kind = "module"
+id = "12d71bf199"
+
+[[row]]
+kind = "module"
+id = "13d4436654"
+
+[[row]]
+kind = "module"
+id = "1850fcedf5"
+
+[[row]]
+kind = "module"
+id = "18f1ac4a16"
+
+[[row]]
+kind = "module"
+id = "1a728aaf6d"
+
+[[row]]
+kind = "module"
+id = "1b1c0d6881"
+
+[[row]]
+kind = "module"
+id = "1bf6b5924a"
+
+[[row]]
+kind = "module"
+id = "1c1f91e458"
+
+[[row]]
+kind = "module"
+id = "1f04760206"
+
+[[row]]
+kind = "module"
+id = "1fa1127a9b"
+
+[[row]]
+kind = "module"
+id = "1fbc6af105"
+
+[[row]]
+kind = "module"
+id = "1fc39d6cd4"
+
+[[row]]
+kind = "module"
+id = "1fc89177d4"
+
+[[row]]
+kind = "module"
+id = "213c566530"
+
+[[row]]
+kind = "module"
+id = "2150057629"
+
+[[row]]
+kind = "module"
+id = "2267d7e5bc"
+
+[[row]]
+kind = "module"
+id = "22dbf62a18"
+
+[[row]]
+kind = "module"
+id = "233079eb6d"
+
+[[row]]
+kind = "module"
+id = "237590025a"
+
+[[row]]
+kind = "module"
+id = "23c22a77ce"
+
+[[row]]
+kind = "module"
+id = "23e0f44059"
+
+[[row]]
+kind = "module"
+id = "2514146023"
+
+[[row]]
+kind = "module"
+id = "2567a9baad"
+
+[[row]]
+kind = "module"
+id = "26cb5c6b25"
+
+[[row]]
+kind = "module"
+id = "28baef7a46"
+
+[[row]]
+kind = "module"
+id = "29d094ad10"
+
+[[row]]
+kind = "module"
+id = "2a18aa5c6d"
+
+[[row]]
+kind = "module"
+id = "2a4a193146"
+
+[[row]]
+kind = "module"
+id = "2c27649991"
+
+[[row]]
+kind = "module"
+id = "2c66de6a2d"
+
+[[row]]
+kind = "module"
+id = "2cb7be6a01"
+
+[[row]]
+kind = "module"
+id = "2ce18c8c8d"
+
+[[row]]
+kind = "module"
+id = "2cf6c88342"
+
+[[row]]
+kind = "module"
+id = "2d3ed95228"
+
+[[row]]
+kind = "module"
+id = "2f907c75a5"
+
+[[row]]
+kind = "module"
+id = "3020f2a795"
+
+[[row]]
+kind = "module"
+id = "304497c224"
+
+[[row]]
+kind = "module"
+id = "306a92a166"
+
+[[row]]
+kind = "module"
+id = "30b18cf22a"
+
+[[row]]
+kind = "module"
+id = "3277e26c98"
+
+[[row]]
+kind = "module"
+id = "3335d422ca"
+
+[[row]]
+kind = "module"
+id = "342915ede5"
+
+[[row]]
+kind = "module"
+id = "353a86b390"
+
+[[row]]
+kind = "module"
+id = "3562950aea"
+
+[[row]]
+kind = "module"
+id = "364b8a5c16"
+
+[[row]]
+kind = "module"
+id = "36d80f03f5"
+
+[[row]]
+kind = "module"
+id = "37a3bbcba9"
+
+[[row]]
+kind = "module"
+id = "37d66a81d8"
+
+[[row]]
+kind = "module"
+id = "38073d2054"
+
+[[row]]
+kind = "module"
+id = "3a1201e6aa"
+
+[[row]]
+kind = "module"
+id = "3a465b7fcd"
+
+[[row]]
+kind = "module"
+id = "3b36c55972"
+
+[[row]]
+kind = "module"
+id = "3bb3238706"
+
+[[row]]
+kind = "module"
+id = "3ca67efa34"
+
+[[row]]
+kind = "module"
+id = "3d5c72145a"
+
+[[row]]
+kind = "module"
+id = "3dac29d826"
+
+[[row]]
+kind = "module"
+id = "3e6055466d"
+
+[[row]]
+kind = "module"
+id = "40cf01bfe5"
+
+[[row]]
+kind = "module"
+id = "426c425617"
+
+[[row]]
+kind = "module"
+id = "43a1adae44"
+
+[[row]]
+kind = "module"
+id = "44054fcdff"
+
+[[row]]
+kind = "module"
+id = "450925c7d2"
+
+[[row]]
+kind = "module"
+id = "4549e5ae72"
+
+[[row]]
+kind = "module"
+id = "45a80f177b"
+
+[[row]]
+kind = "module"
+id = "45e5632758"
+
+[[row]]
+kind = "module"
+id = "47026c167f"
+
+[[row]]
+kind = "module"
+id = "477f7d00ec"
+
+[[row]]
+kind = "module"
+id = "49790a2df5"
+
+[[row]]
+kind = "module"
+id = "499fab9101"
+
+[[row]]
+kind = "module"
+id = "49b8486d4f"
+
+[[row]]
+kind = "module"
+id = "49bf8ee3a7"
+
+[[row]]
+kind = "module"
+id = "4a16902ddb"
+
+[[row]]
+kind = "module"
+id = "4bd44a6f4c"
+
+[[row]]
+kind = "module"
+id = "4c948f9f1d"
+
+[[row]]
+kind = "module"
+id = "4deaf8b942"
+
+[[row]]
+kind = "module"
+id = "4e6a97585d"
+
+[[row]]
+kind = "module"
+id = "4ec27e4eb3"
+
+[[row]]
+kind = "module"
+id = "4f627fa393"
+
+[[row]]
+kind = "module"
+id = "5339940792"
+
+[[row]]
+kind = "module"
+id = "5343109b75"
+
+[[row]]
+kind = "module"
+id = "53f5f7845c"
+
+[[row]]
+kind = "module"
+id = "53f69e8818"
+
+[[row]]
+kind = "module"
+id = "54330fbfdd"
+
+[[row]]
+kind = "module"
+id = "54ddfd7209"
+
+[[row]]
+kind = "module"
+id = "566dc678ae"
+
+[[row]]
+kind = "module"
+id = "582e826d3c"
+
+[[row]]
+kind = "module"
+id = "5835803b90"
+
+[[row]]
+kind = "module"
+id = "583d6f7618"
+
+[[row]]
+kind = "module"
+id = "58cf1b7670"
+
+[[row]]
+kind = "module"
+id = "58dc6d3335"
+
+[[row]]
+kind = "module"
+id = "59f51b4068"
+
+[[row]]
+kind = "module"
+id = "5a932a1fb4"
+
+[[row]]
+kind = "module"
+id = "5b76669ccc"
+
+[[row]]
+kind = "module"
+id = "5c559719f2"
+
+[[row]]
+kind = "module"
+id = "5d317e1cf0"
+
+[[row]]
+kind = "module"
+id = "5d4ae29ac1"
+
+[[row]]
+kind = "module"
+id = "5d5ebbcc7f"
+
+[[row]]
+kind = "module"
+id = "5d850bb54e"
+
+[[row]]
+kind = "module"
+id = "5db584e638"
+
+[[row]]
+kind = "module"
+id = "5ed7b1ad96"
+
+[[row]]
+kind = "module"
+id = "5efa2d646d"
+
+[[row]]
+kind = "module"
+id = "6193e6a518"
+
+[[row]]
+kind = "module"
+id = "6278e8ecf5"
+
+[[row]]
+kind = "module"
+id = "62ad79c94c"
+
+[[row]]
+kind = "module"
+id = "63e8a005c1"
+
+[[row]]
+kind = "module"
+id = "6414fc2127"
+
+[[row]]
+kind = "module"
+id = "643140743d"
+
+[[row]]
+kind = "module"
+id = "6558fee43d"
+
+[[row]]
+kind = "module"
+id = "6794c26600"
+
+[[row]]
+kind = "module"
+id = "68e9f69a44"
+
+[[row]]
+kind = "module"
+id = "693b620ef7"
+
+[[row]]
+kind = "module"
+id = "6a043c217f"
+
+[[row]]
+kind = "module"
+id = "6b19afd967"
+
+[[row]]
+kind = "module"
+id = "6b25bf38f2"
+
+[[row]]
+kind = "module"
+id = "6c18f34b54"
+
+[[row]]
+kind = "module"
+id = "6c4c9ae210"
+
+[[row]]
+kind = "module"
+id = "70b3a45766"
+
+[[row]]
+kind = "module"
+id = "711b27b6ef"
+
+[[row]]
+kind = "module"
+id = "71632e9d0a"
+
+[[row]]
+kind = "module"
+id = "73047bfa01"
+
+[[row]]
+kind = "module"
+id = "73c42d77f5"
+
+[[row]]
+kind = "module"
+id = "7523c68726"
+
+[[row]]
+kind = "module"
+id = "76c4293042"
+
+[[row]]
+kind = "module"
+id = "785ba1aa7c"
+
+[[row]]
+kind = "module"
+id = "78f6e2a743"
+
+[[row]]
+kind = "module"
+id = "7950932f43"
+
+[[row]]
+kind = "module"
+id = "7ab5fee418"
+
+[[row]]
+kind = "module"
+id = "7be10708c5"
+
+[[row]]
+kind = "module"
+id = "7c0b87431a"
+
+[[row]]
+kind = "module"
+id = "7c4459b9c7"
+
+[[row]]
+kind = "module"
+id = "7c9b137105"
+
+[[row]]
+kind = "module"
+id = "7db4192866"
+
+[[row]]
+kind = "module"
+id = "802baea97e"
+
+[[row]]
+kind = "module"
+id = "8381478f77"
+
+[[row]]
+kind = "module"
+id = "848d4f945e"
+
+[[row]]
+kind = "module"
+id = "84ac7df1ae"
+
+[[row]]
+kind = "module"
+id = "84ff713179"
+
+[[row]]
+kind = "module"
+id = "852a6e2a17"
+
+[[row]]
+kind = "module"
+id = "865920f3d2"
+
+[[row]]
+kind = "module"
+id = "866ad64a83"
+
+[[row]]
+kind = "module"
+id = "868263f8ba"
+
+[[row]]
+kind = "module"
+id = "8908173048"
+
+[[row]]
+kind = "module"
+id = "8980bf3498"
+
+[[row]]
+kind = "module"
+id = "89c5a1bd67"
+
+[[row]]
+kind = "module"
+id = "8a4045ba3c"
+
+[[row]]
+kind = "module"
+id = "8b4852e36c"
+
+[[row]]
+kind = "module"
+id = "8b64b452f8"
+
+[[row]]
+kind = "module"
+id = "8c10166e3f"
+
+[[row]]
+kind = "module"
+id = "90bfccae86"
+
+[[row]]
+kind = "module"
+id = "913b1c384e"
+
+[[row]]
+kind = "module"
+id = "9182943165"
+
+[[row]]
+kind = "module"
+id = "91935dc852"
+
+[[row]]
+kind = "module"
+id = "9325b60882"
+
+[[row]]
+kind = "module"
+id = "94335e9966"
+
+[[row]]
+kind = "module"
+id = "9444f6fc23"
+
+[[row]]
+kind = "module"
+id = "94c3148b40"
+
+[[row]]
+kind = "module"
+id = "953b28896d"
+
+[[row]]
+kind = "module"
+id = "96ddd60163"
+
+[[row]]
+kind = "module"
+id = "99d35eb851"
+
+[[row]]
+kind = "module"
+id = "99f1a8c828"
+
+[[row]]
+kind = "module"
+id = "9a1d8e5868"
+
+[[row]]
+kind = "module"
+id = "9a7293449c"
+
+[[row]]
+kind = "module"
+id = "9aca19204d"
+
+[[row]]
+kind = "module"
+id = "9c20e727fe"
+
+[[row]]
+kind = "module"
+id = "9e0f50bffb"
+
+[[row]]
+kind = "module"
+id = "9e2986fb67"
+
+[[row]]
+kind = "module"
+id = "9ed34bb71d"
+
+[[row]]
+kind = "module"
+id = "9f1fbb6cc9"
+
+[[row]]
+kind = "module"
+id = "a2f4ea7960"
+
+[[row]]
+kind = "module"
+id = "a3c7dbb3c5"
+
+[[row]]
+kind = "module"
+id = "a3e0b67d46"
+
+[[row]]
+kind = "module"
+id = "a42b656ebd"
+
+[[row]]
+kind = "module"
+id = "a4982b5634"
+
+[[row]]
+kind = "module"
+id = "a499291cab"
+
+[[row]]
+kind = "module"
+id = "a53e9f0de4"
+
+[[row]]
+kind = "module"
+id = "a5941444a6"
+
+[[row]]
+kind = "module"
+id = "a59f617d1c"
+
+[[row]]
+kind = "module"
+id = "a707139258"
+
+[[row]]
+kind = "module"
+id = "a724f44b2e"
+
+[[row]]
+kind = "module"
+id = "a75aaadba4"
+
+[[row]]
+kind = "module"
+id = "a7818a7485"
+
+[[row]]
+kind = "module"
+id = "a784cb1f70"
+
+[[row]]
+kind = "module"
+id = "a85a26f88d"
+
+[[row]]
+kind = "module"
+id = "a8d6c1fd50"
+
+[[row]]
+kind = "module"
+id = "a9222c9d41"
+
+[[row]]
+kind = "module"
+id = "a956c6e62e"
+
+[[row]]
+kind = "module"
+id = "aaac7d1bc7"
+
+[[row]]
+kind = "module"
+id = "ac06c75e23"
+
+[[row]]
+kind = "module"
+id = "ac124b2558"
+
+[[row]]
+kind = "module"
+id = "ad7618a2d2"
+
+[[row]]
+kind = "module"
+id = "ae84af53c6"
+
+[[row]]
+kind = "module"
+id = "aeae868abd"
+
+[[row]]
+kind = "module"
+id = "b02ad68fea"
+
+[[row]]
+kind = "module"
+id = "b038a9c1f6"
+
+[[row]]
+kind = "module"
+id = "b0ea186d4f"
+
+[[row]]
+kind = "module"
+id = "b139731699"
+
+[[row]]
+kind = "module"
+id = "b2524f4558"
+
+[[row]]
+kind = "module"
+id = "b3a574457b"
+
+[[row]]
+kind = "module"
+id = "b45341651d"
+
+[[row]]
+kind = "module"
+id = "b63acabd57"
+
+[[row]]
+kind = "module"
+id = "b64db5356c"
+
+[[row]]
+kind = "module"
+id = "b6cf58bcce"
+
+[[row]]
+kind = "module"
+id = "b6eb131cf4"
+
+[[row]]
+kind = "module"
+id = "ba4a3799de"
+
+[[row]]
+kind = "module"
+id = "ba856b64a7"
+
+[[row]]
+kind = "module"
+id = "bd384e5d21"
+
+[[row]]
+kind = "module"
+id = "be4aaa57f4"
+
+[[row]]
+kind = "module"
+id = "be5b4976d1"
+
+[[row]]
+kind = "module"
+id = "be5da04894"
+
+[[row]]
+kind = "module"
+id = "bf88150414"
+
+[[row]]
+kind = "module"
+id = "c03eecf4cc"
+
+[[row]]
+kind = "module"
+id = "c09edbcb8f"
+
+[[row]]
+kind = "module"
+id = "c144ddf0dd"
+
+[[row]]
+kind = "module"
+id = "c1da431f78"
+
+[[row]]
+kind = "module"
+id = "c2f662bccc"
+
+[[row]]
+kind = "module"
+id = "c3860abfef"
+
+[[row]]
+kind = "module"
+id = "c40edde8c4"
+
+[[row]]
+kind = "module"
+id = "c4c1bc0ff2"
+
+[[row]]
+kind = "module"
+id = "c61718e670"
+
+[[row]]
+kind = "module"
+id = "c7c978d0be"
+
+[[row]]
+kind = "module"
+id = "cb7cbd82db"
+
+[[row]]
+kind = "module"
+id = "cc484833ea"
+
+[[row]]
+kind = "module"
+id = "ce1d502659"
+
+[[row]]
+kind = "module"
+id = "ce252a1d8f"
+
+[[row]]
+kind = "module"
+id = "ce4b66f3d4"
+
+[[row]]
+kind = "module"
+id = "d11102577c"
+
+[[row]]
+kind = "module"
+id = "d23fd79ecb"
+
+[[row]]
+kind = "module"
+id = "d28e46bf85"
+
+[[row]]
+kind = "module"
+id = "d399f9a8e5"
+
+[[row]]
+kind = "module"
+id = "d3b67a3e3f"
+
+[[row]]
+kind = "module"
+id = "d46798c0a8"
+
+[[row]]
+kind = "module"
+id = "d49898c547"
+
+[[row]]
+kind = "module"
+id = "d4f235a7ec"
+
+[[row]]
+kind = "module"
+id = "d6793228a6"
+
+[[row]]
+kind = "module"
+id = "d6889d0735"
+
+[[row]]
+kind = "module"
+id = "dad1c0fe6a"
+
+[[row]]
+kind = "module"
+id = "dd3a67818f"
+
+[[row]]
+kind = "module"
+id = "dec38c6a15"
+
+[[row]]
+kind = "module"
+id = "df2b1776ef"
+
+[[row]]
+kind = "module"
+id = "df9fdedd8b"
+
+[[row]]
+kind = "module"
+id = "e01499eb28"
+
+[[row]]
+kind = "module"
+id = "e08ac288e7"
+
+[[row]]
+kind = "module"
+id = "e0a6ce604e"
+
+[[row]]
+kind = "module"
+id = "e14cd9218a"
+
+[[row]]
+kind = "module"
+id = "e1e31f7ff0"
+
+[[row]]
+kind = "module"
+id = "e2fc30c330"
+
+[[row]]
+kind = "module"
+id = "e3560cb1fb"
+
+[[row]]
+kind = "module"
+id = "e3859d377e"
+
+[[row]]
+kind = "module"
+id = "e3b80e33f2"
+
+[[row]]
+kind = "module"
+id = "e3efab07a6"
+
+[[row]]
+kind = "module"
+id = "e6c0e4ee93"
+
+[[row]]
+kind = "module"
+id = "e6e51d2b38"
+
+[[row]]
+kind = "module"
+id = "e76a5d33cb"
+
+[[row]]
+kind = "module"
+id = "e85982ac96"
+
+[[row]]
+kind = "module"
+id = "e96293e038"
+
+[[row]]
+kind = "module"
+id = "ea16050139"
+
+[[row]]
+kind = "module"
+id = "ea18f1d510"
+
+[[row]]
+kind = "module"
+id = "eab66d4d83"
+
+[[row]]
+kind = "module"
+id = "eb0edcffd2"
+
+[[row]]
+kind = "module"
+id = "ec34ac1565"
+
+[[row]]
+kind = "module"
+id = "ef5c5323e3"
+
+[[row]]
+kind = "module"
+id = "f06e1c9d2d"
+
+[[row]]
+kind = "module"
+id = "f0f75eef2f"
+
+[[row]]
+kind = "module"
+id = "f5edaa7442"
+
+[[row]]
+kind = "module"
+id = "f63d6df5ec"
+
+[[row]]
+kind = "module"
+id = "f66fb3203b"
+
+[[row]]
+kind = "module"
+id = "f7a3e8d7f3"
+
+[[row]]
+kind = "module"
+id = "f7d2b5c089"
+
+[[row]]
+kind = "module"
+id = "f8170cd810"
+
+[[row]]
+kind = "module"
+id = "f83c7a0f6f"
+
+[[row]]
+kind = "module"
+id = "f8bbfec0dd"
+
+[[row]]
+kind = "module"
+id = "fada2e5115"
+
+[[row]]
+kind = "module"
+id = "fb7ceb5480"
+
+[[row]]
+kind = "module"
+id = "fc3a36215d"
+
+[[row]]
+kind = "module"
+id = "fd264762e9"
+
+[[row]]
+kind = "module"
+id = "fdb7c91cf0"
+
+[[row]]
+kind = "module"
+id = "fede76c5e9"
+
+[[row]]
+kind = "module"
+id = "fee4b8dba4"
+
+[[row]]
+kind = "record"
+id = "00d9b0d830"
+
+[[row]]
+kind = "record"
+id = "0d46f76dba"
+
+[[row]]
+kind = "record"
+id = "0e5a987e46"
+
+[[row]]
+kind = "record"
+id = "32b9574269"
+
+[[row]]
+kind = "record"
+id = "7be5e8cc29"
+
+[[row]]
+kind = "record"
+id = "8603c7c38a"
+
+[[row]]
+kind = "record"
+id = "aed28163ef"
+
+[[row]]
+kind = "record"
+id = "bbcb25d504"
+
+[[row]]
+kind = "record"
+id = "bbfee65243"
+
+[[row]]
+kind = "record"
+id = "c02395987a"
+
+[[row]]
+kind = "record"
+id = "db744fe570"
+
+[[row]]
+kind = "record"
+id = "fd4ebae752"
+
+[[row]]
+kind = "record"
+id = "fe3f3a1cab"
