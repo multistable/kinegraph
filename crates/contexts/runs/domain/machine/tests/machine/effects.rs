@@ -195,16 +195,16 @@ fn an_effect_whose_configuration_cannot_be_worked_out_or_does_not_pass_fails_bef
             json!({"at": "/cents", "expected": "\"type\": \"integer\"", "found": "string"}),
         ),
         (
-            "two keywords unmet",
-            json!({"order_id": {"$expr": "input.none"}, "cents": {"$expr": "input.cents"}}),
-            EngineErrorType::ConfigViolated,
-            json!({"at": "/cents", "expected": "\"type\": \"integer\"", "found": "string"}),
-        ),
-        (
             "a required field left out",
             json!({"order_id": {"$expr": "input.none"}}),
             EngineErrorType::ConfigViolated,
             json!({"at": "/order_id", "expected": "\"required\": [\"order_id\"]", "found": "missing"}),
+        ),
+        (
+            "two keywords unmet",
+            json!({"order_id": {"$expr": "input.none"}, "cents": {"$expr": "input.cents"}}),
+            EngineErrorType::ConfigViolated,
+            json!({"at": "/cents", "expected": "\"type\": \"integer\"", "found": "string"}),
         ),
     ];
     for (case, with, error_type, details) in cases {

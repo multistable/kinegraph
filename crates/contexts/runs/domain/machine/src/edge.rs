@@ -76,7 +76,7 @@ pub fn edge_state<E>(
                 EdgeState::NotTaken
             }
         }
-        // A failure that travels on no `error` port fails every edge of its node.
+        // A failure of a node with no `error` edge fails every edge of the node.
         (Phase::Failed, Port::Active(ErrorEdge::Absent) | Port::Inactive(ErrorEdge::Absent))
         | (Phase::UpstreamFailed, Port::Error | Port::Active(_) | Port::Inactive(_)) => {
             EdgeState::Failed
