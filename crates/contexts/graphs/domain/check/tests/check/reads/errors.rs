@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: Apache-2.0
+//! A read of what a node emitted, where only its port `error` leads to the reader (types §2.2,
+//! rule 4): nothing is emitted on `error`, so the reader reads the node's error.
+
+use serde_json::{Value, json};
+
+use super::{after_a_start, edge, expr, transform};
+use crate::document::{checked, found};
+
+/// Returns the finding of a read of what `id` emitted, where only its port `error` leads to the
+/// reader, whose error is read at `error`.
+fn error_alone(id: &str, error: &str) -> String {
+    format!(
+        "Only the port \"error\" of \"{id}\" leads to this reader, and nothing is emitted on \
+         \"error\": read the node's error, at {error}."
+    )
+}
+
+/// Returns the document of a start, a transform `t` after it that says `on_error: continue`, a
+/// transform `r` that reads `text` after `t` on each of `ports`, and a transform `s` after `r`
+/// that reads `later`; the edges on `error` carry `when` where it is given.
+fn after_t(ports: &[&str], text: &str, later: &str, when: Option<&str>) -> Value {
+    after(T, ports, text, later, when)
+}
+
+/// The id of the node whose error is read.
+const T: &str = "t";
+
+/// Returns the document of [`after_t`], with the node `id` in `t`'s place.
+fn after(id: &str, ports: &[&str], text: &str, later: &str, when: Option<&str>) -> Value {
+    let mut t = transform(id, &json!(1));
+    t["on_error"] = json!("continue");
+    let mut r = transform("r", &expr(text));
+    if ports.len() > 1 {
+        r["join"] = json!("all_done");
+    }
+    let mut edges = vec![edge("start", id)];
+    for port in ports {
+        let mut leaving = json!({"from": id, "port": port, "to": "r"});
+        if let Some(when) = when.filter(|_| *port == "error") {
+            leaving["when"] = expr(when);
+        }
+        edges.push(leaving);
+    }
+    edges.push(edge("r", "s"));
+    after_a_start(&[t, r, transform("s", &expr(later))], &edges, None)
+}
+
+/// A read of what a node emitted is a mistake where only the node's port `error` leads to the
+/// reader, as it does to the guard of an edge that leaves it; such a reader reads the node's
+/// error. Where another port leads too, the read is no mistake.
+///
+/// Scenario: a transform `t` that says `on_error: continue`, a transform `r` after it, and a
+/// transform `s` after `r`:
+/// - `r` is entered by `t`'s `error` alone and reads `steps.t.output`;
+/// - the same, reading `steps.t.error.type`;
+/// - the same, and the edge on `error` has a guard that reads `steps.t.output`;
+/// - `r` is entered by `t`'s `main` and `error` and reads `steps.t.output`;
+/// - `r` is entered by `t`'s `error` alone and `s`, after it, reads `steps.t.output`;
+/// - the first again, of a node named `t-1`, which a read writes between backticks.
+///
+/// Expected behavior:
+/// - the first is refused at `r`'s value, the third at the edge's guard, the fifth at `s`'s
+///   value, and the last at `r`'s, each saying that only `error` leads and where the node's
+///   error is read, the last at ``steps.`t-1`.error``;
+/// - the second and the fourth are taken.
+#[test]
+fn a_read_of_what_a_node_emitted_is_a_mistake_where_only_its_error_reaches_the_reader() {
+    let at_r = "/nodes/2/with/value";
+    let error = ["error"];
+    assert_eq!(
+        checked(&after_t(&error, "steps.t.output", "1", None)).unwrap_err(),
+        [found(at_r, &error_alone(T, "steps.t.error"))]
+    );
+    assert!(checked(&after_t(&error, "steps.t.error.type", "1", None)).is_ok());
+    let guarded = after_t(&error, "1", "1", Some("steps.t.output.value = 1"));
+    assert_eq!(
+        checked(&guarded).unwrap_err(),
+        [found("/edges/1/when", &error_alone(T, "steps.t.error"))]
+    );
+    assert!(checked(&after_t(&["main", "error"], "steps.t.output", "1", None)).is_ok());
+    assert_eq!(
+        checked(&after_t(&error, "1", "steps.t.output", None)).unwrap_err(),
+        [found(
+            "/nodes/3/with/value",
+            &error_alone(T, "steps.t.error")
+        )]
+    );
+    let named = after("t-1", &error, "steps.`t-1`.output", "1", None);
+    assert_eq!(
+        checked(&named).unwrap_err(),
+        [found(at_r, &error_alone("t-1", "steps.`t-1`.error"))]
+    );
+}

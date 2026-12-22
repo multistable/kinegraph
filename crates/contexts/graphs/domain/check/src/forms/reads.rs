@@ -20,9 +20,9 @@
 //! (rule 4). A secret is read only as the whole of an expression in an effect's configuration, by
 //! a name written as a space's name is (document §7, 11); [`secret`] tells that whole, and a
 //! position that takes a secret holds it alone (`takes.rs`). A read is judged against the
-//! document's nodes and edges where every node's id and every edge's three fields were read, and
-//! by its source alone where one was not, so that an edge that was not read never makes a read
-//! a mistake.
+//! document's nodes and edges where every node's id and every edge's three fields were read and
+//! each edge's ends name nodes of the document, and by its source alone where one was not, so
+//! that an edge that was not read, or is refused for an end, never makes a read a mistake.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -196,13 +196,13 @@ fn node_reads(
 }
 
 /// Returns the document's nodes and edges, where every node's id and every edge's three fields
-/// were read; none where one was not.
+/// were read, and each edge's two ends name nodes of the document; none where one does not.
 fn links<'d>(nodes: Option<&'d [ReadNode]>, edges: Option<&'d [ReadEdge]>) -> Option<Links<'d>> {
-    let ids = nodes?
+    let ids: BTreeSet<&Name> = nodes?
         .iter()
         .map(|read| read.id.as_ref())
         .collect::<Option<_>>()?;
-    let edges = edges?
+    let edges: Vec<(&Name, &Name, &Name)> = edges?
         .iter()
         .map(|edge| {
             Some((
@@ -212,7 +212,8 @@ fn links<'d>(nodes: Option<&'d [ReadNode]>, edges: Option<&'d [ReadEdge]>) -> Op
             ))
         })
         .collect::<Option<_>>()?;
-    Some(Links { ids, edges })
+    let known = (edges.iter()).all(|(from, _, to)| ids.contains(from) && ids.contains(to));
+    known.then_some(Links { ids, edges })
 }
 
 /// Returns the nodes that a reader at `last` may read, each with whether only its port `error`
@@ -329,7 +330,7 @@ fn subjects(at: &Pointer, written: &Value) -> Vec<Pointer> {
 }
 
 /// Adds a finding at `at` of each read of `expression`, where it `stands`, that `reading` may
-/// not make, once for each thing said.
+/// not make; of two reads that say one thing, the findings stand once.
 fn expression(
     findings: &mut Findings,
     at: &Pointer,
@@ -341,11 +342,10 @@ fn expression(
         Stands::Configuration => secret(expression),
         Stands::Elsewhere => None,
     };
-    let said: BTreeSet<String> = (expression.reads().into_iter())
-        .filter_map(|read| named(read.within().chain(read.steps()), reading, secret))
-        .collect();
-    for message in said {
-        findings.add(at.clone(), message);
+    for read in expression.reads() {
+        if let Some(message) = named(read.within().chain(read.steps()), reading, secret) {
+            findings.add(at.clone(), message);
+        }
     }
 }
 

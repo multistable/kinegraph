@@ -29,6 +29,8 @@ mod parsing;
 #[cfg(test)]
 mod readers;
 #[cfg(test)]
+mod reads;
+#[cfg(test)]
 mod round_trip;
 #[cfg(test)]
 mod strict;
