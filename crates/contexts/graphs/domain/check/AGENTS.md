@@ -28,4 +28,4 @@
 
 A checked graph is `Graph`, the pages' **graph**; a node's **shape** is `Shape`. A **lock file** the check took is `LockFile`; a **manifest**, alone or in one, `Manifest`.
 
-Reads from below: `crates/utils/pointer`, `crates/utils/nesting`, `crates/mechanisms/canonical`, `crates/mechanisms/jsonata`, `crates/mechanisms/predicate`, `crates/mechanisms/validator`, and its format, `crates/formats/graphs`.
+Reads from below: `crates/utils/pointer`, `crates/utils/nesting`, `crates/utils/number`, `crates/mechanisms/canonical`, `crates/mechanisms/jsonata`, `crates/mechanisms/predicate`, `crates/mechanisms/validator`, and its format, `crates/formats/graphs`.
