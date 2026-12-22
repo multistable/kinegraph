@@ -111,12 +111,12 @@ A record holds each receipt too:
 
 ### 2.6 Of what a run waits for
 
-`open` lists what is open (law 9), each with its kind, its firing and its key (machine §4):
+`open` lists what is open (law 9). Each entry says what it is in its own `open`, names its firing by `node` and `tag`, and gives its key in `key` (machine §4):
 
-| Kind | What else it says |
+| `open` | What else it says |
 |---|---|
-| `job` | the kind and version of the node, or of an asked job its own (§2.7), and whether an attempt is handed out |
-| `timer` | the timer's name, and the instant at which it is due |
+| `job` | `kind`: the kind and version of the node, or of an asked job its own (§2.7). `handed_out`: whether an attempt is handed out |
+| `timer` | `name`: the timer's name. `at`: the instant at which it is due |
 | `called_run` | the called run's id |
 | `approval` | the instant at which its window ends. Its firing says what is asked (§2.2), and an asked approval says it itself (§2.7) |
 | `held_firing` | the instant at which its window ends. The firing's last attempt says why it is held |

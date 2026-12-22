@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: Apache-2.0
+//! What a run's record and a start's refusal write, against record §2 and starts §2.
+
+use found::Found;
+use kinegraph_runs::{StartKey, StartRefusal, StartStep, Violation};
+use pointer::Pointer;
+use serde_json::json;
+
+use super::record_values::{self as values, JOB};
+use crate::calls::written;
+
+/// The run's own fields of a running run write each member that record §2.1 names and this build has, its status as `running`, and what is open as a job and a timer, each told apart by `open`.
+///
+/// Scenario: the run's own fields of a run that is running, started by `rehearsal` with the key `order-42`, and waits for `refund`'s job and `pause`'s timer, are written as JSON.
+///
+/// Expected behavior:
+/// - they are exactly the run's id, the workflow, the revision, the edition 1, the status `running` written by `machine`, the trigger, `started_by`, the key, the input, `started_at`, `open` and the number 3;
+/// - the job names its firing by `node` and `tag`, its key, its node's kind and version in `kind`, and `handed_out`; the timer names its firing, its key, its `name` and its `at`.
+#[test]
+fn a_running_run_writes_its_own_fields_and_what_is_open() {
+    assert_eq!(
+        written(&values::running_run()),
+        json!({
+            "run": "rehearsal",
+            "workflow": "refunds",
+            "revision": format!("sha256:{}", "a".repeat(64)),
+            "edition": 1,
+            "status": "running",
+            "written_by": "machine",
+            "trigger": "start",
+            "started_by": "rehearsal",
+            "key": "order-42",
+            "input": {"cents": 150},
+            "started_at": "2026-12-22T09:30:00Z",
+            "open": [
+                {"open": "job", "node": "refund", "tag": "[]", "key": JOB, "kind": "shop.refund@1", "handed_out": false},
+                {"open": "timer", "node": "pause", "tag": "[]", "key": r#"["rehearsal",["pause",[]],"wait",1]"#, "name": "wait", "at": "2026-12-22T10:30:00Z"}
+            ],
+            "number": 3
+        })
+    );
+}
+
+/// A run that ended writes what its ending holds beside its status, and a run with no key and no principal that started it leaves both out, never writing null.
+///
+/// Scenario: the run's own fields of a run that completed, of one that failed, and of one that completed with no key and no `started_by`, are written as JSON.
+///
+/// Expected behavior:
+/// - the completed run writes `status` `completed`, its `output` and its `ended_at`, and no `error`;
+/// - the failed run writes `status` `failed`, its `error` and its `ended_at`, and no `output`;
+/// - the third has no member `key` and no member `started_by`.
+#[test]
+fn an_ended_run_writes_what_its_ending_holds_and_leaves_out_what_it_has_not() {
+    let [completed, failed, bare] = values::ended_runs().map(|run| written(&run));
+    let ended_at = json!("2026-12-22T09:31:00Z");
+
+    assert_eq!(completed["status"], "completed");
+    assert_eq!(completed["output"], json!({"refunded": true}));
+    assert_eq!(completed["ended_at"], ended_at);
+    assert_eq!(completed.get("error"), None);
+    assert_eq!(failed["status"], "failed");
+    assert_eq!(
+        failed["error"],
+        json!({"type": "run.unanswered_failure", "message": "a firing failed"})
+    );
+    assert_eq!(failed["ended_at"], ended_at);
+    assert_eq!(failed.get("output"), None);
+    assert_eq!((bare.get("key"), bare.get("started_by")), (None, None));
+}
+
+/// A firing writes its node, its tag, its phase with what that phase holds, its work where it has some, and the number of the write that last changed it.
+///
+/// Scenario: a firing of each of the six phases that this build writes is written as JSON: pending; running with its first attempt open; succeeded on `main` after an attempt that failed with a wait and one that ended; failed; skipped; and upstream failed.
+///
+/// Expected behavior:
+/// - the pending, the skipped and the upstream-failed firings are exactly their node, tag, phase and `changed`;
+/// - the running firing writes `started_at`, its configuration with the secret's position null, the read of the secret, and its attempt with no `ended_at` and no `failure`;
+/// - the succeeded firing writes `ports`, `started_at` and `ended_at`, the failed attempt with its failure and its wait, and the second with its `ended_at`;
+/// - the failed firing writes its `error`, `started_at` and `ended_at`, and no work.
+#[test]
+fn a_firing_writes_its_phase_with_what_the_phase_holds_and_its_work() {
+    let [pending, running, succeeded, failed, skipped, upstream] =
+        values::firings().map(|firing| written(&firing));
+    let started_at = "2026-12-22T09:30:00Z";
+    let work = |attempts| json!({"config": {"order": "o1", "token": null}, "secrets": [{"name": "refund_token", "at": "/token"}], "attempts": attempts});
+
+    for (bare, node, phase) in [
+        (pending, "pause", "pending"),
+        (skipped, "notify", "skipped"),
+        (upstream, "receipt", "upstream_failed"),
+    ] {
+        assert_eq!(
+            bare,
+            json!({"node": node, "tag": "[]", "phase": phase, "changed": 2})
+        );
+    }
+    let mut expected = json!({"node": "refund", "tag": "[]", "phase": "running", "started_at": started_at, "changed": 2});
+    expected
+        .as_object_mut()
+        .unwrap()
+        .extend(work(json!([{"attempt": 1}])).as_object().unwrap().clone());
+    assert_eq!(running, expected);
+    assert_eq!(succeeded["ports"], json!(["main"]));
+    assert_eq!(succeeded["ended_at"], "2026-12-22T09:30:05.5Z");
+    assert_eq!(
+        succeeded["attempts"],
+        json!([
+            {"attempt": 1, "ended_at": "2026-12-22T09:30:01Z", "failure": {"type": "shop.busy", "message": "the shop is busy", "retryable": true, "retry_after_seconds": 2.0}},
+            {"attempt": 2, "ended_at": "2026-12-22T09:30:05.5Z"}
+        ])
+    );
+    assert_eq!(
+        failed,
+        json!({"node": "total", "tag": "[]", "phase": "failed", "error": {"type": "expression.failed", "message": "an expression failed"}, "started_at": started_at, "ended_at": started_at, "changed": 2})
+    );
+}
+
+/// A token writes each member of record §2.4, its id as the text that it was made from.
+///
+/// Scenario: the token that `total` emitted on `main` is written as JSON.
+///
+/// Expected behavior:
+/// - it is exactly its id, node, tag, port, payload, `at` and `changed`.
+#[test]
+fn a_token_writes_its_id_its_firing_its_port_and_its_payload() {
+    assert_eq!(
+        written(&values::token()),
+        json!({"id": r#"[["total",[]],"main"]"#, "node": "total", "tag": "[]", "port": "main", "payload": {"value": 300}, "at": "2026-12-22T09:30:00Z", "changed": 2})
+    );
+}
+
+/// Returns a start's refusal at each step: the workflow's, with no violation, and each other's with a violation at the top of what it judged.
+fn refusals() -> [StartRefusal; 4] {
+    let violation = Some(Violation {
+        at: Pointer::root().key("cents"),
+        expected: "\"type\": \"integer\"".to_owned(),
+        found: Found::String,
+    });
+    [
+        StartRefusal {
+            step: StartStep::Workflow,
+            violation: None,
+        },
+        StartRefusal {
+            step: StartStep::Event,
+            violation: violation.clone(),
+        },
+        StartRefusal {
+            step: StartStep::Key,
+            violation: violation.clone(),
+        },
+        StartRefusal {
+            step: StartStep::Input,
+            violation,
+        },
+    ]
+}
+
+/// A start's refusal writes the step that refused it by the name that starts §2 gives the step, and the violation where there is one.
+///
+/// Scenario: a refusal at each of the four steps is written as JSON, the workflow's with no violation.
+///
+/// Expected behavior:
+/// - the first is `{"step": "workflow"}`, with no member `violation`;
+/// - the others name `event`, `key` and `input`, in that order, each with its violation.
+#[test]
+fn a_start_s_refusal_writes_its_step_and_its_violation() {
+    let [workflow, event, key, input] = refusals().map(|refusal| written(&refusal));
+    let violation = json!({"at": "/cents", "expected": "\"type\": \"integer\"", "found": "string"});
+
+    assert_eq!(workflow, json!({"step": "workflow"}));
+    for (refusal, step) in [(event, "event"), (key, "key"), (input, "input")] {
+        assert_eq!(refusal, json!({"step": step, "violation": violation}));
+    }
+}
+
+/// A start's key is a text of at least one character: an empty text makes none, and a key writes the text that it was made from.
+///
+/// Scenario: a key is made of `order-42` and of the empty text.
+///
+/// Expected behavior:
+/// - the first writes `"order-42"`;
+/// - the second is none.
+#[test]
+fn a_start_s_key_is_a_text_of_at_least_one_character() {
+    assert_eq!(
+        StartKey::new("order-42".to_owned()).map(|key| written(&key)),
+        Some(json!("order-42"))
+    );
+    assert_eq!(StartKey::new(String::new()), None);
+}

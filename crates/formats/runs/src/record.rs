@@ -1,20 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A run's record (record §2): what a reader is shown of a run, one type for each part of it that this build writes. The run's own fields are one part, [`Run`], and each firing and each token is a part of its own, [`Firing`] and [`Token`] (record §7); a firing holds its [`Attempt`]s, and the run what is [`Open`].
 //!
-//! Each member is named as the page names it, and a member that the page lets be absent is left out where it is, never written as null. A closed set is an enum whose cases carry only their own members: a run's [`Status`], a firing's [`Phase`], who wrote the status ([`WrittenBy`]), and what is open. So the members that a status or a phase holds, such as a failed run's `error` and the instant at which it ended, are written after `status` or `phase`, and each other member in the page's order.
+//! Each member is named as the page names it, and a member that the page lets be absent is left out where it is, never written as null. A closed set is an enum whose cases carry only their own members: a run's [`Status`], a firing's [`Phase`], who wrote the status ([`WrittenBy`]), and what is [`Open`]. Each holds the cases that this build writes, and the schema of each case refuses a member that only another case holds.
 
 mod firing;
 
-use std::collections::BTreeMap;
 use std::num::NonZeroU64;
 
-use schemars::JsonSchema;
+use schemars::{JsonSchema, Schema};
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use graphs::{Digest, KindAndVersion, Name, WorkflowName};
 
-use crate::{Edition, Error, Instant, JobKey, RunId, Tag, TimerKey, TimerName};
+use crate::{Edition, Error, Instant, JobKey, RunId, StartKey, Tag, TimerKey, TimerName};
 
 pub use firing::{Attempt, Firing, Phase, Work};
 
@@ -36,15 +35,12 @@ pub struct Run {
     pub written_by: WrittenBy,
     /// The id of the trigger that the run started from.
     pub trigger: Name,
-    /// The name of the principal that started the run, for a start by name. It is left out of a run that a request at the door, a provider's event or a call started.
+    /// The name of the principal that started the run, for a start by name (record §2.1): a principal's name, which is access's word, written as its text. It is left out of a run that a request at the door, a provider's event or a call started.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub started_by: Option<String>,
     /// The start's key (starts §3), left out where the start had none.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schemars(length(min = 1))]
-    pub key: Option<String>,
-    /// The run's labels: an object of names with their texts (starts §1).
-    pub labels: BTreeMap<String, String>,
+    pub key: Option<StartKey>,
     /// The run's input.
     pub input: Value,
     /// The instant at which the run started.
@@ -55,12 +51,11 @@ pub struct Run {
     pub number: NonZeroU64,
 }
 
-/// Where a run stands (record §2.1, foundations §2.3): `pending`, `running`, or how it ended, with what its ending holds. It is written under the member `status`. Of the statuses, these are the five that the machine works out; `terminated` and `timed_out` come with the runner that writes them (record §3).
+/// Where a run stands (record §2.1, foundations §2.3): `running`, or how it ended, with what its ending holds. It is written under the member `status`. Of the statuses, these are the three that this build writes; each other comes with what makes it.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(tag = "status", rename_all = "snake_case")]
+#[schemars(transform = own_members_only)]
 pub enum Status {
-    /// The run has not started: its start is written, and no step has been made.
-    Pending,
     /// The run has started, and has not ended.
     Running,
     /// The run ended with its output worked out.
@@ -77,11 +72,6 @@ pub enum Status {
         /// The instant at which the run ended.
         ended_at: Instant,
     },
-    /// The run was asked to stop, and stopped.
-    Cancelled {
-        /// The instant at which the run ended.
-        ended_at: Instant,
-    },
 }
 
 /// Who wrote a run's status (record §3): of the two, the one that this build writes. `runner`, which writes the endings from outside the machine, comes with the runner that writes them.
@@ -92,9 +82,10 @@ pub enum WrittenBy {
     Machine,
 }
 
-/// What a run waits for (record §2.6, law 9), by its kind, with its firing and its key (machine §4). It is written under the member `kind`. Of the kinds, these are the two that this build opens; each other comes with what opens it.
+/// What a run waits for (record §2.6, law 9): what it is, written under the member `open`, its firing, by `node` and `tag`, and its key (machine §4). Of what may be open, these are the two that this build opens; each other comes with what opens it.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "open", rename_all = "snake_case")]
+#[schemars(transform = own_members_only)]
 pub enum Open {
     /// A job: the work of a firing, done outside the machine.
     Job {
@@ -105,7 +96,7 @@ pub enum Open {
         /// The job's key.
         key: JobKey,
         /// The kind and the version of the node.
-        node_kind: KindAndVersion,
+        kind: KindAndVersion,
         /// Whether an attempt at the job is handed out (worker §4).
         handed_out: bool,
     },
@@ -147,3 +138,31 @@ pub struct Token {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(transparent)]
 pub struct TokenId(pub String);
+
+/// Makes the schema of each case of a closed set refuse a member that only another case holds, so that the run's `"status": "running"` with an `ended_at` does not pass. A member that no case holds is still read past (API §1).
+pub(crate) fn own_members_only(schema: &mut Schema) {
+    let Some(Value::Array(cases)) = schema.get_mut("oneOf") else {
+        return;
+    };
+    let members = |case: &Value| -> Vec<String> {
+        (case.get("properties").and_then(Value::as_object))
+            .map_or_default(|properties| properties.keys().cloned().collect())
+    };
+    let every: Vec<Vec<String>> = cases.iter().map(members).collect();
+    for (own, case) in every.iter().zip(cases.iter_mut()) {
+        let Some(case) = case.as_object_mut() else {
+            continue;
+        };
+        let properties = case
+            .entry("properties")
+            .or_insert_with(|| Value::Object(Map::new()));
+        let Some(properties) = properties.as_object_mut() else {
+            continue;
+        };
+        for member in every.iter().flatten() {
+            if !own.contains(member) {
+                properties.insert(member.clone(), Value::Bool(false));
+            }
+        }
+    }
+}

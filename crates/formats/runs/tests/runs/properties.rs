@@ -7,10 +7,11 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use graphs::{ErrorType, KindName, KindVersion, Name};
+use kinegraph_runs::state::TokenId;
 use kinegraph_runs::{
     Attempt, AttemptKey, Command, Edition, Ended, Error, Failure, FinishKey, Firing, Instant,
     JobKey, Occurrence, OpenJob, OpenTimer, Reached, RunId, SecretRead, Settlement, State, Status,
-    Tag, Taken, TimerKey, TimerName, Token, TokenId,
+    Tag, Taken, TimerKey, TimerName, Token,
 };
 use proptest::collection::{btree_map, btree_set, vec};
 use proptest::option::of;

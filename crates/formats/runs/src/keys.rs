@@ -45,3 +45,32 @@ pub struct TimerKey(pub String);
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct FinishKey(pub String);
+
+/// A start's key (starts §3): a text of at least one character, as step 4 of a start's judging requires of a key that a trigger works out (starts §2). In a space, a workflow's name and a key name at most one run for as long as its record is kept. It is made only where it is not empty, and is written as the text that it was made from.
+///
+/// # Examples
+///
+/// ```
+/// use kinegraph_runs::StartKey;
+///
+/// let key = StartKey::new("order-42".to_owned());
+/// assert_eq!(key.as_ref().map(StartKey::as_str), Some("order-42"));
+/// assert_eq!(StartKey::new(String::new()), None);
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[serde(transparent)]
+pub struct StartKey(#[schemars(length(min = 1))] String);
+
+impl StartKey {
+    /// Returns the key that `text` is, or none where it is empty, which no key is.
+    #[must_use]
+    pub fn new(text: String) -> Option<Self> {
+        (!text.is_empty()).then_some(Self(text))
+    }
+
+    /// Returns the key's text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}

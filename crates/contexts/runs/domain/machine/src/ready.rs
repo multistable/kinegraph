@@ -8,7 +8,8 @@ use std::time::Duration;
 
 use check::{DurationSeconds, Edge, Graph, Node, Shape, Wait};
 use graphs::Name;
-use runs::{Command, Firing, Instant, OpenTimer, Phase, Reached, State, TimerName, Token, TokenId};
+use runs::state::TokenId;
+use runs::{Command, Firing, Instant, OpenTimer, Phase, Reached, State, TimerName, Token};
 use serde_json::json;
 
 use crate::attempts::{Begun, first_attempt};

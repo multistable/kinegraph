@@ -17,6 +17,10 @@ mod malformed;
 mod pages;
 mod problems;
 mod reasons;
+mod record;
+#[cfg(test)]
+#[path = "../../../runs/tests/runs/shown/record_values.rs"]
+mod record_values;
 #[path = "../../../releases/tests/releases/refusals.rs"]
 mod refusals;
 mod refused;

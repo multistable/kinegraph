@@ -43,19 +43,11 @@
         },
         "started_by": {
           "type": "string",
-          "description": "The name of the principal that started the run, for a start by name. It is left out of a run that a request at the door, a provider's event or a call started."
+          "description": "The name of the principal that started the run, for a start by name (record §2.1): a principal's name, which is access's word, written as its text. It is left out of a run that a request at the door, a provider's event or a call started."
         },
         "key": {
-          "type": "string",
           "description": "The start's key (starts §3), left out where the start had none.",
-          "minLength": 1
-        },
-        "labels": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "string"
-          },
-          "description": "The run's labels: an object of names with their texts (starts §1)."
+          "$ref": "#/$defs/StartKey"
         },
         "input": {
           "description": "The run's input."
@@ -84,7 +76,6 @@
         "edition",
         "written_by",
         "trigger",
-        "labels",
         "input",
         "started_at",
         "open",
@@ -96,21 +87,11 @@
           "properties": {
             "status": {
               "type": "string",
-              "const": "pending"
-            }
-          },
-          "required": [
-            "status"
-          ],
-          "description": "The run has not started: its start is written, and no step has been made."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "status": {
-              "type": "string",
               "const": "running"
-            }
+            },
+            "output": false,
+            "ended_at": false,
+            "error": false
           },
           "required": [
             "status"
@@ -130,7 +111,8 @@
             "ended_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which the run ended."
-            }
+            },
+            "error": false
           },
           "required": [
             "status",
@@ -153,7 +135,8 @@
             "ended_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which the run ended."
-            }
+            },
+            "output": false
           },
           "required": [
             "status",
@@ -161,24 +144,6 @@
             "ended_at"
           ],
           "description": "The run failed."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "status": {
-              "type": "string",
-              "const": "cancelled"
-            },
-            "ended_at": {
-              "$ref": "#/$defs/Instant",
-              "description": "The instant at which the run ended."
-            }
-          },
-          "required": [
-            "status",
-            "ended_at"
-          ],
-          "description": "The run was asked to stop, and stopped."
         }
       ],
       "description": "The run's own fields (record §2.1): one part of its record."
@@ -253,12 +218,17 @@
       "pattern": "^[A-Za-z0-9_-]+$",
       "description": "A name in a document: letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too."
     },
+    "StartKey": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A start's key (starts §3): a text of at least one character, as step 4 of a start's judging requires of a key that a trigger works out (starts §2). In a space, a workflow's name and a key name at most one run for as long as its record is kept. It is made only where it is not empty, and is written as the text that it was made from.\n\n# Examples\n\n```\nuse kinegraph_runs::StartKey;\n\nlet key = StartKey::new(\"order-42\".to_owned());\nassert_eq!(key.as_ref().map(StartKey::as_str), Some(\"order-42\"));\nassert_eq!(StartKey::new(String::new()), None);\n```"
+    },
     "Open": {
       "oneOf": [
         {
           "type": "object",
           "properties": {
-            "kind": {
+            "open": {
               "type": "string",
               "const": "job"
             },
@@ -274,21 +244,23 @@
               "$ref": "#/$defs/JobKey",
               "description": "The job's key."
             },
-            "node_kind": {
+            "kind": {
               "$ref": "#/$defs/KindAndVersion",
               "description": "The kind and the version of the node."
             },
             "handed_out": {
               "type": "boolean",
               "description": "Whether an attempt at the job is handed out (worker §4)."
-            }
+            },
+            "name": false,
+            "at": false
           },
           "required": [
-            "kind",
+            "open",
             "node",
             "tag",
             "key",
-            "node_kind",
+            "kind",
             "handed_out"
           ],
           "description": "A job: the work of a firing, done outside the machine."
@@ -296,7 +268,7 @@
         {
           "type": "object",
           "properties": {
-            "kind": {
+            "open": {
               "type": "string",
               "const": "timer"
             },
@@ -319,10 +291,12 @@
             "at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which the timer is due."
-            }
+            },
+            "kind": false,
+            "handed_out": false
           },
           "required": [
-            "kind",
+            "open",
             "node",
             "tag",
             "key",
@@ -332,7 +306,7 @@
           "description": "A timer that a firing set."
         }
       ],
-      "description": "What a run waits for (record §2.6, law 9), by its kind, with its firing and its key (machine §4). It is written under the member `kind`. Of the kinds, these are the two that this build opens; each other comes with what opens it."
+      "description": "What a run waits for (record §2.6, law 9): what it is, written under the member `open`, its firing, by `node` and `tag`, and its key (machine §4). Of what may be open, these are the two that this build opens; each other comes with what opens it."
     },
     "Tag": {
       "type": "string",
@@ -409,7 +383,11 @@
             "phase": {
               "type": "string",
               "const": "pending"
-            }
+            },
+            "started_at": false,
+            "ports": false,
+            "ended_at": false,
+            "error": false
           },
           "required": [
             "phase"
@@ -426,7 +404,10 @@
             "started_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which the firing started."
-            }
+            },
+            "ports": false,
+            "ended_at": false,
+            "error": false
           },
           "required": [
             "phase",
@@ -456,7 +437,8 @@
             "ended_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which it settled."
-            }
+            },
+            "error": false
           },
           "required": [
             "phase",
@@ -484,7 +466,8 @@
             "ended_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which it settled."
-            }
+            },
+            "ports": false
           },
           "required": [
             "phase",
@@ -500,7 +483,11 @@
             "phase": {
               "type": "string",
               "const": "skipped"
-            }
+            },
+            "started_at": false,
+            "ports": false,
+            "ended_at": false,
+            "error": false
           },
           "required": [
             "phase"
@@ -513,37 +500,33 @@
             "phase": {
               "type": "string",
               "const": "upstream_failed"
-            }
+            },
+            "started_at": false,
+            "ports": false,
+            "ended_at": false,
+            "error": false
           },
           "required": [
             "phase"
           ],
           "description": "It did no work, and an in-edge failed."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "phase": {
-              "type": "string",
-              "const": "cancelled"
-            },
-            "started_at": {
-              "description": "The instant at which the firing started, left out where it was stopped before it started.",
-              "$ref": "#/$defs/Instant"
-            },
-            "ended_at": {
-              "$ref": "#/$defs/Instant",
-              "description": "The instant at which it settled."
-            }
-          },
-          "required": [
-            "phase",
-            "ended_at"
-          ],
-          "description": "It was stopped before it settled."
         }
       ],
-      "description": "A firing, as a record holds it (record §2.2): one part of the record, by its node and its tag. A firing that was skipped, or that failed because of what came before it, is there with its phase and nothing more, and what a firing emitted is in the record's tokens, not here."
+      "description": "A firing, as a record holds it (record §2.2): one part of the record, by its node and its tag. A firing that was skipped, or that failed because of what came before it, is there with its phase and nothing more, and what a firing emitted is in the record's tokens, not here.",
+      "dependentRequired": {
+        "config": [
+          "secrets",
+          "attempts"
+        ],
+        "secrets": [
+          "config",
+          "attempts"
+        ],
+        "attempts": [
+          "config",
+          "secrets"
+        ]
+      }
     },
     "SecretRead": {
       "type": "object",
@@ -578,10 +561,6 @@
           "type": "integer",
           "description": "The attempt's number, from 1.",
           "minimum": 1
-        },
-        "handed_out_at": {
-          "description": "The instant at which it was handed out, left out where it has not been.",
-          "$ref": "#/$defs/Instant"
         },
         "ended_at": {
           "description": "The instant at which it ended, left out where it has not.",

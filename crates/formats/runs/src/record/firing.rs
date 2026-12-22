@@ -4,9 +4,9 @@
 use std::collections::BTreeSet;
 use std::num::{NonZeroU32, NonZeroU64};
 
-use schemars::JsonSchema;
+use schemars::{JsonSchema, Schema};
 use serde::Serialize;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use graphs::Name;
 
@@ -14,6 +14,7 @@ use crate::{Error, Failure, Instant, SecretRead, Tag};
 
 /// A firing, as a record holds it (record §2.2): one part of the record, by its node and its tag. A firing that was skipped, or that failed because of what came before it, is there with its phase and nothing more, and what a firing emitted is in the record's tokens, not here.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[schemars(transform = work_whole)]
 pub struct Firing {
     /// The firing's node.
     pub node: Name,
@@ -29,9 +30,10 @@ pub struct Firing {
     pub changed: NonZeroU64,
 }
 
-/// A firing's phase (foundations §2.3), with what the phase holds: the instants at which the firing started and settled, the ports that a firing that succeeded made active, and the error of one that failed. It is written under the member `phase`.
+/// A firing's phase (foundations §2.3), with what the phase holds: the instants at which the firing started and settled, the ports that a firing that succeeded made active, and the error of one that failed. It is written under the member `phase`. Of the phases, these are the six that this build writes; `cancelled` comes with what stops a firing.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(tag = "phase", rename_all = "snake_case")]
+#[schemars(transform = super::own_members_only)]
 pub enum Phase {
     /// The firing waits for its work to start.
     Pending,
@@ -62,14 +64,6 @@ pub enum Phase {
     Skipped,
     /// It did no work, and an in-edge failed.
     UpstreamFailed,
-    /// It was stopped before it settled.
-    Cancelled {
-        /// The instant at which the firing started, left out where it was stopped before it started.
-        #[serde(skip_serializing_if = "Option::is_none")]
-        started_at: Option<Instant>,
-        /// The instant at which it settled.
-        ended_at: Instant,
-    },
 }
 
 /// The work of a firing that is done outside the machine (record §2.2).
@@ -88,13 +82,28 @@ pub struct Work {
 pub struct Attempt {
     /// The attempt's number, from 1.
     pub attempt: NonZeroU32,
-    /// The instant at which it was handed out, left out where it has not been.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub handed_out_at: Option<Instant>,
     /// The instant at which it ended, left out where it has not.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ended_at: Option<Instant>,
     /// Where it failed: the failure as it was settled (errors §1).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub failure: Option<Failure>,
+}
+
+/// The members of a firing's [`Work`], which a firing holds all together or not at all.
+const WORK: [&str; 3] = ["config", "secrets", "attempts"];
+
+/// Makes the schema of a firing require each member of its work where it holds one, since its work is written whole or left out.
+fn work_whole(schema: &mut Schema) {
+    let together: Map<String, Value> = (WORK.iter())
+        .map(|member| {
+            let others: Vec<&str> = WORK
+                .iter()
+                .copied()
+                .filter(|other| other != member)
+                .collect();
+            ((*member).to_owned(), json!(others))
+        })
+        .collect();
+    schema.insert("dependentRequired".to_owned(), Value::Object(together));
 }
