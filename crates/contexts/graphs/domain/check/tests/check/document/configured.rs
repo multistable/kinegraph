@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: Apache-2.0
+//! What an effect gives the machine of its kind and its configuration: each field of its
+//! configuration by its form, as its position's `x-takes` says (manifest §2, document §4), the
+//! schema of its kind's `config`, and the failures that its kind states (errors §4).
+
+use graphs::ErrorType;
+use kinegraph_check::{Effect, Formed};
+use serde_json::{Value, json};
+
+use crate::document::{effect, found, pinged};
+
+/// Returns each field of `effect`'s configuration, by name, with its form: `{"expression": text}`
+/// or `{"literal": value}`.
+fn forms(effect: &Effect) -> Vec<(String, Value)> {
+    effect
+        .configuration()
+        .iter()
+        .map(|(field, formed)| {
+            let formed = match formed {
+                Formed::Literal(value) => json!({"literal": value}),
+                Formed::Expression(expression) => json!({"expression": expression.text()}),
+            };
+            (field.clone(), formed)
+        })
+        .collect()
+}
+
+/// Returns the effect `ping` of the graph of a start and a node of `shop.ping@1` that writes
+/// `with`, beside a manifest whose `config` is `config` and whose `main` emits what `main` says.
+fn pinged_with(with: &Value, config: &Value, main: &Value) -> Effect {
+    let manifest = json!({"config": config, "ports": {"main": {"schema": main}}});
+    let graph = pinged(&json!({"with": with}), &manifest).unwrap();
+    effect(&graph, "ping").clone()
+}
+
+/// Each field of an effect's configuration is given by its form: an expression where its
+/// position takes one, and a literal where it takes none, by name and not in the order written.
+///
+/// Scenario: the kind's `config` declares `order_id`, which takes an expression, `cents`, which
+/// takes one, and `reply`, an object's schema that `x-stated-by` names in `main`; the node
+/// writes `reply`, then `order_id`, and leaves out `cents`.
+///
+/// Expected behavior:
+/// - `order_id` is the expression `input.order_id`, its text as written, and `reply` the literal
+///   schema, in that order, by name;
+/// - `cents` is not there.
+#[test]
+fn an_effect_gives_each_field_of_its_configuration_by_its_form() {
+    let config = json!({
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+            "order_id": {"type": "string", "x-takes": "expression"},
+            "cents": {"type": "integer", "x-takes": "expression"},
+            "reply": {"type": "object"}
+        }
+    });
+    let main = json!({"type": "object", "properties": {"reply": {"x-stated-by": "reply"}}});
+    let with = json!({"reply": {"type": "string"}, "order_id": {"$expr": "input.order_id"}});
+    let ping = pinged_with(&with, &config, &main);
+    let given = [
+        (
+            "order_id".to_owned(),
+            json!({"expression": "input.order_id"}),
+        ),
+        ("reply".to_owned(), json!({"literal": {"type": "string"}})),
+    ];
+    assert_eq!(forms(&ping), given);
+}
+
+/// `x-takes` on `config` itself covers each of its fields, and a field's own says what holds at
+/// its position.
+///
+/// Scenario: the kind's `config` says `x-takes: expression`, and declares `order_id`, which says
+/// nothing of its own, and `note`, which says `x-takes: expression` again; the node writes an
+/// expression in each.
+///
+/// Expected behavior:
+/// - both are given as expressions, each with its text.
+#[test]
+fn x_takes_on_config_covers_each_field_and_a_field_s_own_says_again() {
+    let config = json!({
+        "type": "object",
+        "x-takes": "expression",
+        "additionalProperties": false,
+        "properties": {
+            "order_id": {"type": "string"},
+            "note": {"type": "string", "x-takes": "expression"}
+        }
+    });
+    let with = json!({"order_id": {"$expr": "input.order_id"}, "note": {"$expr": "input.note"}});
+    let ping = pinged_with(&with, &config, &json!({"type": "object"}));
+    let given = [
+        ("note".to_owned(), json!({"expression": "input.note"})),
+        (
+            "order_id".to_owned(),
+            json!({"expression": "input.order_id"}),
+        ),
+    ];
+    assert_eq!(forms(&ping), given);
+}
+
+/// A field's own `x-takes` holds over `config`'s: what the field's position says is what the
+/// check judges the field by.
+///
+/// Scenario: the kind's `config` says `x-takes: expression`, and declares `note`, a text that
+/// says `x-takes: template` of its own; the node writes the expression `{"$expr": "a"}` in
+/// `note`.
+///
+/// Expected behavior:
+/// - the one finding, at `/nodes/1/with/note`, that this build does not check what a position
+///   that takes a template holds: the field is judged by its own `x-takes`, not taken as an
+///   expression by `config`'s.
+#[test]
+fn a_field_s_own_x_takes_holds_over_config_s() {
+    let config = json!({
+        "type": "object",
+        "x-takes": "expression",
+        "additionalProperties": false,
+        "properties": {"note": {"type": "string", "x-takes": "template"}}
+    });
+    let manifest = json!({"config": config});
+    let refused = pinged(&json!({"with": {"note": {"$expr": "a"}}}), &manifest).unwrap_err();
+    let message = "This build does not check what a position that takes a \"template\" holds.";
+    assert_eq!(refused, [found("/nodes/1/with/note", message)]);
+}
+
+/// An effect gives its kind's `config` as the manifest writes it, which its configuration is held
+/// to once its expressions are resolved (types §2.5).
+///
+/// Scenario: the kind's `config` declares `order_id`, which takes an expression, and requires
+/// it; the node writes an expression there.
+///
+/// Expected behavior:
+/// - the effect's config schema is the manifest's `config`, its `x-takes` kept, and not the
+///   schema of `main`.
+#[test]
+fn an_effect_gives_its_kind_s_config_schema_as_written() {
+    let config = json!({
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"order_id": {"type": "string", "x-takes": "expression"}},
+        "required": ["order_id"]
+    });
+    let with = json!({"order_id": {"$expr": "input.order_id"}});
+    let ping = pinged_with(&with, &config, &json!({"type": "object"}));
+    assert_eq!(ping.config_schema(), config.as_object().unwrap());
+}
+
+/// An effect gives the failures that its kind's manifest states, each by its error type, with its
+/// description and the schema of its details where it states one.
+///
+/// Scenario: the manifest of `shop.ping@1` states `shop.busy`, with a description alone, and
+/// `shop.full`, with a description and the schema of an object's details.
+///
+/// Expected behavior:
+/// - both are given, by error type, each with what the manifest states of it; `shop.busy` has no
+///   details.
+#[test]
+fn an_effect_gives_the_failures_that_its_kind_states() {
+    let details = json!({"type": "object", "properties": {"left": {"type": "integer"}}});
+    let failures = json!({
+        "shop.full": {"description": "The desk is full.", "details": details},
+        "shop.busy": {"description": "The desk is closed."}
+    });
+    let graph = pinged(&json!({}), &json!({"failures": failures})).unwrap();
+    let given: Vec<(&str, &str, Option<Value>)> = effect(&graph, "ping")
+        .failures()
+        .iter()
+        .map(|(ErrorType(error_type), failure)| {
+            let details = failure.details.clone().map(Value::Object);
+            (error_type.as_str(), failure.description.as_str(), details)
+        })
+        .collect();
+    let stated = [
+        ("shop.busy", "The desk is closed.", None),
+        ("shop.full", "The desk is full.", Some(details)),
+    ];
+    assert_eq!(given, stated);
+}

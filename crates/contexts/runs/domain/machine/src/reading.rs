@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: Apache-2.0
+//! What an expression reads (document §4): the sources that its reader is given, built in one place for every expression that a run works out, and the reads that name by their keys what this build gives no value of, which the start refuses.
+//!
+//! A node's expressions read `input`, `steps.<id>` of each node before it, `now`, `run` and `space`; the output reads `input` and `steps.<id>` of each node (document §6, types §2.2). `secrets` and `event` are read by no expression that this build works out: a secret only where the work is done outside the machine, and an event only by a trigger's `input_mapping` and a door's key (document §4). So what an expression is given is every source that it may read, and no other, and a read of the whole of it, as a function's call may make, reads what is true.
+
+use std::collections::BTreeSet;
+
+use check::Graph;
+use graphs::Name;
+use jsonata::{Expression, Step};
+use runs::{Firing, Instant, Reached, State};
+use serde_json::{Map, Value, json};
+
+use crate::root_tag;
+
+/// What reads: an expression of a node, or the document's output.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Reader<'r> {
+    /// An expression of the node with this id.
+    Node(&'r Name),
+    /// The document's output, worked out as the run completes (document §6).
+    Output,
+}
+
+/// The fields of a node's source, in document §4's order.
+const NODE_FIELDS: [&str; 5] = [
+    "output",
+    "successful",
+    "skipped",
+    "upstream_failed",
+    "error",
+];
+
+/// The fields of the source `run`, in document §4's order.
+const RUN_FIELDS: [&str; 4] = ["id", "revision", "started_at", "depth"];
+
+/// Returns the ids of the nodes that `reader` may read: of a node's expression, each node from which a path of edges leads to it, its ancestors (types §2.2, rule 1); of the output, every node, since every node of this build is in the root region.
+pub(crate) fn readable(graph: &Graph, reader: Reader<'_>) -> BTreeSet<Name> {
+    match reader {
+        Reader::Node(node) => ancestors(graph, node),
+        Reader::Output => graph.nodes().iter().map(|node| node.id().clone()).collect(),
+    }
+}
+
+/// Returns the ids of the nodes from which a path of edges leads to `node`.
+fn ancestors(graph: &Graph, node: &Name) -> BTreeSet<Name> {
+    let mut found = BTreeSet::new();
+    let mut next = vec![node.clone()];
+    while let Some(id) = next.pop() {
+        for edge in graph.in_edges(&id) {
+            if found.insert(edge.from().clone()) {
+                next.push(edge.from().clone());
+            }
+        }
+    }
+    found
+}
+
+/// Returns the first read of `expression`, in the order of its tree, that `reader` is given no value of in this build, written as a path up to the key that names what is not given; or none where it is given each. `nodes` are the nodes that `reader` may read, as [`readable`] gives them.
+///
+/// A read names what is not given where its keys start with one that names no source that the reader may read, `secrets` and `event` among them; with `steps` and a key that is not the id of a node that it may read; with that and a key that is not a field of a node's source; or with `run` and a key that is not a field of the run. An index between its keys is passed over: an index into an object reads the object as a list of one, so `steps.a[0].outputs` names what `steps.a.outputs` names. A read of the whole of what the expression reads from, or of the whole of a source, names nothing by its keys; what it reaches through that whole is evaluated over the sources that [`node_sources`] and [`output_sources`] give, which hold what the reader may read and nothing else.
+pub(crate) fn unread(
+    expression: &Expression,
+    reader: Reader<'_>,
+    nodes: &BTreeSet<Name>,
+) -> Option<String> {
+    expression.reads().into_iter().find_map(|read| {
+        let mut keys = read
+            .within()
+            .chain(read.steps())
+            .filter_map(|step| match step {
+                Step::Key(key) => Some(key.as_str()),
+                Step::Index(_) => None,
+            });
+        let source = keys.next()?;
+        let given = |field: Option<&str>, fields: &[&str]| {
+            field.is_none_or(|field| fields.contains(&field))
+        };
+        match (source, reader) {
+            ("input", Reader::Node(_) | Reader::Output) | ("now" | "space", Reader::Node(_)) => {
+                None
+            }
+            ("steps", Reader::Node(_) | Reader::Output) => match keys.next() {
+                Some(id) if !nodes.contains(&Name(id.to_owned())) => Some(format!("steps.{id}")),
+                Some(id) => {
+                    let field = keys.next();
+                    (!given(field, &NODE_FIELDS))
+                        .then(|| format!("steps.{id}.{}", field.unwrap_or_default()))
+                }
+                None => None,
+            },
+            ("run", Reader::Node(_)) => {
+                let field = keys.next();
+                (!given(field, &RUN_FIELDS)).then(|| format!("run.{}", field.unwrap_or_default()))
+            }
+            (other, Reader::Node(_) | Reader::Output) => Some(other.to_owned()),
+        }
+    })
+}
+
+/// Returns what an expression of `node` reads from in the run of `state`, in a step at `now`: an object of each source that it may read, in document §4's order. `input` is the run's input, and `steps` is as [`steps`] gives it; `now` is the time of the step; `run` holds its `id`, the `revision` that it runs, the instant at which it `started_at` and its `depth`, which is 0, since this build starts no run from a call; and `space` is the name of the run's space.
+pub(crate) fn node_sources(graph: &Graph, state: &State, node: &Name, now: Instant) -> Value {
+    json!({
+        "input": state.input,
+        "steps": steps(graph, state, Reader::Node(node)),
+        "now": now,
+        "run": {
+            "id": state.run.0,
+            "revision": state.revision.as_str(),
+            "started_at": state.started_at,
+            "depth": 0
+        },
+        "space": state.space.as_str()
+    })
+}
+
+/// Returns what the output reads from in the run of `state`: an object of `input`, the run's input, and `steps`, as [`steps`] gives it (document §6).
+pub(crate) fn output_sources(graph: &Graph, state: &State) -> Value {
+    json!({"input": state.input, "steps": steps(graph, state, Reader::Output)})
+}
+
+/// Returns the source `steps` as `reader` reads it in the run of `state`. It holds, for each node that `reader` may read, in the document's order, an object of its firing under the root tag: `output`, the payload of the token that the firing emitted, left out where it emitted none; `successful`, `skipped` and `upstream_failed`, whether it settled so; and `error`, the error of a firing that failed, and null of any other (document §4).
+///
+/// A read of a node gives what it emitted on a port from which a path of edges leads to the reader, and of several such ports the first in the order of the document's edges (types §2.2, rule 4). Every node of this build emits on `main` alone, which is its one port that edges leave, so the token of its firing is that one wherever the node is before the reader; the choice between ports comes with a node of more ports than one. Which ports lead to the output, which no edge enters, the pages do not say; the output reads the token of the firing.
+fn steps(graph: &Graph, state: &State, reader: Reader<'_>) -> Map<String, Value> {
+    let nodes = readable(graph, reader);
+    let mut steps = Map::new();
+    for node in graph.nodes() {
+        let id = node.id();
+        if !nodes.contains(id) {
+            continue;
+        }
+        let firing = Firing {
+            node: id.clone(),
+            tag: root_tag(),
+        };
+        let mut source = Map::new();
+        let emitted =
+            (state.tokens.iter()).find(|token| token.node == *id && token.tag == firing.tag);
+        if let Some(token) = emitted {
+            source.insert("output".to_owned(), token.payload.clone());
+        }
+        let reached = state.firings.get(&firing);
+        let is = |phase: fn(&Reached) -> bool| Value::Bool(reached.is_some_and(phase));
+        source.insert(
+            "successful".to_owned(),
+            is(|reached| matches!(reached, Reached::Succeeded { active: _ })),
+        );
+        source.insert(
+            "skipped".to_owned(),
+            is(|reached| matches!(reached, Reached::Skipped)),
+        );
+        source.insert(
+            "upstream_failed".to_owned(),
+            is(|reached| matches!(reached, Reached::UpstreamFailed)),
+        );
+        let error = match reached {
+            Some(Reached::Failed { error }) => json!(error),
+            Some(
+                Reached::Pending
+                | Reached::Running
+                | Reached::Succeeded { active: _ }
+                | Reached::Skipped
+                | Reached::UpstreamFailed
+                | Reached::Cancelled,
+            )
+            | None => Value::Null,
+        };
+        source.insert("error".to_owned(), error);
+        steps.insert(id.0.clone(), Value::Object(source));
+    }
+    steps
+}
