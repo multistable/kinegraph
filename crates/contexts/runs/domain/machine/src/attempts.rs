@@ -55,7 +55,7 @@ pub(crate) struct FailedAttempt {
 ///
 /// # Errors
 ///
-/// Returns [`NotApplied::NotCarriedOut`] where the validator cannot read `config`. The start refuses such a graph, and a run's revision is the graph that it started from, so this is never met.
+/// Returns [`NotApplied::NotCarriedOut`] where the validator cannot read `config`. The check refuses such a graph before it is made, so this is never met.
 pub(crate) fn first_attempt(
     graph: &Graph,
     state: &mut State,

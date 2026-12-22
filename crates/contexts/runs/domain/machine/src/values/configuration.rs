@@ -5,7 +5,7 @@ use check::{Effect, Formed};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
-use crate::values::{Failed, evaluate, resolve};
+use crate::values::{Failed, resolve};
 
 /// Returns the position of the field `field` of the configuration of the node at `place` in the document's `nodes`: `/nodes/<place>/with/<field>`, with the field's name written as RFC 6901 writes a token.
 ///
@@ -22,7 +22,7 @@ pub(crate) fn configuration_position(place: usize, field: &str) -> Pointer {
 ///
 /// # Errors
 ///
-/// Returns where the expression stands where it fails as it runs, or where its text is no expression that this build reads, which the start refuses.
+/// Returns where the expression stands where it fails as it runs; or, of an object or a list, where an expression in it does, or its text is no expression that this build reads, which the check refuses before a graph is made.
 pub(crate) fn resolve_formed(
     formed: &Formed,
     at: &Pointer,
@@ -30,7 +30,11 @@ pub(crate) fn resolve_formed(
 ) -> Result<Option<Value>, Failed> {
     match formed {
         Formed::Literal(value) => Ok(Some(value.clone())),
-        Formed::Expression(expression) => evaluate(expression.text(), at, data),
+        Formed::Expression(expression) => {
+            (expression.parsed().evaluate(data)).map_err(|_| Failed {
+                position: at.clone(),
+            })
+        }
         // The check gives a field an object or a list where a literal part stands beside an expression in it. Such a value is read as a transform's value is, through the value as written: each expression in it gives its value at its own position, and a member or an item that gives none is left out.
         Formed::Object(_) | Formed::List(_) => resolve(&formed.written(), at, data),
     }

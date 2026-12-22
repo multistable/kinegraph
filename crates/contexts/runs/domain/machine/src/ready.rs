@@ -29,7 +29,7 @@ use crate::{EdgeState, ErrorEdge, Judgment, Port, edge_state, errors, judge, roo
 ///
 /// # Errors
 ///
-/// Returns [`NotApplied::NotCarriedOut`] where an effect's `config` is a schema that the validator cannot read, which the start refuses, so it is never met.
+/// Returns [`NotApplied::NotCarriedOut`] where an effect's `config` is a schema that the validator cannot read, which the check refuses before a graph is made, so it is never met.
 pub(crate) fn fire_ready(
     graph: &Graph,
     state: &mut State,
