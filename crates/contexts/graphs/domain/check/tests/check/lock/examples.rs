@@ -134,15 +134,15 @@ fn an_example_is_held_to_config_and_to_the_schema_of_its_port() {
 }
 
 /// An example names one of the kind's own ports, and an effect's one port is `main`; where it
-/// names another, its `output` is held to no schema; and its findings come in the order `with`,
-/// `port`, `output`.
+/// names another, its `output` is held to no schema; and its findings come in the order that
+/// the file writes them.
 ///
 /// Scenario: the page's example names the port `other`, with an `output` that `main` would
 /// refuse; then `other` beside a `with` whose `cents` is 0.
 ///
 /// Expected behavior:
 /// - the port is refused, and nothing is found of `output`;
-/// - `with` is found, and then the port.
+/// - `with` is found, and then the port, as the example writes them.
 #[test]
 fn an_example_names_a_port_that_the_kind_states() {
     let port = format!("{EXAMPLE}/port");

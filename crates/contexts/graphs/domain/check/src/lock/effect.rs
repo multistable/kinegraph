@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The check of an effect's manifest: what manifest §7 refuses of it, but for its examples'
-//! ports and values (item 10) and the error types that `non_retryable_error_types` names (item
-//! 12).
+//! The check of an effect's manifest: what manifest §7 refuses of it, its examples held to it
+//! as `example.rs` says (item 10), but for the error types that `non_retryable_error_types`
+//! names (item 12), which are not checked.
 
 use graphs::{EngineErrorType, ErrorType};
 use pointer::Pointer;

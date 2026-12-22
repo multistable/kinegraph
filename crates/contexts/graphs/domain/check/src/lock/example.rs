@@ -5,7 +5,8 @@
 //! alone; its `port`, one of the kind's own; and its `output` to the schema of that port, where
 //! each position that `x-stated-by` leaves to a node takes the schema that the example's own
 //! `with` states there, judged as a node's is, and anything where it states none or one that is
-//! refused. Its findings come in the order `with`, `port`, `output`. Held by
+//! refused. It is judged in the order `with`, `port`, `output`, and its findings come in the
+//! order that the file writes them, as every finding does. Held by
 //! `an_example_is_held_to_config_and_to_the_schema_of_its_port`,
 //! `an_example_names_a_port_that_the_kind_states`,
 //! `a_position_left_to_a_node_takes_what_the_example_s_with_states` and
