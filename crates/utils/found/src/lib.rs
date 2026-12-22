@@ -52,6 +52,24 @@ impl Found {
             Value::Object(_) => Self::Object,
         }
     }
+
+    /// Returns the kind of the value that stands at `at`, a JSON Pointer (RFC 6901) into `value`, or `Missing` where no value stands there. A text that is no pointer names no position, so it gives `Missing` too.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_found::Found;
+    /// use serde_json::json;
+    ///
+    /// let value = json!({"retry": {"attempts": 3}});
+    /// assert_eq!(Found::at(&value, "/retry/attempts"), Found::Number);
+    /// assert_eq!(Found::at(&value, "/retry/first"), Found::Missing);
+    /// assert_eq!(Found::at(&value, ""), Found::Object);
+    /// ```
+    #[must_use]
+    pub fn at(value: &Value, at: &str) -> Self {
+        value.pointer(at).map_or(Self::Missing, Self::of)
+    }
 }
 
 impl fmt::Display for Found {
