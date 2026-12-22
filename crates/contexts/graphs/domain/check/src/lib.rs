@@ -41,9 +41,8 @@
 //! as its manifest gives them (manifest §2, §3). It refuses a kind with a namespace whose manifest
 //! the lock file does not hold. It refuses a node of any other kind, of a process or a trigger, a
 //! wait's `until`, a message edge, a guard in CEL, and of an effect's node
-//! `non_retryable_error_types`, `connection`, what a template's or a secret's position holds and a
-//! literal whose position's type it would read, with a finding that says "This build does not
-//! check" and what: the kind with its version, or the field by its name; and so a reference, a
+//! `non_retryable_error_types`, `connection` and what a template's or a secret's position holds,
+//! with a finding that says "This build does not check" and what: the kind with its version, or the field by its name; and so a reference, a
 //! base, an anchor or `$schema` in a schema that a node states for a position of a port, and, in a
 //! port's schema that leaves a position to the node, a `$schema` that is not the one text of
 //! 2020-12, whatever draft it names. A node's schema holds no `x-stated-by` either. A schema is
@@ -54,7 +53,11 @@
 //! finding at it. Each position that takes an expression, and an example's `with`, refuses an
 //! object with the key `$expr` that is no expression, one with another key or whose `$expr` is not
 //! text: it is no literal either; and a position that takes an expression refuses a literal text
-//! that is a path from a source (document §4, §7, items 10 and 12). A node's [`Shape`] holds its
+//! that is a path from a source (document §4, §7, items 10 and 12). A position that takes no
+//! expression refuses an object with `$expr` at any depth of the literal written there. Each
+//! literal in an effect's configuration is held to its kind's `config` at its position by the one
+//! validator, and each literal part of an object or a list beside an expression at its own, where
+//! a schema reaches it; what stands beside such a position is the run's (manifest §2). A node's [`Shape`] holds its
 //! work: a trigger's event and input mapping, a transform's value, a choice's cases, each with its
 //! [`Guard`], default and mode, a wait's length, each value by its form, and an effect's `retry`
 //! and `timeout_seconds`, each field the node's, else its manifest's, else document §2's, with the
@@ -79,7 +82,9 @@
 //! the version alone. An effect's it checks as manifest §7 refuses it, but for its examples' ports
 //! and values (item 10) and the error types that `non_retryable_error_types` names (item 12). Where
 //! it reads the type of a position in a manifest's schema, a `$ref`, a `$dynamicRef`, an `anyOf`
-//! and a `oneOf` are refused as not checked, since it reads none of them.
+//! and a `oneOf` are refused as not checked, since it reads none of them. An effect's `config`
+//! is read by the one validator, a reference in it leads inside it, and what the validator does
+//! not read is refused in a sentence of ours.
 //!
 //! [`check_manifest`] judges one manifest alone, as [`check_lock_file`] judges each in its list,
 //! its findings pointing into the manifest, and gives beside them the manifest's kind and

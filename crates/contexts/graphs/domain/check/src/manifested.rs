@@ -4,13 +4,15 @@
 //! fields that `config` declares, each holding a form that its position takes (manifest §2,
 //! document §4, §7, 1 and 10).
 //!
-//! What this build does not check is refused, never tried: a node of a kind whose manifest states
+//! Each field is judged by what its position takes, as the table of `takes.rs` says, and each
+//! literal part of it is held to `config` at its own position by the validator that the lock
+//! file's check read, each keyword that it does not meet a finding in our words. What this build
+//! does not check is refused, never tried: a node of a kind whose manifest states
 //! `non_retryable_error_types` or `connection`; a node's own `non_retryable_error_types` and
-//! `connection`; what a position that takes a template or a secret holds; a literal at any position
-//! but one that `x-stated-by` names, since the check would read the position's type to judge it;
-//! and, in a schema that a field named by `x-stated-by` holds, a reference, a base, an anchor,
-//! which would be resolved against the port's whole schema, or `$schema`, since the draft of
-//! such a schema is not the schema's to name. Such a schema holds no `x-stated-by` either: that
+//! `connection`; what a position that takes a template or a secret holds; and, in a schema that
+//! a field named by `x-stated-by` holds, a reference, a base, an anchor, which would be resolved
+//! against the port's whole schema, or `$schema`, since the draft of such a schema is not the
+//! schema's to name. Such a schema holds no `x-stated-by` either: that
 //! keyword marks a position of a manifest's port. An expression stands where its position takes
 //! one, parsed within its bounds (bounds §2), and the judgment of each field gives it by its form.
 
@@ -19,14 +21,17 @@ use std::collections::{BTreeMap, BTreeSet};
 use graphs::{ErrorType, Name, StatedFailure};
 use pointer::Pointer;
 use serde_json::{Map, Value};
+use validator::{Unmet, Validator};
 
 use crate::attempts;
 use crate::findings::{Findings, Object};
-use crate::forms::{self, Form, NO_EXPRESSION, form, path_text};
+use crate::forms::Form;
+use crate::forms::form;
+use crate::forms::takes::{self, Because, Position, Takes};
 use crate::graph::{Effect, Formed, Shape};
 use crate::kinds::Ports;
 use crate::lock::Manifest;
-use crate::lock::schemas::{self, Takes};
+use crate::lock::schemas;
 
 /// Judges a node of an effect, `object` at `at`, whose kind and version are `written`, by the
 /// kind's `manifest`, and returns its ports, `main` and `error` (manifest §3), at the node, and
@@ -68,16 +73,14 @@ pub(crate) fn judge(
         let message = "This build does not check \"connection\".";
         findings.add(at.key("connection"), message.to_owned());
     }
-    let configuration = stated
-        .get("config")
-        .and_then(Value::as_object)
-        .and_then(|config| {
-            let empty = Value::Object(Map::new());
-            match object.get("with") {
-                Some(with) => configuration(findings, &at.key("with"), with, config, stated),
-                None => configuration(findings, at, &empty, config, stated),
-            }
-        });
+    let configuration = stated.get("config").and_then(|config| {
+        let empty = Value::Object(Map::new());
+        let validator = manifest.config();
+        match object.get("with") {
+            Some(with) => configuration(findings, &at.key("with"), with, config, stated, validator),
+            None => configuration(findings, at, &empty, config, stated, validator),
+        }
+    });
     let ports = [Name::main(), Name::error()]
         .into_iter()
         .map(|port| (port, at.clone()))
@@ -88,16 +91,18 @@ pub(crate) fn judge(
 
 /// Judges `with`, a node's configuration at `at`, by `config`, the schema of an exact object
 /// that the kind's manifest, `stated`, gives it: no field that `config` does not declare, each
-/// that `config`'s own `required` names, and in each field a form that its position takes.
-/// `with` is an empty object where the node writes none, at the node. Returns each field that
-/// the node writes by its form: an expression, parsed, where its position takes one, and a
-/// literal where it takes none and `x-stated-by` names the field; none where a field is refused.
+/// that `config`'s own `required` names, and in each field a form that its position takes, as
+/// the table of `takes.rs` says. `with` is an empty object where the node writes none, at the
+/// node. Each literal part of a field is held to `config` at its position, where a schema
+/// reaches it, by `validator`, which the lock file's check read. Returns each field that the
+/// node writes by its form; none where a field is refused.
 fn configuration(
     findings: &mut Findings,
     at: &Pointer,
     with: &Value,
-    config: &Map<String, Value>,
+    config: &Value,
     stated: &Map<String, Value>,
+    validator: Option<&Validator>,
 ) -> Option<BTreeMap<String, Formed>> {
     let empty = Map::new();
     let declared = config
@@ -112,55 +117,104 @@ fn configuration(
     for field in required.into_iter().flatten().filter_map(Value::as_str) {
         findings.required(at, with, Object::Configured, field).ok();
     }
-    let whole = schemas::takes(config);
+    let root = Position {
+        schema: config,
+        at: Pointer::root(),
+    };
+    let whole = root.takes().unwrap_or(Takes::Literal(Because::Manifest));
     let stated_by = stated_by(stated);
     let fields: Vec<_> = with
         .iter()
-        .filter_map(|(field, value)| {
-            let takes = taken(declared.get(field)?, whole);
+        .filter(|(field, _)| declared.contains_key(field.as_str()))
+        .map(|(field, value)| {
             let at = at.key(field);
-            let formed = match (takes, form(value)) {
-                (Some(Takes::Template), _) => unchecked(findings, at, "\"template\""),
-                (Some(Takes::Secret), _) => unchecked(findings, at, "\"secret\""),
-                (Some(Takes::Expression) | None, Form::NoExpression) => {
-                    findings.add(at, NO_EXPRESSION.to_owned());
-                    None
-                }
-                (Some(Takes::Expression), Form::Expression) => {
-                    let text = value.get("$expr").and_then(Value::as_str)?;
-                    forms::expression(findings, &at, text)
-                        .ok()
-                        .map(Formed::Expression)
-                }
-                (None, Form::Expression) => {
-                    let message = "This position takes no expression, as the kind's manifest \
-                                   leaves it without \"x-takes\", and this value is one: write a \
-                                   literal.";
-                    findings.add(at, message.to_owned());
-                    None
-                }
-                (None, Form::Literal) if stated_by.contains(field.as_str()) => {
-                    let schema = findings.schema(&at, value).ok()?;
-                    stated_schema(findings, &at, &schema).then(|| Formed::Literal(value.clone()))
-                }
-                (Some(Takes::Expression), Form::Literal) => {
-                    match value.as_str().and_then(path_text) {
-                        Some(meant) => {
-                            findings.add(at, meant);
-                        }
-                        None => literal(findings, at),
-                    }
-                    None
-                }
-                (None, Form::Literal) => {
-                    literal(findings, at);
-                    None
-                }
-            };
-            Some(formed.map(|formed| (field.clone(), formed)))
+            let position = root.member(field);
+            let formed = takes::formed(findings, &at, value, whole, position.as_ref()).ok()?;
+            if stated_by.contains(field.as_str()) {
+                let schema = findings.schema(&at, value).ok()?;
+                stated_schema(findings, &at, &schema).then_some(())?;
+            }
+            if let Some((validator, position)) = validator.zip(position.as_ref()) {
+                held(findings, &at, &formed, position, validator);
+            }
+            Some((field.clone(), formed))
         })
         .collect();
     fields.into_iter().collect()
+}
+
+/// Adds a finding at each place in `formed`, a node's field at `at` judged at `position`, where
+/// a literal part does not fit `config` at its own position, as `validator` reads it: the whole
+/// field where it is a literal, and else each largest literal part inside it where a schema
+/// reaches its position. What stands beside such a position is the run's to judge (types §2.5).
+fn held(
+    findings: &mut Findings,
+    at: &Pointer,
+    formed: &Formed,
+    position: &Position<'_>,
+    validator: &Validator,
+) {
+    match formed {
+        Formed::Literal(value) => {
+            let Some(validator) = validator.at(&position.at) else {
+                return;
+            };
+            for unmet in validator.unmet(value) {
+                let (place, message) = unfit(at, value, &unmet);
+                findings.add(place, message);
+            }
+        }
+        Formed::Expression(_) => {}
+        Formed::Object(members) => {
+            for (key, member) in members {
+                if let Some(position) = position.member(key) {
+                    held(findings, &at.key(key), member, &position, validator);
+                }
+            }
+        }
+        Formed::List(items) => {
+            for (index, item) in items.iter().enumerate() {
+                if let Some(position) = position.item(index) {
+                    held(findings, &at.index(index), item, &position, validator);
+                }
+            }
+        }
+    }
+}
+
+/// Returns the finding of `unmet`, a keyword that `value`, a literal at `at`, does not meet:
+/// where it stands, and what `config` takes there and what stands there, in our words. A key
+/// that is not there is found at the object that does not hold it.
+fn unfit(at: &Pointer, value: &Value, unmet: &Unmet) -> (Pointer, String) {
+    let mut steps: Vec<String> = unmet.at.steps().collect();
+    let expectation = unmet.expectation();
+    let message = match value.pointer(unmet.at.as_str()) {
+        None => {
+            let key = Value::from(steps.pop().unwrap_or_default());
+            format!(
+                "This object does not hold {key}, and the kind's \"config\" takes {expectation} \
+                 here."
+            )
+        }
+        Some(found) => {
+            let found = kind(found);
+            format!("The kind's \"config\" takes {expectation} here, and this value is {found}.")
+        }
+    };
+    let place = steps.iter().fold(at.clone(), |place, step| place.key(step));
+    (place, message)
+}
+
+/// Returns the kind of `value`, in our words.
+fn kind(value: &Value) -> &'static str {
+    match value {
+        Value::Null => "null",
+        Value::Bool(_) => "a boolean",
+        Value::Number(_) => "a number",
+        Value::String(_) => "text",
+        Value::Array(_) => "a list",
+        Value::Object(_) => "an object",
+    }
 }
 
 /// Adds a finding at each keyword that `schema`, the schema that a node's field at `at` states
@@ -203,29 +257,6 @@ fn unstated(keyword: &str) -> Option<String> {
         )),
         _ => None,
     }
-}
-
-/// Adds the finding, at `at`, of what a position that takes `what`, a template or a secret,
-/// holds: this build does not check it. Gives no form, so that it reads as the refusal it is.
-fn unchecked(findings: &mut Findings, at: Pointer, what: &str) -> Option<Formed> {
-    let message = format!("This build does not check what a position that takes a {what} holds.");
-    findings.add(at, message);
-    None
-}
-
-/// Adds the finding, at `at`, of a literal in a node's configuration, which this build does not
-/// check, since it would read the type of its position.
-fn literal(findings: &mut Findings, at: Pointer) {
-    let message = "This build does not check a literal in a node's configuration, since it would \
-                   read the type of its position.";
-    findings.add(at, message.to_owned());
-}
-
-/// Returns what a field of a node's configuration takes, whose position in `config` is
-/// `position`: what the position's own `x-takes` says, else what `config`'s says, `whole`
-/// (manifest §2).
-fn taken(position: &Value, whole: Option<Takes>) -> Option<Takes> {
-    position.as_object().and_then(schemas::takes).or(whole)
 }
 
 /// Returns the fields of `config` that `x-stated-by` names in the schema of the manifest's

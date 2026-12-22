@@ -154,11 +154,9 @@ impl Core {
                 shape: None,
             };
         };
-        let schema =
-            |findings: &mut Findings, at: &Pointer, value: &Value| findings.schema(at, value);
         let shape = match self {
             Self::OnStart => {
-                let event_schema = optional(findings, at, object, "event_schema", schema);
+                let event_schema = optional(findings, at, object, "event_schema", forms::schema);
                 let input_mapping = optional(findings, at, object, "input_mapping", forms::value);
                 event_schema
                     .ok()
@@ -174,7 +172,7 @@ impl Core {
                 let value = findings.required(at, object, what, "value").ok();
                 let value =
                     value.and_then(|value| forms::value(findings, &at.key("value"), value).ok());
-                let value_schema = optional(findings, at, object, "value_schema", schema);
+                let value_schema = optional(findings, at, object, "value_schema", forms::schema);
                 value.zip(value_schema.ok()).map(|(value, value_schema)| {
                     Shape::Transform(Transform {
                         value,

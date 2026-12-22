@@ -20,6 +20,7 @@
 //! past it in a lock file. [`LockFile::of`] gathers manifests that were judged alone, and
 //! [`check_lock_file`] those of its list, through one gathering: each kind and version once.
 
+mod config;
 mod effect;
 pub(crate) mod schemas;
 
@@ -29,6 +30,7 @@ use std::collections::btree_map::Entry;
 use graphs::{Digest, KindAndVersion, KindName, KindVersion};
 use pointer::Pointer;
 use serde_json::{Map, Value};
+use validator::Validator;
 
 use crate::check::list;
 use crate::digest::digest;
@@ -97,8 +99,9 @@ pub struct ManifestFindings {
 }
 
 /// A kind's manifest, for one of its versions, as the check takes it, alone or in a lock file
-/// (manifest §1).
-#[derive(Debug, Clone, PartialEq)]
+/// (manifest §1). Two are equal where they were written alike: what is read of one is read of
+/// what it writes.
+#[derive(Debug, Clone)]
 pub struct Manifest {
     /// The kind's name.
     kind: KindName,
@@ -110,6 +113,27 @@ pub struct Manifest {
     written: Map<String, Value>,
     /// The manifest's digest: the SHA-256 of its canonical form, as written (manifest §5).
     digest: Digest,
+    /// The validator of an effect's `config`, read once, by which a node's literals are held;
+    /// none of a process's or a trigger's, whose `config` is not read.
+    config: Option<Validator>,
+}
+
+impl PartialEq for Manifest {
+    fn eq(&self, other: &Self) -> bool {
+        (
+            &self.kind,
+            &self.version,
+            self.shape,
+            &self.written,
+            &self.digest,
+        ) == (
+            &other.kind,
+            &other.version,
+            other.shape,
+            &other.written,
+            &other.digest,
+        )
+    }
 }
 
 impl LockFile {
@@ -197,6 +221,11 @@ impl Manifest {
     /// Returns the manifest, as written.
     pub(crate) fn written(&self) -> &Map<String, Value> {
         &self.written
+    }
+
+    /// Returns the validator of an effect's `config`, read once; none of another shape's.
+    pub(crate) fn config(&self) -> Option<&Validator> {
+        self.config.as_ref()
     }
 }
 
@@ -348,13 +377,13 @@ fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> Read {
         }
         kind => kind,
     };
-    match shape {
+    let config = match shape {
         Some(Written::Effect) => {
             let namespace = kind.as_ref().and_then(|kind| kind.0.split_once('.'));
-            effect::judge(findings, at, object, namespace.map(|(space, _)| space));
+            effect::judge(findings, at, object, namespace.map(|(space, _)| space))
         }
-        Some(Written::Process | Written::Trigger) | None => {}
-    }
+        Some(Written::Process | Written::Trigger) | None => None,
+    };
     read.key = kind
         .as_ref()
         .zip(version.as_ref())
@@ -368,6 +397,7 @@ fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> Read {
             shape,
             written: object.clone(),
             digest: digest(value),
+            config,
         });
     read
 }

@@ -15,7 +15,8 @@ use pointer::Pointer;
 use predicate::{Bounds, Comparand, Pattern, Predicate, Refusal, Test};
 use serde_json::{Map, Value};
 
-use super::{Form, NO_EXPRESSION, bounds, expression, form, grouped, refused};
+use super::takes::{self, Because, Takes};
+use super::{bounds, expression, grouped, refused};
 use crate::findings::{Findings, Object, Refused};
 use crate::graph::Guard;
 
@@ -319,30 +320,8 @@ fn beside(
 /// Judges `value`, at `at`, as a literal, which holds no object with the key `$expr` at any
 /// position: refused, with a finding at each that it holds (document §4).
 fn literal(findings: &mut Findings, at: &Pointer, value: &Value) -> Result<(), Refused> {
-    match form(value) {
-        Form::Expression => {
-            let message = "A predicate's value is a literal, and this object is an expression.";
-            return Err(findings.add(at.clone(), message.to_owned()));
-        }
-        Form::NoExpression => return Err(findings.add(at.clone(), NO_EXPRESSION.to_owned())),
-        Form::Literal => {}
-    }
-    match value {
-        Value::Object(object) => every(
-            object
-                .iter()
-                .map(|(key, member)| literal(findings, &at.key(key), member))
-                .collect(),
-        ),
-        Value::Array(items) => every(
-            items
-                .iter()
-                .enumerate()
-                .map(|(index, item)| literal(findings, &at.index(index), item))
-                .collect(),
-        ),
-        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => Ok(()),
-    }
+    let literal = Takes::Literal(Because::Predicate);
+    takes::formed(findings, at, value, literal, None).map(|_| ())
 }
 
 /// Returns the first refusal of `judged`, each of which was judged in full before it is asked;

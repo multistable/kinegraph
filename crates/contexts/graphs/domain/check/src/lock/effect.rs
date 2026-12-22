@@ -6,11 +6,13 @@
 use graphs::{EngineErrorType, ErrorType};
 use pointer::Pointer;
 use serde_json::{Map, Value};
+use validator::Validator;
 
-use super::schemas::{self, TAKES, Takes};
+use super::schemas;
 use crate::attempts;
 use crate::check::list;
 use crate::findings::{Findings, Object};
+use crate::forms::takes::{TAKES, Takes};
 use crate::forms::{Form, NO_EXPRESSION, form};
 use crate::names;
 
@@ -60,13 +62,13 @@ const EXAMPLE: [&str; 3] = ["with", "port", "output"];
 const CONNECTION: [(&str, ()); 2] = [("required", ()), ("optional", ())];
 
 /// Judges the manifest of an effect, `object` at `at`, whose kind's namespace is `namespace`
-/// where its kind was read.
+/// where its kind was read, and returns the validator of its `config`, where it was read.
 pub(super) fn judge(
     findings: &mut Findings,
     at: &Pointer,
     object: &Map<String, Value>,
     namespace: Option<&str>,
-) {
+) -> Option<Validator> {
     findings.takes(at, object, Object::Effect, &EFFECT);
     let format = findings
         .required(at, object, Object::Effect, "manifest")
@@ -88,6 +90,9 @@ pub(super) fn judge(
     let config_at = at.key("config");
     let config = findings.required(at, object, Object::Effect, "config").ok();
     let config = config.and_then(|config| findings.schema(&config_at, config).ok());
+    let validator = config
+        .as_ref()
+        .and_then(|config| super::config::read(findings, &config_at, config));
     let config = config.filter(|config| configuration(findings, &config_at, config));
     if let Ok(ports) = findings.required(at, object, Object::Effect, "ports") {
         let config = config.as_ref().map(|config| (&config_at, config));
@@ -106,6 +111,7 @@ pub(super) fn judge(
     if let Some(examples) = object.get("examples") {
         list(findings, &at.key("examples"), examples, example);
     }
+    validator
 }
 
 /// Judges `config`, at `at`: the schema of an exact object, and what each `x-takes` in it says
@@ -130,7 +136,7 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
         {
             Some(Takes::Template) => ("\"template\"", "a template gives text"),
             Some(Takes::Secret) => ("\"secret\"", "a secret is text"),
-            Some(Takes::Expression) | None => return,
+            Some(Takes::Expression | Takes::Literal(_)) | None => return,
         };
         if schemas::unread(findings, at, position) || schemas::takes_text(position) {
             return;

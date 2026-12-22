@@ -3,14 +3,15 @@
 //! judgment giving what it judged: a value at a position that takes an expression, by its form;
 //! an expression, parsed as `JSONata` within the bounds of an expression (bounds §2) and refused
 //! where it writes what it may not (document §7, 10 and 12); and a guard, as `guard.rs` says.
+//! What a position takes against the form of the value written there is one table, in
+//! `takes.rs`, by which a core kind's field, an effect's and a predicate's value are judged.
 //!
 //! What an expression reads, which sources a position may read, and what an expression gives
 //! are not judged here, nor whether a secret is read: a run's start judges the reads, and a
 //! firing fails where a value given does not fit.
 
 mod guard;
-
-use std::collections::BTreeMap;
+pub(crate) mod takes;
 
 use graphs::bounds::{MOST_EXPRESSION_CHARACTERS, MOST_EXPRESSION_DEPTH};
 use jsonata::{Bounds, Path, Refusal, Step};
@@ -21,6 +22,7 @@ use crate::findings::{Findings, Refused};
 use crate::graph::{Expression, Formed};
 
 pub(crate) use guard::guard;
+use takes::{Because, Takes};
 
 /// What a value is written as, where an expression may be asked for (document §4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,55 +76,27 @@ pub(crate) fn optional<T>(
         .transpose()
 }
 
-/// Returns `value`, at `at`, a position that takes an expression, by its form: an expression,
-/// parsed; a literal object or list in which a position holds one, by each member's or item's
-/// form, since each position inside takes one too; and else a literal. Refused, with a finding
-/// at each fault, where an expression is refused, an object with `$expr` is no expression, or a
-/// literal text is a path from a source, which the finding writes as the expression meant.
+/// Returns `value`, at `at`, a field that takes an expression whatever its kind, by its form, as
+/// [`takes::formed`] judges it: no schema says what a position inside it takes, so each takes an
+/// expression too.
 pub(crate) fn value(
     findings: &mut Findings,
     at: &Pointer,
     value: &Value,
 ) -> Result<Formed, Refused> {
-    match (form(value), value) {
-        (Form::Expression, _) => expressed(findings, at, value).map(Formed::Expression),
-        (Form::NoExpression, _) => Err(findings.add(at.clone(), NO_EXPRESSION.to_owned())),
-        (Form::Literal, Value::Object(object)) => {
-            let members: Vec<_> = object
-                .iter()
-                .map(|(key, member)| {
-                    let formed = self::value(findings, &at.key(key), member)?;
-                    Ok((key.clone(), formed))
-                })
-                .collect();
-            let members = members.into_iter().collect::<Result<BTreeMap<_, _>, _>>()?;
-            Ok(if members.values().all(literal) {
-                Formed::Literal(value.clone())
-            } else {
-                Formed::Object(members)
-            })
-        }
-        (Form::Literal, Value::Array(items)) => {
-            let items: Vec<_> = items
-                .iter()
-                .enumerate()
-                .map(|(index, item)| self::value(findings, &at.index(index), item))
-                .collect();
-            let items = items.into_iter().collect::<Result<Vec<_>, _>>()?;
-            Ok(if items.iter().all(literal) {
-                Formed::Literal(value.clone())
-            } else {
-                Formed::List(items)
-            })
-        }
-        (Form::Literal, Value::String(text)) => match path_text(text) {
-            Some(meant) => Err(findings.add(at.clone(), meant)),
-            None => Ok(Formed::Literal(value.clone())),
-        },
-        (Form::Literal, Value::Null | Value::Bool(_) | Value::Number(_)) => {
-            Ok(Formed::Literal(value.clone()))
-        }
-    }
+    takes::formed(findings, at, value, Takes::Expression, None)
+}
+
+/// Returns `value`, at `at`, a field that holds a schema, which a document writes as a literal
+/// with no object with `$expr` at any position inside it.
+pub(crate) fn schema(
+    findings: &mut Findings,
+    at: &Pointer,
+    value: &Value,
+) -> Result<Map<String, Value>, Refused> {
+    let literal = Takes::Literal(Because::Schema);
+    takes::formed(findings, at, value, literal, None)?;
+    findings.schema(at, value)
 }
 
 /// Returns the expression that `value`, at `at`, an object of the form of an expression,
@@ -137,11 +111,6 @@ pub(crate) fn expressed(
         .and_then(Value::as_str)
         .unwrap_or_default();
     expression(findings, at, text)
-}
-
-/// Returns whether `formed` is a literal whole.
-fn literal(formed: &Formed) -> bool {
-    matches!(formed, Formed::Literal(_))
 }
 
 /// Returns the finding of `text`, a literal text at a position that takes an expression, where
