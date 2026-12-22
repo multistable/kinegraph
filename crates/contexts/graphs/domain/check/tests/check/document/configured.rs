@@ -4,10 +4,10 @@
 //! schema of its kind's `config`, and the failures that its kind states (errors §4).
 
 use graphs::ErrorType;
-use kinegraph_check::{Effect, Formed};
+use kinegraph_check::Effect;
 use serde_json::{Value, json};
 
-use crate::document::{effect, found, pinged};
+use crate::document::{effect, form, found, pinged};
 
 /// Returns each field of `effect`'s configuration, by name, with its form: `{"expression": text}`
 /// or `{"literal": value}`.
@@ -15,13 +15,7 @@ fn forms(effect: &Effect) -> Vec<(String, Value)> {
     effect
         .configuration()
         .iter()
-        .map(|(field, formed)| {
-            let formed = match formed {
-                Formed::Literal(value) => json!({"literal": value}),
-                Formed::Expression(expression) => json!({"expression": expression.text()}),
-            };
-            (field.clone(), formed)
-        })
+        .map(|(field, formed)| (field.clone(), form(formed)))
         .collect()
 }
 
@@ -126,7 +120,7 @@ fn a_field_s_own_x_takes_holds_over_config_s() {
 }
 
 /// An effect gives its kind's `config` as the manifest writes it, which its configuration is held
-/// to once its expressions are resolved (types §2.5).
+/// to with its reads resolved (types §2.5).
 ///
 /// Scenario: the kind's `config` declares `order_id`, which takes an expression, and requires
 /// it; the node writes an expression there.
@@ -177,4 +171,28 @@ fn an_effect_gives_the_failures_that_its_kind_states() {
         ("shop.full", "The desk is full.", Some(details)),
     ];
     assert_eq!(given, stated);
+}
+
+/// A start and an effect whose `config` declares no field, on a node that writes no `with`,
+/// check into a graph: the first document that a machine runs.
+///
+/// Scenario: the document of a start and a node of `shop.ping@1`, one edge between them, is
+/// checked beside a lock file that holds the manifest of `shop.ping@1`, whose `config` is an
+/// exact object of no field.
+///
+/// Expected behavior:
+/// - it is a graph of the two nodes, `start` the one trigger;
+/// - `ping` is an effect, with no configuration and the ports `main` and `error`.
+#[test]
+fn a_start_and_an_effect_of_no_configuration_check_into_a_graph() {
+    let graph = pinged(&json!({}), &json!({})).unwrap();
+    let triggers: Vec<&str> = graph.triggers().map(|node| node.id().0.as_str()).collect();
+    assert_eq!(triggers, ["start"]);
+    assert!(effect(&graph, "ping").configuration().is_empty());
+    let ports: Vec<&str> = graph.nodes()[1]
+        .ports()
+        .iter()
+        .map(|port| port.0.as_str())
+        .collect();
+    assert_eq!(ports, ["main", "error"]);
 }

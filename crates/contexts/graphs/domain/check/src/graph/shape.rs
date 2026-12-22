@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A node's shape, with what the machine reads of its work: each shape's case holds its own
-//! fields, typed where the check has read them; an effect's configuration by form; and as the
-//! document writes them where any other value may be an expression or a guard.
+//! fields, typed as the check read them, each value that may be an expression by its form and
+//! each guard as an expression or a predicate; a schema as the document writes it.
 
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
 use graphs::{ErrorType, Exhausted, Name, StatedFailure};
 use serde_json::{Map, Value};
+
+use super::formed::{Expression, Formed, Guard};
 
 /// How a node's work is done, which is all that the machine knows of its kind, with what the
 /// machine reads of that work: an author's kind states its shape in its manifest, one of two
@@ -31,13 +33,13 @@ pub enum Shape {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Trigger {
     pub(crate) event_schema: Option<Map<String, Value>>,
-    pub(crate) input_mapping: Option<Value>,
+    pub(crate) input_mapping: Option<Formed>,
 }
 
 /// What a transform works out (kinds §2).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Transform {
-    pub(crate) value: Value,
+    pub(crate) value: Formed,
     pub(crate) value_schema: Option<Map<String, Value>>,
 }
 
@@ -53,7 +55,7 @@ pub struct Choice {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Case {
     pub(crate) port: Name,
-    pub(crate) when: Value,
+    pub(crate) when: Guard,
 }
 
 /// Which of a choice's cases make their ports active (kinds §2).
@@ -77,25 +79,8 @@ pub struct Wait {
 pub enum DurationSeconds {
     /// A literal: a whole number of seconds, from 1 to 2,592,000.
     Literal(NonZeroU32),
-    /// An expression, as written, which gives the number of seconds in a run.
-    Expression(Value),
-}
-
-/// A value by the form in which it is written (document §4), as the check judged it by what its
-/// position takes (manifest §2).
-#[derive(Debug, Clone, PartialEq)]
-pub enum Formed {
-    /// A literal, which gives itself: the check took it at a position that takes no expression.
-    Literal(Value),
-    /// An expression, which a run evaluates: the check took it at a position that takes one.
+    /// An expression, which gives the number of seconds in a run.
     Expression(Expression),
-}
-
-/// An expression: its text as written, which the check has judged to be an expression's form,
-/// an object with the one key `$expr` whose value is text (document §4), and has not parsed.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Expression {
-    pub(crate) text: String,
 }
 
 /// What an effect's node does, by its kind's manifest: how its work is tried, the schema of
@@ -133,19 +118,19 @@ impl Trigger {
         self.event_schema.as_ref()
     }
 
-    /// Returns how the event is made the run's input, as the document writes it, where it
-    /// writes it.
+    /// Returns how the event is made the run's input, by its form, where the document writes
+    /// it: a position that takes an expression (document §4).
     #[must_use]
-    pub fn input_mapping(&self) -> Option<&Value> {
+    pub fn input_mapping(&self) -> Option<&Formed> {
         self.input_mapping.as_ref()
     }
 }
 
 impl Transform {
-    /// Returns what the transform works out, as the document writes it: an expression or a
-    /// literal.
+    /// Returns what the transform works out, by its form: a position that takes an expression
+    /// (kinds §2).
     #[must_use]
-    pub fn value(&self) -> &Value {
+    pub fn value(&self) -> &Formed {
         &self.value
     }
 
@@ -185,16 +170,16 @@ impl Case {
         &self.port
     }
 
-    /// Returns the case's guard, as the document writes it.
+    /// Returns the case's guard: an expression or a predicate.
     #[must_use]
-    pub fn when(&self) -> &Value {
+    pub fn when(&self) -> &Guard {
         &self.when
     }
 }
 
 impl Wait {
     /// Returns how long the wait lasts: a whole number of seconds from 1 to 2,592,000, or an
-    /// expression as written.
+    /// expression.
     #[must_use]
     pub fn duration_seconds(&self) -> &DurationSeconds {
         &self.duration_seconds
@@ -235,7 +220,10 @@ impl Effect {
     /// expression, as the check judged it by the `x-takes` of the field's position in its kind's
     /// `config`, else of `config` itself (manifest §2). A field that the node leaves out is not
     /// here, and a node that writes no `with` has none. The fields stand by name, not in the
-    /// order written, so nothing that reads them may lean on that order.
+    /// order written, so nothing that reads them may lean on that order. In this build a field is
+    /// a literal or an expression, never an object or a list by form: the check refuses a literal
+    /// where a field takes an expression, and takes one only at a position that `x-stated-by`
+    /// names, which takes none.
     #[must_use]
     pub fn configuration(&self) -> &BTreeMap<String, Formed> {
         &self.configuration
@@ -256,14 +244,6 @@ impl Effect {
     #[must_use]
     pub fn failures(&self) -> &BTreeMap<ErrorType, StatedFailure> {
         &self.failures
-    }
-}
-
-impl Expression {
-    /// Returns the expression's text, the value of its `$expr`, as written.
-    #[must_use]
-    pub fn text(&self) -> &str {
-        &self.text
     }
 }
 

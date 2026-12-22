@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Texts that nest as far as the length allows: each is refused, by the count of depth or by the parser's own limit, and none runs the stack out.
 
-use kinegraph_jsonata::{Expression, MOST_CHARACTERS, Refusal, Unread};
+use kinegraph_jsonata::{Expression, Refusal, Unread};
 
+use crate::BOUNDS;
 use crate::texts::within;
 
 /// Returns `inner` within as many pairs of `open` and `close` as a text of the most code points holds.
 fn filled(open: &str, inner: &str, close: &str) -> String {
     let pair = open.chars().count() + close.chars().count();
-    let times = (MOST_CHARACTERS - inner.chars().count()) / pair;
+    let times = (BOUNDS.characters - inner.chars().count()) / pair;
     within(open, inner, close, times)
 }
 
@@ -54,9 +55,9 @@ fn a_text_nested_as_far_as_its_length_allows_is_refused() {
     ];
 
     for text in texts {
-        assert!(text.chars().count() <= MOST_CHARACTERS);
+        assert!(text.chars().count() <= BOUNDS.characters);
         assert!(
-            nested_too_far(Expression::parse(&text).err()),
+            nested_too_far(Expression::parse(&text, BOUNDS).err()),
             "{}",
             text.get(..40).unwrap_or(&text)
         );
@@ -78,8 +79,9 @@ fn a_text_nested_past_the_parser_s_limit_is_unread() {
     ];
 
     for text in texts {
-        assert!(text.chars().count() <= MOST_CHARACTERS);
-        let Some(Refusal::Unread(Unread { code, .. })) = Expression::parse(&text).err() else {
+        assert!(text.chars().count() <= BOUNDS.characters);
+        let Some(Refusal::Unread(Unread { code, .. })) = Expression::parse(&text, BOUNDS).err()
+        else {
             panic!("{} is not unread", text.get(..40).unwrap_or(&text));
         };
         assert_eq!(code.as_deref(), Some(PAST_THE_PARSER));

@@ -181,7 +181,7 @@ fn a_start_is_refused_with_each_thing_that_this_build_does_not_carry_out() {
     );
 }
 
-/// Returns the value of `b` in `an_expression_is_refused_where_it_reads_what_is_not_given`: a list of expressions, each in its place, of which the eleventh's `$expr` is no text and the twelfth has a second key.
+/// Returns the value of `b` in `an_expression_is_refused_where_it_reads_what_is_not_given`: a list of expressions, each in its place.
 fn reads_everywhere() -> Value {
     let reads = [
         "secrets.key",
@@ -192,8 +192,6 @@ fn reads_everywhere() -> Value {
         "steps.a.outputs",
         "run.deep",
         "steps.ghost.output",
-        "&& x",
-        "$now()",
     ];
     let given = [
         "input.cents",
@@ -206,21 +204,17 @@ fn reads_everywhere() -> Value {
     ];
     let expression = |text: &&str| json!({"$expr": text});
     (reads.iter().map(expression))
-        .chain([
-            json!({"$expr": 5}),
-            json!({"$expr": "input", "lang": "cel"}),
-        ])
         .chain(given.iter().map(expression))
         .collect()
 }
 
-/// A start is refused where an expression that it would work out reads what its reader is given no value of, or is not read: each named by its position, in the order in which the document writes them, so that no read named by its keys is taken for nothing (document §4, §6, types §2.2).
+/// A start is refused where an expression that it would work out reads what its reader is given no value of: each named by its position, in the order in which the document writes them, so that no read named by its keys is taken for nothing (document §4, §6, types §2.2).
 ///
-/// Scenario: a start, a literal transform `a` after it, a transform `b` after `a` and a transform `later` after `b`. `b`'s value is a list of expressions that read `secrets`, `event`, a key that names no source, `later`, which is after it, `b` itself, a field that `a`'s source does not have, a field that the run does not have and a node that the graph does not hold; of a text in which `JSONata` reads nothing, of one that names `$now`, of an object whose `$expr` is no text, and of one with a second key; of three that read what `b` is given: `input`, the whole of its sources, and `a`'s value; and of four that write an index between their keys: `steps.a[0].outputs`, `$[0].secrets`, `steps[0].later` and `run[0].deep`. The output reads `now`, the run's id, the space and `later`.
+/// Scenario: a start, a literal transform `a` after it, a transform `b` after `a` and a transform `later` after `b`. `b`'s value is a list of expressions that read `secrets`, `event`, a key that names no source, `later`, which is after it, `b` itself, a field that `a`'s source does not have, a field that the run does not have and a node that the graph does not hold; of three that read what `b` is given: `input`, the whole of its sources, and `a`'s value; and of four that write an index between their keys: `steps.a[0].outputs`, `$[0].secrets`, `steps[0].later` and `run[0].deep`. The output reads `now`, the run's id, the space and `later`.
 ///
 /// Expected behavior:
-/// - the start is refused with the eight reads, named by their positions under `/nodes/2/with/value` and by what each names up to what is not given; the four texts that are not read, by their positions; the four reads with an index, each named by its keys, the index passed over; and the output's three reads of what it may not read, under `/output`;
-/// - the refusal of a read and of a text that is not read say so, in its sentence.
+/// - the start is refused with the eight reads, named by their positions under `/nodes/2/with/value` and by what each names up to what is not given; the four reads with an index, each named by its keys, the index passed over; and the output's three reads of what it may not read, under `/output`;
+/// - the refusal of a read says so, in its sentence.
 #[test]
 fn an_expression_is_refused_where_it_reads_what_is_not_given() {
     let value = reads_everywhere();
@@ -235,9 +229,6 @@ fn an_expression_is_refused_where_it_reads_what_is_not_given() {
         position: position.parse().unwrap(),
         source: source.to_owned(),
     };
-    let unread = |position: &str| NotCarriedOut::Unread {
-        position: position.parse().unwrap(),
-    };
     let at = |index: usize| format!("/nodes/2/with/value/{index}");
     let refused = refusal(&document(&nodes, Some(edges), Some(output)));
     assert_eq!(
@@ -251,14 +242,10 @@ fn an_expression_is_refused_where_it_reads_what_is_not_given() {
             source(&at(5), "steps.a.outputs"),
             source(&at(6), "run.deep"),
             source(&at(7), "steps.ghost"),
-            unread(&at(8)),
-            unread(&at(9)),
-            unread(&at(10)),
-            unread(&at(11)),
-            source(&at(15), "steps.a.outputs"),
-            source(&at(16), "secrets"),
-            source(&at(17), "steps.later"),
-            source(&at(18), "run.deep"),
+            source(&at(11), "steps.a.outputs"),
+            source(&at(12), "secrets"),
+            source(&at(13), "steps.later"),
+            source(&at(14), "run.deep"),
             source("/output/now", "now"),
             source("/output/run", "run"),
             source("/output/space", "space"),
@@ -268,10 +255,10 @@ fn an_expression_is_refused_where_it_reads_what_is_not_given() {
         panic!("not carried out");
     };
     assert_eq!(
-        NotApplied::NotCarriedOut(vec![things[0].clone(), things[8].clone()]).to_string(),
+        NotApplied::NotCarriedOut(vec![things[0].clone(), things[1].clone()]).to_string(),
         "The run is not started, since its graph holds what this build does not carry out: \
          the expression at `/nodes/2/with/value/0`, which reads `secrets`; \
-         the expression at `/nodes/2/with/value/8`, which is not read."
+         the expression at `/nodes/2/with/value/1`, which reads `event`."
     );
 }
 

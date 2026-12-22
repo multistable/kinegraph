@@ -91,10 +91,16 @@ pub(crate) fn resolve(value: &Value, at: &Pointer, data: &Value) -> Result<Optio
     };
     if let Some(written) = written(value) {
         return match written {
-            Written::Expression(text) => Expression::parse(text)
-                .ok()
-                .and_then(|expression| expression.evaluate(data).ok())
-                .ok_or_else(failed),
+            Written::Expression(text) => Expression::parse(
+                text,
+                jsonata::Bounds {
+                    characters: graphs::bounds::MOST_EXPRESSION_CHARACTERS,
+                    depth: graphs::bounds::MOST_EXPRESSION_DEPTH,
+                },
+            )
+            .ok()
+            .and_then(|expression| expression.evaluate(data).ok())
+            .ok_or_else(failed),
             Written::NoExpression => Err(failed()),
         };
     }

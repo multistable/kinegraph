@@ -40,24 +40,29 @@
 //! what kinds §9 refuses of the four; and an effect's `retry`, `timeout_seconds` and configuration,
 //! as its manifest gives them (manifest §2, §3). It refuses a kind with a namespace whose manifest
 //! the lock file does not hold. It refuses a node of any other kind, of a process or a trigger, a
-//! wait's `until`, a message edge, and of an effect's node `non_retryable_error_types`,
-//! `connection`, what a template's or a secret's position holds and a literal whose position's type
-//! it would read, with a finding that says "This build does not check" and what: the kind with its
-//! version, or the field by its name; and so a reference, a base, an anchor or `$schema` in a
-//! schema that a node states for a position of a port, and, in a port's schema that leaves a
-//! position to the node, a `$schema` that is not the one text of 2020-12, whatever draft it names.
-//! A node's schema holds no `x-stated-by` either. An expression, a guard and a schema are kept as
-//! written, but for an effect's schema of `main`, in which each position that the node states is
-//! the node's schema. A wait's length, a field of an effect's configuration and an example's `with`
-//! refuse an object with the key `$expr` that is no expression, one with another key or whose
-//! `$expr` is not text: it is no literal either (document §4). A node's [`Shape`] holds its work: a
-//! trigger's event, a transform's value, a choice's cases, default and mode, a wait's length, and
-//! an effect's `retry` and `timeout_seconds`, each field the node's, else its manifest's, else
-//! document §2's, with the schema of its `main`, in which a position that the manifest leaves to
-//! the node is the node's schema; its configuration, each field [`Formed`] as a literal or an
-//! [`Expression`] by what its position takes, the schema of its kind's `config`, and the failures
-//! that its kind states. A document's findings stand in the order of the places that they point at,
-//! as the file writes them, and then by message as text (types §3).
+//! wait's `until`, a message edge, a guard in CEL, and of an effect's node
+//! `non_retryable_error_types`, `connection`, what a template's or a secret's position holds and a
+//! literal whose position's type it would read, with a finding that says "This build does not
+//! check" and what: the kind with its version, or the field by its name; and so a reference, a
+//! base, an anchor or `$schema` in a schema that a node states for a position of a port, and, in a
+//! port's schema that leaves a position to the node, a `$schema` that is not the one text of
+//! 2020-12, whatever draft it names. A node's schema holds no `x-stated-by` either. A schema is
+//! kept as written, but for an effect's schema of `main`, in which each position that the node
+//! states is the node's schema. Each expression is parsed as `JSONata` within its bounds, and each
+//! guard built as an expression or a predicate within its own (bounds §2), before the graph is made
+//! (bounds §6, B2): one past a bound, not read, or that writes what document §4 refuses is a
+//! finding at it. Each position that takes an expression, and an example's `with`, refuses an
+//! object with the key `$expr` that is no expression, one with another key or whose `$expr` is not
+//! text: it is no literal either; and a position that takes an expression refuses a literal text
+//! that is a path from a source (document §4, §7, items 10 and 12). A node's [`Shape`] holds its
+//! work: a trigger's event and input mapping, a transform's value, a choice's cases, each with its
+//! [`Guard`], default and mode, a wait's length, each value by its form, and an effect's `retry`
+//! and `timeout_seconds`, each field the node's, else its manifest's, else document §2's, with the
+//! schema of its `main`, in which a position that the manifest leaves to the node is the node's
+//! schema; its configuration, each field [`Formed`] as a literal or an [`Expression`] by what its
+//! position takes, the schema of its kind's `config`, and the failures that its kind states. A
+//! document's findings stand in the order of the places that they point at, as the file writes
+//! them, and then by message as text (types §3).
 //!
 //! [`digest`] gives the digest of a value: the SHA-256 of its canonical form, as RFC 8785
 //! writes it (document §1, deployments §1). The check makes every digest: a graph's is of its
@@ -90,6 +95,7 @@ mod check;
 mod digest;
 mod finding;
 mod findings;
+mod forms;
 mod graph;
 mod kinds;
 mod lock;
@@ -103,8 +109,8 @@ pub use check::check;
 pub use digest::digest;
 pub use finding::{Finding, Location};
 pub use graph::{
-    Case, Choice, DurationSeconds, Edge, Effect, Expression, Formed, Graph, Mode, Node, Retry,
-    Shape, Transform, Trigger, Wait,
+    Case, Choice, DurationSeconds, Edge, Effect, Expression, Formed, Graph, Guard, Mode, Node,
+    Retry, Shape, Transform, Trigger, Wait,
 };
 pub use lock::{LockFile, Manifest, ManifestFindings, check_lock_file, check_manifest};
 pub use names::{Named, named};

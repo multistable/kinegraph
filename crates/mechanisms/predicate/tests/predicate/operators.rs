@@ -4,6 +4,8 @@
 use kinegraph_predicate::{Comparand, Pattern, Test};
 use serde_json::{Value, json};
 
+use crate::BOUNDS;
+
 /// Returns, for each subject, whether `test` holds of it.
 fn held(test: &Test, subjects: &[Value]) -> Vec<bool> {
     subjects
@@ -172,7 +174,10 @@ fn the_tests_of_a_text_hold_of_a_text_alone() {
         [true, false, false, false, false]
     );
     assert_eq!(
-        held(&Test::Matches(Pattern::new("b+").unwrap()), &subjects),
+        held(
+            &Test::Matches(Pattern::new("b+", BOUNDS).unwrap()),
+            &subjects
+        ),
         [true, true, true, false, false]
     );
 }

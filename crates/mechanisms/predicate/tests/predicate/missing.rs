@@ -4,6 +4,8 @@
 use kinegraph_predicate::{Comparand, Pattern, Predicate, Test};
 use serde_json::{Value, json};
 
+use crate::BOUNDS;
+
 /// Returns each test, with whether it holds of a missing subject and of a null one.
 fn table() -> Vec<(Test, bool, bool)> {
     let zero = Comparand::Number(0.into());
@@ -22,7 +24,11 @@ fn table() -> Vec<(Test, bool, bool)> {
         (Test::NotContains(json!("")), true, true),
         (Test::StartsWith(String::new()), false, false),
         (Test::EndsWith(String::new()), false, false),
-        (Test::Matches(Pattern::new("").unwrap()), false, false),
+        (
+            Test::Matches(Pattern::new("", BOUNDS).unwrap()),
+            false,
+            false,
+        ),
         (Test::Exists, false, true),
         (Test::NotExists, true, false),
         (Test::IsNull, false, true),
@@ -58,11 +64,14 @@ fn a_missing_subject_is_compared_as_null_and_is_not_there() {
 /// - the second holds, by its first condition.
 #[test]
 fn a_subject_that_reads_no_value_is_missing() {
-    let not_there = Predicate::not(Predicate::test("a", Test::Exists)).unwrap();
-    let null_or_truthy = Predicate::or(vec![
-        Predicate::test("a", Test::Equals(json!(null))),
-        Predicate::test("a", Test::IsTruthy),
-    ])
+    let not_there = Predicate::not(Predicate::test("a", Test::Exists), BOUNDS).unwrap();
+    let null_or_truthy = Predicate::or(
+        vec![
+            Predicate::test("a", Test::Equals(json!(null))),
+            Predicate::test("a", Test::IsTruthy),
+        ],
+        BOUNDS,
+    )
     .unwrap();
     let mut read = |_: &&str| Ok::<_, ()>(None);
 

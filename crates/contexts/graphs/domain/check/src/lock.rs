@@ -37,8 +37,22 @@ use crate::findings::{Findings, Object};
 use crate::names;
 use crate::parse::Parsed;
 
-/// A kind's name and its version, each as written: what a lock file holds a manifest by.
-type Key = (String, String);
+/// A kind's name and its version, each as written: what a lock file holds a manifest by, and a
+/// graph its manifests, in the order of the two texts.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Key(String, String);
+
+impl Key {
+    /// Returns the key of `kind` at `version`.
+    pub(crate) fn of(kind: &KindName, version: &KindVersion) -> Self {
+        Self(kind.0.clone(), version.0.clone())
+    }
+
+    /// Returns the kind and its version, written `name@version` (document §2).
+    pub(crate) fn written(&self) -> KindAndVersion {
+        KindAndVersion::of(&KindName(self.0.clone()), &KindVersion(self.1.clone()))
+    }
+}
 
 /// The fields that a lock file takes (manifest §5).
 const LOCK_FILE: [&str; 2] = ["lock", "kinds"];
@@ -112,7 +126,7 @@ impl LockFile {
     /// Returns the manifest of `kind` at `version`, where the lock file holds one.
     #[must_use]
     pub fn manifest(&self, kind: &KindName, version: &KindVersion) -> Option<&Manifest> {
-        self.manifests.get(&(kind.0.clone(), version.0.clone()))
+        self.manifests.get(&Key::of(kind, version))
     }
 
     /// Returns the lock file of `manifests`, each judged alone by [`check_manifest`], gathered as
@@ -131,8 +145,8 @@ impl LockFile {
             .map(|manifest| ((), manifest.key(), Some(manifest)));
         let (manifests, again) = gathered(given);
         let mut named: Vec<KindAndVersion> = Vec::new();
-        for ((), (kind, version)) in again {
-            let written = KindAndVersion::of(&KindName(kind), &KindVersion(version));
+        for ((), key) in again {
+            let written = key.written();
             if !named.contains(&written) {
                 named.push(written);
             }
@@ -166,7 +180,7 @@ impl Manifest {
 
     /// Returns what a lock file holds the manifest by.
     fn key(&self) -> Key {
-        (self.kind.0.clone(), self.version.0.clone())
+        Key::of(&self.kind, &self.version)
     }
 
     /// Returns the manifest's digest: the SHA-256 of its canonical form, of the manifest as it
@@ -247,8 +261,8 @@ fn lock_file(findings: &mut Findings, value: &Value) -> Option<LockFile> {
         .into_iter()
         .filter_map(|read| Some((read.at, read.key?, read.manifest)));
     let (manifests, again) = gathered(read);
-    for (at, (kind, version)) in again {
-        let quoted = Value::from(KindAndVersion::of(&KindName(kind), &KindVersion(version)).0);
+    for (at, key) in again {
+        let quoted = Value::from(key.written().0);
         let message = format!(
             "The lock file holds a manifest of {quoted} before this one, and it holds one manifest \
              for each kind and version."
@@ -335,7 +349,7 @@ fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> Read {
     read.key = kind
         .as_ref()
         .zip(version.as_ref())
-        .map(|(kind, version)| (kind.0.clone(), version.0.clone()));
+        .map(|(kind, version)| Key::of(kind, version));
     read.manifest = kind
         .zip(version)
         .zip(shape)
