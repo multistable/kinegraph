@@ -90,6 +90,7 @@ mod check;
 mod digest;
 mod finding;
 mod findings;
+mod forms;
 mod graph;
 mod kinds;
 mod lock;
@@ -103,8 +104,8 @@ pub use check::check;
 pub use digest::digest;
 pub use finding::{Finding, Location};
 pub use graph::{
-    Case, Choice, DurationSeconds, Edge, Effect, Expression, Formed, Graph, Mode, Node, Retry,
-    Shape, Transform, Trigger, Wait,
+    Case, Choice, DurationSeconds, Edge, Effect, Expression, Formed, Graph, Guard, Mode, Node,
+    Retry, Shape, Transform, Trigger, Wait,
 };
 pub use lock::{LockFile, Manifest, ManifestFindings, check_lock_file, check_manifest};
 pub use names::{Named, named};

@@ -174,7 +174,7 @@ pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
             Shape::Transform(transform) => {
                 things.extend(unread_in(
                     graph,
-                    transform.value(),
+                    &transform.value().written(),
                     &transform_value(place),
                     Reader::Node(id),
                 ));
@@ -211,7 +211,12 @@ pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
         }
     }
     if let Some(written) = graph.output() {
-        things.extend(unread_in(graph, written, &output(), Reader::Output));
+        things.extend(unread_in(
+            graph,
+            &written.written(),
+            &output(),
+            Reader::Output,
+        ));
     }
     if things.is_empty() {
         Ok(())

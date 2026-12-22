@@ -11,8 +11,9 @@ use serde_json::{Map, Value};
 use crate::digest::digest;
 use crate::finding::Finding;
 use crate::findings::{Findings, Object};
-use crate::graph::{Edge, Graph, Node, Shape};
-use crate::kinds::{Carried, Checked, Core, Ports, carried};
+use crate::forms::{self, Refused, guard, optional};
+use crate::graph::{Edge, Graph, Guard, Node, Shape};
+use crate::kinds::{Carried, Checked, Core, Judged, Ports, carried};
 use crate::lock::{LockFile, Manifest, Written};
 use crate::manifested;
 use crate::names;
@@ -103,8 +104,8 @@ pub(crate) struct ReadEdge {
     pub(crate) port: Option<(Name, Pointer)>,
     /// The id of the node that it enters, where it is a name.
     pub(crate) to: Option<Name>,
-    /// Its guard, as written.
-    pub(crate) when: Option<Value>,
+    /// Its guard, as judged: none where it writes none.
+    pub(crate) when: Result<Option<Guard>, Refused>,
 }
 
 /// Returns the graph of the document that `parsed` holds, checked beside its project's
@@ -118,9 +119,12 @@ pub(crate) struct ReadEdge {
 /// more than one in-edge names its join (foundations §2.2), and what kinds §9 refuses of the
 /// four. It refuses a kind with a namespace whose manifest the lock file does not hold, and,
 /// with a finding that says that it does not check them, any other kind, a wait's `until`, a
-/// message edge, which enters a call, and what the effect's own check names. An expression, a
-/// guard and a schema are kept as written, but for an effect's schema of `main`, in which each
-/// position that the node states is the node's schema.
+/// message edge, which enters a call, a guard in CEL, and what the effect's own check names.
+/// Each value at a position that takes an expression is judged and given by its form, each
+/// expression parsed within its bounds, and each guard as an expression or a predicate built
+/// within its own (bounds §2), before the graph is made (bounds §6, B2). A schema is kept as
+/// written, but for an effect's schema of `main`, in which each position that the node states is
+/// the node's schema.
 ///
 /// # Errors
 ///
@@ -174,6 +178,7 @@ fn document(findings: &mut Findings, value: &Value, lock_file: &LockFile) -> Opt
             None => findings.add(at, NOT_A_LIST.to_owned()),
         }
     }
+    let output = optional(findings, &at, document, "output", forms::value);
     structure::judge(findings, nodes.as_deref(), edges.as_deref());
     let nodes = nodes?;
     let manifests: BTreeMap<(String, String), Manifest> = nodes
@@ -189,13 +194,12 @@ fn document(findings: &mut Findings, value: &Value, lock_file: &LockFile) -> Opt
         .map(|read| read.node)
         .collect::<Option<_>>()?;
     let edges = edges?.into_iter().map(graph_edge).collect::<Option<_>>()?;
-    let output = document.get("output").cloned();
     let manifests = manifests.into_values().collect();
     Some(Graph::new(
         digest(value),
         name?,
         input_schema,
-        output,
+        output.ok()?,
         nodes,
         edges,
         manifests,
@@ -264,6 +268,7 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value, lock_file: &LockFi
     if let Some(description) = object.get("description") {
         findings.text(&at.key("description"), description);
     }
+    let when = optional(findings, at, object, "when", guard);
     read.states_join = object.contains_key("join");
     let join = findings.one_of(at, object, "join", &JOINS);
     let on_error = findings.one_of(at, object, "on_error", &ON_ERROR);
@@ -276,7 +281,7 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value, lock_file: &LockFi
         return read;
     };
     let written = Value::from(KindAndVersion::of(&kind, &version).0);
-    let (checked, ports) = match carried {
+    let (checked, Judged { ports, shape }) = match carried {
         Carried::Core(core) => (
             Checked::Core(core),
             of_core(findings, at, object, core, &written),
@@ -287,60 +292,39 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value, lock_file: &LockFi
             return read;
         }
         Carried::Manifested => {
-            let Some((manifest, ports)) =
+            let Some((manifest, ports, shape)) =
                 of_effect(findings, at, object, lock_file, (&kind, &version), &written)
             else {
                 return read;
             };
             read.manifest = Some(manifest);
-            (Checked::Effect, Some(ports))
+            let ports = Some(ports);
+            (Checked::Effect, Judged { ports, shape })
         }
     };
-    let shape = shape(checked, object, read.manifest.as_ref());
     read.node = read
         .id
         .clone()
         .zip(ports.clone())
         .zip(shape)
-        .map(|((id, ports), shape)| Node {
+        .zip(when.ok())
+        .map(|(((id, ports), shape), when)| Node {
             id,
             kind,
             version,
             shape,
             ports: ports.into_iter().map(|(port, _)| port).collect(),
             join: join.unwrap_or(Join::AllSuccess),
-            when: object.get("when").cloned(),
+            when,
             on_error: on_error.unwrap_or(OnError::FailRun),
-            with: object.get("with").and_then(Value::as_object).cloned(),
         });
     read.checked = Some((checked, ports));
     read
 }
 
-/// Returns the shape of a node, `object`, of the kind that it was `checked` by, with what the
-/// machine reads of its work; an effect's by the kind's `manifest`. None where the node lacks
-/// what the shape holds, which the check has refused.
-fn shape(
-    checked: Checked,
-    object: &Map<String, Value>,
-    manifest: Option<&Manifest>,
-) -> Option<Shape> {
-    match checked {
-        Checked::Core(core) => {
-            let empty = Map::new();
-            core.shape(
-                object
-                    .get("with")
-                    .and_then(Value::as_object)
-                    .unwrap_or(&empty),
-            )
-        }
-        Checked::Effect => manifest.and_then(|manifest| manifested::effect(object, manifest)),
-    }
-}
-
 /// Judges a node, `object` at `at`, whose kind with a namespace is `kind`, written `written`,
-/// by the kind's manifest in `lock_file`, and returns the manifest and the node's ports; none,
+/// by the kind's manifest in `lock_file`, and returns the manifest, the node's ports and its
+/// shape, where every field that it holds was taken; none,
 /// with a finding at the kind, where the lock file holds no manifest of the kind, or holds a
 /// process's or a trigger's, which this build does not check (document §2).
 fn of_effect(
@@ -350,7 +334,7 @@ fn of_effect(
     lock_file: &LockFile,
     (kind, version): (&KindName, &KindVersion),
     written: &Value,
-) -> Option<(Manifest, Ports)> {
+) -> Option<(Manifest, Ports, Option<Shape>)> {
     let Some(manifest) = lock_file.manifest(kind, version) else {
         let message = format!(
             "The lock file holds no manifest of {written}, which the check needs of a kind with a \
@@ -367,20 +351,20 @@ fn of_effect(
             return None;
         }
     }
-    let ports = manifested::judge(findings, at, object, manifest, written);
-    Some((manifest.clone(), ports))
+    let (ports, shape) = manifested::judge(findings, at, object, manifest, written);
+    Some((manifest.clone(), ports, shape))
 }
 
 /// Judges what a node of `core`, `object` at `at`, writes beside its configuration, and its
-/// configuration, and returns its ports, as [`Core::configuration`] does. `written` is its kind
-/// and version, as the node writes them.
+/// configuration, and returns its ports and its shape, as [`Core::configuration`] does.
+/// `written` is its kind and version, as the node writes them.
 fn of_core(
     findings: &mut Findings,
     at: &Pointer,
     object: &Map<String, Value>,
     core: Core,
     written: &Value,
-) -> Option<Ports> {
+) -> Judged {
     for field in ["retry", "timeout_seconds"]
         .into_iter()
         .filter(|field| object.contains_key(*field))
@@ -436,7 +420,7 @@ fn edge(findings: &mut Findings, at: &Pointer, value: &Value) -> ReadEdge {
         from: None,
         port: None,
         to: None,
-        when: None,
+        when: Ok(None),
     };
     let Some(object) = findings.object(at, value, Object::Edge, &EDGE) else {
         return read;
@@ -447,11 +431,11 @@ fn edge(findings: &mut Findings, at: &Pointer, value: &Value) -> ReadEdge {
         Some(port) => findings
             .name(&at.key("port"), port)
             .map(|port| (port, at.key("port"))),
-        None => Some((Name("main".to_owned()), at.clone())),
+        None => Some((Name::main(), at.clone())),
     };
     let to = findings.required(at, object, Object::Edge, "to");
     read.to = to.and_then(|to| findings.name(&at.key("to"), to));
-    read.when = object.get("when").cloned();
+    read.when = optional(findings, at, object, "when", guard);
     read
 }
 
@@ -461,6 +445,6 @@ fn graph_edge(read: ReadEdge) -> Option<Edge> {
         from: read.from?,
         port: read.port?.0,
         to: read.to?,
-        when: read.when,
+        when: read.when.ok()?,
     })
 }

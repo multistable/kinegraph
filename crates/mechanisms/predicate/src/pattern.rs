@@ -7,7 +7,8 @@ use crate::refusal::{Bounds, Refusal};
 
 /// A regular expression as the `regex` crate reads one, which has no look-around and no
 /// back-reference. It is found or not in a text in a time that grows with the text times
-/// the size of what the pattern builds to, which is bounded by its [`Bounds`].
+/// the size of what the pattern builds to, which is bounded by its [`Bounds`]. Two
+/// patterns are equal where their texts are.
 #[derive(Debug, Clone)]
 pub struct Pattern {
     /// The expression, built.
@@ -53,3 +54,11 @@ impl Pattern {
         self.regex.is_match(text)
     }
 }
+
+impl PartialEq for Pattern {
+    fn eq(&self, other: &Self) -> bool {
+        self.as_str() == other.as_str()
+    }
+}
+
+impl Eq for Pattern {}

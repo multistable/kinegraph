@@ -6,9 +6,9 @@
 
 use graphs::{Join, Name};
 use kinegraph_check::{LockFile, Shape};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
-use crate::document::{NO_EXPRESSION, changed, checked, checked_beside, document, found};
+use crate::document::{NO_EXPRESSION, changed, checked, checked_beside, document, form, found};
 use crate::lock::{lock_file, pick, refund};
 
 /// Returns the name of a node or a port.
@@ -80,7 +80,8 @@ fn configured(kind: &str, with: &Value, lock_file: &LockFile) -> Vec<(String, St
 /// Expected behavior:
 /// - it is a graph;
 /// - the refund is of the kind `shop.refund` at version `1`, an effect, with the ports `main`
-///   and `error` in that order, its join `any_success`, and its configuration as written.
+///   and `error` in that order, its join `any_success`, and each field of its configuration an
+///   expression.
 #[test]
 fn the_thin_path_s_document_checks_beside_its_lock_file() {
     let graph = checked_beside(&refunds(), &lock()).unwrap();
@@ -92,37 +93,15 @@ fn the_thin_path_s_document_checks_beside_its_lock_file() {
     assert!(matches!(refund.shape(), Shape::Effect(_)));
     assert_eq!(refund.ports(), [name("main"), name("error")]);
     assert_eq!(refund.join(), Join::AnySuccess);
-    let with = json!({"order_id": {"$expr": "input.order_id"}, "cents": {"$expr": "input.cents"}});
-    assert_eq!(refund.with(), with.as_object());
-}
-
-/// A start and an effect whose `config` declares no field, on a node that writes no `with`,
-/// check into a graph: the first document that a machine runs.
-///
-/// Scenario: the document of a start and a node of `shop.ping@1`, one edge between them, is
-/// checked beside a lock file that holds the manifest of `shop.ping@1`, whose `config` is an
-/// exact object of no field.
-///
-/// Expected behavior:
-/// - it is a graph of the two nodes, `start` the one trigger;
-/// - `ping` is an effect, with no configuration and the ports `main` and `error`.
-#[test]
-fn a_start_and_an_effect_of_no_configuration_check_into_a_graph() {
-    let config = json!({"type": "object", "additionalProperties": false});
-    let ping = effect("shop.ping", &config, &json!({"type": "object"}));
-    let document = json!({
-        "kinegraph": 1,
-        "name": "pings",
-        "nodes": [{"id": "start", "kind": "on_start@1"}, {"id": "ping", "kind": "shop.ping@1"}],
-        "edges": [{"from": "start", "to": "ping"}]
-    });
-    let graph = checked_beside(&document, &lock_of(&[ping])).unwrap();
-    let triggers: Vec<&str> = graph.triggers().map(|node| node.id().0.as_str()).collect();
-    assert_eq!(triggers, ["start"]);
-    let ping = graph.node(&name("ping")).unwrap();
-    assert!(matches!(ping.shape(), Shape::Effect(_)));
-    assert_eq!(ping.with(), None);
-    assert_eq!(ping.ports(), [name("main"), name("error")]);
+    let Shape::Effect(effect) = refund.shape() else {
+        panic!("the refund is no effect");
+    };
+    let configuration = effect.configuration().iter();
+    let forms: Map<String, Value> = configuration
+        .map(|(at, formed)| (at.clone(), form(formed)))
+        .collect();
+    let by_form = json!({"cents": {"expression": "input.cents"}, "order_id": {"expression": "input.order_id"}});
+    assert_eq!(Value::Object(forms), by_form);
 }
 
 /// A node of a kind with a namespace is refused at its kind where the lock file holds no

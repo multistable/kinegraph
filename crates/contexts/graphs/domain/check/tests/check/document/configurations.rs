@@ -4,9 +4,10 @@
 //! the length of time that it may last; a wait's `until` is refused with a finding that says
 //! that this build does not check it.
 
+use kinegraph_check::Shape;
 use serde_json::json;
 
-use crate::document::{NO_EXPRESSION, changed, checked, document, found, refused_with};
+use crate::document::{NO_EXPRESSION, changed, checked, document, form, found, refused_with};
 
 /// The finding of a schema that is not an object.
 const NOT_A_SCHEMA: &str =
@@ -21,7 +22,8 @@ const NOT_A_SCHEMA: &str =
 /// Expected behavior:
 /// - no value: one finding at the configuration, which names `value`;
 /// - each schema: one finding, at it;
-/// - the start's two fields are taken as written.
+/// - the start's two fields are taken: its event schema as written, and its input mapping by
+///   its form, an expression.
 #[test]
 fn a_transform_states_its_value_and_each_schema_is_an_object() {
     let message = "The configuration of a transform states \"value\", and this one does not.";
@@ -36,7 +38,12 @@ fn a_transform_states_its_value_and_each_schema_is_an_object() {
     assert_eq!(start, [found("/nodes/0/with/event_schema", NOT_A_SCHEMA)]);
     let with = json!({"event_schema": {"type": "object"}, "input_mapping": {"$expr": "event"}});
     let start = checked(&changed(document(), "/nodes/0/with", Some(with.clone()))).unwrap();
-    assert_eq!(start.nodes()[0].with(), with.as_object());
+    let Shape::Trigger(trigger) = start.nodes()[0].shape() else {
+        panic!("the start is no trigger");
+    };
+    assert_eq!(trigger.event_schema(), with["event_schema"].as_object());
+    let mapping = trigger.input_mapping().map(form);
+    assert_eq!(mapping, Some(json!({"expression": "event"})));
 }
 
 /// A switch's mode is `first_match` or `all_matches`, and each case states its guard.

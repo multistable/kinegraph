@@ -10,8 +10,9 @@ use crate::test::Test;
 /// A predicate over subjects of the type `S`, which the caller chooses and reads. It is
 /// never deeper than the [`Bounds`] that it was built with: a test of a subject is 1, and
 /// what joins others is one deeper than the deepest of them, so one deeper would be
-/// refused as it is built.
-#[derive(Debug, Clone)]
+/// refused as it is built. Two predicates are equal where they are built alike, of equal
+/// subjects and equal tests in the same places.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Predicate<S> {
     /// What it is.
     form: Form<S>,
@@ -20,7 +21,7 @@ pub struct Predicate<S> {
 }
 
 /// What a predicate is.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 enum Form<S> {
     /// Each of these holds.
     And(Vec<Predicate<S>>),
