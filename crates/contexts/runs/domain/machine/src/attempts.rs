@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An effect's work, done in attempts (machine §5.2, §5.3): the first attempt that its firing asks for, each settlement judged as it arrives, and then another attempt or the firing's end.
 
-use std::collections::BTreeSet;
 use std::num::NonZeroU32;
 use std::time::Duration;
 
@@ -11,7 +10,7 @@ use graphs::{AnotherAttempt, EngineErrorType, Name};
 use pointer::Pointer;
 use runs::{
     Attempt, AttemptKey, Command, Error, Failure, Firing, Instant, JobKey, OpenJob, Phase, Reached,
-    Settlement, State, Taken, Token, TokenId, Violation,
+    Settlement, State, Taken, Violation,
 };
 use serde_json::{Map, Value, json};
 use validator::Unmet;
@@ -134,16 +133,9 @@ pub(crate) fn attempt_settled(
     let mut commands = Vec::new();
     let reached = match judged {
         Judged::Passed(result) => {
-            state.tokens.push(Token {
-                id: TokenId::Firing,
-                node: open.firing.node.clone(),
-                port: Name::main(),
-                tag: open.firing.tag.clone(),
-                payload: result,
-            });
-            Some(Reached::Succeeded {
-                active: BTreeSet::from([Name::main()]),
-            })
+            let (succeeded, token) = ready::succeeded_on_main(&open.firing, result);
+            state.tokens.push(token);
+            Some(succeeded)
         }
         Judged::Failed(failed) => match another_attempt(effect.retry(), open.attempt, &failed) {
             Some(next) => {
@@ -252,7 +244,7 @@ fn run(
 
 /// Returns the node `id` of `graph` with its effect, or none where it is not an effect's.
 fn effect_of<'g>(graph: &'g Graph, id: &Name) -> Option<(&'g Node, &'g Effect)> {
-    let node = graph.nodes().iter().find(|node| node.id() == id)?;
+    let node = graph.node(id)?;
     match node.shape() {
         Shape::Effect(effect) => Some((node, effect)),
         Shape::Trigger(_) | Shape::Transform(_) | Shape::Choice(_) | Shape::Wait(_) => None,
