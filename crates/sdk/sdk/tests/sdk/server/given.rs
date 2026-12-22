@@ -95,7 +95,7 @@ pub(crate) fn certified(folder: &Folder, name: &str) -> (Arc<ServerConfig>, Path
         .arg("-out")
         .arg(&certificate)
         .output()
-        .unwrap();
+        .expect("the TLS tests make their certificate with the system's `openssl`, which is to be found on the path");
     assert!(
         made.status.success(),
         "{}",
