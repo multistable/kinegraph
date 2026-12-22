@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The checks of a document: what its graph shows, the forms of its fields, its kinds, its
 //! structure, what each of the four kinds takes, a node of an effect by its manifest, a schema that
-//! a node states for a position of `main`, and the order of its findings; and what they share: a
-//! document of the four kinds that this build checks, changed in one place, and what the check
-//! makes of it beside a lock file.
+//! a node states for a position of `main`, the order of its findings, and what it names before it
+//! is checked; and what they share: a document of the four kinds that this build checks, changed in
+//! one place, and what the check makes of it beside a lock file.
 
 mod configurations;
 mod effects;
@@ -11,6 +11,7 @@ mod fields;
 mod forms;
 mod graph;
 mod kinds;
+mod named;
 mod places;
 mod stated;
 mod structure;

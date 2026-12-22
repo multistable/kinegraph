@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: Apache-2.0
+//! What a deployment makes (`docs/spec/deployments.md` §5, §6): the revisions that it states, made live over what is live in a space, and the changes that it makes, each with what differs in it.
+//!
+//! A [`Revision`] is a document together with the manifests of the kinds that it names, named by its digest (deployments §1). Only a graph that the check made, beside the document that the check made it of or one of its canonical form, makes one, so a revision that nothing checked cannot be given here; and the digest is the check's, of the object that deployments §1 states, so one document beside the same manifests is one revision however often it is made (law D3).
+//!
+//! [`Live`] is what is live in a space: at most one revision of each workflow (law D2). [`make`] makes the revisions that a deployment states live over it, and gives what is [`Made`]: what is live after, the revisions that became live, and the changes, in the order of their workflows' names (deployments §7). A workflow that has no live revision is added; one whose live revision is another is changed, with what differs between the two (deployments §6); one whose live revision stays is no change, so a deployment made again over what it left makes none (law D5). A workflow that the deployment does not state stays as it is: this build does not prune, so it retires none.
+//!
+//! What a deployment is given, and how it is judged, are not here: what is given to [`make`] has passed its judgment. The deployment's number and its keeping are the store's.
+//!
+//! Everything here takes values and gives values: no clock, no store and no network.
+
+mod differs;
+mod live;
+mod make;
+mod revision;
+
+pub use live::Live;
+pub use make::{Made, make};
+pub use revision::{NotItsDocument, Revision};
