@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What keeps the deployments of each space: what releases asks of its store, to judge a deployment against what is live, to keep it, and to answer `workflows` and `revision` (deployments §1, §7; API §7.2).
 //!
-//! A revision is kept as the texts of its document and its manifests, a [`Kept`], and read back as those texts, byte for byte: what keeps them judges nothing, so a build parses and checks again whatever it reads back. Under a workflow and a digest an adapter answers only the texts that were kept under them; texts that make another revision are the store's fault, which `deploy` answers apart from any refusal. A deployment is kept with the revisions that it made live, numbered in its space from 1 with no gap, over the number that it was judged against; where another was kept in the space since, it is [`NotKept::Moved`] and nothing of it is kept, so no deployment is kept over what it did not judge.
+//! A revision is kept as the texts of its document and its manifests, a [`Kept`], and read back as those texts, byte for byte: what keeps them judges nothing, so a build parses and checks again whatever it reads back. Under a workflow and a digest an adapter answers only the texts that were kept under them; texts that make another revision are the store's fault, which `deploy` answers apart from any refusal. A deployment is kept with the revisions that it made live, numbered in its space from 1 with no gap, over the number that it was judged against; where another was kept in the space since, it is [`NotKept::Moved`] and nothing of it is kept, so no deployment is kept over what it did not judge. Comparing that number with the space's last and keeping are one step: of deployments kept at once over one number, one is kept and each other is [`NotKept::Moved`], so no two deployments of a space share a number.
+//!
+//! Names are ordered as their bytes compare, never by a language's collation: `re-run` comes before `refunds`, since `-` is a lower byte than `f`.
 //!
 //! Of what deployments §5 says is kept of a deployment, this build keeps its number and what it made live. Who made it and when, its labels and its evidence are not kept: `deploy` takes no labels and no evidence in this build, and no call of it reads a deployment back by its number. So [`suite`] holds an adapter to what [`KeptDeployments::live`], [`KeptDeployments::revisions`] and [`KeptDeployments::workflows`] answer after each deployment, and to nothing else of the deployment itself.
 //!
@@ -9,6 +11,7 @@
 
 mod suite;
 
+use std::collections::BTreeSet;
 use std::future::Future;
 use std::num::{NonZeroU8, NonZeroU32};
 
@@ -21,17 +24,17 @@ pub use suite::{Broken, Clause, suite};
 
 /// What keeps the deployments of each space, and the revisions that they made live.
 pub trait KeptDeployments {
-    /// Returns what is live in `space`: the number of its last deployment, and the live revision of each of its workflows, both as they stood at one instant.
+    /// Returns what is live in `space`: the number of its last deployment, and the live revision of each of its workflows, both as they stood at one instant, the revisions in the order of their workflows' names, compared byte by byte.
     fn live(&self, space: &Space) -> impl Future<Output = Result<LiveKept, Unavailable>> + Send;
 
-    /// Returns the revision kept in `space` of each workflow of `asked` under the digest beside it, in the order asked, leaving out each that is not kept.
+    /// Returns the revision kept in `space` of each workflow of `asked` under the digest beside it, in no stated order, leaving out each that is not kept: under each workflow and digest, the texts that were kept under them, and no others.
     fn revisions(
         &self,
         space: &Space,
-        asked: &[(WorkflowName, Digest)],
+        asked: &BTreeSet<(WorkflowName, Digest)>,
     ) -> impl Future<Output = Result<Vec<Kept>, Unavailable>> + Send;
 
-    /// Returns the workflows of `space`, each by its name with the digest of its live revision, in the order of their names as text, from the first whose name follows `after` where it is given, and at most `limit` of them.
+    /// Returns the workflows of `space`, each by its name with the digest of its live revision, in the order of their names, compared byte by byte, at most `limit` of them. Where `after` is given, they start at the first name that follows it in that order, whether or not `after` names a workflow of the space: a client sends `after` back as it was answered, and may send any name (API §5).
     fn workflows(
         &self,
         space: &Space,
@@ -39,11 +42,13 @@ pub trait KeptDeployments {
         limit: NonZeroU8,
     ) -> impl Future<Output = Result<Vec<Workflow>, Unavailable>> + Send;
 
-    /// Keeps `deployment` in `space`, all of it or none of it, and returns its number: the one after its `after`. Each revision that it made live is kept, where it is not yet, and is its workflow's live one.
+    /// Keeps `deployment` in `space`, all of it or none of it, and returns its number: the one after its `after`. Each revision that it made live is kept, where it is not yet, and is its workflow's live one; one kept already keeps the texts that it was first kept with.
+    ///
+    /// Comparing `after` with the space's last number and keeping are one step: of deployments kept at once over one `after`, one is kept and each other is [`NotKept::Moved`], so no two deployments of a space share a number.
     ///
     /// # Errors
     ///
-    /// [`NotKept::Moved`] where the number of the space's last deployment is not `deployment`'s `after`, and [`NotKept::Unavailable`] where the store did not answer; in either, nothing of it is kept.
+    /// [`NotKept::Moved`] where the number of the space's last deployment is not `deployment`'s `after`, below it or above it, and [`NotKept::Unavailable`] where the store did not answer; in either, nothing of it is kept.
     fn keep(
         &self,
         space: &Space,
@@ -56,7 +61,7 @@ pub trait KeptDeployments {
 pub struct LiveKept {
     /// The number of the space's last deployment; none where none was kept in it.
     pub last: Option<NonZeroU32>,
-    /// The live revision of each of the space's workflows that has one, as it was kept, in the order of their names as text.
+    /// The live revision of each of the space's workflows that has one, as it was kept, in the order of their names, compared byte by byte.
     pub revisions: Vec<Kept>,
 }
 

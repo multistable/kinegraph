@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An adapter of the port that keeps the deployments of each space in memory, and can be told to keep them with one fault. It stands once, here, and the tests of the port's callers include it by its path, naming the port's crate `kinegraph_kept_deployments`, and access's, deployments', graphs' and releases' `kinegraph_access`, `kinegraph_deployments`, `kinegraph_graphs` and `kinegraph_releases`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::future::{Future, ready};
 use std::num::{NonZeroU8, NonZeroU32};
 use std::sync::Mutex;
@@ -106,7 +106,7 @@ impl KeptDeployments for Keeping {
     fn revisions(
         &self,
         space: &Space,
-        asked: &[(WorkflowName, Digest)],
+        asked: &BTreeSet<(WorkflowName, Digest)>,
     ) -> impl Future<Output = Result<Vec<Kept>, Unavailable>> + Send {
         ready(self.reading(space, |kept, fault| {
             (asked.iter())

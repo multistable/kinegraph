@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The suite that each adapter of the port passes: it reads back what it keeps as it was kept, numbers the deployments of a space from 1 with no gap, and keeps one only over the number that it was judged against.
 
+use std::collections::BTreeSet;
 use std::num::{NonZeroU8, NonZeroU32};
 
 use access::Space;
@@ -19,7 +20,7 @@ pub enum Clause {
     Empty,
     /// The deployments of a space are numbered from 1 with no gap, one that changes nothing among them (deployments §7).
     Numbered,
-    /// What is live is read back as it was kept, each text byte for byte, in the order of the workflows' names; a revision asked for by its digest, in the order asked.
+    /// What is live is read back as it was kept, each text byte for byte, in the order of the workflows' names, compared byte by byte; a revision asked for by its workflow and its digest is read back so too, in no stated order.
     ReadBack,
     /// A deployment over a number that is not the space's last is not kept, and nothing of it is.
     Moved,
@@ -31,7 +32,7 @@ pub enum Clause {
     OfItsWorkflow,
     /// What is kept in one space is not in another.
     Apart,
-    /// The workflows of a space are answered in the order of their names, from after the name given, as many as asked at most.
+    /// The workflows of a space are answered in the order of their names, compared byte by byte, from the first name past the one given, whether or not it names a workflow, as many as asked at most.
     Workflows,
 }
 
@@ -131,10 +132,10 @@ async fn numbered(
         Clause::ReadBack,
     )?;
     same(
-        &(live, found),
+        &(live, unordered(found)),
         &(
             standing(Some(2), &[&kept.orders, &kept.refunds]),
-            vec![kept.refunds.clone(), kept.orders.clone()],
+            unordered(vec![kept.refunds.clone(), kept.orders.clone()]),
         ),
         Clause::ReadBack,
     )
@@ -177,10 +178,10 @@ async fn later(
     let both = asked(&[&kept.orders, &kept.changed]);
     let found = read(adapter.revisions(space, &both).await, Clause::Later)?;
     same(
-        &(live, found),
+        &(live, unordered(found)),
         &(
             standing(Some(3), &[&kept.changed, &kept.refunds]),
-            vec![kept.orders.clone(), kept.changed.clone()],
+            unordered(vec![kept.orders.clone(), kept.changed.clone()]),
         ),
         Clause::Later,
     )?;
@@ -190,15 +191,15 @@ async fn later(
     let live = read(adapter.live(space).await, Clause::Again)?;
     let found = read(adapter.revisions(space, &both).await, Clause::Again)?;
     same(
-        &(live, found),
+        &(live, unordered(found)),
         &(
             standing(Some(4), &[&kept.orders, &kept.refunds]),
-            vec![kept.orders.clone(), kept.changed.clone()],
+            unordered(vec![kept.orders.clone(), kept.changed.clone()]),
         ),
         Clause::Again,
     )?;
 
-    let elsewhere = [(kept.refunds.workflow.clone(), kept.orders.digest.clone())];
+    let elsewhere = BTreeSet::from([(kept.refunds.workflow.clone(), kept.orders.digest.clone())]);
     let found = read(
         adapter.revisions(space, &elsewhere).await,
         Clause::OfItsWorkflow,
@@ -282,10 +283,23 @@ fn standing(last: Option<u32>, revisions: &[&Kept]) -> LiveKept {
 }
 
 /// Returns what asks for each of `revisions` by its workflow and its digest.
-fn asked(revisions: &[&Kept]) -> Vec<(WorkflowName, Digest)> {
+fn asked(revisions: &[&Kept]) -> BTreeSet<(WorkflowName, Digest)> {
     (revisions.iter())
         .map(|kept| (kept.workflow.clone(), kept.digest.clone()))
         .collect()
+}
+
+/// Returns `revisions` in an order of the suite's own, by workflow and digest and then texts, so that two answers that hold the same revisions, as often each, compare equal whatever order each was answered in.
+fn unordered(mut revisions: Vec<Kept>) -> Vec<Kept> {
+    revisions.sort_by(|one, other| {
+        (&one.workflow, &one.digest, &one.document, &one.manifests).cmp(&(
+            &other.workflow,
+            &other.digest,
+            &other.document,
+            &other.manifests,
+        ))
+    });
+    revisions
 }
 
 /// Returns the workflow of `kept`, as `workflows` lists it while `kept` is live.
