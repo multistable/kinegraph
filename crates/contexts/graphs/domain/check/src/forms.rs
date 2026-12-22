@@ -8,12 +8,13 @@
 //!
 //! What each read names, against the sources that its reader may read, and where a secret is
 //! read, are judged in `reads.rs`, once the document's nodes and edges were read (types §2.2;
-//! document §7, 11 and 14). What an expression gives is not judged here: a firing fails where a
+//! document §7, 11 and 14), and what an expression takes whole in `whole.rs` (item 15). What an expression gives is not judged here: a firing fails where a
 //! value given does not fit.
 
 mod guard;
 pub(crate) mod reads;
 pub(crate) mod takes;
+mod whole;
 
 use graphs::bounds::{MOST_EXPRESSION_CHARACTERS, MOST_EXPRESSION_DEPTH};
 use jsonata::{Bounds, Path, Refusal, Step};

@@ -90,7 +90,7 @@ const EXPRESSIONS: [&str; 7] = [
     "input.a + 1",
     "{\"ok\": steps.{last}.successful, \"at\": $string(now), \"run\": run.id & space & run.depth}",
     "input.none",
-    "$keys($)",
+    "$keys(steps.{last}.output)",
 ];
 
 /// Returns a transform's value: the literal `literal`, or, where `expression` is given, the expression at that place of [`EXPRESSIONS`], whose reads of a node name `first` and `last`, written alone, inside an object or inside a list, by the place's remainder.
@@ -109,16 +109,16 @@ fn transform_value(literal: Value, expression: Option<usize>, first: &str, last:
     }
 }
 
-/// Returns an output: the literal `literal`, or, where `expression` is given, one that reads the run's first trigger and node, that gives no value, or that fails as it runs, by its place.
+/// Returns an output: the literal `literal`, or, where `expression` is given, one that reads the run's first trigger and node, that gives no value, that fails as it runs, or that reads the keys of the input, by its place.
 fn output_value(literal: Value, expression: Option<usize>) -> Value {
     match expression.map(|place| place % 4) {
         None => literal,
         Some(0) => {
-            json!({"event": {"$expr": "steps.t0.output.event"}, "t0": {"$expr": "steps.t0"}})
+            json!({"event": {"$expr": "steps.t0.output.event"}, "t0": {"$expr": "steps.t0.successful"}})
         }
         Some(1) => json!({"$expr": "input.none"}),
         Some(2) => json!([{"$expr": "$number(\"x\")"}]),
-        Some(_) => json!({"$expr": "$keys(steps)"}),
+        Some(_) => json!({"$expr": "$keys(input)"}),
     }
 }
 
