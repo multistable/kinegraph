@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The cases that the laws are checked over: generated documents of triggers, transforms whose values are literals or expressions, some of which fail as they run, waits of literal durations, and effects whose configurations are expressions, each checked into its graph beside a lock file that holds the effects' kind, with the occurrences that start a run and then arrive for it, its waits' timers and its effects' settlements among them; and the steps that they make.
+//! The cases that the laws are checked over: generated documents of triggers, transforms whose values are literals or expressions, some of which fail as they run, switches under either mode, with a default port or none, whose guards are expressions and predicates that hold, do not hold or cannot be evaluated, waits of literal durations, and effects whose configurations are expressions, each checked into its graph beside a lock file that holds the effects' kind, with the occurrences that start a run and then arrive for it, its waits' timers and its effects' settlements among them; and the steps that they make.
 
 use std::num::NonZeroU32;
 use std::time::Duration;
@@ -126,6 +126,45 @@ fn output_value(literal: Value, expression: Option<usize>) -> Value {
     }
 }
 
+/// The guards of a generated switch's cases, each of which reads `input`, the node `{first}` before it, or nothing: some hold, some do not, `false` never, and some cannot be evaluated: `$number` never, and `input.a` where it is no boolean.
+const GUARDS: [&str; 8] = [
+    r#"{"$expr": "true"}"#,
+    r#"{"$expr": "false"}"#,
+    r#"{"$expr": "input.a = 1"}"#,
+    r#"{"$expr": "$number(\"x\") = 1"}"#,
+    r#"{"$expr": "input.a"}"#,
+    r#"{"$expr": "steps.{first}.successful"}"#,
+    r#"{"op": "is_truthy", "subject": "input.a"}"#,
+    r#"{"op": "exists", "subject": "steps.{first}.output"}"#,
+];
+
+/// A generated switch: whether its mode is `all_matches`, whether it states a default port, and the places in [`GUARDS`] of its cases' guards, taken in turn.
+type Switch = (bool, bool, Vec<usize>);
+
+/// Returns the configuration of a switch whose ports are `ports`, each of which an edge leaves, in order: where it states a default, the last port is its default and the others, or the one where it is alone, are its cases; else each is a case. Each case's guard is the next of `switch`'s places in [`GUARDS`], whose reads of a node name `first`.
+fn switch_configuration(switch: &Switch, ports: &[String], first: &str) -> Value {
+    let (all_matches, default, guards) = switch;
+    let cases = match ports.split_last() {
+        Some((last, rest)) if *default && !rest.is_empty() => (rest, Some(last)),
+        Some((last, _)) if *default => (ports, Some(last)),
+        Some(_) | None => (ports, None),
+    };
+    let (cases, default_port) = cases;
+    let cases: Vec<Value> = (cases.iter().enumerate())
+        .map(|(index, port)| {
+            let guard =
+                GUARDS[guards[index % guards.len()] % GUARDS.len()].replace("{first}", first);
+            json!({"port": port, "when": serde_json::from_str::<Value>(&guard).unwrap()})
+        })
+        .collect();
+    let mut with =
+        json!({"cases": cases, "mode": if *all_matches { "all_matches" } else { "first_match" }});
+    if let Some(port) = default_port {
+        with["default_port"] = json!(port);
+    }
+    with
+}
+
 /// Returns the node `id`: a wait where `wait` is given, else an effect where `effect` is, else a transform of `value`, with its `on_error: continue` where it says so; each of whose reads of a node name `first` and `last`; beside what its firing waits for, where it waits.
 fn node(
     id: String,
@@ -158,7 +197,30 @@ fn node(
     (node, waits_for)
 }
 
-/// Returns documents of one to three triggers and up to eight nodes after them, each a transform whose value is a literal of any form or one that holds an expression, or an effect of `shop.act`, of one to three attempts, most often one, whose configuration is expressions, either of which may say `on_error: continue`, or a wait of a literal `duration_seconds`, each after any of the nodes before it in an order that has no cycle, with a join where it has more than one in-edge, the nodes written in any order, and an output that is a literal, holds an expression or is left out.
+/// Returns the edge from the node at `from` to the node at `me`, whose ids `id` gives: where `from` is a switch, one of `chose`'s, it leaves one of three ports, `p0`, `p1` or `p2`, by the two places.
+fn edge(
+    chose: &[(usize, Switch, String)],
+    id: &impl Fn(usize) -> String,
+    from: usize,
+    me: usize,
+) -> Value {
+    let mut edge = json!({"from": id(from), "to": id(me)});
+    if chose.iter().any(|(switch, _, _)| *switch == from) {
+        edge["port"] = json!(format!("p{}", (from + me) % 3));
+    }
+    edge
+}
+
+/// Returns the ports that the edges `edges` leave the node `node` by, each once, in order.
+fn ports(edges: &[Value], node: &str) -> Vec<String> {
+    let ports: std::collections::BTreeSet<String> = (edges.iter())
+        .filter(|edge| edge["from"] == node)
+        .filter_map(|edge| edge["port"].as_str().map(str::to_owned))
+        .collect();
+    ports.into_iter().collect()
+}
+
+/// Returns documents of one to three triggers and up to eight nodes after them, each a transform whose value is a literal of any form or one that holds an expression, a switch of [`switch_configuration`]'s, which a transform stands for where no edge leaves it, an effect of `shop.act`, of one to three attempts, most often one, whose configuration is expressions, either of which may say `on_error: continue`, or a wait of a literal `duration_seconds`, each after any of the nodes before it in an order that has no cycle, with a join where it has more than one in-edge, the nodes written in any order, and an output that is a literal, holds an expression or is left out.
 fn documents() -> impl Strategy<Value = Document> {
     (1_usize..=3, 0_usize..=8)
         .prop_flat_map(|(triggers, after)| {
@@ -186,59 +248,92 @@ fn documents() -> impl Strategy<Value = Document> {
                     ),
                     after,
                 ),
+                vec(
+                    prop_oneof![
+                        3 => Just(None),
+                        1 => (any::<bool>(), any::<bool>(), vec(0..GUARDS.len(), 3)).prop_map(Some),
+                    ],
+                    after,
+                ),
                 Just((0..triggers + after).collect::<Vec<_>>()).prop_shuffle(),
                 proptest::option::of((values(), proptest::option::of(0_usize..4))),
             )
         })
-        .prop_map(
-            |(triggers, reads, joins, waits, effects, values, order, output)| {
-                let id = |index: usize| {
-                    if index < triggers {
-                        format!("t{index}")
-                    } else {
-                        format!("n{}", index - triggers)
-                    }
-                };
-                let mut nodes: Vec<Value> = (0..triggers)
-                    .map(|index| json!({"id": id(index), "kind": "on_start@1"}))
-                    .collect();
-                let (mut edges, mut timed) = (Vec::new(), Vec::new());
-                for (index, ((((read, join), wait), effect), value)) in (reads.iter().zip(&joins))
-                    .zip(waits)
-                    .zip(effects)
-                    .zip(values)
-                    .enumerate()
-                {
-                    let me = triggers + index;
-                    let from: Vec<usize> = (read.iter().enumerate())
-                        .filter(|(_, reads)| **reads)
-                        .map(|(from, _)| from)
-                        .collect();
-                    edges.extend(
-                        from.iter()
-                            .map(|from| json!({"from": id(*from), "to": id(me)})),
-                    );
-                    let (first, last) = (
-                        from.first().map_or_else(String::new, |from| id(*from)),
-                        from.last().map_or_else(String::new, |from| id(*from)),
-                    );
-                    let (mut node, waits_for) = node(id(me), wait, effect, value, &first, &last);
-                    timed.extend(waits_for);
-                    if from.len() > 1 {
-                        node["join"] = json!(JOINS[*join]);
-                    }
-                    nodes.push(node);
-                }
-                let count = nodes.len();
-                let nodes: Vec<Value> = order.iter().map(|index| nodes[*index].clone()).collect();
-                let mut document =
-                    json!({"kinegraph": 1, "name": "generated", "nodes": nodes, "edges": edges});
-                if let Some((literal, expression)) = output {
-                    document["output"] = output_value(literal, expression);
-                }
-                (document, triggers, count, timed)
-            },
-        )
+        .prop_map(assembled)
+}
+
+/// What [`documents`] draws of a document: its count of triggers; for each node after them, the nodes before it that it reads, its join, a wait's seconds, an effect's attempts and configuration, a transform's value, and a switch; the order in which the nodes are written; and its output.
+type Drawn = (
+    usize,
+    Vec<Vec<bool>>,
+    Vec<usize>,
+    Vec<Option<u32>>,
+    Vec<Option<(u32, usize, usize)>>,
+    Vec<(Value, Option<usize>, bool)>,
+    Vec<Option<Switch>>,
+    Vec<usize>,
+    Option<(Value, Option<usize>)>,
+);
+
+/// Returns the document that `drawn` says, with its counts and what its nodes wait for: a switch's ports are those that the edges after it leave, and a switch that no edge leaves is a transform instead.
+fn assembled(drawn: Drawn) -> Document {
+    let (triggers, reads, joins, waits, effects, values, switches, order, output) = drawn;
+    let id = |index: usize| {
+        if index < triggers {
+            format!("t{index}")
+        } else {
+            format!("n{}", index - triggers)
+        }
+    };
+    let mut nodes: Vec<Value> = (0..triggers)
+        .map(|index| json!({"id": id(index), "kind": "on_start@1"}))
+        .collect();
+    let (mut edges, mut timed, mut chose) = (Vec::new(), Vec::new(), Vec::new());
+    for (index, (((((read, join), wait), effect), value), switch)) in (reads.iter().zip(&joins))
+        .zip(waits)
+        .zip(effects)
+        .zip(values)
+        .zip(switches)
+        .enumerate()
+    {
+        let me = triggers + index;
+        let from: Vec<usize> = (read.iter().enumerate())
+            .filter(|(_, reads)| **reads)
+            .map(|(from, _)| from)
+            .collect();
+        edges.extend(from.iter().map(|from| edge(&chose, &id, *from, me)));
+        let (first, last) = (
+            from.first().map_or_else(String::new, |from| id(*from)),
+            from.last().map_or_else(String::new, |from| id(*from)),
+        );
+        let switch = switch.filter(|_| wait.is_none() && effect.is_none());
+        let (mut node, waits_for) = node(id(me), wait, effect, value, &first, &last);
+        if let Some(switch) = switch {
+            node["kind"] = json!("switch@1");
+            chose.push((me, switch, first));
+        }
+        timed.extend(waits_for);
+        if from.len() > 1 {
+            node["join"] = json!(JOINS[*join]);
+        }
+        nodes.push(node);
+    }
+    for (me, switch, first) in &chose {
+        let ports = ports(&edges, &id(*me));
+        nodes[*me]["with"] = if ports.is_empty() {
+            nodes[*me]["kind"] = json!("transform@1");
+            json!({"value": 1})
+        } else {
+            switch_configuration(switch, &ports, first)
+        };
+    }
+    let count = nodes.len();
+    let nodes: Vec<Value> = order.iter().map(|index| nodes[*index].clone()).collect();
+    let mut document = json!({"kinegraph": 1, "name": "generated", "nodes": nodes, "edges": edges});
+    if let Some((literal, expression)) = output {
+        document["output"] = output_value(literal, expression);
+    }
+    (document, triggers, count, timed)
 }
 
 /// An occurrence that may arrive after a start: one of any key, the timer of a wait, by its place among the document's waits, or a settlement of an effect's attempt.

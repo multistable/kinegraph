@@ -100,7 +100,7 @@ impl Serialize for Details<'_> {
     }
 }
 
-/// A reason's name, as a problem and the list of reasons write it.
+/// A reason's name, as a problem and the list of reasons write it. [`is_a_reasons_name`](crate::problem_read::is_a_reasons_name) reads the same form, for a problem that is read.
 pub(crate) const REASON_PATTERN: &str = "^[a-z]+(_[a-z]+)*$";
 
 impl JsonSchema for Problem {

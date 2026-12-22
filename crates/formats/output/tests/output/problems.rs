@@ -17,10 +17,10 @@ use serde_json::{Value, json};
 use crate::schemas::complaints_at;
 
 /// Where the crate writes the schema of a problem.
-const SCHEMA: &str = "contracts/schemas/problem.v1.json";
+pub(crate) const SCHEMA: &str = "contracts/schemas/problem.v1.json";
 
 /// The reasons that the registry lists and of which no code can make a problem yet: a start's step has no type, and `answer_refused` waits for its route.
-const NOT_YET: [Reason; 2] = [Reason::StartRefused, Reason::AnswerRefused];
+pub(crate) const NOT_YET: [Reason; 2] = [Reason::StartRefused, Reason::AnswerRefused];
 
 /// Returns a refusal for the reason, with every key of details that the reason states, or none where no problem can be made of the reason.
 fn refusal(reason: Reason) -> Option<Refusal> {
@@ -67,7 +67,7 @@ fn refusal(reason: Reason) -> Option<Refusal> {
 }
 
 /// Returns the problem of the reason as JSON, written from a refusal with every key of details that the reason states, or none where no problem can be made of the reason.
-fn written(reason: Reason) -> Option<Value> {
+pub(crate) fn written(reason: Reason) -> Option<Value> {
     serde_json::to_value(Problem::from(refusal(reason)?)).ok()
 }
 

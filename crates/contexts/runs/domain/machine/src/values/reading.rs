@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 
 use check::Graph;
 use graphs::Name;
-use jsonata::{Expression, Step};
+use jsonata::{Expression, Path, Step};
 use runs::{Firing, Instant, Reached, State};
 use serde_json::{Map, Value, json};
 
@@ -64,54 +64,76 @@ pub(crate) fn unread(
     reader: Reader<'_>,
     nodes: &BTreeSet<Name>,
 ) -> Option<String> {
-    expression.reads().into_iter().find_map(|read| {
-        let mut keys = read
-            .within()
-            .chain(read.steps())
-            .filter_map(|step| match step {
-                Step::Key(key) => Some(key.as_str()),
-                Step::Index(_) => None,
-            });
-        let source = keys.next()?;
-        let given = |field: Option<&str>, fields: &[&str]| {
-            field.is_none_or(|field| fields.contains(&field))
-        };
-        match (source, reader) {
-            ("input", Reader::Node(_) | Reader::Output) | ("now" | "space", Reader::Node(_)) => {
-                None
-            }
-            ("steps", Reader::Node(_) | Reader::Output) => match keys.next() {
-                Some(id) if !nodes.contains(&Name(id.to_owned())) => Some(format!("steps.{id}")),
-                Some(id) => {
-                    let field = keys.next();
-                    (!given(field, &NODE_FIELDS))
-                        .then(|| format!("steps.{id}.{}", field.unwrap_or_default()))
-                }
-                None => None,
-            },
-            ("run", Reader::Node(_)) => {
-                let field = keys.next();
-                (!given(field, &RUN_FIELDS)).then(|| format!("run.{}", field.unwrap_or_default()))
-            }
-            (other, Reader::Node(_) | Reader::Output) => Some(other.to_owned()),
-        }
-    })
+    (expression.reads().into_iter())
+        .find_map(|read| not_given(read.within().chain(read.steps()), reader, nodes))
 }
 
-/// Returns what an expression of `node` reads from in the run of `state`, in a step at `now`: an object of each source that it may read, in document §4's order. `input` is the run's input, and `steps` is as [`steps`] gives it; `now` is the time of the step; `run` holds its `id`, the `revision` that it runs, the instant at which it `started_at` and its `depth`, which is 0, since this build starts no run from a call; and `space` is the name of the run's space.
-pub(crate) fn node_sources(graph: &Graph, state: &State, node: &Name, now: Instant) -> Value {
-    json!({
-        "input": state.input,
-        "steps": steps(graph, state, Reader::Node(node)),
-        "now": now,
-        "run": {
-            "id": state.run.0,
-            "revision": state.revision.as_str(),
-            "started_at": state.started_at,
-            "depth": 0
+/// Returns what the path `path`, a predicate's subject, names that `reader` is given no value of, as [`unread`] says of a read; or none where it is given.
+pub(crate) fn unread_path(
+    path: &Path,
+    reader: Reader<'_>,
+    nodes: &BTreeSet<Name>,
+) -> Option<String> {
+    not_given(path.steps().iter(), reader, nodes)
+}
+
+/// Returns what the read whose steps are `steps` names that `reader`, which may read `nodes`, is given no value of, up to the key that names it, as [`unread`] says; or none where it is given.
+fn not_given<'s>(
+    steps: impl Iterator<Item = &'s Step>,
+    reader: Reader<'_>,
+    nodes: &BTreeSet<Name>,
+) -> Option<String> {
+    let mut keys = steps.filter_map(|step| match step {
+        Step::Key(key) => Some(key.as_str()),
+        Step::Index(_) => None,
+    });
+    let source = keys.next()?;
+    let given =
+        |field: Option<&str>, fields: &[&str]| field.is_none_or(|field| fields.contains(&field));
+    match (source, reader) {
+        ("input", Reader::Node(_) | Reader::Output) | ("now" | "space", Reader::Node(_)) => None,
+        ("steps", Reader::Node(_) | Reader::Output) => match keys.next() {
+            Some(id) if !nodes.contains(&Name(id.to_owned())) => Some(format!("steps.{id}")),
+            Some(id) => {
+                let field = keys.next();
+                (!given(field, &NODE_FIELDS))
+                    .then(|| format!("steps.{id}.{}", field.unwrap_or_default()))
+            }
+            None => None,
         },
-        "space": state.space.as_str()
-    })
+        ("run", Reader::Node(_)) => {
+            let field = keys.next();
+            (!given(field, &RUN_FIELDS)).then(|| format!("run.{}", field.unwrap_or_default()))
+        }
+        (other, Reader::Node(_) | Reader::Output) => Some(other.to_owned()),
+    }
+}
+
+/// Returns what an expression or a guard of `node` reads from in the run of `state`, in a step at `now`: an object of each source that it may read, in document §4's order. `input` is the run's input, and `steps` is as [`steps`] gives it; `now` is the time of the step; `run` holds its `id`, the `revision` that it runs, the instant at which it `started_at` and its `depth`, which is 0, since this build starts no run from a call; and `space` is the name of the run's space.
+pub(crate) fn node_sources(
+    graph: &Graph,
+    state: &State,
+    node: &Name,
+    now: Instant,
+) -> Map<String, Value> {
+    Map::from_iter([
+        ("input".to_owned(), state.input.clone()),
+        (
+            "steps".to_owned(),
+            Value::Object(steps(graph, state, Reader::Node(node))),
+        ),
+        ("now".to_owned(), json!(now)),
+        (
+            "run".to_owned(),
+            json!({
+                "id": state.run.0,
+                "revision": state.revision.as_str(),
+                "started_at": state.started_at,
+                "depth": 0
+            }),
+        ),
+        ("space".to_owned(), json!(state.space.as_str())),
+    ])
 }
 
 /// Returns what the output reads from in the run of `state`: an object of `input`, the run's input, and `steps`, as [`steps`] gives it (document §6).
@@ -121,7 +143,7 @@ pub(crate) fn output_sources(graph: &Graph, state: &State) -> Value {
 
 /// Returns the source `steps` as `reader` reads it in the run of `state`. It holds, for each node that `reader` may read, in the document's order, an object of its firing under the root tag: `output`, the payload of the token that the firing emitted, left out where it emitted none; `successful`, `skipped` and `upstream_failed`, whether it settled so; and `error`, the error of a firing that failed, and null of any other (document §4).
 ///
-/// A read of a node gives what it emitted on a port from which a path of edges leads to the reader, and of several such ports the first in the order of the document's edges (types §2.2, rule 4). Nothing is emitted on `error` (foundations §2.3), so `main` is the one port that a node of this build emits on, and the token of its firing is that one wherever the node is before the reader; the choice between ports comes with a node of more ports than one. No edge enters the output, and the output reads the token of the firing under the root tag, whichever port holds it (types §2.2, rule 4).
+/// A read of a node gives what it emitted on a port from which a path of edges leads to the reader, and of several such ports the first in the order of the document's edges (types §2.2, rule 4). A port leads to a node's reader where one of its out-edges enters the reader or a node that the reader may read, as [`readable`] gives them; a token on any other port is not read, so a node that emitted on no port that leads gives no `output`. Nothing is emitted on `error` (foundations §2.3). A node of this build emits on more ports than one only as a choice, the same payload on each port that it made active (kinds §2), so the token read is the first of its firing on a port that leads. No edge enters the output, and the output reads the token of the firing under the root tag, whichever port holds it (types §2.2, rule 4).
 fn steps(graph: &Graph, state: &State, reader: Reader<'_>) -> Map<String, Value> {
     let nodes = readable(graph, reader);
     let mut steps = Map::new();
@@ -134,9 +156,14 @@ fn steps(graph: &Graph, state: &State, reader: Reader<'_>) -> Map<String, Value>
             node: id.clone(),
             tag: root_tag(),
         };
+        let leads = |port: &Name| match reader {
+            Reader::Node(reader) => (graph.out_edges(id, port))
+                .any(|edge| edge.to() == reader || nodes.contains(edge.to())),
+            Reader::Output => true,
+        };
         let mut source = Map::new();
-        let emitted =
-            (state.tokens.iter()).find(|token| token.node == *id && token.tag == firing.tag);
+        let emitted = (state.tokens.iter())
+            .find(|token| token.node == *id && token.tag == firing.tag && leads(&token.port));
         if let Some(token) = emitted {
             source.insert("output".to_owned(), token.payload.clone());
         }
