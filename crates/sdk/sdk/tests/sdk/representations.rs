@@ -86,6 +86,20 @@ enum LoneBesideNewtype {
     Crated(Inner),
 }
 
+/// An internally tagged packing of no newtype variant, whose variant of fields holds two, the first undocumented: two fields beside the tag are no content.
+#[derive(Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind")]
+enum InternalPair {
+    /// Loose.
+    Loose,
+    /// In a box.
+    Boxed {
+        width: u32,
+        /// The box's height.
+        height: u32,
+    },
+}
+
 /// A packing flattened into the struct that holds it, beside a field of its own: schemars writes an externally tagged variant's wrapper there open.
 #[derive(Clone, Serialize, Deserialize, JsonSchema)]
 struct Flattened<P> {
@@ -168,7 +182,7 @@ where
 
 /// Every field that an author can document is asked its description in each of serde's representations of an enum, and no property that serde writes for one is.
 ///
-/// Scenario: an enum in each representation, externally tagged, internally tagged, adjacently tagged and untagged, each with a unit, a newtype and a struct variant, and the externally tagged one flattened into a struct too, stands in a kind's configuration, its output and a failure's details: once with every field documented, and once with the struct variant's `width` undocumented; and an internally tagged enum, an untagged one that takes no other field, and an internally tagged one beside a newtype variant, whose one variant of fields holds `width` alone, undocumented, stand in each place.
+/// Scenario: an enum in each representation, externally tagged, internally tagged, adjacently tagged and untagged, each with a unit, a newtype and a struct variant, and the externally tagged one flattened into a struct too, stands in a kind's configuration, its output and a failure's details: once with every field documented, and once with the struct variant's `width` undocumented; and an internally tagged enum, an untagged one that takes no other field, and an internally tagged one beside a newtype variant, whose one variant of fields holds `width` alone, undocumented, stand in each place, and so does an internally tagged enum of no newtype variant whose variant of fields leaves `width` undocumented beside `height`.
 ///
 /// Expected behavior:
 /// - every field documented, a manifest comes, for each representation and place;
@@ -198,6 +212,7 @@ fn a_field_is_asked_its_description_in_each_representation_of_an_enum() {
             refusal(place, UntaggedBare::Boxed { height, width }),
             refusal(place, UntaggedLone::Boxed { width }),
             refusal(place, LoneBesideNewtype::Boxed { width }),
+            refusal(place, InternalPair::Boxed { width, height }),
             refusal(
                 place,
                 Flattened {
@@ -216,7 +231,7 @@ fn a_field_is_asked_its_description_in_each_representation_of_an_enum() {
                     .is_some_and(|refused| refused.ends_with("and `width` has none"))
             })
             .collect();
-        assert_eq!(named, [true; 7], "{place:?}: {bare:?}");
+        assert_eq!(named, [true; 8], "{place:?}: {bare:?}");
         assert_eq!(lone, None, "{place:?}");
     }
 }
