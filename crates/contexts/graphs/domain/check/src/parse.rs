@@ -263,6 +263,7 @@ const MOST_WHOLE: f64 = 9_007_199_254_740_992.0;
 /// Returns `double` as a number: a whole number where it has no fraction and its magnitude is
 /// at most 2^53, so that it is written with no fraction, `-0` as `0`; else the double itself,
 /// where it is finite. Either is one value with the double, as the canonical form writes it (types §2.6).
+/// `jsonata`'s `value.rs` makes a double a JSON number by the same rule, in `json_number`.
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
