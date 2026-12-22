@@ -12,7 +12,7 @@ use graphs::Name;
 
 use crate::{Error, Failure, Instant, SecretRead, Tag};
 
-/// A firing, as a record holds it (record §2.2): one part of the record, by its node and its tag. A firing that was skipped, or that failed because of what came before it, is there with its phase and nothing more, and what a firing emitted is in the record's tokens, not here.
+/// A firing, as a record holds it (record §2.2): one part of the record, by its node and its tag. What a firing emitted is in the record's tokens, not here.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[schemars(transform = work_whole)]
 pub struct Firing {
@@ -23,14 +23,14 @@ pub struct Firing {
     /// The firing's phase, with what the phase holds.
     #[serde(flatten)]
     pub phase: Phase,
-    /// For a firing whose work is done outside the machine, once its configuration was resolved: that configuration, the secrets that it reads, and the attempts at its work. It is left out of any other.
+    /// For a firing whose work is done outside the machine, once its configuration was resolved: that configuration, the secrets that it reads, and the attempts at its work. Which firings hold it is the record page's rule (§2.2), kept by what writes a record.
     #[serde(flatten)]
     pub work: Option<Work>,
     /// The record's number at the write that last changed the firing.
     pub changed: NonZeroU64,
 }
 
-/// A firing's phase (foundations §2.3), with what the phase holds: the instants at which the firing started and settled, the ports that a firing that succeeded made active, and the error of one that failed. It is written under the member `phase`. Of the phases, these are the six that this build writes; `cancelled` comes with what stops a firing.
+/// A firing's phase (foundations §2.3), with what the phase holds: the instants at which the firing started and settled, the ports that a firing that succeeded made active, and the error of one that failed. It is written under the member `phase`.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(tag = "phase", rename_all = "snake_case")]
 #[schemars(transform = super::own_members_only)]

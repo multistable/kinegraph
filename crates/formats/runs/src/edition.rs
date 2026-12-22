@@ -9,7 +9,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// An edition that this build carries: of the engine's rules, the version that a run keeps (foundations §5).
+/// An edition of the engine's rules: the version that a run keeps (foundations §5).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Edition {
     /// Edition `1`, which the machine's page states.
@@ -57,10 +57,10 @@ impl JsonSchema for Edition {
         "Edition".into()
     }
 
-    /// States an edition as the number that it is written as, of the editions that this build carries.
+    /// States an edition as the number that it is written as: of the editions, those that this build carries.
     fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
         json_schema!({
-            "description": "The edition of the engine's rules that a run keeps from its start (versions §2), written as its number: of the editions, those that this build carries.",
+            "description": "The edition of the engine's rules that a run keeps from its start (versions §2), written as its number.",
             "enum": [Self::One.number()],
         })
     }

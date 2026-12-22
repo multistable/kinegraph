@@ -140,7 +140,7 @@ In the tables, a member with `?` may be left out, and the permission is the one 
 
 | Call | Permission | Its body holds | It answers |
 |---|---|---|---|
-| `start` | `start` | `workflow`, a name; `event?`, an object; `key?`; `labels?`; `trigger?`, a trigger's id (starts §1) | `verdict`, which is `started` or `duplicate`, and `run`, the run's id, as the door does (starts §4.3) |
+| `start` | `start` | `workflow`, a name; `event?`, an object; `key?`, a text of at least one character (starts §3); `labels?`; `trigger?`, a trigger's id (starts §1) | `verdict`, which is `started` or `duplicate`, and `run`, the run's id, as the door does (starts §4.3) |
 | `find` | `read` | what the runs are found by (below), and a list's members (§5) | a list of runs, newest first by the instant at which they started |
 | `read` | `read` | `run`; `after?`, a record's number; `wait_seconds?` | the record, or an update (below) |
 | `follow` | `read` | `run`; `after?`, a record's number | a stream of the run's updates (§6) |

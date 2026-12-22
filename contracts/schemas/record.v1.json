@@ -1,5 +1,5 @@
 {
-  "description": "The parts of a run's record (record §2, §7): the run's own fields, a firing and a token, each under `$defs`. A part is judged by the definition of its own; any of them passes this one.",
+  "description": "The parts of a run's record (record §2, §7): the run's own fields, a firing and a token, each under `$defs`. A part is judged by the definition of its own; any of them passes this one. Of the cases that the pages name (record §2.6, §3; versions §2), this file states those that a record holds so far; each other is added with what first writes it (API §9).",
   "anyOf": [
     {
       "$ref": "#/$defs/Run"
@@ -165,7 +165,7 @@
       "description": "A digest: the SHA-256 of a canonical form, written `sha256:` and then its 64 hexadecimal digits, in lower case (deployments §1). A revision is named by its digest, and a document and a manifest each have one."
     },
     "Edition": {
-      "description": "The edition of the engine's rules that a run keeps from its start (versions §2), written as its number: of the editions, those that this build carries.",
+      "description": "The edition of the engine's rules that a run keeps from its start (versions §2), written as its number.",
       "enum": [
         1
       ]
@@ -211,7 +211,7 @@
           "description": "The machine worked the status out."
         }
       ],
-      "description": "Who wrote a run's status (record §3): of the two, the one that this build writes. `runner`, which writes the endings from outside the machine, comes with the runner that writes them."
+      "description": "Who wrote a run's status (record §3)."
     },
     "Name": {
       "type": "string",
@@ -221,7 +221,7 @@
     "StartKey": {
       "type": "string",
       "minLength": 1,
-      "description": "A start's key (starts §3): a text of at least one character, as step 4 of a start's judging requires of a key that a trigger works out (starts §2). In a space, a workflow's name and a key name at most one run for as long as its record is kept. It is made only where it is not empty, and is written as the text that it was made from.\n\n# Examples\n\n```\nuse kinegraph_runs::StartKey;\n\nlet key = StartKey::new(\"order-42\".to_owned());\nassert_eq!(key.as_ref().map(StartKey::as_str), Some(\"order-42\"));\nassert_eq!(StartKey::new(String::new()), None);\n```"
+      "description": "A start's key: a text of at least one character (starts §3). A caller gives it, or a trigger works it out, and step 4 of a start's judging judges a trigger's (starts §2). In a space, a workflow's name and a key name at most one run for as long as its record is kept."
     },
     "Open": {
       "oneOf": [
@@ -306,7 +306,7 @@
           "description": "A timer that a firing set."
         }
       ],
-      "description": "What a run waits for (record §2.6, law 9): what it is, written under the member `open`, its firing, by `node` and `tag`, and its key (machine §4). Of what may be open, these are the two that this build opens; each other comes with what opens it."
+      "description": "What a run waits for (record §2.6, law 9): what it is, written under the member `open`, its firing, by `node` and `tag`, and its key (machine §4)."
     },
     "Tag": {
       "type": "string",
@@ -333,7 +333,7 @@
           "description": "A wait node's timer (machine §5.5)."
         }
       ],
-      "description": "A timer's name, which says what it is for (machine §4): of the machine's own, the one that is here so far. Each other comes with what sets it."
+      "description": "A timer's name, which says what it is for (machine §4)."
     },
     "Firing": {
       "type": "object",
@@ -512,7 +512,7 @@
           "description": "It did no work, and an in-edge failed."
         }
       ],
-      "description": "A firing, as a record holds it (record §2.2): one part of the record, by its node and its tag. A firing that was skipped, or that failed because of what came before it, is there with its phase and nothing more, and what a firing emitted is in the record's tokens, not here.",
+      "description": "A firing, as a record holds it (record §2.2): one part of the record, by its node and its tag. What a firing emitted is in the record's tokens, not here.",
       "dependentRequired": {
         "config": [
           "secrets",

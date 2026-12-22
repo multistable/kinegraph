@@ -3,7 +3,9 @@
 //!
 //! The machine makes each key of its parts and writes it as the canonical form of the JSON list of those parts. Whoever holds one compares, hashes and sends back its text and never reads its parts out of it, so each is read back as it is written, judging nothing.
 //!
-//! A run's id, a tag and a job's key are in what a worker is handed, so the schema of the worker's calls states each, with its doc as its description: each is a string, and no part of it is read. A timer's key is in a record's `open`, and the record's schema states it so too.
+//! A start's key is not one of the machine's: a caller gives it, or a trigger works it out (starts §3). It is made only of a text that is not empty, and is written and never read back here.
+//!
+//! A run's id, a tag and a job's key are in what a worker is handed, so the schema of the worker's calls states each, with its doc as its description: each is a string, and no part of it is read. A timer's key is in a record's `open`, and a start's key in the run's own fields, and the record's schema states each so too.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -46,23 +48,23 @@ pub struct TimerKey(pub String);
 #[serde(transparent)]
 pub struct FinishKey(pub String);
 
-/// A start's key (starts §3): a text of at least one character, as step 4 of a start's judging requires of a key that a trigger works out (starts §2). In a space, a workflow's name and a key name at most one run for as long as its record is kept. It is made only where it is not empty, and is written as the text that it was made from.
-///
-/// # Examples
-///
-/// ```
-/// use kinegraph_runs::StartKey;
-///
-/// let key = StartKey::new("order-42".to_owned());
-/// assert_eq!(key.as_ref().map(StartKey::as_str), Some("order-42"));
-/// assert_eq!(StartKey::new(String::new()), None);
-/// ```
+/// A start's key: a text of at least one character (starts §3). A caller gives it, or a trigger works it out, and step 4 of a start's judging judges a trigger's (starts §2). In a space, a workflow's name and a key name at most one run for as long as its record is kept.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(transparent)]
 pub struct StartKey(#[schemars(length(min = 1))] String);
 
 impl StartKey {
-    /// Returns the key that `text` is, or none where it is empty, which no key is.
+    /// Returns the key that `text` is, or none where it is empty, which no key is. The key is written as the text that it was made from.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_runs::StartKey;
+    ///
+    /// let key = StartKey::new("order-42".to_owned());
+    /// assert_eq!(key.as_ref().map(StartKey::as_str), Some("order-42"));
+    /// assert_eq!(StartKey::new(String::new()), None);
+    /// ```
     #[must_use]
     pub fn new(text: String) -> Option<Self> {
         (!text.is_empty()).then_some(Self(text))

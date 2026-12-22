@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A run's record (record §2): what a reader is shown of a run, one type for each part of it that this build writes. The run's own fields are one part, [`Run`], and each firing and each token is a part of its own, [`Firing`] and [`Token`] (record §7); a firing holds its [`Attempt`]s, and the run what is [`Open`].
 //!
-//! Each member is named as the page names it, and a member that the page lets be absent is left out where it is, never written as null. A closed set is an enum whose cases carry only their own members: a run's [`Status`], a firing's [`Phase`], who wrote the status ([`WrittenBy`]), and what is [`Open`]. Each holds the cases that this build writes, and the schema of each case refuses a member that only another case holds.
+//! Each member is named as the page names it, and a member that the page lets be absent is left out where it is, never written as null. A closed set is an enum whose cases carry only their own members: a run's [`Status`], a firing's [`Phase`], who wrote the status ([`WrittenBy`]), and what is [`Open`]. The schema of each case refuses a member that only another case holds.
+//!
+//! Each set holds the cases that this build writes, and each other is added with what first writes it: of a run's status, `pending`, `cancelled` and the endings that a runner writes (record §3), and so `runner` of who wrote it; of a firing's phase, `cancelled`; and of what is open, a called run, an approval, a held firing and a process.
 
 mod firing;
 
@@ -51,7 +53,7 @@ pub struct Run {
     pub changed: NonZeroU64,
 }
 
-/// Where a run stands (record §2.1, foundations §2.3): `running`, or how it ended, with what its ending holds. It is written under the member `status`. Of the statuses, these are the three that this build writes; each other comes with what makes it.
+/// Where a run stands (record §2.1, foundations §2.3): `running`, or how it ended, with what its ending holds. It is written under the member `status`.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(tag = "status", rename_all = "snake_case")]
 #[schemars(transform = own_members_only)]
@@ -74,7 +76,7 @@ pub enum Status {
     },
 }
 
-/// Who wrote a run's status (record §3): of the two, the one that this build writes. `runner`, which writes the endings from outside the machine, comes with the runner that writes them.
+/// Who wrote a run's status (record §3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum WrittenBy {
@@ -82,7 +84,7 @@ pub enum WrittenBy {
     Machine,
 }
 
-/// What a run waits for (record §2.6, law 9): what it is, written under the member `open`, its firing, by `node` and `tag`, and its key (machine §4). Of what may be open, these are the two that this build opens; each other comes with what opens it.
+/// What a run waits for (record §2.6, law 9): what it is, written under the member `open`, its firing, by `node` and `tag`, and its key (machine §4).
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(tag = "open", rename_all = "snake_case")]
 #[schemars(transform = own_members_only)]

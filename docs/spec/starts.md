@@ -35,7 +35,7 @@ A refusal says which step it is, by the name that the list gives the step, with 
 
 ## 3. A key
 
-A start's key is a text. A caller chooses it, a trigger at the door works it out from the event (§4.1), and a called run's is the key of the command that starts it, as the machine page writes it (machine §4).
+A start's key is a text of at least one character. A caller chooses it, a trigger at the door works it out from the event (§4.1), and a called run's is the key of the command that starts it, as the machine page writes it (machine §4).
 
 **In a space, a workflow's name and a key name at most one run, for as long as that run's record is kept.** How long that is, the [record](record.md) page says (§5).
 
