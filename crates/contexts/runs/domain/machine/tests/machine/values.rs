@@ -2,13 +2,14 @@
 //! A run that reads its values, against document §4 and §6, kinds §2, types §2.6, errors §3.1 and §3.3 and foundations §2.3: a transform's value that holds expressions, what each expression reads, an expression that fails, and the output, worked out as the run completes.
 
 use std::num::NonZeroU32;
+use std::time::Duration;
 
 use graphs::{EngineErrorType, Name};
 use kinegraph_machine::{Step, root_tag, timer_key};
 use runs::{Command, Ended, Error, Firing, Occurrence, Reached, RunId, State, Status, TimerName};
 use serde_json::{Value, json};
 
-use crate::{graph, now, started, step, step_at};
+use crate::{document, graph, now, started, step, step_at};
 
 /// Returns the payload that `node` emitted in the run of `state`, where it emitted one.
 fn emitted<'s>(state: &'s State, node: &str) -> Option<&'s Value> {
@@ -37,15 +38,6 @@ fn ended(step: &Step) -> Option<&Ended> {
 fn is(error: &Error, error_type: EngineErrorType, details: &Value) {
     assert_eq!(EngineErrorType::of(&error.error_type), Some(error_type));
     assert_eq!(error.details.as_ref(), details.as_object());
-}
-
-/// Returns a document named `values` of `nodes` and `edges`, with `output` where it is given.
-fn document(nodes: &Value, edges: &Value, output: Option<Value>) -> Value {
-    let mut document = json!({"kinegraph": 1, "name": "values", "nodes": nodes, "edges": edges});
-    if let Some(output) = output {
-        document["output"] = output;
-    }
-    document
 }
 
 /// A transform's value is worked out over what it reads: each expression gives its value in its place, a member or an item whose expression gives none is left out, and a transform whose whole value is an expression that gives none emits an object with no key (kinds §2, types §2.6).
@@ -126,7 +118,13 @@ fn a_node_s_expression_reads_each_source_that_it_is_given() {
         NonZeroU32::MIN,
     );
     let fired = Occurrence::TimerFired { key };
-    let made = step_at(&graph, Some(&waiting), &fired, now().later_by(3_600)).unwrap();
+    let made = step_at(
+        &graph,
+        Some(&waiting),
+        &fired,
+        now().later_by(Duration::from_hours(1)),
+    )
+    .unwrap();
     let revision = format!("sha256:{}", "a".repeat(64));
     assert_eq!(
         emitted(&made.state, "b"),

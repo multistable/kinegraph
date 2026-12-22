@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The cases that the laws are checked over: generated documents of triggers, transforms whose values are literals or expressions, some of which fail as they run, and waits of literal durations, each checked into its graph, with the occurrences that start a run and then arrive for it, its waits' timers among them; and the steps that they make.
+//! The cases that the laws are checked over: generated documents of triggers, transforms whose values are literals or expressions, some of which fail as they run, waits of literal durations, and effects whose configurations are expressions, each checked into its graph beside a lock file that holds the effects' kind, with the occurrences that start a run and then arrive for it, its waits' timers and its effects' settlements among them; and the steps that they make.
 
 use std::num::NonZeroU32;
+use std::time::Duration;
 
 use check::Graph;
 use graphs::Name;
 use json_strategies::values;
-use kinegraph_machine::{Step, root_tag, timer_key};
+use kinegraph_machine::{Step, attempt_key, job_key, root_tag, timer_key};
 use proptest::collection::vec;
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
-use runs::{AttemptKey, Instant, Occurrence, RunId, Settlement, State, TimerKey, TimerName};
+use runs::{
+    AttemptKey, Error, Failure, Instant, Occurrence, RunId, Settlement, State, TimerKey, TimerName,
+};
 use serde_json::{Value, json};
 
 use crate::{now, started, step_at};
@@ -32,8 +35,56 @@ pub(super) struct Case {
     pub(super) nodes: usize,
 }
 
-/// A generated document: the document, its count of triggers and of nodes, and the ids of its waits in the order in which they were made.
-type Document = (Value, usize, usize, Vec<String>);
+/// A generated document: the document, its count of triggers and of nodes, and the ids of its waits and its effects in the order in which they were made, each with what it is.
+type Document = (Value, usize, usize, Vec<Timed>);
+
+/// A node whose firing waits for an occurrence: a wait, for its timer, or an effect, for its attempts' settlements, by its id.
+#[derive(Clone, Debug)]
+enum Timed {
+    Wait(String),
+    Effect(String),
+}
+
+/// The most attempts that a generated effect's node says.
+const MOST_ATTEMPTS: u32 = 3;
+
+/// Returns the manifest of the effect `shop.act` that every generated effect is of: its configuration's `v` takes an expression of any type and `n` an integer; `main` emits an object; it states `shop.busy`, and `shop.bad`, whose `details` require `why`.
+pub(super) fn manifest() -> Value {
+    json!({
+        "manifest": 1,
+        "kind": "shop.act",
+        "version": "1",
+        "shape": "effect",
+        "description": "Act.",
+        "config": {
+            "type": "object",
+            "properties": {
+                "v": {"x-takes": "expression"},
+                "n": {"type": "integer", "x-takes": "expression"}
+            },
+            "additionalProperties": false
+        },
+        "ports": {"main": {"schema": {"type": "object"}}},
+        "failures": {
+            "shop.busy": {"description": "Busy."},
+            "shop.bad": {"description": "Bad.", "details": {"type": "object", "required": ["why"]}}
+        }
+    })
+}
+
+/// Returns an effect's configuration: `v`, the expression at `expression`'s place of [`EXPRESSIONS`], whose reads of a node name `first` and `last`; and by `n`'s place, no `n`, an `n` that passes, or one that does not.
+fn configuration(expression: usize, n: usize, first: &str, last: &str) -> Value {
+    let text = EXPRESSIONS[expression % EXPRESSIONS.len()]
+        .replace("{first}", first)
+        .replace("{last}", last);
+    let mut with = json!({"v": {"$expr": text}});
+    match n % 3 {
+        0 => {}
+        1 => with["n"] = json!({"$expr": "1"}),
+        _ => with["n"] = json!({"$expr": "\"one\""}),
+    }
+    with
+}
 
 /// The texts of the expressions that a generated transform's value holds, each of which reads `input`, the node `{first}` or `{last}` before it, or nothing, by the text that stands in their place. Some give a value, some give none, and some fail as they run: `$number` always, and `+` where `input.a` is no number and is there.
 const EXPRESSIONS: [&str; 7] = [
@@ -75,7 +126,39 @@ fn output_value(literal: Value, expression: Option<usize>) -> Value {
     }
 }
 
-/// Returns documents of one to three triggers and up to eight nodes after them, each a transform whose value is a literal of any form or one that holds an expression, which may say `on_error: continue`, or a wait of a literal `duration_seconds`, each after any of the nodes before it in an order that has no cycle, with a join where it has more than one in-edge, the nodes written in any order, and an output that is a literal, holds an expression or is left out.
+/// Returns the node `id`: a wait where `wait` is given, else an effect where `effect` is, else a transform of `value`, with its `on_error: continue` where it says so; each of whose reads of a node name `first` and `last`; beside what its firing waits for, where it waits.
+fn node(
+    id: String,
+    wait: Option<u32>,
+    effect: Option<(u32, usize, usize)>,
+    value: (Value, Option<usize>, bool),
+    first: &str,
+    last: &str,
+) -> (Value, Option<Timed>) {
+    let (literal, expression, continues) = value;
+    if let Some(seconds) = wait {
+        let node = json!({"id": id, "kind": "wait@1", "with": {"duration_seconds": seconds}});
+        return (node, Some(Timed::Wait(id)));
+    }
+    let (mut node, waits_for) = if let Some((attempts, expression, n)) = effect {
+        let with = configuration(expression, n, first, last);
+        let retry = json!({"attempts": attempts, "first_seconds": 0.5});
+        let node = json!({"id": id, "kind": "shop.act@1", "with": with, "retry": retry});
+        (node, Some(Timed::Effect(id)))
+    } else {
+        let value = transform_value(literal, expression, first, last);
+        (
+            json!({"id": id, "kind": "transform@1", "with": {"value": value}}),
+            None,
+        )
+    };
+    if continues {
+        node["on_error"] = json!("continue");
+    }
+    (node, waits_for)
+}
+
+/// Returns documents of one to three triggers and up to eight nodes after them, each a transform whose value is a literal of any form or one that holds an expression, or an effect of `shop.act`, of one to three attempts, most often one, whose configuration is expressions, either of which may say `on_error: continue`, or a wait of a literal `duration_seconds`, each after any of the nodes before it in an order that has no cycle, with a join where it has more than one in-edge, the nodes written in any order, and an output that is a literal, holds an expression or is left out.
 fn documents() -> impl Strategy<Value = Document> {
     (1_usize..=3, 0_usize..=8)
         .prop_flat_map(|(triggers, after)| {
@@ -88,6 +171,14 @@ fn documents() -> impl Strategy<Value = Document> {
                 vec(0..JOINS.len(), after),
                 vec(proptest::option::of(1_u32..=2_592_000), after),
                 vec(
+                    proptest::option::of((
+                        prop_oneof![2 => Just(1), 1 => 2..=MOST_ATTEMPTS],
+                        0..EXPRESSIONS.len(),
+                        0_usize..3,
+                    )),
+                    after,
+                ),
+                vec(
                     (
                         values(),
                         proptest::option::of(0..EXPRESSIONS.len() * 3),
@@ -99,86 +190,122 @@ fn documents() -> impl Strategy<Value = Document> {
                 proptest::option::of((values(), proptest::option::of(0_usize..4))),
             )
         })
-        .prop_map(|(triggers, reads, joins, waits, values, order, output)| {
-            let id = |index: usize| {
-                if index < triggers {
-                    format!("t{index}")
-                } else {
-                    format!("n{}", index - triggers)
-                }
-            };
-            let mut nodes: Vec<Value> = (0..triggers)
-                .map(|index| json!({"id": id(index), "kind": "on_start@1"}))
-                .collect();
-            let (mut edges, mut wait_ids) = (Vec::new(), Vec::new());
-            for (index, (((read, join), wait), value)) in
-                reads.iter().zip(&joins).zip(waits).zip(values).enumerate()
-            {
-                let me = triggers + index;
-                let from: Vec<usize> = (read.iter().enumerate())
-                    .filter(|(_, reads)| **reads)
-                    .map(|(from, _)| from)
+        .prop_map(
+            |(triggers, reads, joins, waits, effects, values, order, output)| {
+                let id = |index: usize| {
+                    if index < triggers {
+                        format!("t{index}")
+                    } else {
+                        format!("n{}", index - triggers)
+                    }
+                };
+                let mut nodes: Vec<Value> = (0..triggers)
+                    .map(|index| json!({"id": id(index), "kind": "on_start@1"}))
                     .collect();
-                edges.extend(
-                    from.iter()
-                        .map(|from| json!({"from": id(*from), "to": id(me)})),
-                );
-                let (literal, expression, continues) = value;
-                let mut node = if let Some(seconds) = wait {
-                    wait_ids.push(id(me));
-                    json!({"id": id(me), "kind": "wait@1", "with": {"duration_seconds": seconds}})
-                } else {
+                let (mut edges, mut timed) = (Vec::new(), Vec::new());
+                for (index, ((((read, join), wait), effect), value)) in (reads.iter().zip(&joins))
+                    .zip(waits)
+                    .zip(effects)
+                    .zip(values)
+                    .enumerate()
+                {
+                    let me = triggers + index;
+                    let from: Vec<usize> = (read.iter().enumerate())
+                        .filter(|(_, reads)| **reads)
+                        .map(|(from, _)| from)
+                        .collect();
+                    edges.extend(
+                        from.iter()
+                            .map(|from| json!({"from": id(*from), "to": id(me)})),
+                    );
                     let (first, last) = (
                         from.first().map_or_else(String::new, |from| id(*from)),
                         from.last().map_or_else(String::new, |from| id(*from)),
                     );
-                    let value = transform_value(literal, expression, &first, &last);
-                    let mut node =
-                        json!({"id": id(me), "kind": "transform@1", "with": {"value": value}});
-                    if continues {
-                        node["on_error"] = json!("continue");
+                    let (mut node, waits_for) = node(id(me), wait, effect, value, &first, &last);
+                    timed.extend(waits_for);
+                    if from.len() > 1 {
+                        node["join"] = json!(JOINS[*join]);
                     }
-                    node
-                };
-                if from.len() > 1 {
-                    node["join"] = json!(JOINS[*join]);
+                    nodes.push(node);
                 }
-                nodes.push(node);
-            }
-            let count = nodes.len();
-            let nodes: Vec<Value> = order.iter().map(|index| nodes[*index].clone()).collect();
-            let mut document =
-                json!({"kinegraph": 1, "name": "generated", "nodes": nodes, "edges": edges});
-            if let Some((literal, expression)) = output {
-                document["output"] = output_value(literal, expression);
-            }
-            (document, triggers, count, wait_ids)
-        })
+                let count = nodes.len();
+                let nodes: Vec<Value> = order.iter().map(|index| nodes[*index].clone()).collect();
+                let mut document =
+                    json!({"kinegraph": 1, "name": "generated", "nodes": nodes, "edges": edges});
+                if let Some((literal, expression)) = output {
+                    document["output"] = output_value(literal, expression);
+                }
+                (document, triggers, count, timed)
+            },
+        )
 }
 
-/// An occurrence that may arrive after a start: one of any key, or the timer of a wait, by its place among the document's waits.
+/// An occurrence that may arrive after a start: one of any key, the timer of a wait, by its place among the document's waits, or a settlement of an effect's attempt.
 #[derive(Clone, Debug)]
 enum Later {
     /// Another start of the run, a timer that fired or an attempt that settled, under a key of any text.
     Any(Box<Occurrence>),
-    /// The `timer_fired` of the wait at this place, counted around the document's waits.
+    /// The `timer_fired` of the wait at this place, counted around the document's waits and effects.
     Fire(usize),
+    /// The settlement, by its place among [`settlement`]'s, of the attempt of this number at the job of the effect at this place, counted around the document's waits and effects.
+    Settle(usize, u32, usize),
 }
 
-/// Returns occurrences that may arrive after a start: another start of the run, a timer that fired and an attempt that settled, each under a key of any text, and the timer of one of the document's waits, which may fire more than once.
+/// Returns a settlement by its place: a result that passes, two that do not, and, each once saying that it may be tried again and once that it may not, a `shop.busy`, a `shop.bad` with no `details`, which does not pass, and a failure of a type that the kind does not state; a `shop.busy` and a `shop.lost` that each name a wait of 90 seconds; and an `attempt.crashed`, a type that a library makes, which may be tried again.
+fn settlement(place: usize) -> Settlement {
+    let failure = |error_type: &str, retryable: bool, wait: Option<u64>| {
+        Settlement::Failure(Failure {
+            error: Error {
+                error_type: graphs::ErrorType(error_type.to_owned()),
+                message: "It failed.".to_owned(),
+                details: None,
+            },
+            retryable,
+            retry_after_seconds: wait.map(Duration::from_secs),
+        })
+    };
+    match place % 12 {
+        0 => Settlement::Result(json!({})),
+        1 => Settlement::Result(json!(5)),
+        2 => failure("shop.busy", true, None),
+        3 => failure("shop.busy", false, None),
+        4 => failure("shop.bad", true, None),
+        5 => failure("shop.bad", false, None),
+        6 => failure("shop.lost", true, None),
+        7 => failure("shop.lost", false, None),
+        8 => failure("shop.busy", true, Some(90)),
+        9 => failure("shop.lost", true, Some(90)),
+        10 => Settlement::Result(json!([])),
+        _ => failure("attempt.crashed", true, None),
+    }
+}
+
+/// Returns the `attempt_settled` of the attempt numbered `number` at the job of the effect `node` in the run `r1`, with `settlement`.
+fn settle(node: &str, number: u32, settlement: Settlement) -> Occurrence {
+    let job = job_key(&RunId("r1".to_owned()), &Name(node.to_owned()), &root_tag());
+    Occurrence::AttemptSettled {
+        key: attempt_key(&job, NonZeroU32::new(number).unwrap_or(NonZeroU32::MIN)),
+        settlement,
+    }
+}
+
+/// Returns occurrences that may arrive after a start: another start of the run, a timer that fired and an attempt that settled, each under a key of any text, the timer of one of the document's waits, which may fire more than once, and, most often, a settlement of an effect's attempt, of its first more often than of another, which may settle more than once.
 fn later() -> impl Strategy<Value = Later> {
+    let attempt = prop_oneof![3 => Just(1), 1 => 1..=MOST_ATTEMPTS];
     prop_oneof![
-        values().prop_map(|event| Later::Any(Box::new(started("t0", event)))),
-        "(?s).{0,6}"
+        1 => values().prop_map(|event| Later::Any(Box::new(started("t0", event)))),
+        1 => "(?s).{0,6}"
             .prop_map(|key| Later::Any(Box::new(Occurrence::TimerFired { key: TimerKey(key) }))),
-        ("(?s).{0,6}", values()).prop_map(|(key, result)| Later::Any(Box::new(
+        1 => ("(?s).{0,6}", values()).prop_map(|(key, result)| Later::Any(Box::new(
             Occurrence::AttemptSettled {
                 key: AttemptKey(key),
                 settlement: Settlement::Result(result)
             }
         ))),
-        any::<usize>().prop_map(Later::Fire),
-        any::<usize>().prop_map(Later::Fire),
+        2 => any::<usize>().prop_map(Later::Fire),
+        3 => (any::<usize>(), attempt, any::<usize>())
+            .prop_map(|(place, number, settled)| Later::Settle(place, number, settled)),
     ]
 }
 
@@ -194,43 +321,70 @@ fn fire(node: &str) -> Occurrence {
     Occurrence::TimerFired { key }
 }
 
-/// Returns generated cases whose documents the check takes: the run starts from one of its triggers with an event of any form; up to four later occurrences arrive, among them the timers of its waits; and then every wait's timer fires, in the order in which the waits were made, which puts each after the nodes that it reads, so that every run ends. Each occurrence is recorded an hour after the one before it.
+/// Returns generated cases whose documents the check takes beside a lock file that holds [`manifest`]: the run starts from one of its triggers with an event of any form; up to four later occurrences arrive, among them the timers of its waits and settlements of its effects' attempts; and then, in the order in which the waits and the effects were made, which puts each after the nodes that it reads, every wait's timer fires and each attempt of every effect, first to last, settles with a settlement of [`settlement`]'s, so that every run ends: after the last attempt that its node may make, a job is closed, whatever settled it. Each occurrence is recorded an hour after the one before it.
 pub(super) fn cases() -> impl Strategy<Value = Case> {
-    (documents(), any::<usize>(), values(), vec(later(), 0..5)).prop_filter_map(
-        "a document that the check takes",
-        |((document, triggers, nodes, waits), pick, event, later)| {
-            let graph = check::check(
-                &check::parse(&document.to_string(), None).ok()?,
-                &check::LockFile::empty(),
-            )
-            .ok()?;
-            let mut occurrences = vec![started(&format!("t{}", pick % triggers), event)];
-            for later in later {
-                match later {
-                    Later::Any(occurrence) => occurrences.push(*occurrence),
-                    Later::Fire(place) if !waits.is_empty() => {
-                        occurrences.push(fire(&waits[place % waits.len()]));
-                    }
-                    Later::Fire(_) => {}
-                }
-            }
-            occurrences.extend(waits.iter().map(|wait| fire(wait)));
-            let mut at = now();
-            let occurrences = occurrences
-                .into_iter()
-                .map(|occurrence| {
-                    let recorded = (occurrence, at);
-                    at = at.later_by(3_600);
-                    recorded
-                })
-                .collect();
-            Some(Case {
-                graph,
-                occurrences,
-                nodes,
-            })
-        },
+    let lock = json!({"lock": 1, "kinds": [manifest()]}).to_string();
+    let lock_file = check::check_lock_file(&check::parse(&lock, None).unwrap()).unwrap();
+    let finals = vec(any::<usize>(), 3 * 8);
+    (
+        documents(),
+        any::<usize>(),
+        values(),
+        vec(later(), 0..5),
+        finals,
     )
+        .prop_filter_map(
+            "a document that the check takes",
+            move |((document, triggers, nodes, timed), pick, event, later, finals)| {
+                let graph =
+                    check::check(&check::parse(&document.to_string(), None).ok()?, &lock_file)
+                        .ok()?;
+                let mut occurrences = vec![started(&format!("t{}", pick % triggers), event)];
+                for later in later {
+                    let at =
+                        |place: usize| (!timed.is_empty()).then(|| &timed[place % timed.len()]);
+                    match later {
+                        Later::Any(occurrence) => occurrences.push(*occurrence),
+                        Later::Fire(place) => {
+                            if let Some(Timed::Wait(wait)) = at(place) {
+                                occurrences.push(fire(wait));
+                            }
+                        }
+                        Later::Settle(place, number, settled) => {
+                            if let Some(Timed::Effect(effect)) = at(place) {
+                                occurrences.push(settle(effect, number, settlement(settled)));
+                            }
+                        }
+                    }
+                }
+                let mut finals = finals.into_iter().cycle();
+                for timed in &timed {
+                    match timed {
+                        Timed::Wait(wait) => occurrences.push(fire(wait)),
+                        Timed::Effect(effect) => {
+                            for number in 1..=MOST_ATTEMPTS {
+                                let settled = settlement(finals.next().unwrap_or(0));
+                                occurrences.push(settle(effect, number, settled));
+                            }
+                        }
+                    }
+                }
+                let mut at = now();
+                let occurrences = occurrences
+                    .into_iter()
+                    .map(|occurrence| {
+                        let recorded = (occurrence, at);
+                        at = at.later_by(Duration::from_hours(1));
+                        recorded
+                    })
+                    .collect();
+                Some(Case {
+                    graph,
+                    occurrences,
+                    nodes,
+                })
+            },
+        )
 }
 
 /// Returns the steps that `occurrences` make, each of the state that the one before it gave, from `from`, with the state before each.
