@@ -9,7 +9,9 @@ use rusqlite::{Connection, ErrorCode, MAIN_DB, OpenFlags};
 
 use crate::fault::{Fault, fault, held};
 
-/// Opens the SQLite database in the file at `path`, which is there, with its settings; a connection waits `busy` for a lock that another holds, in whole milliseconds and at most 2^31 − 1 of them.
+/// Opens the SQLite database in the file at `path`, which is there, with its settings; a connection waits `busy` for a lock that another holds.
+///
+/// The busy time is taken to the whole millisecond below it, and at most 2^31 − 1 of them, so one under a millisecond turns waiting off. An opening may wait it twice: as it first reads the file, and again for the write lock where its ask for the write-ahead log is answered busy.
 ///
 /// # Errors
 ///

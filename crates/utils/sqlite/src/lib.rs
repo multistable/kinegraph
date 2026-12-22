@@ -40,6 +40,8 @@ pub fn write(connection: &mut Connection) -> Result<Transaction<'_>, Error> {
 
 /// Begins a transaction on `connection` that reads one state of the database throughout: the state that its first read finds, whatever other connections write meanwhile.
 ///
+/// The transaction can write too, but a write in it after another connection has committed is refused at once, [`ErrorCode::DatabaseBusy`] with no wait, since the state that it reads is no longer the last: a write that rests on what was read begins with [`write()`].
+///
 /// # Errors
 ///
 /// SQLite's own.
