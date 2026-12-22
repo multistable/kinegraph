@@ -248,13 +248,13 @@ fn a_release_waits_on_every_run_and_a_development_build_on_no_run_of_prove() {
     );
 }
 
-/// Each program is built on its platform's builder and run on its runner, and a macOS program is held to its processor and its signature before it is packed.
+/// Each program is built on its platform's builder and run on its runner, and a macOS program is held to its processor, and an Apple-silicon one to its signature, before it is packed.
 ///
 /// Scenario: the jobs `build`, `prove` and `prove-musl` of `release.yml` are read, and the steps of `build`.
 ///
 /// Expected behavior:
 /// - `build` runs on the matrix's `builder`, and `prove` and `prove-musl` on its `runner`;
-/// - for a macOS target alone, a step after the build and before the packing checks the program's processor by `lipo -archs` and its signature by `codesign --verify`.
+/// - for a macOS target alone, a step after the build and before the packing checks the program's processor by `lipo -archs`, and for `aarch64-apple-darwin` alone its signature by `codesign --verify`, since the linker signs no Intel program.
 #[test]
 fn a_program_is_built_on_its_builder_and_run_on_its_runner() {
     let release = held("workflows/release.yml");
@@ -271,7 +271,9 @@ fn a_program_is_built_on_its_builder_and_run_on_its_runner() {
     let at = |text: &str| steps.iter().position(|step| step.contains(text)).unwrap();
     let checked = steps[at("lipo -archs")];
     assert!(checked.contains("\n        if: endsWith(matrix.target, '-apple-darwin')\n"));
-    assert!(checked.contains("\n          codesign --verify --verbose \"$program\"\n"));
+    let signed = "\n          [ \"$TARGET\" != aarch64-apple-darwin ] || codesign --verify --verbose \"$program\"\n";
+    assert!(checked.contains(signed));
+    assert_eq!(checked.matches("codesign").count(), 1);
     assert!(at("cargo build") < at("lipo -archs"));
     assert!(at("lipo -archs") < at("package.py platform"));
 }

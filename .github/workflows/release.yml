@@ -246,7 +246,7 @@ jobs:
       # No run on Apple silicon stands between this build and a development build, and
       # Apple silicon kills a program whose signature does not hold when it starts. The
       # linker signs the program, and nothing after `cargo build` changes its bytes.
-      - name: Check that the program is for its target's processor, and that its signature holds
+      - name: Check that the program is for its target's processor, and an Apple-silicon one that its signature holds
         if: endsWith(matrix.target, '-apple-darwin')
         run: |
           program="target/$TARGET/release/kinegraph"
@@ -255,7 +255,8 @@ jobs:
           archs="$(lipo -archs "$program")"
           echo "$program: $archs"
           [ "$archs" = "$wanted" ] || { echo "::error::$program is for $archs, and its target $TARGET is $wanted"; exit 1; }
-          codesign --verify --verbose "$program"
+          # The system asks a signature of an Apple-silicon program alone, and the linker signs no other.
+          [ "$TARGET" != aarch64-apple-darwin ] || codesign --verify --verbose "$program"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ needs.plan.outputs.uv }}
