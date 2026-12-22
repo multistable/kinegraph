@@ -4,6 +4,7 @@
 import asyncio
 import json
 import re
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
@@ -46,6 +47,21 @@ def _named(value: str) -> str:
     return value
 
 
+def _borrowed(error_type: Literal["value_error", "string_type"]) -> Callable[[str], str]:
+    """Returns a validator that refuses a key by an error of its own under one of pydantic's types.
+
+    Its message puts the value in under `expected`, a key that pydantic's own messages take from
+    the type.
+    """
+
+    def judged(value: str) -> str:
+        if not value.startswith("k-"):
+            raise PydanticCustomError(error_type, "{expected} is no key", {"expected": value})
+        return value
+
+    return judged
+
+
 class Email(BaseModel):
     """A notice sent by email."""
 
@@ -73,6 +89,10 @@ class Keyed(Reimbursement):
     """A key that an assertion refuses."""
     named: Annotated[str, AfterValidator(_named)] = "k-1"
     """A key that an error type of the kind's own refuses."""
+    as_value_error: Annotated[str, AfterValidator(_borrowed("value_error"))] = "k-1"
+    """A key that an error of the kind's own refuses, under pydantic's type `value_error`."""
+    as_string_type: Annotated[str, AfterValidator(_borrowed("string_type"))] = "k-1"
+    """A key that an error of the kind's own refuses, under pydantic's type `string_type`."""
     token: UUID | None = None
     """The payment desk's token for the reimbursement."""
     notice: Annotated[Email | Sms, Field(discriminator="type")] | None = None
@@ -121,6 +141,12 @@ def violated(config: dict[str, JsonValue]) -> JsonValue:
         pytest.param({"told": PLANTED}, "/told", "string", id="a-value-error"),
         pytest.param({"asserted": PLANTED}, "/asserted", "string", id="an-assertion"),
         pytest.param({"named": PLANTED}, "/named", "string", id="an-error-type-of-the-kinds-own"),
+        pytest.param(
+            {"as_value_error": PLANTED}, "/as_value_error", "string", id="a-borrowed-value-error"
+        ),
+        pytest.param(
+            {"as_string_type": PLANTED}, "/as_string_type", "string", id="a-borrowed-string-type"
+        ),
         pytest.param({"token": PLANTED}, "/token", "string", id="a-parser-that-says-the-input"),
         pytest.param({"notice": {"type": PLANTED}}, "/notice", "object", id="a-unions-tag"),
     ],
@@ -131,8 +157,9 @@ def test_a_value_that_a_message_would_say_is_said_in_the_librarys_words(
     """A failure whose message puts in text of the input or of the kind's code keeps none of it.
 
     Scenario: a kind is handed a text that looks like a secret where its own validator refuses it
-    by a `ValueError`, by an assertion and by an error type of its own, each of which writes the
-    text, where pydantic's UUID parser refuses it, and as a tagged union's tag.
+    by a `ValueError`, by an assertion, by an error type of its own and by errors of its own under
+    pydantic's types `value_error` and `string_type`, each of which writes the text, where
+    pydantic's UUID parser refuses it, and as a tagged union's tag.
 
     Expected behavior:
     - the attempt fails with `config.violated`, expecting a value that the type's own reader
