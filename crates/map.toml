@@ -7,7 +7,7 @@
 # row, or in its own row to another crate of it; in `contexts`, to a lower context,
 # or in its own context to its own layer or a lower one. The same order holds the
 # Python package's modules and the TypeScript folders, each a context by its name.
-# Four exceptions, the entries below the lists, are what the order cannot show;
+# The exceptions, the entries below the lists, are what the order cannot show;
 # `imports-alone` holds even within a row, so a pack imports no pack.
 #
 # `cargo xtask map` reads this file, and holds the workspace, the Python order and the
@@ -28,10 +28,13 @@ ui = ["shell"]
 # Contexts of which neither imports the other.
 strangers = [["intake", "rehearsals"]]
 
-# A row that imports these rows alone. A pack is built as anyone's pack is.
+# A row that imports these rows alone. A pack is built as anyone's pack is. A
+# kind's work is written with the published language alone, so its author takes
+# no part of the engine, and no plumbing of it, with the library.
 [imports-alone]
 packs = ["sdk", "formats"]
 mechanisms = ["utils"]
+sdk = ["formats"]
 
 # A layer that only these rows import. What needs a supplier, or a fact that a
 # higher context keeps, calls a trait in `ports`, and the host hands it the
