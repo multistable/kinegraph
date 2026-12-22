@@ -168,3 +168,45 @@ fn a_library_type_s_failure_is_validated_against_its_row() {
         );
     }
 }
+
+/// The `details` of an error of an attempt that no library makes are held to those that errors §3.1 states for its type, as a library's are: a violation where it states one, and none where it states none (errors §1, §3.1).
+///
+/// Scenario: `refund`'s effect is asked for the violation of the details of `result.violated` with a violation; of `failure.violated` with no `details`; and of `attempt.timed_out` with `{"why": 1}`.
+///
+/// Expected behavior:
+/// - `result.violated` with a violation has none;
+/// - `failure.violated` with no `details` has one at `/details`, expecting "this key, which is required", with `missing` found;
+/// - `attempt.timed_out` with `{"why": 1}` has one at `/details`, expecting "no value", with `object` found.
+#[test]
+fn an_attempt_error_s_details_are_held_to_those_that_errors_3_1_states_for_its_type() {
+    let graph = refunds(&json!({}));
+    let Some(check::Shape::Effect(effect)) = graph
+        .node(&graphs::Name("refund".to_owned()))
+        .map(check::Node::shape)
+    else {
+        panic!("`refunds` holds the effect `refund`");
+    };
+    let violation_of = |error: Value| {
+        let error: runs::Error = serde_json::from_value(error).unwrap();
+        kinegraph_machine::details_violated(effect, &error)
+            .map(|violation| serde_json::to_value(violation).unwrap())
+    };
+    assert_eq!(
+        violation_of(json!({
+            "type": "result.violated",
+            "message": "m",
+            "details": {"at": "/refund_id", "expected": "text", "found": "number"}
+        })),
+        None
+    );
+    assert_eq!(
+        violation_of(json!({"type": "failure.violated", "message": "m"})),
+        Some(
+            json!({"at": "/details", "expected": "this key, which is required", "found": "missing"})
+        )
+    );
+    assert_eq!(
+        violation_of(json!({"type": "attempt.timed_out", "message": "m", "details": {"why": 1}})),
+        Some(json!({"at": "/details", "expected": "no value", "found": "object"}))
+    );
+}
