@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A run's state (machine §7): one value, which the machine works out from the run's occurrences, and which a runner saves as a snapshot. No reader is shown it: what a reader is shown of a run is its [`record`](crate::record), a reading of the state with what its runner saw beside it (record §1).
 //!
-//! These are the parts that the three occurrences that this build takes make: the run's edition and revision, its id, space and start, its trigger and input; every firing with its phase; the log of tokens; the ids that were taken; the jobs and the timers that are open; and the run's status. Each other part comes with the occurrence that makes it, and the run's caller with calls. Of a timer's names, `wait` is the one that this build sets; each other comes with what sets it.
+//! This build holds what the three occurrences that it takes make of a state: the run's edition and revision, its id, space and start, its trigger and input; every firing with its phase; the log of tokens; the ids that were taken; the jobs and the timers that are open; and the run's status. Every other member comes with the occurrence that makes it, and the run's caller with calls. Of a timer's names, `wait` is the one that this build sets; each other comes with what sets it.
 
 mod exact;
 mod lists;
