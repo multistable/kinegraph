@@ -216,7 +216,7 @@ fn an_effect_whose_configuration_cannot_be_worked_out_or_does_not_pass_fails_bef
 /// Expected behavior:
 /// - the first asks a `run` given `{"headers": {"x-order": "o9"}, "order_id": "o1", "tags": ["t1"]}`;
 /// - the second a `run` given `{"headers": {"accept": "json"}, "order_id": "o1", "tags": ["t1"]}`;
-/// - the third start is refused with `Source` at `/nodes/1/with/headers/x-order`, reading `secrets`.
+/// - the third start is refused with `Source` at `/nodes/1/with/headers/x-order`, reading `secrets`, and its sentence names that expression and what it reads.
 #[test]
 fn a_configuration_s_object_or_list_is_worked_out_at_each_position_inside_it() {
     let mut manifest = refund();
@@ -252,12 +252,20 @@ fn a_configuration_s_object_or_list_is_worked_out_at_each_position_inside_it() {
         json!({"headers": {"accept": "json"}, "order_id": "o1", "tags": ["t1"]})
     );
     let secret = json!({"order_id": "o1", "headers": {"x-order": {"$expr": "secrets.k"}}});
+    let refused = started_with(secret).err();
     assert_eq!(
-        started_with(secret).err(),
+        refused,
         Some(NotApplied::NotCarriedOut(vec![NotCarriedOut::Source {
             position: "/nodes/1/with/headers/x-order".parse().unwrap(),
             source: "secrets".to_owned(),
         }]))
+    );
+    assert_eq!(
+        refused.map(|refused| refused.to_string()).as_deref(),
+        Some(
+            "The run is not started, since its graph holds what this build does not carry out: \
+             the expression at `/nodes/1/with/headers/x-order`, which reads `secrets`."
+        )
     );
 }
 

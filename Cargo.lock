@@ -619,6 +619,7 @@ name = "kinegraph-check"
 version = "0.1.0-alpha.0"
 dependencies = [
  "jsonc-parser",
+ "kinegraph-access",
  "kinegraph-canonical",
  "kinegraph-graphs",
  "kinegraph-json-strategies",

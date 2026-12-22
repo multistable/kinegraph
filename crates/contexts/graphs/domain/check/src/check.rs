@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 
 use crate::digest::digest;
 use crate::findings::{Finding, Findings, Object, Refused};
-use crate::forms::{self, guard, optional};
+use crate::forms::{self, guard, optional, reads};
 use crate::graph::{Edge, Graph, Guard, Node, Shape};
 use crate::kinds::{Carried, Checked, Core, Judged, Ports, carried};
 use crate::lock::{Key, LockFile, Manifest, Written};
@@ -194,6 +194,8 @@ fn document(findings: &mut Findings, value: &Value, lock_file: &LockFile) -> Opt
     }
     let output = optional(findings, &at, document, "output", forms::value);
     structure::judge(findings, nodes.as_deref(), edges.as_deref());
+    let written = output.as_ref().ok().and_then(Option::as_ref);
+    reads::judge(findings, value, nodes.as_deref(), edges.as_deref(), written);
     let nodes = nodes?;
     let manifests: BTreeMap<Key, Manifest> = nodes
         .iter()
