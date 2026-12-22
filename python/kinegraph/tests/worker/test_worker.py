@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
-from desk import Desk, answered, unjudged
+from desk import ACCEPTED, Desk, unjudged
 from jobs import ENDING, by_call, calls, job, jobs
 from programs import environment, program
 from pydantic import JsonValue
@@ -326,9 +326,8 @@ def test_a_worker_finds_its_secrets_where_its_variable_named_them_when_it_starte
     else:
         monkeypatch.setenv("KINEGRAPH_SECRETS", named)
     handed = [job(key, "shop.call@1", config=KEYED, reads=[DESK_KEY]) for key in ("k1", "k2")]
-    accepted = answered(200, {"verdict": "accepted"})
     desk.replies += by_call(
-        take=[jobs(handed[0]), jobs(handed[1]), ENDING], settle=[accepted, accepted]
+        take=[jobs(handed[0]), jobs(handed[1]), ENDING], settle=[ACCEPTED, ACCEPTED]
     )
 
     with pytest.raises(NotServed):
