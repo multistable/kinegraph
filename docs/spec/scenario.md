@@ -111,7 +111,7 @@ An approval that no arrival answers waits until its window ends, and its node cl
 
 The held clock starts at `at`. No clock moves it: it goes to the next instant at which something is *due*, and to no other.
 
-An arrival is due at the run's start and its `after_seconds`. Everything else is due because a command of the machine called for it:
+An arrival is due at the run's start and its `after_seconds`. Every `after_seconds` is added to its instant as seconds are added to any ([types](types.md) §2.6). Everything else is due because a command of the machine called for it:
 
 | The command | What the rehearsal owes for it | Due |
 |---|---|---|
@@ -147,15 +147,17 @@ A scenario with no `expect` has no difference to find. It is rehearsed to see wh
 
 ## 6. What a rehearsal gives
 
-**A scenario that does not fit its document is refused, and nothing is rehearsed.** The refusal says each thing that does not fit, with a JSON Pointer into the scenario. A scenario does not fit where:
+**A scenario that does not fit its document is refused, and nothing is rehearsed.** The refusal says what the first of the items below that the scenario does not meet finds: each thing with a JSON Pointer into the scenario, and of item 1 with the place that the check's finding or the violation gives. A scenario does not fit where:
 
-1. it is not the object that §1 states, or a field holds what this page does not allow there;
+1. no value can be read from its file, as the check reads one (§1, [bounds](bounds.md) §1), and then the refusal carries the check's findings of the file; or it is not the object that §1 states, or a field holds what this page does not allow there;
 2. its document cannot be read, or the check refuses it, and then the refusal carries the check's findings;
 3. it names no trigger where the document has several, or one that the document does not have;
 4. a stand-in is for a node that the document does not have, or for one that takes none; is an effect's where its node stays open, or the other way round; names a port that the node does not have; or holds a payload that does not pass its port's schema (§2);
 5. an expectation names a node, a port or a message edge that the document does not have.
 
 An arrival is held to nothing but its form, since the run judges it (§3).
+
+A scenario is held to these in their order, and the refusal says what the first of them that it does not meet finds. Of item 1 that is the check's findings of the file, or the one violation that describes the scenario as a value ([types](types.md) §2.5). Items 3 to 5 are read together, and of them the refusal says each thing: in the order of the scenario's fields (§1), and within an object that this page states in the order of its fields; the entries of a list in the list's order; and stand-ins in the order of their nodes' ids, compared byte by byte. Where the scenario names no trigger and the document has several, that is said where `trigger` would stand.
 
 **A rehearsal stops in one of four ways,** and its result is an object that says which:
 
@@ -168,6 +170,8 @@ An arrival is held to nothing but its form, since the run judges it (§3).
 | `arrivals` | for each arrival that was made, in the list's order, what its call would have been answered (api §7.1): the reply's fields, or the reason of its refusal |
 | `record` | the run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. It is not kept as a run's record is (record §5), so it has no `expires_at`. A start that was refused has none |
 | `differences` | each way in which what happened is not what was expected |
+
+**What a rehearsal gives, and a scenario's refusal, change by adding alone.** A later release may add a field to either, and a reader ignores a field that it does not know, as the reader of a line does ([command line](cli.md) §3). A scenario is read exactly: a field that this page does not name is refused (§1).
 
 Where the run ends while arrivals are still due, the rehearsal makes each of them at its instant, and each is answered as the API answers it of a run that has ended. Then it stops.
 

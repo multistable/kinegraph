@@ -760,6 +760,7 @@ dependencies = [
  "kinegraph-found",
  "kinegraph-graphs",
  "kinegraph-pointer",
+ "kinegraph-rehearsals",
  "kinegraph-releases",
  "kinegraph-runs",
  "schemars",
@@ -797,6 +798,19 @@ dependencies = [
  "kinegraph-access",
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "kinegraph-rehearsals"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+ "kinegraph-graphs",
+ "kinegraph-pointer",
+ "kinegraph-runs",
+ "schemars",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

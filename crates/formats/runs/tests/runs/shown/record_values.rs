@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use graphs::{ErrorType, KindAndVersion, Name, WorkflowName};
 use kinegraph_runs::record::{
-    Attempt, Firing, Open, OutsideWork, Phase, Run, Status, Token, TokenId, WrittenBy,
+    Attempt, Firing, Open, OutsideWork, Phase, Record, Run, Status, Token, TokenId, WrittenBy,
 };
 use kinegraph_runs::{
     Edition, Error, Failure, Instant, JobKey, RunId, SecretRead, StartKey, Tag, TimerKey, TimerName,
@@ -219,5 +219,16 @@ pub(crate) fn token() -> Token {
         payload: json!({"value": 300}),
         at: instant("2026-12-22T09:30:00Z"),
         changed: number(2),
+    }
+}
+
+/// Returns the whole record whose run's own fields are `run`: at the number 3, with the firings of [`firings`]'s first two and [`token`].
+pub(crate) fn record(run: Run) -> Record {
+    let [pending, running, ..] = firings();
+    Record {
+        number: number(3),
+        run,
+        firings: vec![pending, running],
+        tokens: vec![token()],
     }
 }

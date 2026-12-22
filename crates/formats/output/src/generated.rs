@@ -7,6 +7,7 @@ use std::borrow::Cow;
 
 use access::Whoami;
 use graphs::{Document, LockFile, Manifest};
+use rehearsals::{Rehearsed, Scenario, ScenarioRefusal};
 use runs::{Beat, BeatReply, SecretNotFound, Settle, SettleReply, Take, TakeReply, record};
 use schemars::transform::RecursiveTransform;
 use schemars::{JsonSchema, Schema, SchemaGenerator, generate::SchemaSettings, json_schema};
@@ -62,6 +63,14 @@ pub fn generated() -> Vec<Generated> {
         Generated {
             path: "contracts/schemas/record.v1.json",
             text: read_past(&schema::<RecordParts>()),
+        },
+        Generated {
+            path: "contracts/schemas/rehearsal.v1.json",
+            text: read_past(&schema::<Rehearsal>()),
+        },
+        Generated {
+            path: "contracts/schemas/scenario.v1.json",
+            text: schema::<Scenario>(),
         },
         Generated {
             path: "contracts/schemas/whoami.v1.json",
@@ -124,6 +133,25 @@ impl JsonSchema for RecordParts {
     }
 }
 
+/// What a rehearsal gives, and the refusal of a scenario, which one file states (scenario §6), each under `$defs`, where a reader takes the one that it reads.
+struct Rehearsal;
+
+impl JsonSchema for Rehearsal {
+    fn schema_name() -> Cow<'static, str> {
+        "Rehearsal".into()
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "description": "What a rehearsal gives, and the refusal of a scenario that does not fit its document (scenario §6), each under `$defs`. What a rehearsal gives is judged by the definition `Rehearsed`, and a refusal by `ScenarioRefusal`; either passes this one. Of the cases that the page names, this file states those that a rehearsal gives so far; each other is added with what first gives it (scenario §6).",
+            "anyOf": [
+                generator.subschema_for::<Rehearsed>(),
+                generator.subschema_for::<ScenarioRefusal>(),
+            ],
+        })
+    }
+}
+
 /// Returns the JSON Schema of `T`, of the 2020-12 draft, as a file holds it.
 fn schema<T: JsonSchema>() -> String {
     let schema = SchemaSettings::draft2020_12()
@@ -133,7 +161,7 @@ fn schema<T: JsonSchema>() -> String {
     format!("{:#}\n", schema.to_value())
 }
 
-/// Returns the schema `text` with no object that refuses a member that it does not know, whatever type stated it: a reader of a record or of a problem reads past such a member (API §1, §9), so each of the two files says so of every object in it.
+/// Returns the schema `text` with no object that refuses a member that it does not know, whatever type stated it: a reader of a record or of a problem reads past such a member (API §1, §9), and so does a reader of what a rehearsal gives (scenario §6), so each of the files says so of every object in it. An object whose keys a pattern states, such as a map by JSON Pointer, keeps its refusal: its keys are what it holds, not the members of a type that a later edition may add to, so a key that its pattern does not take is no member read past.
 fn read_past(text: &str) -> String {
     let Ok(mut schema) = serde_json::from_str::<Value>(text) else {
         return text.to_owned();
@@ -142,8 +170,9 @@ fn read_past(text: &str) -> String {
     while let Some(value) = objects.pop() {
         match value {
             Value::Object(object) => {
+                let keyed_by_pattern = object.contains_key("patternProperties");
                 for keyword in ["additionalProperties", "unevaluatedProperties"] {
-                    if object.get(keyword) == Some(&Value::Bool(false)) {
+                    if !keyed_by_pattern && object.get(keyword) == Some(&Value::Bool(false)) {
                         object.remove(keyword);
                     }
                 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Each token as a record holds it (record §2.4).
 
-use kinegraph_machine::Record;
+use runs::record::Record;
 use runs::{Instant, Settlement};
 use serde_json::json;
 
