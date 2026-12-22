@@ -22,6 +22,7 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from pydantic.dataclasses import dataclass as pydantic_dataclass
 from pydantic_core import CoreSchema, SchemaValidator, core_schema
 from typing_extensions import TypedDict
 
@@ -268,10 +269,12 @@ class Located(BaseModel):
     """The count, read under `amount`."""
 
 
-class CrossedLocated(Crossed):
-    """Two fields, each read under the name of the other, where pydantic names the fields."""
+@pydantic_dataclass(config=ConfigDict(loc_by_alias=False, validate_by_name=True))
+class CrossedLocated:
+    """Two fields, each read under the name of the other, in a dataclass that names them."""
 
-    model_config = ConfigDict(loc_by_alias=False, validate_by_name=True)
+    limit: str = Field(alias="cap")
+    cap: list[int] = Field(alias="limit")
 
 
 class Ledger(TypedDict):
@@ -407,10 +410,10 @@ def test_a_field_is_named_under_the_key_read_or_at_its_model_where_none_says_it(
 
     Scenario: models read fields under other keys: one where each of two fields is read under
     the name of the other; one that reads by name alone, given both the alias and the name; one
-    whose `__init__` reads the amount under `note`, at the root and inside another; and models
-    and a typed dictionary that set `loc_by_alias` off, so that `loc` names a field and not the
-    key read, given a member missing, a wrong value under an alias, a key that the model forbids
-    beside the alias, and a wrong value under a key that names another field.
+    whose `__init__` reads the amount under `note`, at the root and inside another; and a model, a
+    dataclass and a typed dictionary that set `loc_by_alias` off, so that `loc` names a field and
+    not the key read, given a member missing, a wrong value under an alias, a key that the model
+    forbids beside the alias, and a wrong value under a key that names another field.
 
     Expected behavior:
     - the place is the key that the model read, never one that it did not;
