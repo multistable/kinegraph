@@ -39,7 +39,7 @@ use super::SOURCES;
 use super::whole::{self, Alone};
 use crate::check::{ReadEdge, ReadNode};
 use crate::findings::Findings;
-use crate::graph::{DurationSeconds, Formed, Guard, Shape};
+use crate::graph::{DurationSeconds, Formed, Guard, Shape, leading};
 
 /// The fields at which a node is read, in document §4's order: the one statement of their
 /// names, by which the check judges a read of a node, and the machine builds a node's record.
@@ -232,7 +232,7 @@ fn links<'d>(ids: &BTreeSet<&Name>, edges: Option<&'d [ReadEdge]>) -> Option<Lin
 
 /// Returns the nodes that a reader at `last` may read, each with whether only its port `error`
 /// leads to the reader. Of a node's reader, `last` is the node, and `through` none: each node
-/// from which a path of edges leads to it. Of an edge's, `last` is the node that it leaves and
+/// that [`leading`] gives. Of an edge's, `last` is the node that it leaves and
 /// `through` its port: that node, read through the port alone, and each node from which a path
 /// leads to it.
 fn readable<'d>(
@@ -240,24 +240,9 @@ fn readable<'d>(
     last: &'d Name,
     through: Option<&'d Name>,
 ) -> BTreeMap<&'d Name, bool> {
-    let mut before = BTreeSet::new();
-    let mut next = vec![last];
-    while let Some(id) = next.pop() {
-        for (from, _, to) in &links.edges {
-            if *to == id && before.insert(*from) {
-                next.push(*from);
-            }
-        }
-    }
     let error = Name::error();
-    let mut nodes: BTreeMap<&Name, bool> = before
-        .iter()
-        .map(|node| {
-            let mut ports = (links.edges.iter())
-                .filter(|(from, _, to)| from == node && (*to == last || before.contains(to)))
-                .map(|(_, port, _)| *port);
-            (*node, ports.all(|port| *port == error))
-        })
+    let mut nodes: BTreeMap<&Name, bool> = (leading(&links.edges, last).into_iter())
+        .map(|(node, ports)| (node, ports.iter().all(|port| **port == error)))
         .collect();
     if let Some(port) = through {
         nodes.insert(last, *port == error);

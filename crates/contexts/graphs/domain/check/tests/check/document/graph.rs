@@ -238,6 +238,49 @@ fn a_node_s_edges_come_in_the_document_s_order_with_their_guards() {
     assert_eq!(leaving("main"), Vec::<String>::new());
 }
 
+/// A node may read each node from which a path of edges leads to it, each with the ports of
+/// which an edge enters it or another such node; a node that no edge enters, and an id that
+/// names no node, read none.
+///
+/// Scenario: the wait says `on_error: continue`, and an edge from its port `error` enters the
+/// last transform; what the last transform, the wait, the start and `refund` may read is asked.
+///
+/// Expected behavior:
+/// - the last transform may read `amount` by `main`, `hold` by `error` and `main`, `route` by
+///   `large` and `small`, and `start` by `main`;
+/// - the wait may read `amount` and `start` by `main`, and `route` by `large` alone, since
+///   `small` enters the last transform, which is after the wait;
+/// - the start and `refund` may read none.
+#[test]
+fn a_node_may_read_each_node_before_it_by_the_ports_that_lead_to_it() {
+    let document = changed(document(), "/nodes/3/on_error", Some(json!("continue")));
+    let failed = json!({"from": "hold", "port": "error", "to": "done"});
+    let graph = checked(&changed(document, "/edges/5", Some(failed))).unwrap();
+    let readable = |reader: &str| -> Vec<(&str, Vec<&str>)> {
+        (graph.readable(&name(reader)).into_iter())
+            .map(|(node, ports)| {
+                let ports = ports.into_iter().map(|port| port.0.as_str()).collect();
+                (node.0.as_str(), ports)
+            })
+            .collect()
+    };
+    let done = [
+        ("amount", vec!["main"]),
+        ("hold", vec!["error", "main"]),
+        ("route", vec!["large", "small"]),
+        ("start", vec!["main"]),
+    ];
+    assert_eq!(readable("done"), done);
+    let hold = [
+        ("amount", vec!["main"]),
+        ("route", vec!["large"]),
+        ("start", vec!["main"]),
+    ];
+    assert_eq!(readable("hold"), hold);
+    assert_eq!(readable("start"), Vec::<(&str, Vec<&str>)>::new());
+    assert_eq!(readable("refund"), readable("start"));
+}
+
 /// Returns the trigger `start` of `graph`.
 fn start(graph: &Graph) -> &Trigger {
     let Some(Shape::Trigger(start)) = graph.node(&name("start")).map(Node::shape) else {
