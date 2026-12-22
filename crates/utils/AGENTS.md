@@ -46,6 +46,7 @@ Owns, in the sense of the checks of properties over JSON:
 
 ```sh
 cargo test --package kinegraph-at-once  # what runs a future at once
+cargo test --package kinegraph-number   # the checks of a double as a JSON number
 cargo test --package kinegraph-found    # the checks of a kind found
 cargo test --package kinegraph-pointer  # the checks of a pointer
 cargo test --package kinegraph-nesting  # the checks of nesting
