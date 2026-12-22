@@ -37,7 +37,7 @@ pub struct Step {
 ///
 /// # Errors
 ///
-/// Returns [`NotApplied`]: where a start's graph holds what this build does not carry out, or names a node that is not one of its triggers; where an occurrence that is not a start comes before the run has started; and where the state is of another revision. A step that is not a start returns [`NotApplied::NotCarriedOut`] only where a schema of an effect's kind is one that the validator cannot read, which the start refuses, so a run that started never meets it.
+/// Returns [`NotApplied`]: where a start's graph holds what this build does not carry out, or names a node that is not one of its triggers; where an occurrence that is not a start comes before the run has started; and where the state is of another revision. A step that is not a start returns [`NotApplied::NotCarriedOut`] never: what a graph holds that this build does not carry out is refused at its start.
 pub fn apply(
     graph: &Graph,
     revision: &Digest,
@@ -63,7 +63,7 @@ pub fn apply(
                     space,
                 };
                 let mut state = start(graph, revision, &started, now)?;
-                let mut commands = ready::fire_ready(graph, &mut state, now)?;
+                let mut commands = ready::fire_ready(graph, &mut state, now);
                 commands.extend(end::end(graph, &mut state));
                 Ok(Step { state, commands })
             }
@@ -78,9 +78,9 @@ pub fn apply(
         return Err(NotApplied::OtherRevision);
     }
     let taken = match occurrence {
-        Occurrence::TimerFired { key } => timer_fired(graph, state, key, now)?,
+        Occurrence::TimerFired { key } => timer_fired(graph, state, key, now),
         Occurrence::AttemptSettled { key, settlement } => {
-            attempt_settled(graph, state, key, settlement, now)?
+            attempt_settled(graph, state, key, settlement, now)
         }
         Occurrence::Started {
             run: _,

@@ -7,19 +7,18 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use check::{Choice, DurationSeconds, Effect, Formed, Graph, Guard, Shape};
-use graphs::{ErrorType, Exhausted, Name};
+use graphs::{Exhausted, Name};
 use pointer::Pointer;
 
 use crate::values::configuration::configuration_position;
 use crate::values::guard::case_position;
 use crate::values::reading::{Reader, readable, unread, unread_path};
 use crate::values::{output, transform_value};
-use crate::violation;
 
 /// Why an occurrence was not applied (machine §1). A later build, which takes occurrences that this one does not carry out, adds a case for one that reaches a run that has not ended; this build takes no such occurrence.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotApplied {
-    /// The graph holds what this build does not carry out: each such thing, node by node in the document's order and last the output, as the start walks the graph. A start gives it, and a later step gives it only where a schema of an effect's kind is one that the validator cannot read, which the start refuses.
+    /// The graph holds what this build does not carry out: each such thing, node by node in the document's order and last the output, as the start walks the graph. A start alone gives it.
     NotCarriedOut(Vec<NotCarriedOut>),
     /// The occurrence is not a start, and the run has not started.
     NoRun,
@@ -72,27 +71,6 @@ pub enum NotCarriedOut {
     Hold {
         /// The node.
         node: Name,
-    },
-    /// A schema that an effect's kind states and that the validator cannot read, as one in a draft that it does not read, or with a reference that does not resolve inside it (types §2.5). A checked graph gives none, since the check refuses such a kind, so this case is never met.
-    Schema {
-        /// The node.
-        node: Name,
-        /// Which of its kind's schemas.
-        schema: KindSchema,
-    },
-}
-
-/// A schema that an effect's kind states (manifest §2, §3, errors §4).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum KindSchema {
-    /// `config`, which the configuration is validated against. A checked graph gives no `config` that the validator cannot read, since the check refuses one; the case is here because the machine still builds a validator of its own for `config`.
-    Config,
-    /// The schema of `main`, which a result is validated against.
-    Main,
-    /// The schema of the `details` of a failure that the kind states.
-    Details {
-        /// The failure's error type.
-        error_type: ErrorType,
     },
 }
 
@@ -162,28 +140,11 @@ impl fmt::Display for NotCarriedOut {
             Self::Hold { node } => {
                 write!(formatter, "`exhausted: hold` of the node `{}`", node.0)
             }
-            Self::Schema { node, schema } => match schema {
-                KindSchema::Config => write!(
-                    formatter,
-                    "the `config` of the kind of the node `{}`, which is not read",
-                    node.0
-                ),
-                KindSchema::Main => write!(
-                    formatter,
-                    "the schema of `main` of the node `{}`, which is not read",
-                    node.0
-                ),
-                KindSchema::Details { error_type } => write!(
-                    formatter,
-                    "the schema of the `details` of `{}` of the kind of the node `{}`, which is not read",
-                    error_type.0, node.0
-                ),
-            },
         }
     }
 }
 
-/// Returns nothing where this build carries out all that `graph` holds, or each thing that it does not, node by node in the document's order: each node's own, then the guards of the edges that enter it, and last the output. Of a trigger's `input_mapping`, whose reads may name `event` alone, of a transform's value and of the output, the expressions come with an object's members by their keys, since the graph keeps no order in which they were written, and a list's items in their order; of a choice, its cases' guards in their order; of an effect, the expressions of its configuration by their fields' names, for the same reason, and within a field as a mapping's do, then `exhausted: hold`, then its kind's schemas.
+/// Returns nothing where this build carries out all that `graph` holds, or each thing that it does not, node by node in the document's order: each node's own, then the guards of the edges that enter it, and last the output. Of a trigger's `input_mapping`, whose reads may name `event` alone, of a transform's value and of the output, the expressions come with an object's members by their keys, since the graph keeps no order in which they were written, and a list's items in their order; of a choice, its cases' guards in their order; of an effect, the expressions of its configuration by their fields' names, for the same reason, and within a field as a mapping's do, then `exhausted: hold`.
 pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
     let mut things = Vec::new();
     for (place, node) in graph.nodes().iter().enumerate() {
@@ -258,7 +219,7 @@ fn choice_things(graph: &Graph, place: usize, id: &Name, choice: &Choice) -> Vec
         .collect()
 }
 
-/// Returns what the effect `effect` of the node `id`, at `place` in the document's `nodes`, holds that this build does not carry out: each expression of its configuration whose reads name what the node is given no value of, by the fields' names; `exhausted: hold`; and each of its kind's schemas that the validator cannot read, `config`, then `main`, then the `details` of each stated failure by its error type.
+/// Returns what the effect `effect` of the node `id`, at `place` in the document's `nodes`, holds that this build does not carry out: each expression of its configuration whose reads name what the node is given no value of, by the fields' names; and `exhausted: hold`.
 fn effect_things(graph: &Graph, place: usize, id: &Name, effect: &Effect) -> Vec<NotCarriedOut> {
     let mut things: Vec<NotCarriedOut> = (effect.configuration().iter())
         .flat_map(|(field, formed)| {
@@ -270,30 +231,6 @@ fn effect_things(graph: &Graph, place: usize, id: &Name, effect: &Effect) -> Vec
         Exhausted::Fail => {}
         Exhausted::Hold => things.push(NotCarriedOut::Hold { node: id.clone() }),
     }
-    let details = (effect.failures().iter()).filter_map(|(error_type, stated)| {
-        stated.details.as_ref().map(|details| {
-            (
-                KindSchema::Details {
-                    error_type: error_type.clone(),
-                },
-                details,
-            )
-        })
-    });
-    let schemas = [
-        (KindSchema::Config, effect.config_schema()),
-        (KindSchema::Main, effect.main_schema()),
-    ]
-    .into_iter()
-    .chain(details);
-    things.extend(
-        schemas
-            .filter(|(_, schema)| !violation::is_read(schema))
-            .map(|(schema, _)| NotCarriedOut::Schema {
-                node: id.clone(),
-                schema,
-            }),
-    );
     things
 }
 
