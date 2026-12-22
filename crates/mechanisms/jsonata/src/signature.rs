@@ -206,6 +206,12 @@ const TEXT_FIRST: [&str; 5] = [
     "substringBefore",
 ];
 
+/// The function whose one argument `jsonata-core` takes for its second place, whatever that
+/// argument holds, so that a call with one argument takes the context for its first:
+/// `$sift(nothing)` at `[1]` gives `[]`, where its signature lets a missing argument stand in
+/// the first place.
+const CALLBACK_ALONE: &str = "sift";
+
 /// What one of `JSONata`'s functions takes: its signature. What it says that the function
 /// gives is read and not kept: `JSONata` gives a list of one as its item, so a signature's
 /// `a<s>` gives a text as often as a list.
@@ -257,17 +263,20 @@ impl Signature {
     /// counted from the second place, as `JSONata` matches the types of the arguments
     /// against the places, the first place left out where nothing fits it; a typing that
     /// fits neither way is refused, and takes nothing. A signature with no `-` takes none.
-    /// As `jsonata-core` does, a last argument that is missing and stands at an optional
-    /// place is dropped before the match, but never the first; and a call with one argument
-    /// of `$contains`, `$replace`, `$split`, `$substringAfter` or `$substringBefore` takes
-    /// the context, which it is given first where it is a text, and else as its signature
-    /// says.
+    /// `jsonata-core` departs from the signatures three times, and the answer goes as it
+    /// does: a last argument that is missing and stands at an optional place is dropped
+    /// before the match, but never the first; a call with one argument of `$contains`,
+    /// `$replace`, `$split`, `$substringAfter` or `$substringBefore` takes the context,
+    /// whatever that argument holds, since the context is put before it where it is a
+    /// text, so that one that no place accepts, as `$contains(2)`, is told to take it; and
+    /// a call of `$sift` with one argument takes the context, whatever that argument holds.
     #[must_use]
     pub fn takes_context(&self, written: &[Types]) -> TakesContext {
         if !self.parameters.iter().any(Parameter::context) {
             return TakesContext::No;
         }
-        if written.len() == 1 && TEXT_FIRST.contains(&self.name) {
+        let one = written.len() == 1;
+        if one && (TEXT_FIRST.contains(&self.name) || self.name == CALLBACK_ALONE) {
             return TakesContext::Yes;
         }
         let mut seen = Seen::default();

@@ -164,7 +164,7 @@ fn holds_its_shift(signature: &Signature) {
 /// Scenario: each of the 60 signatures, sorted by name and each found by its name; for each, a call with each type in each place, calls of each count about the places that may not be left out, and a call that leaves out a place marked `-`.
 ///
 /// Expected behavior:
-/// - there are 60, the five that an expression may not name are not among them, and each is found by its name;
+/// - there are 60, the five that an expression may not name are not among them, and each is found by its name: the count is what holds every row of the table to parse, since a row that does not is left out in silence;
 /// - a call with a type in a place is refused by the signature, with `T0410` or `T0412`, exactly where the place does not accept the type, but for a missing last argument at an optional place, which is dropped;
 /// - a call that writes each place that may not be left out is taken, one that leaves one of those out is refused at a context that is no text, and one past the last place is refused, but for `$zip`'s, which takes one or more;
 /// - a call that leaves out a first place marked `-`, and writes each place after it where that is told to take the context, else only those that may not be left out, is told to take its context, and gives what the call that writes the context first gives; written, that place is told to take none, and the call gives the same over another context.
@@ -231,14 +231,15 @@ fn a_call_takes_its_context_by_every_typing_by_none_or_undecided() {
     }
 }
 
-/// `jsonata-core` departs from the signatures twice, and a call's context is told as it does: it drops a last argument that is missing and stands at an optional place, but never the first; and it gives `$contains`, `$replace`, `$split`, `$substringAfter` and `$substringBefore` the context before their one argument where it is a text.
+/// `jsonata-core` departs from the signatures three times, and a call's context is told as it does: it drops a last argument that is missing and stands at an optional place, but never the first; it gives `$contains`, `$replace`, `$split`, `$substringAfter` and `$substringBefore` the context before their one argument where it is a text; and it takes the one argument of `$sift` for its second place, whatever it holds.
 ///
-/// Scenario: `$substring(2, 3, nothing)` and `$substring(p, 2, nothing)`; then `$replace("a")` and each of the five with one argument of any type.
+/// Scenario: `$substring(2, 3, nothing)` and `$substring(p, 2, nothing)`; then `$replace("a")` and each of the five with one argument of any type; then `$sift(nothing)`, and `$sift(p)` with `p` any value of JSON or missing.
 ///
 /// Expected behavior:
 /// - at `"abcdef"`, `$substring(2, 3, nothing)` gives `"cde"`, as `$substring("abcdef", 2, 3)` does, and `$substring(p, 2, nothing)` is undecided, as `$substring(p, 2)` is;
 /// - `$replace("a")` is taken at a text and refused at an object, by its count;
-/// - each of the five, with one argument of any type, takes its context.
+/// - each of the five, with one argument of any type, takes its context;
+/// - `$sift(nothing)` gives `[]` at `[1]` and `null` at `null`, so it sifts its context, and `$sift(p)` takes its context.
 #[test]
 fn a_call_takes_its_context_as_jsonata_core_gives_it_beyond_the_signatures() {
     let number = Types::of(&json!(2));
@@ -277,4 +278,13 @@ fn a_call_takes_its_context_as_jsonata_core_gives_it_beyond_the_signatures() {
             );
         }
     }
+    assert_eq!(
+        called("sift", &["nothing"], &json!([1])),
+        Ok(JValue::array(Vec::new()))
+    );
+    assert_eq!(called("sift", &["nothing"], &json!(null)), Ok(JValue::Null));
+    assert_eq!(
+        Signature::of("sift").unwrap().takes_context(&[Types::JSON]),
+        TakesContext::Yes
+    );
 }
