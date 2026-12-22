@@ -4,7 +4,7 @@ What a reader is shown of a run: what its record holds, who writes it and when, 
 
 ## 1. A record
 
-A run's *record* is what a reader is shown of the run. It is a reading of the run's state (machine §7), with what its runner saw beside it: the instants, the worker that took an attempt, and who started the run. It keeps what the state held and holds no longer, such as the configuration of a firing that has settled, and what an occurrence or a command carried that the state never kept: an earlier attempt's failure, a refused message's payload, what an approval asked.
+A run's *record* is what a reader is shown of the run. It is a reading of the run's state (machine §7), with what its runner saw beside it: at the start, the workflow's name, the start's key and who started the run; at each step, its instant; and of an attempt, the worker that took it and the instant at which it was handed out. It keeps what the state held and holds no longer, such as the configuration of a firing that has settled, and what an occurrence or a command carried that the state never kept: an earlier attempt's failure, a refused message's payload, what an approval asked.
 
 A record is not what a run goes on from. A run goes on from the occurrences that its runner kept and from its snapshots (foundations, statement 3). No reader is shown those, and nothing that decides what a run does reads a record. So a record may be behind its run for a moment, and it is never ahead of it.
 
