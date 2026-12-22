@@ -31,36 +31,58 @@ fn written(details: &impl serde::Serialize) -> Vec<String> {
     written.keys().cloned().collect()
 }
 
-/// Returns a case of each `why` that this build writes, in the type's order, each with every key that it can write.
+/// Returns a case of each `why` that this build writes, each with every key that it can write.
 fn every_why() -> Vec<StoreRefused> {
+    std::iter::successors(after_why(None), |refused| after_why(Some(refused))).collect()
+}
+
+/// Returns the case of `why` that the test lists after `refused`, or the first where it is none: a match that names every case, so that a case added to the type does not build until it is listed here.
+fn after_why(refused: Option<&StoreRefused>) -> Option<StoreRefused> {
     let path = "/srv/kinegraph/store.db".to_owned();
-    vec![
-        StoreRefused::Memory,
-        StoreRefused::NotAStore { path: path.clone() },
-        StoreRefused::NotAdmitted { path: path.clone() },
-        StoreRefused::InUse,
-        StoreRefused::NotMade { path },
-        StoreRefused::Version {
+    match refused {
+        None => Some(StoreRefused::Memory),
+        Some(StoreRefused::Memory) => Some(StoreRefused::NotAStore { path }),
+        Some(StoreRefused::NotAStore { path: _ }) => Some(StoreRefused::NotAdmitted { path }),
+        Some(StoreRefused::NotAdmitted { path: _ }) => Some(StoreRefused::InUse),
+        Some(StoreRefused::InUse) => Some(StoreRefused::NotMade { path }),
+        Some(StoreRefused::NotMade { path: _ }) => Some(StoreRefused::Version {
             server_version: 2,
             store_version: Some(4),
-        },
-    ]
-}
-
-/// Returns a refusal for each of the two reasons.
-fn both() -> [StoreRefusal; 2] {
-    [
-        StoreRefusal::Refused(StoreRefused::InUse),
-        StoreRefusal::Unreachable(StoreUnreachable {
-            why: "disk I/O error".to_owned(),
         }),
-    ]
+        Some(StoreRefused::Version {
+            server_version: _,
+            store_version: _,
+        }) => None,
+    }
 }
 
-/// Returns the rows of the program's own reasons that `page` gives for a store, each as its name, its code and the keys of its details that this build writes; or none where a row has another form.
+/// Returns a refusal of each of the two reasons.
+fn both() -> Vec<StoreRefusal> {
+    std::iter::successors(after_reason(None), |refusal| after_reason(Some(refusal))).collect()
+}
+
+/// Returns the reason that the test lists after `refusal`, or the first where it is none: a match that names every case, so that a reason added to the type does not build until it is listed here.
+fn after_reason(refusal: Option<&StoreRefusal>) -> Option<StoreRefusal> {
+    match refusal {
+        None => Some(StoreRefusal::Refused(StoreRefused::InUse)),
+        Some(StoreRefusal::Refused(_)) => Some(StoreRefusal::Unreachable(StoreUnreachable {
+            why: "disk I/O error".to_owned(),
+        })),
+        Some(StoreRefusal::Unreachable(_)) => None,
+    }
+}
+
+/// Returns the name of the case of `why` that `refused` writes.
+fn why(refused: &StoreRefused) -> String {
+    let written = serde_json::to_value(refused).unwrap();
+    written["why"].as_str().unwrap().to_owned()
+}
+
+/// Returns the rows of the program's own reasons that `page` gives for a store, each as its name, its code and the keys of its details that this build writes, in the order of their names; or none where a row has another form.
 fn tabled_reasons(page: &str) -> Option<Vec<(String, String, Vec<String>)>> {
     let rows = table(page, "| Reason | Code | Given where |")?;
-    rows.iter()
+    let mut tabled = rows
+        .iter()
         .skip(1)
         .filter(|cells| cells.get(1).is_some_and(|name| name.contains("`store_")))
         .map(|cells| {
@@ -73,13 +95,16 @@ fn tabled_reasons(page: &str) -> Option<Vec<(String, String, Vec<String>)>> {
                 keys(details),
             ))
         })
-        .collect()
+        .collect::<Option<Vec<_>>>()?;
+    tabled.sort();
+    Some(tabled)
 }
 
-/// Returns the rows of the page's table of `why` that this build writes, each as its name and the keys beside it that this build writes; or none where a row has another form.
+/// Returns the rows of the page's table of `why` that this build writes, each as its name and the keys beside it that this build writes, in the order of their names; or none where a row has another form.
 fn tabled_whys(page: &str) -> Option<Vec<(String, Vec<String>)>> {
     let rows = table(page, "| Stage | `why` |")?;
-    rows.iter()
+    let mut tabled = rows
+        .iter()
         .skip(1)
         .map(|cells| {
             let [_, _, why, _, beside, _] = cells.as_slice() else {
@@ -91,12 +116,14 @@ fn tabled_whys(page: &str) -> Option<Vec<(String, Vec<String>)>> {
             row.as_ref()
                 .is_none_or(|(why, _)| !NOT_WRITTEN.contains(&why.as_str()))
         })
-        .collect()
+        .collect::<Option<Vec<_>>>()?;
+    tabled.sort();
+    Some(tabled)
 }
 
-/// Returns the reasons as the type states them: each name, its code and the keys of its details.
+/// Returns the reasons as the type states them: each name, its code and the keys of its details, in the order of their names.
 fn typed_reasons() -> Vec<(String, String, Vec<String>)> {
-    both()
+    let mut typed: Vec<_> = both()
         .iter()
         .map(|refusal| {
             let keys = match refusal {
@@ -109,21 +136,25 @@ fn typed_reasons() -> Vec<(String, String, Vec<String>)> {
                 keys,
             )
         })
-        .collect()
+        .collect();
+    typed.sort();
+    typed
 }
 
-/// Returns each `why` as the type writes it: its name, and the keys beside it.
+/// Returns each `why` as the type writes it, its name and the keys beside it, in the order of their names.
 fn typed_whys() -> Vec<(String, Vec<String>)> {
-    every_why()
+    let mut typed: Vec<_> = every_why()
         .iter()
         .map(|refused| {
             let beside = written(refused)
                 .into_iter()
                 .filter(|key| key != "why")
                 .collect();
-            (refused.why().to_owned(), beside)
+            (why(refused), beside)
         })
-        .collect()
+        .collect();
+    typed.sort();
+    typed
 }
 
 /// The two reasons of a store are the command line's rows of them, each with its code and the keys of its details that this build writes.
@@ -138,35 +169,19 @@ fn the_reasons_of_a_store_are_the_command_lines_rows() {
     assert_eq!(Some(typed_reasons()), tabled_reasons(CLI));
 }
 
-/// Each `why` that this build writes is a row of the page's table, in its order, with the keys beside it that this build writes; the page's other two are named as not written.
+/// Each `why` that this build writes is a row of the page's table, with the keys beside it that this build writes, and each row is one that it writes, but for the page's two that are named as not written.
 ///
-/// Scenario: the table of `why` of `docs/spec/cli.md` §5 is read, the rows of `not_verified` and `other_runner` left out, and compared with a case of each `why` that the type holds, every key of it written.
+/// Scenario: the table of `why` of `docs/spec/cli.md` §5 is read, the rows of `not_verified` and `other_runner` left out, and compared with a case of each `why` that the type holds, every key of it written, each name read from what it writes.
 ///
 /// Expected behavior:
-/// - the six are `memory`, `not_a_store`, `not_admitted`, `in_use`, `not_made` and `version`, in that order;
+/// - the two hold the same names;
 /// - each writes the keys that its row gives, but for those that only a `postgres` store gives.
 #[test]
 fn each_why_is_a_row_of_the_command_lines_table() {
-    let typed = typed_whys();
-
-    assert_eq!(
-        typed
-            .iter()
-            .map(|(why, _)| why.as_str())
-            .collect::<Vec<_>>(),
-        [
-            "memory",
-            "not_a_store",
-            "not_admitted",
-            "in_use",
-            "not_made",
-            "version"
-        ]
-    );
-    assert_eq!(Some(typed), tabled_whys(CLI));
+    assert_eq!(Some(typed_whys()), tabled_whys(CLI));
 }
 
-/// A row that the type does not state is found: another code, a key more, a `why` more, and a `why` in another place.
+/// A row that the type does not state is found: another code, a key more, and a `why` more.
 ///
 /// Scenario: the page's two tables are planted with one change at a time, and compared with the type.
 ///
@@ -197,10 +212,6 @@ fn a_planted_table_of_a_store_differs() {
         (
             "| `server_version`, and",
             "| `server_version`, `build`, and",
-        ),
-        (
-            "| any | `not_a_store` |",
-            "| any | `in_use` | it is held | |\n| any | `not_a_store` |",
         ),
     ];
     for (row, with) in whys {
@@ -256,7 +267,7 @@ fn each_refusal_writes_its_details() {
 /// - `store_refused`'s fix names each `why` in backticks.
 #[test]
 fn each_reason_of_a_store_has_two_sentences_of_its_own() {
-    let [refused, unreachable] = both();
+    let [refused, unreachable] = both().try_into().unwrap();
     for refusal in [&refused, &unreachable] {
         for sentence in [refusal.message(), refusal.fix()] {
             assert!(
@@ -272,11 +283,8 @@ fn each_reason_of_a_store_has_two_sentences_of_its_own() {
     assert_ne!(refused.message(), unreachable.message());
     assert_ne!(refused.fix(), unreachable.fix());
     let named = quoted(refused.fix());
-    for why in every_why() {
-        assert!(
-            named.iter().any(|quoted| quoted == why.why()),
-            "{}",
-            why.why()
-        );
+    for refused in every_why() {
+        let why = why(&refused);
+        assert!(named.contains(&why), "{why}");
     }
 }

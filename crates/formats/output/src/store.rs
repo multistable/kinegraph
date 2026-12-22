@@ -119,24 +119,6 @@ pub enum StoreRefused {
     },
 }
 
-impl StoreRefused {
-    /// Returns the case's name, as `why` writes it.
-    #[must_use]
-    pub const fn why(&self) -> &'static str {
-        match self {
-            Self::Memory => "memory",
-            Self::NotAStore { path: _ } => "not_a_store",
-            Self::NotAdmitted { path: _ } => "not_admitted",
-            Self::InUse => "in_use",
-            Self::NotMade { path: _ } => "not_made",
-            Self::Version {
-                server_version: _,
-                store_version: _,
-            } => "version",
-        }
-    }
-}
-
 /// The details of `store_unreachable`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct StoreUnreachable {
