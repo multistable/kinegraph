@@ -7,7 +7,7 @@ use std::borrow::Cow;
 
 use access::Whoami;
 use graphs::{Document, LockFile, Manifest};
-use runs::{Beat, BeatReply, Settle, SettleReply, Take, TakeReply, record};
+use runs::{Beat, BeatReply, SecretNotFound, Settle, SettleReply, Take, TakeReply, record};
 use schemars::transform::RecursiveTransform;
 use schemars::{JsonSchema, Schema, SchemaGenerator, generate::SchemaSettings, json_schema};
 use serde_json::{Map, Value, json};
@@ -78,7 +78,7 @@ pub fn generated() -> Vec<Generated> {
     ]
 }
 
-/// The worker's three calls, which one file states: the body of each and its reply, each under `$defs`, where a reader takes the one that it reads or writes.
+/// The worker's three calls, which one file states: the body of each and its reply, each under `$defs`, where a reader takes the one that it reads or writes. The details of `secret.not_found`, which a worker's library writes as a failure's, stand under `$defs` too, and in no call.
 struct WorkerCalls;
 
 impl JsonSchema for WorkerCalls {
@@ -87,8 +87,8 @@ impl JsonSchema for WorkerCalls {
     }
 
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
-        json_schema!({
-            "description": "What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and its reply, each under `$defs`. A body or a reply is judged by the definition of its own; any of them passes this one.",
+        let calls = json_schema!({
+            "description": "What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and its reply, each under `$defs`. A body or a reply is judged by the definition of its own; any of them passes this one. Under `$defs` too, and in no call, stand the details of `secret.not_found` (errors §3.1), which a worker's library writes as a failure's `details`.",
             "anyOf": [
                 generator.subschema_for::<Take>(),
                 generator.subschema_for::<TakeReply>(),
@@ -97,7 +97,10 @@ impl JsonSchema for WorkerCalls {
                 generator.subschema_for::<Settle>(),
                 generator.subschema_for::<SettleReply>(),
             ],
-        })
+        });
+        // Stated under `$defs` alone, after the calls: a failure's details are no call's body, so the root does not take them.
+        let _ = generator.subschema_for::<SecretNotFound>();
+        calls
     }
 }
 
