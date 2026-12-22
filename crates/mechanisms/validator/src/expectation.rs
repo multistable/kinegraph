@@ -61,15 +61,10 @@ impl Unmet {
     /// ```
     #[must_use]
     pub fn found_in_words(&self) -> Option<&'static str> {
-        match self.found {
-            Found::Null => word("null"),
-            Found::Boolean => word("boolean"),
-            Found::Number => word("number"),
-            Found::String => word("string"),
-            Found::Array => word("array"),
-            Found::Object => word("object"),
-            Found::Missing => None,
+        if self.found == Found::Missing {
+            return None;
         }
+        word(&self.found.to_string())
     }
 }
 
