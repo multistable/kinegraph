@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 from pydantic import JsonValue, ValidationError
+from schemas import definition, validate
 from shop import INVENTED, handed
 
 from kinegraph.runs.calls import EffectJob, Failure, SecretRead
@@ -153,7 +154,7 @@ def test_a_secret_with_no_value_fails_its_attempt_with_what_was_not_found(
 
     Expected behavior:
     - the failure is `secret.not_found`, which another attempt may not mend, and its details
-      name the secret and say what was not found;
+      name the secret and say what was not found, as the worker's contract states them;
     - its message names the secret, and no path.
     """
     folder = secrets(tmp_path, files)
@@ -162,6 +163,7 @@ def test_a_secret_with_no_value_fails_its_attempt_with_what_was_not_found(
 
     assert (failure.type, failure.retryable) == ("secret.not_found", False)
     assert failure.details == {"name": "shop_key", "what": what}
+    validate(failure.details, definition("worker.v1.json", "SecretNotFound"))
     assert "`shop_key`" in failure.message
     assert str(tmp_path) not in failure.message
     assert "shop/" not in failure.message

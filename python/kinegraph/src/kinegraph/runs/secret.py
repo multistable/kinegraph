@@ -28,14 +28,13 @@ import re
 import stat
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from enum import Enum
 from pathlib import Path
 from typing import assert_never
 
 from pydantic import ConfigDict, JsonValue, TypeAdapter
 
 from kinegraph.model import Model
-from kinegraph.runs.calls import EffectJob, Failure
+from kinegraph.runs.calls import EffectJob, Failure, SecretNotFound, SecretWhat
 
 # The text that stands in for a value in what leaves a worker.
 _WITHHELD = "[withheld]"
@@ -72,19 +71,6 @@ class Filled:
     """Each value put in, in the order of the job's `secrets`, which `withheld` takes."""
 
 
-class _What(Enum):
-    """What the library did not find of a secret, as `secret.not_found` says it (errors §3.1)."""
-
-    folder = "folder"
-    """Nothing names a folder of secrets, or what is named is no folder that it can enter."""
-    space = "space"
-    """The folder of secrets holds no folder of the job's space that it can enter."""
-    file = "file"
-    """The space's folder holds no file of the secret's name that it can read."""
-    text = "text"
-    """The secret's file is not UTF-8."""
-
-
 def filled(handed: EffectJob, folder: Path | None) -> Filled | Failure:
     """Returns a job's configuration with its secrets' values in, or the failure of a missing one.
 
@@ -102,7 +88,7 @@ def filled(handed: EffectJob, folder: Path | None) -> Filled | Failure:
     values: list[str] = []
     for read in handed.secrets:
         value = _value(folder, handed.space, read.name)
-        if isinstance(value, _What):
+        if isinstance(value, SecretWhat):
             return _missing(read.name, value)
         values.append(value)
     for put, value in zip(puts, values, strict=True):
@@ -196,22 +182,22 @@ def _place(config: JsonValue, at: str) -> Callable[[str], None]:
     return put
 
 
-def _value(folder: Path | None, space: str, name: str) -> str | _What:
+def _value(folder: Path | None, space: str, name: str) -> str | SecretWhat:
     """Returns a secret's value, read from its file now, or what the library did not find."""
     if folder is None:
-        return _What.folder
+        return SecretWhat.folder
     try:
         with (folder / space / name).open("rb") as file:
             read = file.read()
     except OSError:
         if not _entered(folder):
-            return _What.folder
-        return _What.file if _entered(folder / space) else _What.space
+            return SecretWhat.folder
+        return SecretWhat.file if _entered(folder / space) else SecretWhat.space
     try:
         # Strict, and not `utf-8-sig`: a byte-order mark is part of the value.
         text = read.decode("utf-8")
     except UnicodeDecodeError:
-        return _What.text
+        return SecretWhat.text
     if text.count("\n") == 1 and text.endswith("\n"):
         return text.removesuffix("\n").removesuffix("\r")
     return text
@@ -226,22 +212,22 @@ def _entered(path: Path) -> bool:
     return stat.S_ISDIR(status.st_mode) and os.access(path, os.X_OK)
 
 
-def _missing(name: str, what: _What) -> Failure:
+def _missing(name: str, what: SecretWhat) -> Failure:
     """Returns the failure of a secret whose value is not found, which holds no path."""
     match what:
-        case _What.folder:
+        case SecretWhat.folder:
             said = "nothing names a folder of secrets, or what is named is no folder to enter"
-        case _What.space:
+        case SecretWhat.space:
             said = "the folder of secrets holds no folder of the job's space to enter"
-        case _What.file:
+        case SecretWhat.file:
             said = "the space's folder holds no file of its name to read"
-        case _What.text:
+        case SecretWhat.text:
             said = "its file is not UTF-8"
         case _:
             assert_never(what)
     return Failure(
         type="secret.not_found",
         message=f"No value of the secret `{name}` is found: {said}.",
-        details={"name": name, "what": what.value},
+        details=SecretNotFound(name=name, what=what).model_dump(mode="json"),
         retryable=False,
     )
