@@ -373,9 +373,10 @@ def _address(text: str) -> SplitResult | None:
         address = urlsplit(text)
         _ = address.port
         host = address.hostname or ""
-        named = "[" in text or re.fullmatch(r"[a-z0-9]([a-z0-9.-]*[a-z0-9])?", host) is not None
+        bracketed = address.netloc.startswith("[")
+        named = bracketed or re.fullmatch(r"[a-z0-9]([a-z0-9.-]*[a-z0-9])?", host) is not None
         # A bracketed host is an IPv6 address alone, where the parse takes other forms too.
-        _ = ipaddress.IPv6Address(host) if "[" in text else None
+        _ = ipaddress.IPv6Address(host) if bracketed else None
     except ValueError:
         return None
     if (

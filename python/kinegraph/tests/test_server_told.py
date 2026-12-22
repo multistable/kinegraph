@@ -95,6 +95,8 @@ def test_an_address_of_a_scheme_a_host_and_a_port_is_taken(address: str) -> None
         pytest.param("http://[fe80::1%25eth0]:5463", id="ipv6-zone"),
         pytest.param("http://a.b:0", id="port-0"),
         pytest.param("http://[v1.x]:5463", id="bracketed-not-ipv6"),
+        # Text before a bracket: `urlsplit` refuses it from 3.11.4, and before, the host's form.
+        pytest.param("http://a[::1]:5463", id="text-before-a-bracket"),
     ],
 )
 def test_an_address_of_anything_more_or_less_is_refused(address: str) -> None:
@@ -102,7 +104,8 @@ def test_an_address_of_anything_more_or_less_is_refused(address: str) -> None:
 
     Scenario: the code names each address that holds one thing that an address may not, among them
     white space or a control character after, before and inside, an empty query and an empty
-    fragment, an IPv6 host with a zone, the port 0, and a bracketed host that is no IPv6 address.
+    fragment, an IPv6 host with a zone, the port 0, a bracketed host that is no IPv6 address, and
+    text before a bracketed host.
 
     Expected behavior:
     - the start is refused as `invalid_argument`, whose details name the server, and say how an
