@@ -106,6 +106,7 @@ mod lock;
 mod manifested;
 mod names;
 mod parse;
+mod read;
 mod scan;
 mod structure;
 

@@ -8,13 +8,13 @@ use pointer::Pointer;
 use serde_json::{Map, Value};
 use validator::Validator;
 
-use super::config::Reading;
 use super::example::{self, Holding};
 use super::schemas;
 use crate::attempts;
 use crate::check::list;
 use crate::findings::{Findings, Object};
 use crate::forms::takes::{self, Takes};
+use crate::read::{self, Reading};
 
 /// The fields that an effect's manifest takes, and the five of a process that it is refused
 /// with a sentence of their own (manifest §1).
@@ -89,7 +89,7 @@ pub(super) fn judge(
     let config = config.and_then(|config| findings.schema(&config_at, config).ok());
     let validator = config
         .as_ref()
-        .and_then(|config| super::config::read(findings, &config_at, config, Reading::Config));
+        .and_then(|config| read::validator(findings, &config_at, config, Reading::Config));
     let config = config.filter(|config| configuration(findings, &config_at, config));
     let mut main = None;
     if let Ok(ports) = findings.required(at, object, Object::Effect, "ports") {
@@ -197,7 +197,7 @@ fn ports(
 }
 
 /// Judges an effect's port `main`, at `at`, against `config` and where it stands, where it was
-/// read. Returns the validator of its schema, read once, as `config.rs` reads a schema, where
+/// read. Returns the validator of its schema, read once, as `read.rs` reads a schema, where
 /// nothing in it was refused before; none where it was not read, whose findings stand alone.
 fn main(
     findings: &mut Findings,
@@ -271,7 +271,7 @@ fn main(
         drafted(findings, &at.key("schema"), &schema);
     }
     let at = at.key("schema");
-    (!findings.within(&at)).then(|| super::config::read(findings, &at, &schema, Reading::Main))?
+    (!findings.within(&at)).then(|| read::validator(findings, &at, &schema, Reading::Main))?
 }
 
 /// The one text of `$schema` that this build takes in a port's schema that leaves a position to

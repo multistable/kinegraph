@@ -32,8 +32,8 @@ use crate::forms::takes::{self, Because, Position, Takes};
 use crate::graph::{Effect, Formed, Shape};
 use crate::kinds::Ports;
 use crate::lock::Manifest;
-use crate::lock::config::{self, Reading};
 use crate::lock::schemas;
+use crate::read::{self, Reading};
 
 /// Judges a node of an effect, `object` at `at`, whose kind and version are `written`, by the
 /// kind's `manifest`, and returns its ports, `main` and `error` (manifest §3), at the node, and
@@ -257,7 +257,7 @@ fn kind(value: &Value) -> &'static str {
 /// for a position of a port, or an example's field, holds at any of its positions and may not
 /// hold once it is put in whole at that position of `main`'s schema, where types §2.1 reads it
 /// on its own, as [`unstated`] says; and, where it holds none, the findings of what the
-/// validator does not read in it, as `config.rs` reads a schema (manifest §3): one judge of
+/// validator does not read in it, as `read.rs` reads a schema (manifest §3): one judge of
 /// both. A value of `enum`, `const`, `default` or `examples` is no position. Returns whether it
 /// is refused for neither.
 pub(crate) fn stated_schema(
@@ -274,7 +274,7 @@ pub(crate) fn stated_schema(
             }
         }
     });
-    holds_none && config::read(findings, at, schema, Reading::Stated).is_some()
+    holds_none && read::validator(findings, at, schema, Reading::Stated).is_some()
 }
 
 /// Returns the finding of `keyword` at a position of a schema that a node states for a position of

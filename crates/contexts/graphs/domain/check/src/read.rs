@@ -17,8 +17,8 @@ use pointer::Pointer;
 use serde_json::{Map, Value};
 use validator::{Unread, Validator};
 
-use super::schemas;
 use crate::findings::Findings;
+use crate::lock::schemas;
 
 /// A schema that the check reads, as its findings name it.
 #[derive(Debug, Clone, Copy)]
@@ -53,7 +53,7 @@ impl Reading {
 
 /// Returns the validator of `schema`, the one of `reading` at `at`; none, with a finding, where
 /// a reference in it leads outside it or the validator does not read it.
-pub(crate) fn read(
+pub(crate) fn validator(
     findings: &mut Findings,
     at: &Pointer,
     schema: &Map<String, Value>,
