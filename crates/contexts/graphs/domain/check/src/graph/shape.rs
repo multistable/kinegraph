@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A node's shape, with what the machine reads of its work: each shape's case holds its own
-//! fields, typed where the check has read them, and as the document writes them where a value
-//! may be an expression or a guard.
+//! fields, typed where the check has read them; an effect's configuration by form; and as the
+//! document writes them where any other value may be an expression or a guard.
 
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
@@ -242,7 +242,7 @@ impl Effect {
     }
 
     /// Returns the kind's `config`, as its manifest writes it: the schema of an exact object, which
-    /// the configuration is validated against once its expressions are resolved (types §2.5).
+    /// the configuration is validated against with its reads resolved (types §2.5).
     #[must_use]
     pub fn config_schema(&self) -> &Map<String, Value> {
         &self.config_schema

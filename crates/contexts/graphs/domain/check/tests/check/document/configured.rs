@@ -7,7 +7,7 @@ use graphs::ErrorType;
 use kinegraph_check::{Effect, Formed};
 use serde_json::{Value, json};
 
-use crate::document::{effect, pinged};
+use crate::document::{effect, found, pinged};
 
 /// Returns each field of `effect`'s configuration, by name, with its form: `{"expression": text}`
 /// or `{"literal": value}`.
@@ -98,6 +98,31 @@ fn x_takes_on_config_covers_each_field_and_a_field_s_own_says_again() {
         ),
     ];
     assert_eq!(forms(&ping), given);
+}
+
+/// A field's own `x-takes` holds over `config`'s: what the field's position says is what the
+/// check judges the field by.
+///
+/// Scenario: the kind's `config` says `x-takes: expression`, and declares `note`, a text that
+/// says `x-takes: template` of its own; the node writes the expression `{"$expr": "a"}` in
+/// `note`.
+///
+/// Expected behavior:
+/// - the one finding, at `/nodes/1/with/note`, that this build does not check what a position
+///   that takes a template holds: the field is judged by its own `x-takes`, not taken as an
+///   expression by `config`'s.
+#[test]
+fn a_field_s_own_x_takes_holds_over_config_s() {
+    let config = json!({
+        "type": "object",
+        "x-takes": "expression",
+        "additionalProperties": false,
+        "properties": {"note": {"type": "string", "x-takes": "template"}}
+    });
+    let manifest = json!({"config": config});
+    let refused = pinged(&json!({"with": {"note": {"$expr": "a"}}}), &manifest).unwrap_err();
+    let message = "This build does not check what a position that takes a \"template\" holds.";
+    assert_eq!(refused, [found("/nodes/1/with/note", message)]);
 }
 
 /// An effect gives its kind's `config` as the manifest writes it, which its configuration is held

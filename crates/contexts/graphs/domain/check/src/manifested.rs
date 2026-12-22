@@ -81,8 +81,8 @@ pub(crate) fn judge(
 
 /// Judges `with`, a node's configuration at `at`, by `config`, the schema of an exact object
 /// that the kind's manifest, `stated`, gives it: no field that `config` does not declare, each
-/// that it requires, and in each field a form that its position takes. `with` is an empty
-/// object where the node writes none, at the node.
+/// that `config`'s own `required` names, and in each field a form that its position takes.
+/// `with` is an empty object where the node writes none, at the node.
 fn configuration(
     findings: &mut Findings,
     at: &Pointer,

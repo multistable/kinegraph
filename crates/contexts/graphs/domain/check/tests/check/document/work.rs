@@ -135,7 +135,7 @@ fn each_of_kinegraph_s_own_kinds_gives_its_work_by_its_shape() {
 
 /// An effect's node gives its work by its kind's manifest: its `retry` and `timeout_seconds`
 /// resolved, the schema of `main`, which leaves no position to the node, as the manifest writes
-/// it, and its configuration as written.
+/// it, its configuration by form, its kind's `config`, and the failures that its kind states.
 ///
 /// Scenario: a start and a node of `shop.ping@1` that states no `retry`, no `timeout_seconds`
 /// and no `with`, beside a manifest that states none of them either; then the node is given a
