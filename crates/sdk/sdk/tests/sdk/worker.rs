@@ -85,7 +85,7 @@ fn ended(running: Child, within: Duration) -> Ended {
 
 /// A program asked for its manifests writes the one line, and needs nothing that a worker is told; one whose line cannot be written says so.
 ///
-/// Scenario: the example program is run with `--manifests`, a server's variable that is no address and no space, once with its standard output read and once with it closed before the program writes.
+/// Scenario: the example program is run with `--manifests`, a server's variable that is no address and no space, once with its standard output read and once with it a pipe whose read end is closed before the program starts, so that no write to it can succeed, whichever process runs first.
 ///
 /// Expected behavior:
 /// - read, it ends with status 0 and the lock file of its one kind alone on standard output, one line ended by a line feed, which passes the lock file's schema, and says nothing on standard error;
@@ -98,12 +98,14 @@ fn the_program_writes_its_manifests_or_nothing_and_needs_nothing_it_is_told() {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    let mut closed = program(&["--manifests"], &told)
-        .stdout(Stdio::piped())
+    let (unread, written) = std::io::pipe().unwrap();
+    drop(unread);
+    // The command, which holds the write end, is dropped once the program has started, so that only the program holds it.
+    let closed = program(&["--manifests"], &told)
+        .stdout(written)
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    drop(closed.stdout.take());
 
     let (read, closed) = (ended(read, ALLOWED), ended(closed, ALLOWED));
 
