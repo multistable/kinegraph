@@ -152,6 +152,32 @@ impl Reason {
         }
     }
 
+    /// Returns the challenge that a reply refusing for the reason carries in its header `WWW-Authenticate`, or none. It is `Bearer` for the two reasons of a credential's check, whose 401 API §3 gives, as HTTP asks (API §4). `sender_unproven` is a 401 that the door gives, and carries none.
+    #[must_use]
+    pub const fn challenge(self) -> Option<&'static str> {
+        match self {
+            Self::Unauthenticated | Self::CredentialRefused => Some("Bearer"),
+            Self::KeysUnavailable
+            | Self::ForeignOrigin
+            | Self::UnknownRoute
+            | Self::NotFound
+            | Self::Forbidden
+            | Self::UnsupportedMediaType
+            | Self::TooLarge
+            | Self::Malformed
+            | Self::VersionUnspoken
+            | Self::StartRefused
+            | Self::DeploymentRefused
+            | Self::RunLive
+            | Self::NotOpen
+            | Self::AnswerRefused
+            | Self::MethodNotAllowed
+            | Self::SenderUnproven
+            | Self::Unavailable
+            | Self::InternalError => None,
+        }
+    }
+
     /// Returns the reason's class.
     #[must_use]
     pub const fn class(self) -> Class {

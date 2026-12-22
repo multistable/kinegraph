@@ -172,7 +172,7 @@ impl JsonSchema for Problem {
 
 /// Returns the schema of a reason's details, as a problem of that reason writes them, or none for the reason of which no problem can be made yet: `answer_refused`, which waits for its route.
 ///
-/// No schema closes the details, nor the problem: a client reads past a member that it does not know (API §1, §9). That a problem writes the seven members, and details under its reason's keys alone, is held by the test `a_problem_writes_its_reasons_keys_alone`.
+/// The problem's file closes no object, of the details nor of the problem: a client reads past a member that it does not know (API §1, §9), and the file is written with every object open (see `generated`). The schema that this type states closes none of its own, and states a type of another context as that context does: runs' violation is closed in it. That a problem writes the seven members, and details under its reason's keys alone, is held by the test `a_problem_writes_its_reasons_keys_alone`.
 fn details(reason: Reason, generator: &mut SchemaGenerator) -> Option<Schema> {
     match reason {
         Reason::CredentialRefused => Some(generator.subschema_for::<CredentialRefusedDetails>()),

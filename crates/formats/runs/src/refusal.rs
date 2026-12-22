@@ -33,7 +33,7 @@ use crate::Violation;
 pub struct StartRefusal {
     /// The step that refused the start.
     pub step: StartStep,
-    /// Where the value that the step judged does not pass a schema: what describes it. It is left out where there is none, as where no workflow of the name is live.
+    /// The violation of the value that the step judged, where it does not pass its schema or a value's bound (types §2.5, bounds §1). It is left out where there is none, as where no workflow of the name is live.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub violation: Option<Violation>,
 }
@@ -44,8 +44,8 @@ pub struct StartRefusal {
 pub enum StartStep {
     /// No workflow of the name is live in the space, the workflow has no trigger that takes a start this way, the start names a trigger that is not one of them, or more than one of them takes it and the start names none (starts §1).
     Workflow,
-    /// The event does not pass the trigger's `event_schema`.
+    /// The event does not pass the trigger's `event_schema`, or a value's bound (bounds §1).
     Event,
-    /// The trigger's `input_mapping` cannot be worked out, or the input does not pass the workflow's `input_schema`.
+    /// The trigger's `input_mapping` cannot be worked out, or the input does not pass the workflow's `input_schema` or a value's bound (bounds §1).
     Input,
 }

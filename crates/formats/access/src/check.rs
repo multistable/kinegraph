@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The checks of a credential, by the names that principals §2.1 and §2.3 give them.
+//! A credential's longest (principals §2), and its checks, by the names that principals §2.1 and §2.3 give them.
 //!
 //! A credential that fails one is refused as `credential_refused`, and the refusal names the check and nothing else: neither what was expected nor what the credential holds.
 

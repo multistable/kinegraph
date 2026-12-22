@@ -111,23 +111,75 @@ fn formats(schema: &serde_json::Value, at: &Pointer) -> Vec<Pointer> {
     }
 }
 
-/// No generated file carries a Rust example, which a type's own doc comment would bring into the description that its schema states.
-///
-/// Scenario: every file that the crate generates is searched for a fenced block and for the heading of a doc comment's examples.
-///
-/// Expected behavior:
-/// - no file holds either.
-#[test]
-fn no_generated_file_holds_a_rust_example() {
-    for file in generated() {
-        for mark in ["```", "# Examples"] {
-            assert!(
-                !file.text.contains(mark),
-                "{} holds `{mark}`: move the example off the type's own doc comment, to a method's or to its module's",
-                file.path
-            );
+/// Returns the pointers, from `at` down, at which a file's value holds a text with a line that opens a fenced block, with backticks or with tildes, or that is the heading of a doc comment's examples.
+fn examples(value: &serde_json::Value, at: &Pointer) -> Vec<Pointer> {
+    match value {
+        serde_json::Value::String(text) => {
+            let example = text.lines().map(str::trim_start).any(|line| {
+                line.starts_with("```") || line.starts_with("~~~") || line.starts_with("# Example")
+            });
+            if example {
+                vec![at.clone()]
+            } else {
+                Vec::new()
+            }
+        }
+        serde_json::Value::Object(object) => object
+            .iter()
+            .flat_map(|(key, member)| examples(member, &at.key(key)))
+            .collect(),
+        serde_json::Value::Array(items) => items
+            .iter()
+            .enumerate()
+            .flat_map(|(index, item)| examples(item, &at.index(index)))
+            .collect(),
+        serde_json::Value::Null | serde_json::Value::Bool(_) | serde_json::Value::Number(_) => {
+            Vec::new()
         }
     }
+}
+
+/// No generated file carries an example of a doc comment, which a type's own doc comment would bring into the description that its schema states.
+///
+/// Scenario: every text of every file that the crate generates is read line by line, for a line that opens a fenced block, with backticks or with tildes, and for the heading of a doc comment's examples, `# Example` or `# Examples`; then four descriptions are read the same way, each with one of those marks alone, and a fifth that names all of them inside a line.
+///
+/// Expected behavior:
+/// - no file holds either;
+/// - each of the four is found, at its place: a fence of backticks, a fence of tildes, the heading `# Example`, and a fence that is indented;
+/// - the fifth is not found.
+#[test]
+fn no_generated_file_holds_an_example_of_a_doc_comment() {
+    for file in generated() {
+        let value: serde_json::Value = serde_json::from_str(&file.text).unwrap();
+
+        assert_eq!(
+            examples(&value, &Pointer::root()),
+            Vec::<Pointer>::new(),
+            "{}: move the example off the type's own doc comment, to a method's or to its module's",
+            file.path
+        );
+    }
+
+    let described = |text: &str| {
+        let schema = serde_json::json!({"$defs": {"A": {"description": text}}});
+        examples(&schema, &Pointer::root())
+    };
+    for planted in [
+        "Why.\n\n```\nlet one = 1;\n```",
+        "Why.\n\n~~~\nlet one = 1;\n~~~",
+        "Why.\n\n# Example\n\nSee the module.",
+        "Why.\n\n  ```rust\n  let one = 1;\n  ```",
+    ] {
+        assert_eq!(
+            described(planted),
+            [Pointer::root().key("$defs").key("A").key("description")],
+            "{planted}"
+        );
+    }
+    assert_eq!(
+        described("A line may name ```, ~~~ or # Example inside it."),
+        Vec::<Pointer>::new()
+    );
 }
 
 /// No generated schema asserts a `format`, which the engine never asserts.

@@ -918,7 +918,7 @@
           "description": "The step that refused the start."
         },
         "violation": {
-          "description": "Where the value that the step judged does not pass a schema: what describes it. It is left out where there is none, as where no workflow of the name is live.",
+          "description": "The violation of the value that the step judged, where it does not pass its schema or a value's bound (types §2.5, bounds §1). It is left out where there is none, as where no workflow of the name is live.",
           "$ref": "#/$defs/Violation"
         }
       },
@@ -937,12 +937,12 @@
         {
           "type": "string",
           "const": "event",
-          "description": "The event does not pass the trigger's `event_schema`."
+          "description": "The event does not pass the trigger's `event_schema`, or a value's bound (bounds §1)."
         },
         {
           "type": "string",
           "const": "input",
-          "description": "The trigger's `input_mapping` cannot be worked out, or the input does not pass the workflow's `input_schema`."
+          "description": "The trigger's `input_mapping` cannot be worked out, or the input does not pass the workflow's `input_schema` or a value's bound (bounds §1)."
         }
       ],
       "description": "A step of a start's judging that can refuse it, by the name that starts §2 gives it, in the page's order. The first step, a key that the start carries already, answers with a run and refuses nothing."

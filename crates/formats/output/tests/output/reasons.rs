@@ -171,6 +171,30 @@ fn a_planted_list_of_reasons_fails_its_schema() {
     }
 }
 
+/// The two reasons of a credential's check state the challenge `Bearer`, and no other reason states one (API §4).
+///
+/// Scenario: every reason is asked for the challenge that a reply refusing for it carries.
+///
+/// Expected behavior:
+/// - `unauthenticated` and `credential_refused` state `Bearer`, and each is a 401;
+/// - every other reason states none, `sender_unproven`, the third 401, and `start_refused` among them.
+#[test]
+fn the_two_reasons_of_a_credential_s_check_state_the_bearer_challenge_and_no_other_does() {
+    for reason in Reason::ALL {
+        let of_a_check = [Reason::Unauthenticated, Reason::CredentialRefused].contains(&reason);
+        assert_eq!(
+            reason.challenge(),
+            of_a_check.then_some("Bearer"),
+            "{}",
+            reason.name()
+        );
+        assert!(reason.challenge().is_none() || reason.status() == 401);
+    }
+    assert_eq!(Reason::SenderUnproven.status(), 401);
+    assert_eq!(Reason::SenderUnproven.challenge(), None);
+    assert_eq!(Reason::StartRefused.challenge(), None);
+}
+
 /// The list of reasons names every reason, in the table's order, with what a problem of it says each time, and passes its schema.
 ///
 /// Scenario: the list that `GET /v1/reasons` answers is written as JSON, and the file that the crate generates for it is read.
@@ -197,9 +221,7 @@ fn the_list_names_every_reason_with_what_it_says() {
         Reason::ALL.map(Reason::name),
         "every reason, in order"
     );
-    for listed in ["start_refused", "deployment_refused", "answer_refused"] {
-        assert!(names.contains(&listed), "{listed}");
-    }
+    assert!(names.contains(&Reason::AnswerRefused.name()));
     assert_eq!(
         written["items"][6],
         json!({

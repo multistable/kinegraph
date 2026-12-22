@@ -149,9 +149,9 @@ class StartStep(StrEnum):
     workflow = "workflow"
     """No workflow of the name is live in the space, the workflow has no trigger that takes a start this way, the start names a trigger that is not one of them, or more than one of them takes it and the start names none (starts §1)."""
     event = "event"
-    """The event does not pass the trigger's `event_schema`."""
+    """The event does not pass the trigger's `event_schema`, or a value's bound (bounds §1)."""
     input = "input"
-    """The trigger's `input_mapping` cannot be worked out, or the input does not pass the workflow's `input_schema`."""
+    """The trigger's `input_mapping` cannot be worked out, or the input does not pass the workflow's `input_schema` or a value's bound (bounds §1)."""
 
 
 class Violation(Model):
@@ -304,7 +304,7 @@ class StartRefusal(Model):
     step: StartStep
     """The step that refused the start."""
     violation: Violation | None = None
-    """Where the value that the step judged does not pass a schema: what describes it. It is left out where there is none, as where no workflow of the name is live."""
+    """The violation of the value that the step judged, where it does not pass its schema or a value's bound (types §2.5, bounds §1). It is left out where there is none, as where no workflow of the name is live."""
 
 
 class DeploymentAloneRefusal(Model):
