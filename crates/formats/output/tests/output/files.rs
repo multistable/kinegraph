@@ -111,6 +111,74 @@ fn formats(schema: &serde_json::Value, at: &Pointer) -> Vec<Pointer> {
     }
 }
 
+/// Returns the pointers, from `at` down, at which a file's value holds a text with a mark of a doc comment's example: a fence, of backticks or of tildes, wherever it stands; a line that opens with four spaces or a tab, as an indented block does; or the heading of the examples, `# Example` or `# Examples`.
+fn examples(value: &serde_json::Value, at: &Pointer) -> Vec<Pointer> {
+    match value {
+        serde_json::Value::String(text) => {
+            let fenced = text.contains("```") || text.contains("~~~");
+            let marked = text.lines().any(|line| {
+                line.starts_with("    ") || line.starts_with('\t') || line.starts_with("# Example")
+            });
+            if fenced || marked {
+                vec![at.clone()]
+            } else {
+                Vec::new()
+            }
+        }
+        serde_json::Value::Object(object) => object
+            .iter()
+            .flat_map(|(key, member)| examples(member, &at.key(key)))
+            .collect(),
+        serde_json::Value::Array(items) => items
+            .iter()
+            .enumerate()
+            .flat_map(|(index, item)| examples(item, &at.index(index)))
+            .collect(),
+        serde_json::Value::Null | serde_json::Value::Bool(_) | serde_json::Value::Number(_) => {
+            Vec::new()
+        }
+    }
+}
+
+/// No generated file carries an example of a doc comment, which a type's own doc comment would bring into the description that its schema states.
+///
+/// Scenario: every text of every file that the crate generates is read for the marks of a doc comment's example: a fence, of backticks or of tildes, wherever it stands; a line that opens with four spaces or a tab; and the heading `# Example` or `# Examples`. Then five descriptions are read the same way, each with one mark alone: a fence of backticks, a fence of tildes, an indented block, the heading, and a fence inside a list's item.
+///
+/// Expected behavior:
+/// - no file holds a mark;
+/// - each of the five is found, at its place.
+#[test]
+fn no_generated_file_holds_an_example_of_a_doc_comment() {
+    for file in generated() {
+        let value: serde_json::Value = serde_json::from_str(&file.text).unwrap();
+
+        assert_eq!(
+            examples(&value, &Pointer::root()),
+            Vec::<Pointer>::new(),
+            "{}: move the example off the type's own doc comment, to a method's or to its module's",
+            file.path
+        );
+    }
+
+    let described = |text: &str| {
+        let schema = serde_json::json!({"$defs": {"A": {"description": text}}});
+        examples(&schema, &Pointer::root())
+    };
+    for planted in [
+        "Why.\n\n```\nlet one = 1;\n```",
+        "Why.\n\n~~~\nlet one = 1;\n~~~",
+        "Why.\n\n    let one = 1;",
+        "Why.\n\n# Example\n\nSee the module.",
+        "Why.\n\n1. ```\n   let one = 1;\n   ```",
+    ] {
+        assert_eq!(
+            described(planted),
+            [Pointer::root().key("$defs").key("A").key("description")],
+            "{planted}"
+        );
+    }
+}
+
 /// No generated schema asserts a `format`, which the engine never asserts.
 ///
 /// Scenario: every schema that the crate generates is searched for the keyword `format`.

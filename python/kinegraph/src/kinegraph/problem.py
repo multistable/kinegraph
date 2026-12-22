@@ -143,6 +143,28 @@ class VersionUnspokenDetails(Model):
     """The versions of the protocol that the server speaks."""
 
 
+class StartStep(StrEnum):
+    """A step of a start's judging that can refuse it, by the name that starts §2 gives it, in the page's order. The first step, a key that the start carries already, answers with a run and refuses nothing."""
+
+    workflow = "workflow"
+    """No workflow of the name is live in the space, the workflow has no trigger that takes a start this way, the start names a trigger that is not one of them, or more than one of them takes it and the start names none (starts §1)."""
+    event = "event"
+    """The event does not pass the trigger's `event_schema`, or a value's bound (bounds §1)."""
+    input = "input"
+    """The trigger's `input_mapping` cannot be worked out, or the input does not pass the workflow's `input_schema` or a value's bound (bounds §1)."""
+
+
+class Violation(Model):
+    """Where a value does not pass, what was expected there, and the kind of value that was found."""
+
+    at: Annotated[str, Field(pattern="^(/([^~/]|~[01])*)*$")]
+    """A JSON Pointer (RFC 6901) to the position in the value, empty where the whole value is meant, as for a bound."""
+    expected: str
+    """What the schema, the bound or the rule expected there."""
+    found: Found
+    """The kind of value that was found there, or `missing` where a required key, or the whole value, is not there."""
+
+
 class Finding(Model):
     """One thing that the check finds wrong in a document, a manifest or a lock file, as it reports one: `at`, a JSON Pointer (RFC 6901) into what it is of, and `message`, one sentence that says what is wrong, and the mend where a page states one (types §3).
 
@@ -274,6 +296,15 @@ class ForbiddenDetails(Model):
     """The permission that the request needs."""
     role: Role | None = None
     """The principal's role in the space. Where a route names no space, it is there only where the credential is for every space."""
+
+
+class StartRefusal(Model):
+    """Why a start was refused: the step that refused it, by the name that starts §2 gives the step, and the violation where there is one (types §2.5). A start that is refused makes no run."""
+
+    step: StartStep
+    """The step that refused the start."""
+    violation: Violation | None = None
+    """The violation of the value that the step judged, where it does not pass its schema or a value's bound (types §2.5, bounds §1). It is left out where there is none, as where no workflow of the name is live."""
 
 
 class DeploymentAloneRefusal(Model):
