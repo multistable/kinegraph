@@ -217,6 +217,47 @@ pub struct Example {
     pub output: Value,
 }
 
+/// What a position of `config` takes, as its schema says with the keyword `x-takes` (manifest §2): one of three words. A position that the keyword does not cover takes a literal alone. A schema is an object of any members, so no type of a manifest holds this: whoever writes the keyword into a schema, or reads it out of one, does so by this set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Takes {
+    /// A literal or an expression.
+    Expression,
+    /// A literal, a template or an expression.
+    Template,
+    /// The read of a secret, alone.
+    Secret,
+}
+
+impl Takes {
+    /// Every word that `x-takes` writes, in the order of manifest §2's table.
+    pub const ALL: [Self; 3] = [Self::Expression, Self::Template, Self::Secret];
+
+    /// Returns the word, as `x-takes` writes it.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Expression => "expression",
+            Self::Template => "template",
+            Self::Secret => "secret",
+        }
+    }
+
+    /// Returns what `text` says that a position takes, or none where it is none of the three words.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_graphs::Takes;
+    ///
+    /// assert_eq!(Takes::written("template"), Some(Takes::Template));
+    /// assert_eq!(Takes::written("literal"), None);
+    /// ```
+    #[must_use]
+    pub fn written(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|takes| takes.word() == text)
+    }
+}
+
 /// The file in which a project keeps the manifests of its kinds, `kinds.lock.json` (manifest §5).
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]

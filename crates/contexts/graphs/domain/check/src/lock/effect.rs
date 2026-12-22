@@ -12,9 +12,8 @@ use super::schemas;
 use crate::attempts;
 use crate::check::list;
 use crate::findings::{Findings, Object};
-use crate::forms::takes::{TAKES, Takes};
+use crate::forms::takes::{self, Takes};
 use crate::forms::{Form, NO_EXPRESSION, form};
-use crate::names;
 
 /// The fields that an effect's manifest takes, and the five of a process that it is refused
 /// with a sentence of their own (manifest §1).
@@ -130,7 +129,7 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
     }
     schemas::positions(config, at, &mut |position, at| {
         let read = match findings
-            .one_of(at, position, "x-takes", &TAKES)
+            .one_of(at, position, "x-takes", &takes::said())
             .ok()
             .flatten()
         {
@@ -297,16 +296,17 @@ fn failures(findings: &mut Findings, at: &Pointer, failures: &Value, namespace: 
     };
     for (error_type, failure) in failures {
         let at = at.key(error_type);
-        if !names::error_type(error_type) {
+        let written = ErrorType::written(error_type);
+        if written.is_none() {
             let message = "This is not an error type, which is two or more parts joined by dots, \
                            each a lower-case letter and then lower-case letters, digits and `_`.";
             findings.add(at.clone(), message.to_owned());
-        } else if EngineErrorType::of(&ErrorType(error_type.clone())).is_some() {
+        } else if written.as_ref().and_then(EngineErrorType::of).is_some() {
             let message = "The engine makes this error type, and a kind's failures are its own \
                            code's alone.";
             findings.add(at.clone(), message.to_owned());
         } else if let Some(namespace) = namespace
-            && error_type.split('.').next() != Some(namespace)
+            && !written.is_some_and(|written| written.opens_with(namespace))
         {
             let quoted = Value::from(namespace);
             let message = format!(

@@ -35,7 +35,6 @@ use validator::Validator;
 use crate::check::list;
 use crate::digest::digest;
 use crate::findings::{Finding, Findings, Object};
-use crate::names;
 use crate::parse::Parsed;
 
 /// A kind's name and its version, each as written: what a lock file holds a manifest by, and a
@@ -379,8 +378,8 @@ fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> Read {
     };
     let config = match shape {
         Some(Written::Effect) => {
-            let namespace = kind.as_ref().and_then(|kind| kind.0.split_once('.'));
-            effect::judge(findings, at, object, namespace.map(|(space, _)| space))
+            let namespace = kind.as_ref().and_then(KindName::namespace);
+            effect::judge(findings, at, object, namespace)
         }
         Some(Written::Process | Written::Trigger) | None => None,
     };
@@ -404,24 +403,22 @@ fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> Read {
 
 /// Returns the kind's name that `value` writes, with a finding where it is none (manifest §1).
 fn kind_name(findings: &mut Findings, at: &Pointer, value: &Value) -> Option<KindName> {
-    let Some(name) = value.as_str().filter(|name| names::kind_name(name)) else {
+    let name = value.as_str().and_then(KindName::written);
+    if name.is_none() {
         let message = "This is not a kind's name, which is a namespace and a dot, and then 1 to \
                        128 of letters, digits, `_`, `.` and `-`.";
         findings.add(at.clone(), message.to_owned());
-        return None;
-    };
-    Some(KindName(name.to_owned()))
+    }
+    name
 }
 
 /// Returns the kind's version that `value` writes, with a finding where it is none.
 fn kind_version(findings: &mut Findings, at: &Pointer, value: &Value) -> Option<KindVersion> {
-    let version = value
-        .as_str()
-        .filter(|version| names::kind_version(version));
+    let version = value.as_str().and_then(KindVersion::written);
     if version.is_none() {
         let message = "This is not a kind's version, which is 1 to 64 of letters, digits, `_`, \
                        `.` and `-`.";
         findings.add(at.clone(), message.to_owned());
     }
-    version.map(|version| KindVersion(version.to_owned()))
+    version
 }
