@@ -3,6 +3,7 @@
 
 use check::Graph;
 use graphs::Name;
+use machine::{NoTrigger, triggered};
 use pointer::Pointer;
 use rehearsals::{Expect, Scenario, Unfit};
 
@@ -10,7 +11,16 @@ use super::stand_ins;
 
 /// Returns the trigger that the scenario's run starts from, where nothing that the scenario names is unfit; else each thing that items 3 to 5 find, at least one, in the page's order.
 pub(super) fn held(scenario: &Scenario, graph: &Graph) -> Result<Name, Vec<Unfit>> {
-    let trigger = named_trigger(scenario.trigger.as_ref(), graph);
+    // Item 3: the trigger that the machine starts the run from, or the reason of the case in which it finds none.
+    let trigger = match triggered(graph, scenario.trigger.as_ref()) {
+        Ok((_, node, _)) => Ok(node.id().clone()),
+        Err(NoTrigger::NotOfTheGraph) => Err(Unfit::UnknownTrigger {
+            at: Pointer::root().key("trigger"),
+        }),
+        Err(NoTrigger::NoneOfSeveral) => Err(Unfit::NoTrigger {
+            at: Pointer::root(),
+        }),
+    };
     let mut reasons: Vec<Unfit> = trigger.as_ref().err().cloned().into_iter().collect();
     if let Some(stand_ins) = &scenario.stand_ins {
         reasons.extend(stand_ins::unfit(stand_ins, graph));
@@ -21,25 +31,6 @@ pub(super) fn held(scenario: &Scenario, graph: &Graph) -> Result<Name, Vec<Unfit
     match trigger {
         Ok(trigger) if reasons.is_empty() => Ok(trigger),
         Ok(_) | Err(_) => Err(reasons),
-    }
-}
-
-/// Returns the trigger that `named` names, where it is one of the graph's triggers, or the graph's one trigger where it names none; else item 3's reason: `unknown_trigger` at `/trigger`, or `no_trigger` at the scenario's root, where the graph has several.
-fn named_trigger(named: Option<&Name>, graph: &Graph) -> Result<Name, Unfit> {
-    let mut triggers = graph.triggers().map(check::Node::id);
-    match named {
-        Some(named) => (triggers.any(|trigger| trigger == named))
-            .then(|| named.clone())
-            .ok_or(Unfit::UnknownTrigger {
-                at: Pointer::root().key("trigger"),
-            }),
-        // The check refuses a document with no trigger, so a checked graph has one or several.
-        None => match (triggers.next(), triggers.next()) {
-            (Some(only), None) => Ok(only.clone()),
-            (Some(_), Some(_)) | (None, _) => Err(Unfit::NoTrigger {
-                at: Pointer::root(),
-            }),
-        },
     }
 }
 
