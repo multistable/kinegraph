@@ -6,11 +6,13 @@
 //! What a position takes against the form of the value written there is one table, in
 //! `takes.rs`, by which a core kind's field, an effect's and a predicate's value are judged.
 //!
-//! What an expression reads, which sources a position may read, and what an expression gives
-//! are not judged here, nor whether a secret is read: a run's start judges the reads, and a
-//! firing fails where a value given does not fit.
+//! What each read names, against the sources that its reader may read, and where a secret is
+//! read, are judged in `reads.rs`, once the document's nodes and edges were read (types §2.2;
+//! document §7, 11 and 14). What an expression gives is not judged here: a firing fails where a
+//! value given does not fit.
 
 mod guard;
+pub(crate) mod reads;
 pub(crate) mod takes;
 
 use graphs::bounds::{MOST_EXPRESSION_CHARACTERS, MOST_EXPRESSION_DEPTH};
@@ -42,7 +44,7 @@ pub(crate) const NO_EXPRESSION: &str = "An expression is an object with the one 
                                         \"$expr\", is not one.";
 
 /// The sources that a path starts at (document §4), by which a literal text that is a path
-/// from one is told from any other text.
+/// from one is told from any other text, and a read that starts at none is refused.
 const SOURCES: [&str; 7] = ["input", "steps", "now", "run", "space", "secrets", "event"];
 
 /// Returns what `value` is written as: a literal, an expression, or an object with the key

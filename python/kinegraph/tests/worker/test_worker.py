@@ -190,15 +190,37 @@ def test_the_program_writes_its_manifests_or_nothing_and_needs_nothing_it_is_tol
 
 
 @pytest.mark.parametrize(
-    ("kinds", "max_jobs", "expected"),
+    ("kinds", "max_jobs", "expected", "message"),
     [
-        pytest.param(1, 0, ("max_jobs", "a whole number from 1 to 100"), id="no-slot"),
-        pytest.param(1, 101, ("max_jobs", "a whole number from 1 to 100"), id="101-slots"),
-        pytest.param(0, 1, ("handlers", "one handler at least"), id="no-kind"),
+        pytest.param(
+            1,
+            0,
+            ("max_jobs", "a whole number from 1 to 100"),
+            "`max_jobs` is 0: name a whole number from 1 to 100",
+            id="no-slot",
+        ),
+        pytest.param(
+            1,
+            101,
+            ("max_jobs", "a whole number from 1 to 100"),
+            "`max_jobs` is 101: name a whole number from 1 to 100",
+            id="101-slots",
+        ),
+        pytest.param(
+            0,
+            1,
+            ("handlers", "one kind at least"),
+            "the worker carries no kind: give it one kind at least",
+            id="no-kind",
+        ),
     ],
 )
 def test_a_worker_of_no_kind_no_slot_or_more_than_take_asks_for_does_not_start(
-    kinds: int, max_jobs: int, expected: tuple[str, str], monkeypatch: pytest.MonkeyPatch
+    kinds: int,
+    max_jobs: int,
+    expected: tuple[str, str],
+    message: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A worker carries a kind at least, and holds from 1 to 100 attempts at once, as `take` asks.
 
@@ -207,7 +229,8 @@ def test_a_worker_of_no_kind_no_slot_or_more_than_take_asks_for_does_not_start(
 
     Expected behavior:
     - its start is refused as `invalid_argument`, whose details name what it was given wrongly and
-      what was expected.
+      what was expected, and whose message says what is wrong and what to set, in the words of
+      the Rust worker's.
     """
     monkeypatch.setattr(sys, "argv", ["worker"])
     carried = [effect("shop.refund@1", examples=EXAMPLES)(plain)] * kinds
@@ -216,7 +239,7 @@ def test_a_worker_of_no_kind_no_slot_or_more_than_take_asks_for_does_not_start(
         Worker(carried, max_jobs=max_jobs).run()
 
     argument, wanted = expected
-    assert refused.value.reason == "invalid_argument"
+    assert (refused.value.reason, str(refused.value)) == ("invalid_argument", message)
     assert refused.value.details == {"argument": argument, "expected": wanted}
 
 

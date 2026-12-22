@@ -154,20 +154,20 @@ fn a_node_s_source_says_whether_it_was_skipped_or_its_upstream_failed() {
     );
 }
 
-/// A read of a node gives only what it emitted on a port that leads to the reader: a node that only another's `error` edge reaches reads no `output` of it, though that node emitted on `main` (types §2.2, rule 4).
+/// A read of a node gives only what it emitted on a port that leads to the reader: a node that only another's `error` edge reaches reads no `output` of it, though that node emitted on `main` (types §2.2, rule 4). The check refuses a read of that `output`, so the node is read whole.
 ///
-/// Scenario: a start, a transform `t` after it that says `on_error: continue` and succeeds, emitting `{"value": 1}` on `main`, which no edge leaves; and a transform `r` that only `t`'s `error` edge enters, under `all_done`, whose value reads `steps.t.output`.
+/// Scenario: a start, a transform `t` after it that says `on_error: continue` and succeeds, emitting `{"value": 1}` on `main`, which no edge leaves; and a transform `r` that only `t`'s `error` edge enters, under `all_done`, whose value reads `steps.t`, whole.
 ///
 /// Expected behavior:
 /// - `t` succeeds and `r` fires, since its one in-edge is not taken and `all_done` takes that;
-/// - `r` emits `{}`: `steps.t.output` gives no value, so its value gives none.
+/// - `r` emits `t`'s firing as its value, with no `output`: it succeeded, was neither skipped nor upstream failed, and has no error.
 #[test]
 fn a_node_reads_no_output_of_a_node_whose_error_edge_alone_leads_to_it() {
     let graph = graph(&document(
         &json!([
             {"id": "start", "kind": "on_start@1"},
             {"id": "t", "kind": "transform@1", "on_error": "continue", "with": {"value": 1}},
-            {"id": "r", "kind": "transform@1", "join": "all_done", "with": {"value": {"$expr": "steps.t.output"}}}
+            {"id": "r", "kind": "transform@1", "join": "all_done", "with": {"value": {"$expr": "steps.t"}}}
         ]),
         &json!([
             {"from": "start", "to": "t"},
@@ -177,7 +177,9 @@ fn a_node_reads_no_output_of_a_node_whose_error_edge_alone_leads_to_it() {
     ));
     let made = step(&graph, None, &started("start", json!({}))).unwrap();
     assert_eq!(emitted(&made.state, "t"), Some(&json!({"value": 1})));
-    assert_eq!(emitted(&made.state, "r"), Some(&json!({})));
+    let firing =
+        json!({"successful": true, "skipped": false, "upstream_failed": false, "error": null});
+    assert_eq!(emitted(&made.state, "r"), Some(&json!({"value": firing})));
 }
 
 /// An expression that fails as it runs fails its transform's firing with `expression.failed`, at the expression's position; a firing that failed and that nothing answers for fails the run with `run.unanswered_failure`, and a node that says `on_error: continue` answers for its own (kinds §2, errors §3.1, §3.3, foundations §2.3).

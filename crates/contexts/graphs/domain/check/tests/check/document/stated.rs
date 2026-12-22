@@ -9,7 +9,7 @@
 use kinegraph_check::Graph;
 use serde_json::{Value, json};
 
-use crate::document::{effect, found, pinged};
+use crate::document::{effect, found, judges_as, pinged};
 
 /// Returns the graph of a start and a node of `shop.ping@1` whose `data_schema` is `stated`,
 /// beside a manifest whose `main` emits `main`, of a configuration that declares `data_schema`,
@@ -22,11 +22,6 @@ fn stating(main: &Value, stated: &Value) -> Result<Graph, Vec<(String, String)>>
     });
     let manifest = json!({"config": config, "ports": {"main": {"schema": main}}});
     pinged(&json!({"with": {"data_schema": stated}}), &manifest)
-}
-
-/// Returns `main`'s schema of the node `ping` in `graph`.
-fn main_schema(graph: &Graph) -> Value {
-    Value::Object(effect(graph, "ping").main_schema().clone())
 }
 
 /// Returns `main`'s schema of an object whose `data` the node states.
@@ -124,19 +119,27 @@ fn a_schema_that_the_validator_does_not_read_is_refused_where_a_node_states_it()
 /// `examples` list one.
 ///
 /// Expected behavior:
-/// - each is taken, and `data` is each as the node writes it.
+/// - each is taken;
+/// - `data` is judged as the node writes it, where the node's schema refuses a value: by the
+///   first three.
 #[test]
 fn defs_alone_and_a_reference_in_enum_const_default_or_examples_are_taken() {
     let referring = json!({"$ref": "#/$defs/s"});
+    let values = [referring.clone(), json!(1)];
     for stated in [
         json!({"type": "object", "$defs": {"s": {"type": "string"}}}),
         json!({"enum": [referring]}),
         json!({"const": referring}),
+    ] {
+        let graph = stating(&data(), &stated).unwrap();
+        let main = effect(&graph, "ping").main_validator();
+        judges_as(main, "/properties/data", &stated, &values);
+    }
+    for stated in [
         json!({"default": referring}),
         json!({"examples": [referring]}),
     ] {
-        let graph = stating(&data(), &stated).unwrap();
-        assert_eq!(main_schema(&graph)["properties"]["data"], stated);
+        assert!(stating(&data(), &stated).is_ok(), "{stated}");
     }
 }
 
@@ -165,13 +168,77 @@ fn under_each(at: &Value, marked: &Value) -> Value {
 /// of text. The node states an integer's schema.
 ///
 /// Expected behavior:
-/// - `main`'s schema is the same with each marked position the integer's schema, but for the
-///   values of `enum`, `const`, `default` and `examples`, each as written, and the property
-///   named `x-stated-by`, which is a property, never the mark, and is kept as written.
+/// - at each marked position that the validator reads as a subschema, `main`'s validator judges
+///   a value as the integer's schema does;
+/// - under `dependencies`, which the validator applies and `Validator::at` does not reach, an
+///   object with the key `a` is judged against the integer's schema written there, and one
+///   without it is not;
+/// - the property named `x-stated-by`, which is a property, never the mark, is judged as the
+///   text's schema written there;
+/// - `const` and `enum` take the mark and refuse another value, each expecting the mark as
+///   written.
 #[test]
 fn a_stated_position_under_each_keyword_is_put_in_and_enum_const_default_and_examples_are_kept() {
     let marked = json!({"x-stated-by": "data_schema"});
     let integer = json!({"type": "integer"});
     let graph = stating(&under_each(&marked, &marked), &integer).unwrap();
-    assert_eq!(main_schema(&graph), under_each(&integer, &marked));
+    let main = effect(&graph, "ping").main_validator();
+    for at in POSITIONS {
+        judges_as(main, at, &integer, &[json!(1), json!("a")]);
+    }
+    let dependencies = |value: &Value| -> Vec<_> {
+        (main.unmet(value).into_iter())
+            .map(|unmet| (unmet.keyword, unmet.keyword_at.as_str().to_owned()))
+            .filter(|(_, keyword_at)| keyword_at.starts_with("/dependencies/"))
+            .collect()
+    };
+    let unmet = [("type".to_owned(), "/dependencies/a/type".to_owned())];
+    assert_eq!(dependencies(&json!({"a": 1})), unmet);
+    assert_eq!(dependencies(&json!({"b": 1})), []);
+    let text = json!({"type": "string"});
+    judges_as(
+        main,
+        "/properties/x-stated-by",
+        &text,
+        &[json!("a"), json!(1)],
+    );
+    let kept = |value: &Value| -> Vec<_> {
+        (main.unmet(value).into_iter())
+            .filter(|unmet| ["const", "enum"].contains(&unmet.keyword.as_str()))
+            .map(|unmet| (unmet.keyword, unmet.expected))
+            .collect()
+    };
+    assert_eq!(kept(&marked), []);
+    let refused = [
+        ("const".to_owned(), Some(marked.clone())),
+        ("enum".to_owned(), Some(json!([marked]))),
+    ];
+    assert_eq!(kept(&json!(true)), refused);
 }
+
+/// The positions at which `under_each` holds a schema that `Validator::at` reaches as a
+/// subschema in the 2020-12 draft: not `additionalItems`, which that draft does not read, and
+/// at which a run holds nothing; nor `dependencies`, which the validator applies and `at` does
+/// not reach, and which the test holds by what the validator judges.
+const POSITIONS: [&str; 20] = [
+    "/additionalProperties",
+    "/items",
+    "/contains",
+    "/not",
+    "/if",
+    "/then",
+    "/else",
+    "/propertyNames",
+    "/unevaluatedItems",
+    "/unevaluatedProperties",
+    "/contentSchema",
+    "/properties/a",
+    "/patternProperties/^a",
+    "/$defs/a",
+    "/definitions/a",
+    "/dependentSchemas/a",
+    "/allOf/0",
+    "/anyOf/0",
+    "/oneOf/0",
+    "/prefixItems/0",
+];

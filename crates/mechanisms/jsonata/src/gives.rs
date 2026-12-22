@@ -8,12 +8,11 @@ use std::sync::Arc;
 use jsonata_core::ast::{AstNode, BinaryOp, PathStep, Stage, UnaryOp};
 use jsonata_core::evaluator::Evaluator;
 use jsonata_core::value::JValue;
-use serde_json::{Number, Value};
+use serde_json::Value;
 
 use crate::path::{Step, index, plain};
 use crate::read::{Read, Within};
 use crate::tree::inside;
-use crate::value::whole;
 
 /// What an expression gives, by the form of its tree. Each case holds what it is worked
 /// out from, its operands, and says what it demands of them; each operand says what it
@@ -409,15 +408,13 @@ fn items(input: &Gives) -> At {
     }
 }
 
-/// Returns the literal `number`, as a whole number where it is one.
+/// Returns the literal `number`, as [`number::json`] makes a JSON number of it, and anything
+/// where it makes none.
 fn literal(number: f64) -> Gives {
-    whole(number)
-        .map(Number::from)
-        .or_else(|| Number::from_f64(number))
-        .map_or_else(
-            || Gives::Unknown(Vec::new()),
-            |number| Gives::Literal(Value::Number(number)),
-        )
+    number::json(number).map_or_else(
+        || Gives::Unknown(Vec::new()),
+        |number| Gives::Literal(Value::Number(number)),
+    )
 }
 
 /// Returns the names that `tree` binds: by `:=`, and by `@` and `#`.

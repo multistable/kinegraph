@@ -8,27 +8,8 @@ use runs::{BeatReply, SettleReply, TakeReply};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use super::beat_body;
 use crate::aids::desk::{Desk, answered};
-use crate::aids::given::{ran, told};
-
-/// Returns the first attempt at a job of `shop.order@1`, as `take` hands it out.
-fn job() -> Value {
-    json!({
-        "key": "k1",
-        "attempt": 1,
-        "kind": "shop.order",
-        "version": "1",
-        "run": "r1",
-        "node": "n1",
-        "tag": "t1",
-        "space": "shop",
-        "given": {"config": {"order_id": "o1"}},
-        "secrets": [],
-        "deadline": "2026-12-22T12:00:00Z",
-        "trace": format!("00-{}-{}-01", "1".repeat(32), "2".repeat(16)),
-    })
-}
+use crate::aids::given::{beat_body, job, ran, told};
 
 /// Returns a value read as a reply's type, as the test's own expectation.
 fn read<R: DeserializeOwned>(value: &Value) -> Answered<R> {
@@ -45,7 +26,13 @@ fn read<R: DeserializeOwned>(value: &Value) -> Answered<R> {
 /// - each reads as the reply without the member: the job, `go_on`, the violation, and `accepted`.
 #[test]
 fn a_member_that_a_reply_does_not_know_is_read_past() {
-    let handed = job();
+    let handed = job(
+        "k1",
+        "shop.order@1",
+        Some("2026-12-22T12:00:00Z".to_owned()),
+        None,
+        &[],
+    );
     let mut later = handed.clone();
     later["later"] = json!({"a": [1]});
     later["given"]["later"] = Value::Null;

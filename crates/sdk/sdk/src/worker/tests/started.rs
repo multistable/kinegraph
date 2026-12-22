@@ -35,15 +35,30 @@ fn not_started(ended: Result<(), NotRun>) -> NotStarted {
 /// Scenario: a worker of one kind is made with 0 slots, and with 101, and one of no kind with one slot; each serves.
 ///
 /// Expected behavior:
-/// - its start is refused as `invalid_argument`, whose details name what it was given wrongly and what was expected.
+/// - its start is refused as `invalid_argument`, whose details name what it was given wrongly and what was expected, and whose message says what is wrong and what to set, in the words of Python's.
 #[test]
 fn a_worker_of_no_kind_no_slot_or_more_than_take_asks_for_does_not_start() {
     let rows = [
-        (1, 0, ("max_jobs", "a whole number from 1 to 100")),
-        (1, 101, ("max_jobs", "a whole number from 1 to 100")),
-        (0, 1, ("carry", "one kind at least")),
+        (
+            1,
+            0,
+            ("max_jobs", "a whole number from 1 to 100"),
+            "`max_jobs` is 0: name a whole number from 1 to 100",
+        ),
+        (
+            1,
+            101,
+            ("max_jobs", "a whole number from 1 to 100"),
+            "`max_jobs` is 101: name a whole number from 1 to 100",
+        ),
+        (
+            0,
+            1,
+            ("carry", "one kind at least"),
+            "the worker carries no kind: give it one kind at least",
+        ),
     ];
-    for (kinds, max_jobs, (argument, expected)) in rows {
+    for (kinds, max_jobs, (argument, expected), message) in rows {
         let mut worker = Worker::default().max_jobs(max_jobs);
         for _ in 0..kinds {
             worker = worker.carry(super::order());
@@ -51,7 +66,10 @@ fn a_worker_of_no_kind_no_slot_or_more_than_take_asks_for_does_not_start() {
 
         let refused = not_started(ran(worker.serve(&told(&[]), pending::<()>())));
 
-        assert_eq!(refused.reason, Unstarted::InvalidArgument);
+        assert_eq!(
+            (refused.reason, refused.to_string()),
+            (Unstarted::InvalidArgument, message.to_owned())
+        );
         let details = [("argument", argument), ("expected", expected)]
             .map(|(key, value)| (key.to_owned(), value.to_owned()));
         assert_eq!(refused.details, details.into_iter().collect());

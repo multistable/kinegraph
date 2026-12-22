@@ -38,8 +38,13 @@ pub enum Unread {
         /// Where the pattern stands in the schema.
         at: Pointer,
     },
-    /// The schema is no schema of its draft: the draft's own schema refuses it at `at`, or its
-    /// root states an `$id` that is no URI, at `/$id`.
+    /// The root states an `$id` that is no URI reference: no text, or text that is not read as
+    /// one, so that the schema has no base to resolve its references against.
+    Id {
+        /// Where the `$id` stands in the schema, `/$id`.
+        at: Pointer,
+    },
+    /// The schema is no schema of its draft: the draft's own schema refuses it at `at`.
     Schema {
         /// Where in the schema the draft's own schema finds it wrong.
         at: Pointer,

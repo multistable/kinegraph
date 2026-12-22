@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What an expression reads (document §4): the sources that its reader is given, built in one place for every expression that a run, or the judging of its start, works out, and the reads that name by their keys what this build gives no value of, which the start refuses: `apply` of a `started` refuses the graph that holds one, whole, as not carried out; and a mapping that gives no value for it, as `input.x` alone does, is refused first, at `input`, by the judging of its start.
+//! What an expression reads (document §4): the sources that its reader is given, built in one place for every expression that a run, or the judging of its start, works out, and the reads that name by their keys what this build gives no value of, which `apply` of a `started` refuses, whole, as not carried out. The check refuses each such read but that of a secret, whole, in an effect's configuration (document §4, §7 items 11 and 14), so that read is the one that a checked graph brings here.
 //!
 //! A node's expressions read `input`, `steps.<id>` of each node before it, `now`, `run` and `space`; the output reads `input` and `steps.<id>` of each node (document §6, types §2.2); and a trigger's `input_mapping` reads `event` alone (document §5). `secrets` is read by no expression that this build works out, since a secret is read only where the work is done outside the machine, and `event` by none but a trigger's `input_mapping`, since a door's key is worked out by no trigger of this build (document §4). So what an expression is given is every source that it may read, and no other, and a read of the whole of it, as a function's call may make, reads what is true.
 
 use std::collections::BTreeSet;
 
-use check::Graph;
+use check::{Graph, NODE_FIELDS, RUN_FIELDS};
 use graphs::Name;
 use jsonata::{Expression, Path, Step};
 use runs::{Firing, Instant, Reached, State};
@@ -23,18 +23,6 @@ pub(crate) enum Reader<'r> {
     /// A trigger's `input_mapping`, worked out as the run starts (document §5). It reads `event` alone, and no node.
     Mapping,
 }
-
-/// The fields of a node's source, in document §4's order: the one statement of their names, which both the source that [`steps`] builds and the reads that [`unread`] judges take.
-const NODE_FIELDS: [&str; 5] = [
-    "output",
-    "successful",
-    "skipped",
-    "upstream_failed",
-    "error",
-];
-
-/// The fields of the source `run`, in document §4's order: the one statement of their names, which both the source that [`node_sources`] builds and the reads that [`unread`] judges take.
-const RUN_FIELDS: [&str; 4] = ["id", "revision", "started_at", "depth"];
 
 /// Returns the ids of the nodes that `reader` may read: of a node's expression, each node from which a path of edges leads to it, its ancestors (types §2.2, rule 1); of the output, every node, since every node of this build is in the root region; of a mapping, none.
 pub(crate) fn readable(graph: &Graph, reader: Reader<'_>) -> BTreeSet<Name> {
