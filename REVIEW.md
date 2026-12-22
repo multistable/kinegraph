@@ -53,7 +53,7 @@ Report each that fails as a Medium finding, with its evidence.
 
 Whoever starts the read chooses it: `medium` for a change to documents alone, `high` by default, `xhigh` for a change to `tools/xtask/`, `tools/hooks/` or `.github/workflows/`. A depth never means a second read.
 
-One whole read, by a reader who wrote none of the change, then a `follow-up` of the fixes alone. A `second` whole read is owed only for a seam, a stored format, or after a High finding.
+One whole read, by a reader who wrote none of the change, then a `follow-up` of the fixes alone. A finding of the `follow-up` that is not High gets its verdict, and a fix of it needs no other read. A `second` whole read is owed only for a seam, a stored format, or after a High finding.
 
 ## The record
 
@@ -69,7 +69,7 @@ For example:
 - first · high · 412 lines · head 1a2b3c4 · 30 min · 4 findings: fixed 3, declined 1, deferred 0
 ```
 
-The head is the exact commit read. Every count is written, zeros too; one finding is `1 finding`. A declined or deferred finding gives its reason on a line beneath.
+The head is the exact commit read, with one exception. A `follow-up` with a finding that was fixed with no other read leaves its line once those fixes are in, and names the head that holds them. That head adds to the commit read those fixes alone, beside a merge of `main` that needed no resolution by hand: any other commit is read. Every count is written, zeros too; one finding is `1 finding`. A declined or deferred finding gives its reason on a line beneath.
 
 ## What a reader never does
 
