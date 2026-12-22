@@ -65,7 +65,7 @@ fn a_switch_s_mode_is_one_of_two_and_each_case_states_its_guard() {
 }
 
 /// A wait states one of its two fields, and a literal length of time is a whole number of
-/// seconds from 1 to 2,592,000; one worked out by an expression is kept as written.
+/// seconds from 1 to 2,592,000; one worked out by an expression is taken, parsed.
 ///
 /// Scenario: the wait is given both fields, then neither; its length is 0, 2,592,001, 1.5, a
 /// text, and an object whose `$expr` is a number; and, in documents that are taken, 1,

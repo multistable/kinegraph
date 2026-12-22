@@ -66,7 +66,7 @@ pub enum NotCarriedOut {
         /// The node.
         node: Name,
     },
-    /// A position that holds an object with the key `$expr` whose text this build does not read: one that is no expression (document §4); or an expression in which `JSONata` reads none, that is past its bound, or that writes what an expression may not (document §4, §7, items 10 and 12). The check keeps an expression as written in this build, so the start refuses each that the check is to refuse.
+    /// A position that holds an object with the key `$expr` whose text this build does not read: one that is no expression (document §4); or an expression in which `JSONata` reads none, that is past its bound, or that writes what an expression may not (document §4, §7, items 10 and 12). The check refuses each such expression before a graph is made, so no checked graph meets this case; it stays while the machine reads a value as the document writes it.
     Unread {
         /// Where it stands: a JSON Pointer into the document.
         position: Pointer,

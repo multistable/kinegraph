@@ -3,8 +3,9 @@
 //!
 //! Depth is counted on the expression as `JSONata`'s grammar reads it, and on no program's
 //! tree: the whole expression is 1, and each form is one deeper than its deepest operand,
-//! but for a path whose steps are names alone, which is 1, parentheses around one
-//! expression, and a binding with `@` or `#`, which add nothing.
+//! but for a literal, a name and a variable, each 1, a path whose steps are each a name, a
+//! variable, `*`, `**` or `%`, which is 1, and parentheses around one expression and a
+//! binding with `@` or `#`, which add nothing (bounds §2).
 //!
 //! The count is taken on the tree that `jsonata-core` gives, which its parser has passed
 //! over once: where that pass has put a step in parentheses, made a path of a step that

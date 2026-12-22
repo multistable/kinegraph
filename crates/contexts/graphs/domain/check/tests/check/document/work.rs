@@ -56,7 +56,7 @@ fn wait<'g>(graph: &'g Graph, id: &str) -> &'g Wait {
 }
 
 /// Each node of kinegraph's own kinds gives its work by its shape, each value that may be an
-/// expression or a guard as the document writes it.
+/// expression, and each guard, by its form.
 ///
 /// Scenario: the document of a start, a transform, a switch, a wait and a transform is checked;
 /// then the start is given an `event_schema` and an `input_mapping`, the first transform a
