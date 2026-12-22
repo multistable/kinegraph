@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-sdk"
+description = "What a kind's work is written with in Rust: `effect`, which works a kind's manifest out of its handler's types, what a handler states and is given, and the worker that carries the kinds and gives their lock file."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# graphs gives the manifest and the lock file, which the library writes. schemars writes the
+# schemas of what a handler takes and gives, and serde and serde_json write and read its values.
+[dependencies]
+graphs.workspace = true
+schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
+serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
+serde_json.workspace = true
+
+# The tests hold each manifest and lock file to the schemas of `contracts/schemas/`, with
+# jsonschema, which fetches nothing since every feature is off, and to the check.
+[dev-dependencies]
+check.workspace = true
+jsonschema = { version = "0.64.1", default-features = false }
