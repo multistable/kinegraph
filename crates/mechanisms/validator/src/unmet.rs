@@ -57,7 +57,7 @@ pub(crate) fn unmet(
     let expected = (schema.and_then(|schema| schema.pointer(keyword_at.as_str()))).cloned();
     let keyword = keyword_at.steps().last().unwrap_or_default();
     let one = |at: Pointer, keyword: String| Unmet {
-        found: value.pointer(at.as_str()).map_or(Found::Missing, Found::of),
+        found: Found::at(value, at.as_str()),
         at,
         keyword,
         keyword_at: keyword_at.clone(),

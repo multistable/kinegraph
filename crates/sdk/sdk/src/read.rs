@@ -29,7 +29,7 @@ pub(crate) fn read<C: DeserializeOwned>(given: &Value) -> Result<C, Violation> {
         if let Some(field) = &refused.missing {
             at = at.key(field);
         }
-        let found = given.pointer(at.as_str()).map_or(Found::Missing, Found::of);
+        let found = Found::at(given, at.as_str());
         let expected = match refused.unexpected {
             Some(unexpected) if unexpected != found => {
                 format!("{}, at a place inside this one", refused.expected)

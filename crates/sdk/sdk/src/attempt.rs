@@ -12,7 +12,7 @@ use std::path::Path;
 use std::pin::Pin;
 use std::task::{Context, Poll};
 
-use graphs::ErrorType;
+use graphs::{EngineErrorType, ErrorType};
 use runs::{Error, Failure, Settle, Settlement, Violation, Work};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -95,11 +95,13 @@ where
             violation.at,
             violation.found
         );
-        let details = match serde_json::to_value(violation) {
-            Ok(Value::Object(details)) => Some(details),
-            Ok(_) | Err(_) => None,
-        };
-        failure("config.violated", message, details, Retryable::No)
+        let details = Some(violation.details());
+        failure(
+            EngineErrorType::ConfigViolated,
+            message,
+            details,
+            Retryable::No,
+        )
     }
 }
 
@@ -153,16 +155,16 @@ fn failed_with(failed: &Failed) -> Settlement {
     }
 }
 
-/// Returns the failure of an error type, as an attempt settles with it.
+/// Returns the failure of an error type that the library makes, as an attempt settles with it.
 fn failure(
-    error_type: &str,
+    made: EngineErrorType,
     message: String,
     details: Option<Map<String, Value>>,
     retryable: Retryable,
 ) -> Settlement {
     Settlement::Failure(Failure {
         error: Error {
-            error_type: ErrorType(error_type.to_owned()),
+            error_type: made.error_type(),
             message,
             details,
         },
@@ -173,7 +175,12 @@ fn failure(
 
 /// Returns the failure `attempt.crashed`, with the message given, which another attempt may mend.
 fn crashed(message: String) -> Settlement {
-    failure("attempt.crashed", message, None, Retryable::Yes)
+    failure(
+        EngineErrorType::AttemptCrashed,
+        message,
+        None,
+        Retryable::Yes,
+    )
 }
 
 /// The kind's work, whose panic is caught as it is polled and given back as what it said.

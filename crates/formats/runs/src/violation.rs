@@ -7,7 +7,7 @@ use found::Found;
 use pointer::Pointer;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 /// Where a value does not pass, what was expected there, and the kind of value that was found.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -36,5 +36,31 @@ impl Violation {
     #[must_use]
     pub fn schema() -> Value {
         schemars::schema_for!(Self).to_value()
+    }
+
+    /// Returns the violation as an error's `details`, as `config.violated` carries one (errors §3.1): the object that the type writes.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_runs::{Found, Pointer, Violation};
+    ///
+    /// let violation = Violation {
+    ///     at: Pointer::root().key("cents"),
+    ///     expected: "an integer".to_owned(),
+    ///     found: Found::String,
+    /// };
+    /// assert_eq!(
+    ///     serde_json::Value::Object(violation.details()),
+    ///     serde_json::json!({"at": "/cents", "expected": "an integer", "found": "string"})
+    /// );
+    /// ```
+    #[must_use]
+    pub fn details(&self) -> Map<String, Value> {
+        Map::from_iter([
+            ("at".to_owned(), Value::from(self.at.as_str())),
+            ("expected".to_owned(), Value::from(self.expected.as_str())),
+            ("found".to_owned(), Value::from(self.found.to_string())),
+        ])
     }
 }
