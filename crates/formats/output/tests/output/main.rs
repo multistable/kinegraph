@@ -15,6 +15,7 @@ mod files;
 mod instant_texts;
 mod malformed;
 mod pages;
+mod problem_reads;
 mod problems;
 mod reasons;
 mod record;

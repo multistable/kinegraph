@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Generated occurrences, commands and states, each read back from what it writes as itself.
+//! Generated occurrences, commands and states, and the replies of the worker's calls, each read back from what it writes as itself.
 
 use std::fmt::Debug;
 use std::num::NonZeroU32;
@@ -23,6 +23,8 @@ use serde_json::{Map, Value};
 
 use crate::calls::written;
 use crate::literals::read;
+
+mod replies;
 
 /// Returns JSON values of every kind, two deep.
 fn values() -> impl Strategy<Value = Value> {

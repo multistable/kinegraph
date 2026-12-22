@@ -2,6 +2,7 @@
 //! A value as a document writes it (document §4): a literal, with an expression at any position inside an object or a list that it writes; and what the value gives once each of its expressions is evaluated over what its reader reads (types §2.6).
 
 pub(crate) mod configuration;
+pub(crate) mod guard;
 pub(crate) mod reading;
 
 use jsonata::Expression;
@@ -17,7 +18,7 @@ pub(crate) enum Written<'v> {
     NoExpression,
 }
 
-/// Why a value could not be worked out: the expression at `position` failed as it ran (types §2.4), or its text is no expression that this build reads, which the start refuses, so that none is met in a run.
+/// Why a value or a guard could not be worked out: the expression or the guard at `position` failed as it ran, or a guard gave no boolean (types §2.4); or its text is no expression that this build reads, which the start refuses, so that none is met in a run.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Failed {
     /// Where the expression stands: a JSON Pointer into the document.

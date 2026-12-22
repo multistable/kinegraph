@@ -66,7 +66,7 @@ pub(crate) fn first_attempt(
     firing: &Firing,
     now: Instant,
 ) -> Result<Begun, NotApplied> {
-    let data = node_sources(graph, state, node.id(), now);
+    let data = Value::Object(node_sources(graph, state, node.id(), now));
     let config = match resolve_configuration(effect, place, &data) {
         Ok(config) => config,
         Err(failed) => {

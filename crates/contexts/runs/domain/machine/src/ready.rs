@@ -6,22 +6,23 @@ use std::convert::Infallible;
 use std::num::NonZeroU32;
 use std::time::Duration;
 
-use check::{DurationSeconds, Edge, Graph, Node, Shape, Wait};
+use check::{Choice, DurationSeconds, Edge, Graph, Mode, Node, Shape, Transform, Wait};
 use graphs::Name;
 use runs::state::TokenId;
 use runs::{Command, Firing, Instant, OpenTimer, Phase, Reached, State, TimerName, Token};
-use serde_json::json;
+use serde_json::{Map, Value, json};
 
 use crate::attempts::{Begun, first_attempt};
 use crate::not_applied::NotApplied;
 use crate::phase::advance;
+use crate::values::guard::{case_position, holds};
 use crate::values::reading::node_sources;
-use crate::values::{resolve, transform_value};
+use crate::values::{Failed, resolve, transform_value};
 use crate::{EdgeState, ErrorEdge, Judgment, Port, edge_state, errors, judge, root_tag, timer_key};
 
 /// Fires each node under the root tag whose firing is pending and whose join can judge, pass after pass over the nodes in the document's order, until a pass moves none; returns the commands that the firings ask for.
 ///
-/// A join that is satisfied fires its node: a transform settles at once, and emits on `main` an object whose one key, `value`, holds what its value gives, left out where it gives none; or fails, with `expression.failed`, where an expression of its value fails as it runs (kinds §2). A wait sets its timer, to `now` and its `duration_seconds` more, and runs until the timer fires (kinds §4, machine §5.2). A join that is not satisfied settles its node as skipped or as upstream failed (foundations §2.2). A node of a shape that this build does not fire stays pending: the start refuses a graph that holds one, so none is met here.
+/// A join that is satisfied fires its node: a transform settles at once, as [`transformed`] says, and so does a choice, as [`chose`] says (kinds §2). A wait sets its timer, to `now` and its `duration_seconds` more, and runs until the timer fires (kinds §4, machine §5.2). A join that is not satisfied settles its node as skipped or as upstream failed (foundations §2.2). A trigger settles at the start, so none is met pending here.
 ///
 /// An effect starts its first attempt, through [`first_attempt`], and runs until an attempt settles; or fails at once where its configuration cannot be worked out or does not pass (machine §5.2).
 ///
@@ -53,26 +54,12 @@ pub(crate) fn fire_ready(
             let reached = match judgment {
                 Judgment::Satisfied => match node.shape() {
                     Shape::Transform(transform) => {
-                        let data = node_sources(graph, state, node.id(), now);
-                        match resolve(&transform.value().written(), &transform_value(place), &data)
-                        {
-                            Ok(value) => {
-                                state.tokens.push(Token {
-                                    id: TokenId::Firing,
-                                    node: node.id().clone(),
-                                    port: Name::main(),
-                                    tag: root.clone(),
-                                    payload: value
-                                        .map_or_else(|| json!({}), |value| json!({"value": value})),
-                                });
-                                Reached::Succeeded {
-                                    active: BTreeSet::from([Name::main()]),
-                                }
-                            }
-                            Err(failed) => Reached::Failed {
-                                error: errors::expression_failed(&failed.position),
-                            },
-                        }
+                        let sources = node_sources(graph, state, node.id(), now);
+                        transformed(state, place, &firing, transform, sources)
+                    }
+                    Shape::Choice(choice) => {
+                        let sources = node_sources(graph, state, node.id(), now);
+                        chose(state, place, &firing, choice, &sources)
                     }
                     Shape::Wait(wait) => {
                         let Some(command) = set_timer(state, &firing, wait, now) else {
@@ -90,8 +77,8 @@ pub(crate) fn fire_ready(
                             Begun::Failed(error) => Reached::Failed { error },
                         }
                     }
-                    // A trigger settles at the start, and the start refuses a choice.
-                    Shape::Trigger(_) | Shape::Choice(_) => {
+                    // A trigger settles at the start.
+                    Shape::Trigger(_) => {
                         continue;
                     }
                 },
@@ -107,6 +94,91 @@ pub(crate) fn fire_ready(
             return Ok(asked.into_iter().map(|(_, command)| command).collect());
         }
     }
+}
+
+/// Settles the transform `transform`, of the node at `place`, whose firing is `firing`, over `sources`, what it reads, and returns its firing's end: it succeeds and emits on `main` an object whose one key, `value`, holds what its value gives, left out where it gives none; or fails, with `expression.failed`, where an expression of its value fails as it runs (kinds §2).
+fn transformed(
+    state: &mut State,
+    place: usize,
+    firing: &Firing,
+    transform: &Transform,
+    sources: Map<String, Value>,
+) -> Reached {
+    match resolve(
+        &transform.value().written(),
+        &transform_value(place),
+        &Value::Object(sources),
+    ) {
+        Ok(value) => {
+            state.tokens.push(Token {
+                id: TokenId::Firing,
+                node: firing.node.clone(),
+                port: Name::main(),
+                tag: firing.tag.clone(),
+                payload: value.map_or_else(|| json!({}), |value| json!({"value": value})),
+            });
+            Reached::Succeeded {
+                active: BTreeSet::from([Name::main()]),
+            }
+        }
+        Err(failed) => Reached::Failed {
+            error: errors::expression_failed(&failed.position),
+        },
+    }
+}
+
+/// Settles the choice `choice`, of the node at `place`, whose firing is `firing`, over `sources`, what its guards read, and returns its firing's end (kinds §2). It succeeds with the ports that [`chosen`] gives active, and emits on each, in that order, an object whose one key, `active_ports`, lists them; where none is active it emits nothing, and every edge that leaves it is not taken. It fails, with `expression.failed` at the guard, where a guard that it reads cannot be evaluated (foundations §2.2).
+fn chose(
+    state: &mut State,
+    place: usize,
+    firing: &Firing,
+    choice: &Choice,
+    sources: &Map<String, Value>,
+) -> Reached {
+    match chosen(choice, place, sources) {
+        Ok(active) => {
+            let payload = json!({"active_ports": active});
+            state.tokens.extend(active.iter().map(|port| Token {
+                id: TokenId::Firing,
+                node: firing.node.clone(),
+                port: port.clone(),
+                tag: firing.tag.clone(),
+                payload: payload.clone(),
+            }));
+            Reached::Succeeded {
+                active: active.into_iter().collect(),
+            }
+        }
+        Err(failed) => Reached::Failed {
+            error: errors::expression_failed(&failed.position),
+        },
+    }
+}
+
+/// Returns the ports that `choice`, of the node at `place`, makes active over `sources`, in the order of its cases: under `first_match` the port of the first case whose guard holds, and under `all_matches` the port of every case whose guard holds; where none holds, its `default_port`, or none where it states none (kinds §2). The guards are read in the order of the cases, and under `first_match` none after the first that holds is read.
+///
+/// # Errors
+///
+/// Returns where the first guard read that cannot be evaluated stands.
+fn chosen(
+    choice: &Choice,
+    place: usize,
+    sources: &Map<String, Value>,
+) -> Result<Vec<Name>, Failed> {
+    let mut active = Vec::new();
+    for (index, case) in choice.cases().iter().enumerate() {
+        if holds(case.when(), &case_position(place, index), sources)? {
+            active.push(case.port().clone());
+            match choice.mode() {
+                Mode::FirstMatch => break,
+                Mode::AllMatches => {}
+            }
+        }
+    }
+    if active.is_empty() {
+        active.extend(choice.default_port().cloned());
+    }
+    Ok(active)
 }
 
 /// Opens the timer of the wait whose firing is `firing`, set at `now` to its `duration_seconds` later, and returns its `set_timer`; or nothing where its duration is an expression, which the start refuses, so none is met here.

@@ -5,14 +5,15 @@
 
 use std::fmt;
 
-use check::{DurationSeconds, Effect, Formed, Graph, Shape};
-use graphs::{ErrorType, Exhausted, KindAndVersion, Name};
+use check::{Choice, DurationSeconds, Effect, Formed, Graph, Guard, Shape};
+use graphs::{ErrorType, Exhausted, Name};
 use jsonata::Expression;
 use pointer::Pointer;
 use serde_json::Value;
 
 use crate::values::configuration::configuration_position;
-use crate::values::reading::{Reader, readable, unread};
+use crate::values::guard::case_position;
+use crate::values::reading::{Reader, readable, unread, unread_path};
 use crate::values::{Written, expressions, output, transform_value};
 use crate::violation;
 
@@ -49,13 +50,6 @@ pub enum NotCarriedOut {
         /// The node that it enters.
         to: Name,
     },
-    /// A node of a kind that this build does not fire, a choice, named as the document writes it.
-    Kind {
-        /// The node.
-        node: Name,
-        /// Its kind and the kind's version, as the document writes them.
-        kind: KindAndVersion,
-    },
     /// An expression in a field of a node's configuration (document §4).
     Expression {
         /// The node.
@@ -73,9 +67,9 @@ pub enum NotCarriedOut {
         /// Where it stands: a JSON Pointer into the document.
         position: Pointer,
     },
-    /// An expression that names by its keys what its reader is given no value of in this build (document §4, types §2.2): a source that it may not read, `secrets` and `event` among them, a node that is not before it, or a field that a node's source or the run's does not have; and, in the output, `now`, `run` and `space`. An index between the keys is passed over, since an index into an object reads it as a list of one. A read made through the whole of what the expression reads from, as `$lookup($, "secrets")`, names nothing by its keys: it is evaluated over exactly the sources that its reader is given, and gives no value where it reaches what is not there.
+    /// An expression, or a path that a predicate tests, that names by its keys what its reader is given no value of in this build (document §4, types §2.2): a source that it may not read, `secrets` and `event` among them, a node that is not before it, or a field that a node's source or the run's does not have; and, in the output, `now`, `run` and `space`. An index between the keys is passed over, since an index into an object reads it as a list of one. A read made through the whole of what the expression reads from, as `$lookup($, "secrets")`, names nothing by its keys: it is evaluated over exactly the sources that its reader is given, and gives no value where it reaches what is not there.
     Source {
-        /// Where the expression stands: a JSON Pointer into the document.
+        /// Where the expression, or the guard that tests the path, stands: a JSON Pointer into the document.
         position: Pointer,
         /// What the read names, as a path, up to the key that names what is not given: as `secrets`, `steps.later` or `run.deep`.
         source: String,
@@ -154,9 +148,6 @@ impl fmt::Display for NotCarriedOut {
                 "the guard of the edge from `{}` on `{}` to `{}`",
                 from.0, port.0, to.0
             ),
-            Self::Kind { node, kind } => {
-                write!(formatter, "the node `{}`, of the kind `{}`", node.0, kind.0)
-            }
             Self::Expression { node, field } => {
                 let field = match field {
                     ExpressionField::DurationSeconds => "duration_seconds",
@@ -204,7 +195,7 @@ impl fmt::Display for NotCarriedOut {
     }
 }
 
-/// Returns nothing where this build carries out all that `graph` holds, or each thing that it does not, node by node in the document's order: each node's own, then the guards of the edges that enter it, and last the output. Of a transform's value and of the output, the expressions come in the order in which the document writes them; of an effect, the expressions of its configuration by their fields' names, since the graph keeps no order in which they were written, then `exhausted: hold`, then its kind's schemas.
+/// Returns nothing where this build carries out all that `graph` holds, or each thing that it does not, node by node in the document's order: each node's own, then the guards of the edges that enter it, and last the output. Of a transform's value and of the output, the expressions come in the order in which the document writes them; of a choice, its cases' guards in their order; of an effect, the expressions of its configuration by their fields' names, since the graph keeps no order in which they were written, then `exhausted: hold`, then its kind's schemas.
 pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
     let mut things = Vec::new();
     for (place, node) in graph.nodes().iter().enumerate() {
@@ -230,12 +221,7 @@ pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
                 }),
             },
             Shape::Effect(effect) => things.extend(effect_things(graph, place, id, effect)),
-            Shape::Choice(_) => {
-                things.push(NotCarriedOut::Kind {
-                    node: id.clone(),
-                    kind: KindAndVersion::of(node.kind(), node.version()),
-                });
-            }
+            Shape::Choice(choice) => things.extend(choice_things(graph, place, id, choice)),
         }
         if node.when().is_some() {
             things.push(NotCarriedOut::Guard { node: id.clone() });
@@ -265,7 +251,26 @@ pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
     }
 }
 
-/// Returns what the effect `effect` of the node `id`, at `place` in the document's `nodes`, holds that this build does not carry out: each expression of its configuration that it does not read or whose reads name what the node is given no value of, by the fields' names; `exhausted: hold`; and each of its kind's schemas that the validator cannot read, `config`, then `main`, then the `details` of each stated failure by its error type.
+/// Returns what the choice `choice` of the node `id`, at `place` in the document's `nodes`, holds that this build does not carry out: each guard of its cases, in their order, an expression one of whose reads, or a predicate one of whose subjects, names what the node is given no value of, at the guard's position and by the first such read.
+fn choice_things(graph: &Graph, place: usize, id: &Name, choice: &Choice) -> Vec<NotCarriedOut> {
+    let reader = Reader::Node(id);
+    let nodes = readable(graph, reader);
+    (choice.cases().iter().enumerate())
+        .filter_map(|(index, case)| {
+            let source = match case.when() {
+                Guard::Expression(expression) => unread(expression.parsed(), reader, &nodes),
+                Guard::Predicate(predicate) => (predicate.subjects().into_iter())
+                    .find_map(|path| unread_path(path, reader, &nodes)),
+            }?;
+            Some(NotCarriedOut::Source {
+                position: case_position(place, index),
+                source,
+            })
+        })
+        .collect()
+}
+
+/// Returns what the effect `effect` of the node `id`, at `place` in the document's `nodes`, holds that this build does not carry out: each expression of its configuration whose reads name what the node is given no value of, by the fields' names; `exhausted: hold`; and each of its kind's schemas that the validator cannot read, `config`, then `main`, then the `details` of each stated failure by its error type.
 fn effect_things(graph: &Graph, place: usize, id: &Name, effect: &Effect) -> Vec<NotCarriedOut> {
     let nodes = readable(graph, Reader::Node(id));
     let mut things: Vec<NotCarriedOut> = (effect.configuration().iter())
