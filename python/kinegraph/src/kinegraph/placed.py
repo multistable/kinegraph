@@ -36,60 +36,63 @@ class _Walk:
         self.forbidden = error["type"] == "extra_forbidden"
         self.definitions: dict[str, CoreSchema] = {}
 
-    def through(self, node: CoreSchema) -> CoreSchema | None:  # noqa: C901, PLR0911, PLR0912 -- an arm for each type of node
-        """Returns the node that the walk goes on to from one, taking the steps that it reads."""
-        match node["type"]:
-            case "definitions":
-                for each in node["definitions"]:
-                    if "ref" in each:
-                        self.definitions[each["ref"]] = each
-                return node["schema"]
-            case "definition-ref":
-                return self.definitions.get(node["schema_ref"])
-            case "model" | "dataclass" | "default" | "nullable":
-                return node["schema"]
-            case "function-before" | "function-after" | "function-wrap":
-                return node["schema"]
-            case _ if not self.steps:
+    def through(self, node: CoreSchema) -> CoreSchema | None:
+        """Returns the node that the walk goes on to from one, taking the steps that it reads.
+
+        A node's type is told by `if`, since a later pydantic-core can bring one of no line here.
+        """
+        if node["type"] == "definitions":
+            for each in node["definitions"]:
+                if "ref" in each:
+                    self.definitions[each["ref"]] = each
+            return node["schema"]
+        if node["type"] == "definition-ref":
+            return self.definitions.get(node["schema_ref"])
+        if (
+            node["type"] == "model"
+            or node["type"] == "dataclass"
+            or node["type"] == "default"
+            or node["type"] == "nullable"
+            or node["type"] == "function-before"
+            or node["type"] == "function-after"
+            or node["type"] == "function-wrap"
+        ):
+            return node["schema"]
+        return self._stepped(node) if self.steps else None
+
+    def _stepped(self, node: CoreSchema) -> CoreSchema | None:  # noqa: PLR0911 -- a return for each type of node that takes a step
+        """Returns the node that the walk goes on to past the next step, or none where it ends."""
+        if node["type"] == "model-fields":
+            fields = {
+                name: (field["schema"], field.get("validation_alias"))
+                for name, field in node["fields"].items()
+            }
+            return self._field(node.get("extras_schema"), fields)
+        if node["type"] == "typed-dict":
+            fields = {
+                name: (field["schema"], field.get("validation_alias"))
+                for name, field in node["fields"].items()
+            }
+            return self._field(None, fields)
+        if node["type"] == "dataclass-args":
+            fields = {
+                field["name"]: (field["schema"], field.get("validation_alias"))
+                for field in node["fields"]
+            }
+            return self._field(None, fields)
+        if node["type"] == "list" or node["type"] == "set" or node["type"] == "frozenset":
+            return self._item(node.get("items_schema", {"type": "any"}))
+        if node["type"] == "tuple":
+            return self._item(self._of_tuple(node))
+        if node["type"] == "dict":
+            if self.steps[1:2] == ["[key]"]:
                 return None
-            case "model-fields":
-                return self._field(
-                    node.get("extras_schema"),
-                    {
-                        name: (field["schema"], field.get("validation_alias"))
-                        for name, field in node["fields"].items()
-                    },
-                )
-            case "typed-dict":
-                return self._field(
-                    None,
-                    {
-                        name: (field["schema"], field.get("validation_alias"))
-                        for name, field in node["fields"].items()
-                    },
-                )
-            case "dataclass-args":
-                return self._field(
-                    None,
-                    {
-                        field["name"]: (field["schema"], field.get("validation_alias"))
-                        for field in node["fields"]
-                    },
-                )
-            case "list" | "set" | "frozenset":
-                return self._item(node.get("items_schema", {"type": "any"}))
-            case "tuple":
-                return self._item(self._of_tuple(node))
-            case "dict":
-                if self.steps[1:2] == ["[key]"]:
-                    return None
-                return self._key(self.steps.pop(0), node.get("values_schema", {"type": "any"}))
-            case "tagged-union":
-                return node["choices"].get(self.steps.pop(0))
-            case "union":
-                return _member(node["choices"], self.steps.pop(0))
-            case _:
-                return None
+            return self._key(self.steps.pop(0), node.get("values_schema", {"type": "any"}))
+        if node["type"] == "tagged-union":
+            return node["choices"].get(self.steps.pop(0))
+        if node["type"] == "union":
+            return _member(node["choices"], self.steps.pop(0))
+        return None
 
     def _field(
         self,
