@@ -4,7 +4,7 @@
 use std::num::NonZeroU32;
 
 use graphs::Name;
-use kinegraph_machine::{attempt_key, finish_key, job_key, root_tag, timer_key};
+use kinegraph_machine::{attempt_key, finish_key, job_key, root_tag, timer_key, token_id};
 use runs::{RunId, Tag, TimerName};
 
 /// Returns the run's id `id`.
@@ -19,14 +19,15 @@ fn node(id: &str) -> Name {
 
 /// Each key is written as the list of its parts, as machine §4's table gives them, each part that is a key or a tag as the list of its own parts.
 ///
-/// Scenario: in the run `r1`, the keys are made of the root tag, of the job of the node `restock` under the root tag and under a tag that is not the root's, of that job's second attempt, and of the run's end.
+/// Scenario: in the run `r1`, the keys are made of the root tag, of the job of the node `restock` under the root tag and under a tag that is not the root's, of that job's second attempt, and of the run's end; and the ids of the tokens that `restock` emits on `main` under each of the two tags.
 ///
 /// Expected behavior:
 /// - the root tag is `[]`;
 /// - the job under the root tag is `["r1",["restock",[]]]`: the page's own example is the key of a called run, and a job's key of the same parts is the same text;
 /// - the job under the other tag is `["r1",["restock",["fan","each",3]]]`, the tag standing as its list;
 /// - the second attempt is `[["r1",["restock",[]]],2]`, the job's key standing as its list;
-/// - the run's end is `["r1","finish"]`.
+/// - the run's end is `["r1","finish"]`;
+/// - the token under the root tag is `[["restock",[]],"main"]`, its firing's key standing as its list, and the one under the other tag `[["restock",["fan","each",3]],"main"]`.
 #[test]
 fn each_key_is_written_as_the_list_of_its_parts() {
     let job = job_key(&run("r1"), &node("restock"), &root_tag());
@@ -43,6 +44,14 @@ fn each_key_is_written_as_the_list_of_its_parts() {
         Some(r#"[["r1",["restock",[]]],2]"#.to_owned())
     );
     assert_eq!(finish_key(&run("r1")).0, r#"["r1","finish"]"#);
+    assert_eq!(
+        token_id(&node("restock"), &root_tag(), &node("main")).0,
+        r#"[["restock",[]],"main"]"#
+    );
+    assert_eq!(
+        token_id(&node("restock"), &other, &node("main")).0,
+        r#"[["restock",["fan","each",3]],"main"]"#
+    );
 }
 
 /// A run's id of any characters is written in its canonical form wherever it stands in a key.

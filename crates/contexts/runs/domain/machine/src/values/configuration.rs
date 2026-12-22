@@ -18,7 +18,7 @@ pub(crate) fn configuration_position(place: usize, field: &str) -> Pointer {
         .key(field)
 }
 
-/// Returns the configuration of the effect of the node at `place`, each field worked out over `data`, what the node reads; a field that gives no value is left out, as a member of a value is (types §2.6). Nothing here holds it to its kind's `config`: the caller validates what this gives.
+/// Returns the configuration of the effect of the node at `place`, each field worked out over `data`, what the node reads; a field that gives no value is left out, as a member of a value is (types §2.6). Nothing here validates it against its kind's `config`: the caller does.
 ///
 /// # Errors
 ///

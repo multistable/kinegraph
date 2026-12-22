@@ -56,7 +56,7 @@ class Line(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, use_attribute_docstrings=True)
 
     limit: Annotated[int, BeforeValidator(_limit)]
-    """The most that the line refunds, in cents."""
+    """The most that the line pays back, in cents."""
 
 
 class Gift(BaseModel):
