@@ -166,7 +166,7 @@ An arrival is held to nothing but its form, since the run judges it (§3).
 | `node` | beside `unanswered`, the node's id |
 | `refusal` | beside `refused`, the step at which the start was refused and its violation, as a start's refusal says both (starts §2) |
 | `arrivals` | for each arrival that was made, in the list's order, what its call would have been answered (api §7.1): the reply's fields, or the reason of its refusal |
-| `record` | the run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. A start that was refused has none |
+| `record` | the run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. It is not kept as a run's record is (record §5), so it has no `expires_at`. A start that was refused has none |
 | `differences` | each way in which what happened is not what was expected |
 
 Where the run ends while arrivals are still due, the rehearsal makes each of them at its instant, and each is answered as the API answers it of a run that has ended. Then it stops.
