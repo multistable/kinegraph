@@ -3,7 +3,7 @@
 ## Rules
 
 - **Where a crate goes, and what it may use,** is [`architecture`](../.agents/skills/architecture/SKILL.md)'s. Held by a reader.
-- **A crate's folder is its place:** `crates/<row>/<crate>`, and `crates/contexts/<context>/<layer>/<crate>` in the row `contexts`. Open [`crates/map.toml`](map.toml) before you add or move one: it lists the rows, the contexts and the layers from top to bottom, says what each holds, and gives the four exceptions that the order cannot show. Held by a reader.
+- **A crate's folder is its place:** `crates/<row>/<crate>`, and `crates/contexts/<context>/<layer>/<crate>` in the row `contexts`. Open [`crates/map.toml`](map.toml) before you add or move one: it lists the rows, the contexts and the layers from top to bottom, says what each holds, and gives the exceptions that the order cannot show. Held by a reader.
 - **A crate imports downward only.** Held by `the_map_refuses_what_imports_against_it_and_allows_the_rest`.
 - **The contexts are the map's six,** and the program's description names the same six, in the same order, as the map block of [`docs/spec/contexts.md`](../docs/spec/contexts.md) does, with strangers on one line. Held by `the_answer_and_the_map_agree` and `the_map_refuses_what_imports_against_it_and_allows_the_rest`.
 - **A name is in the map before it has code, and only what has code gets a folder.** Held by a reader.
