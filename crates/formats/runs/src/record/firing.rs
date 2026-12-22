@@ -64,6 +64,14 @@ pub enum Phase {
     Skipped,
     /// It did no work, and an in-edge failed.
     UpstreamFailed,
+    /// It was cancelled, whether it had started or not (foundations §2.4).
+    Cancelled {
+        /// The instant at which the firing started, left out where it had not.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        started_at: Option<Instant>,
+        /// The instant at which it settled.
+        ended_at: Instant,
+    },
 }
 
 /// The work of a firing that is done outside the machine (record §2.2).
