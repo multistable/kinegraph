@@ -293,8 +293,11 @@ impl Walk {
     /// each step through which it does not go on gives where that step stands, and what
     /// stands between its brackets. What stands between brackets is evaluated within the
     /// read, which it shares. `*` and `**` give the read of where they stand, `%` the read
-    /// of the whole, which it may reach from a path that holds its own; and a step that
-    /// binds `@` ends the read at its input, from which the steps after it read.
+    /// of the whole, which it may reach from a path that holds its own; a step that binds
+    /// `@` ends the read at its input, from which the steps after it read; and `$$` after the
+    /// first step, where it binds no name by `@`, ends the read so far and opens a read of the
+    /// whole, which goes on through the keys and indexes after it, as it does where `$$`
+    /// stands first.
     fn path(&self, steps: &[PathStep], at: &At) -> Gives {
         let mut reading = reach(steps, at).map(Arc::new);
         let mut count = 0;
@@ -303,7 +306,14 @@ impl Walk {
         for (number, step) in steps.iter().enumerate() {
             keys_alone &= plain(step);
             let node = &step.node;
-            if !goes_on(step, number) {
+            if number > 0 && whole_again(step) {
+                keys_alone = false;
+                operands.extend(reading.take().map(ended));
+                reading = (steps.get(number..))
+                    .and_then(|rest| reach(rest, at))
+                    .map(Arc::new);
+                count = 0;
+            } else if !goes_on(step, number) {
                 keys_alone = false;
                 let here = if number == 0 {
                     at.clone()
@@ -349,10 +359,15 @@ fn ended(read: Arc<Read>) -> Gives {
 /// the steps after one that does read from its input.
 fn goes_on(step: &PathStep, number: usize) -> bool {
     let node = &step.node;
-    step.focus.is_none()
-        && (matches!(node, AstNode::Name(_))
-            || matches!(node, AstNode::Variable(name) if name.is_empty())
-            || (number == 0 && matches!(node, AstNode::ParentVariable(name) if name.is_empty())))
+    (number == 0 && whole_again(step))
+        || (step.focus.is_none()
+            && (matches!(node, AstNode::Name(_))
+                || matches!(node, AstNode::Variable(name) if name.is_empty())))
+}
+
+/// Returns whether `step` reads the whole again: `$$`, where it binds no name by `@`.
+fn whole_again(step: &PathStep) -> bool {
+    step.focus.is_none() && matches!(&step.node, AstNode::ParentVariable(name) if name.is_empty())
 }
 
 /// Returns the read of the keys and indexes that `steps` read from what `at` reaches, up

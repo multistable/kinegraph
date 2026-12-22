@@ -7,7 +7,7 @@
 
 use serde_json::{Value, json};
 
-use super::{SECRET_ELSEWHERE, after_a_start, edge, expr, transform};
+use super::{EVENT_ELSEWHERE, SECRET_ELSEWHERE, after_a_start, edge, expr, no_path, transform};
 use crate::document::{checked, found};
 
 /// The finding of `$` at the whole, followed at once by no key.
@@ -94,16 +94,20 @@ fn at(index: usize) -> String {
 /// An expression takes nothing of what it is given but by the key of a source: `$` at the
 /// whole and `$$` anywhere are followed at once by one, with no index and no parenthesis
 /// between; `*` and `**` stand within a step; and `%` stands nowhere. Within a step, `$` is the
-/// step's item.
+/// step's item, and `$$` with the keys after it reads the whole again, judged as any read.
 ///
 /// Scenario: `b`'s value reads `$`, `$[0].secrets`, `($).input`, `( $x := $; $x.secrets.k )`,
 /// `$$`, `input.items[$$ = 1]`, `*`, `**` and `input.%`; and `$.input.cents`, `$$.input.cents`,
-/// `input.*`, `input.items[$ = 1]` and `input.items[$$.input.n = $]`.
+/// `input.*`, `input.items[$ = 1]` and `input.items[$$.input.n = $]`; then, after a first step,
+/// `input.$$.secrets.k`, `input.$$.event`, `input.$$.steps`, `input.$$.steps.a` and
+/// `input.$$.steps.ghost.output`.
 ///
 /// Expected behavior:
 /// - each of the first nine is refused at its own position: `$` at the first four, the second
 ///   also as a secret read elsewhere; `$$` at the next two; then `*`, `**` and `%`;
-/// - nothing of the last five.
+/// - nothing of the next five;
+/// - each of the last five is refused as its read is from the whole: a secret read elsewhere,
+///   `event` read elsewhere, `steps` alone, a node alone, and a node that no path leads from.
 #[test]
 fn an_expression_takes_no_value_whole_but_by_the_key_of_a_source() {
     let texts = [
@@ -121,6 +125,11 @@ fn an_expression_takes_no_value_whole_but_by_the_key_of_a_source() {
         "input.*",
         "input.items[$ = 1]",
         "input.items[$$.input.n = $]",
+        "input.$$.secrets.k",
+        "input.$$.event",
+        "input.$$.steps",
+        "input.$$.steps.a",
+        "input.$$.steps.ghost.output",
     ];
     assert_eq!(
         findings_of(&texts, &[edge("a", "b")]),
@@ -135,6 +144,11 @@ fn an_expression_takes_no_value_whole_but_by_the_key_of_a_source() {
             found(&at(6), WILDCARD),
             found(&at(7), DESCENDANTS),
             found(&at(8), PARENT),
+            found(&at(14), SECRET_ELSEWHERE),
+            found(&at(15), EVENT_ELSEWHERE),
+            found(&at(16), &steps_alone("names none")),
+            found(&at(17), &node_alone("names none")),
+            found(&at(18), &no_path("ghost")),
         ]
     );
 }

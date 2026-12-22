@@ -258,7 +258,7 @@ fn a_bound_name_is_no_function_and_a_named_function_gives_a_function() {
 type Written = (&'static [&'static str], &'static [&'static str]);
 
 /// Each text that the reads check reads, with each of its reads, in order.
-const READS: [(&str, &[Written]); 15] = [
+const READS: [(&str, &[Written]); 16] = [
     (
         "order.lines[price > 10].sku",
         &[
@@ -285,6 +285,7 @@ const READS: [(&str, &[Written]); 15] = [
     ("a ? b.c : 1", &[(&[], &["a"]), (&[], &["b", "c"])]),
     ("x[$$.a > 0]", &[(&[], &["a"]), (&[], &["x"])]),
     ("x.$.a", &[(&[], &["x", "a"])]),
+    ("x.$$.a", &[(&[], &["x"]), (&[], &["a"])]),
     ("x^(a)", &[(&[], &["x"]), (&["x"], &["a"])]),
     (
         "x{a: b}",
@@ -292,9 +293,9 @@ const READS: [(&str, &[Written]); 15] = [
     ),
 ];
 
-/// What an expression reads is each read that it is worked out from: a filter reads within each item of what it filters, however deep the filters stand, and so do a sort's terms and a grouping's keys and values; `$$` reads from the whole wherever it stands, `$` within a path adds no step, and a step that is no key ends the read. `*` and `**` read the whole of where they stand, `%` the whole of the value, since it may reach past its own path, and a step that binds `@` ends the read at its input, from which the steps after it read.
+/// What an expression reads is each read that it is worked out from: a filter reads within each item of what it filters, however deep the filters stand, and so do a sort's terms and a grouping's keys and values; `$$` reads from the whole wherever it stands, and the keys after it with it, `$` within a path adds no step, and a step that is no key ends the read. `*` and `**` read the whole of where they stand, `%` the whole of the value, since it may reach past its own path, and a step that binds `@` ends the read at its input, from which the steps after it read.
 ///
-/// Scenario: `order.lines[price > 10].sku`, `order.lines[parts[price > 10]].sku`, `order.*.total`, `*.a`, `**.a`, `o.b.%.c`, `o.%`, `o.b[%.c = 7]`, `x@$v.a`, `x.y@$v.a`, `a ? b.c : 1`, `x[$$.a > 0]`, `x.$.a`, `x^(a)` and `x{a: b}`.
+/// Scenario: `order.lines[price > 10].sku`, `order.lines[parts[price > 10]].sku`, `order.*.total`, `*.a`, `**.a`, `o.b.%.c`, `o.%`, `o.b[%.c = 7]`, `x@$v.a`, `x.y@$v.a`, `a ? b.c : 1`, `x[$$.a > 0]`, `x.$.a`, `x.$$.a`, `x^(a)` and `x{a: b}`.
 ///
 /// Expected behavior:
 /// - the first reads `price` within each item of `order.lines`, and `order.lines.sku`;
@@ -308,6 +309,7 @@ const READS: [(&str, &[Written]); 15] = [
 /// - `a ? b.c : 1` reads `a` and `b.c`;
 /// - `x[$$.a > 0]` reads `a` from the whole, within the filter, and `x`;
 /// - `x.$.a` reads `x.a`;
+/// - `x.$$.a` reads `x`, then `a` from the whole;
 /// - `x^(a)` reads `x`, and `a` within each item of it;
 /// - `x{a: b}` reads `x`, and `a` and `b` within each item of it.
 #[test]
