@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a deployment makes, against `docs/spec/deployments.md` §1, §5 and §6: a revision named by its digest, the changes that a deployment makes over what is live and what differs in each, and the laws D3 and D5 over generated documents and manifests.
+//! What a deployment refuses and what it makes, against `docs/spec/deployments.md` §1, §3, §5, §6 and §8: the reasons of its first two stages, a revision named by its digest, the changes that a deployment makes over what is live and what differs in each, and the laws D3 and D5 over generated documents and manifests.
 
 #[cfg(test)]
 mod differs;
@@ -7,6 +7,8 @@ mod differs;
 mod laws;
 #[cfg(test)]
 mod made;
+#[cfg(test)]
+mod refused;
 #[cfg(test)]
 mod revisions;
 
