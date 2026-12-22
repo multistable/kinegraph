@@ -134,7 +134,7 @@ fn a_scenario_s_schema_takes_what_the_page_allows_and_nothing_else() {
 
 /// What a rehearsal gives holds what its way of stopping holds: an ended or unanswered rehearsal needs its record, and an unanswered or refused one has no difference. A member that no case holds is read past (API §1, §9).
 ///
-/// Scenario: the values are planted with one fault at a time and validated against their definitions: an ended rehearsal with no `record`, and with no `differences`; an unanswered one with no `node`, and with a difference; a refused one with no `refusal`, and with a difference; a rehearsal that stopped `waiting`, which this build does not write; a difference with no `at`; and a difference of `status` whose `found` is a token's, as only a difference of an entry of `tokens` holds. Then an ended rehearsal and a refusal with a member that no case holds.
+/// Scenario: the values are planted with one fault at a time and validated against their definitions: an ended rehearsal with no `record`, and with no `differences`; an unanswered one with no `node`, and with a difference; a refused one with no `refusal`, and with a difference; a rehearsal that stopped `waiting`, which this build does not write; a difference with no `at`; and a difference of `status` whose `found` is a token's, as only a difference of an entry of `tokens` holds; and a token found whose `holds` has a key that is no JSON Pointer, which a schema read past keeps refusing, since a pattern states its keys. Then an ended rehearsal and a refusal with a member that no case holds.
 ///
 /// Expected behavior:
 /// - each planted value has a complaint;
@@ -174,6 +174,15 @@ fn a_rehearsal_holds_what_its_way_of_stopping_holds() {
                 "/differences/0",
                 "found",
                 Some(json!({"port": "main", "holds": {}})),
+            ),
+        ),
+        (
+            "Rehearsed",
+            with(
+                &ended,
+                "/differences/1/found/holds",
+                "refund_id",
+                Some(json!("r2")),
             ),
         ),
     ];

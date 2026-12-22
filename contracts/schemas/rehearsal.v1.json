@@ -926,10 +926,11 @@
         },
         "holds": {
           "type": "object",
-          "description": "What its payload must hold, by JSON Pointer (RFC 6901). A pointer that leads nowhere in the payload equals nothing.",
+          "additionalProperties": false,
           "patternProperties": {
             "^(/([^~/]|~[01])*)*$": true
-          }
+          },
+          "description": "What its payload must hold, by JSON Pointer (RFC 6901). A pointer that leads nowhere in the payload equals nothing."
         }
       },
       "required": [
@@ -946,10 +947,11 @@
         },
         "holds": {
           "type": "object",
-          "description": "What its payload holds at each of the entry's pointers. A pointer that leads nowhere in the payload is left out.",
+          "additionalProperties": false,
           "patternProperties": {
             "^(/([^~/]|~[01])*)*$": true
-          }
+          },
+          "description": "What its payload holds at each of the entry's pointers. A pointer that leads nowhere in the payload is left out."
         }
       },
       "required": [

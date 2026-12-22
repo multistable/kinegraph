@@ -161,7 +161,7 @@ fn schema<T: JsonSchema>() -> String {
     format!("{:#}\n", schema.to_value())
 }
 
-/// Returns the schema `text` with no object that refuses a member that it does not know, whatever type stated it: a reader of a record or of a problem reads past such a member (API §1, §9), so each of the two files says so of every object in it.
+/// Returns the schema `text` with no object that refuses a member that it does not know, whatever type stated it: a reader of a record, of a problem or of what a rehearsal gives reads past such a member (API §1, §9), so each of the files says so of every object in it. An object whose keys a pattern states, such as a map by JSON Pointer, keeps its refusal: its keys are what it holds, not the members of a type that a later edition may add to, so a key that its pattern does not take is no member read past.
 fn read_past(text: &str) -> String {
     let Ok(mut schema) = serde_json::from_str::<Value>(text) else {
         return text.to_owned();
@@ -170,8 +170,9 @@ fn read_past(text: &str) -> String {
     while let Some(value) = objects.pop() {
         match value {
             Value::Object(object) => {
+                let keyed_by_pattern = object.contains_key("patternProperties");
                 for keyword in ["additionalProperties", "unevaluatedProperties"] {
-                    if object.get(keyword) == Some(&Value::Bool(false)) {
+                    if !keyed_by_pattern && object.get(keyword) == Some(&Value::Bool(false)) {
                         object.remove(keyword);
                     }
                 }
