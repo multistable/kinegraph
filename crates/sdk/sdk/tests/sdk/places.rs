@@ -9,7 +9,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::handed::handed;
-use crate::reading::{Indexed, Label};
 use crate::shop::{manifest_of, ready, texts};
 
 /// What a box takes, flattened into the parcel that holds it.
@@ -100,6 +99,22 @@ fn a_violation_says_what_is_true_of_the_place_that_the_reader_reached() {
     for (_, failure) in [flattened, tagged, written] {
         assert!(!texts(&failure).iter().any(|said| said.contains(long)));
     }
+}
+
+/// A label, read as the text that it holds.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
+pub(crate) struct Label(pub(crate) String);
+
+/// Counts by keys that are not texts: a number, a boolean and a newtype over a text.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Indexed {
+    /// Counts by a number.
+    pub(crate) numbered: BTreeMap<u32, u32>,
+    /// Counts by a boolean.
+    pub(crate) flagged: BTreeMap<bool, u32>,
+    /// Counts by a label.
+    pub(crate) labelled: BTreeMap<Label, u32>,
 }
 
 /// A kind whose configuration holds maps keyed by a number, a boolean and a newtype is made with an example, and its attempt reads such maps.

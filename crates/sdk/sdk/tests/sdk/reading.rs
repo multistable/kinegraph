@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::handed::handed;
+use crate::places::Indexed;
 use crate::shop::{Refund, order, ready, texts};
 
 /// A shelf: a count, items in a list, and items by their names.
@@ -278,22 +279,6 @@ struct Carton {
 /// Returns configurations of a box: a size of none to three numbers.
 fn sizes() -> impl Strategy<Value = Value> {
     vec(any::<u32>(), 0..=3).prop_map(|size| json!({"size": size}))
-}
-
-/// A label, read as the text that it holds.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
-pub(crate) struct Label(pub(crate) String);
-
-/// Counts by keys that are not texts: a number, a boolean and a newtype over a text.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct Indexed {
-    /// Counts by a number.
-    pub(crate) numbered: BTreeMap<u32, u32>,
-    /// Counts by a boolean.
-    pub(crate) flagged: BTreeMap<bool, u32>,
-    /// Counts by a label.
-    pub(crate) labelled: BTreeMap<Label, u32>,
 }
 
 /// Returns configurations of counts by keys: each map's keys numbers, booleans, texts, a number below zero or a fraction, as JSON writes keys.
