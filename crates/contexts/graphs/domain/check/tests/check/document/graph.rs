@@ -10,7 +10,7 @@ use kinegraph_check::{Graph, Node, Shape, Trigger};
 use serde_json::{Value, json};
 use validator::Unmet;
 
-use crate::document::{changed, checked, document, form, found, guarded};
+use crate::document::{changed, checked, document, form, found, guarded, judges_as};
 
 /// Returns the name of a node or a port.
 fn name(name: &str) -> Name {
@@ -29,8 +29,8 @@ fn ids<'n>(nodes: impl Iterator<Item = &'n Node>) -> Vec<&'n str> {
 /// edges enter is checked.
 ///
 /// Expected behavior:
-/// - it is a graph, of the document's name, its `input_schema` as written, and its `output` by
-///   its form: an object whose one member is an expression;
+/// - it is a graph, of the document's name, of an input judged as its `input_schema` judges
+///   it, and of its `output` by its form: an object whose one member is an expression;
 /// - its nodes are `start`, `amount`, `route`, `hold` and `done`, in that order, and `route` is
 ///   found by its id, of the kind `switch` at version `1`; no node is found by an id that the
 ///   document does not hold;
@@ -40,7 +40,13 @@ fn ids<'n>(nodes: impl Iterator<Item = &'n Node>) -> Vec<&'n str> {
 fn a_document_of_the_four_kinds_is_a_graph_of_its_nodes_in_order() {
     let graph = checked(&document()).unwrap();
     assert_eq!(graph.name().0, "refunds");
-    assert_eq!(graph.input_schema(), json!({"type": "object"}).as_object());
+    let input = graph.input_validator().unwrap();
+    judges_as(
+        input,
+        "",
+        &json!({"type": "object"}),
+        &[json!({}), json!(1)],
+    );
     let output = json!({"object": [["done", {"expression": "steps.done.output.value"}]]});
     assert_eq!(graph.output().map(form), Some(output));
     assert_eq!(

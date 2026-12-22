@@ -15,6 +15,11 @@ mod files;
 #[path = "../../../runs/tests/runs/instant_texts.rs"]
 mod instant_texts;
 mod malformed;
+/// The program's own reasons, of which its line's refusals are made (command line §5).
+#[cfg(test)]
+mod line {
+    mod stores;
+}
 #[path = "../../../graphs/tests/graphs/name_texts.rs"]
 mod name_texts;
 /// The names of graphs against the patterns that their schemas state.

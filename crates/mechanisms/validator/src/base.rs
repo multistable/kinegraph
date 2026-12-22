@@ -74,8 +74,12 @@ pub fn names_another_document(schema: &Value, reference: &str) -> bool {
 }
 
 /// Returns the URI that the root's `$id` gives `schema`, with no fragment; none where it
-/// states no `$id`. Refused where its `$id` is no URI.
+/// states no `$id`. Refused where its `$id` is no URI reference: no text, or text that is not
+/// read as one.
 pub(crate) fn base(schema: &Value) -> Result<Option<String>, ()> {
+    if schema.get("$id").is_some_and(|id| !id.is_string()) {
+        return Err(());
+    }
     match package(schema).create_resource_ref(schema).id() {
         Some(id) => jsonschema::uri::from_str(id)
             .map(|uri| Some(without_fragment(uri.as_str()).to_owned()))

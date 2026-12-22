@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A path: the expression that is keys and indexes alone, as `JSONata` writes one.
 
+use std::fmt;
 use std::hash::{Hash, Hasher};
 
 use jsonata_core::ast::{AstNode, PathStep, Stage, UnaryOp};
+use number::whole;
 use serde_json::{Map, Value};
 
 use crate::bounds::Bounds;
 use crate::expression::Expression;
 use crate::failure::Refusal;
-use crate::value::{self, whole};
+use crate::value;
 
 /// One step of a path.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -20,6 +22,37 @@ pub enum Step {
     /// it is negative, so that -1 is the last item. A value that is no list is read as a
     /// list of one.
     Index(i64),
+}
+
+/// The words that `JSONata` reads as values, `true`, `false`, `null` and `undefined`, which a
+/// path writes as keys only between backticks.
+const VALUES: [&str; 4] = ["true", "false", "null", "undefined"];
+
+impl fmt::Display for Step {
+    /// Writes the step as a path writes it, after a `.` where it is a key: a key that is a plain
+    /// name, a letter or `_` and then letters, digits and `_`, and none of the words that
+    /// `JSONata` reads as values, as it is; any other between backticks, as in `` `t-1` ``; and
+    /// an index between brackets, as in `[0]`. A key that holds a backtick cannot be written in
+    /// a path, and is written between backticks all the same.
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Key(key) => {
+                let mut characters = key.chars();
+                let plain = characters
+                    .next()
+                    .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
+                    && characters
+                        .all(|character| character.is_ascii_alphanumeric() || character == '_')
+                    && !VALUES.contains(&key.as_str());
+                if plain {
+                    write!(formatter, "{key}")
+                } else {
+                    write!(formatter, "`{key}`")
+                }
+            }
+            Self::Index(index) => write!(formatter, "[{index}]"),
+        }
+    }
 }
 
 /// A path: one key or more, each with indexes or none, as in `order.lines[0].sku`.

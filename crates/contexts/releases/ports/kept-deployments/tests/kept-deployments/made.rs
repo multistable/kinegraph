@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The revisions that the suite keeps are named as deployments name them, so a deployment makes each again from its texts, where today's build takes them.
+
+use std::slice;
+
+use at_once::at_once;
+use kinegraph_deployments::{Given, Kept, Live, Stated, Unmade, deploy};
+use kinegraph_graphs::Finding;
+use kinegraph_kept_deployments::{KeptDeployments, suite};
+use kinegraph_releases::{AloneReason, Refusal};
+
+use crate::keeping::Keeping;
+
+/// Returns what a deployment that states `kept` by its digest is given.
+#[cfg(test)]
+fn stated(kept: &Kept) -> Given {
+    Given {
+        stated: vec![Stated::Revision {
+            workflow: kept.workflow.clone(),
+            revision: kept.digest.as_str().to_owned(),
+        }],
+        manifests: Vec::new(),
+    }
+}
+
+/// A revision that the suite left live, stated by its digest, is made again under that digest where today's build takes its texts, and refused with the parse's finding where today's parse refuses them: a build judges again whatever it reads back.
+///
+/// Scenario: the suite is run over an adapter that keeps in memory; then each revision live in its space after it, `orders`, `re-run` and `refunds`, whose document's text starts with U+FEFF, is stated by its digest over an empty space, beside the revision as it was read back.
+///
+/// Expected behavior:
+/// - `orders` and `re-run` are each made, with the digest that it was kept by;
+/// - `refunds` is refused at `alone` with `document_refused` of `refunds` for the parse's one finding, at the document's root, that its text starts with U+FEFF.
+#[test]
+fn a_revision_read_back_is_made_again_under_its_digest() {
+    let keeping = Keeping::default();
+    let (space, other) = ("shop".parse().unwrap(), "audit".parse().unwrap());
+    assert_eq!(at_once(suite(&keeping, &space, &other)), Some(Ok(())));
+    let live = at_once(keeping.live(&space)).unwrap().unwrap();
+    let [orders, rerun, refunds] = live.revisions.as_slice() else {
+        panic!("{live:?}")
+    };
+
+    let refused = deploy(&stated(refunds), &Live::default(), slice::from_ref(refunds));
+
+    for kept in [orders, rerun] {
+        let made = deploy(&stated(kept), &Live::default(), slice::from_ref(kept));
+        assert_eq!(
+            made.map(|made| made
+                .revisions()
+                .iter()
+                .map(|revision| revision.digest().clone())
+                .collect::<Vec<_>>()),
+            Ok(vec![kept.digest.clone()]),
+            "{}",
+            kept.workflow.0
+        );
+    }
+    assert_eq!(
+        refused.map(|_| ()),
+        Err(Unmade::Refused(Refusal::Alone {
+            reasons: vec![AloneReason::DocumentRefused {
+                workflows: vec![refunds.workflow.clone()],
+                finding: Finding {
+                    at: "".parse().unwrap(),
+                    message: "The file is not JSON: U+FEFF stands outside its texts in double quotes, where JSON writes only ASCII.".to_owned(),
+                },
+            }],
+        }))
+    );
+}
