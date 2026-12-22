@@ -65,17 +65,19 @@ fn a_kind_s_namespace_is_what_stands_before_its_first_dot() {
 
 /// An error type opens with a namespace where its first part is that namespace, whole.
 ///
-/// Scenario: `shop.busy` is asked whether it opens with `shop`, with `sho`, with `shop.busy` and with an empty text; and `shopping.busy` whether it opens with `shop`.
+/// Scenario: `shop.busy` is asked whether it opens with `shop`, with `sho`, with `shop.busy` and with an empty text; `shopping.busy` whether it opens with `shop`; and `shop`, a text of one part, whether it opens with `shop`.
 ///
 /// Expected behavior:
 /// - `shop.busy` opens with `shop`, and with none of the other three;
-/// - `shopping.busy` does not open with `shop`.
+/// - `shopping.busy` does not open with `shop`;
+/// - a text of one part opens with none, its own text included.
 #[test]
 fn an_error_type_opens_with_a_namespace_that_is_its_first_part() {
     let busy = ErrorType("shop.busy".to_owned());
     let opened = ["shop", "sho", "shop.busy", ""].map(|namespace| busy.opens_with(namespace));
     assert_eq!(opened, [true, false, false, false]);
     assert!(!ErrorType("shopping.busy".to_owned()).opens_with("shop"));
+    assert!(!ErrorType("shop".to_owned()).opens_with("shop"));
 }
 
 /// A kind's name, a kind's version and a workflow's name are ordered as their texts are, so a kind with its version sorts by the kind and then by the version, each compared as text, as a lock file sorts its manifests (manifest §5).

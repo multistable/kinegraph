@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The names that the three files write, each with the form that its page gives it.
 //!
-//! A name is compared exactly as it is written, so its form is all that a schema can say of it. [`Name`], [`KindName`], [`KindVersion`] and [`ErrorType`] are read back as they are written, judging nothing, as their constructors judge nothing. A text whose form is yet to be judged is given to `written`, of a [`KindName`], a [`KindVersion`], a [`KindAndVersion`] or an [`ErrorType`]: each gives the name only where the text has the form that the type's pattern states, so the form is judged in one place, here, for whoever reads such a text. Whether the name names something that is there, such as a node that an edge leaves, is the check's.
+//! A name is compared exactly as it is written, so its form is all that a schema can say of it. [`Name`], [`KindName`], [`KindVersion`] and [`ErrorType`] are read back as they are written, judging nothing, as their constructors judge nothing. A text whose form is yet to be judged is given to `written`, of a [`KindName`], a [`KindVersion`], a [`KindAndVersion`] or an [`ErrorType`]: each gives the name only where the text has the form that the type's pattern states, so the form is judged in one place, here, for whoever reads such a text. In every form a letter is one of ASCII's and a digit one of its ten (document §1): each pattern says so, and no judge takes another. Whether the name names something that is there, such as a node that an edge leaves, is the check's.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -146,7 +146,7 @@ impl ErrorType {
         (text.contains('.') && text.split('.').all(word)).then(|| Self(text.to_owned()))
     }
 
-    /// Returns whether the error type opens with `namespace`, as a kind's own error type opens with the kind's (errors §2): its first part is that namespace.
+    /// Returns whether the error type opens with `namespace`, as a kind's own error type opens with the kind's (errors §2): its first part is that namespace. A text of one part, which is no error type's form, opens with none.
     #[must_use]
     pub fn opens_with(&self, namespace: &str) -> bool {
         (self.0.split_once('.')).is_some_and(|(first, _)| first == namespace)
