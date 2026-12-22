@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A run's start and what its first step fires, against machine §5.1, §5.10 and §6, document §5 and §6, and kinds §2 and §7.
+//! A run's start and what its first step fires, against machine §5.1, §5.10 and §6, document §5 and §6, and kinds §2 and §7; and, in `judging`, how a start is judged before it, against starts §2.
 
 use graphs::Name;
 use kinegraph_machine::{finish_key, root_tag};
@@ -8,6 +8,8 @@ use runs::{Command, Edition, Ended, Reached, RunId, State, Status, Token};
 use serde_json::{Value, json};
 
 use crate::{digest, graph, now, reached, started, step, succeeded};
+
+mod judging;
 
 /// Returns the tokens' nodes, in the log's order.
 fn emitted(state: &State) -> Vec<&str> {

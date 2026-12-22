@@ -1,5 +1,5 @@
 {
-  "description": "What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and its reply, each under `$defs`. A body or a reply is judged by the definition of its own; any of them passes this one.",
+  "description": "What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and its reply, each under `$defs`. A body or a reply is judged by the definition of its own; any of them passes this one. Under `$defs` too, and in no call, stand the details of `secret.not_found` (errors §3.1), which a worker's library writes as a failure's `details`.",
   "anyOf": [
     {
       "$ref": "#/$defs/Take"
@@ -562,6 +562,50 @@
         }
       ],
       "description": "The kind of value that stands at a position, or `missing` where no value stands, as at a key that a schema requires. It is written as its word, such as `boolean`."
+    },
+    "SecretNotFound": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The secret's name."
+        },
+        "what": {
+          "$ref": "#/$defs/SecretWhat",
+          "description": "What was not found."
+        }
+      },
+      "required": [
+        "name",
+        "what"
+      ],
+      "description": "The details of `secret.not_found`: the secret, and what of it was not found."
+    },
+    "SecretWhat": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "folder",
+          "description": "Nothing names a folder of secrets, or what is named is no folder that the library can enter."
+        },
+        {
+          "type": "string",
+          "const": "space",
+          "description": "The folder of secrets holds no folder of the job's space that the library can enter."
+        },
+        {
+          "type": "string",
+          "const": "file",
+          "description": "The space's folder holds no file of the secret's name that the library can read."
+        },
+        {
+          "type": "string",
+          "const": "text",
+          "description": "The secret's file is not UTF-8."
+        }
+      ],
+      "description": "What was not found of a secret. It is written as its word, such as `folder`."
     }
   }
 }
