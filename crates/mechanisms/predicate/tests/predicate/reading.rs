@@ -4,16 +4,24 @@
 use kinegraph_predicate::{Predicate, Test};
 use serde_json::{Value, json};
 
+use crate::BOUNDS;
+
 /// Returns `a equals 1 and (b exists or not c is_null)`.
 fn written() -> Predicate<&'static str> {
-    Predicate::and(vec![
-        Predicate::test("a", Test::Equals(json!(1))),
-        Predicate::or(vec![
-            Predicate::test("b", Test::Exists),
-            Predicate::not(Predicate::test("c", Test::IsNull)).unwrap(),
-        ])
-        .unwrap(),
-    ])
+    Predicate::and(
+        vec![
+            Predicate::test("a", Test::Equals(json!(1))),
+            Predicate::or(
+                vec![
+                    Predicate::test("b", Test::Exists),
+                    Predicate::not(Predicate::test("c", Test::IsNull), BOUNDS).unwrap(),
+                ],
+                BOUNDS,
+            )
+            .unwrap(),
+        ],
+        BOUNDS,
+    )
     .unwrap()
 }
 

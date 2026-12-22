@@ -4,12 +4,13 @@
 
 use serde_json::Value;
 
-use crate::refusal::{MOST_DEPTH, Refusal};
+use crate::refusal::{Bounds, Refusal};
 use crate::test::Test;
 
 /// A predicate over subjects of the type `S`, which the caller chooses and reads. It is
-/// never deeper than [`MOST_DEPTH`]: a test of a subject is 1, and what joins others is
-/// one deeper than the deepest of them, so one deeper would be refused as it is built.
+/// never deeper than the [`Bounds`] that it was built with: a test of a subject is 1, and
+/// what joins others is one deeper than the deepest of them, so one deeper would be
+/// refused as it is built.
 #[derive(Debug, Clone)]
 pub struct Predicate<S> {
     /// What it is.
@@ -51,10 +52,10 @@ impl<S> Predicate<S> {
     ///
     /// # Errors
     ///
-    /// Returns [`Refusal::Deep`] where it would be deeper than [`MOST_DEPTH`].
-    pub fn and(conditions: Vec<Self>) -> Result<Self, Refusal> {
+    /// Returns [`Refusal::Deep`] where it would be deeper than `bounds` allow.
+    pub fn and(conditions: Vec<Self>, bounds: Bounds) -> Result<Self, Refusal> {
         let deepest = conditions.iter().map(|condition| condition.depth).max();
-        Self::joining(deepest, Form::And(conditions))
+        Self::joining(deepest, Form::And(conditions), bounds)
     }
 
     /// Returns the predicate that at least one of `conditions` holds, which does not hold
@@ -62,31 +63,27 @@ impl<S> Predicate<S> {
     ///
     /// # Errors
     ///
-    /// Returns [`Refusal::Deep`] where it would be deeper than [`MOST_DEPTH`].
-    pub fn or(conditions: Vec<Self>) -> Result<Self, Refusal> {
+    /// Returns [`Refusal::Deep`] where it would be deeper than `bounds` allow.
+    pub fn or(conditions: Vec<Self>, bounds: Bounds) -> Result<Self, Refusal> {
         let deepest = conditions.iter().map(|condition| condition.depth).max();
-        Self::joining(deepest, Form::Or(conditions))
+        Self::joining(deepest, Form::Or(conditions), bounds)
     }
 
     /// Returns the predicate that `condition` does not hold.
     ///
     /// # Errors
     ///
-    /// Returns [`Refusal::Deep`] where it would be deeper than [`MOST_DEPTH`].
-    #[expect(
-        clippy::should_implement_trait,
-        reason = "`not` is the operator's own name, and it can be refused, which `std::ops::Not` cannot"
-    )]
-    pub fn not(condition: Self) -> Result<Self, Refusal> {
+    /// Returns [`Refusal::Deep`] where it would be deeper than `bounds` allow.
+    pub fn not(condition: Self, bounds: Bounds) -> Result<Self, Refusal> {
         let deepest = Some(condition.depth);
-        Self::joining(deepest, Form::Not(Box::new(condition)))
+        Self::joining(deepest, Form::Not(Box::new(condition)), bounds)
     }
 
     /// Returns `form`, one deeper than `deepest`, what it joins, or the refusal where that
-    /// is deeper than [`MOST_DEPTH`].
-    fn joining(deepest: Option<usize>, form: Form<S>) -> Result<Self, Refusal> {
+    /// is deeper than `bounds` allow.
+    fn joining(deepest: Option<usize>, form: Form<S>, bounds: Bounds) -> Result<Self, Refusal> {
         let depth = 1 + deepest.unwrap_or(0);
-        if depth > MOST_DEPTH {
+        if depth > bounds.depth {
             return Err(Refusal::Deep);
         }
         Ok(Self { form, depth })

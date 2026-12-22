@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The bounds of a predicate and of a pattern, each taken at the bound and one past it.
 
-use kinegraph_predicate::{MOST_CHARACTERS, MOST_DEPTH, Pattern, Predicate, Refusal, Test};
+use kinegraph_predicate::{Pattern, Predicate, Refusal, Test};
+
+use crate::BOUNDS;
 
 /// What joins a predicate, one level deeper.
 type Join = fn(Predicate<&'static str>) -> Result<Predicate<&'static str>, Refusal>;
@@ -30,18 +32,18 @@ fn built(depth: usize, join: Join) -> Result<Predicate<&'static str>, Refusal> {
 #[test]
 fn a_predicate_is_refused_one_level_past_its_bound() {
     let joins: [Join; 7] = [
-        Predicate::not,
-        |inner| Predicate::and(vec![inner, beside()]),
-        |inner| Predicate::and(vec![beside(), inner]),
-        |inner| Predicate::and(vec![beside(), inner, beside()]),
-        |inner| Predicate::or(vec![inner, beside()]),
-        |inner| Predicate::or(vec![beside(), inner]),
-        |inner| Predicate::or(vec![beside(), inner, beside()]),
+        |inner| Predicate::not(inner, BOUNDS),
+        |inner| Predicate::and(vec![inner, beside()], BOUNDS),
+        |inner| Predicate::and(vec![beside(), inner], BOUNDS),
+        |inner| Predicate::and(vec![beside(), inner, beside()], BOUNDS),
+        |inner| Predicate::or(vec![inner, beside()], BOUNDS),
+        |inner| Predicate::or(vec![beside(), inner], BOUNDS),
+        |inner| Predicate::or(vec![beside(), inner, beside()], BOUNDS),
     ];
 
     for join in joins {
-        assert!(built(MOST_DEPTH, join).is_ok());
-        assert_eq!(built(MOST_DEPTH + 1, join).err(), Some(Refusal::Deep));
+        assert!(built(BOUNDS.depth, join).is_ok());
+        assert_eq!(built(BOUNDS.depth + 1, join).err(), Some(Refusal::Deep));
     }
 }
 
@@ -54,17 +56,17 @@ fn a_predicate_is_refused_one_level_past_its_bound() {
 /// - the third is refused as deep.
 #[test]
 fn what_joins_others_is_one_deeper_than_the_deepest_of_them() {
-    let deep = built(MOST_DEPTH - 1, Predicate::not).unwrap();
+    let deep = built(BOUNDS.depth - 1, |inner| Predicate::not(inner, BOUNDS)).unwrap();
     let wide: Vec<_> = (0..100)
         .map(|_| Predicate::test("a", Test::Exists))
         .collect();
 
-    assert!(Predicate::and(vec![Predicate::test("b", Test::Exists), deep]).is_ok());
-    let mut predicate = Predicate::or(wide).unwrap();
-    for _ in 2..MOST_DEPTH {
-        predicate = Predicate::not(predicate).unwrap();
+    assert!(Predicate::and(vec![Predicate::test("b", Test::Exists), deep], BOUNDS).is_ok());
+    let mut predicate = Predicate::or(wide, BOUNDS).unwrap();
+    for _ in 2..BOUNDS.depth {
+        predicate = Predicate::not(predicate, BOUNDS).unwrap();
     }
-    assert_eq!(Predicate::not(predicate).err(), Some(Refusal::Deep));
+    assert_eq!(Predicate::not(predicate, BOUNDS).err(), Some(Refusal::Deep));
 }
 
 /// A pattern of as many code points as the bound is built, and one of one more is refused, however many bytes each holds.
@@ -77,14 +79,14 @@ fn what_joins_others_is_one_deeper_than_the_deepest_of_them() {
 #[test]
 fn a_pattern_is_refused_one_code_point_past_its_bound() {
     for letter in ["a", "é"] {
-        let at = letter.repeat(MOST_CHARACTERS);
-        let past = letter.repeat(MOST_CHARACTERS + 1);
+        let at = letter.repeat(BOUNDS.characters);
+        let past = letter.repeat(BOUNDS.characters + 1);
 
-        assert!(Pattern::new(&at).is_ok(), "{letter}");
+        assert!(Pattern::new(&at, BOUNDS).is_ok(), "{letter}");
         assert_eq!(
-            Pattern::new(&past).err(),
+            Pattern::new(&past, BOUNDS).err(),
             Some(Refusal::Long {
-                characters: MOST_CHARACTERS + 1
+                characters: BOUNDS.characters + 1
             }),
             "{letter}"
         );
@@ -100,7 +102,7 @@ fn a_pattern_is_refused_one_code_point_past_its_bound() {
 #[test]
 fn a_pattern_that_the_regex_crate_does_not_read_is_refused() {
     for text in ["(?<=a)b", r"(a)\1", "(a"] {
-        let Some(Refusal::Unread { message }) = Pattern::new(text).err() else {
+        let Some(Refusal::Unread { message }) = Pattern::new(text, BOUNDS).err() else {
             panic!("{text} is not refused as unread");
         };
 
@@ -117,6 +119,9 @@ fn a_pattern_that_the_regex_crate_does_not_read_is_refused() {
 /// - the second is refused as large.
 #[test]
 fn a_pattern_is_refused_where_it_builds_past_its_bound() {
-    assert!(Pattern::new(r"\w{200}c").is_ok());
-    assert_eq!(Pattern::new(r"\w{300}c").err(), Some(Refusal::Large));
+    assert!(Pattern::new(r"\w{200}c", BOUNDS).is_ok());
+    assert_eq!(
+        Pattern::new(r"\w{300}c", BOUNDS).err(),
+        Some(Refusal::Large)
+    );
 }

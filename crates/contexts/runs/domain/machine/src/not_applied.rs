@@ -230,7 +230,13 @@ fn unread_in(graph: &Graph, value: &Value, at: &Pointer, reader: Reader<'_>) -> 
                 Written::Expression(text) => text,
                 Written::NoExpression => return Some(NotCarriedOut::Unread { position }),
             };
-            let Ok(expression) = Expression::parse(text) else {
+            let Ok(expression) = Expression::parse(
+                text,
+                jsonata::Bounds {
+                    characters: graphs::bounds::MOST_EXPRESSION_CHARACTERS,
+                    depth: graphs::bounds::MOST_EXPRESSION_DEPTH,
+                },
+            ) else {
                 return Some(NotCarriedOut::Unread { position });
             };
             unread(&expression, reader, &nodes)

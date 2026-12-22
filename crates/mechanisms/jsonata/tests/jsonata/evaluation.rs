@@ -7,12 +7,14 @@ use std::process::Command;
 use kinegraph_jsonata::{Expression, Failure};
 use serde_json::{Value, json};
 
+use crate::BOUNDS;
+
 /// The check that reads a date and a time with no offset, which runs again under other zones.
 const IN_UTC: &str = "evaluation::a_date_and_a_time_with_no_offset_are_read_in_utc";
 
 /// Returns what `text` gives over `data`.
 fn evaluated(text: &str, data: &Value) -> Result<Option<Value>, Failure> {
-    Expression::parse(text).unwrap().evaluate(data)
+    Expression::parse(text, BOUNDS).unwrap().evaluate(data)
 }
 
 /// A transform that is not applied is a function, which no value of JSON is, so an expression that gives one fails.

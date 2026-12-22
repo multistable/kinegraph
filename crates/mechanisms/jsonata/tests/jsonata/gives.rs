@@ -6,9 +6,11 @@ use std::hash::{BuildHasher, RandomState};
 use kinegraph_jsonata::{Expression, Gives, Read, Step};
 use serde_json::json;
 
+use crate::BOUNDS;
+
 /// Returns what `text` gives.
 fn gives(text: &str) -> Gives {
-    Expression::parse(text).unwrap().gives().clone()
+    Expression::parse(text, BOUNDS).unwrap().gives().clone()
 }
 
 /// Returns the keys `keys`, in order.
@@ -78,7 +80,7 @@ fn a_path_of_keys_and_indexes_is_a_read_of_them() {
             "{text}"
         );
     }
-    let expression = Expression::parse("order.lines[parts[price > 10]]").unwrap();
+    let expression = Expression::parse("order.lines[parts[price > 10]]", BOUNDS).unwrap();
     let within = expression.reads()[0];
 
     assert_eq!(
@@ -326,7 +328,7 @@ const READS: [(&str, &[Written]); 15] = [
 #[test]
 fn an_expression_reads_what_it_is_worked_out_from() {
     for (text, expected) in READS {
-        let reads: Vec<Read> = Expression::parse(text)
+        let reads: Vec<Read> = Expression::parse(text, BOUNDS)
             .unwrap()
             .reads()
             .into_iter()
@@ -350,7 +352,7 @@ fn an_expression_reads_what_it_is_worked_out_from() {
 /// - each of the other two pairs is unequal.
 #[test]
 fn a_read_is_equal_and_hashes_alike_by_its_keys_and_indexes() {
-    let expression = Expression::parse("order.lines[parts[price > 10]]").unwrap();
+    let expression = Expression::parse("order.lines[parts[price > 10]]", BOUNDS).unwrap();
     let read = expression.reads()[0].clone();
     let built = Read::new(keys(&["order", "lines", "parts"]), keys(&["price"]));
     let hasher = RandomState::new();

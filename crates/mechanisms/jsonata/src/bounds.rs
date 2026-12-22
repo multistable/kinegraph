@@ -1,21 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The bounds of a text, and how deep its tree is counted.
+//! The bounds of a text, which its caller gives, and how deep its tree is counted.
 //!
-//! Depth is counted on the expression as `JSONata`'s grammar reads it. A literal, a name
-//! and a variable are each 1 deep, `$` and `$$` among the variables, and so is a path whose
-//! steps are each a name, a variable, `*`, `**` or `%`, however many it has. Whatever else
-//! is one deeper than its deepest operand, and 1 deep where it has none. Its operands are
-//! every expression that the grammar reads inside it: an operator's one side or two, so
-//! that `-1` is 2; a function's arguments and what names the function, so that `$f()` is
-//! 2; a built object's keys and values; a built list's items; a condition's parts; the
-//! expressions of a block of more than one; a path's other steps, such as `(a + b)` in
-//! `(a + b).c`; and what stands between the brackets of a path's step, so that
-//! `items[0].id` is 2. Parentheses around one expression add nothing, so `(a).b` is a
-//! path of names. A chain of one operator is grouped as the grammar groups it: `a & b & c`
-//! from the left, so it is 3, and `$a := $b := c` from the right. A binding with `@` or
-//! `#` adds nothing: a step that carries one is counted as the step alone, and one with
-//! `@` that stands on no step of a path binds nothing. So a text with a binding is as deep
-//! as the same text with the binding taken out.
+//! Depth is counted on the expression as `JSONata`'s grammar reads it, and on no program's
+//! tree: the whole expression is 1, and each form is one deeper than its deepest operand,
+//! but for a path whose steps are names alone, which is 1, parentheses around one
+//! expression, and a binding with `@` or `#`, which add nothing.
 //!
 //! The count is taken on the tree that `jsonata-core` gives, which its parser has passed
 //! over once: where that pass has put a step in parentheses, made a path of a step that
@@ -28,11 +17,14 @@ use jsonata_core::ast::{AstNode, PathStep, Stage};
 
 use crate::tree::brackets;
 
-/// The most code points that a text may hold.
-pub const MOST_CHARACTERS: usize = 8_192;
-
-/// The most levels deep that a tree may be.
-pub const MOST_DEPTH: usize = 64;
+/// The bounds that a text is held to, which its caller gives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Bounds {
+    /// The most code points that the text may hold.
+    pub characters: usize,
+    /// The most levels deep that its tree may be.
+    pub depth: usize,
+}
 
 /// Returns how deep `node` is, but never more than one past `room`, which is all that a
 /// caller asks of a tree deeper than it may be: so a tree is never walked further down

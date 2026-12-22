@@ -5,6 +5,8 @@ use std::hash::{BuildHasher, RandomState};
 
 use kinegraph_jsonata::{Path, Refusal, Step, Unread};
 
+use crate::BOUNDS;
+
 /// Returns a key step.
 fn key(name: &str) -> Step {
     Step::Key(name.to_owned())
@@ -33,7 +35,7 @@ fn a_path_reads_its_keys_and_indexes_in_order() {
     ];
 
     for (text, steps) in cases {
-        assert_eq!(Path::parse(text).unwrap().steps(), steps, "{text}");
+        assert_eq!(Path::parse(text, BOUNDS).unwrap().steps(), steps, "{text}");
     }
 }
 
@@ -46,8 +48,8 @@ fn a_path_reads_its_keys_and_indexes_in_order() {
 /// - each reads `order`, then `total`.
 #[test]
 fn a_path_from_the_whole_is_the_path_without_it() {
-    let with = Path::parse("$.order.total").unwrap();
-    let without = Path::parse("order.total").unwrap();
+    let with = Path::parse("$.order.total", BOUNDS).unwrap();
+    let without = Path::parse("order.total", BOUNDS).unwrap();
 
     assert_eq!(with, without);
     assert_eq!(with.steps(), [key("order"), key("total")]);
@@ -63,8 +65,8 @@ fn a_path_from_the_whole_is_the_path_without_it() {
 #[test]
 fn equal_paths_hash_alike_and_other_paths_are_unequal() {
     let state = RandomState::new();
-    let with = Path::parse("$.order.lines[0]").unwrap();
-    let without = Path::parse("order.lines[0]").unwrap();
+    let with = Path::parse("$.order.lines[0]", BOUNDS).unwrap();
+    let without = Path::parse("order.lines[0]", BOUNDS).unwrap();
 
     assert_eq!(with, without);
     assert_eq!(state.hash_one(&with), state.hash_one(&without));
@@ -75,7 +77,7 @@ fn equal_paths_hash_alike_and_other_paths_are_unequal() {
         "order.lines",
         "lines[0]",
     ] {
-        assert_ne!(without, Path::parse(other).unwrap(), "{other}");
+        assert_ne!(without, Path::parse(other, BOUNDS).unwrap(), "{other}");
     }
 }
 
@@ -116,7 +118,11 @@ fn an_expression_that_is_more_than_keys_and_indexes_is_no_path() {
     ];
 
     for text in texts {
-        assert_eq!(Path::parse(text).err(), Some(Refusal::NoPath), "{text}");
+        assert_eq!(
+            Path::parse(text, BOUNDS).err(),
+            Some(Refusal::NoPath),
+            "{text}"
+        );
     }
 }
 
@@ -133,7 +139,7 @@ fn a_text_that_is_no_expression_is_refused_with_what_jsonata_says() {
 
     let said: Vec<_> = texts
         .into_iter()
-        .map(|text| match Path::parse(text).err() {
+        .map(|text| match Path::parse(text, BOUNDS).err() {
             Some(Refusal::Unread(Unread { code, message, at })) => {
                 (text, code, message.get(..5).map(str::to_owned), at)
             }
@@ -161,7 +167,7 @@ fn a_text_that_is_no_expression_is_refused_with_what_jsonata_says() {
 /// - the other thread reads the same steps.
 #[test]
 fn a_path_is_shared_between_threads() {
-    let path = Path::parse("order.total").unwrap();
+    let path = Path::parse("order.total", BOUNDS).unwrap();
 
     let steps = std::thread::scope(|scope| scope.spawn(|| path.steps().to_vec()).join().unwrap());
 

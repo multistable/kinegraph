@@ -38,7 +38,7 @@ pub enum Literal {
 pub struct Expression {
     /// The expression's text.
     #[serde(rename = "$expr")]
-    #[schemars(length(max = 8192))]
+    #[schemars(length(max = crate::bounds::MOST_EXPRESSION_CHARACTERS))]
     pub expr: String,
 }
 
