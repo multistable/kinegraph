@@ -3,7 +3,7 @@
 //!
 //! Other languages read these files and never the Rust source, so a committed file that differs from its type would tell them something false. Writing and checking share one answer, [`Generated::stale`]: the example `schemas` writes the files, and CI and the tests ask whether one is stale.
 //!
-//! One file is read by the program too: a rehearsal holds a scenario to its schema as it reads one (scenario §6), and [`scenario_schema`] gives it that schema, the one that the file is written from.
+//! [`scenario_schema`] gives the schema from which `contracts/schemas/scenario.v1.json` is written, so that whatever holds a scenario to its schema (scenario §6) holds it to exactly what the file states.
 
 use std::borrow::Cow;
 
@@ -154,7 +154,7 @@ impl JsonSchema for Rehearsal {
     }
 }
 
-/// Returns the schema of a scenario (scenario §1 to §3, §5), as JSON: the one from which `contracts/schemas/scenario.v1.json` is written, so that a scenario that a rehearsal reads is held to exactly what the file states.
+/// Returns the schema of a scenario (scenario §1 to §3, §5), as JSON: the one from which `contracts/schemas/scenario.v1.json` is written, so that whatever holds a scenario to its schema holds it to exactly what the file states.
 ///
 /// # Examples
 ///
