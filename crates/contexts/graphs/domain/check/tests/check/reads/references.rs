@@ -10,7 +10,9 @@ use proptest::strategy::{Just, Strategy};
 use proptest::test_runner::TestRunner;
 use serde_json::{Value, json};
 
-use super::{SECRET_ELSEWHERE, after_a_start, edge, expr, no_path, no_run_key, transform};
+use super::{
+    SECRET_ELSEWHERE, after_a_start, edge, expr, no_field, no_path, no_run_key, transform,
+};
 use crate::document::{checked, found};
 
 /// A node reads a node before it wherever it reads: in its own guard, in a wait's
@@ -73,6 +75,35 @@ fn a_node_whose_id_is_refused_is_not_refused_again_where_it_is_read() {
     let refused = checked(&after_a_start(&nodes, &[edge("start", "a")], None)).unwrap_err();
     let no_name = "This is not a name, which is one or more of letters, digits, `_` and `-`.";
     assert_eq!(refused, [found("/nodes/2/id", no_name)]);
+}
+
+/// A fault in an edge silences no finding of a read that does not turn on the edges: a field
+/// that a node is not read at, and a node that the document does not hold, are each judged
+/// wherever every node's id was read; only whether a path leads from a node waits for every
+/// edge.
+///
+/// Scenario: a start and a transform `a` after it, whose value reads `steps.start.outputs` and
+/// `steps.ghost.output`; and an edge from `a` to `nowhere`, which no node is.
+///
+/// Expected behavior:
+/// - the document is refused at the edge's end, at the first read for its field, and at the
+///   second for the node that no path leads from.
+#[test]
+fn a_fault_in_an_edge_silences_no_finding_that_does_not_turn_on_the_edges() {
+    let nodes = [transform(
+        "a",
+        &json!([expr("steps.start.outputs"), expr("steps.ghost.output")]),
+    )];
+    let edges = [edge("start", "a"), edge("a", "nowhere")];
+    let refused = checked(&after_a_start(&nodes, &edges, None)).unwrap_err();
+    assert_eq!(
+        refused,
+        [
+            found("/nodes/1/with/value/0", &no_field("outputs")),
+            found("/nodes/1/with/value/1", &no_path("ghost")),
+            found("/edges/1/to", "The document holds no node \"nowhere\"."),
+        ]
+    );
 }
 
 /// A switch's guards read what its node may read, by an expression's reads or a predicate's

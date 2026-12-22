@@ -19,10 +19,12 @@
 //! emitted is a mistake, since nothing is emitted on `error`: such a reader reads the node's error
 //! (rule 4). A secret is read only as the whole of an expression in an effect's configuration, by
 //! a name written as a space's name is (document §7, 11); [`secret`] tells that whole, and a
-//! position that takes a secret holds it alone (`takes.rs`). A read is judged against the
-//! document's nodes and edges where every node's id and every edge's three fields were read and
-//! each edge's ends name nodes of the document, and by its source alone where one was not, so
-//! that an edge that was not read, or is refused for an end, never makes a read a mistake.
+//! position that takes a secret holds it alone (`takes.rs`). A read's source, and the field
+//! or the key that it names there, are judged wherever it stands; that it names a node of the
+//! document, where every node's id was read; and that a path of edges leads from that node to
+//! its reader, and whether only the port `error` does, where every edge's three fields were
+//! read too and each edge's ends name nodes of the document. So an edge that was not read, or
+//! is refused for an end, makes no read a mistake, and silences no other finding of one.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -74,17 +76,18 @@ enum Stands {
     Elsewhere,
 }
 
-/// A reader, with the nodes that it may read: by id, whether only the port `error` of each leads
-/// to it; none where the document's nodes and edges were not all read.
+/// A reader, with the document's nodes, where every node's id was read, and the nodes that it
+/// may read: by id, whether only the port `error` of each leads to it, where the document's
+/// edges were read too.
 struct Reading<'d> {
     reader: Reader,
+    ids: Option<&'d BTreeSet<&'d Name>>,
     nodes: Option<BTreeMap<&'d Name, bool>>,
 }
 
-/// What the document's nodes and edges are, where every node's id and every edge's three fields
-/// were read: each node's id, and each edge as its `from`, its port and its `to`.
+/// The document's edges, where every edge's three fields were read and each edge's ends name
+/// nodes of the document: each as its `from`, its port and its `to`.
 struct Links<'d> {
-    ids: BTreeSet<&'d Name>,
     edges: Vec<(&'d Name, &'d Name, &'d Name)>,
 }
 
@@ -97,10 +100,12 @@ pub(crate) fn judge(
     edges: Option<&[ReadEdge]>,
     output: Option<&Formed>,
 ) {
-    let links = links(nodes, edges);
+    let ids = ids(nodes);
+    let ids = ids.as_ref();
+    let links = ids.and_then(|ids| links(ids, edges));
     let links = links.as_ref();
     for read in nodes.unwrap_or_default() {
-        node_reads(findings, document, read, links);
+        node_reads(findings, document, read, ids, links);
     }
     for edge in edges.unwrap_or_default() {
         let Ok(Some(when)) = &edge.when else {
@@ -109,6 +114,7 @@ pub(crate) fn judge(
         let through = edge.from.as_ref().zip(edge.port.as_ref());
         let reading = Reading {
             reader: Reader::Edge,
+            ids,
             nodes: links
                 .zip(through)
                 .map(|(links, (from, (port, _)))| readable(links, from, Some(port))),
@@ -118,7 +124,8 @@ pub(crate) fn judge(
     if let Some(output) = output {
         let reading = Reading {
             reader: Reader::Output,
-            nodes: links.map(|links| links.ids.iter().map(|id| (*id, false)).collect()),
+            ids,
+            nodes: ids.map(|ids| ids.iter().map(|id| (*id, false)).collect()),
         };
         let at = Pointer::root().key("output");
         formed(findings, &at, output, &reading, Stands::Elsewhere);
@@ -126,12 +133,14 @@ pub(crate) fn judge(
 }
 
 /// Adds a finding at each read of the node `read`, from `document`, that names what the node or
-/// its mapping may not read, or what is not there to read, by `links` where they were read.
-fn node_reads(
+/// its mapping may not read, or what is not there to read, by the document's `ids` and `links`
+/// where they were read.
+fn node_reads<'d>(
     findings: &mut Findings,
     document: &Value,
     read: &ReadNode,
-    links: Option<&Links<'_>>,
+    ids: Option<&'d BTreeSet<&'d Name>>,
+    links: Option<&Links<'d>>,
 ) {
     let Some(node) = &read.node else {
         return;
@@ -139,6 +148,7 @@ fn node_reads(
     let at = &read.at;
     let reading = |reader| Reading {
         reader,
+        ids,
         nodes: links.map(|links| readable(links, &node.id, None)),
     };
     if let Some(when) = &node.when {
@@ -195,13 +205,15 @@ fn node_reads(
     }
 }
 
-/// Returns the document's nodes and edges, where every node's id and every edge's three fields
-/// were read, and each edge's two ends name nodes of the document; none where one does not.
-fn links<'d>(nodes: Option<&'d [ReadNode]>, edges: Option<&'d [ReadEdge]>) -> Option<Links<'d>> {
-    let ids: BTreeSet<&Name> = nodes?
-        .iter()
-        .map(|read| read.id.as_ref())
-        .collect::<Option<_>>()?;
+/// Returns the ids of the document's nodes, where every node's id was read; none where one was
+/// not.
+fn ids(nodes: Option<&[ReadNode]>) -> Option<BTreeSet<&Name>> {
+    nodes?.iter().map(|read| read.id.as_ref()).collect()
+}
+
+/// Returns the document's edges, where every edge's three fields were read and each edge's two
+/// ends are among `ids`, the document's nodes; none where one is not.
+fn links<'d>(ids: &BTreeSet<&Name>, edges: Option<&'d [ReadEdge]>) -> Option<Links<'d>> {
     let edges: Vec<(&Name, &Name, &Name)> = edges?
         .iter()
         .map(|edge| {
@@ -213,7 +225,7 @@ fn links<'d>(nodes: Option<&'d [ReadNode]>, edges: Option<&'d [ReadEdge]>) -> Op
         })
         .collect::<Option<_>>()?;
     let known = (edges.iter()).all(|(from, _, to)| ids.contains(from) && ids.contains(to));
-    known.then_some(Links { ids, edges })
+    known.then_some(Links { edges })
 }
 
 /// Returns the nodes that a reader at `last` may read, each with whether only its port `error`
@@ -384,9 +396,8 @@ fn named<'s>(
             (!RUN_FIELDS.contains(&key)).then(|| one_of("The run", &RUN_FIELDS, key))
         }),
         ("steps", Reader::Node | Reader::Edge | Reader::Output) => {
-            let nodes = reading.nodes.as_ref()?;
             let id = keys.next()?;
-            node(nodes, id, keys.next())
+            node(reading, id, keys.next())
         }
         ("secrets", Reader::Node | Reader::Edge | Reader::Output) if secret.is_some() => {
             let name = keys.next()?;
@@ -425,19 +436,28 @@ fn named<'s>(
     }
 }
 
-/// Returns the finding of a read of the node `id` at `field`, where `nodes`, the nodes that the
-/// reader may read, do not give it; none where they do.
-fn node(nodes: &BTreeMap<&Name, bool>, id: &str, field: Option<&str>) -> Option<String> {
+/// Returns the finding of a read of the node `id` at `field`, where `reading` does not give
+/// it: a node that the document does not hold, where its nodes were read, or from which no path
+/// leads to the reader, where its edges were read too; a field that a node is not read at; and
+/// `output`, where only the node's port `error` leads to the reader. None where it gives it.
+fn node(reading: &Reading<'_>, id: &str, field: Option<&str>) -> Option<String> {
     let quoted = Value::from(id);
-    let Some(error_alone) = nodes.get(&Name(id.to_owned())) else {
+    let name = Name(id.to_owned());
+    let known = match (&reading.nodes, reading.ids) {
+        (Some(nodes), _) => nodes.contains_key(&name),
+        (None, Some(ids)) => ids.contains(&name),
+        (None, None) => true,
+    };
+    if !known {
         return Some(format!(
             "A read names a node from which a path of edges leads to its reader, and no path \
              leads from {quoted} to this one."
         ));
-    };
+    }
+    let error_alone = (reading.nodes.as_ref()).is_some_and(|nodes| nodes.get(&name) == Some(&true));
     match field {
         Some(field) if !NODE_FIELDS.contains(&field) => Some(one_of("A node", &NODE_FIELDS, field)),
-        Some("output") if *error_alone => Some(format!(
+        Some("output") if error_alone => Some(format!(
             "Only the port \"error\" of {quoted} leads to this reader, and nothing is emitted on \
              \"error\": read the node's error, at steps.{}.error.",
             Step::Key(id.to_owned())
