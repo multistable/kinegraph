@@ -132,8 +132,8 @@ fn port(findings: &mut Findings, at: &Pointer, port: &Value) -> bool {
 
 /// Adds a finding at each place in `output`, an example's at `at`, where it does not fit
 /// `main`'s schema, each position that `x-stated-by` leaves to a node taking the schema that
-/// `stated` gives its field, where the validator reads that schema, which a port's schema that
-/// leaves a position to the node reads in 2020-12 alone, or anything. Where `main`'s schema is not read, nothing is held.
+/// `stated` gives its field, which the one judge read, or anything where it gives none. Where
+/// `main`'s schema is not read, nothing is held.
 fn held(
     findings: &mut Findings,
     at: &Pointer,
@@ -143,9 +143,7 @@ fn held(
 ) {
     let schema = schemas::replaced(main, &mut |position| {
         let field = position.get("x-stated-by")?.as_str()?;
-        let stated = (stated.get(field))
-            .filter(|schema| Validator::new(&Value::Object((*schema).clone())).is_ok());
-        Some(stated.cloned().unwrap_or_default())
+        Some(stated.get(field).cloned().unwrap_or_default())
     });
     let Ok(validator) = Validator::new(&Value::Object(schema)) else {
         return;

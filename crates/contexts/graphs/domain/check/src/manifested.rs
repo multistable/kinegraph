@@ -13,7 +13,8 @@
 //! a field named by `x-stated-by` holds, a reference, a base, an anchor, which would be resolved
 //! against the port's whole schema, or `$schema`, since the draft of such a schema is not the
 //! schema's to name. Such a schema holds no `x-stated-by` either: that
-//! keyword marks a position of a manifest's port. An expression stands where its position takes
+//! keyword marks a position of a manifest's port. It is read by the validator, as `config` is,
+//! and what the validator does not read in it is refused (manifest §3). An expression stands where its position takes
 //! one, parsed within its bounds (bounds §2), and the judgment of each field gives it by its form.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -31,6 +32,7 @@ use crate::forms::takes::{self, Because, Position, Takes};
 use crate::graph::{Effect, Formed, Shape};
 use crate::kinds::Ports;
 use crate::lock::Manifest;
+use crate::lock::config::{self, Reading};
 use crate::lock::schemas;
 
 /// Judges a node of an effect, `object` at `at`, whose kind and version are `written`, by the
@@ -254,8 +256,10 @@ fn kind(value: &Value) -> &'static str {
 /// Adds a finding at each keyword that `schema`, the schema that a node's field at `at` states
 /// for a position of a port, or an example's field, holds at any of its positions and may not
 /// hold once it is put in whole at that position of `main`'s schema, where types §2.1 reads it
-/// on its own, as [`unstated`] says: one judge of both. A value of `enum`, `const`, `default`
-/// or `examples` is no position. Returns whether it holds none.
+/// on its own, as [`unstated`] says; and, where it holds none, the findings of what the
+/// validator does not read in it, as `config.rs` reads a schema (manifest §3): one judge of
+/// both. A value of `enum`, `const`, `default` or `examples` is no position. Returns whether it
+/// is refused for neither.
 pub(crate) fn stated_schema(
     findings: &mut Findings,
     at: &Pointer,
@@ -270,7 +274,7 @@ pub(crate) fn stated_schema(
             }
         }
     });
-    holds_none
+    holds_none && config::read(findings, at, schema, Reading::Stated).is_some()
 }
 
 /// Returns the finding of `keyword` at a position of a schema that a node states for a position of

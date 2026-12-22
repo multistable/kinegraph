@@ -20,7 +20,7 @@
 //! past it in a lock file. [`LockFile::of`] gathers manifests that were judged alone, and
 //! [`check_lock_file`] those of its list, through one gathering: each kind and version once.
 
-mod config;
+pub(crate) mod config;
 mod effect;
 mod example;
 pub(crate) mod schemas;

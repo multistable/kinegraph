@@ -166,16 +166,18 @@ fn an_example_names_a_port_that_the_kind_states() {
 ///
 /// Scenario: an effect whose `data` is stated by `data_schema`, and an example whose `output`
 /// holds the number 5 at `data`, where its `with` states a schema of text there; states none;
-/// states one that holds `$ref`; and states the number 5, which is no schema; then an `output`
-/// that is the number 5, where `with` states a `type` that the validator does not read.
+/// states one that holds `$ref`; states the number 5, which is no schema; and states a `type`
+/// of 5, which the validator does not read; then an `output` that is the number 5, where `with`
+/// states that `type`.
 ///
 /// Expected behavior:
 /// - the number is refused where the stated schema takes text, at the number;
 /// - taken where none is stated;
 /// - the `$ref` is refused as a node's is, and alone;
 /// - the number that is no schema is refused by `config`, and alone;
-/// - the `output` that is no object is refused by the schema of `main`, read but for the
-///   position that the unread schema would have stated.
+/// - the `type` of 5 is refused as a node's is, and alone;
+/// - the `output` that is no object is refused by the schema of `main` too, which is held but
+///   for the position that the refused schema would have stated.
 #[test]
 fn a_position_left_to_a_node_takes_what_the_example_s_with_states() {
     let output = json!({"data": 5});
@@ -194,8 +196,16 @@ fn a_position_left_to_a_node_takes_what_the_example_s_with_states() {
     let message = "The kind's \"config\" takes an object here, and this value is a number.";
     let at = format!("{EXAMPLE}/with/data_schema");
     assert_eq!(refused(&number), [found(&at, message)]);
-    let unread = stated_by(Some(json!({"type": 5})), &json!(5));
+    let unread = "The stated schema is a schema of its draft, and the draft's own schema refuses \
+                  it here.";
+    let type_at = format!("{EXAMPLE}/with/data_schema/type");
+    let five = stated_by(Some(json!({"type": 5})), &output);
+    assert_eq!(refused(&five), [found(&type_at, unread)]);
+    let five = stated_by(Some(json!({"type": 5})), &json!(5));
     let message = "The schema of \"main\" takes an object here, and this value is a number.";
     let at = format!("{EXAMPLE}/output");
-    assert_eq!(refused(&unread), [found(&at, message)]);
+    assert_eq!(
+        refused(&five),
+        [found(&type_at, unread), found(&at, message)]
+    );
 }

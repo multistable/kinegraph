@@ -8,6 +8,7 @@ use pointer::Pointer;
 use serde_json::{Map, Value};
 use validator::Validator;
 
+use super::config::Reading;
 use super::example::{self, Holding};
 use super::schemas;
 use crate::attempts;
@@ -89,7 +90,7 @@ pub(super) fn judge(
     let config = config.and_then(|config| findings.schema(&config_at, config).ok());
     let validator = config
         .as_ref()
-        .and_then(|config| super::config::read(findings, &config_at, config));
+        .and_then(|config| super::config::read(findings, &config_at, config, Reading::Config));
     let config = config.filter(|config| configuration(findings, &config_at, config));
     if let Ok(ports) = findings.required(at, object, Object::Effect, "ports") {
         let config = config.as_ref().map(|config| (&config_at, config));
