@@ -48,7 +48,12 @@ fn texts_that_make_another_revision_make_nothing_and_are_no_refusal() {
         ..found.clone()
     };
 
-    for given in [other_manifest, other_document, other_name, other_name_refused] {
+    for given in [
+        other_manifest,
+        other_document,
+        other_name,
+        other_name_refused,
+    ] {
         assert_eq!(
             stated_as(&found, given.clone()),
             Err(Unmade::KeptAstray {
