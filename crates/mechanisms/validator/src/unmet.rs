@@ -4,10 +4,12 @@
 //! case.
 
 use found::Found;
-use jsonschema::ValidationError;
 use jsonschema::error::ValidationErrorKind;
+use jsonschema::{Draft, ValidationError};
 use pointer::Pointer;
 use serde_json::Value;
+
+use crate::subschemas::is_subschema;
 
 /// A keyword of a schema that a value does not meet. It never holds the value.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,13 +34,20 @@ pub struct Unmet {
     /// The kind of the value at `at`, or `Missing` where no value stands there. It is read
     /// from the value at `at` for every keyword alike.
     pub found: Found,
+    /// Whether a key of the object at `at` does not meet the keyword, rather than the value
+    /// there: so under `propertyNames`, through every `$ref` within it, and no other keyword.
+    pub of_a_key: bool,
 }
 
 /// Returns the keywords that one of the package's errors says that `value` does not meet:
 /// one for each key where the error names several, and one otherwise. `schema` is the schema
-/// that holds the keyword, or none where the keyword stands in a draft's own schema. Each
-/// arm gives only where the keyword does not hold, and what is found is read there.
+/// that holds the keyword, read in `draft`, or none where the keyword stands in a draft's own
+/// schema. Each arm gives only where the keyword does not hold, and what is found is read
+/// there. An unmet is of a key under `propertyNames`: inside it, which the package gives as
+/// the error of the key, or where it is `false`, which the package gives as a `false` schema at
+/// the object, standing at `propertyNames` in a subschema.
 pub(crate) fn unmet(
+    draft: Draft,
     schema: Option<&Value>,
     error: &ValidationError<'_>,
     value: &Value,
@@ -53,6 +62,7 @@ pub(crate) fn unmet(
         keyword,
         keyword_at: keyword_at.clone(),
         expected: expected.clone(),
+        of_a_key: false,
     };
     match error.kind() {
         ValidationErrorKind::Required { property } => {
@@ -65,10 +75,17 @@ pub(crate) fn unmet(
         | ValidationErrorKind::UnevaluatedProperties { unexpected } => (unexpected.iter())
             .map(|key| one(at.key(key), keyword.clone()))
             .collect(),
-        ValidationErrorKind::PropertyNames { error: name } => unmet(schema, name, value),
-        ValidationErrorKind::FalseSchema => {
-            vec![one(at.clone(), "false".to_owned())]
-        }
+        ValidationErrorKind::PropertyNames { error: name } => (unmet(draft, schema, name, value))
+            .into_iter()
+            .map(|of_a_key| Unmet {
+                of_a_key: true,
+                ..of_a_key
+            })
+            .collect(),
+        ValidationErrorKind::FalseSchema => vec![Unmet {
+            of_a_key: names(draft, schema, &keyword_at),
+            ..one(at.clone(), "false".to_owned())
+        }],
         ValidationErrorKind::AdditionalItems { limit: _ }
         | ValidationErrorKind::AnyOf { context: _ }
         | ValidationErrorKind::BacktrackLimitExceeded { error: _ }
@@ -111,4 +128,14 @@ pub(crate) fn unmet(
             vec![one(at.clone(), keyword)]
         }
     }
+}
+
+/// Returns whether `keyword_at`, where a `false` schema stands in `schema`, read in `draft`, is
+/// `propertyNames` of a subschema, which refuses every key, rather than a schema that some
+/// other keyword holds, such as a property named `propertyNames`.
+fn names(draft: Draft, schema: Option<&Value>, keyword_at: &Pointer) -> bool {
+    let holder = (keyword_at.as_str().strip_suffix("/propertyNames"))
+        .zip(schema)
+        .and_then(|(holder, schema)| Some((schema.pointer(holder)?, schema)));
+    holder.is_some_and(|(holder, schema)| is_subschema(draft, schema, holder))
 }

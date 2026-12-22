@@ -3,10 +3,12 @@
 //!
 //! A text is parsed once into a tree, and it is refused before anything of it is
 //! evaluated where it passes one of the [`Bounds`] that its caller gives, of its code
-//! points or of the levels of its tree; or where it writes `??` or `?:`, which the parser
-//! groups otherwise than `JSONata`'s grammar. A [`Path`] is the expression that is keys and indexes alone, and
-//! its [`Step`]s say what it reads. A value is JSON, and what is missing is `None`,
-//! never null.
+//! points or of the levels of its tree; where a `:=` binds no `$name`, which `JSONata`'s
+//! parser refuses and `jsonata-core`'s reads, or binds `$$` or a name with `[]`, which
+//! `JSONata` reads and `jsonata-core` cannot bind, each with `S0212`; or where it writes `??` or `?:`, which the
+//! parser groups otherwise than `JSONata`'s grammar. A [`Path`] is the expression that is
+//! keys and indexes alone, and its [`Step`]s say what it reads; it never fails as it is
+//! read over a value of JSON. A value is JSON, and what is missing is `None`, never null.
 //!
 //! An [`Expression`] writes no function, and names none of `JSONata`'s that evaluates a
 //! text, reads the clock or draws at random, so the same reads give the same value. What

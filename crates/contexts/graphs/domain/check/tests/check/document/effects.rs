@@ -295,8 +295,8 @@ fn an_effect_s_configuration_holds_the_fields_that_config_declares() {
 /// Expected behavior:
 /// - what a position that takes a template or a secret holds is refused as not checked, at the
 ///   field, whatever it holds;
-/// - a literal where an expression may stand, and a literal where none may, are refused as not
-///   checked, at the field;
+/// - a literal where an expression may stand, and a literal where none may, are taken where
+///   they fit their positions;
 /// - an object with the key `$expr` that is no expression is refused at the field, with what an
 ///   expression is, where an expression may stand and where none may;
 /// - an expression where none may stand is refused at the field, with the mend: a literal;
@@ -308,8 +308,6 @@ fn each_field_holds_a_form_that_its_position_takes() {
     let not = |what: &str| {
         format!("This build does not check what a position that takes a {what} holds.")
     };
-    let literal = "This build does not check a literal in a node's configuration, since it would \
-                   read the type of its position.";
     let none = "This position takes no expression, as the kind's manifest leaves it without \
                 \"x-takes\", and this value is one: write a literal.";
     let schema = "This field holds a schema, which is an object, and this value is not one.";
@@ -330,10 +328,7 @@ fn each_field_holds_a_form_that_its_position_takes() {
         refund("note", &expression),
         [found(&at("note"), &not("\"template\""))]
     );
-    assert_eq!(
-        refund("order_id", &json!("o1")),
-        [found(&at("order_id"), literal)]
-    );
+    assert_eq!(refund("order_id", &json!("o1")), []);
     for value in [
         json!({"$expr": 5}),
         json!({"$expr": "input.cents", "junk": true}),
@@ -365,7 +360,7 @@ fn each_field_holds_a_form_that_its_position_takes() {
     let label =
         |field: &str, value: &Value| configured("shop.label@1", &json!({field: value}), &labels);
     assert_eq!(label("size", &expression), [found(&at("size"), none)]);
-    assert_eq!(label("size", &json!(3)), [found(&at("size"), literal)]);
+    assert_eq!(label("size", &json!(3)), []);
     let refused = label("size", &json!({"$expr": 5}));
     assert_eq!(refused, [found(&at("size"), NO_EXPRESSION)]);
     assert_eq!(label("data_schema", &json!({"type": "string"})), []);

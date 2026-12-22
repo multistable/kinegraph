@@ -138,7 +138,7 @@ fn x_takes_says_one_of_three_and_template_or_secret_only_where_text_fits() {
     let unread = "This build does not check \"anyOf\" where the type of a position is read.";
     for branches in [
         json!({"anyOf": [{"type": "integer"}, {"type": "null"}], "x-takes": "template"}),
-        json!({"anyOf": [{"$ref": "#/$defs/Kind"}], "x-takes": "template"}),
+        json!({"anyOf": [{"$ref": "#"}], "x-takes": "template"}),
     ] {
         assert_eq!(
             refused_with(&at, Some(branches.clone())),
@@ -217,7 +217,7 @@ fn a_ref_where_the_type_of_a_position_is_read_is_refused_as_not_checked() {
     let referred = json!({"$ref": "#/$defs/Config", "$defs": {"Config": {"type": "object"}}});
     let config = refused_with(CONFIG, Some(referred));
     assert_eq!(config, [found(&format!("{CONFIG}/$ref"), &message("$ref"))]);
-    let field = json!({"$ref": "#/$defs/Schema"});
+    let field = json!({"$ref": "#"});
     let at = "/kinds/0/config/properties/data_schema/$ref";
     assert_eq!(
         refused(&stated_by(Some(field), None)),
@@ -247,7 +247,7 @@ fn a_ref_where_the_type_of_a_position_is_read_is_refused_as_not_checked() {
         "properties": {"data": {"x-stated-by": "data_schema"}, "more": {"x-stated-by": "data_schema"}}
     });
     let twice = changed(
-        stated_by(Some(json!({"$ref": "#/$defs/Schema"})), None),
+        stated_by(Some(json!({"$ref": "#"})), None),
         "/kinds/0/ports/main/schema",
         Some(twice),
     );
@@ -255,7 +255,7 @@ fn a_ref_where_the_type_of_a_position_is_read_is_refused_as_not_checked() {
     let cents = format!("{CONFIG}/properties/cents");
     let refused = refused_with(
         &cents,
-        Some(json!({"type": "integer", "$ref": "#/$defs/Cents", "x-takes": "template"})),
+        Some(json!({"type": "integer", "$ref": "#", "x-takes": "template"})),
     );
     assert_eq!(refused, [found(&format!("{cents}/$ref"), &message("$ref"))]);
 }
@@ -276,7 +276,7 @@ fn x_stated_by_is_not_judged_where_the_fields_of_config_were_not_read() {
     let referred = changed(
         stated_by(None, None),
         CONFIG,
-        Some(json!({"$ref": "#/$defs/Config"})),
+        Some(json!({"$ref": "#/$defs/Config", "$defs": {"Config": {"type": "object"}}})),
     );
     let message = "This build does not check \"$ref\" where the type of a position is read.";
     assert_eq!(

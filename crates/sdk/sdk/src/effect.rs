@@ -161,6 +161,11 @@ where
         }
     }
 
+    /// Returns the kind and its version, as they were given to `effect`.
+    pub(crate) fn named(&self) -> &str {
+        &self.kind
+    }
+
     /// Does the handler's work for a job, as a test or a worker asks for it.
     pub fn call(
         &self,

@@ -30,6 +30,7 @@ fn check(rows: &Value) {
             keyword_at: crate::at(keyword_at.as_str().unwrap()),
             expected: Some(expected.clone()),
             found: serde_json::from_value::<Found>(kind.clone()).unwrap(),
+            of_a_key: false,
         };
         assert_eq!(unmet(schema, fails), [one], "{schema} refuses {fails}");
     }

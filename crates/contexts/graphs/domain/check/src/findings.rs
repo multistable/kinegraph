@@ -1,14 +1,53 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The findings of a document's check, or of a lock file's, as they are made, and the readers
-//! of its objects' fields, each of which adds a finding where a field is not of its form
-//! (document §7, 1; manifest §7, 1).
+//! The findings of a document's check, or of a lock file's, as they are made, and where each is
+//! in a file (types §3); the refusal that only a finding makes; and the readers of its objects'
+//! fields, each of which adds a finding where a field is not of its form, and refuses it (document
+//! §7, 1; manifest §7, 1).
 
 use graphs::Name;
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
-use crate::finding::Finding;
 use crate::parse::Parsed;
+
+/// What the check reports of a file that it refuses: where, and what is wrong.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Finding {
+    /// The value that the finding is of.
+    pub at: Pointer,
+    /// Where the file writes it; none where the text is no file's.
+    pub location: Option<Location>,
+    /// What is wrong, in one sentence.
+    pub message: String,
+}
+
+/// A deployment's finding: where and what, with no file, line or column, since a deployment gives
+/// its documents and its manifests in a request (types §3, deployments §2).
+impl From<Finding> for graphs::Finding {
+    fn from(finding: Finding) -> Self {
+        Self {
+            at: finding.at,
+            message: finding.message,
+        }
+    }
+}
+
+/// Where a file writes something: its line and its column, each counted from 1, the column in
+/// code points.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Location {
+    /// The file's name, as the check was given it.
+    pub file: String,
+    /// The line, from 1.
+    pub line: usize,
+    /// The column, from 1, in code points.
+    pub column: usize,
+}
+
+/// What refuses a value that the check judged. Only [`Findings::add`] makes one, so a refusal
+/// always stands beside the finding that says why.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Refused(());
 
 /// What the check has found wrong in a document so far: where, and in one sentence what.
 #[derive(Debug, Default)]
@@ -72,9 +111,10 @@ impl Object {
 }
 
 impl Findings {
-    /// Adds a finding of the value at `at`.
-    pub(crate) fn add(&mut self, at: Pointer, message: String) {
+    /// Adds a finding of the value at `at`, and returns the refusal that it makes.
+    pub(crate) fn add(&mut self, at: Pointer, message: String) -> Refused {
         self.found.push((at, message));
+        Refused(())
     }
 
     /// Returns whether nothing has been found.
@@ -104,24 +144,21 @@ impl Findings {
     }
 
     /// Returns `value` as an object that takes the fields `takes`, with a finding at each field
-    /// that it holds beside them; none, and a finding, where it is no object.
+    /// that it holds beside them; refused, with a finding, where it is no object.
     pub(crate) fn object<'v>(
         &mut self,
         at: &Pointer,
         value: &'v Value,
         what: Object,
         takes: &[&str],
-    ) -> Option<&'v Map<String, Value>> {
+    ) -> Result<&'v Map<String, Value>, Refused> {
         let Some(object) = value.as_object() else {
             let named = what.named();
-            self.add(
-                at.clone(),
-                format!("{named} is an object, and this value is not one."),
-            );
-            return None;
+            let message = format!("{named} is an object, and this value is not one.");
+            return Err(self.add(at.clone(), message));
         };
         self.takes(at, object, what, takes);
-        Some(object)
+        Ok(object)
     }
 
     /// Adds a finding at each field of `object`, at `at`, that is not among `takes`.
@@ -139,89 +176,109 @@ impl Findings {
         }
     }
 
-    /// Returns the field `key` of `object`, which is at `at`, with a finding at the object where
-    /// it does not state it.
+    /// Returns the field `key` of `object`, which is at `at`; refused, with a finding at the
+    /// object, where it does not state it.
     pub(crate) fn required<'v>(
         &mut self,
         at: &Pointer,
         object: &'v Map<String, Value>,
         what: Object,
         key: &str,
-    ) -> Option<&'v Value> {
-        let field = object.get(key);
-        if field.is_none() {
+    ) -> Result<&'v Value, Refused> {
+        object.get(key).ok_or_else(|| {
             let named = what.named();
             let quoted = Value::from(key);
-            self.add(
-                at.clone(),
-                format!("{named} states {quoted}, and this one does not."),
-            );
-        }
-        field
+            let message = format!("{named} states {quoted}, and this one does not.");
+            self.add(at.clone(), message)
+        })
     }
 
-    /// Returns `value` as text, with a finding where it is none.
-    pub(crate) fn text<'v>(&mut self, at: &Pointer, value: &'v Value) -> Option<&'v str> {
-        let text = value.as_str();
-        if text.is_none() {
-            self.add(
-                at.clone(),
-                "This field holds text, and this value is not text.".to_owned(),
-            );
-        }
-        text
+    /// Returns `value` as text; refused, with a finding, where it is none.
+    pub(crate) fn text<'v>(&mut self, at: &Pointer, value: &'v Value) -> Result<&'v str, Refused> {
+        value.as_str().ok_or_else(|| {
+            let message = "This field holds text, and this value is not text.";
+            self.add(at.clone(), message.to_owned())
+        })
     }
 
-    /// Returns `value` as an object, with a finding where it is none: a schema, as the document
-    /// writes one.
-    pub(crate) fn schema(&mut self, at: &Pointer, value: &Value) -> Option<Map<String, Value>> {
-        let schema = value.as_object().cloned();
-        if schema.is_none() {
+    /// Returns `value` as an object, a schema as the document writes one; refused, with a
+    /// finding, where it is none.
+    pub(crate) fn schema(
+        &mut self,
+        at: &Pointer,
+        value: &Value,
+    ) -> Result<Map<String, Value>, Refused> {
+        value.as_object().cloned().ok_or_else(|| {
             let message =
                 "This field holds a schema, which is an object, and this value is not one.";
-            self.add(at.clone(), message.to_owned());
-        }
-        schema
+            self.add(at.clone(), message.to_owned())
+        })
     }
 
-    /// Returns `value` as a name in a document, with a finding where it is none: one or more of
-    /// letters, digits, `_` and `-` (document §2).
-    pub(crate) fn name(&mut self, at: &Pointer, value: &Value) -> Option<Name> {
+    /// Returns `value` as a name in a document: one or more of letters, digits, `_` and `-`
+    /// (document §2); refused, with a finding, where it is none.
+    pub(crate) fn name(&mut self, at: &Pointer, value: &Value) -> Result<Name, Refused> {
         let name = value.as_str().filter(|text| {
             !text.is_empty()
                 && text
                     .chars()
                     .all(|character| character.is_ascii_alphanumeric() || "_-".contains(character))
         });
-        if name.is_none() {
+        name.map(|name| Name(name.to_owned())).ok_or_else(|| {
             let message =
                 "This is not a name, which is one or more of letters, digits, `_` and `-`.";
-            self.add(at.clone(), message.to_owned());
-        }
-        name.map(|name| Name(name.to_owned()))
+            self.add(at.clone(), message.to_owned())
+        })
     }
 
-    /// Returns the field `key` of `object`, at `at`, as the one of `names` that it writes, with
-    /// a finding at it where it writes another value; none where it is left out.
+    /// Returns the field `key` of `object`, at `at`, as the one of `names` that it writes; none
+    /// where it is left out; refused, with a finding at it, where it writes another value.
     pub(crate) fn one_of<T: Copy>(
         &mut self,
         at: &Pointer,
         object: &Map<String, Value>,
         key: &str,
         names: &[(&str, T)],
-    ) -> Option<T> {
-        let field = object.get(key)?;
+    ) -> Result<Option<T>, Refused> {
+        object
+            .get(key)
+            .map(|field| self.named(&at.key(key), key, field, names))
+            .transpose()
+    }
+
+    /// Returns the field `key` of `object`, at `at`, as the one of `names` that it writes;
+    /// refused, with a finding, where it is left out or writes another value.
+    pub(crate) fn required_one_of<T: Copy>(
+        &mut self,
+        at: &Pointer,
+        object: &Map<String, Value>,
+        what: Object,
+        key: &str,
+        names: &[(&str, T)],
+    ) -> Result<T, Refused> {
+        let field = self.required(at, object, what, key)?;
+        self.named(&at.key(key), key, field, names)
+    }
+
+    /// Returns `field`, the field `key` at `at`, as the one of `names` that it writes; refused,
+    /// with a finding at it, where it writes another value.
+    fn named<T: Copy>(
+        &mut self,
+        at: &Pointer,
+        key: &str,
+        field: &Value,
+        names: &[(&str, T)],
+    ) -> Result<T, Refused> {
         let found = names
             .iter()
             .find(|(name, _)| field.as_str() == Some(name))
             .map(|(_, value)| *value);
-        if found.is_none() {
+        found.ok_or_else(|| {
             let listed: Vec<_> = names.iter().map(|(name, _)| *name).collect();
             let quoted = Value::from(key);
             let listed = listed.join(", ");
             let message = format!("{quoted} is one of {listed}, and this value is none of them.");
-            self.add(at.key(key), message);
-        }
-        found
+            self.add(at.clone(), message)
+        })
     }
 }

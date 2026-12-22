@@ -43,7 +43,7 @@ pub(crate) fn retry<'v>(
     at: &Pointer,
     retry: &'v Value,
 ) -> Option<&'v Map<String, Value>> {
-    let retry = findings.object(at, retry, Object::Retry, &RETRY)?;
+    let retry = findings.object(at, retry, Object::Retry, &RETRY).ok()?;
     let forms: [(&str, Fits, &str); 4] = [
         (
             "attempts",
@@ -73,7 +73,7 @@ pub(crate) fn retry<'v>(
             findings.add(at.key(field), message);
         }
     }
-    findings.one_of(at, retry, "exhausted", &EXHAUSTED);
+    findings.one_of(at, retry, "exhausted", &EXHAUSTED).ok();
     Some(retry)
 }
 

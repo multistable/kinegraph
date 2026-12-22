@@ -20,6 +20,8 @@ workspace = true
 # graph gives in its format's own types. `canonical` writes a value's canonical form, and sha2
 # hashes it into its digest. `jsonata` parses an expression and a predicate's path, and
 # `predicate` builds a predicate and a pattern, each within its bounds, which a graph gives.
+# `validator` reads a manifest's `config` and holds each literal of a node's configuration to
+# it.
 [dependencies]
 canonical.workspace = true
 graphs.workspace = true
@@ -30,6 +32,7 @@ pointer.workspace = true
 predicate.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+validator.workspace = true
 
 # proptest runs the properties, and json-strategies generates the values that
 # they are checked over.
