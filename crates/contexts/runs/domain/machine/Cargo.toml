@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-machine"
-description = "The machine's pure core: `apply`, the one step that takes an occurrence into a run's state; the values that a run reads and its output; what a join comes to, the state of an edge, how the phase of a firing moves (only forward), and the keys that the machine makes."
+description = "The machine's pure core: how a start is judged before it becomes a `started`; `apply`, the one step that takes an occurrence into a run's state; the values that a run reads and its output; what a join comes to, the state of an edge, how the phase of a firing moves (only forward), the keys that the machine makes, and a run's record, worked out after each step."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
