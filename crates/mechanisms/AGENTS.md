@@ -24,6 +24,11 @@ Owns, each in one sense that two mechanisms share:
 
 **test** and **depth** each have two senses, one owned by the hub of `crates/mechanisms/jsonata` and one by that of `crates/mechanisms/predicate`: neither is the row's.
 
+**pattern** and **unread** each have two senses too, neither the row's:
+
+- **pattern**: a predicate's, bounded (bounds §2), owned by the hub of `crates/mechanisms/predicate`; and a schema's, unbounded (bounds §4), owned by that of `crates/mechanisms/validator`.
+- **unread**: of a schema, owned by the hub of `crates/mechanisms/validator`; and of a text, owned by that of `crates/mechanisms/jsonata`.
+
 Never says:
 
 - **undefined**, of a value: it is missing, and `None`.
