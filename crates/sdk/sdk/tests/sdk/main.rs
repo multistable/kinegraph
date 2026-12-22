@@ -8,4 +8,6 @@ mod manifests;
 #[cfg(test)]
 mod refused;
 #[cfg(test)]
+mod representations;
+#[cfg(test)]
 mod shop;

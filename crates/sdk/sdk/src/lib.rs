@@ -5,6 +5,7 @@
 //!
 //! The library imports the published language alone (`crates/map.toml`), so a kind's author takes no part of the engine with it.
 
+mod described;
 mod effect;
 mod failure;
 mod job;
