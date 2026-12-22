@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A revision stated by its digest, as the texts that were kept under it: what the second stage makes of them where they are not that revision's.
+//! A revision stated by its digest, as the texts that were kept under it: what the second stage makes of them where they are not that revision's, or where one of its manifests is no longer read.
 
 use graphs::WorkflowName;
 use kinegraph_deployments::{Given, Kept, Live, Stated, Unmade, deploy};
+use releases::AloneReason;
 use serde_json::json;
 
-use super::{astray, by_digest, kept, parsed};
-use crate::{pay, paying};
+use super::{astray, at_alone, by_digest, findings, judged, kept, one, parsed};
+use crate::{effect, naming, pay, paying};
 
 /// Returns what a deployment answers that states a document of `alpha` that the check refuses and then `refunds` by the digest of `found`, given back as `given`.
 #[cfg(test)]
@@ -53,4 +54,37 @@ fn texts_that_make_another_revision_make_nothing_and_are_no_refusal() {
             "{given:?}"
         );
     }
+}
+
+/// A kept manifest that the parse refuses is left out of its revision's lock file alone: the other kinds' manifests stand.
+///
+/// Scenario: a revision of `refunds` whose document names `shop.pay@1` and `shop.ship@1` is kept beside a manifest of each; the text of the first is then no JSON; it is stated by its digest.
+///
+/// Expected behavior:
+/// - it is refused at `alone` with `document_refused` of `refunds` for exactly the findings of its document beside the manifest of `shop.ship@1` alone: at the node of `shop.pay@1`, and at none of `shop.ship@1`.
+#[test]
+fn a_kept_manifest_that_the_parse_refuses_is_left_out_alone() {
+    let named = naming(
+        "refunds",
+        &json!(1),
+        &[("shop.pay", "1"), ("shop.ship", "1")],
+    );
+    let ship = effect("shop.ship", "1", "Ship an order.");
+    let mut found = kept(&named, &[pay("Pay an order."), ship.clone()]);
+    found.manifests[0] = "{\"manifest\": 1,".to_owned();
+    let stated = Given {
+        stated: vec![by_digest("refunds", found.digest.as_str())],
+        manifests: Vec::new(),
+    };
+    let expected: Vec<AloneReason> = (findings(&named, &[ship]).into_iter())
+        .map(|finding| AloneReason::DocumentRefused {
+            workflows: one("refunds"),
+            finding,
+        })
+        .collect();
+
+    let refused = judged(&stated, &[found]);
+
+    assert_eq!(expected.len(), 1, "{expected:?}");
+    assert_eq!(refused, at_alone(expected));
 }
