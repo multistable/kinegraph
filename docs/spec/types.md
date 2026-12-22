@@ -53,6 +53,8 @@ A schema names its draft, and one that names none is read as the 2020-12 draft o
 
 A schema that a field of a document or of a manifest holds is read on its own: each `$ref` in it resolves as JSON Schema resolves it in a file that holds that schema and nothing else, never against the file that holds it. So the `$defs` that it names travel with it, and a schema reads the same wherever it is held. The check refuses a `$ref` or a `$dynamicRef` that does not resolve inside that file as it is written, whether it names another file or a place that the file does not hold. What Draft 7 ignores beside a `$ref` can still be resolved into, as `definitions` are. The engine fetches no schema, at the check or in a run, so a run would have nothing to validate a value against there (§2.5).
 
+**The check refuses a schema that it does not read.** Beside a reference that does not resolve, that is a schema that names a draft other than the 2020-12 draft and Draft 7; one that is no schema of its draft; one that states `$schema` or `$id` below its root, where a draft or a schema of its own would start; one whose root states an `$id` that is no URI; and one that holds a pattern that a value can meet, a `pattern` or a key of `patternProperties`, which is no regular expression as a predicate's pattern is (document §6). A run could hold no value to such a schema (§2.5).
+
 A schema may say more than a type:
 
 - A *refinement* narrows a type that the language can say and leaves it that type: a pattern or a length on text, a range on a number, a count on a list.
