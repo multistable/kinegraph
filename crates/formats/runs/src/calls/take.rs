@@ -4,7 +4,7 @@
 //! The bounds that API §7.1 sets, at least one kind, 1 to 100 jobs and a wait of 60 seconds at most, are stated by the schema alone: a [`Take`] out of them is made and written as it is.
 
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use graphs::{KindAndVersion, One};
 
@@ -33,7 +33,7 @@ pub struct Take {
 }
 
 /// What `take` answers: the attempts that the worker is handed, which may be none.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct TakeReply {
     /// The attempts that the worker is handed, at most as many as it said it would take.
     pub jobs: Vec<Job>,

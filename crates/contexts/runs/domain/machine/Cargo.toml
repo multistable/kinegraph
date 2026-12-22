@@ -26,8 +26,10 @@ workspace = true
 # `validator` holds a configuration, a result and a failure's details to the schemas that
 # an effect's kind states (types §2.5), and orders what it finds, so that no violation that
 # the machine gives depends on how a hash map was seeded; and `found` names the kind of value that a
-# violation found, where the machine describes one itself (errors §1); and `serde_json`
-# holds the values that a run carries.
+# violation found, where the machine describes one itself (errors §1); `predicate` reads
+# whether a guard written as a predicate holds, by its own evaluator, each of its subjects a
+# path that `jsonata` reads (document §4); and `serde_json` holds the values that a run
+# carries.
 [dependencies]
 access.workspace = true
 canonical.workspace = true
@@ -36,6 +38,7 @@ found.workspace = true
 graphs.workspace = true
 jsonata.workspace = true
 pointer.workspace = true
+predicate.workspace = true
 runs.workspace = true
 serde_json.workspace = true
 validator.workspace = true

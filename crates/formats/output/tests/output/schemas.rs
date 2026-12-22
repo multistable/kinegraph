@@ -93,6 +93,11 @@ pub(crate) fn complaints_of_at(
     complaints(&alone, value)
 }
 
+/// Returns the validator of the schema that the crate generates at `path`, made once to judge many values; or why it cannot be made.
+pub(crate) fn validator_at(path: &str) -> Result<jsonschema::Validator, String> {
+    jsonschema::validator_for(&schema_at(path)?).map_err(|error| error.to_string())
+}
+
 /// Returns the complaints of a schema about a value, none where it passes, or why the schema cannot be read.
 fn complaints(schema: &Value, value: &Value) -> Result<Vec<String>, String> {
     let validator = jsonschema::validator_for(schema).map_err(|error| error.to_string())?;

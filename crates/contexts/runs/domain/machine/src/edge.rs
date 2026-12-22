@@ -30,7 +30,7 @@ pub enum Port {
 /// Whether the node has an `error` edge: an edge that leaves its `error` port.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ErrorEdge {
-    /// It has one: a failure of the node's firing travels there, and fails none of its other edges.
+    /// It has one: that edge reads the firing that failed, and such a failure fails none of the node's other edges.
     Present,
     /// It has none: a failure of the node's firing fails each of its edges.
     Absent,
