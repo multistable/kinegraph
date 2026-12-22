@@ -234,14 +234,20 @@ fn a_violation_is_where_the_fault_was_planted_and_holds_no_value() {
         .unwrap();
 }
 
-/// Returns configurations of the example kind: each field of any value, or one of its own type, or left out, and at times a field more.
+/// Returns configurations of the example kind: each field of any value, or one of its own type, its count at times a whole number written with a fraction, or left out, and at times a field more.
 fn refunds() -> impl Strategy<Value = Value> {
     let field = |own: proptest::strategy::BoxedStrategy<Value>| {
         option::of(prop_oneof![values(), own.clone(), own])
     };
     (
         field("[a-z0-9]{0,4}".prop_map(Value::String).boxed()),
-        field(any::<u32>().prop_map(Value::from).boxed()),
+        field(
+            prop_oneof![
+                any::<u32>().prop_map(Value::from),
+                any::<u32>().prop_map(|cents| Value::from(f64::from(cents)))
+            ]
+            .boxed(),
+        ),
         field("[a-z ]{0,4}".prop_map(Value::String).boxed()),
         option::weighted(0.2, values()),
     )
@@ -385,7 +391,7 @@ enum Takes {
 
 /// What `serde_json` reads into a type, the library's reader reads the same, and what `serde_json` refuses, it refuses, with one difference, a number of no fraction, which the library reads as the whole number (types §3).
 ///
-/// Scenario: 256 generated configurations of the example kind, each field of any JSON value, of its own type, or left out, with a field more at times; generated shelves; boxes whose size of two numbers is given none to three; counts by keys that are numbers, booleans, texts and labels, and keys that none of those reads; shapes as serde writes them and as it does not; and objects of any JSON value; each given to a kind that gives back what it is given, and each read by `serde_json` with its numbers of no fraction written as whole numbers.
+/// Scenario: 256 generated configurations of the example kind, each field of any JSON value, of its own type, or left out, with a field more at times; generated shelves; boxes whose size of two numbers is given none to three; counts by keys that are numbers, booleans, texts and labels, and keys that none of those reads; shapes as serde writes them and as it does not; and objects of any JSON value and of numbers written with a fraction, whole or not; each given to a kind that gives back what it is given, and each read by `serde_json` with its numbers of no fraction written as whole numbers.
 ///
 /// Expected behavior:
 /// - where `serde_json` reads the configuration so into the type, the attempt's result is what it read;
@@ -406,12 +412,17 @@ fn what_serde_json_reads_the_library_reads_the_same() {
     });
     let shaped_kind = echo(Shaped { shape: Shape::Flat });
     let json_kind = echo(Map::new());
-    let objects = values().prop_filter_map("an object", |value| match value {
-        Value::Object(_) => Some(value),
-        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) => {
-            None
-        }
-    });
+    let fractions = prop_oneof![
+        any::<i32>().prop_map(|whole| Value::from(f64::from(whole))),
+        any::<i32>().prop_map(|whole| Value::from(f64::from(whole) + 0.5)),
+    ];
+    let members = prop_oneof![
+        values(),
+        fractions.clone(),
+        vec(fractions, 0..3).prop_map(Value::Array)
+    ];
+    let objects = btree_map("[a-z]{1,3}", members, 0..4)
+        .prop_map(|members| Value::Object(members.into_iter().collect()));
     let given = prop_oneof![
         refunds().prop_map(|config| (Takes::Refund, config)),
         shelves().prop_map(|shelf| (Takes::Shelf, serde_json::to_value(shelf).unwrap())),
