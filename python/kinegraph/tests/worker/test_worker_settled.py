@@ -10,7 +10,7 @@ import pytest
 from desk import Desk, answered
 from jobs import ENDING, by_call, calls, job, jobs, take
 from pydantic import BaseModel, ConfigDict, Field
-from shop import EXAMPLES, Order, Slip, plain, same
+from shop import EXAMPLES, ORDER, Order, Slip, same
 
 from kinegraph import Job, NotServed, StatedFailure, Worker, effect
 
@@ -37,8 +37,6 @@ async def closes(_job: Job, config: Order) -> Slip:
     closed = f"closed for {config.order_id} until nine"
     raise Closed(closed, retryable=True, details=Window(opensAt="09:00"), retry_after_seconds=60.5)
 
-
-ORDER = effect("shop.order@1", examples=EXAMPLES)(plain)
 
 # A settlement's answer that takes it.
 ACCEPTED = answered(200, {"verdict": "accepted"})

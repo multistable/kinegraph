@@ -15,15 +15,14 @@ import pytest
 from desk import PROBLEM, Desk, Reply, answered, late, problem, raw
 from jobs import ASKED_AT, ENDING, NAMED, beat, by_call, calls, instant, job, jobs, take
 from pydantic import JsonValue
-from shop import EXAMPLES, Order, Slip, plain
+from shop import EXAMPLES, ORDER, Order, Slip
 
 from kinegraph import Effect, Job, NotServed, Worker, effect, worker
 
 # The first wait before a refused call is asked again, as the tests make it.
 FIRST_WAIT = 0.01
 
-# The kinds that the workers carry, and what each test's work did.
-ORDER = effect("shop.order@1", examples=EXAMPLES)(plain)
+# What each test's work did.
 STARTED: list[str] = []
 CANCELLED: list[str] = []
 ENDED: list[float] = []

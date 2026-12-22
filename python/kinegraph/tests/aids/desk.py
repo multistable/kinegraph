@@ -4,11 +4,11 @@
 The test server, the standard library's, answers each request with the next reply that its test
 gives it, and keeps what it was asked. It is written from the worker calls' schemas: it judges
 each body that it is asked by the schema of its call, and each reply that it writes whole, with a
-JSON body, by the schema of the call's reply or of a problem, and a test that it served fails
-with each fault, by the call's name and the pointer of the fault. Each file of the server's tests
-serves it. Beside it stand a
-beat asked of a server, a server's problem and the header sent beside it, and the variable that
-names a credential's file.
+JSON body, as a worker's client reads it: by the schema of the call's reply where its status is
+`200`, and of a problem where it is another, whatever its `Content-Type`. A test that it served
+fails with each fault, by the call's name and the pointer of the fault. Each file of the server's
+tests serves it. Beside it stand a beat asked of a server, a server's problem and the header sent
+beside it, and the variable that names a credential's file.
 """
 
 import asyncio
@@ -142,9 +142,10 @@ def judged(what: str, value: JsonValue, by: dict[str, JsonValue]) -> list[str]:
 def reply_faults(name: str, answer: str, written: bytes) -> list[str]:
     """Returns the faults of a reply to a call, where it is written whole with a JSON body.
 
-    A reply of a problem is judged by `problem.v1.json`, and another of a status of success by
-    the definition of the call's reply. A reply that is not one whole message, whose length is its
-    body's, with a JSON body, is how a test serves what no server writes, and is not judged.
+    It is judged as `Server.call` reads it: a reply of `200` by the definition of the call's
+    reply, and one of any other status by `problem.v1.json`, whatever its `Content-Type`. A reply
+    that is not one whole message, whose length is its body's, with a JSON body, is how a test
+    serves what no server writes, and is not judged.
     """
     head, _, content = written.partition(b"\r\n\r\n")
     status_line, _, fields = head.partition(b"\r\n")
@@ -160,52 +161,21 @@ def reply_faults(name: str, answer: str, written: bytes) -> list[str]:
     except ValueError:
         return []
     what = f"the reply to `{name}`"
-    if headers["Content-Type"] == PROBLEM[1]:
-        return judged(what, value, schema("problem.v1.json"))
-    if status.startswith(b"2"):
+    if status == b"200":
         return judged(what, value, definition("worker.v1.json", answer))
-    return []
-
-
-def needed(reason: str) -> list[str]:
-    """Returns the members of the details that `problem.v1.json` requires of a reason, if any."""
-    whole = schema("problem.v1.json")
-    clauses = whole["allOf"]
-    assert isinstance(clauses, list)
-    for clause in clauses:
-        if member(member(member(clause, "if"), "properties"), "reason") != {"const": reason}:
-            continue
-        named = member(member(member(clause, "then"), "properties"), "details").get("$ref")
-        if not isinstance(named, str):
-            return []
-        required = member(member(whole, "$defs"), named.rsplit("/", 1)[1]).get("required", [])
-        assert isinstance(required, list)
-        return [str(name) for name in required]
-    return []
-
-
-def member(value: JsonValue, name: str) -> dict[str, JsonValue]:
-    """Returns the member of a JSON object that is named, which is itself an object."""
-    assert isinstance(value, dict)
-    found = value[name]
-    assert isinstance(found, dict)
-    return found
+    return judged(what, value, schema("problem.v1.json"))
 
 
 def problem(status: int, code: str, reason: str, **details: JsonValue) -> JsonValue:
     """Returns a server's problem of a class and a reason, with the details that the test gives.
 
-    The details are what the test's scenario says, and they hold each member that
-    `problem.v1.json` requires of the reason: a problem whose reason needs a member that is not
-    given is refused at once, by the reason's name, so that no test serves a problem that no
-    server writes. A refusal of `take`, `beat` or `settle` as `forbidden` names `work`, the one
-    permission that the schema gives the three calls.
+    The details are what the test's scenario says. The problem is judged by `problem.v1.json` as
+    it is built, and one that does not pass is refused at once with its faults, so that no test
+    serves a problem that no server writes. A refusal of `take`, `beat` or `settle` as `forbidden`
+    names `work`, the permission that each of the three asks in the table of the runs' calls, in
+    §7.1 of `docs/spec/api.md`.
     """
-    missing = [member for member in needed(reason) if member not in details]
-    if missing:
-        refused = f"a problem of `{reason}` needs the details {missing}, which the test gives"
-        raise ValueError(refused)
-    return {
+    built: JsonValue = {
         "type": f"/v1/reasons/{reason}",
         "status": status,
         "title": f"The {reason} title.",
@@ -214,6 +184,11 @@ def problem(status: int, code: str, reason: str, **details: JsonValue) -> JsonVa
         "details": dict(details),
         "fix": f"The {reason} fix.",
     }
+    faults = judged(f"a problem of `{reason}`", built, schema("problem.v1.json"))
+    if faults:
+        refused = "; ".join(faults)
+        raise ValueError(refused)
+    return built
 
 
 def replied(status: int, content: bytes, *headers: tuple[str, str]) -> Reply:
