@@ -1,0 +1,389 @@
+# SPDX-License-Identifier: Apache-2.0
+"""How a worker serves, once `Worker.run` has started it: the loop of its calls and attempts.
+
+`kinegraph.worker`'s head says the laws that the loop holds. No name of this module is the
+package's own but `NotServed`, which `kinegraph.worker` gives.
+"""
+
+import asyncio
+import hashlib
+import logging
+import os
+import signal
+import socket
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from functools import partial
+from http import HTTPStatus
+from pathlib import Path
+from typing import Protocol, TypeVar, assert_never
+
+from pydantic import JsonValue, TypeAdapter
+
+from kinegraph.describe import Context
+from kinegraph.handlers import crashed
+from kinegraph.model import Model
+from kinegraph.problem import Class
+from kinegraph.runs.calls import (
+    Beat,
+    BeatReply,
+    BeatVerdict,
+    EffectJob,
+    SettleReplyVerdict,
+    SettleReplyViolated,
+    Take,
+    TakeReply,
+)
+from kinegraph.runs.secret import NotInForm
+from kinegraph.server import Answered, Refused, Server, unread
+
+# What the worker says of a wait and of an attempt that it ends.
+_LOG = logging.getLogger(__name__)
+
+
+class _UnboundedError(TypeError):
+    """A field of `take`'s body whose model states no whole bounds: a fault of the package's own."""
+
+
+def _bounds(field: str) -> tuple[int, int]:
+    """Returns the least and the most that a field of `take`'s body takes, as its model states.
+
+    Raises:
+        _UnboundedError: Where the model states no whole number for either, which is a fault of
+            the package's own, found as the module is imported.
+
+    """
+    stated: dict[str, object] = {}
+    for held in Take.model_fields[field].metadata:
+        for bound in ("ge", "le"):
+            value: object = getattr(held, bound, None)
+            if value is not None:
+                stated[bound] = value
+    least, most = stated.get("ge"), stated.get("le")
+    if not (isinstance(least, int) and isinstance(most, int)):
+        why = f"`Take.{field}` states no whole least and most, as `ge` and `le`, for the worker"
+        raise _UnboundedError(why)
+    return least, most
+
+
+# How often a worker beats for an attempt, in seconds; worker §4 asks for every 30 at least.
+_BEAT_SECONDS = 10.0
+
+# How long a `take` asks the server to hold it, in seconds: the most that its model takes
+# (worker §5).
+HOLD_SECONDS = _bounds("wait_seconds")[1]
+
+# The first wait before a refused call is asked again, in seconds, and the longest.
+_FIRST_WAIT = 1.0
+_LAST_WAIT = 30.0
+
+# What `settle` answers: the schema's `SettleReply`, which is one of these two.
+_SETTLED: TypeAdapter[SettleReplyVerdict | SettleReplyViolated] = TypeAdapter(
+    SettleReplyVerdict | SettleReplyViolated
+)
+
+# Why the work of an attempt is cancelled where the worker stops.
+_STOPPED = "the worker stopped"
+
+# The message of an attempt whose work ended cancelled where the worker did not cancel it.
+_UNASKED = "The kind's code ended cancelled, which the worker did not ask for."
+
+# The fewest and the most attempts that a worker holds at once: what `take` may ask for.
+FEWEST_JOBS, MOST_JOBS = _bounds("max_jobs")
+
+ReplyT = TypeVar("ReplyT", bound=Model)
+
+
+class Carried(Protocol):
+    """A kind that a worker carries, as `effect` makes one: its name, version, manifest and work."""
+
+    @property
+    def kind(self) -> str:
+        """The kind's name, as a document writes it before the `@`."""
+        ...
+
+    @property
+    def version(self) -> str:
+        """The kind's version, as a document writes it after the `@`."""
+        ...
+
+    def manifest(self) -> str:
+        """Returns the kind's manifest, as JSON text."""
+        ...
+
+    async def attempt(
+        self, handed: EffectJob, *, secrets: Path | None = None
+    ) -> dict[str, JsonValue]:
+        """Does one attempt with the folder of secrets, and gives its body or raises `NotInForm`."""
+        ...
+
+
+class NotServed(Exception):  # noqa: N818 -- named as the package names a refusal, `NotStarted`
+    """The refusal of a call that asking again does not mend, which a worker's `run()` ends with.
+
+    It carries the refusal as a leaf says it (command line §5): `code`, its class, which is
+    `not_found`, `refused`, `invalid_input` or `generic`; `reason`; `details`; and `fix`. The
+    message is the refusal's sentence and what to do next.
+    """
+
+    def __init__(self, refused: Refused) -> None:
+        """Holds the refusal that the worker ends with."""
+        super().__init__(f"{refused.message} {refused.fix}")
+        self.code = refused.code
+        self.reason = refused.reason
+        self.details = refused.details
+        self.fix = refused.fix
+
+
+class _Unavailable(Exception):  # noqa: N818 -- a `take` that the server holds no room for
+    """A `take` that the server refused as `unavailable`, as it held as many requests as it may."""
+
+    def __init__(self, wait: int | None, refusals: int) -> None:
+        """Holds the refusal's wait in seconds, where it gives one, and the refusals counted."""
+        super().__init__(wait)
+        self.wait = wait
+        self.refusals = refusals
+
+
+class Serving:
+    """One run of a worker on its event loop: the attempts that it holds, and how it ends."""
+
+    def __init__(self, told: Server, carried: Sequence[Carried], max_jobs: int) -> None:
+        """Holds what the worker was told, the kinds that it carries, its slots and its secrets."""
+        self._told = told
+        named = os.environ.get("KINEGRAPH_SECRETS")
+        folder = Path(named) if named else None
+        # The folder that the program runs in is read for a relative path alone, as in Rust's twin.
+        self._secrets = folder if folder is None or folder.is_absolute() else Path.cwd() / folder
+        self._carried = {(handler.kind, handler.version): handler for handler in carried}
+        self._take = Take(
+            protocol=1,
+            name=socket.gethostname(),
+            build="",
+            kinds=[f"{handler.kind}@{handler.version}" for handler in carried],
+            max_jobs=max_jobs,
+        )
+        self._held: set[asyncio.Task[None]] = set()
+        self._ended = asyncio.Event()
+        self._failure: BaseException | None = None
+
+    async def served(self) -> None:
+        """Serves until a signal stops the worker, or until a call is refused for good."""
+        loop = asyncio.get_running_loop()
+        for stop in (signal.SIGINT, signal.SIGTERM):
+            loop.add_signal_handler(stop, self._ended.set)
+        taking = asyncio.create_task(self._taking())
+        ending = asyncio.create_task(self._ended.wait())
+        try:
+            await asyncio.wait({taking, ending}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for stop in (signal.SIGINT, signal.SIGTERM):
+                loop.remove_signal_handler(stop)
+            for task in (ending, taking, *self._held):
+                task.cancel()
+            # Each attempt's slot counts until its work has ended, so the worker waits for each.
+            await asyncio.gather(taking, *self._held, return_exceptions=True)
+        if self._failure is None and taking.done() and not taking.cancelled():
+            self._failure = taking.exception()
+        if self._failure is not None:
+            raise self._failure
+
+    async def _taking(self) -> None:
+        """Takes jobs while a slot is free, and starts an attempt at each."""
+        quick = False
+        refusals = 0
+        rest_until = 0.0
+        loop = asyncio.get_running_loop()
+        while True:
+            free = self._take.max_jobs - len(self._held)
+            if not free:
+                await asyncio.wait(self._held, return_when=asyncio.FIRST_COMPLETED)
+                continue
+            if not quick and loop.time() < rest_until:
+                await asyncio.sleep(rest_until - loop.time())
+                continue
+            # After `unavailable`, one `take` holds nothing open, and the next holds again once
+            # the refusal's wait has passed (worker §5).
+            hold = 0 if quick else HOLD_SECONDS
+            quick = False
+            body = self._take.model_copy(update={"max_jobs": free, "wait_seconds": hold})
+            try:
+                taken = await self._called("take", body, TakeReply, hold, refusals)
+            except _Unavailable as refused:
+                quick = True
+                refusals = refused.refusals
+                rest_until = loop.time() + (refused.wait or 0)
+                continue
+            refusals = 0
+            for job in taken.jobs:
+                self._start(job.root)
+
+    def _start(self, job: EffectJob) -> None:
+        """Starts an attempt at a job, or says that its kind is not carried, and settles nothing."""
+        handler = self._carried.get((job.kind, job.version))
+        if handler is None:
+            _LOG.warning(
+                "the job of the attempt at %s is of a kind that the worker does not carry: it "
+                "settles nothing, and its attempt ends as lost",
+                _named(job),
+            )
+            return
+        # Set by the attempt's own `finally`, which says why its work is cancelled where it is.
+        ended_itself = asyncio.Event()
+        task = asyncio.create_task(self._attempt(handler, job, ended_itself))
+        self._held.add(task)
+        task.add_done_callback(partial(self._attempted, job, ended_itself))
+
+    def _attempted(
+        self, job: EffectJob, ended_itself: asyncio.Event, task: asyncio.Task[None]
+    ) -> None:
+        """Frees an attempt's slot, and ends the worker where the attempt was refused for good.
+
+        An attempt whose task the stop cancelled before its first step never ran its own `finally`,
+        so it is said here, as one cancelled later is: a stop runs no step of a handler.
+        """
+        self._held.discard(task)
+        if task.cancelled() and not ended_itself.is_set():
+            _LOG.warning("the work of the attempt at %s is cancelled: %s", _named(job), _STOPPED)
+        if not task.cancelled() and (error := task.exception()) is not None:
+            self._failure = self._failure or error
+            self._ended.set()
+
+    async def _attempt(self, handler: Carried, job: EffectJob, ended_itself: asyncio.Event) -> None:
+        """Does one attempt at a job: its work, a beat while it runs, and its settlement."""
+        # The deadline is read before the work starts, so that one that cannot be read starts none.
+        deadline = datetime.fromisoformat(job.deadline).astimezone(UTC)
+        work = asyncio.create_task(handler.attempt(job, secrets=self._secrets))
+        why = _STOPPED
+        left = (deadline - datetime.now(UTC)).total_seconds()
+        try:
+            async with asyncio.timeout(left):
+                said = await self._beaten(job, work)
+                if said is None and work.cancelled():
+                    _LOG.warning(
+                        "the work of the attempt at %s ended cancelled, which the worker did not "
+                        "ask for: the attempt fails as `attempt.crashed`",
+                        _named(job),
+                    )
+                    await self._settled(job, crashed(job, _UNASKED))
+                    return
+                if said is None:
+                    try:
+                        body = work.result()
+                    except NotInForm as unformed:
+                        raise NotServed(unread(HTTPStatus.OK.value)) from unformed
+                    await self._settled(job, body)
+                    return
+                why = f"its beat was answered `{said}`"
+        except TimeoutError:
+            why = "its deadline passed"
+        except NotServed:
+            why = "its beat was refused for good"
+            raise
+        finally:
+            ended_itself.set()
+            if not work.done():
+                work.cancel()
+                _LOG.warning("the work of the attempt at %s is cancelled: %s", _named(job), why)
+                await asyncio.wait({work})
+
+    async def _beaten(
+        self, job: EffectJob, work: asyncio.Task[dict[str, JsonValue]]
+    ) -> BeatVerdict | None:
+        """Beats for an attempt until its work ends, and returns none then, or what ended it."""
+        beat = Beat(protocol=1, key=job.key, attempt=job.attempt)
+        while True:
+            done, _ = await asyncio.wait({work}, timeout=_BEAT_SECONDS)
+            if done:
+                return None
+            answered = await self._called("beat", beat, BeatReply)
+            match answered.verdict:
+                case BeatVerdict.go_on:
+                    continue
+                case BeatVerdict.stop | BeatVerdict.unknown:
+                    return answered.verdict
+                case _:
+                    assert_never(answered.verdict)
+
+    async def _settled(self, job: EffectJob, body: Model | dict[str, JsonValue]) -> None:
+        """Settles an attempt, and says so where what was settled did not pass."""
+        answered = await self._called("settle", body, _SETTLED)
+        if isinstance(answered, SettleReplyViolated):
+            # The violation's place is not said: its steps can be keys of the result, which are
+            # the run's content (security §4). The reply and the run's record keep it.
+            violation = answered.violation
+            _LOG.warning(
+                "the settlement of the attempt at %s did not pass, and the attempt failed: %s "
+                "expected, and %s found",
+                _named(job),
+                violation.expected,
+                violation.found,
+            )
+
+    async def _called(
+        self,
+        name: str,
+        body: Model | dict[str, JsonValue],
+        reply: type[ReplyT] | TypeAdapter[ReplyT],
+        hold: int = 0,
+        refusals: int = 0,
+    ) -> ReplyT:
+        """Returns the reply to a call, asked again while asking again may mend its refusal.
+
+        The refusals are counted from the one that the worker said it waits after: a `take` asked
+        at once after `unavailable` starts from the count of the one before it, so that across it
+        the worker says once that it waits, and once that the call is answered again; where it is
+        refused, its wait, if the refusal gives none, goes on doubling from that count.
+
+        Raises:
+            NotServed: Where the server refused it in a way that asking again does not mend.
+            _Unavailable: Where it is a `take` that the server holds no room for.
+
+        """
+        while True:
+            outcome = await self._told.call(Context.runs, name, body, reply, hold_seconds=hold)
+            if isinstance(outcome, Answered):
+                if refusals:
+                    counted = "1 refusal" if refusals == 1 else f"{refusals} refusals"
+                    _LOG.warning("`%s` is answered again, after %s", name, counted)
+                return outcome.reply
+            if not _mended(outcome.code):
+                raise NotServed(outcome)
+            # A `take` that held nothing open, and is refused as `unavailable` too, waits as any.
+            if name == "take" and outcome.reason == "unavailable" and hold:
+                raise _Unavailable(outcome.retry_after_seconds, refusals + 1 if refusals else 0)
+            wait = outcome.retry_after_seconds
+            if wait is None:
+                wait = min(_FIRST_WAIT * 2**refusals, _LAST_WAIT)
+            if not refusals:
+                _LOG.warning(
+                    "`%s` is refused as `%s`: asking again after %s seconds, and again until it "
+                    "is answered",
+                    name,
+                    outcome.reason,
+                    wait,
+                )
+            refusals += 1
+            # A stop ends the wait, as it cancels the task that waits.
+            await asyncio.sleep(wait)
+
+
+def _mended(code: Class) -> bool:
+    """Returns whether asking again may mend a refusal of the class (API §4)."""
+    match code:
+        case Class.transient | Class.unauthenticated:
+            return True
+        case Class.not_found | Class.refused | Class.invalid_input | Class.generic:
+            return False
+        case _:
+            assert_never(code)
+
+
+def _named(job: EffectJob) -> str:
+    """Returns how a line names an attempt: its run, its node and its tag's SHA-256 (security §4).
+
+    A job's key holds its tag, and a tag may hold an id from outside the run, so no line writes
+    either as it is, nor anything else of the job.
+    """
+    tag = hashlib.sha256(job.tag.encode()).hexdigest()
+    return f"run `{job.run}`, node `{job.node}`, tag {tag}"

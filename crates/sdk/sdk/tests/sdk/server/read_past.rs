@@ -8,8 +8,9 @@ use runs::{BeatReply, SettleReply, TakeReply};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use super::desk::{Desk, answered};
-use super::given::{beat_body, ran, told};
+use super::beat_body;
+use crate::aids::desk::{Desk, answered};
+use crate::aids::given::{ran, told};
 
 /// Returns the first attempt at a job of `shop.order@1`, as `take` hands it out.
 fn job() -> Value {

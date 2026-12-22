@@ -21,6 +21,7 @@
 - `python/uv.lock`: the version of each tool and dependency.
 - `python/kinegraph/`: the package, its modules in `src/kinegraph/`, its tests in `tests/`, the fixtures that more than one test file takes in `conftest.py`, and in `tests/aids/` what more than one test file reads: the test server that they serve, with a server's problem and its header, the problem `unavailable` and the two replies that more than one file gives it, in `desk.py`, the generator's check of a copy of a model in `generated.py`, in `jobs.py` the jobs, replies and calls that the worker's test files read, in `programs.py` how a program's text, which each test file holds, is written and run in a process of its own, and its environment, the schemas and their judge, which finds the `pattern` keyword as the engine does, in `schemas.py`, and in `shop.py` the shop whose kinds the tests write.
 - `python/kinegraph/src/kinegraph/manifested.py`: how `kinegraph.handlers` works out a kind's manifest, and the place where a configuration that its model refuses is at. No name of it is the package's own but `NotAnEffect`, which `kinegraph.handlers` gives.
+- `python/kinegraph/src/kinegraph/serving.py`: the worker's loop, once `Worker.run` has started it, and what the loop needs. No name of it is the package's own but `NotServed`, which `kinegraph.worker` gives.
 - `python/kinegraph/src/kinegraph/runs/secret.py`: how a worker's library finds a secret's value in its file, puts it at its position and withholds it from what an attempt settles (worker §2).
 - `python/kinegraph/src/kinegraph/runs/calls.py`: the worker's calls, whose `Job` is a job as `take` hands it out. The package's own `Job`, `kinegraph.Job` of `handlers.py`, is the job that a handler is handed.
 
@@ -30,11 +31,11 @@ Reads from the [Rust library's hub](../crates/sdk/AGENTS.md):
 
 - **handler**: here the `async def` that does a kind's work. A `Worker` takes each decorated handler under `handlers`.
 - **not in form**: the library's own judging raises `NotInForm`, which the worker ends as **not served**, a reply not read.
+- **not started**: here `NotStarted` of `server.py`, which `Worker.run` raises, but for a folder of secrets that cannot be named, as the Rust worker's head lists.
 
 Owns:
 
-- **not served**: said of a worker whose server refused a call in a way that asking again does not mend, or handed it a job not in form; `run()` ends with `NotServed`, which carries the refusal as a leaf says it.
-- **not started**: said of a worker that what it is told would refuse as a leaf of the command line, or whose code gives it no kind or names a number of slots that a `take` cannot ask for; `NotStarted` says why, by the command line's reason.
+- **not served**: said of a worker whose server refused a call in a way that asking again does not mend, or handed it a job not in form; `run()` ends with `NotServed`, of `serving.py`, which carries the refusal as a leaf says it.
 - **slot**: room for one attempt that a worker holds at once, which counts until the attempt is over: its settlement answered, or its work ended where it settles nothing; `max_jobs` is how many a worker has. Not graphs' slot, a path in a template.
 
 ## Commands

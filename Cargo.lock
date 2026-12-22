@@ -830,6 +830,7 @@ dependencies = [
  "kinegraph-json-strategies",
  "kinegraph-output",
  "kinegraph-runs",
+ "log",
  "proptest",
  "rustls",
  "rustls-native-certs",
@@ -837,6 +838,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_path_to_error",
+ "sha2",
  "tokio",
  "tokio-rustls",
 ]

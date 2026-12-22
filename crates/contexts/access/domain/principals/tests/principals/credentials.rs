@@ -5,8 +5,7 @@ use access::{Check, Role};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use kinegraph_principals::{
-    Authorization, Gate, LONGEST, Listed, ListedCredential, Mode, NoPrincipal, Principal, Repeated,
-    Spaces,
+    Authorization, Gate, Listed, ListedCredential, Mode, NoPrincipal, Principal, Repeated, Spaces,
 };
 use sha2::{Digest as _, Sha256};
 
@@ -141,7 +140,7 @@ fn credentials_of_one_name_or_one_sha256_are_not_listed() {
 /// - each fails the check `form`, as do the two headers.
 #[test]
 fn a_header_of_another_form_fails_the_check_form() {
-    let longest = format!("Bearer {}", "a".repeat(LONGEST + 1));
+    let longest = format!("Bearer {}", "a".repeat(8_193));
     for header in [
         format!("Basic {WORKER}"),
         "Bearer".to_owned(),
@@ -177,7 +176,7 @@ fn a_header_of_another_form_fails_the_check_form() {
 #[test]
 fn a_credential_at_its_bound_is_read() {
     assert_eq!(
-        presented(&format!("Bearer {}", "a".repeat(LONGEST))).unwrap(),
+        presented(&format!("Bearer {}", "a".repeat(8_192))).unwrap(),
         Err(NoPrincipal::CredentialRefused(Check::Listed))
     );
 }

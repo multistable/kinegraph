@@ -13,7 +13,7 @@
 //! - the credential is read again for each call, and where what is read would refuse a leaf, the one read last is presented, and never none (worker §5);
 //! - an `https://` server is verified against the machine's certificates, and nothing is asked of one that does not pass;
 //! - a reply is waited for 60 seconds beyond the time for which the call asks the server to hold it (command line §6);
-//! - the library installs nothing for the whole process: no crypto provider, no runtime and no hook.
+//! - the client installs nothing for the whole process: no crypto provider, no runtime and no hook.
 //!
 //! The client and the Python package's are twins, whose tests bear the same names, and they differ in five ways, each for its reason:
 //! - hyper refuses a reply's head whole, so a reply whose length is no number, or which has more than 100 headers, is `reply_unread` with no status, where Python's gives the status that it read;

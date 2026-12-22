@@ -53,7 +53,7 @@ pub fn generated() -> Vec<Generated> {
         },
         Generated {
             path: "contracts/schemas/problem.v1.json",
-            text: schema::<Problem>(),
+            text: read_past(&schema::<Problem>()),
         },
         Generated {
             path: "contracts/schemas/reasons.v1.json",
@@ -133,7 +133,7 @@ fn schema<T: JsonSchema>() -> String {
     format!("{:#}\n", schema.to_value())
 }
 
-/// Returns the schema `text` with no object that refuses a member that it does not know, whatever type stated it: a reader of a record reads past such a member (API §1, §9), so the record's file says so of every object in it.
+/// Returns the schema `text` with no object that refuses a member that it does not know, whatever type stated it: a reader of a record or of a problem reads past such a member (API §1, §9), so each of the two files says so of every object in it.
 fn read_past(text: &str) -> String {
     let Ok(mut schema) = serde_json::from_str::<Value>(text) else {
         return text.to_owned();
