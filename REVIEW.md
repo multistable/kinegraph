@@ -53,7 +53,7 @@ Report each that fails as a Medium finding, with its evidence.
 
 Whoever starts the read chooses it: `medium` for a change to documents alone, `high` by default, `xhigh` for a change to `tools/xtask/`, `tools/hooks/` or `.github/workflows/`. A depth never means a second read.
 
-One whole read, by a reader who wrote none of the change, then a `follow-up` of the fixes alone. A `second` whole read is owed only for a seam, a stored format, or after a High finding.
+One whole read, by a reader who wrote none of the change, then a `follow-up` of the fixes alone. A finding of the `follow-up` that is not High is fixed without another read. A `second` whole read is owed only for a seam, a stored format, or after a High finding.
 
 ## The record
 
