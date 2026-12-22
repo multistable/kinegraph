@@ -11,6 +11,8 @@
 //!
 //! A run's [`record`] is what a reader is shown of the run (record §2), one type for each part that this build writes, each with its schema; a [`StartRefusal`] says which step of a start's judging refused it (starts §2), and a [`StartKey`] is a start's key, a text of at least one character, which a record names. Both are written and never read here: a reader in Rust comes when a store or a client first reads a record. Of record §2, these are not written yet, and each comes with what first writes it: a run's `caller`, `labels`, `stop` and `expires_at`, the statuses `pending` and `cancelled` and those that a runner writes, with `written_by` of `runner`, a firing's phase `cancelled`, its `asked`, `turns` and `called_run`, an attempt's `worker` and `handed_out_at`, messages and receipts (§2.5), what a process asked for (§2.7), and what is open of a called run, an approval, a held firing and a process.
 //!
+//! The details that errors §3.1 states for an error type are a type where something of the workspace writes them or holds a failure to them: a [`Violation`] for `config.violated`, and a [`SecretNotFound`] and a [`ConnectionNotFound`] for the two that say what was not found. Each gives its schema. No file of `contracts/` states the two yet: each comes into the worker's contract with the first library in another language that is made to write it from the contract.
+//!
 //! A [`Violation`] and a [`SecretRead`] hold a [`Pointer`], and a violation a [`Found`]: two types of the workspace's plumbing. This crate exports them again, so that a crate which imports the published language alone can name what it must write.
 //!
 //! # Examples
@@ -47,7 +49,7 @@ pub use calls::{
 };
 pub use command::{Attempt, Command, Ended};
 pub use edition::Edition;
-pub use error::Error;
+pub use error::{ConnectionNotFound, Error, SecretNotFound, SecretWhat};
 pub use failure::Failure;
 pub use found::Found;
 pub use instant::{Instant, NotAnInstant};
