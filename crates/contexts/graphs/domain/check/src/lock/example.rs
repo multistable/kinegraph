@@ -184,32 +184,14 @@ pub(super) fn examples(object: &Map<String, Value>) -> Vec<Example> {
     (examples.into_iter().flatten())
         .filter_map(|example| {
             let with = example.get("with")?.as_object()?;
+            let with = (with.iter())
+                .map(|(key, value)| Some((key.clone(), Literal::of(value)?)))
+                .collect::<Option<_>>()?;
             Some(Example {
-                with: graphs::Object(
-                    with.iter()
-                        .map(|(key, value)| (key.clone(), literal(value)))
-                        .collect(),
-                ),
+                with: graphs::Object(with),
                 port: Name(example.get("port")?.as_str()?.to_owned()),
                 output: example.get("output")?.clone(),
             })
         })
         .collect()
-}
-
-/// Returns `value`, which holds no expression, as a literal.
-fn literal(value: &Value) -> Literal {
-    match value {
-        Value::Null => Literal::Null,
-        Value::Bool(boolean) => Literal::Boolean(*boolean),
-        Value::Number(number) => Literal::Number(number.clone()),
-        Value::String(text) => Literal::Text(text.clone()),
-        Value::Array(items) => Literal::List(items.iter().map(literal).collect()),
-        Value::Object(object) => Literal::Object(graphs::Object(
-            object
-                .iter()
-                .map(|(key, value)| (key.clone(), literal(value)))
-                .collect(),
-        )),
-    }
 }
