@@ -16,6 +16,7 @@
 //!
 //! The worker and the Python package's are twins, whose tests bear the same names, and they differ in these ways, each for its reason:
 //! - the twin `a_worker_finds_its_secrets_under_the_folder_that_its_variable_names` does not move the folder that the program runs in between attempts, which a test in the tests' own process cannot do, where Python's moves it at each call; `the_folder_of_secrets_is_named_from_the_folder_that_the_program_runs_in` holds the join against the folder that the program started in;
+//! - Python's `test_the_manifests_are_written_as_one_lock_file_sorted_as_text` and `test_two_kinds_of_one_kind_and_version_write_no_lock_file` run the program and read what it writes, where their twins, `a_lock_file_lists_its_kinds_by_kind_and_then_by_version` and `a_worker_of_no_lock_file_gives_none_and_says_why` of `tests/sdk/lock_files.rs`, ask [`Worker::lock_file`], which Python has not, and the second refuses a kind of no manifest too, which Python's `effect` refuses as it makes the kind;
 //! - `take`'s bounds are constants here, which `a_worker_asks_for_jobs_within_what_take_states` holds to `Take`'s schema, where Python reads them from its model as it is imported, so Python's `test_a_field_of_take_with_no_whole_least_and_most_is_refused_where_it_is_read` has no twin;
 //! - a handler's future cannot end cancelled by itself, so Python's crash of work that ends cancelled unasked has no twin;
 //! - work is cancelled by dropping its future, at once, where Python's cancelled work may run on until it ends;
