@@ -25,7 +25,7 @@ Every way in which the work of a run fails has a name, its *error type*. The eng
 
 | Key | What it holds |
 |---|---|
-| `at` | a JSON Pointer (RFC 6901) to the position in the value. It is empty where the whole value is meant, as for a bound. Of a configuration that its kind's type refuses, it is the place that the library's reader names, as near the fault as that reader can say, and `found` is said of that place |
+| `at` | a JSON Pointer (RFC 6901) to the position in the value. It is empty where the whole value is meant, as for a bound. Of a configuration that its kind's type refuses, it is the place that the library's reader names: the fault's own, or the nearest above it that the reader can say, and never a place beside the fault. `found` is said of that place |
 | `expected` | what the schema, the bound, the rule or the type expected there, as text. The wording is its writer's own, the engine's or the library's, and never text that a kind's code wrote |
 | `found` | the kind of value that was found there, as text, or `missing` where a required key, or the whole value, is not there |
 

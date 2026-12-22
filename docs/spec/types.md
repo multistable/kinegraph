@@ -18,7 +18,7 @@ What a value may be, where a workflow says so, and what the check proves before 
 
 **7. Types reach wherever a read is legal:** the run's input, what any earlier node emitted, a map's item, a collect's list, what a called workflow gives, a trigger's event, and the graph's own output.
 
-**8. A declared schema is enforced wherever a value enters, or it cannot be declared.** One validator validates a value against a schema. A value that does not pass is described in one way, and each point of entry has one consequence. One thing that a schema states is enforced at no point of entry: what it states of a secret's text, which the engine does not see. The kind's type answers for it (§2.5).
+**8. A declared schema is enforced wherever a value enters, save what it states of a secret's text, or it cannot be declared.** One validator validates a value against a schema. A value that does not pass is described in one way, and each point of entry has one consequence. What a schema states of a secret's text is enforced at no point of entry, since the engine does not see that text: the kind's type answers for it (§2.5).
 
 **9. There is one model of a value.** Every form of expression and every runner carries the same values: what a number is, when two values are equal, and that no value changes its type by itself. What a form does with a missing operand is stated once for each form.
 
