@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a step does not apply: a start from a graph that holds what this build does not carry out, refused once and whole; an occurrence with no run; a state of another revision; and a start from a node that is no trigger.
 
-use graphs::{KindAndVersion, KindName, KindVersion, Name};
+use graphs::Name;
 use kinegraph_machine::{ExpressionField, NotApplied, NotCarriedOut, apply};
 use runs::{AttemptKey, Occurrence, Settlement, TimerKey};
 use serde_json::{Value, json};
@@ -11,14 +11,6 @@ use crate::{document, graph, now, started, step};
 /// Returns a node's id.
 fn name(id: &str) -> Name {
     Name(id.to_owned())
-}
-
-/// Returns the refusal of the node `id`, of version 1 of the core kind `kind`, which this build does not fire.
-fn of_kind(id: &str, kind: &str) -> NotCarriedOut {
-    NotCarriedOut::Kind {
-        node: name(id),
-        kind: KindAndVersion::of(&KindName(kind.to_owned()), &KindVersion("1".to_owned())),
-    }
 }
 
 /// Returns the document of a start and the nodes `nodes`, each after the start where `edges` leaves it out, with `edges` and `output` where they are given.
@@ -87,19 +79,6 @@ fn things() -> Vec<Thing> {
                 to: name("t"),
             },
         },
-        Thing {
-            nodes: vec![
-                json!({"id": "c", "kind": "switch@1", "with": {"cases": [{"port": "yes", "when": {"$expr": "true"}}], "default_port": "no"}}),
-                json!({"id": "y", "kind": "transform@1", "join": "any_success", "with": {"value": true}}),
-            ],
-            edges: vec![
-                json!({"from": "start", "to": "c"}),
-                json!({"from": "c", "port": "yes", "to": "y"}),
-                json!({"from": "c", "port": "no", "to": "y"}),
-            ],
-            output: None,
-            refused: of_kind("c", "switch"),
-        },
         after_start(
             vec![
                 json!({"id": "w", "kind": "wait@1", "with": {"duration_seconds": {"$expr": "input.s"}}}),
@@ -123,10 +102,10 @@ fn things() -> Vec<Thing> {
 
 /// A start is refused where its graph holds what this build does not carry out, and the refusal names each such thing by its place, in the document's order.
 ///
-/// Scenario: one document for each thing: a transform's `value_schema`, a node's guard, an edge's guard, a switch, a wait whose `duration_seconds` is an expression, and an output that reads `now` in a list; one document that holds all of them; and one transform `x` that holds four: an expression in `value` that reads `secrets`, a `value_schema`, its own guard, and an in-edge with a guard.
+/// Scenario: one document for each thing: a transform's `value_schema`, a node's guard, an edge's guard, a wait whose `duration_seconds` is an expression, and an output that reads `now` in a list; one document that holds all of them; and one transform `x` that holds four: an expression in `value` that reads `secrets`, a `value_schema`, its own guard, and an in-edge with a guard.
 ///
 /// Expected behavior:
-/// - each document of one thing is refused with that thing alone, named by its node and field, its edge, its node and kind, or the position of an expression and what it reads;
+/// - each document of one thing is refused with that thing alone, named by its node and field, its edge, or the position of an expression and what it reads;
 /// - the document of all of them is refused with each, in the order of its nodes, each node's own before the guards of the edges that enter it, and the output last;
 /// - `x` is refused with its four in that order: the expression in `value`, the `value_schema`, its guard, and its in-edge's guard.
 #[test]
@@ -258,37 +237,42 @@ fn an_expression_is_refused_where_it_reads_what_is_not_given() {
     );
 }
 
-/// A start from a graph that holds a choice is refused, naming the choice's node by its kind and version, as the document writes them, as a choice is named.
+/// A start is refused where a switch's guard reads what its node is given no value of, by an expression's read or a predicate's subject, named at the guard's position by the first such read, in the order of the cases.
 ///
-/// Scenario: a document of a start, a switch `c` after it, whose one case makes `yes` active and whose default is `no`, and a transform `y` after both of its ports, is started.
+/// Scenario: a start and a switch `c` after it, with a transform after each of its ports, whose four cases read: `input`, which it is given, by an expression; `secrets` by an expression; `steps.ghost.output`, a node that the graph does not hold, by a predicate's subject; and `run.deep`, a field that the run does not have, by the second subject of an `and`.
 ///
 /// Expected behavior:
-/// - the start is refused with one thing: the node `c`, of the kind `switch` at version `1`;
-/// - the refusal names it as the document writes it: "the node `c`, of the kind `switch@1`".
+/// - the start is refused with the last three, at `/nodes/1/with/cases/<case>/when`, each naming what it reads up to what is not given.
 #[test]
-fn a_start_from_a_graph_with_a_choice_is_refused_naming_its_kind() {
-    let switch = json!({"id": "c", "kind": "switch@1", "with": {"cases": [{"port": "yes", "when": {"$expr": "true"}}], "default_port": "no"}});
-    let joined =
-        json!({"id": "y", "kind": "transform@1", "join": "any_success", "with": {"value": true}});
-    let edges = json!([
-        {"from": "start", "to": "c"},
-        {"from": "c", "port": "yes", "to": "y"},
-        {"from": "c", "port": "no", "to": "y"}
+fn a_switch_s_guard_is_refused_where_it_reads_what_is_not_given() {
+    let cases = json!([
+        {"port": "a", "when": {"$expr": "input.n > 1"}},
+        {"port": "b", "when": {"$expr": "secrets.k = 1"}},
+        {"port": "c", "when": {"op": "exists", "subject": "steps.ghost.output"}},
+        {"port": "d", "when": {"op": "and", "conditions": [
+            {"op": "exists", "subject": "input.n"},
+            {"op": "exists", "subject": "run.deep"}
+        ]}}
     ]);
-    let refused = refusal(&after_a_start(&[switch, joined], Some(edges), None));
+    let mut nodes = vec![json!({"id": "c", "kind": "switch@1", "with": {"cases": cases}})];
+    let mut edges = vec![json!({"from": "start", "to": "c"})];
+    for port in ["a", "b", "c", "d"] {
+        nodes.push(
+            json!({"id": format!("after_{port}"), "kind": "transform@1", "with": {"value": 1}}),
+        );
+        edges.push(json!({"from": "c", "port": port, "to": format!("after_{port}")}));
+    }
+    let source = |case: usize, source: &str| NotCarriedOut::Source {
+        position: format!("/nodes/1/with/cases/{case}/when").parse().unwrap(),
+        source: source.to_owned(),
+    };
     assert_eq!(
-        refused,
-        Some(NotApplied::NotCarriedOut(vec![NotCarriedOut::Kind {
-            node: name("c"),
-            kind: KindAndVersion("switch@1".to_owned()),
-        }]))
-    );
-    assert_eq!(
-        refused.map(|refused| refused.to_string()).as_deref(),
-        Some(
-            "The run is not started, since its graph holds what this build does not carry out: \
-             the node `c`, of the kind `switch@1`."
-        )
+        refusal(&after_a_start(&nodes, Some(Value::from(edges)), None)),
+        Some(NotApplied::NotCarriedOut(vec![
+            source(1, "secrets"),
+            source(2, "steps.ghost"),
+            source(3, "run.deep"),
+        ]))
     );
 }
 
