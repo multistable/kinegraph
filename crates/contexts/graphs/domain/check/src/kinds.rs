@@ -132,8 +132,8 @@ impl Core {
     /// Judges `with`, a node's configuration at `at`, as the kind takes it, and returns the
     /// node's ports, each once, with where a finding of it points, and its shape, each as it was
     /// judged: of a switch, the ports at the first case or the default that names each, in the
-    /// order written; of the others, `main`, at the node; and then `error`, at the node, by which
-    /// its failure leaves (foundations §2.2). `with` is an empty object where the node writes
+    /// order written; of the others, `main`, at the node; and then `error`, at the node, which
+    /// every node that settles once has (foundations §2.3). `with` is an empty object where the node writes
     /// none, at the node.
     pub(crate) fn configuration(
         self,
