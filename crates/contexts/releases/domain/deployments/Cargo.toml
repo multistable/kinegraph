@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-deployments"
-description = "What a deployment makes: the revisions that it states, each a checked graph with its manifests and named by its digest, made live over what is live in a space, with the changes that it makes and what differs in each."
+description = "What a deployment refuses, by its first two stages, and what it makes: the revisions that it states, each a checked graph with its manifests and named by its digest, made live over what is live in a space, with the changes that it makes and what differs in each."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,13 +12,15 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# What a deployment makes reads no clock, no store and no network: what is live in a
-# space is given to it as a value, and what it makes comes back as one. `check` gives the
-# checked graph and its manifests, which only the check makes, the document that it read,
-# and the digest of a value, which names a revision (deployments §1); `graphs` gives a
-# workflow's name, a node's `Name`, a kind with its version, and a `Digest`; `releases`
-# gives a change and what differs in it, as `deploy` answers them; and `serde_json` holds
-# a document as written.
+# A deployment's judgment reads no clock, no store and no network: what it is given, what
+# is live in a space and the revisions kept under the digests that it states are given to
+# it as values, and its refusal or what it makes comes back as one. `check` gives what a
+# document names, the check of a document and of a manifest alone, the lock file of
+# manifests, the checked graph and the digest of a value, which names a revision
+# (deployments §1); `graphs` gives a workflow's name, a node's `Name`, a kind with its
+# version, a `Digest` and a deployment's finding; `releases` gives the refusal and its
+# reasons, a change and what differs in it, as `deploy` answers them; and `serde_json`
+# holds a document as written.
 [dependencies]
 check.workspace = true
 graphs.workspace = true
