@@ -126,7 +126,6 @@ impl Validator {
             .prepare()
             .ok()?;
         let reference = json!({
-            "$schema": meta_schema(self.draft),
             "$ref": format!("{base}#{}", fragment(at)),
         });
         let built = options().with_registry(&registry).build(&reference).ok()?;
@@ -189,16 +188,6 @@ fn options<'i>() -> jsonschema::ValidationOptions<'i> {
         })
         .should_validate_formats(false)
         .with_pattern_options(PatternOptions::regex().syntax(PatternSyntax::Engine))
-}
-
-/// Returns the URI of `draft`'s own schema, by which a schema names it: Draft 7's, or else the
-/// 2020-12 draft's, the two that a validator reads.
-fn meta_schema(draft: Draft) -> &'static str {
-    if draft == Draft::Draft7 {
-        "http://json-schema.org/draft-07/schema#"
-    } else {
-        "https://json-schema.org/draft/2020-12/schema"
-    }
 }
 
 /// Returns `at` as the fragment of a URI: each byte that a fragment does not take as it is,

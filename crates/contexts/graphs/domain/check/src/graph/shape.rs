@@ -216,14 +216,13 @@ impl Effect {
         &self.main_schema
     }
 
-    /// Returns each field of the node's configuration, under `with`, by its form: a literal or an
-    /// expression, as the check judged it by the `x-takes` of the field's position in its kind's
-    /// `config`, else of `config` itself (manifest §2). A field that the node leaves out is not
-    /// here, and a node that writes no `with` has none. The fields stand by name, not in the
-    /// order written, so nothing that reads them may lean on that order. In this build a field is
-    /// a literal or an expression, never an object or a list by form: the check refuses a literal
-    /// where a field takes an expression, and takes one only at a position that `x-stated-by`
-    /// names, which takes none.
+    /// Returns each field of the node's configuration, under `with`, by its form, as the check
+    /// judged it by what the field's position in its kind's `config` takes (manifest §2): a
+    /// literal, held to `config` at its position; an expression; or, where the field takes an
+    /// expression, an object or a list in which a position holds one, each literal part of it
+    /// held at its own position where a schema reaches it. A field that the node leaves out is
+    /// not here, and a node that writes no `with` has none. The fields stand by name, not in the
+    /// order written, so nothing that reads them may lean on that order.
     #[must_use]
     pub fn configuration(&self) -> &BTreeMap<String, Formed> {
         &self.configuration

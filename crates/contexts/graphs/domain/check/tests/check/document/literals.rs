@@ -98,8 +98,8 @@ fn a_literal_in_a_node_s_configuration_is_held_to_config_at_its_position() {
 ///
 /// Scenario: `headers`, `pair` and `tags` each take an expression; `headers` is an exact object
 /// of `x-order`, text, and `accept`, one of two texts; `pair`, a list of text and then
-/// integers; `tags`, an object whose keys a pattern gives. The ping writes `headers` with `x-order` an expression, `accept: 5` and
-/// `extra: 1`; `pair` with an expression first and `"x"` second; and `tags` with an expression
+/// integers; `tags`, an object whose keys a pattern gives text, and any other key a boolean.
+/// The ping writes `headers` with `x-order` an expression, `accept: 5` and `extra: 1`; `pair` with an expression first and `"x"` second; and `tags` with an expression
 /// and a number at a key of the pattern; then `pair` alone under a Draft 7 `config`, whose
 /// `items` lists text and whose `additionalItems` takes integers; then the first with each
 /// literal part fitting.
@@ -128,7 +128,8 @@ fn a_literal_part_beside_expressions_is_held_at_its_own_position() {
         "tags": {
             "type": "object",
             "x-takes": "expression",
-            "patternProperties": {"^t": {"type": "string"}}
+            "patternProperties": {"^t": {"type": "string"}},
+            "additionalProperties": {"type": "boolean"}
         }
     });
     let order = json!({"$expr": "input.order_id"});
@@ -185,7 +186,7 @@ fn a_literal_part_beside_expressions_is_held_at_its_own_position() {
 /// schema. A position inside that says `x-takes: expression` takes one, as manifest §2 says.
 ///
 /// Scenario: `note`, with no `x-takes`, holds `{"a": {"$expr": "input.x"}}`, and then
-/// `{"a": {"$expr": 5}}`; `data_schema`, which `x-stated-by` names, holds a schema whose
+/// `{"a": {"$expr": 5}}`, and then the text `$.input.x`; `data_schema`, which `x-stated-by` names, holds a schema whose
 /// `const` is an expression; a transform's `value_schema` holds one whose `default` is one;
 /// and `filter`, with no `x-takes`, whose `by` says `x-takes: expression`, holds an expression
 /// at `by`.
@@ -194,6 +195,8 @@ fn a_literal_part_beside_expressions_is_held_at_its_own_position() {
 /// - each object with `$expr` is refused at its own place: in a field of an effect, with why
 ///   the position takes none; one that is no expression, as no expression; in a core kind's
 ///   schema, as a schema holds none;
+/// - the text `$.input.x` is taken: only where a position takes an expression is a text that is
+///   a path refused;
 /// - the expression at `by` is taken, by form.
 #[test]
 fn a_field_that_takes_no_expression_holds_none_at_any_depth() {
@@ -206,6 +209,8 @@ fn a_field_that_takes_no_expression_holds_none_at_any_depth() {
     let broken = json!({"note": {"a": {"$expr": 5}}});
     let refused = pinged_with(&note, &broken);
     assert_eq!(refused, [found("/nodes/1/with/note/a", NO_EXPRESSION)]);
+    let text = json!({"note": {"type": "string"}});
+    assert_eq!(pinged_with(&text, &json!({"note": "$.input.x"})), []);
     let data = json!({"type": "object", "properties": {"data": {"x-stated-by": "data_schema"}}});
     let config = json!({
         "type": "object",
