@@ -2,9 +2,9 @@
 //! The judgment that every field of a schema has a description, which a manifest states and an author writes as a doc comment: of the root, of a type in `$defs`, of a variant of an enum, or at any other depth.
 //!
 //! serde writes an enum in one of four representations, and schemars writes each in its own shape:
-//! - externally tagged, the default: `oneOf`, each variant that holds a value an object of one property, the variant's name, which it requires, with `additionalProperties: false`, and whose description is the variant's doc comment;
+//! - externally tagged, the default: `oneOf`, each variant that holds a value an object of one property, the variant's name, which it requires, and whose description is the variant's doc comment; the object says `additionalProperties: false`, save where a struct flattens the enum;
 //! - internally tagged, `#[serde(tag = "…")]`: `oneOf`, each variant an object whose property of the tag is `{"type": "string", "const": <the variant>}`, which it requires, beside the variant's fields;
-//! - adjacently tagged, `#[serde(tag = "…", content = "…")]`: as internally tagged, with the variant's value under one property more, the content, which every variant that holds a value requires, and whose description is the variant's object's;
+//! - adjacently tagged, `#[serde(tag = "…", content = "…")]`: as internally tagged, with the variant's value under one property more, the content, which every variant that holds a value requires, and whose description is the variant's object's; a variant's value is never at the variant's own level, as an internally tagged newtype variant's `$ref` is;
 //! - untagged, `#[serde(untagged)]`: `anyOf`, each variant written as its value alone.
 //!
 //! The variant's name, the tag and the content are properties that serde writes and an author has no place to document, so their descriptions are not asked; every other property's is. One shape is not told apart: an internally tagged enum whose every variant that holds fields holds one field alone, of one name, is written as an adjacently tagged one whose content stands under that name, so that field's description is not asked.
@@ -89,15 +89,13 @@ fn requires(schema: &Map<String, Value>, field: &str) -> bool {
         .is_some_and(|required| required.iter().any(|each| each.as_str() == Some(field)))
 }
 
-/// Returns the variant's name that an externally tagged variant is wrapped in: the one property of an object that requires it and takes no other, and whose description is the variant's doc comment.
+/// Returns the variant's name that an externally tagged variant is wrapped in: the one property of an object that requires it, closed or not, and whose description is the variant's doc comment.
 fn wrapper(variant: &Map<String, Value>) -> Option<&str> {
     let mut fields = properties(variant)?.keys();
     let (Some(field), None) = (fields.next(), fields.next()) else {
         return None;
     };
-    let closed = variant.get("additionalProperties") == Some(&Value::Bool(false));
-    (closed && requires(variant, field) && variant.contains_key("description"))
-        .then_some(field.as_str())
+    (requires(variant, field) && variant.contains_key("description")).then_some(field.as_str())
 }
 
 /// Returns the tag of an internally or adjacently tagged enum: the property that every variant requires and writes as its own name, a schema of `"type": "string"` whose `const` is a text. What else that schema holds is not judged.
@@ -118,10 +116,13 @@ fn tag_of(variants: &[Value]) -> Option<&str> {
     })
 }
 
-/// Returns the content of an adjacently tagged enum: the one property beside the tag, of one name, that every variant that holds a value requires.
+/// Returns the content of an adjacently tagged enum: the one property beside the tag, of one name, that every variant that holds a value requires. An enum of a variant that holds its value at its own level, by `$ref` or `allOf` beside the tag, is internally tagged, and has none.
 fn content_of<'v>(variants: &'v [Value], tag: &str) -> Option<&'v str> {
     let mut content = None;
     for variant in variants.iter().filter_map(Value::as_object) {
+        if variant.contains_key("$ref") || variant.contains_key("allOf") {
+            return None;
+        }
         let mut beside = properties(variant)?.keys().filter(|field| *field != tag);
         match (beside.next(), beside.next()) {
             (None, _) => {}
