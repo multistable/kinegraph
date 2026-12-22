@@ -37,20 +37,20 @@ use crate::digest::digest;
 use crate::findings::{Finding, Findings, Object};
 use crate::parse::Parsed;
 
-/// A kind's name and its version, each as written: what a lock file holds a manifest by, and a
-/// graph its manifests, in the order of the two texts.
+/// A kind's name and its version: what a lock file holds a manifest by, and a graph its
+/// manifests, in the order of the two names, which is that of their texts.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Key(String, String);
+pub(crate) struct Key(KindName, KindVersion);
 
 impl Key {
     /// Returns the key of `kind` at `version`.
     pub(crate) fn of(kind: &KindName, version: &KindVersion) -> Self {
-        Self(kind.0.clone(), version.0.clone())
+        Self(kind.clone(), version.clone())
     }
 
     /// Returns the kind and its version, written `name@version` (document §2).
     pub(crate) fn written(&self) -> KindAndVersion {
-        KindAndVersion::of(&KindName(self.0.clone()), &KindVersion(self.1.clone()))
+        KindAndVersion::of(&self.0, &self.1)
     }
 }
 

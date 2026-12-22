@@ -8,7 +8,7 @@
 //! character in a text, outside a text no white space but JSON's four and no character beyond
 //! ASCII, and one value. A pass over the text judges, apart, each character that JSON writes
 //! nowhere or in a text only as an escape, and how deep the text nests, as `nesting` counts it:
-//! one that nests deeper than [`MOST_NESTING`] is refused at the bracket that opens the level
+//! one that nests deeper than [`nesting::DEEPEST`] is refused at the bracket that opens the level
 //! past it, however deep it goes (bounds §1). Of the two faults, the pass's is the one written
 //! first. The parser judges the rest. A `\u` escape that writes half of a surrogate pair
 //! alone, which RFC 8259's grammar writes, is refused too, as `serde_json` refuses it: no
@@ -63,7 +63,7 @@
 //! and `timeout_seconds`, each field the node's, else its manifest's, else document §2's, with the
 //! schema of its `main`, in which a position that the manifest leaves to the node is the node's
 //! schema; its configuration, each field [`Formed`] as a literal or an [`Expression`] by what its
-//! position takes, the schema of its kind's `config`, and the failures that its kind states. A
+//! position takes, the validator of its kind's `config`, and the failures that its kind states. A
 //! document's findings stand in the order of the places that they point at, as the file writes
 //! them, and then by message as text (types §3).
 //!
@@ -121,4 +121,3 @@ pub use graph::{
 pub use lock::{LockFile, Manifest, ManifestFindings, check_lock_file, check_manifest};
 pub use names::{Named, named};
 pub use parse::{Parsed, parse};
-pub use scan::MOST_NESTING;

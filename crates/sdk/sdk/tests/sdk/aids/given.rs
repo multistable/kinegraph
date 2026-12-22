@@ -34,7 +34,7 @@ pub(crate) fn told(pairs: &[(&str, &str)]) -> HashMap<OsString, OsString> {
         .collect()
 }
 
-/// A folder of a test's own, which is removed with it.
+/// A folder of a test's own, under the system's folder for temporary files, which is removed with it. It is not under the build's folder for tests, which cargo names to the integration tree alone, as the library's own tests read this file too.
 pub(crate) struct Folder(PathBuf);
 
 impl Folder {
@@ -54,6 +54,14 @@ impl Folder {
     /// Returns the folder's path.
     pub(crate) fn path(&self) -> &Path {
         &self.0
+    }
+
+    /// Writes the secret `name` of the space `shop`, its file holding the bytes given, where the folder is one of secrets.
+    pub(crate) fn holds(&self, name: &str, bytes: &[u8]) -> &Self {
+        let space = self.0.join("shop");
+        std::fs::create_dir_all(&space).unwrap();
+        std::fs::write(space.join(name), bytes).unwrap();
+        self
     }
 }
 

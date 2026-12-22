@@ -141,7 +141,7 @@ fn each_of_kinegraph_s_own_kinds_gives_its_work_by_its_shape() {
 
 /// An effect's node gives its work by its kind's manifest: its `retry` and `timeout_seconds`
 /// resolved, the schema of `main`, which leaves no position to the node, as the manifest writes
-/// it, its configuration by form, its kind's `config`, and the failures that its kind states.
+/// it, its configuration by form, and the failures that its kind states.
 ///
 /// Scenario: a start and a node of `shop.ping@1` that states no `retry`, no `timeout_seconds`
 /// and no `with`, beside a manifest that states none of them either; then the node is given a
@@ -150,7 +150,7 @@ fn each_of_kinegraph_s_own_kinds_gives_its_work_by_its_shape() {
 /// Expected behavior:
 /// - each field of the retry is document §2's: 3 attempts, 1 second, a factor of 2, `fail`,
 ///   and 259,200 seconds; `timeout_seconds` is 60;
-/// - the schema of `main` and the configuration's schema are the manifest's;
+/// - the schema of `main` is the manifest's;
 /// - the configuration holds no field, with no `with` and with the empty object written;
 /// - the kind states no failure.
 #[test]
@@ -173,8 +173,6 @@ fn an_effect_gives_its_work_by_its_kind_s_manifest() {
     assert_eq!(ping.timeout_seconds().get(), 60);
     let schema = json!({"type": "object", "required": ["pong"]});
     assert_eq!(ping.main_schema(), schema.as_object().unwrap());
-    let config = json!({"type": "object", "additionalProperties": false});
-    assert_eq!(ping.config_schema(), config.as_object().unwrap());
     assert!(ping.configuration().is_empty());
     assert!(ping.failures().is_empty());
     let graph = pinged(&json!({"with": {}}), &json!({})).unwrap();
