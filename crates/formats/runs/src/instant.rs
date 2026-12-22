@@ -81,27 +81,16 @@ impl Instant {
             return Number::from(between.as_secs());
         }
         // The nearest double to the seconds is read from their exact decimal, the whole seconds and the nine digits of the nanoseconds, which rounds once; adding the nanoseconds over 10^9 to the seconds would round twice.
+        let sign = if between.is_negative() { "-" } else { "" };
         let decimal = format!(
-            "{}.{:09}",
+            "{sign}{}.{:09}",
             between.as_secs().unsigned_abs(),
             nanos.unsigned_abs()
         );
-        let negative = between.is_negative();
-        if let Some(magnitude) = decimal
-            .parse::<f64>()
-            .ok()
-            .filter(|seconds| seconds.fract() != 0.0)
-            && let Some(number) = Number::from_f64(if negative { -magnitude } else { magnitude })
-        {
-            return number;
-        }
-        // The nearest double has no fraction, so it is the nearest integer to the seconds: the whole seconds, carried by one where the nanoseconds are half a second or more.
-        let carry = match nanos {
-            500_000_000.. => 1,
-            ..=-500_000_000 => -1,
-            _ => 0,
-        };
-        Number::from(between.as_secs() + carry)
+        // The decimal is always read, and its double is finite, since two instants are less than 2^39 seconds apart: the whole seconds stand where a number cannot be missing.
+        (decimal.parse().ok())
+            .and_then(number::json)
+            .unwrap_or_else(|| Number::from(between.as_secs()))
     }
 }
 
