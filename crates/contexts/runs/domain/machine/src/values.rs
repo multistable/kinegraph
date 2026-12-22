@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A value as a document writes it (document §4): a literal, with an expression at any position inside an object or a list that it writes; and what the value gives once each of its expressions is evaluated over what its reader reads (types §2.6).
 
+pub(crate) mod configuration;
+pub(crate) mod reading;
+
 use jsonata::Expression;
 use pointer::Pointer;
 use serde_json::{Map, Value};
@@ -91,16 +94,7 @@ pub(crate) fn resolve(value: &Value, at: &Pointer, data: &Value) -> Result<Optio
     };
     if let Some(written) = written(value) {
         return match written {
-            Written::Expression(text) => Expression::parse(
-                text,
-                jsonata::Bounds {
-                    characters: graphs::bounds::MOST_EXPRESSION_CHARACTERS,
-                    depth: graphs::bounds::MOST_EXPRESSION_DEPTH,
-                },
-            )
-            .ok()
-            .and_then(|expression| expression.evaluate(data).ok())
-            .ok_or_else(failed),
+            Written::Expression(text) => evaluate(text, at, data),
             Written::NoExpression => Err(failed()),
         };
     }
@@ -125,4 +119,24 @@ pub(crate) fn resolve(value: &Value, at: &Pointer, data: &Value) -> Result<Optio
         }
         Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => value.clone(),
     }))
+}
+
+/// Returns what the expression whose text is `text`, which stands at `at`, gives over `data`, what its reader reads, or none where it gives none (types §2.4).
+///
+/// # Errors
+///
+/// Returns `at` where the expression fails as it runs, or where its text is no expression that this build reads, which the start refuses, so that none is met in a run.
+pub(crate) fn evaluate(text: &str, at: &Pointer, data: &Value) -> Result<Option<Value>, Failed> {
+    Expression::parse(
+        text,
+        jsonata::Bounds {
+            characters: graphs::bounds::MOST_EXPRESSION_CHARACTERS,
+            depth: graphs::bounds::MOST_EXPRESSION_DEPTH,
+        },
+    )
+    .ok()
+    .and_then(|expression| expression.evaluate(data).ok())
+    .ok_or_else(|| Failed {
+        position: at.clone(),
+    })
 }
