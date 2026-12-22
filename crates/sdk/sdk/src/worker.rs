@@ -70,6 +70,7 @@ impl Worker {
             }
         }
         let kinds = stated.into_iter().map(Manifest::Effect).collect();
+        // No input is known to reach this arm: a lock file's maps are keyed by text, and serde_json writes every value that a manifest holds. It stands because the writer's type can fail.
         serde_json::to_string(&LockFile { lock: One, kinds }).map_err(|error| {
             NotCarried::NotAnEffect(NotAnEffect::because(format!(
                 "the lock file cannot be written: {error}"
