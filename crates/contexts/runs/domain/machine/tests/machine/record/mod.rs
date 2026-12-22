@@ -20,6 +20,7 @@ use kinegraph_machine::{Record, Seen, Step, job_key, root_tag};
 use runs::record::{Attempt, Firing};
 use runs::{Instant, JobKey, Occurrence, RunId, Settlement, StartKey};
 use serde_json::{Map, Value, json};
+use validator::{Unmet, Validator};
 
 use crate::settlements::{Again, failure, refunds};
 use crate::{now, settled, started, step_at};
@@ -111,6 +112,49 @@ pub(super) fn failure_of(settlement: &Settlement) -> Option<runs::Failure> {
     match settlement {
         Settlement::Result(_) => None,
         Settlement::Failure(failure) => Some(failure.clone()),
+    }
+}
+
+/// The schema of a record's parts that the crate publishes.
+const SCHEMA: &str = include_str!("../../../../../../../../contracts/schemas/record.v1.json");
+
+/// The definitions `Run`, `Firing` and `Token` of [`SCHEMA`], each read alone by the validator.
+pub(super) struct Definitions {
+    run: Validator,
+    firing: Validator,
+    token: Validator,
+}
+
+impl Definitions {
+    /// Returns the three definitions of the published schema.
+    pub(super) fn published() -> Self {
+        let schema: Value = serde_json::from_str(SCHEMA).unwrap();
+        let definition = |name: &str| {
+            Validator::new(&json!({
+                "$schema": schema["$schema"],
+                "$defs": schema["$defs"],
+                "$ref": format!("#/$defs/{name}"),
+            }))
+            .unwrap()
+        };
+        Self {
+            run: definition("Run"),
+            firing: definition("Firing"),
+            token: definition("Token"),
+        }
+    }
+
+    /// Returns every keyword that a part of `record` does not meet, written as JSON and validated against its definition: the run's own fields, then each firing, then each token; none where every part passes.
+    pub(super) fn unmet(&self, record: &Record) -> Vec<Unmet> {
+        let unmet = |validator: &Validator, part: Value| validator.unmet(&part);
+        let mut found = unmet(&self.run, serde_json::to_value(&record.run).unwrap());
+        for part in &record.firings {
+            found.extend(unmet(&self.firing, serde_json::to_value(part).unwrap()));
+        }
+        for part in &record.tokens {
+            found.extend(unmet(&self.token, serde_json::to_value(part).unwrap()));
+        }
+        found
     }
 }
 

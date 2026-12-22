@@ -9,7 +9,9 @@ use runs::record::{OutsideWork, Phase, Status};
 use runs::{Ended, Occurrence, RunId, Settlement};
 use serde_json::{Value, json};
 
-use super::{attempt, configuration, failure_of, firing, hour, ports, recorded, records, seen};
+use super::{
+    Definitions, attempt, configuration, failure_of, firing, hour, ports, recorded, records, seen,
+};
 use crate::effects::{refund, refunding};
 use crate::settlements::{Again, failure, refunds};
 use crate::{graph, graph_beside, settled, started, step_at};
@@ -215,6 +217,7 @@ fn each_firing_is_written_at_the_phase_that_the_state_holds() {
 /// Expected behavior:
 /// - at 10:30, the run is `cancelled`, ended at 10:30, and waits for nothing;
 /// - `refund` is cancelled, started at 09:30 and ended at 10:30, with its work and its attempt 1 as they were, not ended; `after`, which never started, is cancelled at 10:30 with no `started_at`; `start` is as it was;
+/// - the run's own fields, each firing and each token at 10:30 pass their definitions in `contracts/schemas/record.v1.json`, the cancelled status and the firing cancelled with no `started_at` among them;
 /// - at 11:30, the step changes no state, and the record is the one at 10:30, with its number: the late settlement ends no attempt.
 #[test]
 fn a_cancelled_run_and_its_cancelled_firings_are_written_so() {
@@ -259,6 +262,7 @@ fn a_cancelled_run_and_its_cancelled_firings_are_written_so() {
         }
     );
     assert_eq!(firing(&after, "start"), firing(first, "start"));
+    assert_eq!(Definitions::published().unmet(&after), []);
     let late = settled("refund", 1, Settlement::Result(json!({"refund_id": "x1"})));
     let quiet = step_at(&graph, Some(&cancelled.state), &late, hour(2)).unwrap();
     assert_eq!(quiet.state, cancelled.state);

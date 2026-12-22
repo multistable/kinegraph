@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What every record of a generated run holds (record §1, §2, §8), over the generated cases of the machine's laws, each run's record worked out after each of its steps from the record before it.
 
+use super::Definitions;
+use crate::laws::cases::{Case, cases, steps};
 use graphs::{Name, WorkflowName};
 use kinegraph_machine::{Record, Seen, Step};
 use proptest::prop_assert_eq;
@@ -8,12 +10,6 @@ use proptest::test_runner::TestRunner;
 use runs::record::{Firing, Open, Phase, Status};
 use runs::{Instant, Occurrence, State, Tag};
 use serde_json::{Value, json};
-use validator::Validator;
-
-use crate::laws::cases::{Case, cases, steps};
-
-/// The schema of a record's parts that the crate publishes.
-const SCHEMA: &str = include_str!("../../../../../../../../contracts/schemas/record.v1.json");
 
 /// One write of a generated run's record: the occurrence and its instant, the state before the step and the step, and the record before it and after it.
 struct Write<'c> {
@@ -421,41 +417,17 @@ fn what_a_record_wrote_of_a_token_a_start_or_an_ended_attempt_never_changes() {
 
 /// Every part of every record passes its definition in the schema of a record's parts that the crate publishes, read alone, by the validator (record §2).
 ///
-/// Scenario: 256 generated cases; the run's own fields, each firing and each token of each record are written as JSON and held to the definitions `Run`, `Firing` and `Token` of `contracts/schemas/record.v1.json`.
+/// Scenario: 256 generated cases; the run's own fields, each firing and each token of each record are written as JSON and validated against the definitions `Run`, `Firing` and `Token` of `contracts/schemas/record.v1.json`.
 ///
 /// Expected behavior:
 /// - each passes its definition: the validator finds no keyword unmet.
 #[test]
 fn every_part_passes_its_definition_in_the_published_schema() {
-    let schema: Value = serde_json::from_str(SCHEMA).unwrap();
-    let definition = |name: &str| {
-        Validator::new(&json!({
-            "$schema": schema["$schema"],
-            "$defs": schema["$defs"],
-            "$ref": format!("#/$defs/{name}"),
-        }))
-        .unwrap()
-    };
-    let (run, firing, token) = (definition("Run"), definition("Firing"), definition("Token"));
+    let definitions = Definitions::published();
     TestRunner::default()
         .run(&cases(), |case| {
             for Write { after, .. } in writes(&case) {
-                prop_assert_eq!(
-                    run.unmet(&serde_json::to_value(&after.run).unwrap()),
-                    Vec::new()
-                );
-                for part in &after.firings {
-                    prop_assert_eq!(
-                        firing.unmet(&serde_json::to_value(part).unwrap()),
-                        Vec::new()
-                    );
-                }
-                for part in &after.tokens {
-                    prop_assert_eq!(
-                        token.unmet(&serde_json::to_value(part).unwrap()),
-                        Vec::new()
-                    );
-                }
+                prop_assert_eq!(definitions.unmet(&after), Vec::new());
             }
             Ok(())
         })
