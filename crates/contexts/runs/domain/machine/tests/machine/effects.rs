@@ -4,9 +4,7 @@
 use std::num::NonZeroU32;
 
 use graphs::{EngineErrorType, ErrorType, Name};
-use kinegraph_machine::{
-    KindSchema, NotApplied, NotCarriedOut, Step, attempt_key, job_key, root_tag,
-};
+use kinegraph_machine::{NotApplied, NotCarriedOut, Step, attempt_key, job_key, root_tag};
 use runs::{Attempt, Command, OpenJob, Reached, RunId, State, Status};
 use serde_json::{Map, Value, json};
 
@@ -289,32 +287,25 @@ fn a_configuration_s_position_names_its_expression_in_the_document() {
     }
 }
 
-/// A start is refused where an effect holds what this build does not carry out: an expression of its configuration that reads what its node is given no value of, `exhausted: hold`, and each schema of its kind that the validator cannot read; each is named in one sentence (machine §5.3, types §2.5). The check reads a kind's `config` and the schema of its `main` with the validator and refuses one that it cannot read, so no checked graph gives this test either.
+/// A start is refused where an effect holds what this build does not carry out: an expression of its configuration that reads what its node is given no value of, and `exhausted: hold`; each is named in one sentence (machine §5.3). The check reads each schema of a kind with the validator and refuses one that it cannot read, so no checked graph holds a schema of its kind that is not read.
 ///
-/// Scenario: a run of `refunding` whose `cents` reads `secrets.k`, and that says `exhausted: hold`, of a kind whose `details` of `shop.refused` hold a reference that resolves nowhere.
+/// Scenario: a run of `refunding` whose `cents` reads `secrets.k`, and that says `exhausted: hold`.
 ///
 /// Expected behavior:
-/// - the start is refused with: `Source` at `/nodes/1/with/cents`, reading `secrets`; `Hold` of `refund`; and `Schema` of `refund`, for the `details` of `shop.refused`, in that order;
+/// - the start is refused with: `Source` at `/nodes/1/with/cents`, reading `secrets`; and `Hold` of `refund`, in that order;
 /// - the refusal says them in one sentence.
 #[test]
 fn an_effect_is_refused_where_this_build_does_not_carry_it_out() {
-    let mut manifest = refund();
-    let nowhere = json!({"$ref": "#/$defs/nowhere"});
-    manifest["failures"]["shop.refused"]["details"]["properties"]["reason"] = nowhere;
     let with = json!({
         "order_id": {"$expr": "\"o1\""},
         "cents": {"$expr": "secrets.k"}
     });
     let graph = graph_beside(
         &refunding(&with, &json!({"retry": {"exhausted": "hold"}})),
-        &[manifest],
+        &[refund()],
     );
     let refused = step(&graph, None, &started("start", json!({}))).err();
     let node = Name("refund".to_owned());
-    let schema = |schema| NotCarriedOut::Schema {
-        node: node.clone(),
-        schema,
-    };
     assert_eq!(
         refused,
         Some(NotApplied::NotCarriedOut(vec![
@@ -322,10 +313,7 @@ fn an_effect_is_refused_where_this_build_does_not_carry_it_out() {
                 position: "/nodes/1/with/cents".parse().unwrap(),
                 source: "secrets".to_owned(),
             },
-            NotCarriedOut::Hold { node: node.clone() },
-            schema(KindSchema::Details {
-                error_type: ErrorType("shop.refused".to_owned()),
-            }),
+            NotCarriedOut::Hold { node },
         ]))
     );
     assert_eq!(
@@ -333,8 +321,7 @@ fn an_effect_is_refused_where_this_build_does_not_carry_it_out() {
         Some(
             "The run is not started, since its graph holds what this build does not carry out: \
              the expression at `/nodes/1/with/cents`, which reads `secrets`; \
-             `exhausted: hold` of the node `refund`; \
-             the schema of the `details` of `shop.refused` of the kind of the node `refund`, which is not read."
+             `exhausted: hold` of the node `refund`."
         )
     );
 }
