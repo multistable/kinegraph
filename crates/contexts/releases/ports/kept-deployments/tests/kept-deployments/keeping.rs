@@ -25,6 +25,8 @@ pub(crate) enum Fault {
     InOrderMade,
     /// It keeps a deployment over any number.
     OverAny,
+    /// It answers a deployment over a number that is not the last with the next number, and keeps nothing of it.
+    Unrefused,
     /// It drops a revision when another of its workflow is made live.
     Dropped,
     /// It keeps a revision again each time it is made live.
@@ -145,6 +147,9 @@ impl KeptDeployments for Keeping {
     ) -> impl Future<Output = Result<NonZeroU32, NotKept>> + Send {
         let kept = self.reading(space, |kept, fault| {
             let after = deployment.after.map_or(0, NonZeroU32::get);
+            if after != kept.last && fault == Some(Fault::Unrefused) {
+                return Ok(NonZeroU32::MIN.saturating_add(kept.last));
+            }
             if after != kept.last && fault != Some(Fault::OverAny) {
                 return Err(NotKept::Moved);
             }

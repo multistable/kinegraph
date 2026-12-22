@@ -30,10 +30,10 @@ fn an_adapter_that_keeps_to_the_port_passes() {
 
 /// An adapter with a fault breaks the clause that the fault is against, and none before it.
 ///
-/// Scenario: the suite is run over an empty adapter for each fault: one that numbers with a gap, trims its texts, reads back the live revisions in the order made live, keeps over any number, drops a revision when another of its workflow is made live, keeps a revision again, finds a revision for any workflow, keeps every space as one, or lists every workflow whatever it is asked.
+/// Scenario: the suite is run over an empty adapter for each fault: one that numbers with a gap, trims its texts, reads back the live revisions in the order made live, keeps over any number, answers a stale deployment with a number and keeps nothing of it, drops a revision when another of its workflow is made live, keeps a revision again, finds a revision for any workflow, keeps every space as one, or lists every workflow whatever it is asked.
 ///
 /// Expected behavior:
-/// - each breaks its clause by its answer: `Numbered`, `ReadBack`, `ReadBack`, `Moved`, `Later`, `Again`, `OfItsWorkflow`, `Apart` and `Workflows`.
+/// - each breaks its clause by its answer: `Numbered`, `ReadBack`, `ReadBack`, `Moved`, `Moved`, `Later`, `Again`, `OfItsWorkflow`, `Apart` and `Workflows`.
 #[test]
 fn an_adapter_with_a_fault_breaks_its_clause() {
     let (space, other) = spaces();
@@ -42,6 +42,7 @@ fn an_adapter_with_a_fault_breaks_its_clause() {
         (Fault::Trimmed, Clause::ReadBack),
         (Fault::InOrderMade, Clause::ReadBack),
         (Fault::OverAny, Clause::Moved),
+        (Fault::Unrefused, Clause::Moved),
         (Fault::Dropped, Clause::Later),
         (Fault::Twice, Clause::Again),
         (Fault::AnyWorkflow, Clause::OfItsWorkflow),
