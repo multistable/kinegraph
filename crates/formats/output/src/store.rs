@@ -3,7 +3,7 @@
 //!
 //! A [`StoreRefusal`] gives what the line's `error` and `fix` say of it: its reason, its code, its message and its fix, the same each time for a reason, and its details under the keys that the page's tables give. `store_refused`'s `why` holds the cases that this build writes. `not_verified`, which only a `postgres` store gives, and `other_runner`, which only the holding of a store gives, are added by what first writes them; so is `sqlstate`, which only a `postgres` database gives, among the details of `in_use`, `not_admitted` and `store_unreachable`, and `schema`, among those of `not_made`.
 
-use serde::{Serialize, Serializer};
+use serde::Serialize;
 
 use crate::Class;
 
@@ -14,15 +14,16 @@ use crate::Class;
 /// ```
 /// use kinegraph_output::{Class, StoreRefusal, StoreRefused};
 ///
-/// let refusal = StoreRefusal::Refused(StoreRefused::Version {
+/// let details = StoreRefused::Version {
 ///     server_version: 3,
 ///     store_version: Some(1),
-/// });
-/// assert_eq!((refusal.reason(), refusal.code()), ("store_refused", Class::Refused));
+/// };
 /// assert_eq!(
-///     serde_json::to_value(&refusal).unwrap(),
+///     serde_json::to_value(&details).unwrap(),
 ///     serde_json::json!({"why": "version", "server_version": 3, "store_version": 1})
 /// );
+/// let refusal = StoreRefusal::Refused(details);
+/// assert_eq!((refusal.reason(), refusal.code()), ("store_refused", Class::Refused));
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StoreRefusal {
@@ -72,16 +73,6 @@ impl StoreRefusal {
             Self::Unreachable(_) => {
                 "Give the same invocation again once the store that the settings name answers."
             }
-        }
-    }
-}
-
-impl Serialize for StoreRefusal {
-    /// Writes the refusal's details: what the line's `error` holds as `details`.
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        match self {
-            Self::Refused(refused) => refused.serialize(serializer),
-            Self::Unreachable(unreachable) => unreachable.serialize(serializer),
         }
     }
 }

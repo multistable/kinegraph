@@ -221,26 +221,27 @@ fn a_planted_table_of_a_store_differs() {
     }
 }
 
-/// Each refusal writes its details as the line's `error` holds them: `why` first, then the keys beside it, a store's version left out where there is no store.
+/// The details of each refusal are written as the line's `error` holds them: `why` first, then the keys beside it, a store's version left out where there is no store.
 ///
-/// Scenario: a refusal of each `why`, one of `version` with no store's version, and one of `store_unreachable` are written as JSON.
+/// Scenario: the details of each `why`, of `version` with no store's version, and of `store_unreachable` are written as JSON.
 ///
 /// Expected behavior:
 /// - each writes exactly the object below.
 #[test]
 fn each_refusal_writes_its_details() {
-    let written: Vec<Value> = (every_why().into_iter().map(StoreRefusal::Refused))
-        .chain([
-            StoreRefusal::Refused(StoreRefused::Version {
-                server_version: 2,
-                store_version: None,
-            }),
-            StoreRefusal::Unreachable(StoreUnreachable {
-                why: "disk I/O error".to_owned(),
-            }),
-        ])
-        .map(|refusal| serde_json::to_value(refusal).unwrap())
+    let mut written: Vec<Value> = (every_why().iter())
+        .chain([&StoreRefused::Version {
+            server_version: 2,
+            store_version: None,
+        }])
+        .map(|refused| serde_json::to_value(refused).unwrap())
         .collect();
+    written.push(
+        serde_json::to_value(StoreUnreachable {
+            why: "disk I/O error".to_owned(),
+        })
+        .unwrap(),
+    );
 
     assert_eq!(
         written,
