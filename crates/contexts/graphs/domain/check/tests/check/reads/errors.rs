@@ -58,12 +58,13 @@ fn after(id: &str, ports: &[&str], text: &str, later: &str, when: Option<&str>) 
 /// - the same, and the edge on `error` has a guard that reads `steps.t.output`;
 /// - `r` is entered by `t`'s `main` and `error` and reads `steps.t.output`;
 /// - `r` is entered by `t`'s `error` alone and `s`, after it, reads `steps.t.output`;
-/// - the first again, of a node named `t-1`, which a read writes between backticks.
+/// - the first again, of a node named `t-1`, and of one named `true`, each of which a read
+///   writes between backticks.
 ///
 /// Expected behavior:
 /// - the first is refused at `r`'s value, the third at the edge's guard, the fifth at `s`'s
-///   value, and the last at `r`'s, each saying that only `error` leads and where the node's
-///   error is read, the last at ``steps.`t-1`.error``;
+///   value, and the last two at `r`'s, each saying that only `error` leads and where the node's
+///   error is read, the last two at ``steps.`t-1`.error`` and ``steps.`true`.error``;
 /// - the second, each of its reads, and the fourth are taken.
 #[test]
 fn a_read_of_what_a_node_emitted_is_a_mistake_where_only_its_error_reaches_the_reader() {
@@ -93,9 +94,13 @@ fn a_read_of_what_a_node_emitted_is_a_mistake_where_only_its_error_reaches_the_r
             &error_alone(T, "steps.t.error")
         )]
     );
-    let named = after("t-1", &error, "steps.`t-1`.output", "1", None);
-    assert_eq!(
-        checked(&named).unwrap_err(),
-        [found(at_r, &error_alone("t-1", "steps.`t-1`.error"))]
-    );
+    for id in ["t-1", "true"] {
+        let named = after(id, &error, &format!("steps.`{id}`.output"), "1", None);
+        let error = format!("steps.`{id}`.error");
+        assert_eq!(
+            checked(&named).unwrap_err(),
+            [found(at_r, &error_alone(id, &error))],
+            "{id}"
+        );
+    }
 }

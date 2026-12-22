@@ -441,8 +441,8 @@ fn node(nodes: &BTreeMap<&Name, bool>, id: &str, field: Option<&str>) -> Option<
         Some(field) if !NODE_FIELDS.contains(&field) => Some(one_of("A node", &NODE_FIELDS, field)),
         Some("output") if *error_alone => Some(format!(
             "Only the port \"error\" of {quoted} leads to this reader, and nothing is emitted on \
-             \"error\": read the node's error, at {}.",
-            error_at(id)
+             \"error\": read the node's error, at steps.{}.error.",
+            Step::Key(id.to_owned())
         )),
         Some(_) | None => None,
     }
@@ -455,23 +455,6 @@ fn one_of(what: &str, keys: &[&str], key: &str) -> String {
         keys.join(", "),
         Value::from(key)
     )
-}
-
-/// Returns the path of the error of the node `id`, as document §4 writes one: its id between
-/// backticks where it is no plain name.
-fn error_at(id: &str) -> String {
-    let plain = id
-        .chars()
-        .next()
-        .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
-        && id
-            .chars()
-            .all(|character| character.is_ascii_alphanumeric() || character == '_');
-    if plain {
-        format!("steps.{id}.error")
-    } else {
-        format!("steps.`{id}`.error")
-    }
 }
 
 /// Returns whether `name` is written as a space's name is: groups of lower-case letters and
