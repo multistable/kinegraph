@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the schema of the worker's calls states of a value that a type of its own holds: a job's key, a run's id, a tag and an instant, each stated once and named where a call holds it.
+//! What the schema of the worker's calls states of a value that a type of its own holds: a job's key, a run's id, a tag and an instant, each stated once and named where a call holds it. And the schema that a violation and the details of what was not found state of themselves.
 
 use kinegraph_runs::{Beat, Settle, TakeReply};
 use serde_json::{Value, json};
@@ -17,6 +17,13 @@ fn refers<'s>(schema: &'s Value, definition: &str, member: &str) -> Option<&'s V
         schema.get("$defs")?.get(definition)?
     };
     defined.get("properties")?.get(member)?.get("$ref")
+}
+
+/// Returns the words of the definition that a member of a schema names, in the order in which the schema states them, or none where the member names no definition of words.
+fn words(schema: &Value, member: &str) -> Option<Vec<Value>> {
+    let named = refers(schema, "", member)?.as_str()?;
+    let stated = schema.pointer(&named.replacen('#', "", 1))?["oneOf"].as_array()?;
+    Some(stated.iter().map(|word| word["const"].clone()).collect())
 }
 
 /// A call names the definition of each value that a type of its own holds, and each definition is a string that says what it is.
@@ -89,17 +96,32 @@ fn a_violation_s_schema_is_the_one_that_its_type_states() {
         json!({"type": "string", "pattern": "^(/([^~/]|~[01])*)*$", "description": properties["at"]["description"]})
     );
     assert_eq!(properties["expected"]["type"], json!("string"));
-    let found = properties["found"]["$ref"].as_str().unwrap_or_default();
-    let defined = schema.pointer(&found.replacen('#', "", 1)).cloned();
-    let words: Vec<Value> = [
+    let seven = [
         "null", "boolean", "number", "string", "array", "object", "missing",
-    ]
-    .into_iter()
-    .map(Value::from)
-    .collect();
-    let stated: Option<Vec<Value>> = defined
-        .as_ref()
-        .and_then(|defined| defined["oneOf"].as_array())
-        .map(|words| words.iter().map(|word| word["const"].clone()).collect());
-    assert_eq!(stated, Some(words));
+    ];
+    assert_eq!(
+        words(&schema, "found"),
+        Some(seven.map(Value::from).to_vec())
+    );
+}
+
+/// The schema of the details of each error type that says what was not found is the one that its type states (errors §3.1).
+///
+/// Scenario: `SecretNotFound::schema` and `ConnectionNotFound::schema` are read.
+///
+/// Expected behavior:
+/// - a secret's requires `name` and `what`, and takes no other member; `name` is a string, and `what` names a definition of the words `folder`, `space`, `file` and `text`;
+/// - a connection's requires `name`, a string, and takes no other member.
+#[test]
+fn the_details_of_what_was_not_found_have_the_schema_that_their_type_states() {
+    let secret = kinegraph_runs::SecretNotFound::schema();
+    assert_eq!(secret["required"], json!(["name", "what"]));
+    assert_eq!(secret["additionalProperties"], json!(false));
+    assert_eq!(secret["properties"]["name"]["type"], json!("string"));
+    let four = ["folder", "space", "file", "text"];
+    assert_eq!(words(&secret, "what"), Some(four.map(Value::from).to_vec()));
+    let connection = kinegraph_runs::ConnectionNotFound::schema();
+    assert_eq!(connection["required"], json!(["name"]));
+    assert_eq!(connection["additionalProperties"], json!(false));
+    assert_eq!(connection["properties"]["name"]["type"], json!("string"));
 }

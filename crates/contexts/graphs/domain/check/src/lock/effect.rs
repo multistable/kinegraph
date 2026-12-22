@@ -3,18 +3,33 @@
 //! as `example.rs` says (item 10), but for the error types that `non_retryable_error_types`
 //! names (item 12), which are not checked.
 
+use std::collections::BTreeMap;
+
 use graphs::{EngineErrorType, ErrorType};
 use pointer::Pointer;
 use serde_json::{Map, Value};
-use validator::Validator;
 
-use super::config::Reading;
 use super::example::{self, Holding};
 use super::schemas;
 use crate::attempts;
 use crate::check::list;
 use crate::findings::{Findings, Object};
 use crate::forms::takes::{self, Takes};
+use crate::read::{self, Reading, Schema};
+
+/// The schemas of an effect's manifest that the validator read, each once and each where it was
+/// read: `config`, the schema of `main`, and the `details` of each failure that states them, by
+/// error type. A node's effect takes them from here; none are of a process's or a trigger's
+/// manifest, whose schemas are not read.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Schemas {
+    /// The kind's `config`.
+    pub(crate) config: Option<Schema>,
+    /// The schema of the port `main`.
+    pub(crate) main: Option<Schema>,
+    /// The `details` of each failure that states them, by error type.
+    pub(crate) details: BTreeMap<ErrorType, Schema>,
+}
 
 /// The fields that an effect's manifest takes, and the five of a process that it is refused
 /// with a sentence of their own (manifest §1).
@@ -59,13 +74,13 @@ const FAILURE: [&str; 2] = ["description", "details"];
 const CONNECTION: [(&str, ()); 2] = [("required", ()), ("optional", ())];
 
 /// Judges the manifest of an effect, `object` at `at`, whose kind's namespace is `namespace`
-/// where its kind was read, and returns the validator of its `config`, where it was read.
+/// where its kind was read, and returns its schemas that the validator read.
 pub(super) fn judge(
     findings: &mut Findings,
     at: &Pointer,
     object: &Map<String, Value>,
     namespace: Option<&str>,
-) -> Option<Validator> {
+) -> Schemas {
     findings.takes(at, object, Object::Effect, &EFFECT);
     let format = findings
         .required(at, object, Object::Effect, "manifest")
@@ -87,18 +102,20 @@ pub(super) fn judge(
     let config_at = at.key("config");
     let config = findings.required(at, object, Object::Effect, "config").ok();
     let config = config.and_then(|config| findings.schema(&config_at, config).ok());
-    let validator = config
+    let read_config = config
         .as_ref()
-        .and_then(|config| super::config::read(findings, &config_at, config, Reading::Config));
+        .and_then(|config| read::schema(findings, &config_at, config, Reading::Config).ok());
     let config = config.filter(|config| configuration(findings, &config_at, config));
     let mut main = None;
     if let Ok(ports) = findings.required(at, object, Object::Effect, "ports") {
         let config = config.as_ref().map(|config| (&config_at, config));
         main = self::ports(findings, &at.key("ports"), ports, config);
     }
-    if let Some(failures) = object.get("failures") {
-        self::failures(findings, &at.key("failures"), failures, namespace);
-    }
+    let details = object
+        .get("failures")
+        .map_or_else(BTreeMap::new, |failures| {
+            self::failures(findings, &at.key("failures"), failures, namespace)
+        });
     if let Some(retry) = object.get("retry") {
         self::retry(findings, &at.key("retry"), retry);
     }
@@ -107,7 +124,9 @@ pub(super) fn judge(
     }
     findings.one_of(at, object, "connection", &CONNECTION).ok();
     if let Some(examples) = object.get("examples") {
-        let config = validator.as_ref().filter(|_| !findings.within(&config_at));
+        let config = (read_config.as_ref())
+            .filter(|_| !findings.within(&config_at))
+            .map(Schema::validator);
         let holding = Holding::of(object, config, main.as_ref());
         list(
             findings,
@@ -118,7 +137,11 @@ pub(super) fn judge(
             },
         );
     }
-    validator
+    Schemas {
+        config: read_config,
+        main,
+        details,
+    }
 }
 
 /// Judges `config`, at `at`: the schema of an exact object, and what each `x-takes` in it says
@@ -159,15 +182,14 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
 /// Judges an effect's `ports`, at `at`: `main` alone, with the schema of what it emits, and no
 /// `closes` or `cap`; and each `x-stated-by` in that schema, alone in its position, against
 /// `config` where its fields were read (manifest §3, §7, 5 and 8). Where that schema leaves a
-/// position to the node, each `$schema` in it is the one text of [`DRAFT`]. Returns the
-/// validator of `main`'s schema, where it was read: none where a finding stands at or inside
-/// it.
+/// position to the node, each `$schema` in it is the one text of [`DRAFT`]. Returns `main`'s
+/// schema with its validator, where it was read: none where a finding stands at or inside it.
 fn ports(
     findings: &mut Findings,
     at: &Pointer,
     ports: &Value,
     config: Option<(&Pointer, &Map<String, Value>)>,
-) -> Option<Validator> {
+) -> Option<Schema> {
     let Some(ports) = ports.as_object() else {
         let message = "An effect's \"ports\" is an object of its ports by name, and this value is \
                        not one.";
@@ -197,14 +219,14 @@ fn ports(
 }
 
 /// Judges an effect's port `main`, at `at`, against `config` and where it stands, where it was
-/// read. Returns the validator of its schema, read once, as `config.rs` reads a schema, where
+/// read. Returns its schema with its validator, read once, as `read.rs` reads a schema, where
 /// nothing in it was refused before; none where it was not read, whose findings stand alone.
 fn main(
     findings: &mut Findings,
     at: &Pointer,
     port: &Value,
     config: Option<(&Pointer, &Map<String, Value>)>,
-) -> Option<Validator> {
+) -> Option<Schema> {
     let Ok(port) = findings.object(at, port, Object::Port, &PORT) else {
         return None;
     };
@@ -271,7 +293,7 @@ fn main(
         drafted(findings, &at.key("schema"), &schema);
     }
     let at = at.key("schema");
-    (!findings.within(&at)).then(|| super::config::read(findings, &at, &schema, Reading::Main))?
+    (!findings.within(&at)).then(|| read::schema(findings, &at, &schema, Reading::Main).ok())?
 }
 
 /// The one text of `$schema` that this build takes in a port's schema that leaves a position to
@@ -297,14 +319,21 @@ fn drafted(findings: &mut Findings, at: &Pointer, schema: &Map<String, Value>) {
 }
 
 /// Judges an effect's `failures`, at `at`: each by an error type that the engine does not make
-/// and that opens with the kind's `namespace`, where it was read, with a description and the schema of an object's details
-/// (manifest §7, 11; errors §2, §4).
-fn failures(findings: &mut Findings, at: &Pointer, failures: &Value, namespace: Option<&str>) {
+/// and that opens with the kind's `namespace`, where it was read, with a description and the schema of an object's details,
+/// which the validator reads, as `read.rs` reads a schema (manifest §7, 11; errors §2, §4).
+/// Returns each failure's details that the validator read, by error type.
+fn failures(
+    findings: &mut Findings,
+    at: &Pointer,
+    failures: &Value,
+    namespace: Option<&str>,
+) -> BTreeMap<ErrorType, Schema> {
+    let mut read_details = BTreeMap::new();
     let Some(failures) = failures.as_object() else {
         let message = "\"failures\" is an object of failures by their error types, and this value \
                        is not one.";
         findings.add(at.clone(), message.to_owned());
-        return;
+        return read_details;
     };
     for (error_type, failure) in failures {
         let at = at.key(error_type);
@@ -336,12 +365,22 @@ fn failures(findings: &mut Findings, at: &Pointer, failures: &Value, namespace: 
         let details = details.and_then(|details| findings.schema(&at.key("details"), details).ok());
         let details =
             details.filter(|details| !schemas::unread(findings, &at.key("details"), details));
-        if details.is_some_and(|details| !schemas::object(&details)) {
+        if details
+            .as_ref()
+            .is_some_and(|details| !schemas::object(details))
+        {
             let message = "An error's details are an object, and this schema's \"type\" does not \
                            say \"object\".";
             findings.add(at.key("details"), message.to_owned());
         }
+        let at = at.key("details");
+        if let Some(details) = details.filter(|_| !findings.within(&at))
+            && let Ok(details) = read::schema(findings, &at, &details, Reading::Details(error_type))
+        {
+            read_details.insert(ErrorType(error_type.clone()), details);
+        }
     }
+    read_details
 }
 
 /// Judges what `retry` holds, at `at`: any of its six fields, each of its form (document §2),

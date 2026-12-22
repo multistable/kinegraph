@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A node's shape, with what the machine reads of its work: each shape's case holds its own
 //! fields, typed as the check read them, each value that may be an expression by its form and
-//! each guard as an expression or a predicate; a schema as the document writes it.
+//! each guard as an expression or a predicate; a schema as the document writes it, and, for
+//! each schema that a run holds a value to, the validator that the check read it with, once.
 
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
 use graphs::{ErrorType, Exhausted, Name, StatedFailure};
 use serde_json::{Map, Value};
+use validator::Validator;
 
 use super::formed::{Expression, Formed, Guard};
+use crate::read::Schema;
 
 /// How a node's work is done, which is all that the machine knows of its kind, with what the
 /// machine reads of that work: an author's kind states its shape in its manifest, one of two
@@ -32,7 +35,7 @@ pub enum Shape {
 /// What a trigger of `on_start` takes: a start of the workflow by its name (kinds §7).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Trigger {
-    pub(crate) event_schema: Option<Map<String, Value>>,
+    pub(crate) event_schema: Option<Schema>,
     pub(crate) input_mapping: Option<Formed>,
 }
 
@@ -91,10 +94,11 @@ pub enum DurationSeconds {
 pub struct Effect {
     pub(crate) retry: Retry,
     pub(crate) timeout_seconds: NonZeroU32,
-    pub(crate) main_schema: Map<String, Value>,
+    pub(crate) main_schema: Schema,
     pub(crate) configuration: BTreeMap<String, Formed>,
-    pub(crate) config_schema: Map<String, Value>,
+    pub(crate) config_schema: Schema,
     pub(crate) failures: BTreeMap<ErrorType, StatedFailure>,
+    pub(crate) details: BTreeMap<ErrorType, Schema>,
 }
 
 /// How an effect's work is tried again, resolved once: each field as the node states it, else
@@ -115,7 +119,14 @@ impl Trigger {
     /// it writes one.
     #[must_use]
     pub fn event_schema(&self) -> Option<&Map<String, Value>> {
-        self.event_schema.as_ref()
+        self.event_schema.as_ref().map(Schema::written)
+    }
+
+    /// Returns the validator of [`Self::event_schema`], which the check read once, where the
+    /// document writes one: a run holds the event to it as it enters (document §5, types §2.5).
+    #[must_use]
+    pub fn event_validator(&self) -> Option<&Validator> {
+        self.event_schema.as_ref().map(Schema::validator)
     }
 
     /// Returns how the event is made the run's input, by its form, where the document writes
@@ -213,7 +224,15 @@ impl Effect {
     /// left to a node, whatever the node wrote.
     #[must_use]
     pub fn main_schema(&self) -> &Map<String, Value> {
-        &self.main_schema
+        self.main_schema.written()
+    }
+
+    /// Returns the validator of [`Self::main_schema`], which the check read once: the
+    /// manifest's, shared by the kind's nodes, where it leaves no position to the node; else
+    /// this node's. A run holds what the node emits on `main` to it.
+    #[must_use]
+    pub fn main_validator(&self) -> &Validator {
+        self.main_schema.validator()
     }
 
     /// Returns each field of the node's configuration, under `with`, by its form, as the check
@@ -232,7 +251,14 @@ impl Effect {
     /// the configuration is validated against with its reads resolved (types §2.5).
     #[must_use]
     pub fn config_schema(&self) -> &Map<String, Value> {
-        &self.config_schema
+        self.config_schema.written()
+    }
+
+    /// Returns the validator of the kind's `config`, which the check read once, shared by the
+    /// kind's nodes: a run holds the configuration, its reads resolved, to it (types §2.5).
+    #[must_use]
+    pub fn config_validator(&self) -> &Validator {
+        self.config_schema.validator()
     }
 
     /// Returns the failures of the kind's own code that its manifest states, each by its error
@@ -243,6 +269,14 @@ impl Effect {
     #[must_use]
     pub fn failures(&self) -> &BTreeMap<ErrorType, StatedFailure> {
         &self.failures
+    }
+
+    /// Returns the validator of the `details` that the kind states for `error_type`, which the
+    /// check read once, shared by the kind's nodes: a run holds a failure's details to it
+    /// (errors §4). None where the kind states no failure of that type, or one with no details.
+    #[must_use]
+    pub fn details_validator(&self, error_type: &ErrorType) -> Option<&Validator> {
+        self.details.get(error_type).map(Schema::validator)
     }
 }
 

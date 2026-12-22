@@ -61,6 +61,87 @@ fn an_input_schema_that_is_no_object_is_refused() {
     assert_eq!(refused, [found("/input_schema", message)]);
 }
 
+/// The document's `input_schema`, a trigger's `event_schema` and a transform's `value_schema`
+/// are each read by the validator, once, as a kind's `config` is, and what it does not read is
+/// refused in the sentence of `config`'s, naming the schema; a schema in which a finding
+/// already stands is not read.
+///
+/// Scenario: `input_schema`, the start's `event_schema`, and then the first transform's
+/// `value_schema`, gives a property `a` a pattern that looks ahead, a `type` of 5, a `$ref` that
+/// leads nowhere, or one that names another document; or names Draft 4 in its `$schema`; then,
+/// in documents that are taken, each gives `a` a `$ref` into its own `$defs`. Then
+/// `event_schema` and `value_schema`, which are judged as literals, give `a` a pattern written
+/// as an expression.
+///
+/// Expected behavior:
+/// - each is refused with one finding, at the keyword, or at the schema where the validator
+///   does not say where the reference stands;
+/// - a `$ref` into the schema's own `$defs` is taken;
+/// - the pattern written as an expression is the one finding, at the pattern, which says that a
+///   schema holds no expression: the schema is not read.
+#[test]
+fn a_document_s_schema_that_the_validator_does_not_read_is_refused() {
+    let pattern = "A pattern is a regular expression that Rust's \"regex\" crate builds, which \
+                   has no look-around and no back-reference and is within the size that the crate \
+                   builds, and the crate does not build this one.";
+    let four = "This build reads a schema in the 2020-12 draft or in Draft 7, and this \
+                \"$schema\" names another.";
+    for (at, field) in [
+        ("/input_schema", "\"input_schema\""),
+        ("/nodes/0/with/event_schema", "\"event_schema\""),
+        ("/nodes/1/with/value_schema", "\"value_schema\""),
+    ] {
+        let a = format!("{at}/properties/a");
+        let with_a = |schema| json!({"type": "object", "properties": {"a": schema}});
+        let given = |schema| {
+            let configured = changed(document(), "/nodes/0/with", Some(json!({})));
+            changed(configured, at, Some(schema))
+        };
+        let refused = |schema| super::refused(&given(with_a(schema)));
+        let ahead = json!({"type": "string", "pattern": "(?=a)"});
+        assert_eq!(refused(ahead), [found(&format!("{a}/pattern"), pattern)]);
+        let draft = format!(
+            "{field} is a schema of its draft, and the draft's own schema refuses it here."
+        );
+        assert_eq!(
+            refused(json!({"type": 5})),
+            [found(&format!("{a}/type"), &draft)]
+        );
+        let nowhere = format!(
+            "A \"$ref\" or a \"$dynamicRef\" in {field} leads nowhere inside it, and nothing is \
+             fetched."
+        );
+        assert_eq!(
+            refused(json!({"$ref": "#/$defs/none"})),
+            [found(at, &nowhere)]
+        );
+        let another = format!(
+            "\"$ref\" leads to a position of {field} alone, and this one names another document."
+        );
+        let outside = json!({"$ref": "https://other.test/a.json"});
+        assert_eq!(refused(outside), [found(&format!("{a}/$ref"), &another)]);
+        let named = json!({"$schema": "http://json-schema.org/draft-04/schema#", "type": "object"});
+        let refused = super::refused(&given(named));
+        assert_eq!(refused, [found(&format!("{at}/$schema"), four)], "{at}");
+        let defined = given(with_a(json!({"$ref": "#/$defs/n"})));
+        let defined = changed(
+            defined,
+            &format!("{at}/$defs"),
+            Some(json!({"n": {"type": "integer"}})),
+        );
+        assert!(crate::document::checked(&defined).is_ok(), "{at}");
+    }
+    let literal = "A schema is a literal, which holds no expression at any position inside it, and \
+                   this object is one.";
+    for at in ["/nodes/0/with/event_schema", "/nodes/1/with/value_schema"] {
+        let configured = changed(document(), "/nodes/0/with", Some(json!({})));
+        let pattern = json!({"type": "object", "properties": {"a": {"pattern": {"$expr": "x"}}}});
+        let refused = super::refused(&changed(configured, at, Some(pattern)));
+        let place = format!("{at}/properties/a/pattern");
+        assert_eq!(refused, [found(&place, literal)], "{at}");
+    }
+}
+
 /// A document's nodes are a list of at least one, and its edges a list.
 ///
 /// Scenario: the nodes are removed, written as an object, and emptied; the edges are written
