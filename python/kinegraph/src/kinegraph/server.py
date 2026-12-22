@@ -22,7 +22,9 @@ Laws:
 - the credential is read again for each call, and where what is read would refuse a leaf, the one
   read last is presented, and never none (worker §5);
 - an `https://` server is verified against this machine's certificates by the standard library's
-  default context, and nothing is asked of one that does not pass;
+  default context, and nothing is asked of one that does not pass: it reads neither
+  `SSL_CERT_FILE` nor `SSL_CERT_DIR` from what `Server.told` is given, and takes OpenSSL's
+  defaults, which honour the same two names in the process's own environment;
 - a reply is waited for 60 seconds beyond the time for which the call asks the server to hold it
   (command line §6).
 """
