@@ -89,7 +89,7 @@ pub(super) fn judge(
     let config = config.and_then(|config| findings.schema(&config_at, config).ok());
     let validator = config
         .as_ref()
-        .and_then(|config| read::validator(findings, &config_at, config, Reading::Config));
+        .and_then(|config| read::validator(findings, &config_at, config, Reading::Config).ok());
     let config = config.filter(|config| configuration(findings, &config_at, config));
     let mut main = None;
     if let Ok(ports) = findings.required(at, object, Object::Effect, "ports") {
@@ -271,7 +271,7 @@ fn main(
         drafted(findings, &at.key("schema"), &schema);
     }
     let at = at.key("schema");
-    (!findings.within(&at)).then(|| read::validator(findings, &at, &schema, Reading::Main))?
+    (!findings.within(&at)).then(|| read::validator(findings, &at, &schema, Reading::Main).ok())?
 }
 
 /// The one text of `$schema` that this build takes in a port's schema that leaves a position to
@@ -297,8 +297,8 @@ fn drafted(findings: &mut Findings, at: &Pointer, schema: &Map<String, Value>) {
 }
 
 /// Judges an effect's `failures`, at `at`: each by an error type that the engine does not make
-/// and that opens with the kind's `namespace`, where it was read, with a description and the schema of an object's details
-/// (manifest §7, 11; errors §2, §4).
+/// and that opens with the kind's `namespace`, where it was read, with a description and the schema of an object's details,
+/// which the validator reads, as `read.rs` reads a schema (manifest §7, 11; errors §2, §4).
 fn failures(findings: &mut Findings, at: &Pointer, failures: &Value, namespace: Option<&str>) {
     let Some(failures) = failures.as_object() else {
         let message = "\"failures\" is an object of failures by their error types, and this value \
@@ -336,10 +336,17 @@ fn failures(findings: &mut Findings, at: &Pointer, failures: &Value, namespace: 
         let details = details.and_then(|details| findings.schema(&at.key("details"), details).ok());
         let details =
             details.filter(|details| !schemas::unread(findings, &at.key("details"), details));
-        if details.is_some_and(|details| !schemas::object(&details)) {
+        if details
+            .as_ref()
+            .is_some_and(|details| !schemas::object(details))
+        {
             let message = "An error's details are an object, and this schema's \"type\" does not \
                            say \"object\".";
             findings.add(at.key("details"), message.to_owned());
+        }
+        let at = at.key("details");
+        if let Some(details) = details.filter(|_| !findings.within(&at)) {
+            read::validator(findings, &at, &details, Reading::Details(error_type)).ok();
         }
     }
 }

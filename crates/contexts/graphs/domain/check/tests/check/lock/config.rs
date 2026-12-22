@@ -150,3 +150,65 @@ fn the_schema_of_main_is_read_by_the_validator_and_each_case_it_does_not_read_is
     let at = format!("{schema}/$schema");
     assert_eq!(refused(&at, named), [found(&at, four)]);
 }
+
+/// The `details` of each failure that a kind states are read by the validator, once, as `config`
+/// is, and what it does not read is told in the sentence of `config`'s, naming the failure.
+///
+/// Scenario: the page's effect's failure `shop.busy` gives its details a property `reason` with
+/// a pattern that looks ahead, a `type` of 5, a `$ref` that leads nowhere, or one that names
+/// another document; or names Draft 4 in its `$schema`; or are of a text, with a pattern that
+/// looks ahead; then, in a lock file that is taken, a `$ref` into its own `$defs`.
+///
+/// Expected behavior:
+/// - each is refused with one finding, at the keyword, or at the details where the validator
+///   does not say where the reference stands;
+/// - details of a text are told as no object's alone: where a finding stands in them, they are
+///   not read;
+/// - a `$ref` into the details' own `$defs` is taken.
+#[test]
+fn the_details_of_a_failure_are_read_by_the_validator_and_each_case_it_does_not_read_is_told() {
+    let details = "/kinds/0/failures/shop.busy/details";
+    let reason = format!("{details}/properties/reason");
+    let with_reason = |schema: Value| json!({"type": "object", "properties": {"reason": schema}, "$defs": {"n": {"type": "string"}}});
+    let refused = |schema| refused_with(details, Some(with_reason(schema)));
+    let pattern = "A pattern is a regular expression as Rust's \"regex\" crate reads one, which \
+                   has no look-around and no back-reference, and this one is not.";
+    let ahead = json!({"type": "string", "pattern": "(?=r)"});
+    assert_eq!(
+        refused(ahead),
+        [found(&format!("{reason}/pattern"), pattern)]
+    );
+    let draft = "The \"details\" of \"shop.busy\" is a schema of its draft, and the draft's own \
+                 schema refuses it here.";
+    assert_eq!(
+        refused(json!({"type": 5})),
+        [found(&format!("{reason}/type"), draft)]
+    );
+    let nowhere = "A \"$ref\" or a \"$dynamicRef\" in the \"details\" of \"shop.busy\" leads \
+                   nowhere inside it, and nothing is fetched.";
+    assert_eq!(
+        refused(json!({"$ref": "#/$defs/none"})),
+        [found(details, nowhere)]
+    );
+    let another = "\"$ref\" leads to a position of the \"details\" of \"shop.busy\" alone, and \
+                   this one names another document.";
+    let outside = json!({"$ref": "https://other.test/reason.json"});
+    assert_eq!(
+        refused(outside),
+        [found(&format!("{reason}/$ref"), another)]
+    );
+    let four = "This build reads a schema in the 2020-12 draft or in Draft 7, and this \
+                \"$schema\" names another.";
+    let named = json!({"$schema": "http://json-schema.org/draft-04/schema#", "type": "object"});
+    let at = format!("{details}/$schema");
+    assert_eq!(refused_with(details, Some(named)), [found(&at, four)]);
+    let text = json!({"type": "string", "pattern": "(?=r)"});
+    let no_object = "An error's details are an object, and this schema's \"type\" does not say \
+                     \"object\".";
+    assert_eq!(
+        refused_with(details, Some(text)),
+        [found(details, no_object)]
+    );
+    let defined = with_reason(json!({"$ref": "#/$defs/n"}));
+    assert!(taken_with(details, Some(defined)));
+}

@@ -274,7 +274,7 @@ pub(crate) fn stated_schema(
             }
         }
     });
-    holds_none && read::validator(findings, at, schema, Reading::Stated).is_some()
+    holds_none && read::validator(findings, at, schema, Reading::Stated).is_ok()
 }
 
 /// Returns the finding of `keyword` at a position of a schema that a node states for a position of

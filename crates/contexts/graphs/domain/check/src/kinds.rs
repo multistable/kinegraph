@@ -9,9 +9,10 @@ use graphs::{KindName, KindVersion, Name};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
-use crate::findings::{Findings, Object};
+use crate::findings::{Findings, Object, Refused};
 use crate::forms::{self, Form, NO_EXPRESSION, form, guard, optional, path_text};
 use crate::graph::{Case, Choice, DurationSeconds, Mode, Shape, Transform, Trigger, Wait};
+use crate::read::{self, Reading};
 
 /// A node's ports, each once, with where a finding of it points.
 pub(crate) type Ports = Vec<(Name, Pointer)>;
@@ -156,7 +157,7 @@ impl Core {
         };
         let shape = match self {
             Self::OnStart => {
-                let event_schema = optional(findings, at, object, "event_schema", forms::schema);
+                let event_schema = optional(findings, at, object, "event_schema", event_schema);
                 let input_mapping = optional(findings, at, object, "input_mapping", forms::value);
                 event_schema
                     .ok()
@@ -193,6 +194,16 @@ impl Core {
         let ports = Some(failing(vec![(Name::main(), at.clone())], at));
         Judged { ports, shape }
     }
+}
+
+/// Returns a trigger's `event_schema`, `value` at `at`: a schema that the validator reads.
+fn event_schema(
+    findings: &mut Findings,
+    at: &Pointer,
+    value: &Value,
+) -> Result<Map<String, Value>, Refused> {
+    let schema = forms::schema(findings, at, value)?;
+    read::validator(findings, at, &schema, Reading::Event).map(|_| schema)
 }
 
 /// Returns `ports`, a node's own, at `at`, with the port `error` after them.

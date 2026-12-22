@@ -17,6 +17,7 @@ use crate::lock::{Key, LockFile, Manifest, Written};
 use crate::manifested;
 use crate::names;
 use crate::parse::Parsed;
+use crate::read::{self, Reading};
 use crate::structure;
 
 /// The fields that a document takes (document §1).
@@ -158,9 +159,13 @@ fn document(findings: &mut Findings, value: &Value, lock_file: &LockFile) -> Opt
     if let Some(description) = document.get("description") {
         findings.text(&at.key("description"), description).ok();
     }
-    let input_schema = document
-        .get("input_schema")
-        .and_then(|schema| findings.schema(&at.key("input_schema"), schema).ok());
+    let input_at = at.key("input_schema");
+    let input_schema = document.get("input_schema").and_then(|schema| {
+        let schema = findings.schema(&input_at, schema).ok()?;
+        read::validator(findings, &input_at, &schema, Reading::Input)
+            .ok()
+            .map(|_| schema)
+    });
     let nodes = findings
         .required(&at, document, Object::Document, "nodes")
         .ok();
