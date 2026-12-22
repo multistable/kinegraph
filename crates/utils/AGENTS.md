@@ -41,7 +41,7 @@ Owns, in JSON's sense:
 
 - **found**: the kind of value at a position: one of JSON's six, or `missing` where no value stands. Its words are the names that JSON Schema gives the six types.
 
-Reads **move** and **version**, of a database, in the sense that the [versions](../../docs/spec/versions.md) page gives them of a store (§3): a move takes a database from one version to the next, and the version is the count of moves applied.
+Reads **move** and **version**, of a database, in the sense that the [versions](../../docs/spec/versions.md) page gives them of a store (§3): a move takes a database from one version to the next. That `crates/utils/sqlite` keeps the version as the count of moves applied, one move for each version, is its own statement, not the page's.
 
 Reads **nests**, of a value, as the [bounds](../../docs/spec/bounds.md) page defines it, and counts it in JSON's bytes outside texts in double quotes.
 
