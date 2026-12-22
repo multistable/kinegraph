@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a worker's program gives where it is asked for its manifests, or refuses to start.
 
-Here too is where a worker finds its jobs' secrets. How a worker takes jobs and settles them is in
-`test_worker_served.py`.
+Here too is where a worker finds its jobs' secrets, and how it reads a job that is not in form.
+How a worker takes jobs and settles them is in `test_worker_served.py`.
 
 The kinds are made of the shop's plain handler in `shop.py`, each under its own kind's name.
 """
@@ -20,7 +20,7 @@ from jobs import ENDING, by_call, calls, job, jobs
 from programs import environment, program
 from pydantic import JsonValue
 from schemas import schema, validate
-from shop import EXAMPLES, Keyed, Slip, plain
+from shop import EXAMPLES, ORDER, Keyed, Slip, plain
 
 from kinegraph import Example, Job, NotServed, effect, worker
 from kinegraph.runs.calls import Take
@@ -385,3 +385,27 @@ def test_a_job_whose_read_is_not_in_form_ends_the_worker_as_a_reply_not_read(
     assert ended.value.details == {"status": 200}
     assert type(ended.value.details["status"]) is int
     assert [name for name, _ in calls(desk)] == ["take"]
+
+
+def test_a_job_whose_connection_is_null_is_done_as_one_that_names_none(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A job whose connection is null is done as one that names none, as the reader takes null.
+
+    Scenario: a worker that carries `shop.order@1` is handed a job whose `connection` is null,
+    which the schema of `take`'s reply refuses, so the test server serves that reply unjudged; the
+    settlement is answered `accepted`.
+
+    Expected behavior:
+    - the attempt is settled with what the handler gave, and the worker takes again.
+    """
+    monkeypatch.setattr(sys, "argv", ["worker"])
+    handed = {**job("k1"), "connection": None}
+    desk.replies += by_call(take=[unjudged(jobs(handed)), ENDING], settle=[ACCEPTED])
+
+    with pytest.raises(NotServed):
+        Worker([ORDER], server=desk.address, space="shop").run()
+
+    asked = calls(desk)
+    assert [name for name, _ in asked] == ["take", "settle", "take"]
+    assert asked[1][1] == {"protocol": 1, "key": "k1", "attempt": 1, "result": {"slip_id": "k1o1"}}

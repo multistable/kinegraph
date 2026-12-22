@@ -27,3 +27,5 @@ mod server;
 mod shop;
 #[cfg(test)]
 mod withheld;
+#[cfg(test)]
+mod worker;

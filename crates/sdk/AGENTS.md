@@ -15,11 +15,12 @@
 - **This build's library does not hold a filled configuration to the kind's schema (worker §2):** it reads it into the type that the handler takes, so a keyword that the type does not hold, such as a bound that an attribute states, is not judged here. Shown by `a_configuration_is_held_to_what_its_type_reads_and_to_no_keyword_beyond`.
 - **Every way that an attempt ends gives a body:** a secret not found, a configuration not read, a failure of a stated type, a panic anywhere in the kind's code, an output or details that serde cannot write, and a failure that the format does not read back each settle the attempt; a job not in form alone is refused. Held by the tests of `crates/sdk/sdk/tests/sdk/attempts.rs` and `crates/sdk/sdk/tests/sdk/secrets.rs`.
 - **A worker's server is reached as the Python package's `server` reaches it,** by twin tests of the same names, `crates/sdk/sdk/tests/sdk/server/` and `python/kinegraph/tests/test_server*.py`, and the library installs nothing for the whole process. The head of `crates/sdk/sdk/src/server.rs` says the five ways in which the two differ, each for its reason. Held by the twin tests, and by `a_program_that_installed_another_default_provider_still_connects`.
+- **A worker serves as the Python package's `worker` serves,** by twin tests of the same names, `crates/sdk/sdk/src/worker/tests/` and `crates/sdk/sdk/tests/sdk/worker.rs` against `python/kinegraph/tests/worker/`. A reply to `take` refused whole, and a job not in form, end the worker as a refusal for good does: it stops taking, drops the work that it holds, settles nothing and gives the refusal. The head of `crates/sdk/sdk/src/worker.rs` says the ways in which the two differ, each for its reason. Held by the twin tests.
 - **Change this file in the change that adds a crate to the row, or a rule of its own.**
 
 ## Map
 
-- `crates/sdk/sdk`: `kinegraph-sdk`, the library: `effect` and the kind that it makes, the marks of what a position takes, the failures that a kind states and that a handler gives back, the job, the library's part of an attempt, with its secrets and what it withholds, the worker that carries a program's kinds and gives their lock file, and the server that a worker is told and calls. Its `Job`, `kinegraph_sdk::Job`, is the job that a handler is handed; `runs::Job` is a job as `take` hands it out.
+- `crates/sdk/sdk`: `kinegraph-sdk`, the library: `effect` and the kind that it makes, the marks of what a position takes, the failures that a kind states and that a handler gives back, the job, the library's part of an attempt, with its secrets and what it withholds, the worker that carries a program's kinds, gives their lock file and serves them, and the server that a worker is told and calls. Its `Job`, `kinegraph_sdk::Job`, is the job that a handler is handed; `runs::Job` is a job as `take` hands it out.
 
 ## Language
 
@@ -35,6 +36,7 @@ Owns:
 
 - **handler**: the `async` function that does a kind's work, which `effect` makes a kind of; the pages call it "a kind's code". A `Worker` carries each kind. [`python/AGENTS.md`](../../python/AGENTS.md) reads it for the Python package's, an `async def`.
 - **not an effect**: said of a kind whose manifest cannot be worked out; `NotAnEffect` says why, opening with the kind and naming what is refused and its mend.
-- **not in form**: said of a job handed out whose read of a secret names no position of its configuration that holds null, which is not a job as worker §2 writes it; `NotInForm` refuses it, and nothing of it is filled. [`python/AGENTS.md`](../../python/AGENTS.md) reads it for the Python package, whose worker ends on it.
+- **not in form**: said of a job handed out whose read of a secret names no position of its configuration that holds null, which is not a job as worker §2 writes it; `NotInForm` refuses it, and nothing of it is filled. A worker ends on it, as the Python package's does, which [`python/AGENTS.md`](../../python/AGENTS.md) reads it for.
 - **not started**: said of a worker that what it is told would refuse a leaf; `NotStarted` says why, by the command line's reason.
 - **not carried**: said of a worker that gives no lock file, since a kind that it carries is not an effect or it carries two of one kind and version; `NotCarried` says which.
+- **not run**: said of a worker that ended otherwise than at its stop; `NotRun` says why.
