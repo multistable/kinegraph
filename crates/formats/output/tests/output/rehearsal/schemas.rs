@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A scenario, what a rehearsal gives and a scenario's refusal, against the schemas that the crate writes for them. The values are the rehearsals crate's, whose own test holds the exact JSON that they write.
 
+use kinegraph_runs::GivenInstant;
 use serde_json::{Value, json};
 
+use crate::instant_texts::{GIVEN, GIVEN_REFUSED_FOR_CALENDAR, GIVEN_REFUSED_FOR_FORM};
 use crate::rehearsal_values as values;
 use crate::schemas::{File, complaints_at, complaints_of_at};
 use crate::worker_values::written;
@@ -201,5 +203,31 @@ fn a_rehearsal_holds_what_its_way_of_stopping_holds() {
             Ok(Vec::new()),
             "{definition}: {unknown}"
         );
+    }
+}
+
+/// The reader of a given instant and the scenario's schema answer alike over the texts of `at`, and the schema takes a text of a form that names no instant, since a pattern cannot know the calendar.
+///
+/// Scenario: the scenario with only what it needs is given, as its `at`, each text of `instant_texts.rs` that is given as an instant, each refused for its form, among them one with a closing line feed, and each refused for the calendar, and is validated against `contracts/schemas/scenario.v1.json`.
+///
+/// Expected behavior:
+/// - each given text is a given instant, and the scenario that holds it passes;
+/// - each text refused for its form is none, and the scenario that holds it has a complaint;
+/// - each text refused for the calendar is none, and the scenario that holds it passes all the same: the reader refuses it, and the pattern cannot.
+#[test]
+fn the_reader_and_the_scenario_s_schema_admit_the_same_given_instants() {
+    let bare = written(&values::bare_scenario());
+    let at = |text: &str| File::Scenario.complaints(&with(&bare, "", "at", Some(json!(text))));
+    for (text, _) in GIVEN {
+        assert!(text.parse::<GivenInstant>().is_ok(), "{text:?}");
+        assert_eq!(at(text), Ok(Vec::new()), "{text:?}");
+    }
+    for text in GIVEN_REFUSED_FOR_FORM {
+        assert!(text.parse::<GivenInstant>().is_err(), "{text:?}");
+        assert_ne!(at(text), Ok(Vec::new()), "{text:?}");
+    }
+    for text in GIVEN_REFUSED_FOR_CALENDAR {
+        assert!(text.parse::<GivenInstant>().is_err(), "{text:?}");
+        assert_eq!(at(text), Ok(Vec::new()), "{text:?}");
     }
 }

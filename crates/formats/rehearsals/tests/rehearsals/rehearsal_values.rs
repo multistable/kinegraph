@@ -13,7 +13,7 @@ use kinegraph_runs::{Error, Failure, Found, StartRefusal, StartStep, Status, Tag
 use pointer::Pointer;
 use serde_json::json;
 
-use crate::record_values::{self, instant};
+use crate::record_values;
 
 /// Returns the name `name`.
 fn name(name: &str) -> Name {
@@ -137,12 +137,12 @@ fn arrivals() -> Vec<Arrival> {
     ]
 }
 
-/// Returns the scenario that gives every field: a description, the space `north`, an instant, a trigger and an event; a stand-in of each of the three forms, `refund`'s with an answer for each attempt, `notify`'s with one answer, and `pick`'s with an emission after three days and one with every field; an arrival of each case, a message to a receive and one to a process, an answer and a stop; and an expectation of each of the three.
+/// Returns the scenario that gives every field: a description, the space `north`, an instant given with a fraction of zeros and `+00:00`, a trigger and an event; a stand-in of each of the three forms, `refund`'s with an answer for each attempt, `notify`'s with one answer, and `pick`'s with an emission after three days and one with every field; an arrival of each case, a message to a receive and one to a process, an answer and a stop; and an expectation of each of the three.
 pub(crate) fn whole_scenario() -> Scenario {
     Scenario {
         description: Some("A pick that expires is refunded on the second attempt.".to_owned()),
         space: Some("north".parse().unwrap()),
-        at: Some(instant("2026-12-22T09:30:00Z")),
+        at: Some("2026-12-22T09:30:00.000+00:00".parse().unwrap()),
         trigger: Some(name("start")),
         event: Some(json!({"order_id": "o1", "cents": 500})),
         stand_ins: Some(stand_ins()),

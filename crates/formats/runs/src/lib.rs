@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The published language of runs: what a worker and the engine say to each other, a failure, a violation, an instant, a firing's phase, a run's status and its edition, and what happens to a run, what its steps ask for, its state, what a reader is shown of it in its record, and why a start is refused.
+//! The published language of runs: what a worker and the engine say to each other, a failure, a violation, an instant, as the engine writes one and as one is given to it ([`GivenInstant`]), a firing's phase, a run's status and its edition, and what happens to a run, what its steps ask for, its state, what a reader is shown of it in its record, and why a start is refused.
 //!
 //! The types of the worker's calls are the source of the schema by which a worker's library in another language reads and writes the three calls that `docs/spec/worker.md` states, and of the forms that errors §1 gives a failure and a violation. A violation's place is a pointer and its kind one of seven, and a secret's place is a pointer inside the configuration, never the whole of it. A schema says what each member holds and in what form; whether an attempt that a call names was handed out, and what a result must pass, is the engine's to judge. A call's body is written and never read here; each answer is read as a worker reads it, past a member that it does not know (API §9), and a verdict that the protocol does not have is refused.
 //!
@@ -54,7 +54,7 @@ pub use edition::Edition;
 pub use error::{ConnectionNotFound, Error, SecretNotFound, SecretWhat};
 pub use failure::Failure;
 pub use found::Found;
-pub use instant::{Instant, NotAnInstant};
+pub use instant::{GivenInstant, Instant, NotAnInstant};
 pub use keys::{AttemptKey, FinishKey, JobKey, RunId, StartKey, Tag, TimerKey};
 pub use occurrence::Occurrence;
 pub use phase::Phase;

@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use access::Space;
 use graphs::{Name, One};
 use pointer::Pointer;
-use runs::{Failure, Instant, Status};
+use runs::{Failure, GivenInstant, Status};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
@@ -31,9 +31,9 @@ pub struct Scenario {
     /// The name that the source `space` reads (document §4). It is `rehearsal` where left out.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub space: Option<Space>,
-    /// The instant at which the run starts (types §2.6). It is `2000-01-01T00:00:00Z` where left out.
+    /// The instant at which the run starts, as one that the engine did not write may be written, and written as the engine writes it (types §2.6). It is `2000-01-01T00:00:00Z` where left out.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub at: Option<Instant>,
+    pub at: Option<GivenInstant>,
     /// The id of the trigger that the run starts from. A document with one trigger needs none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trigger: Option<Name>,
