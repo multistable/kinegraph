@@ -19,12 +19,11 @@ const AT_ONCE: Duration = Duration::from_millis(500);
 
 /// A `take` refused as `unavailable` is asked at once holding nothing open, then held again.
 ///
-/// Scenario: a worker's first `take` is refused as `unavailable`, with a wait of one second; the next is answered with no job. Then another worker's first `take` is refused so with a wait of 2^64 - 1 seconds, past what the clock holds, and the next for good.
+/// Scenario: a worker's first `take` is refused as `unavailable`, with a wait of one second; the next is answered with no job.
 ///
 /// Expected behavior:
 /// - the second `take` asks for no hold, at once: within half a second of the first;
-/// - the third holds again, once the refusal's second has passed;
-/// - with the wait past what the clock holds, the second `take` is asked at once all the same, and the worker ends with the refusal for good.
+/// - the third holds again, once the refusal's second has passed.
 #[test]
 fn a_take_that_the_server_has_no_room_for_is_asked_at_once_without_a_hold() {
     let desk = Desk::serving(None);
@@ -41,20 +40,9 @@ fn a_take_that_the_server_has_no_room_for_is_asked_at_once_without_a_hold() {
         calls(&desk),
         [take(1, 60, &kinds), take(1, 0, &kinds), take(1, 60, &kinds)]
     );
-    let apart = gaps(&desk);
-    assert!(apart[0] < AT_ONCE, "{apart:?}");
-    assert!(apart[0] + apart[1] >= Duration::from_secs(1), "{apart:?}");
-
-    let desk = Desk::serving(None);
-    let farthest = u64::MAX.to_string();
-    let refused = answered(503, &unavailable(), &[PROBLEM, ("Retry-After", &farthest)]);
-    by_call(&desk, vec![("take", refused), ("take", ending())]);
-
-    let ended = served(&desk, Worker::default().carry(order()), &[]);
-
-    assert!(ended.is_err());
-    assert_eq!(calls(&desk), [take(1, 60, &kinds), take(1, 0, &kinds)]);
-    assert!(gaps(&desk)[0] < AT_ONCE);
+    let gaps = gaps(&desk);
+    assert!(gaps[0] < AT_ONCE, "{gaps:?}");
+    assert!(gaps[0] + gaps[1] >= Duration::from_secs(1), "{gaps:?}");
 }
 
 /// One `take` that holds nothing is asked for each `unavailable` of one that holds (worker §5).

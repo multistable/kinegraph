@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::aids::desk::{Desk, answered, raw};
+use crate::aids::desk::{Desk, PROBLEM, answered, raw, unavailable};
 
 /// How long a test waits for the program to make its first calls and then to end, both together: less than the time that a test is given.
 const ALLOWED: Duration = Duration::from_secs(3);
@@ -256,4 +256,30 @@ fn a_signal_stops_a_worker_whose_take_waits_to_be_asked_again() {
     let asked = desk.asked();
     assert_eq!(asked.len(), 1);
     assert!(asked[0].at.elapsed() < Duration::from_secs(1));
+}
+
+/// A `take` said to wait past what the clock holds rests, after one asked at once, till a stop.
+///
+/// Scenario: the example program's first `take` is refused as `unavailable`, with a wait of 2^64 - 1 seconds; the one that it asks at once holding nothing is answered with no job; and the program is sent `SIGTERM` a tenth of a second later.
+///
+/// Expected behavior:
+/// - the program ends with status 0;
+/// - no third `take` is asked: the worker rests, and the wait does not end it.
+#[test]
+fn a_take_said_to_wait_past_what_the_clock_holds_rests_until_the_stop() {
+    let desk = Desk::serving(None);
+    let farthest = u64::MAX.to_string();
+    let refused = answered(503, &unavailable(), &[PROBLEM, ("Retry-After", &farthest)]);
+    desk.reply_to("take", refused);
+    desk.reply_to("take", answered(200, &json!({"jobs": []}), &[]));
+
+    let gave = stopped(&desk, "TERM", 2, None);
+
+    assert_eq!(gave.status.code(), Some(0), "{:?}", gave.err);
+    let holds = desk
+        .asked()
+        .iter()
+        .map(|asked| asked.body["wait_seconds"].clone())
+        .collect::<Vec<_>>();
+    assert_eq!(holds, [json!(60), json!(0)]);
 }

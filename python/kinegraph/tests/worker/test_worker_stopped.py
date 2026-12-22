@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import IO
 
 import pytest
-from desk import GO_ON, Desk, raw
+from desk import GO_ON, PROBLEM, UNAVAILABLE, Desk, answered, raw
 from jobs import NAMED, beat, by_call, calls, job, jobs, take
 from programs import environment, program
 from shop import EXAMPLES, Order, Slip
@@ -193,6 +193,28 @@ def test_a_signal_stops_a_worker_whose_beat_waits_to_be_asked_again(
     assert (status, out) == (0, ["started", "cancelled", "returned"])
     assert err == [WAITS.format("beat"), STOPPED]
     assert calls(desk) == [take(1, 60, "shop.wait@1"), beat()]
+
+
+def test_a_take_said_to_wait_past_what_the_clock_holds_rests_until_the_stop(
+    desk: Desk, tmp_path: Path
+) -> None:
+    """A `take` said to wait past what the clock holds rests, after one asked at once, till a stop.
+
+    Scenario: a worker's first `take` is refused as `unavailable`, with a wait of 2^64 - 1
+    seconds; the one that it asks at once holding nothing is answered with no job; and the
+    program is sent `SIGTERM` a tenth of a second later.
+
+    Expected behavior:
+    - the program ends with status 0, and `run()` returns;
+    - no third `take` is asked: the worker rests, and the wait does not end it.
+    """
+    farthest = answered(503, UNAVAILABLE, PROBLEM, ("Retry-After", str(2**64 - 1)))
+    desk.replies += by_call(take=[farthest, jobs()])
+
+    status, out, _ = stopped(desk, tmp_path, signal.SIGTERM, 2)
+
+    assert (status, out) == (0, ["returned"])
+    assert calls(desk) == [take(1, 60, "shop.wait@1"), take(1, 0, "shop.wait@1")]
 
 
 # The jobs whose work started, of the kind `shop.wait@1` that the test of a stop below carries.
