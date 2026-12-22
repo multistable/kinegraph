@@ -335,7 +335,7 @@ fn failure_violation(
         (None, Some(_)) => unmet("false", Value::Bool(false), Found::Object),
         (Some(_), None) => unmet("required", json!(["details"]), Found::Missing),
         (Some(schema), Some(details)) => held(&schema, &Value::Object(details.clone()))
-            // A stated schema that the validator cannot read is refused at the start, and a row's is the machine's own, which it reads, so this is never met.
+            // A stated schema that the validator cannot read is refused at the start, and a row's is its type's in the published language, which the validator reads, so this is never met.
             .map_err(|_| {
                 unreadable(
                     node,

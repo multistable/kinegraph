@@ -84,7 +84,7 @@ fn a_settlement_is_judged_against_what_its_kind_states() {
 ///
 /// Expected behavior:
 /// - `attempt.crashed` with no `details`, the `secret.not_found` and the `connection.not_found` that their rows state, and the violation fail `refund` with their own error;
-/// - each other fails it with `failure.violated`: `attempt.crashed` with `details` at `/details`, expecting "no value", since its row states none; at `/details/more`, expecting "no key of this name"; at `/details/what`, expecting "this key, which is required", and there again, expecting one of the words that `runs::SecretNotFound`'s schema states; at `/details/name`; at `/details/what` of a connection, expecting "no key of this name"; at `/details/at`, expecting the pattern of a pointer; and at `/details/found`, expecting one of the words that `runs::Violation`'s schema states;
+/// - each other fails it with `failure.violated`: `attempt.crashed` with `details` at `/details`, expecting "no value", since its row states none; at `/details/more`, expecting "no key of this name"; at `/details/what`, expecting "this key, which is required", and there again, for a word that is none of `runs::SecretNotFound`'s, expecting "a value that exactly one schema of \"oneOf\" takes"; at `/details/name`; at `/details/what` of a connection, expecting "no key of this name"; at `/details/at`, expecting the pattern of a pointer; and at `/details/found`, for a word that is none of `runs::Violation`'s, expecting the same;
 /// - in each, attempt 1's key is taken.
 #[test]
 fn a_library_type_s_failure_is_held_to_its_row() {
