@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A guard (document §4, foundations §2.2): an expression in `JSONata` that gives a boolean, or a predicate over paths, read over what its reader reads. A guard that cannot be evaluated is neither true nor false: it fails what it guards.
 
+use std::convert::Infallible;
+
 use check::Guard;
 use jsonata::Path;
 use pointer::Pointer;
@@ -24,28 +26,30 @@ pub(crate) fn case_position(place: usize, case: usize) -> Pointer {
 ///
 /// # Errors
 ///
-/// Returns `at` where the guard cannot be evaluated: an expression that fails as it runs, or that gives no value or a value that is no boolean (types §2.4, §2.6); or a predicate one of whose paths fails as it is read, which a path is never known to do.
+/// Returns `at` where the guard is an expression that cannot be evaluated: one that fails as it runs, or that gives no value or a value that is no boolean (types §2.4, §2.6). A predicate never fails: each of its paths reads a value or nothing.
 pub(crate) fn holds(
     guard: &Guard,
     at: &Pointer,
     sources: &Map<String, Value>,
 ) -> Result<bool, Failed> {
-    let held = match guard {
+    match guard {
         Guard::Expression(expression) => (expression.parsed())
             .evaluate(&Value::Object(sources.clone()))
             .ok()
             .flatten()
-            .and_then(|value| value.as_bool()),
-        Guard::Predicate(predicate) => predicate_holds(predicate, sources),
-    };
-    held.ok_or_else(|| Failed {
-        position: at.clone(),
-    })
+            .and_then(|value| value.as_bool())
+            .ok_or_else(|| Failed {
+                position: at.clone(),
+            }),
+        Guard::Predicate(predicate) => Ok(predicate_holds(predicate, sources)),
+    }
 }
 
-/// Returns whether `predicate` holds over `sources`, or none where one of its paths fails as it is read.
-fn predicate_holds(predicate: &Predicate<Path>, sources: &Map<String, Value>) -> Option<bool> {
-    predicate
-        .holds(&mut |path: &Path| path.evaluate(sources))
-        .ok()
+/// Returns whether `predicate` holds over `sources`, each of its paths read as a value or nothing.
+fn predicate_holds(predicate: &Predicate<Path>, sources: &Map<String, Value>) -> bool {
+    let held = predicate.holds(&mut |path: &Path| Ok::<_, Infallible>(path.evaluate(sources)));
+    match held {
+        Ok(held) => held,
+        Err(never) => match never {},
+    }
 }
