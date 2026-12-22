@@ -63,7 +63,7 @@
 //! and `timeout_seconds`, each field the node's, else its manifest's, else document §2's, with the
 //! schema of its `main`, in which a position that the manifest leaves to the node is the node's
 //! schema; its configuration, each field [`Formed`] as a literal or an [`Expression`] by what its
-//! position takes, the schema of its kind's `config`, and the failures that its kind states. A
+//! position takes, the validator of its kind's `config`, and the failures that its kind states. A
 //! document's findings stand in the order of the places that they point at, as the file writes
 //! them, and then by message as text (types §3).
 //!

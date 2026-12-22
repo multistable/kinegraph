@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What an effect gives the machine of its kind and its configuration: each field of its
 //! configuration by its form, as its position's `x-takes` says (manifest §2, document §4), the
-//! schema of its kind's `config`, the failures that its kind states (errors §4), and the
-//! validators that the check read its kind's schemas with.
+//! failures that its kind states (errors §4), and the validators that the check read its kind's
+//! schemas with.
 
 use graphs::ErrorType;
 use kinegraph_check::Effect;
@@ -126,28 +126,6 @@ fn a_field_s_own_x_takes_holds_over_config_s() {
     let refused = pinged(&json!({"with": {"note": {"$expr": "a"}}}), &manifest).unwrap_err();
     let message = "This build does not check what a position that takes a \"template\" holds.";
     assert_eq!(refused, [found("/nodes/1/with/note", message)]);
-}
-
-/// An effect gives its kind's `config` as the manifest writes it, which its configuration is held
-/// to with its reads resolved (types §2.5).
-///
-/// Scenario: the kind's `config` declares `order_id`, which takes an expression, and requires
-/// it; the node writes an expression there.
-///
-/// Expected behavior:
-/// - the effect's config schema is the manifest's `config`, its `x-takes` kept, and not the
-///   schema of `main`.
-#[test]
-fn an_effect_gives_its_kind_s_config_schema_as_written() {
-    let config = json!({
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {"order_id": {"type": "string", "x-takes": "expression"}},
-        "required": ["order_id"]
-    });
-    let with = json!({"order_id": {"$expr": "input.order_id"}});
-    let ping = pinged_with(&with, &config, &json!({"type": "object"}));
-    assert_eq!(ping.config_schema(), config.as_object().unwrap());
 }
 
 /// An effect gives the failures that its kind's manifest states, each by its error type, with its
