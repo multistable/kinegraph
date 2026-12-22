@@ -287,7 +287,7 @@ fn a_configuration_s_position_names_its_expression_in_the_document() {
     }
 }
 
-/// A start is refused where an effect holds what this build does not carry out: an expression of its configuration that reads what its node is given no value of, and `exhausted: hold`; each is named in one sentence (machine §5.3). The check reads each schema of a kind with the validator and refuses one that it cannot read, so no checked graph holds a schema of its kind that is not read.
+/// A start is refused where an effect holds what this build does not carry out: an expression of its configuration that reads what its node is given no value of, and `exhausted: hold`; each is named in one sentence (machine §5.3).
 ///
 /// Scenario: a run of `refunding` whose `cents` reads `secrets.k`, and that says `exhausted: hold`.
 ///
