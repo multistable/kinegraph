@@ -5,7 +5,7 @@
 
 use std::num::NonZeroU32;
 
-use graphs::Name;
+use graphs::{KindName, KindVersion, Name};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
@@ -82,23 +82,25 @@ const LONGEST_WAIT: f64 = 2_592_000.0;
 /// Returns what the kind of `name`, at `version`, is to this build; none where kinegraph
 /// carries no such kind: one with no namespace that is not of its own, at version `1`. Whether
 /// the lock file holds the manifest of a kind with a namespace is not asked here.
-pub(crate) fn carried(name: &str, version: &str) -> Option<Carried> {
-    let core = match name {
+pub(crate) fn carried(name: &KindName, version: &KindVersion) -> Option<Carried> {
+    if !name.is_own() {
+        return Some(Carried::Manifested);
+    }
+    if version.0 != "1" {
+        return None;
+    }
+    let core = match name.0.as_str() {
         "on_start" => Some(Core::OnStart),
         "transform" => Some(Core::Transform),
         "switch" => Some(Core::Switch),
         "wait" => Some(Core::Wait),
         _ => None,
     };
-    if name.contains('.') {
-        return Some(Carried::Manifested);
-    }
-    if version != "1" {
-        return None;
-    }
     match core {
         Some(core) => Some(Carried::Core(core)),
-        None => UNCHECKED.contains(&name).then_some(Carried::Unchecked),
+        None => UNCHECKED
+            .contains(&name.0.as_str())
+            .then_some(Carried::Unchecked),
     }
 }
 

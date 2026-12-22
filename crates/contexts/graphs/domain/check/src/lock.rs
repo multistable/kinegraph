@@ -12,6 +12,13 @@
 //! `of_a_process_s_or_a_trigger_s_manifest_its_shape_kind_and_version_alone_are_read`,
 //! `an_effect_s_manifest_takes_its_fields_and_states_the_required_ones` and
 //! `a_ref_where_the_type_of_a_position_is_read_is_refused_as_not_checked`.
+//!
+//! A manifest is judged one way, alone or in a lock file: once its file is parsed,
+//! [`check_manifest`] judges one as [`check_lock_file`] judges each in its list, with the same
+//! findings, each pointing into the manifest. The bound of nesting is the parse's, of each file
+//! as given (bounds §1), so a manifest that a file of its own holds within the bound may stand
+//! past it in a lock file. [`LockFile::of`] gathers manifests that were judged alone, and
+//! [`check_lock_file`] those of its list, through one gathering: each kind and version once.
 
 mod effect;
 pub(crate) mod schemas;
@@ -19,7 +26,7 @@ pub(crate) mod schemas;
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 
-use graphs::{Digest, KindName, KindVersion};
+use graphs::{Digest, KindAndVersion, KindName, KindVersion};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
@@ -29,6 +36,9 @@ use crate::finding::Finding;
 use crate::findings::{Findings, Object};
 use crate::names;
 use crate::parse::Parsed;
+
+/// A kind's name and its version, each as written: what a lock file holds a manifest by.
+type Key = (String, String);
 
 /// The fields that a lock file takes (manifest §5).
 const LOCK_FILE: [&str; 2] = ["lock", "kinds"];
@@ -53,15 +63,28 @@ pub(crate) enum Written {
 
 /// A project's lock file, checked: its manifests, each by its kind and version (manifest §5).
 ///
-/// Only the check makes one: from a file that it takes, or for a project that keeps no
-/// manifests.
+/// Only the check makes one: from a file that it takes, from manifests that it judged alone
+/// ([`LockFile::of`]), or for a project that keeps no manifests.
 #[derive(Debug, Clone)]
 pub struct LockFile {
     /// The manifests, by the kind's name and then its version, each as written.
-    manifests: BTreeMap<(String, String), Manifest>,
+    manifests: BTreeMap<Key, Manifest>,
 }
 
-/// A kind's manifest, for one of its versions, as a lock file holds it (manifest §1).
+/// What refuses a manifest judged alone: its kind and version, where both are written in their
+/// forms, and its findings, each pointing into the manifest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ManifestFindings {
+    /// The manifest's kind and version, where both are written in their forms, kinegraph's own
+    /// among them; none where either is not.
+    pub kind: Option<KindAndVersion>,
+    /// Every finding of the manifest, in the order of the places that they point at, and then
+    /// by message as text (types §3).
+    pub findings: Vec<Finding>,
+}
+
+/// A kind's manifest, for one of its versions, as the check takes it, alone or in a lock file
+/// (manifest §1).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Manifest {
     /// The kind's name.
@@ -91,6 +114,35 @@ impl LockFile {
     pub fn manifest(&self, kind: &KindName, version: &KindVersion) -> Option<&Manifest> {
         self.manifests.get(&(kind.0.clone(), version.0.clone()))
     }
+
+    /// Returns the lock file of `manifests`, each judged alone by [`check_manifest`], gathered as
+    /// [`check_lock_file`] gathers the manifests of its list: each kind and version once. The
+    /// judgment after the parse is one; the bound of nesting is the parse's, of each file as
+    /// given (bounds §1), so a manifest that was taken alone may nest too deep for a lock file to
+    /// list it.
+    ///
+    /// # Errors
+    ///
+    /// Returns each kind and version of which more than one manifest is given, once each, in
+    /// the order in which the second of each is given; such manifests give no lock file.
+    pub fn of(manifests: impl IntoIterator<Item = Manifest>) -> Result<Self, Vec<KindAndVersion>> {
+        let given = manifests
+            .into_iter()
+            .map(|manifest| ((), manifest.key(), Some(manifest)));
+        let (manifests, again) = gathered(given);
+        let mut named: Vec<KindAndVersion> = Vec::new();
+        for ((), (kind, version)) in again {
+            let written = KindAndVersion::of(&KindName(kind), &KindVersion(version));
+            if !named.contains(&written) {
+                named.push(written);
+            }
+        }
+        if named.is_empty() {
+            Ok(Self { manifests })
+        } else {
+            Err(named)
+        }
+    }
 }
 
 impl Manifest {
@@ -104,6 +156,17 @@ impl Manifest {
     #[must_use]
     pub fn version(&self) -> &KindVersion {
         &self.version
+    }
+
+    /// Returns the kind and its version, written `name@version` (document §2).
+    #[must_use]
+    pub fn kind_and_version(&self) -> KindAndVersion {
+        KindAndVersion::of(&self.kind, &self.version)
+    }
+
+    /// Returns what a lock file holds the manifest by.
+    fn key(&self) -> Key {
+        (self.kind.0.clone(), self.version.0.clone())
     }
 
     /// Returns the manifest's digest: the SHA-256 of its canonical form, of the manifest as it
@@ -147,6 +210,29 @@ pub fn check_lock_file(parsed: &Parsed) -> Result<LockFile, Vec<Finding>> {
     }
 }
 
+/// Returns the manifest that `parsed` holds, judged alone as [`check_lock_file`] judges each
+/// manifest in its list, or what refuses it: its kind and version where both are written in
+/// their forms, and its findings, which point into the manifest, in the order of the places
+/// that they point at, and then by message as text (types §3).
+///
+/// # Errors
+///
+/// Returns every finding of the manifest, with its kind where it is read; a manifest with any
+/// finding is not given.
+pub fn check_manifest(parsed: &Parsed) -> Result<Manifest, ManifestFindings> {
+    let mut findings = Findings::default();
+    let read = manifest(&mut findings, &Pointer::root(), parsed.value());
+    match read.manifest {
+        Some(manifest) if findings.is_empty() => Ok(manifest),
+        Some(_) | None => Err(ManifestFindings {
+            kind: read
+                .written
+                .map(|(kind, version)| KindAndVersion::of(&kind, &version)),
+            findings: findings.located(parsed),
+        }),
+    }
+}
+
 /// Returns the lock file that `value` holds, where every field that it needs was read.
 fn lock_file(findings: &mut Findings, value: &Value) -> Option<LockFile> {
     let at = Pointer::root();
@@ -158,43 +244,70 @@ fn lock_file(findings: &mut Findings, value: &Value) -> Option<LockFile> {
     }
     let kinds = findings.required(&at, object, Object::LockFile, "kinds")?;
     let manifests = list(findings, &at.key("kinds"), kinds, manifest)?;
+    let read = manifests
+        .into_iter()
+        .filter_map(|read| Some((read.at, read.key?, read.manifest)));
+    let (manifests, again) = gathered(read);
+    for (at, (kind, version)) in again {
+        let quoted = Value::from(KindAndVersion::of(&KindName(kind), &KindVersion(version)).0);
+        let message = format!(
+            "The lock file holds a manifest of {quoted} before this one, and it holds one manifest \
+             for each kind and version."
+        );
+        findings.add(at, message);
+    }
+    Some(LockFile { manifests })
+}
+
+/// Returns the first manifest of each kind and version that `read` gives, by its kind and
+/// version, and each other that it gives of a kind and version given before, with its `at` and
+/// its key, in the order given. A manifest given as none, which was refused, holds its kind
+/// and version all the same, so that a second of them is found.
+fn gathered<At>(
+    read: impl IntoIterator<Item = (At, Key, Option<Manifest>)>,
+) -> (BTreeMap<Key, Manifest>, Vec<(At, Key)>) {
     let mut held = BTreeMap::new();
-    for (at, key, manifest) in manifests {
-        let Some(key) = key else {
-            continue;
-        };
+    let mut again = Vec::new();
+    for (at, key, manifest) in read {
         match held.entry(key) {
             Entry::Vacant(vacant) => {
                 vacant.insert(manifest);
             }
-            Entry::Occupied(occupied) => {
-                let (kind, version) = occupied.key();
-                let quoted = Value::from(format!("{kind}@{version}"));
-                let message = format!(
-                    "The lock file holds a manifest of {quoted} before this one, and it holds one \
-                     manifest for each kind and version."
-                );
-                findings.add(at, message);
-            }
+            Entry::Occupied(occupied) => again.push((at, occupied.key().clone())),
         }
     }
     let manifests = held
         .into_iter()
         .filter_map(|(key, manifest)| manifest.map(|manifest| (key, manifest)))
         .collect();
-    Some(LockFile { manifests })
+    (manifests, again)
 }
 
-/// A manifest, read: where it stands, its kind's name and version as text where both were read,
-/// and the manifest where its shape was read too, whatever else is found of it.
-type Read = (Pointer, Option<(String, String)>, Option<Manifest>);
+/// A manifest, read, whatever else is found of it.
+struct Read {
+    /// Where it stands.
+    at: Pointer,
+    /// Its kind's name and version as written, where both are written in their forms,
+    /// kinegraph's own among them.
+    written: Option<(KindName, KindVersion)>,
+    /// What a lock file holds it by, where its kind, with a namespace, and its version were read.
+    key: Option<Key>,
+    /// The manifest, where its shape was read too.
+    manifest: Option<Manifest>,
+}
 
 /// Returns a manifest, read.
 fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> Read {
+    let mut read = Read {
+        at: at.clone(),
+        written: None,
+        key: None,
+        manifest: None,
+    };
     let Some(object) = value.as_object() else {
         let message = "A manifest is an object, and this value is not one.";
         findings.add(at.clone(), message.to_owned());
-        return (at.clone(), None, None);
+        return read;
     };
     let shape = findings.required(at, object, Object::Manifest, "shape");
     let shape = shape.and(findings.one_of(at, object, "shape", &SHAPES));
@@ -202,6 +315,17 @@ fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> Read {
     let kind = kind.and_then(|kind| kind_name(findings, &at.key("kind"), kind));
     let version = findings.required(at, object, Object::Manifest, "version");
     let version = version.and_then(|version| kind_version(findings, &at.key("version"), version));
+    read.written = kind.clone().zip(version.clone());
+    let kind = match kind {
+        Some(kind) if kind.is_own() => {
+            let message = "A lock file holds the manifests of kinds that have a namespace, and a \
+                           kind with none is one of kinegraph's own, whose manifest the check \
+                           carries.";
+            findings.add(at.key("kind"), message.to_owned());
+            None
+        }
+        kind => kind,
+    };
     match shape {
         Some(Written::Effect) => {
             let namespace = kind.as_ref().and_then(|kind| kind.0.split_once('.'));
@@ -209,11 +333,11 @@ fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> Read {
         }
         Some(Written::Process | Written::Trigger) | None => {}
     }
-    let key = kind
+    read.key = kind
         .as_ref()
         .zip(version.as_ref())
         .map(|(kind, version)| (kind.0.clone(), version.0.clone()));
-    let manifest = kind
+    read.manifest = kind
         .zip(version)
         .zip(shape)
         .map(|((kind, version), shape)| Manifest {
@@ -223,11 +347,10 @@ fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> Read {
             written: object.clone(),
             digest: digest(value),
         });
-    (at.clone(), key, manifest)
+    read
 }
 
-/// Returns the kind's name that `value` writes, with a finding where it is none, or a name with
-/// no namespace (manifest §1).
+/// Returns the kind's name that `value` writes, with a finding where it is none (manifest §1).
 fn kind_name(findings: &mut Findings, at: &Pointer, value: &Value) -> Option<KindName> {
     let Some(name) = value.as_str().filter(|name| names::kind_name(name)) else {
         let message = "This is not a kind's name, which is a namespace and a dot, and then 1 to \
@@ -235,12 +358,6 @@ fn kind_name(findings: &mut Findings, at: &Pointer, value: &Value) -> Option<Kin
         findings.add(at.clone(), message.to_owned());
         return None;
     };
-    if !name.contains('.') {
-        let message = "A lock file holds the manifests of kinds that have a namespace, and a kind \
-                       with none is one of kinegraph's own, whose manifest the check carries.";
-        findings.add(at.clone(), message.to_owned());
-        return None;
-    }
     Some(KindName(name.to_owned()))
 }
 

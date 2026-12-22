@@ -69,6 +69,7 @@ path = [
     "crates/hosts/kinegraph/tests/kinegraph/chart.toml",
     "crates/mechanisms/validator/tests/validator/referenced.json",
     "python/.python-version",
+    "python/kinegraph/tests/refund.lock.json",
     "python/uv.lock",
     "tools/xtask/tests/reports/*.txt",
     "typescript/kinegraph/package.json",

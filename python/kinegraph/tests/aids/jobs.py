@@ -23,8 +23,13 @@ ASKED_AT: list[float] = []
 NAMED = f"run `r1`, node `n1`, tag {hashlib.sha256(b't1').hexdigest()}"
 
 
-# The refusal of a `take` that ends each test's worker.
-ENDING = answered(400, problem(400, "invalid_input", "malformed"), PROBLEM)
+# The refusal of a `take` that ends each test's worker: the server reads its body as a whole as
+# no take, an object of another form.
+ENDING = answered(
+    400,
+    problem(400, "invalid_input", "malformed", at="", expected="a take", found="object"),
+    PROBLEM,
+)
 
 
 def engine_instant(at: datetime) -> str:
