@@ -26,7 +26,7 @@ use crate::Class;
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StoreRefusal {
-    /// `store_refused`: the store is reached, and refused for the reason that `why` names.
+    /// `store_refused`: the store is refused for the reason that `why` names.
     Refused(StoreRefused),
     /// `store_unreachable`: the store that the settings name does not answer.
     Unreachable(StoreUnreachable),
@@ -102,7 +102,7 @@ pub enum StoreRefused {
         /// The file, as the system resolves it.
         path: String,
     },
-    /// At any stage: another server, or another program, holds the store locked against whoever meets it: a `sqlite` store's file.
+    /// Holding it, or at any stage: another server, or another program, holds the store: it does not give a server whose runner is local sole use (local runner §1), or, at any stage, it holds the store locked against whoever meets it: a `sqlite` store's file.
     InUse,
     /// Reading it: the store is missing, and the system refuses to make it: the file of a `sqlite` store.
     NotMade {
