@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The second stage, `alone`: each document checked beside its manifests (deployments §3, §8), and what a deployment makes where it passes.
 
-use graphs::WorkflowName;
+use check::parse;
+use graphs::{Finding, WorkflowName};
 use kinegraph_deployments::{Given, Live, Revision, deploy, make};
 use releases::{AloneReason, Refusal};
 use serde_json::{Value, json};
 
-use super::{astray, at_alone, by_digest, findings, given, judged, kept, one, parsed, undescribed};
+use super::{astray, at_alone, by_digest, findings, given, judged, kept, one, undescribed};
 use crate::{document, pay, paying, revision};
 
 /// Each finding of a document that the check refuses is `document_refused`, by the workflows' names, a document whose name cannot be read after those whose name can, each document's as the check orders them.
@@ -142,7 +143,7 @@ fn a_revision_stated_by_its_digest_is_checked_again_beside_its_own_manifests() {
     let paid = paying("refunds", &json!(1));
     let found = kept(&paid, &[pay("Pay an order.")]);
     let mut broken = found.clone();
-    broken.manifests = vec![parsed(&undescribed())];
+    broken.manifests = vec![undescribed().to_string()];
     let stated = Given {
         stated: vec![by_digest("refunds", found.digest.as_str())],
         manifests: Vec::new(),
@@ -173,6 +174,47 @@ fn a_revision_stated_by_its_digest_is_checked_again_beside_its_own_manifests() {
     );
     assert_eq!(refused, expected);
     assert_eq!(refused_beside, expected);
+}
+
+/// A kept revision is parsed again from its texts: a document that the parse refuses now is `document_refused` with the parse's findings, and a manifest that the parse refuses now is left out, so its document is refused at the node that names its kind.
+///
+/// Scenario: a revision of `refunds` is kept with a document that names `name` twice, and one of `audit`, which names `shop.pay@1`, with a manifest that is no JSON; both are stated by their digests.
+///
+/// Expected behavior:
+/// - it is refused at `alone` with `document_refused` of `audit` at the node's `kind`, then of `refunds` with each finding of the parse of its text.
+#[test]
+fn a_kept_text_that_the_parse_refuses_now_is_refused_at_alone() {
+    let mut twice = kept(&document("refunds", &json!(1)), &[]);
+    twice.document = twice.document.replacen('{', r#"{"name":"refunds","#, 1);
+    let mut unparsed = kept(&paying("audit", &json!(1)), &[pay("Pay an order.")]);
+    unparsed.manifests = vec!["{\"manifest\": 1,".to_owned()];
+    let stated = Given {
+        stated: vec![
+            by_digest("refunds", twice.digest.as_str()),
+            by_digest("audit", unparsed.digest.as_str()),
+        ],
+        manifests: Vec::new(),
+    };
+    let parsed_as = parse(&twice.document, None).unwrap_err();
+
+    let refused = judged(&stated, &[twice, unparsed]);
+
+    assert_ne!(parsed_as.len(), 0);
+    let mut reasons: Vec<AloneReason> = (findings(&paying("audit", &json!(1)), &[]).into_iter())
+        .map(|finding| AloneReason::DocumentRefused {
+            workflows: one("audit"),
+            finding,
+        })
+        .collect();
+    reasons.extend(
+        parsed_as
+            .into_iter()
+            .map(|finding| AloneReason::DocumentRefused {
+                workflows: one("refunds"),
+                finding: Finding::from(finding),
+            }),
+    );
+    assert_eq!(refused, at_alone(reasons));
 }
 
 /// A deployment that neither stage refuses makes what `make` makes of its revisions over the same space.

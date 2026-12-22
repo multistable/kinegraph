@@ -10,6 +10,7 @@ use serde_json::{Map, Value, json};
 
 use crate::document::{NO_EXPRESSION, changed, checked, checked_beside, document, form, found};
 use crate::lock::{lock_file, pick, projects, refund};
+use crate::reads::SECRET_POSITION;
 
 /// Returns the name of a node or a port.
 fn name(name: &str) -> Name {
@@ -293,8 +294,9 @@ fn an_effect_s_configuration_holds_the_fields_that_config_declares() {
 /// takes an expression at every position: `tag` holds one.
 ///
 /// Expected behavior:
-/// - what a position that takes a template or a secret holds is refused as not checked, at the
-///   field, whatever it holds;
+/// - what a position that takes a template holds is refused as not checked, at the field,
+///   whatever it holds;
+/// - a position that takes a secret refuses text at the field, with what it holds;
 /// - a literal where an expression may stand, and a literal where none may, are taken where
 ///   they fit their positions;
 /// - an object with the key `$expr` that is no expression is refused at the field, with what an
@@ -374,7 +376,7 @@ fn each_field_holds_a_form_that_its_position_takes() {
     );
     assert_eq!(
         label("address", &json!("x")),
-        [found(&at("address"), &not("\"secret\""))]
+        [found(&at("address"), SECRET_POSITION)]
     );
     assert_eq!(
         configured("shop.tag@1", &json!({"tag": expression}), &labels),

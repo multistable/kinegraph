@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The machine's pure core: [`apply`], the one function that every runner drives (`docs/spec/machine.md` §1); what a node's join comes to, the state of an edge, and how a firing's phase moves, as `docs/spec/foundations.md` §2.2 and §2.3 state them; the keys that it makes (machine §4); and a run's [`Record`], worked out after each step (`docs/spec/record.md` §1, §2).
+//! The machine's pure core: [`apply`], the one function that every runner drives (`docs/spec/machine.md` §1); what a node's join comes to, the state of an edge, and how a firing's phase moves, as `docs/spec/foundations.md` §2.2 and §2.3 state them; the keys that it makes (machine §4); and a run's record, worked out after each step (`docs/spec/record.md` §1, §2).
 //!
 //! An edge that reads a firing has a state once that firing has settled ([`edge_state`]), and a node's join judges once each of its in-edges has one ([`judge`]): by the table of the six joins, from those states alone (law L8). A firing's [`Phase`](runs::Phase) moves only forward ([`move_phase`]), from pending, through running or not, to one settled phase (law L3). Each key is the canonical form of the list of its parts ([`root_tag`], [`job_key`], [`attempt_key`], [`timer_key`], [`finish_key`]), so that two runners that take the same occurrences make the same keys. A step ([`apply`]) takes one occurrence in, fires every node that becomes ready, and ends a run that is then quiet ([`ending`]); it asks for the commands of machine §6 in their order.
 //!
@@ -7,7 +7,7 @@
 //!
 //! Before a run starts, [`judge_start`] judges its start by the steps of starts §2 that this build gives, `workflow`, `event` and `input`, and gives the `started` that it becomes, or the refusal of the first step that refuses it. `apply` takes a `started` whether it was judged so or not, as an occurrence that a runner recorded.
 //!
-//! After each step, [`Record::after`] works out the run's record from the record before it, the step, and what the runner saw ([`Seen`]). Nothing that `apply` calls reads a record, so a record decides nothing that a run does.
+//! After each step, [`record_after`] works out the run's record (runs' [`Record`](runs::record::Record)) from the record before it, the step, and what the runner saw ([`Seen`]). Nothing that `apply` calls reads a record, so a record decides nothing that a run does.
 //!
 //! Everything here takes values and gives values: no clock, no random source and no network (law L1).
 
@@ -33,6 +33,6 @@ pub use join::{Judgment, judge};
 pub use keys::{attempt_key, finish_key, job_key, root_tag, timer_key, token_id};
 pub use not_applied::{ExpressionField, NotApplied, NotCarriedOut};
 pub use phase::{NotForward, move_phase};
-pub use record::{Record, Seen};
+pub use record::{Seen, record_after};
 pub use start::judging::judge_start;
 pub use values::violation::violation;

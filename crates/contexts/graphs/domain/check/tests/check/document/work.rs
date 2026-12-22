@@ -11,7 +11,7 @@ use kinegraph_check::{
 };
 use serde_json::{Value, json};
 
-use crate::document::{changed, checked, document, effect, form, guarded, pinged};
+use crate::document::{changed, checked, document, effect, form, guarded, judges_as, pinged};
 
 /// Returns the name of a node or a port.
 fn name(name: &str) -> Name {
@@ -64,8 +64,9 @@ fn wait<'g>(graph: &'g Graph, id: &str) -> &'g Wait {
 /// against the order of their names, and the wait a length worked out by an expression.
 ///
 /// Expected behavior:
-/// - the start is a trigger of no event schema and no mapping, and then of the schema written
-///   and the mapping by its form, an object whose one member is an expression;
+/// - the start is a trigger of no event's validator and no mapping, and then of an event judged
+///   as the schema written judges it, and the mapping by its form, an object whose one member
+///   is an expression;
 /// - the first transform's value is its expression, of no schema, and then of the schema
 ///   written; the last one's value is the literal `true`;
 /// - the switch's cases are its one case, `large`, with its guard, an expression, its default
@@ -75,7 +76,7 @@ fn wait<'g>(graph: &'g Graph, id: &str) -> &'g Wait {
 #[test]
 fn each_of_kinegraph_s_own_kinds_gives_its_work_by_its_shape() {
     let graph = checked(&document()).unwrap();
-    assert_eq!(trigger(&graph, "start").event_schema(), None);
+    assert!(trigger(&graph, "start").event_validator().is_none());
     assert_eq!(trigger(&graph, "start").input_mapping(), None);
     let amount = transform(&graph, "amount");
     assert_eq!(form(amount.value()), json!({"expression": "input.cents"}));
@@ -113,7 +114,8 @@ fn each_of_kinegraph_s_own_kinds_gives_its_work_by_its_shape() {
     let at = "/nodes/3/with/duration_seconds";
     let document = changed(document, at, Some(seconds));
     let graph = checked(&document).unwrap();
-    assert_eq!(trigger(&graph, "start").event_schema(), schema.as_object());
+    let event = trigger(&graph, "start").event_validator().unwrap();
+    judges_as(event, "", &schema, &[json!({}), json!(1)]);
     let mapping = trigger(&graph, "start").input_mapping().map(form);
     let by_form = json!({"object": [["order_id", {"expression": "event.order_id"}]]});
     assert_eq!(mapping, Some(by_form));
@@ -150,7 +152,7 @@ fn each_of_kinegraph_s_own_kinds_gives_its_work_by_its_shape() {
 /// Expected behavior:
 /// - each field of the retry is document §2's: 3 attempts, 1 second, a factor of 2, `fail`,
 ///   and 259,200 seconds; `timeout_seconds` is 60;
-/// - the schema of `main` is the manifest's;
+/// - what the node emits on `main` is judged as the manifest's schema judges it;
 /// - the configuration holds no field, with no `with` and with the empty object written;
 /// - the kind states no failure.
 #[test]
@@ -172,7 +174,8 @@ fn an_effect_gives_its_work_by_its_kind_s_manifest() {
     );
     assert_eq!(ping.timeout_seconds().get(), 60);
     let schema = json!({"type": "object", "required": ["pong"]});
-    assert_eq!(ping.main_schema(), schema.as_object().unwrap());
+    let values = [json!({"pong": 1}), json!({}), json!(1)];
+    judges_as(ping.main_validator(), "", &schema, &values);
     assert!(ping.configuration().is_empty());
     assert!(ping.failures().is_empty());
     let graph = pinged(&json!({"with": {}}), &json!({})).unwrap();
@@ -190,8 +193,10 @@ fn an_effect_gives_its_work_by_its_kind_s_manifest() {
 /// `data_schema`, and the node writes that field alone.
 ///
 /// Expected behavior:
-/// - `data` is the node's schema as written; the items are the node's; `rest` is `{}`; `plain`, `list`'s `type` and `required` are the manifest's;
-/// - then the whole schema is the node's.
+/// - what the node emits on `main` is judged as the schema in which `data` is the node's
+///   schema as written, the items are the node's, `rest` is `{}`, and `plain`, `list`'s `type`
+///   and `required` are the manifest's;
+/// - then as the node's schema alone judges it.
 #[test]
 fn a_position_that_the_node_states_is_the_node_s_schema() {
     let field = json!({"type": "object"});
@@ -224,17 +229,22 @@ fn a_position_that_the_node_states_is_the_node_s_schema() {
         },
         "required": ["data"]
     });
-    assert_eq!(
-        effect(&graph, "ping").main_schema(),
-        resolved.as_object().unwrap()
+    let values = [
+        json!({"data": {"inner": "a"}, "list": [1], "rest": null, "plain": "p"}),
+        json!({"data": {"inner": 1}, "list": ["a"], "rest": 5, "plain": 2}),
+        json!({"list": [1]}),
+    ];
+    judges_as(
+        effect(&graph, "ping").main_validator(),
+        "",
+        &resolved,
+        &values,
     );
     let whole = json!({"x-stated-by": "data_schema"});
     let manifest = changed(manifest, "/ports/main/schema", Some(whole));
     let graph = pinged(&json!({"with": {"data_schema": own}}), &manifest).unwrap();
-    assert_eq!(
-        effect(&graph, "ping").main_schema(),
-        own.as_object().unwrap()
-    );
+    let values = [json!({"inner": "a"}), json!({"inner": 1}), json!(1)];
+    judges_as(effect(&graph, "ping").main_validator(), "", &own, &values);
 }
 
 /// Each field of an effect's `retry`, and its `timeout_seconds`, is the node's where the node

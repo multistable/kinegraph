@@ -3,7 +3,8 @@
 
 use std::collections::BTreeSet;
 
-use kinegraph_deployed_spaces::{Broken, Unavailable, at_once, suite};
+use at_once::at_once;
+use kinegraph_deployed_spaces::{Broken, Unavailable, suite};
 
 use crate::answering::Answering;
 use crate::by_name::spaces;

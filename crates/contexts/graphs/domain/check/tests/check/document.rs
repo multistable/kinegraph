@@ -25,6 +25,7 @@ use graphs::Name;
 use jsonata::Step;
 use kinegraph_check::{Effect, Formed, Graph, Guard, LockFile, Shape, check, parse};
 use serde_json::{Value, json};
+use validator::Validator;
 
 /// Returns a document of the four kinds: a start, a transform, a switch of two ports, a wait on
 /// one of them, and a transform that both reach.
@@ -205,4 +206,41 @@ pub(crate) fn guarded(guard: &Guard) -> Value {
 /// Returns a finding at `at` with `message`, as [`refused`] gives one.
 pub(crate) fn found(at: &str, message: &str) -> (String, String) {
     (at.to_owned(), message.to_owned())
+}
+
+/// Returns what `validator` finds unmet in `value`: for each unmet keyword, where it stands in
+/// the value, its name, where it stands in the schema, and what it expected.
+fn judged(validator: &Validator, value: &Value) -> Vec<(String, String, String, Option<Value>)> {
+    (validator.unmet(value).into_iter())
+        .map(|unmet| {
+            let at = unmet.at.as_str().to_owned();
+            let keyword_at = unmet.keyword_at.as_str().to_owned();
+            (at, unmet.keyword, keyword_at, unmet.expected)
+        })
+        .collect()
+}
+
+/// Asserts that `whole`, at the subschema that `at` points to, judges each of `values` as
+/// `schema`, read alone, judges it, each unmet keyword standing under `at` in the whole: what
+/// a reader of the check can know of the schema that the validator was made from. Among
+/// `values`, one at least is taken and one at least refused, so that a validator that takes
+/// every value is caught.
+pub(crate) fn judges_as(whole: &Validator, at: &str, schema: &Value, values: &[Value]) {
+    let within = (whole.at(&at.parse().unwrap())).unwrap_or_else(|| panic!("no subschema at {at}"));
+    let own = Validator::new(schema).unwrap();
+    let outcomes: Vec<_> = (values.iter()).map(|value| judged(&own, value)).collect();
+    let taken = outcomes.iter().any(Vec::is_empty);
+    let refused = outcomes.iter().any(|unmet| !unmet.is_empty());
+    assert!(
+        taken && refused,
+        "{schema} takes one of {values:?} and refuses one"
+    );
+    for (value, outcome) in values.iter().zip(outcomes) {
+        let placed: Vec<_> = (outcome.into_iter())
+            .map(|(place, keyword, keyword_at, expected)| {
+                (place, keyword, format!("{at}{keyword_at}"), expected)
+            })
+            .collect();
+        assert_eq!(judged(&within, value), placed, "{value} at {at}");
+    }
 }

@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An instant, read from the one form that it writes, and refused where a text is not written so or names no instant.
+//! An instant, read from the one form that it writes, and refused where a text is not written so or names no instant; and an instant that the engine did not write, read from its three forms and written in the engine's one.
 
 use std::time::Duration;
 
-use kinegraph_runs::{Instant, NotAnInstant};
+use kinegraph_runs::{GivenInstant, Instant, NotAnInstant};
 use serde_json::json;
 
-use crate::instant_texts::{ADMITTED, REFUSED_FOR_CALENDAR, REFUSED_FOR_FORM};
+use crate::instant_texts::{
+    ADMITTED, GIVEN, GIVEN_REFUSED_FOR_CALENDAR, GIVEN_REFUSED_FOR_FORM, REFUSED_FOR_CALENDAR,
+    REFUSED_FOR_FORM,
+};
 
 /// An instant that is read writes the text that it was read from, as text and as JSON.
 ///
@@ -192,4 +195,92 @@ fn an_instant_moved_past_the_last_that_can_be_written_is_the_last() {
     assert_eq!(first.later_by(Duration::MAX).to_string(), last);
     let day_before: Instant = "9999-12-30T23:59:59.999999999Z".parse().unwrap();
     assert_eq!(day_before.later_by(Duration::from_hours(24)), end);
+}
+
+/// A given instant is read from the engine's own text and from the two more ways that types §2.6 gives one that the engine did not write, and writes the engine's text of the instant that it names.
+///
+/// Scenario: each text of `GIVEN` in `instant_texts.rs` is read as a given instant, as text and as JSON: the engine's own texts, a fraction that ends in `0`, one of zeros alone, `+00:00` in place of `Z`, the two together, and the first and the last instants. Then each text of `ADMITTED` is read so too.
+///
+/// Expected behavior:
+/// - each of `GIVEN` is read, and writes the engine's text beside it, as text and as a JSON string, and names the instant that the engine's text names;
+/// - each of `ADMITTED` is read, and writes itself.
+#[test]
+fn a_given_instant_writes_the_engine_s_text_of_the_instant_that_it_names() {
+    for (given, engine_s) in GIVEN {
+        let at = given.parse::<GivenInstant>();
+        assert_eq!(at.map(|at| at.to_string()), Ok(engine_s.to_owned()));
+        assert_eq!(
+            at.map(GivenInstant::instant),
+            engine_s.parse::<Instant>(),
+            "{given}"
+        );
+        let read = serde_json::from_value::<GivenInstant>(json!(given)).map(|at| json!(at));
+        assert_eq!(read.ok(), Some(json!(engine_s)), "{given}");
+    }
+    for text in ADMITTED {
+        let at = text.parse::<GivenInstant>();
+        assert_eq!(at.map(|at| at.to_string()), Ok(text.to_owned()));
+    }
+}
+
+/// A text that no form of a given instant writes is refused for its form, and one in such a form that names no instant for the calendar.
+///
+/// Scenario: each text of `GIVEN_REFUSED_FOR_FORM` in `instant_texts.rs` is read as a given instant: another offset, `-00:00`, a `t` and a `z` in lower case, fractions of 10 digits, both zones at once, an offset with no colon, no zone, and a closing line feed; then each of `GIVEN_REFUSED_FOR_CALENDAR`: a second of `60` under each zone, the 30th of February, and hour 24.
+///
+/// Expected behavior:
+/// - each of the first is refused with `Form`, as text, and refused as JSON;
+/// - each of the second with `Calendar`, as text, and refused as JSON.
+#[test]
+fn a_given_text_that_is_no_instant_is_refused_for_its_form_or_for_the_calendar() {
+    for text in GIVEN_REFUSED_FOR_FORM {
+        assert_eq!(
+            text.parse::<GivenInstant>(),
+            Err(NotAnInstant::Form),
+            "{text:?}"
+        );
+        assert!(
+            serde_json::from_value::<GivenInstant>(json!(text)).is_err(),
+            "{text:?}"
+        );
+    }
+    for text in GIVEN_REFUSED_FOR_CALENDAR {
+        assert_eq!(
+            text.parse::<GivenInstant>(),
+            Err(NotAnInstant::Calendar),
+            "{text}"
+        );
+        assert!(
+            serde_json::from_value::<GivenInstant>(json!(text)).is_err(),
+            "{text}"
+        );
+    }
+}
+
+/// The schema states a given instant's forms by its pattern, which is the forms that its reader reads, and names it `GivenInstant`.
+///
+/// Scenario: the schema of a given instant is generated.
+///
+/// Expected behavior:
+/// - it is a string named `GivenInstant`;
+/// - its pattern is the date, `T`, the time of day to the second, a fraction of 1 to 9 digits where there is one, and `Z` or `+00:00`, the whole text.
+#[test]
+fn the_schema_states_a_given_instant_s_forms_by_its_pattern() {
+    let schema = serde_json::to_value(schemars::schema_for!(GivenInstant)).ok();
+    let stated = schema.as_ref().map(|schema| {
+        (
+            schema.get("title"),
+            schema.get("type"),
+            schema.get("pattern"),
+        )
+    });
+    assert_eq!(
+        stated,
+        Some((
+            Some(&json!("GivenInstant")),
+            Some(&json!("string")),
+            Some(&json!(
+                r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?(Z|\+00:00)$"
+            ))
+        ))
+    );
 }

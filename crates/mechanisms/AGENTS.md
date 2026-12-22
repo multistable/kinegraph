@@ -11,7 +11,7 @@
 ## Map
 
 - [`crates/mechanisms/canonical`](canonical/AGENTS.md): RFC 8785's canonical form: a JSON value's form as bytes, a text's and a whole number's as text, and a list's made from its items' forms; the only place that names the package that writes them.
-- [`crates/mechanisms/jsonata`](jsonata/AGENTS.md): `JSONata` and the paths that it writes: the bounds of a text and what an expression may not write, what an expression gives and reads, which expressions are paths, and the evaluation of each over JSON.
+- [`crates/mechanisms/jsonata`](jsonata/AGENTS.md): `JSONata` and the paths that it writes: the bounds of a text and what an expression may not write, what an expression gives and reads, where it takes a value whole and the signatures of its functions, which expressions are paths, and the evaluation of each over JSON.
 - [`crates/mechanisms/predicate`](predicate/AGENTS.md): predicates: tests of subjects joined by `and`, `or` and `not`, the one equality of values, and patterns as the `regex` crate reads them.
 - [`crates/mechanisms/validator`](validator/AGENTS.md): JSON Schema's validation, in the 2020-12 draft and Draft 7: what a value does not meet, and why a schema is not read.
 
@@ -23,6 +23,11 @@ Owns, each in one sense that two mechanisms share:
 - **refusal**: why a text, a predicate or a pattern is refused, before anything of it is evaluated: it is long, deep, unread, writes a function, calls one in part, names one that it may not, writes an operator that it may not, or is no path, or it is a pattern that builds past its bound.
 
 **test** and **depth** each have two senses, one owned by the hub of `crates/mechanisms/jsonata` and one by that of `crates/mechanisms/predicate`: neither is the row's.
+
+**pattern** has two senses and **unread** three, each owned by its mechanism's hub; the row's **refusal** names the text's and the pattern's unread among its causes:
+
+- **pattern**: a predicate's, bounded (bounds §2), owned by the hub of `crates/mechanisms/predicate`; and a schema's, unbounded (bounds §4), owned by that of `crates/mechanisms/validator`.
+- **unread**: of a schema, owned by the hub of `crates/mechanisms/validator`; of a text, owned by that of `crates/mechanisms/jsonata`; and of a predicate's pattern, owned by that of `crates/mechanisms/predicate`.
 
 Never says:
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How deep JSON's bytes nest: the bracket or the brace that opens the first level past a bound, counted outside texts in double quotes, in one pass that holds no stack.
+//! How deep JSON's bytes nest: the bracket or the brace that opens the first level past a bound, counted outside texts in double quotes, in one pass that holds no stack; and [`DEEPEST`], the bound on how deep what kinegraph reads may nest.
 //!
 //! An object or a list opens a level and its closing brace or bracket closes one. A bracket or a brace inside a text in double quotes opens and closes nothing, and inside a text a backslash escapes the byte after it, so an escaped quote ends no text. The bytes need not be JSON: whatever else they hold is left to a reader of JSON. The bound is the caller's to give, and [`DEEPEST`] is the one that kinegraph states once, which the check of a file and the reader of a request's body each give.
 

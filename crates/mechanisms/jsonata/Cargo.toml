@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-jsonata"
-description = "JSONata and its paths: each text parsed once into a tree, refused before anything is evaluated where it passes its bounds or writes what it may not, worked out for what it gives and reads, and evaluated over a JSON value."
+description = "JSONata and its paths: each text parsed once into a tree, refused before anything is evaluated where it passes its bounds or writes what it may not, worked out for what it gives and reads, where it takes a value whole and whether each call takes its context, by its function's signature, and evaluated over a JSON value."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,9 +13,11 @@ publish.workspace = true
 workspace = true
 
 # jsonata-core parses and evaluates the language. Its default feature reads JSON
-# with SIMD, which nothing here asks of it: a value arrives already read.
+# with SIMD, which nothing here asks of it: a value arrives already read. `number`
+# makes a number that an expression gives a JSON number, and an index a whole one.
 [dependencies]
 jsonata-core = { version = "2.3.1", default-features = false }
+number.workspace = true
 serde_json.workspace = true
 
 # proptest runs the properties, and json-strategies generates the values that

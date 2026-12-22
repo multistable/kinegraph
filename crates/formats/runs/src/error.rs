@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 
 use graphs::ErrorType;
 
-pub use details::{ConnectionNotFound, SecretNotFound, SecretWhat};
+pub use details::{ConnectionNotFound, SecretNotFound, SecretWhat, attempt_error_details};
 
 /// An error: its type, text for a person, and the details that its type states.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]

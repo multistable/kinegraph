@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-number"
+description = "What a double is as a JSON number, by types §2.6, and no other arithmetic: a whole number where it has no fraction and its magnitude is at most 2^53, else the double, and none where it is not finite."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# serde_json's number is what a double is made.
+[dependencies]
+serde_json.workspace = true

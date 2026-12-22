@@ -584,6 +584,7 @@ dependencies = [
  "hyper",
  "jsonschema",
  "kinegraph-access",
+ "kinegraph-at-once",
  "kinegraph-deployed-spaces",
  "kinegraph-listen",
  "kinegraph-output",
@@ -605,6 +606,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-at-once"
+version = "0.1.0-alpha.0"
+
+[[package]]
 name = "kinegraph-canonical"
 version = "0.1.0-alpha.0"
 dependencies = [
@@ -619,11 +624,13 @@ name = "kinegraph-check"
 version = "0.1.0-alpha.0"
 dependencies = [
  "jsonc-parser",
+ "kinegraph-access",
  "kinegraph-canonical",
  "kinegraph-graphs",
  "kinegraph-json-strategies",
  "kinegraph-jsonata",
  "kinegraph-nesting",
+ "kinegraph-number",
  "kinegraph-pointer",
  "kinegraph-predicate",
  "kinegraph-validator",
@@ -637,6 +644,7 @@ name = "kinegraph-deployed-spaces"
 version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-access",
+ "kinegraph-at-once",
 ]
 
 [[package]]
@@ -686,7 +694,21 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "jsonata-core",
  "kinegraph-json-strategies",
+ "kinegraph-number",
  "proptest",
+ "serde_json",
+]
+
+[[package]]
+name = "kinegraph-kept-deployments"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+ "kinegraph-at-once",
+ "kinegraph-check",
+ "kinegraph-deployments",
+ "kinegraph-graphs",
+ "kinegraph-releases",
  "serde_json",
 ]
 
@@ -723,6 +745,13 @@ name = "kinegraph-nesting"
 version = "0.1.0-alpha.0"
 
 [[package]]
+name = "kinegraph-number"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "kinegraph-output"
 version = "0.1.0-alpha.0"
 dependencies = [
@@ -731,6 +760,7 @@ dependencies = [
  "kinegraph-found",
  "kinegraph-graphs",
  "kinegraph-pointer",
+ "kinegraph-rehearsals",
  "kinegraph-releases",
  "kinegraph-runs",
  "schemars",
@@ -768,6 +798,19 @@ dependencies = [
  "kinegraph-access",
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "kinegraph-rehearsals"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+ "kinegraph-graphs",
+ "kinegraph-pointer",
+ "kinegraph-runs",
+ "schemars",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -874,6 +917,7 @@ name = "kinegraph-whoami"
 version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-access",
+ "kinegraph-at-once",
  "kinegraph-deployed-spaces",
  "kinegraph-principals",
 ]

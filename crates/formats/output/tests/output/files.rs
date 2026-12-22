@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The committed files against the types that they are written from.
 
-use kinegraph_output::{Generated, generated};
+use kinegraph_output::{Generated, generated, scenario_schema};
 use pointer::Pointer;
+
+/// The schema of a scenario, as the repository holds it.
+const SCENARIO: &str = include_str!("../../../../../contracts/schemas/scenario.v1.json");
 
 /// The schema of `describe`, as the repository holds it.
 const DESCRIBE: &str = include_str!("../../../../../contracts/schemas/describe.v1.json");
@@ -52,7 +55,7 @@ fn a_planted_schema_is_stale() {
 /// Scenario: each file that the crate generates is compared with the one at its path in the repository.
 ///
 /// Expected behavior:
-/// - there are ten: the schemas of `describe`, of a document, of a manifest, of a lock file, of a problem, of the list of reasons, of a run's record, of what `whoami` answers and of the worker's calls, each under `contracts/schemas/`, and the list of reasons itself;
+/// - there are twelve: the schemas of `describe`, of a document, of a manifest, of a lock file, of a problem, of the list of reasons, of a run's record, of what a rehearsal gives with a scenario's refusal, of a scenario, of what `whoami` answers and of the worker's calls, each under `contracts/schemas/`, and the list of reasons itself;
 /// - no committed file is stale.
 #[test]
 fn every_committed_file_is_what_its_type_says() {
@@ -70,6 +73,8 @@ fn every_committed_file_is_what_its_type_says() {
             "contracts/schemas/problem.v1.json",
             "contracts/schemas/reasons.v1.json",
             "contracts/schemas/record.v1.json",
+            "contracts/schemas/rehearsal.v1.json",
+            "contracts/schemas/scenario.v1.json",
             "contracts/schemas/whoami.v1.json",
             "contracts/schemas/worker.v1.json",
             "contracts/reasons.json",
@@ -197,4 +202,16 @@ fn no_schema_asserts_a_format() {
             file.path
         );
     }
+}
+
+/// The schema that a scenario is held to as a rehearsal reads it is the one that its committed file states.
+///
+/// Scenario: `scenario_schema` is read, and the committed `contracts/schemas/scenario.v1.json` is parsed as JSON.
+///
+/// Expected behavior:
+/// - the two are the same value.
+#[test]
+fn a_scenario_is_read_against_the_schema_that_its_file_states() {
+    let committed: serde_json::Value = serde_json::from_str(SCENARIO).unwrap();
+    assert_eq!(scenario_schema(), committed);
 }
