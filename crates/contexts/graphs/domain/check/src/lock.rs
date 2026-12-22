@@ -32,8 +32,7 @@ use serde_json::{Map, Value};
 
 use crate::check::list;
 use crate::digest::digest;
-use crate::finding::Finding;
-use crate::findings::{Findings, Object};
+use crate::findings::{Finding, Findings, Object};
 use crate::names;
 use crate::parse::Parsed;
 
@@ -249,13 +248,19 @@ pub fn check_manifest(parsed: &Parsed) -> Result<Manifest, ManifestFindings> {
 /// Returns the lock file that `value` holds, where every field that it needs was read.
 fn lock_file(findings: &mut Findings, value: &Value) -> Option<LockFile> {
     let at = Pointer::root();
-    let object = findings.object(&at, value, Object::LockFile, &LOCK_FILE)?;
-    let version = findings.required(&at, object, Object::LockFile, "lock");
+    let object = findings
+        .object(&at, value, Object::LockFile, &LOCK_FILE)
+        .ok()?;
+    let version = findings
+        .required(&at, object, Object::LockFile, "lock")
+        .ok();
     if version.is_some_and(|version| version.as_f64() != Some(1.0)) {
         let message = "This format is at version 1, and the lock file states another.";
         findings.add(at.key("lock"), message.to_owned());
     }
-    let kinds = findings.required(&at, object, Object::LockFile, "kinds")?;
+    let kinds = findings
+        .required(&at, object, Object::LockFile, "kinds")
+        .ok()?;
     let manifests = list(findings, &at.key("kinds"), kinds, manifest)?;
     let read = manifests
         .into_iter()
@@ -322,11 +327,15 @@ fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> Read {
         findings.add(at.clone(), message.to_owned());
         return read;
     };
-    let shape = findings.required(at, object, Object::Manifest, "shape");
-    let shape = shape.and(findings.one_of(at, object, "shape", &SHAPES));
-    let kind = findings.required(at, object, Object::Manifest, "kind");
+    let shape = findings
+        .required(at, object, Object::Manifest, "shape")
+        .ok();
+    let shape = shape.and(findings.one_of(at, object, "shape", &SHAPES).ok().flatten());
+    let kind = findings.required(at, object, Object::Manifest, "kind").ok();
     let kind = kind.and_then(|kind| kind_name(findings, &at.key("kind"), kind));
-    let version = findings.required(at, object, Object::Manifest, "version");
+    let version = findings
+        .required(at, object, Object::Manifest, "version")
+        .ok();
     let version = version.and_then(|version| kind_version(findings, &at.key("version"), version));
     read.written = kind.clone().zip(version.clone());
     let kind = match kind {

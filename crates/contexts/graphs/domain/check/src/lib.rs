@@ -93,7 +93,6 @@
 mod attempts;
 mod check;
 mod digest;
-mod finding;
 mod findings;
 mod forms;
 mod graph;
@@ -107,7 +106,7 @@ mod structure;
 
 pub use check::check;
 pub use digest::digest;
-pub use finding::{Finding, Location};
+pub use findings::{Finding, Location};
 pub use graph::{
     Case, Choice, DurationSeconds, Edge, Effect, Expression, Formed, Graph, Guard, Mode, Node,
     Retry, Shape, Transform, Trigger, Wait,

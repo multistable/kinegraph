@@ -17,7 +17,7 @@ use jsonata::{Bounds, Path, Refusal, Step};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
-use crate::findings::Findings;
+use crate::findings::{Findings, Refused};
 use crate::graph::{Expression, Formed};
 
 pub(crate) use guard::guard;
@@ -38,10 +38,6 @@ pub(crate) enum Form {
 pub(crate) const NO_EXPRESSION: &str = "An expression is an object with the one key \"$expr\", \
                                         whose value is text, and this object, which holds \
                                         \"$expr\", is not one.";
-
-/// What refuses a field that the check judged: its findings were added where it stands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Refused;
 
 /// The sources that a path starts at (document §4), by which a literal text that is a path
 /// from one is told from any other text.
@@ -64,76 +60,83 @@ pub(crate) fn form(value: &Value) -> Form {
 }
 
 /// Returns the field `key` of `object`, at `at`, as `judge` gives it: none where it is left
-/// out, and [`Refused`] where `judge` refuses it.
+/// out, and refused where `judge` refuses it.
 pub(crate) fn optional<T>(
     findings: &mut Findings,
     at: &Pointer,
     object: &Map<String, Value>,
     key: &str,
-    judge: impl FnOnce(&mut Findings, &Pointer, &Value) -> Option<T>,
+    judge: impl FnOnce(&mut Findings, &Pointer, &Value) -> Result<T, Refused>,
 ) -> Result<Option<T>, Refused> {
-    match object.get(key) {
-        Some(value) => judge(findings, &at.key(key), value)
-            .map(Some)
-            .ok_or(Refused),
-        None => Ok(None),
-    }
+    object
+        .get(key)
+        .map(|value| judge(findings, &at.key(key), value))
+        .transpose()
 }
 
 /// Returns `value`, at `at`, a position that takes an expression, by its form: an expression,
 /// parsed; a literal object or list in which a position holds one, by each member's or item's
-/// form, since each position inside takes one too; and else a literal. None, with a finding at
-/// each fault, where an expression is refused, an object with `$expr` is no expression, or a
+/// form, since each position inside takes one too; and else a literal. Refused, with a finding
+/// at each fault, where an expression is refused, an object with `$expr` is no expression, or a
 /// literal text is a path from a source, which the finding writes as the expression meant.
-pub(crate) fn value(findings: &mut Findings, at: &Pointer, value: &Value) -> Option<Formed> {
-    match form(value) {
-        Form::Expression => {
-            let text = value.get("$expr").and_then(Value::as_str)?;
-            return expression(findings, at, text).map(Formed::Expression);
-        }
-        Form::NoExpression => {
-            findings.add(at.clone(), NO_EXPRESSION.to_owned());
-            return None;
-        }
-        Form::Literal => {}
-    }
-    match value {
-        Value::Object(object) => {
+pub(crate) fn value(
+    findings: &mut Findings,
+    at: &Pointer,
+    value: &Value,
+) -> Result<Formed, Refused> {
+    match (form(value), value) {
+        (Form::Expression, _) => expressed(findings, at, value).map(Formed::Expression),
+        (Form::NoExpression, _) => Err(findings.add(at.clone(), NO_EXPRESSION.to_owned())),
+        (Form::Literal, Value::Object(object)) => {
             let members: Vec<_> = object
                 .iter()
                 .map(|(key, member)| {
-                    Some((key.clone(), self::value(findings, &at.key(key), member)?))
+                    let formed = self::value(findings, &at.key(key), member)?;
+                    Ok((key.clone(), formed))
                 })
                 .collect();
-            let members = members.into_iter().collect::<Option<BTreeMap<_, _>>>()?;
-            Some(if members.values().all(literal) {
+            let members = members.into_iter().collect::<Result<BTreeMap<_, _>, _>>()?;
+            Ok(if members.values().all(literal) {
                 Formed::Literal(value.clone())
             } else {
                 Formed::Object(members)
             })
         }
-        Value::Array(items) => {
+        (Form::Literal, Value::Array(items)) => {
             let items: Vec<_> = items
                 .iter()
                 .enumerate()
                 .map(|(index, item)| self::value(findings, &at.index(index), item))
                 .collect();
-            let items = items.into_iter().collect::<Option<Vec<_>>>()?;
-            Some(if items.iter().all(literal) {
+            let items = items.into_iter().collect::<Result<Vec<_>, _>>()?;
+            Ok(if items.iter().all(literal) {
                 Formed::Literal(value.clone())
             } else {
                 Formed::List(items)
             })
         }
-        Value::String(text) => {
-            if let Some(meant) = path_text(text) {
-                findings.add(at.clone(), meant);
-                return None;
-            }
-            Some(Formed::Literal(value.clone()))
+        (Form::Literal, Value::String(text)) => match path_text(text) {
+            Some(meant) => Err(findings.add(at.clone(), meant)),
+            None => Ok(Formed::Literal(value.clone())),
+        },
+        (Form::Literal, Value::Null | Value::Bool(_) | Value::Number(_)) => {
+            Ok(Formed::Literal(value.clone()))
         }
-        Value::Null | Value::Bool(_) | Value::Number(_) => Some(Formed::Literal(value.clone())),
     }
+}
+
+/// Returns the expression that `value`, at `at`, an object of the form of an expression,
+/// writes, parsed as [`expression`] parses it.
+pub(crate) fn expressed(
+    findings: &mut Findings,
+    at: &Pointer,
+    value: &Value,
+) -> Result<Expression, Refused> {
+    let text = value
+        .get("$expr")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    expression(findings, at, text)
 }
 
 /// Returns whether `formed` is a literal whole.
@@ -161,17 +164,18 @@ pub(crate) fn path_text(text: &str) -> Option<String> {
 }
 
 /// Returns the expression whose text is `text`, at `at`, parsed as `JSONata` within the bounds of
-/// an expression; none, with a finding at it, where it is refused.
-pub(crate) fn expression(findings: &mut Findings, at: &Pointer, text: &str) -> Option<Expression> {
+/// an expression; refused, with a finding at it, where `JSONata` refuses it.
+pub(crate) fn expression(
+    findings: &mut Findings,
+    at: &Pointer,
+    text: &str,
+) -> Result<Expression, Refused> {
     match jsonata::Expression::parse(text, bounds()) {
-        Ok(parsed) => Some(Expression {
+        Ok(parsed) => Ok(Expression {
             text: text.to_owned(),
             parsed,
         }),
-        Err(refusal) => {
-            findings.add(at.clone(), refused(&refusal, text));
-            None
-        }
+        Err(refusal) => Err(findings.add(at.clone(), refused(&refusal, text))),
     }
 }
 

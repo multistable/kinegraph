@@ -68,13 +68,15 @@ pub(super) fn judge(
     namespace: Option<&str>,
 ) {
     findings.takes(at, object, Object::Effect, &EFFECT);
-    let format = findings.required(at, object, Object::Effect, "manifest");
+    let format = findings
+        .required(at, object, Object::Effect, "manifest")
+        .ok();
     if format.is_some_and(|format| format.as_f64() != Some(1.0)) {
         let message = "This format is at version 1, and the manifest states another.";
         findings.add(at.key("manifest"), message.to_owned());
     }
-    if let Some(description) = findings.required(at, object, Object::Effect, "description") {
-        findings.text(&at.key("description"), description);
+    if let Ok(description) = findings.required(at, object, Object::Effect, "description") {
+        findings.text(&at.key("description"), description).ok();
     }
     for (field, who) in OF_A_PROCESS {
         if object.contains_key(field) {
@@ -84,10 +86,10 @@ pub(super) fn judge(
         }
     }
     let config_at = at.key("config");
-    let config = findings.required(at, object, Object::Effect, "config");
-    let config = config.and_then(|config| findings.schema(&config_at, config));
+    let config = findings.required(at, object, Object::Effect, "config").ok();
+    let config = config.and_then(|config| findings.schema(&config_at, config).ok());
     let config = config.filter(|config| configuration(findings, &config_at, config));
-    if let Some(ports) = findings.required(at, object, Object::Effect, "ports") {
+    if let Ok(ports) = findings.required(at, object, Object::Effect, "ports") {
         let config = config.as_ref().map(|config| (&config_at, config));
         self::ports(findings, &at.key("ports"), ports, config);
     }
@@ -100,7 +102,7 @@ pub(super) fn judge(
     if let Some(timeout) = object.get("timeout_seconds") {
         attempts::timeout(findings, &at.key("timeout_seconds"), timeout);
     }
-    findings.one_of(at, object, "connection", &CONNECTION);
+    findings.one_of(at, object, "connection", &CONNECTION).ok();
     if let Some(examples) = object.get("examples") {
         list(findings, &at.key("examples"), examples, example);
     }
@@ -121,7 +123,11 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
         findings.add(at.clone(), message.to_owned());
     }
     schemas::positions(config, at, &mut |position, at| {
-        let read = match findings.one_of(at, position, "x-takes", &TAKES) {
+        let read = match findings
+            .one_of(at, position, "x-takes", &TAKES)
+            .ok()
+            .flatten()
+        {
             Some(Takes::Template) => ("\"template\"", "a template gives text"),
             Some(Takes::Secret) => ("\"secret\"", "a secret is text"),
             Some(Takes::Expression) | None => return,
@@ -181,7 +187,7 @@ fn main(
     port: &Value,
     config: Option<(&Pointer, &Map<String, Value>)>,
 ) {
-    let Some(port) = findings.object(at, port, Object::Port, &PORT) else {
+    let Ok(port) = findings.object(at, port, Object::Port, &PORT) else {
         return;
     };
     for field in ["closes", "cap"]
@@ -192,8 +198,9 @@ fn main(
         let message = format!("A port of an effect takes no {quoted}, since it emits once.");
         findings.add(at.key(field), message);
     }
-    let schema = findings.required(at, port, Object::Port, "schema");
-    let Some(schema) = schema.and_then(|schema| findings.schema(&at.key("schema"), schema)) else {
+    let schema = findings.required(at, port, Object::Port, "schema").ok();
+    let Some(schema) = schema.and_then(|schema| findings.schema(&at.key("schema"), schema).ok())
+    else {
         return;
     };
     let mut marked = false;
@@ -301,14 +308,14 @@ fn failures(findings: &mut Findings, at: &Pointer, failures: &Value, namespace: 
             );
             findings.add(at.clone(), message);
         }
-        let Some(failure) = findings.object(&at, failure, Object::Failure, &FAILURE) else {
+        let Ok(failure) = findings.object(&at, failure, Object::Failure, &FAILURE) else {
             continue;
         };
-        if let Some(description) = findings.required(&at, failure, Object::Failure, "description") {
-            findings.text(&at.key("description"), description);
+        if let Ok(description) = findings.required(&at, failure, Object::Failure, "description") {
+            findings.text(&at.key("description"), description).ok();
         }
         let details = failure.get("details");
-        let details = details.and_then(|details| findings.schema(&at.key("details"), details));
+        let details = details.and_then(|details| findings.schema(&at.key("details"), details).ok());
         let details =
             details.filter(|details| !schemas::unread(findings, &at.key("details"), details));
         if details.is_some_and(|details| !schemas::object(&details)) {
@@ -332,7 +339,7 @@ fn retry(findings: &mut Findings, at: &Pointer, retry: &Value) {
             &at.key("non_retryable_error_types"),
             types,
             |findings, at, value| {
-                findings.text(at, value);
+                findings.text(at, value).ok();
             },
         );
     }
@@ -341,10 +348,10 @@ fn retry(findings: &mut Findings, at: &Pointer, retry: &Value) {
 /// Judges an example, at `at`: a configuration of literals, a port by its name, and what the
 /// port gave (manifest §4).
 fn example(findings: &mut Findings, at: &Pointer, value: &Value) {
-    let Some(example) = findings.object(at, value, Object::Example, &EXAMPLE) else {
+    let Ok(example) = findings.object(at, value, Object::Example, &EXAMPLE) else {
         return;
     };
-    if let Some(with) = findings.required(at, example, Object::Example, "with") {
+    if let Ok(with) = findings.required(at, example, Object::Example, "with") {
         if with.is_object() {
             literals(findings, &at.key("with"), with);
         } else {
@@ -352,10 +359,12 @@ fn example(findings: &mut Findings, at: &Pointer, value: &Value) {
             findings.add(at.key("with"), message.to_owned());
         }
     }
-    if let Some(port) = findings.required(at, example, Object::Example, "port") {
-        findings.name(&at.key("port"), port);
+    if let Ok(port) = findings.required(at, example, Object::Example, "port") {
+        findings.name(&at.key("port"), port).ok();
     }
-    findings.required(at, example, Object::Example, "output");
+    findings
+        .required(at, example, Object::Example, "output")
+        .ok();
 }
 
 /// Adds a finding at each object in `value`, at `at`, that is written as an expression is: an

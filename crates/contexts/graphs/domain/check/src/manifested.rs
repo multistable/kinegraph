@@ -105,10 +105,12 @@ fn configuration(
         .and_then(Value::as_object)
         .unwrap_or(&empty);
     let fields: Vec<&str> = declared.keys().map(String::as_str).collect();
-    let with = findings.object(at, with, Object::Configured, &fields)?;
+    let with = findings
+        .object(at, with, Object::Configured, &fields)
+        .ok()?;
     let required = config.get("required").and_then(Value::as_array);
     for field in required.into_iter().flatten().filter_map(Value::as_str) {
-        findings.required(at, with, Object::Configured, field);
+        findings.required(at, with, Object::Configured, field).ok();
     }
     let whole = schemas::takes(config);
     let stated_by = stated_by(stated);
@@ -126,7 +128,9 @@ fn configuration(
                 }
                 (Some(Takes::Expression), Form::Expression) => {
                     let text = value.get("$expr").and_then(Value::as_str)?;
-                    forms::expression(findings, &at, text).map(Formed::Expression)
+                    forms::expression(findings, &at, text)
+                        .ok()
+                        .map(Formed::Expression)
                 }
                 (None, Form::Expression) => {
                     let message = "This position takes no expression, as the kind's manifest \
@@ -136,12 +140,14 @@ fn configuration(
                     None
                 }
                 (None, Form::Literal) if stated_by.contains(field.as_str()) => {
-                    let schema = findings.schema(&at, value)?;
+                    let schema = findings.schema(&at, value).ok()?;
                     stated_schema(findings, &at, &schema).then(|| Formed::Literal(value.clone()))
                 }
                 (Some(Takes::Expression), Form::Literal) => {
                     match value.as_str().and_then(path_text) {
-                        Some(meant) => findings.add(at, meant),
+                        Some(meant) => {
+                            findings.add(at, meant);
+                        }
                         None => literal(findings, at),
                     }
                     None

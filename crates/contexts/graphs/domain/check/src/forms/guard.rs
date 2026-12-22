@@ -16,7 +16,7 @@ use predicate::{Bounds, Comparand, Pattern, Predicate, Refusal, Test};
 use serde_json::{Map, Value};
 
 use super::{Form, NO_EXPRESSION, bounds, expression, form, grouped, refused};
-use crate::findings::{Findings, Object};
+use crate::findings::{Findings, Object, Refused};
 use crate::graph::Guard;
 
 /// An operator of a predicate, by what stands beside it (document §4).
@@ -116,13 +116,16 @@ fn operators() -> [(&'static str, Operator); 22] {
     ]
 }
 
-/// Returns the guard that `value`, at `at`, writes, as judged; none, with a finding at each
+/// Returns the guard that `value`, at `at`, writes, as judged; refused, with a finding at each
 /// fault, where it is neither an expression nor a predicate, or either is refused.
-pub(crate) fn guard(findings: &mut Findings, at: &Pointer, value: &Value) -> Option<Guard> {
+pub(crate) fn guard(
+    findings: &mut Findings,
+    at: &Pointer,
+    value: &Value,
+) -> Result<Guard, Refused> {
     let Some(object) = value.as_object() else {
         let message = "A guard is an expression or a predicate, and this value is neither.";
-        findings.add(at.clone(), message.to_owned());
-        return None;
+        return Err(findings.add(at.clone(), message.to_owned()));
     };
     if object.contains_key("$expr") {
         return guard_expression(findings, at, object);
@@ -132,51 +135,47 @@ pub(crate) fn guard(findings: &mut Findings, at: &Pointer, value: &Value) -> Opt
     }
     let message = "A guard is an expression, with the key \"$expr\", or a predicate, with the key \
                    \"op\", and this object holds neither.";
-    findings.add(at.clone(), message.to_owned());
-    None
+    Err(findings.add(at.clone(), message.to_owned()))
 }
 
 /// Returns the guard that `object`, at `at`, an object with the key `$expr`, writes: an
-/// expression in `JSONata`, which `lang` may say. None, with a finding, where it holds another
+/// expression in `JSONata`, which `lang` may say. Refused, with a finding, where it holds another
 /// key, its `$expr` is not text, or `lang` says CEL or no language.
 fn guard_expression(
     findings: &mut Findings,
     at: &Pointer,
     object: &Map<String, Value>,
-) -> Option<Guard> {
+) -> Result<Guard, Refused> {
     let text = object.get("$expr").and_then(Value::as_str);
     let others = object.keys().any(|key| key != "$expr" && key != "lang");
     let (Some(text), false) = (text, others) else {
         let message = "A guard's expression is an object with the key \"$expr\", whose value is \
                        text, and \"lang\" beside it or not, and this object, which holds \
                        \"$expr\", is not one.";
-        findings.add(at.clone(), message.to_owned());
-        return None;
+        return Err(findings.add(at.clone(), message.to_owned()));
     };
     match object.get("lang").map(Value::as_str) {
         None | Some(Some("jsonata")) => {}
         Some(Some("cel")) => {
             let message = "This build does not check a guard in CEL.";
-            findings.add(at.key("lang"), message.to_owned());
-            return None;
+            return Err(findings.add(at.key("lang"), message.to_owned()));
         }
         Some(_) => {
             let message = "\"lang\" is one of jsonata, cel, and this value is none of them.";
-            findings.add(at.key("lang"), message.to_owned());
-            return None;
+            return Err(findings.add(at.key("lang"), message.to_owned()));
         }
     }
     expression(findings, at, text).map(Guard::Expression)
 }
 
-/// Returns the predicate that `object`, at `at`, writes, as judged and built; none, with a
+/// Returns the predicate that `object`, at `at`, writes, as judged and built; refused, with a
 /// finding at each fault.
 fn predicate(
     findings: &mut Findings,
     at: &Pointer,
     object: &Map<String, Value>,
-) -> Option<Predicate<Path>> {
-    let operator = findings.one_of(at, object, "op", &operators())?;
+) -> Result<Predicate<Path>, Refused> {
+    let operator = findings.required_one_of(at, object, Object::Predicate, "op", &operators())?;
     let built = match operator {
         Operator::And | Operator::Or => {
             findings.takes(at, object, Object::Predicate, &["op", "conditions"]);
@@ -196,19 +195,20 @@ fn predicate(
         }
         Operator::Tests(against) => return test(findings, at, object, against),
     };
-    built
-        .map_err(|refusal| findings.add(at.clone(), predicate_refused(&refusal)))
-        .ok()
+    built.map_err(|refusal| findings.add(at.clone(), predicate_refused(&refusal)))
 }
 
 /// Returns the predicates that `value`, at `at`, the conditions of `and` or `or`, lists, each
-/// judged; none, with a finding, where it is no list of two or more.
-fn joined(findings: &mut Findings, at: &Pointer, value: &Value) -> Option<Vec<Predicate<Path>>> {
+/// judged; refused, with a finding, where it is no list of two or more.
+fn joined(
+    findings: &mut Findings,
+    at: &Pointer,
+    value: &Value,
+) -> Result<Vec<Predicate<Path>>, Refused> {
     let Some(conditions) = value.as_array().filter(|conditions| conditions.len() >= 2) else {
         let message = "\"and\" and \"or\" join a list of two predicates or more, and this value is \
                        not one.";
-        findings.add(at.clone(), message.to_owned());
-        return None;
+        return Err(findings.add(at.clone(), message.to_owned()));
     };
     let conditions: Vec<_> = conditions
         .iter()
@@ -219,12 +219,15 @@ fn joined(findings: &mut Findings, at: &Pointer, value: &Value) -> Option<Vec<Pr
 }
 
 /// Returns the predicate that `value`, at `at`, a condition that a predicate joins, writes.
-fn condition_of(findings: &mut Findings, at: &Pointer, value: &Value) -> Option<Predicate<Path>> {
+fn condition_of(
+    findings: &mut Findings,
+    at: &Pointer,
+    value: &Value,
+) -> Result<Predicate<Path>, Refused> {
     let Some(object) = value.as_object().filter(|object| object.contains_key("op")) else {
         let message = "A condition is a predicate, an object with the key \"op\", and this value \
                        is not one.";
-        findings.add(at.clone(), message.to_owned());
-        return None;
+        return Err(findings.add(at.clone(), message.to_owned()));
     };
     predicate(findings, at, object)
 }
@@ -235,7 +238,7 @@ fn test(
     at: &Pointer,
     object: &Map<String, Value>,
     against: Against,
-) -> Option<Predicate<Path>> {
+) -> Result<Predicate<Path>, Refused> {
     let takes: &[&str] = match against {
         Against::Nothing(_) => &["op", "subject"],
         Against::Literal(_)
@@ -248,7 +251,7 @@ fn test(
     let subject = findings.required(at, object, Object::Predicate, "subject");
     let subject = subject.and_then(|subject| path(findings, &at.key("subject"), subject));
     let test = match against {
-        Against::Nothing(test) => Some(test()),
+        Against::Nothing(test) => Ok(test()),
         Against::Literal(_)
         | Against::Comparand(_)
         | Against::Literals(_)
@@ -258,23 +261,26 @@ fn test(
             value.and_then(|value| beside(findings, &at.key("value"), value, against))
         }
     };
-    Some(Predicate::test(subject?, test?))
+    Ok(Predicate::test(subject?, test?))
 }
 
-/// Returns the path that `value`, at `at`, a predicate's subject, writes; none, with a
+/// Returns the path that `value`, at `at`, a predicate's subject, writes; refused, with a
 /// finding, where it is no text, or no path within the bounds of an expression.
-fn path(findings: &mut Findings, at: &Pointer, value: &Value) -> Option<Path> {
+fn path(findings: &mut Findings, at: &Pointer, value: &Value) -> Result<Path, Refused> {
     let text = findings.text(at, value)?;
-    Path::parse(text, bounds())
-        .map_err(|refusal| findings.add(at.clone(), refused(&refusal, text)))
-        .ok()
+    Path::parse(text, bounds()).map_err(|refusal| findings.add(at.clone(), refused(&refusal, text)))
 }
 
 /// Returns the test that `value`, at `at`, the value beside a predicate's subject, makes, of
-/// the form that it stands `against`; none, with a finding, where it is not of that form.
-fn beside(findings: &mut Findings, at: &Pointer, value: &Value, against: Against) -> Option<Test> {
+/// the form that it stands `against`; refused, with a finding, where it is not of that form.
+fn beside(
+    findings: &mut Findings,
+    at: &Pointer,
+    value: &Value,
+    against: Against,
+) -> Result<Test, Refused> {
     match against {
-        Against::Literal(test) => literal(findings, at, value).then(|| test(value.clone())),
+        Against::Literal(test) => literal(findings, at, value).map(|()| test(value.clone())),
         Against::Comparand(test) => {
             let comparand = match value {
                 Value::Number(number) => Comparand::Number(number.clone()),
@@ -282,60 +288,67 @@ fn beside(findings: &mut Findings, at: &Pointer, value: &Value, against: Against
                 Value::Null | Value::Bool(_) | Value::Array(_) | Value::Object(_) => {
                     let message = "A comparison orders its subject against a number or a text, \
                                    and this value is neither.";
-                    findings.add(at.clone(), message.to_owned());
-                    return None;
+                    return Err(findings.add(at.clone(), message.to_owned()));
                 }
             };
-            Some(test(comparand))
+            Ok(test(comparand))
         }
         Against::Literals(test) => {
             let Some(items) = value.as_array() else {
                 let message = "\"in\" and \"not_in\" look in a list of literals, and this value \
                                is no list.";
-                findings.add(at.clone(), message.to_owned());
-                return None;
+                return Err(findings.add(at.clone(), message.to_owned()));
             };
-            let literals = items.iter().enumerate().fold(true, |all, (index, item)| {
-                literal(findings, &at.index(index), item) && all
-            });
-            literals.then(|| test(items.clone()))
+            let literals = items
+                .iter()
+                .enumerate()
+                .map(|(index, item)| literal(findings, &at.index(index), item));
+            every(literals.collect()).map(|()| test(items.clone()))
         }
         Against::Text(test) => findings.text(at, value).map(|text| test(text.to_owned())),
         Against::Pattern => {
             let text = findings.text(at, value)?;
             Pattern::new(text, predicate_bounds())
                 .map_err(|refusal| findings.add(at.clone(), predicate_refused(&refusal)))
-                .ok()
                 .map(Test::Matches)
         }
-        Against::Nothing(test) => Some(test()),
+        Against::Nothing(test) => Ok(test()),
     }
 }
 
-/// Returns whether `value`, at `at`, is a literal, which holds no object with the key `$expr` at
-/// any position: a finding at each that it holds (document §4).
-fn literal(findings: &mut Findings, at: &Pointer, value: &Value) -> bool {
+/// Judges `value`, at `at`, as a literal, which holds no object with the key `$expr` at any
+/// position: refused, with a finding at each that it holds (document §4).
+fn literal(findings: &mut Findings, at: &Pointer, value: &Value) -> Result<(), Refused> {
     match form(value) {
         Form::Expression => {
             let message = "A predicate's value is a literal, and this object is an expression.";
-            findings.add(at.clone(), message.to_owned());
-            return false;
+            return Err(findings.add(at.clone(), message.to_owned()));
         }
-        Form::NoExpression => {
-            findings.add(at.clone(), NO_EXPRESSION.to_owned());
-            return false;
-        }
+        Form::NoExpression => return Err(findings.add(at.clone(), NO_EXPRESSION.to_owned())),
         Form::Literal => {}
     }
     match value {
-        Value::Object(object) => object.iter().fold(true, |all, (key, member)| {
-            literal(findings, &at.key(key), member) && all
-        }),
-        Value::Array(items) => items.iter().enumerate().fold(true, |all, (index, item)| {
-            literal(findings, &at.index(index), item) && all
-        }),
-        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => true,
+        Value::Object(object) => every(
+            object
+                .iter()
+                .map(|(key, member)| literal(findings, &at.key(key), member))
+                .collect(),
+        ),
+        Value::Array(items) => every(
+            items
+                .iter()
+                .enumerate()
+                .map(|(index, item)| literal(findings, &at.index(index), item))
+                .collect(),
+        ),
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => Ok(()),
     }
+}
+
+/// Returns the first refusal of `judged`, each of which was judged in full before it is asked;
+/// nothing where none is refused.
+fn every(judged: Vec<Result<(), Refused>>) -> Result<(), Refused> {
+    judged.into_iter().collect()
 }
 
 /// Returns the bounds of a predicate and of a pattern (bounds §2).

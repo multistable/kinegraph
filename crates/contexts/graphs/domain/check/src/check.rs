@@ -9,9 +9,8 @@ use pointer::Pointer;
 use serde_json::{Map, Value};
 
 use crate::digest::digest;
-use crate::finding::Finding;
-use crate::findings::{Findings, Object};
-use crate::forms::{self, Refused, guard, optional};
+use crate::findings::{Finding, Findings, Object, Refused};
+use crate::forms::{self, guard, optional};
 use crate::graph::{Edge, Graph, Guard, Node, Shape};
 use crate::kinds::{Carried, Checked, Core, Judged, Ports, carried};
 use crate::lock::{Key, LockFile, Manifest, Written};
@@ -142,21 +141,29 @@ pub fn check(parsed: &Parsed, lock_file: &LockFile) -> Result<Graph, Vec<Finding
 /// was read.
 fn document(findings: &mut Findings, value: &Value, lock_file: &LockFile) -> Option<Graph> {
     let at = Pointer::root();
-    let document = findings.object(&at, value, Object::Document, &DOCUMENT)?;
-    let version = findings.required(&at, document, Object::Document, "kinegraph");
+    let document = findings
+        .object(&at, value, Object::Document, &DOCUMENT)
+        .ok()?;
+    let version = findings
+        .required(&at, document, Object::Document, "kinegraph")
+        .ok();
     if version.is_some_and(|version| version.as_f64() != Some(1.0)) {
         let message = "This format is at version 1, and the document states another.";
         findings.add(at.key("kinegraph"), message.to_owned());
     }
-    let name = findings.required(&at, document, Object::Document, "name");
+    let name = findings
+        .required(&at, document, Object::Document, "name")
+        .ok();
     let name = name.and_then(|name| workflow_name(findings, &at.key("name"), name));
     if let Some(description) = document.get("description") {
-        findings.text(&at.key("description"), description);
+        findings.text(&at.key("description"), description).ok();
     }
     let input_schema = document
         .get("input_schema")
-        .and_then(|schema| findings.schema(&at.key("input_schema"), schema));
-    let nodes = findings.required(&at, document, Object::Document, "nodes");
+        .and_then(|schema| findings.schema(&at.key("input_schema"), schema).ok());
+    let nodes = findings
+        .required(&at, document, Object::Document, "nodes")
+        .ok();
     let nodes = nodes.and_then(|nodes| {
         let node = |findings: &mut Findings, at: &Pointer, value: &Value| {
             node(findings, at, value, lock_file)
@@ -174,8 +181,12 @@ fn document(findings: &mut Findings, value: &Value, lock_file: &LockFile) -> Opt
         let at = at.key("messages");
         match messages.as_array().map(Vec::is_empty) {
             Some(true) => {}
-            Some(false) => findings.add(at, "This build does not check \"messages\".".to_owned()),
-            None => findings.add(at, NOT_A_LIST.to_owned()),
+            Some(false) => {
+                findings.add(at, "This build does not check \"messages\".".to_owned());
+            }
+            None => {
+                findings.add(at, NOT_A_LIST.to_owned());
+            }
         }
     }
     let output = optional(findings, &at, document, "output", forms::value);
@@ -234,6 +245,23 @@ fn workflow_name(findings: &mut Findings, at: &Pointer, value: &Value) -> Option
     name
 }
 
+/// Judges what a node, `object` at `at`, says of itself for a reader: its label, text of 120
+/// characters at most, and its description, text.
+fn described(findings: &mut Findings, at: &Pointer, object: &Map<String, Value>) {
+    if let Some(label) = object.get("label") {
+        let label = label
+            .as_str()
+            .filter(|label| label.chars().count() <= LONGEST_LABEL);
+        if label.is_none() {
+            let message = "A label is text of 120 characters at most, and this value is not.";
+            findings.add(at.key("label"), message.to_owned());
+        }
+    }
+    if let Some(description) = object.get("description") {
+        findings.text(&at.key("description"), description).ok();
+    }
+}
+
 /// Returns a node, read beside `lock_file`; its graph's node where every field that the node
 /// needs was read.
 fn node(findings: &mut Findings, at: &Pointer, value: &Value, lock_file: &LockFile) -> ReadNode {
@@ -246,29 +274,21 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value, lock_file: &LockFi
         manifest: None,
         node: None,
     };
-    let Some(object) = findings.object(at, value, Object::Node, &NODE) else {
+    let Ok(object) = findings.object(at, value, Object::Node, &NODE) else {
         return read;
     };
-    let id = findings.required(at, object, Object::Node, "id");
-    read.id = id.and_then(|id| findings.name(&at.key("id"), id));
-    let kind = findings.required(at, object, Object::Node, "kind");
+    let id = findings.required(at, object, Object::Node, "id").ok();
+    read.id = id.and_then(|id| findings.name(&at.key("id"), id).ok());
+    let kind = findings.required(at, object, Object::Node, "kind").ok();
     let kind = kind.and_then(|kind| kind_of(findings, &at.key("kind"), kind));
-    if let Some(label) = object.get("label") {
-        let label = label
-            .as_str()
-            .filter(|label| label.chars().count() <= LONGEST_LABEL);
-        if label.is_none() {
-            let message = "A label is text of 120 characters at most, and this value is not.";
-            findings.add(at.key("label"), message.to_owned());
-        }
-    }
-    if let Some(description) = object.get("description") {
-        findings.text(&at.key("description"), description);
-    }
+    described(findings, at, object);
     let when = optional(findings, at, object, "when", guard);
     read.states_join = object.contains_key("join");
-    let join = findings.one_of(at, object, "join", &JOINS);
-    let on_error = findings.one_of(at, object, "on_error", &ON_ERROR);
+    let join = findings.one_of(at, object, "join", &JOINS).ok().flatten();
+    let on_error = findings
+        .one_of(at, object, "on_error", &ON_ERROR)
+        .ok()
+        .flatten();
     read.on_error = if object.contains_key("on_error") {
         on_error
     } else {
@@ -419,19 +439,20 @@ fn edge(findings: &mut Findings, at: &Pointer, value: &Value) -> ReadEdge {
         to: None,
         when: Ok(None),
     };
-    let Some(object) = findings.object(at, value, Object::Edge, &EDGE) else {
+    let Ok(object) = findings.object(at, value, Object::Edge, &EDGE) else {
         return read;
     };
-    let from = findings.required(at, object, Object::Edge, "from");
-    read.from = from.and_then(|from| findings.name(&at.key("from"), from));
+    let from = findings.required(at, object, Object::Edge, "from").ok();
+    read.from = from.and_then(|from| findings.name(&at.key("from"), from).ok());
     read.port = match object.get("port") {
         Some(port) => findings
             .name(&at.key("port"), port)
+            .ok()
             .map(|port| (port, at.key("port"))),
         None => Some((Name::main(), at.clone())),
     };
-    let to = findings.required(at, object, Object::Edge, "to");
-    read.to = to.and_then(|to| findings.name(&at.key("to"), to));
+    let to = findings.required(at, object, Object::Edge, "to").ok();
+    read.to = to.and_then(|to| findings.name(&at.key("to"), to).ok());
     read.when = optional(findings, at, object, "when", guard);
     read
 }
