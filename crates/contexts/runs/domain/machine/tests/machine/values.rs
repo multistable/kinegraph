@@ -1,37 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A run that reads its values, against document §4 and §6, kinds §2, types §2.6, errors §3.1 and §3.3 and foundations §2.3: a transform's value that holds expressions, what each expression reads, an expression that fails, and the output, worked out as the run completes.
 
-use std::num::NonZeroU32;
 use std::time::Duration;
 
-use graphs::{EngineErrorType, Name};
-use kinegraph_machine::{Step, root_tag, timer_key};
-use runs::{Command, Ended, Error, Firing, Occurrence, Reached, RunId, State, Status, TimerName};
+use graphs::EngineErrorType;
+use runs::{Ended, Error, Occurrence, Reached, State, Status};
 use serde_json::{Value, json};
 
-use crate::{document, graph, now, started, step, step_at};
+use crate::{document, ended, graph, now, reached, started, step, step_at, wait_timer};
 
 /// Returns the payload that `node` emitted in the run of `state`, where it emitted one.
 fn emitted<'s>(state: &'s State, node: &str) -> Option<&'s Value> {
     (state.tokens.iter())
         .find(|token| token.node.0 == node)
         .map(|token| &token.payload)
-}
-
-/// Returns the phase, with what it holds, that the firing of `node` has reached in the run of `state`.
-fn reached<'s>(state: &'s State, node: &str) -> &'s Reached {
-    &state.firings[&Firing {
-        node: Name(node.to_owned()),
-        tag: root_tag(),
-    }]
-}
-
-/// Returns how the step ended its run, where it asked `finish`.
-fn ended(step: &Step) -> Option<&Ended> {
-    step.commands.iter().find_map(|command| match command {
-        Command::Finish { key: _, ended } => Some(ended),
-        Command::Run(_) | Command::SetTimer { key: _, at: _ } => None,
-    })
 }
 
 /// Asserts that `error` is of `error_type`, with `details`.
@@ -110,14 +92,9 @@ fn a_node_s_expression_reads_each_source_that_it_is_given() {
     let waiting = step(&graph, None, &started("start", input.clone()))
         .unwrap()
         .state;
-    let key = timer_key(
-        &RunId("r1".to_owned()),
-        &Name("hold".to_owned()),
-        &root_tag(),
-        TimerName::Wait,
-        NonZeroU32::MIN,
-    );
-    let fired = Occurrence::TimerFired { key };
+    let fired = Occurrence::TimerFired {
+        key: wait_timer("hold"),
+    };
     let made = step_at(
         &graph,
         Some(&waiting),
@@ -139,6 +116,41 @@ fn a_node_s_expression_reads_each_source_that_it_is_given() {
             "sources": ["input", "steps", "now", "run", "space"],
             "steps": ["start", "hold"]
         }}))
+    );
+}
+
+/// A node's source says, of a node that was skipped and of one whose upstream failed, which of the two it is, each by its own field (document §4).
+///
+/// Scenario: two triggers, `start` and `other`, the run started from `start`, so that `other` is skipped; a transform `f` after `start` whose value `$number("x")` fails as it runs, and a transform `g` after `f`, whose upstream so fails; and a transform `r` that joins `other` and `g` by `all_done` and reads, of each, `skipped` and `upstream_failed`.
+///
+/// Expected behavior:
+/// - `other` is skipped and `g` upstream failed;
+/// - `r` emits `[true, false, false, true]`: `other` skipped and not upstream failed, and `g` not skipped and upstream failed.
+#[test]
+fn a_node_s_source_says_whether_it_was_skipped_or_its_upstream_failed() {
+    let value = json!({"$expr": "[steps.other.skipped, steps.other.upstream_failed, steps.g.skipped, steps.g.upstream_failed]"});
+    let graph = graph(&document(
+        &json!([
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "other", "kind": "on_start@1"},
+            {"id": "f", "kind": "transform@1", "with": {"value": {"$expr": "$number(\"x\")"}}},
+            {"id": "g", "kind": "transform@1", "with": {"value": 1}},
+            {"id": "r", "kind": "transform@1", "join": "all_done", "with": {"value": value}}
+        ]),
+        &json!([
+            {"from": "start", "to": "f"},
+            {"from": "f", "to": "g"},
+            {"from": "other", "to": "r"},
+            {"from": "g", "to": "r"}
+        ]),
+        None,
+    ));
+    let made = step(&graph, None, &started("start", json!({}))).unwrap();
+    assert_eq!(reached(&made.state, "other"), &Reached::Skipped);
+    assert_eq!(reached(&made.state, "g"), &Reached::UpstreamFailed);
+    assert_eq!(
+        emitted(&made.state, "r"),
+        Some(&json!({"value": [true, false, false, true]}))
     );
 }
 

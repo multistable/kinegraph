@@ -2,36 +2,16 @@
 //! A wait and its timer, against machine §5.2, §5.5 and §6 and kinds §4: the step that fires a wait sets its timer and holds the run open, and the step that takes the timer's `timer_fired` settles the wait, emits, and goes on.
 
 use std::collections::BTreeSet;
-use std::num::NonZeroU32;
 
 use graphs::Name;
-use kinegraph_machine::{finish_key, root_tag, timer_key};
+use kinegraph_machine::finish_key;
 use runs::{
-    AttemptKey, Command, Ended, Firing, Instant, Occurrence, OpenTimer, Reached, RunId, Settlement,
-    State, Status, Taken, TimerKey, TimerName,
+    Command, Ended, Instant, Occurrence, OpenTimer, Reached, RunId, Settlement, State, Status,
+    Taken, TimerName,
 };
 use serde_json::json;
 
-use crate::{graph, now, started, step, step_at};
-
-/// Returns the firing of `node` under the root tag.
-fn firing(node: &str) -> Firing {
-    Firing {
-        node: Name(node.to_owned()),
-        tag: root_tag(),
-    }
-}
-
-/// Returns the key of the first wait timer of the firing of `node` in the run `r1`.
-fn key(node: &str) -> TimerKey {
-    timer_key(
-        &RunId("r1".to_owned()),
-        &Name(node.to_owned()),
-        &root_tag(),
-        TimerName::Wait,
-        NonZeroU32::MIN,
-    )
-}
+use crate::{firing, graph, now, settled, started, step, step_at, wait_timer};
 
 /// Returns the instant written `text`.
 fn at(text: &str) -> Instant {
@@ -75,18 +55,18 @@ fn a_wait_sets_its_timer_and_holds_the_run_open() {
     assert_eq!(
         made.commands,
         vec![Command::SetTimer {
-            key: key("hold"),
+            key: wait_timer("hold"),
             at: end
         }]
     );
-    assert_eq!(key("hold").0, r#"["r1",["hold",[]],"wait",1]"#);
+    assert_eq!(wait_timer("hold").0, r#"["r1",["hold",[]],"wait",1]"#);
     let timer = OpenTimer {
         name: TimerName::Wait,
         firing: firing("hold"),
         set_at: now(),
         at: end,
     };
-    assert_eq!(made.state.timers.get(&key("hold")), Some(&timer));
+    assert_eq!(made.state.timers.get(&wait_timer("hold")), Some(&timer));
     assert_eq!(made.state.firings[&firing("hold")], Reached::Running);
     assert_eq!(made.state.firings[&firing("done")], Reached::Pending);
     assert_eq!(made.state.status, Status::Running);
@@ -102,7 +82,9 @@ fn a_wait_sets_its_timer_and_holds_the_run_open() {
 /// - `done` has succeeded, the run has completed, and the one command is `finish`, completed with `{"done": true}`.
 #[test]
 fn a_wait_s_timer_settles_it_and_emits_when_it_resumed_and_how_long_it_waited() {
-    let fired = Occurrence::TimerFired { key: key("hold") };
+    let fired = Occurrence::TimerFired {
+        key: wait_timer("hold"),
+    };
     let resumed = at("2026-12-22T09:30:05Z");
     let made = step_at(&held(), Some(&waiting()), &fired, resumed).unwrap();
     let active = BTreeSet::from([Name::main()]);
@@ -125,11 +107,9 @@ fn a_wait_s_timer_settles_it_and_emits_when_it_resumed_and_how_long_it_waited() 
     );
     assert!(token.payload["waited_seconds"].is_i64());
     assert!(made.state.timers.is_empty());
-    assert!(
-        made.state
-            .taken
-            .contains(&Taken::TimerFired { key: key("hold") })
-    );
+    assert!(made.state.taken.contains(&Taken::TimerFired {
+        key: wait_timer("hold")
+    }));
     assert_eq!(
         made.state.firings[&firing("done")],
         Reached::Succeeded { active }
@@ -156,17 +136,18 @@ fn a_wait_s_timer_settles_it_and_emits_when_it_resumed_and_how_long_it_waited() 
 #[test]
 fn an_occurrence_that_names_nothing_open_changes_nothing() {
     let waiting = waiting();
-    let never = Occurrence::TimerFired { key: key("done") };
-    let settled = Occurrence::AttemptSettled {
-        key: AttemptKey(r#"["r1",["done",[]],1]"#.to_owned()),
-        settlement: Settlement::Result(json!({})),
+    let never = Occurrence::TimerFired {
+        key: wait_timer("done"),
     };
-    for occurrence in [never, settled] {
+    let unopened = settled("done", 1, Settlement::Result(json!({})));
+    for occurrence in [never, unopened] {
         let made = step(&held(), Some(&waiting), &occurrence).unwrap();
         assert_eq!(made.state, waiting, "{occurrence:?}");
         assert!(made.commands.is_empty(), "{occurrence:?}");
     }
-    let fired = Occurrence::TimerFired { key: key("hold") };
+    let fired = Occurrence::TimerFired {
+        key: wait_timer("hold"),
+    };
     let once = step(&held(), Some(&waiting), &fired).unwrap().state;
     let again = step(&held(), Some(&once), &fired).unwrap();
     assert_eq!(again.state, once);
@@ -199,11 +180,18 @@ fn a_timer_that_fires_for_a_closed_firing_changes_nothing() {
     for reached in closed_phases {
         let mut closed = waiting();
         closed.firings.insert(firing("hold"), reached.clone());
-        let fired = Occurrence::TimerFired { key: key("hold") };
+        let fired = Occurrence::TimerFired {
+            key: wait_timer("hold"),
+        };
         let made = step(&held(), Some(&closed), &fired).unwrap();
         assert_eq!(made.state, closed, "{reached:?}");
-        assert!(made.state.timers.contains_key(&key("hold")), "{reached:?}");
-        let taken = Taken::TimerFired { key: key("hold") };
+        assert!(
+            made.state.timers.contains_key(&wait_timer("hold")),
+            "{reached:?}"
+        );
+        let taken = Taken::TimerFired {
+            key: wait_timer("hold"),
+        };
         assert!(!made.state.taken.contains(&taken), "{reached:?}");
         assert_eq!(made.commands, Vec::new(), "{reached:?}");
     }
@@ -231,18 +219,20 @@ fn a_wait_that_fires_in_a_timer_s_step_sets_its_timer_from_that_step_s_now() {
     let waiting = step(&graph, None, &started("start", json!({})))
         .unwrap()
         .state;
-    let fired = Occurrence::TimerFired { key: key("first") };
+    let fired = Occurrence::TimerFired {
+        key: wait_timer("first"),
+    };
     let late = at("2026-12-21T09:31:07Z");
     let made = step_at(&graph, Some(&waiting), &fired, late).unwrap();
     let end = at("2026-12-21T09:33:07Z");
     assert_eq!(
         made.commands,
         vec![Command::SetTimer {
-            key: key("second"),
+            key: wait_timer("second"),
             at: end
         }]
     );
-    let timer = &made.state.timers[&key("second")];
+    let timer = &made.state.timers[&wait_timer("second")];
     assert_eq!((timer.set_at, timer.at), (late, end));
 }
 
@@ -274,11 +264,11 @@ fn waits_set_their_timers_in_the_document_s_order() {
         made.commands,
         vec![
             Command::SetTimer {
-                key: key("late"),
+                key: wait_timer("late"),
                 at: at("2026-12-21T09:32:00Z")
             },
             Command::SetTimer {
-                key: key("early"),
+                key: wait_timer("early"),
                 at: at("2026-12-21T09:31:00Z")
             },
         ]
@@ -301,7 +291,9 @@ fn a_snapshot_with_a_timer_open_is_read_back_as_itself() {
         serde_json::to_string(&snapshot).unwrap(),
         serde_json::to_string(&live).unwrap()
     );
-    let fired = Occurrence::TimerFired { key: key("hold") };
+    let fired = Occurrence::TimerFired {
+        key: wait_timer("hold"),
+    };
     assert_eq!(
         step(&held(), Some(&snapshot), &fired),
         step(&held(), Some(&live), &fired)

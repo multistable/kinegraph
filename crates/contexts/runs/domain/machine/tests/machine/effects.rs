@@ -7,10 +7,10 @@ use graphs::{EngineErrorType, ErrorType, Name};
 use kinegraph_machine::{
     KindSchema, NotApplied, NotCarriedOut, Step, attempt_key, job_key, root_tag,
 };
-use runs::{Attempt, Command, Firing, OpenJob, Reached, RunId, State, Status};
+use runs::{Attempt, Command, OpenJob, Reached, RunId, State, Status};
 use serde_json::{Map, Value, json};
 
-use crate::{graph_beside, now, started, step};
+use crate::{firing, graph_beside, now, reached, started, step};
 
 /// Returns the manifest of the effect `shop.refund`: `order_id`, `cents` and `note` take expressions, `a/b~c` an expression of any type, and `shape` a schema, which states the `detail` that `main` emits; `order_id` is required; `main` emits an object with a text `refund_id`; it states `shop.busy`, with no `details`, and `shop.refused`, whose `details` hold a text `reason`; and it tries its work three times, the second a second and a half after the first.
 pub(crate) fn refund() -> Value {
@@ -68,19 +68,6 @@ pub(crate) fn refunding(with: &Value, more: &Value) -> Value {
         ],
         "edges": [{"from": "start", "to": "refund"}, {"from": "refund", "to": "after"}]
     })
-}
-
-/// Returns the firing of `node` under the root tag.
-pub(crate) fn firing(node: &str) -> Firing {
-    Firing {
-        node: Name(node.to_owned()),
-        tag: root_tag(),
-    }
-}
-
-/// Returns the phase, with what it holds, that the firing of `node` has reached in the run of `state`.
-pub(crate) fn reached<'s>(state: &'s State, node: &str) -> &'s Reached {
-    &state.firings[&firing(node)]
 }
 
 /// Returns the attempts that `step` asks `run` for, in order.
@@ -175,8 +162,8 @@ fn an_effect_asks_for_its_first_attempt_with_its_configuration_worked_out() {
 ///
 /// Expected behavior:
 /// - the first fails with `expression.failed` at `/nodes/1/with/a~1b~0c`, the field's name written as RFC 6901 writes a token;
-/// - the second with `config.violated`, whose `details` are `{"at": "/cents", "expected": "\"type\": \"integer\"", "found": "string"}`;
-/// - the third with `config.violated` at `/order_id`, expecting `"required": ["order_id"]`, with `missing` found;
+/// - the second with `config.violated`, whose `details` are `{"at": "/cents", "expected": "an integer", "found": "string"}`;
+/// - the third with `config.violated` at `/order_id`, expecting "this key, which is required", with `missing` found;
 /// - the fourth with the violation of the second, at `/cents`, which comes first in the validator's order, before `/order_id`;
 /// - in each, no `run` is asked for, no job is open, and the run fails with `run.unanswered_failure`.
 #[test]
@@ -192,19 +179,19 @@ fn an_effect_whose_configuration_cannot_be_worked_out_or_does_not_pass_fails_bef
             "a text where an integer is taken",
             json!({"order_id": {"$expr": "input.order"}, "cents": {"$expr": "input.cents"}}),
             EngineErrorType::ConfigViolated,
-            json!({"at": "/cents", "expected": "\"type\": \"integer\"", "found": "string"}),
+            json!({"at": "/cents", "expected": "an integer", "found": "string"}),
         ),
         (
             "a required field left out",
             json!({"order_id": {"$expr": "input.none"}}),
             EngineErrorType::ConfigViolated,
-            json!({"at": "/order_id", "expected": "\"required\": [\"order_id\"]", "found": "missing"}),
+            json!({"at": "/order_id", "expected": "this key, which is required", "found": "missing"}),
         ),
         (
             "two keywords unmet",
             json!({"order_id": {"$expr": "input.none"}, "cents": {"$expr": "input.cents"}}),
             EngineErrorType::ConfigViolated,
-            json!({"at": "/cents", "expected": "\"type\": \"integer\"", "found": "string"}),
+            json!({"at": "/cents", "expected": "an integer", "found": "string"}),
         ),
     ];
     for (case, with, error_type, details) in cases {

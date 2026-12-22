@@ -18,7 +18,7 @@ pub(crate) enum Written<'v> {
     NoExpression,
 }
 
-/// Why a value or a guard could not be worked out: the expression or the guard at `position` failed as it ran, or a guard gave no boolean (types §2.4); or its text is no expression that this build reads, which the start refuses, so that none is met in a run.
+/// Why a value or a guard could not be worked out: the expression or the guard at `position` failed as it ran, or a guard gave no boolean (types §2.4); or its text is no expression that this build reads, which the check refuses before a graph is made.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Failed {
     /// Where the expression stands: a JSON Pointer into the document.
@@ -88,7 +88,7 @@ fn gather<'v>(value: &'v Value, at: &Pointer, found: &mut Vec<(Pointer, Written<
 ///
 /// # Errors
 ///
-/// Returns where the first expression in the document's order that fails as it runs stands, or one whose text this build does not read, which the start refuses (document §4, types §2.4).
+/// Returns where the first expression in the document's order that fails as it runs stands, or one whose text this build does not read, which the check refuses before a graph is made (document §4, types §2.4).
 pub(crate) fn resolve(value: &Value, at: &Pointer, data: &Value) -> Result<Option<Value>, Failed> {
     let failed = || Failed {
         position: at.clone(),
@@ -126,8 +126,17 @@ pub(crate) fn resolve(value: &Value, at: &Pointer, data: &Value) -> Result<Optio
 ///
 /// # Errors
 ///
-/// Returns `at` where the expression fails as it runs, or where its text is no expression that this build reads, which the start refuses, so that none is met in a run.
-pub(crate) fn evaluate(text: &str, at: &Pointer, data: &Value) -> Result<Option<Value>, Failed> {
+/// Returns `at` where the expression fails as it runs, or where its text is no expression that this build reads, which the check refuses before a graph is made.
+fn evaluate(text: &str, at: &Pointer, data: &Value) -> Result<Option<Value>, Failed> {
+    parse(text)
+        .and_then(|expression| expression.evaluate(data).ok())
+        .ok_or_else(|| Failed {
+            position: at.clone(),
+        })
+}
+
+/// Returns the expression whose text is `text`, as `JSONata` parses it within the bounds of an expression (bounds §2), or none where it reads none. Only a value read as the document writes it is parsed here: the graph gives every other expression parsed, and the check refuses one that it cannot parse before a graph is made.
+pub(crate) fn parse(text: &str) -> Option<Expression> {
     Expression::parse(
         text,
         jsonata::Bounds {
@@ -136,8 +145,4 @@ pub(crate) fn evaluate(text: &str, at: &Pointer, data: &Value) -> Result<Option<
         },
     )
     .ok()
-    .and_then(|expression| expression.evaluate(data).ok())
-    .ok_or_else(|| Failed {
-        position: at.clone(),
-    })
 }
