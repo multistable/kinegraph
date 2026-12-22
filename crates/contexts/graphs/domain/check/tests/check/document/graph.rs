@@ -69,14 +69,14 @@ fn a_document_of_the_four_kinds_is_a_graph_of_its_nodes_in_order() {
 }
 
 /// A node's ports are a choice's cases' in their order and then its default, each once, and
-/// `main` of any other node.
+/// `main` of any other node; and then `error`, of every node.
 ///
 /// Scenario: the switch of the document is given a second case, `small`, which its default
 /// names too, and a third, `medium`, whose edge enters the wait, which names its join.
 ///
 /// Expected behavior:
-/// - the switch's ports are `large`, `small` and `medium`;
-/// - the start's, the transform's and the wait's are `main`.
+/// - the switch's ports are `large`, `small`, `medium` and `error`;
+/// - the start's, the transform's and the wait's are `main` and `error`.
 #[test]
 fn a_choice_s_ports_are_its_cases_and_its_default_each_once() {
     let cases = json!([
@@ -91,10 +91,10 @@ fn a_choice_s_ports_are_its_cases_and_its_default_each_once() {
     let ports = |id: &str| graph.node(&name(id)).unwrap().ports().to_vec();
     assert_eq!(
         ports("route"),
-        [name("large"), name("small"), name("medium")]
+        [name("large"), name("small"), name("medium"), name("error")]
     );
     for id in ["start", "amount", "hold"] {
-        assert_eq!(ports(id), [name("main")]);
+        assert_eq!(ports(id), [name("main"), name("error")]);
     }
 }
 

@@ -189,7 +189,8 @@ impl Node {
     }
 
     /// Returns the node's ports, each once: of a choice, its cases' in their order, then its
-    /// default; of an effect, `main` and then `error` (manifest §3); of any other node, `main`.
+    /// default; of any other node, `main`; and then `error`, by which the node's failure leaves
+    /// (foundations §2.2, manifest §3).
     #[must_use]
     pub fn ports(&self) -> &[Name] {
         &self.ports

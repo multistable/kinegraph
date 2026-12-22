@@ -132,8 +132,9 @@ impl Core {
     /// Judges `with`, a node's configuration at `at`, as the kind takes it, and returns the
     /// node's ports, each once, with where a finding of it points, and its shape, each as it was
     /// judged: of a switch, the ports at the first case or the default that names each, in the
-    /// order written; of the others, `main`, at the node. `with` is an empty object where the
-    /// node writes none, at the node.
+    /// order written; of the others, `main`, at the node; and then `error`, at the node, by which
+    /// its failure leaves (foundations §2.2). `with` is an empty object where the node writes
+    /// none, at the node.
     pub(crate) fn configuration(
         self,
         findings: &mut Findings,
@@ -141,7 +142,6 @@ impl Core {
         with: &Value,
     ) -> Judged {
         let what = Object::Configuration(self.name());
-        let main = Some(vec![(Name::main(), at.clone())]);
         let takes: &[&str] = match self {
             Self::OnStart => &["event_schema", "input_mapping"],
             Self::Transform => &["value", "value_schema"],
@@ -181,12 +181,37 @@ impl Core {
                     })
                 })
             }
-            Self::Switch => return switch(findings, at, object),
+            Self::Switch => {
+                let Judged { ports, shape } = switch(findings, at, object);
+                return Judged {
+                    ports: ports.map(|ports| failing(ports, at)),
+                    shape,
+                };
+            }
             Self::Wait => wait(findings, at, object)
                 .map(|duration_seconds| Shape::Wait(Wait { duration_seconds })),
         };
-        Judged { ports: main, shape }
+        let ports = Some(failing(vec![(Name::main(), at.clone())], at));
+        Judged { ports, shape }
     }
+}
+
+/// Returns `ports`, a node's own, at `at`, with the port `error` after them.
+fn failing(mut ports: Ports, at: &Pointer) -> Ports {
+    ports.push((Name::error(), at.clone()));
+    ports
+}
+
+/// Adds a finding at `at` where `port`, which a switch's case or `default_port` names, is
+/// `error`, which neither names (kinds §2); returns whether it is.
+fn names_error(findings: &mut Findings, at: &Pointer, port: &Name) -> bool {
+    let error = *port == Name::error();
+    if error {
+        let message = "Neither a case nor \"default_port\" names the port \"error\", by which a \
+                       node's failure leaves.";
+        findings.add(at.clone(), message.to_owned());
+    }
+    error
 }
 
 /// Returns whether `seconds` is a wait's length: a whole number from 1 to 2,592,000 (kinds §4).
@@ -196,7 +221,7 @@ fn within(seconds: f64) -> bool {
 
 /// Judges a switch's configuration, and returns its ports and what it chooses by: its ports, each
 /// case's, then the default where no case names it, none where `cases` is left out, empty or no
-/// list, or a case or a port is refused, whatever the default names; and its cases in their
+/// list, or a case or a port is refused, or names `error`, whatever the default names; and its cases in their
 /// order, its default port and its mode, `first_match` where it leaves it out, where each was
 /// taken (kinds §2).
 fn switch(findings: &mut Findings, at: &Pointer, object: &Map<String, Value>) -> Judged {
@@ -217,7 +242,10 @@ fn switch(findings: &mut Findings, at: &Pointer, object: &Map<String, Value>) ->
     let mut default_port = Some(None);
     if let Some(default) = object.get("default_port") {
         let at = at.key("default_port");
-        if let Some(port) = findings.name(&at, default) {
+        if let Some(port) = findings
+            .name(&at, default)
+            .filter(|port| !names_error(findings, &at, port))
+        {
             if let Some(ports) = ports.as_mut()
                 && ports.iter().all(|(named, _)| *named != port)
             {
@@ -274,7 +302,8 @@ fn cases(
         let when = when.and_then(|when| guard(findings, &at.key("when"), when));
         let port = findings.required(&at, case, Object::Case, "port");
         let at = at.key("port");
-        let Some(port) = port.and_then(|port| findings.name(&at, port)) else {
+        let port = port.and_then(|port| findings.name(&at, port));
+        let Some(port) = port.filter(|port| !names_error(findings, &at, port)) else {
             whole = false;
             cases = None;
             continue;
