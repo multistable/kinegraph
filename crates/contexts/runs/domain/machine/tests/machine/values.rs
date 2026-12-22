@@ -154,6 +154,32 @@ fn a_node_s_source_says_whether_it_was_skipped_or_its_upstream_failed() {
     );
 }
 
+/// A read of a node gives only what it emitted on a port that leads to the reader: a node that only another's `error` edge reaches reads no `output` of it, though that node emitted on `main` (types §2.2, rule 4).
+///
+/// Scenario: a start, a transform `t` after it that says `on_error: continue` and succeeds, emitting `{"value": 1}` on `main`, which no edge leaves; and a transform `r` that only `t`'s `error` edge enters, under `all_done`, whose value reads `steps.t.output`.
+///
+/// Expected behavior:
+/// - `t` succeeds and `r` fires, since its one in-edge is not taken and `all_done` takes that;
+/// - `r` emits `{}`: `steps.t.output` gives no value, so its value gives none.
+#[test]
+fn a_node_reads_no_output_of_a_node_whose_error_edge_alone_leads_to_it() {
+    let graph = graph(&document(
+        &json!([
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "t", "kind": "transform@1", "on_error": "continue", "with": {"value": 1}},
+            {"id": "r", "kind": "transform@1", "join": "all_done", "with": {"value": {"$expr": "steps.t.output"}}}
+        ]),
+        &json!([
+            {"from": "start", "to": "t"},
+            {"from": "t", "port": "error", "to": "r"}
+        ]),
+        None,
+    ));
+    let made = step(&graph, None, &started("start", json!({}))).unwrap();
+    assert_eq!(emitted(&made.state, "t"), Some(&json!({"value": 1})));
+    assert_eq!(emitted(&made.state, "r"), Some(&json!({})));
+}
+
 /// An expression that fails as it runs fails its transform's firing with `expression.failed`, at the expression's position; a firing that failed and that nothing answers for fails the run with `run.unanswered_failure`, and a node that says `on_error: continue` answers for its own (kinds §2, errors §3.1, §3.3, foundations §2.3).
 ///
 /// Scenario: a start with the input `{"cents": "text"}`, a transform `f` after it whose value is `{"a": [1, {"$expr": "input.cents + 1"}]}`, and a literal transform `g` after `f`; started once as written, and once with `f` saying `on_error: continue`; and each again with `f`'s list opening with an expression that gives no value, `{"a": [{"$expr": "input.none"}, {"$expr": "input.cents + 1"}]}`, so that the position counts the items as the document writes them.
@@ -270,16 +296,18 @@ fn a_run_completes_with_its_output_worked_out() {
 
 /// A run that would complete and whose output cannot be worked out fails with `run.no_output`, at the position of what could not be: an output that is an expression and gives no value, or an expression in it that fails; and a failure that nothing answered comes before it (foundations §2.3, errors §3.3).
 ///
-/// Scenario: a start and a literal transform `t` after it, with the output `{"$expr": "input.none"}`; with `{"a": [{"$expr": "$number(\"x\")"}]}`; with `{"a": [{"$expr": "input.none"}, {"$expr": "$number(\"x\")"}]}`, whose first item gives no value; and the second output again with `t` failing, as `$number("y")`.
+/// Scenario: a start and a literal transform `t` after it, with the output `{"$expr": "input.none"}`; with `{"a": [{"$expr": "$number(\"x\")"}]}`; with `{"a": [{"$expr": "input.none"}, {"$expr": "$number(\"x\")"}]}`, whose first item gives no value; with `{"b": [fail, fail], "a": fail}`, each `fail` being `$number("x")`, written against the keys' order; with that output where `a` is the literal 1; and the second output again with `t` failing, as `$number("y")`.
 ///
 /// Expected behavior:
 /// - the first run fails with `run.no_output`, whose `details` are `{"position": "/output"}`;
 /// - the second with `run.no_output` at `/output/a/0`;
 /// - the third at `/output/a/1`, counting the items as the document writes them;
-/// - the fourth with `run.unanswered_failure`, naming `t`.
+/// - the fourth at `/output/a`, and the fifth at `/output/b/0`: of several failures, the first is named, an object's members taken by their keys and a list's items in their order;
+/// - the sixth with `run.unanswered_failure`, naming `t`.
 #[test]
 fn an_output_that_cannot_be_worked_out_fails_the_run() {
-    let failing = json!({"a": [{"$expr": "$number(\"x\")"}]});
+    let fail = json!({"$expr": "$number(\"x\")"});
+    let failing = json!({"a": [fail]});
     let cases = [
         (
             json!(1),
@@ -298,6 +326,18 @@ fn an_output_that_cannot_be_worked_out_fails_the_run() {
             json!({"a": [{"$expr": "input.none"}, {"$expr": "$number(\"x\")"}]}),
             EngineErrorType::RunNoOutput,
             json!({"position": "/output/a/1"}),
+        ),
+        (
+            json!(1),
+            json!({"b": [fail, fail], "a": fail}),
+            EngineErrorType::RunNoOutput,
+            json!({"position": "/output/a"}),
+        ),
+        (
+            json!(1),
+            json!({"b": [fail, fail], "a": 1}),
+            EngineErrorType::RunNoOutput,
+            json!({"position": "/output/b/0"}),
         ),
         (
             json!({"$expr": "$number(\"y\")"}),

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The start (machine §5.1): the first state of a run, from its `started`.
+//! The start (machine §5.1): the first state of a run, from its `started`; and, in [`judging`], how a start is judged before it becomes one (starts §2).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -10,6 +10,8 @@ use runs::{Edition, Firing, Instant, Reached, RunId, State, Status};
 use serde_json::{Value, json};
 
 use crate::{NotApplied, ready, root_tag};
+
+pub(crate) mod judging;
 
 /// What a `started` carries, borrowed from it.
 pub(crate) struct Started<'o> {

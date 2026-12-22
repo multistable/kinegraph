@@ -17,7 +17,7 @@ from jobs import ASKED_AT, ENDING, NAMED, beat, by_call, calls, instant, job, jo
 from pydantic import JsonValue
 from shop import EXAMPLES, ORDER, Order, Slip
 
-from kinegraph import Effect, Job, NotServed, Worker, effect, worker
+from kinegraph import Effect, Job, NotServed, Worker, effect, serving
 
 # The first wait before a refused call is asked again, as the tests make it.
 FIRST_WAIT = 0.01
@@ -73,9 +73,9 @@ DATA_KEY = "a-key-of-the-data"
 @pytest.fixture(autouse=True)
 def quick(monkeypatch: pytest.MonkeyPatch) -> None:
     """Makes a worker's beats and waits short, and starts its program with no argument."""
-    monkeypatch.setattr(worker, "_BEAT_SECONDS", 0.05)
-    monkeypatch.setattr(worker, "_FIRST_WAIT", FIRST_WAIT)
-    monkeypatch.setattr(worker, "_LAST_WAIT", 0.02)
+    monkeypatch.setattr(serving, "_BEAT_SECONDS", 0.05)
+    monkeypatch.setattr(serving, "_FIRST_WAIT", FIRST_WAIT)
+    monkeypatch.setattr(serving, "_LAST_WAIT", 0.02)
     monkeypatch.setattr("sys.argv", ["worker"])
     for listed in (STARTED, CANCELLED, ENDED, TOGETHER, ASKED_AT):
         listed.clear()

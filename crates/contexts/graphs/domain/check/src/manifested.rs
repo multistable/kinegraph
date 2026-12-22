@@ -25,15 +25,15 @@ use serde_json::{Map, Value};
 use validator::{Unmet, Validator};
 
 use crate::attempts;
-use crate::findings::{Findings, Object};
+use crate::findings::{Findings, Object, Refused};
 use crate::forms::Form;
 use crate::forms::form;
 use crate::forms::takes::{self, Because, Position, Takes};
 use crate::graph::{Effect, Formed, Shape};
 use crate::kinds::Ports;
 use crate::lock::Manifest;
-use crate::lock::config::{self, Reading};
 use crate::lock::schemas;
+use crate::read::{self, Reading, Schema};
 
 /// Judges a node of an effect, `object` at `at`, whose kind and version are `written`, by the
 /// kind's `manifest`, and returns its ports, `main` and `error` (manifest §3), at the node, and
@@ -77,7 +77,7 @@ pub(crate) fn judge(
     }
     let configuration = stated.get("config").and_then(|config| {
         let empty = Value::Object(Map::new());
-        let validator = manifest.config();
+        let validator = manifest.schemas().config.as_ref().map(Schema::validator);
         match object.get("with") {
             Some(with) => configuration(findings, &at.key("with"), with, config, stated, validator),
             None => configuration(findings, at, &empty, config, stated, validator),
@@ -87,7 +87,8 @@ pub(crate) fn judge(
         .into_iter()
         .map(|port| (port, at.clone()))
         .collect();
-    let shape = configuration.and_then(|configuration| effect(object, manifest, configuration));
+    let shape = configuration
+        .and_then(|configuration| effect(findings, at, object, manifest, configuration));
     (ports, shape)
 }
 
@@ -257,7 +258,7 @@ fn kind(value: &Value) -> &'static str {
 /// for a position of a port, or an example's field, holds at any of its positions and may not
 /// hold once it is put in whole at that position of `main`'s schema, where types §2.1 reads it
 /// on its own, as [`unstated`] says; and, where it holds none, the findings of what the
-/// validator does not read in it, as `config.rs` reads a schema (manifest §3): one judge of
+/// validator does not read in it, as `read.rs` reads a schema (manifest §3): one judge of
 /// both. A value of `enum`, `const`, `default` or `examples` is no position. Returns whether it
 /// is refused for neither.
 pub(crate) fn stated_schema(
@@ -274,7 +275,36 @@ pub(crate) fn stated_schema(
             }
         }
     });
-    holds_none && config::read(findings, at, schema, Reading::Stated).is_some()
+    holds_none && read::schema(findings, at, schema, Reading::Stated).is_ok()
+}
+
+/// Returns `main`, the schema of a manifest's port `main` with its validator, with each
+/// position that `x-stated-by` leaves to a node taking the schema that `stated` gives its
+/// field, or `{}`, the schema of `unknown`, where it gives none (manifest §3, types §2.1):
+/// `main` itself where it leaves no position to a node; else the two read as one, once, both of
+/// 2020-12, the one draft of a port's schema that leaves a position to a node. A node's effect
+/// and an example are held by this one road. Refused, with a finding at `at`, the configuration
+/// that states them, where the validator does not read them as one.
+pub(crate) fn stated_main(
+    findings: &mut Findings,
+    at: &Pointer,
+    main: &Schema,
+    stated: &BTreeMap<String, Map<String, Value>>,
+) -> Result<Schema, Refused> {
+    let mut marked = false;
+    let schema = schemas::replaced(main.written(), &mut |position| {
+        let field = position.get("x-stated-by")?.as_str()?;
+        marked = true;
+        Some(stated.get(field).cloned().unwrap_or_default())
+    });
+    if !marked {
+        return Ok(main.clone());
+    }
+    // No input reaches a refusal here. `main` was read whole, each position that it leaves to a
+    // node holding `x-stated-by` alone, and each stated schema alone, with no reference, base,
+    // anchor or `$schema`; so a reference in `main` resolves outside every such position, or at
+    // one, which a stated schema replaces whole, and the two are read as one wherever each was.
+    read::schema(findings, at, &schema, Reading::Composed)
 }
 
 /// Returns the finding of `keyword` at a position of a schema that a node states for a position of
@@ -327,37 +357,33 @@ pub(crate) fn stated_by(stated: &Map<String, Value>) -> BTreeSet<String> {
 ///
 /// None where a value that it reads is not of its form, and only then: the lock file's check
 /// refuses such a value in the manifest, and [`judge`] in the node, each with a finding, so a
-/// node of no shape always stands beside a finding, and the check never refuses with none.
+/// node of no shape always stands beside a finding, and the check never refuses with none. A
+/// manifest in a lock file that was taken has each of its schemas read, and a node whose field
+/// is refused, a stated schema among them, has no configuration to give one.
 fn effect(
+    findings: &mut Findings,
+    at: &Pointer,
     object: &Map<String, Value>,
     manifest: &Manifest,
     configuration: BTreeMap<String, Formed>,
 ) -> Option<Shape> {
     let stated = manifest.written();
-    let schema = stated
-        .get("ports")
-        .and_then(|ports| ports.get("main"))
-        .and_then(|main| main.get("schema"))
-        .and_then(Value::as_object)?;
+    let read = manifest.schemas();
     let with = object.get("with").and_then(Value::as_object);
-    let mut formed = true;
-    let main_schema = schemas::replaced(schema, &mut |position| {
-        let field = position.get("x-stated-by")?.as_str()?;
-        match with.and_then(|with| with.get(field)) {
-            None => Some(Map::new()),
-            Some(value) => match (value, form(value)) {
-                (Value::Object(schema), Form::Literal) => Some(schema.clone()),
-                (_, Form::Literal | Form::Expression | Form::NoExpression) => {
-                    formed = false;
-                    Some(Map::new())
-                }
-            },
+    let with_at = with.map_or_else(|| at.clone(), |_| at.key("with"));
+    let mut given = BTreeMap::new();
+    for field in stated_by(stated) {
+        let Some(value) = with.and_then(|with| with.get(&field)) else {
+            continue;
+        };
+        match (value, form(value)) {
+            (Value::Object(schema), Form::Literal) => {
+                given.insert(field, schema.clone());
+            }
+            (_, Form::Literal | Form::Expression | Form::NoExpression) => return None,
         }
-    });
-    if !formed {
-        return None;
     }
-    let config_schema = stated.get("config").and_then(Value::as_object)?;
+    let main_schema = stated_main(findings, &with_at, read.main.as_ref()?, &given).ok()?;
     Some(Shape::Effect(Effect {
         retry: attempts::resolved(object.get("retry"), stated.get("retry"))?,
         timeout_seconds: attempts::timeout_resolved(
@@ -366,8 +392,9 @@ fn effect(
         )?,
         main_schema,
         configuration,
-        config_schema: config_schema.clone(),
+        config_schema: read.config.clone()?,
         failures: failures(stated.get("failures"))?,
+        details: read.details.clone(),
     }))
 }
 

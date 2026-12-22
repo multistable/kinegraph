@@ -5,8 +5,9 @@
 //! alone; its `port`, one of the kind's own; and its `output` to the schema of that port, where
 //! each position that `x-stated-by` leaves to a node takes the schema that the example's own
 //! `with` states there, judged as a node's is, and anything where it states none or one that is
-//! refused; by the validator that read `main` once, where nothing in it was refused, whose own
-//! findings else stand alone. It is judged in the order `with`, `port`, `output`, and its findings come in the
+//! refused; by the validator that read `main` once, or that read it once with those schemas put
+//! in, as a node's is read, where nothing in it was refused, whose own findings else stand
+//! alone. It is judged in the order `with`, `port`, `output`, and its findings come in the
 //! order that the file writes them, as every finding does. Held by
 //! `an_example_is_held_to_config_and_to_the_schema_of_its_port`,
 //! `an_example_names_a_port_that_the_kind_states`,
@@ -20,44 +21,40 @@ use pointer::Pointer;
 use serde_json::{Map, Value};
 use validator::Validator;
 
-use super::schemas;
 use crate::findings::{Findings, Object};
 use crate::forms::{Form, NO_EXPRESSION, form};
-use crate::manifested::{HeldTo, stated_by, stated_schema, unfit};
+use crate::manifested::{HeldTo, stated_by, stated_main, stated_schema, unfit};
+use crate::read::Schema;
 
 /// The fields that an example takes (manifest §4).
 const EXAMPLE: [&str; 3] = ["with", "port", "output"];
 
 /// What an effect's manifest holds an example to: the validator of its `config`, where it was
-/// read and taken; the schema of its port `main` and its validator, where it was read and
+/// read and taken; the schema of its port `main` with its validator, where it was read and
 /// taken; and the fields of `config` that `x-stated-by` names in that schema.
 pub(super) struct Holding<'m> {
     /// The validator of `config`, where it was read and nothing in `config` was refused: where
     /// it was, `config`'s own findings stand alone.
     config: Option<&'m Validator>,
-    /// The schema of `main` and its validator, where it was read and nothing in it was refused:
-    /// where it was, its own findings stand alone.
-    main: Option<(&'m Map<String, Value>, &'m Validator)>,
+    /// The schema of `main` with its validator, where it was read and nothing in it was
+    /// refused: where it was, its own findings stand alone.
+    main: Option<&'m Schema>,
     /// The fields of `config` that hold a schema for a position of `main`.
     stated_by: BTreeSet<String>,
 }
 
 impl<'m> Holding<'m> {
-    /// Returns what the effect's manifest `object` holds an example to, with `config` and
-    /// `main`, the validators of its `config` and of the schema of `main`, each where it was read
-    /// and taken.
+    /// Returns what the effect's manifest `object` holds an example to, with `config`, the
+    /// validator of its `config`, and `main`, the schema of `main` with its validator, each
+    /// where it was read and taken.
     pub(super) fn of(
-        object: &'m Map<String, Value>,
+        object: &Map<String, Value>,
         config: Option<&'m Validator>,
-        main: Option<&'m Validator>,
+        main: Option<&'m Schema>,
     ) -> Self {
-        let schema = (object.get("ports"))
-            .and_then(|ports| ports.get("main"))
-            .and_then(|main| main.get("schema"))
-            .and_then(Value::as_object);
         Self {
             config,
-            main: schema.zip(main),
+            main,
             stated_by: stated_by(object),
         }
     }
@@ -77,13 +74,11 @@ pub(super) fn judge(findings: &mut Findings, at: &Pointer, value: &Value, holdin
     let main = port.is_ok_and(|port| self::port(findings, &at.key("port"), port));
     let output = findings.required(at, example, Object::Example, "output");
     if let Some((output, main)) = output.ok().filter(|_| main).zip(holding.main) {
-        held(
-            findings,
-            &at.key("output"),
-            output,
-            main,
-            &stated.unwrap_or_default(),
-        );
+        let stated = stated.unwrap_or_default();
+        let Ok(main) = stated_main(findings, &at.key("with"), main, &stated) else {
+            return;
+        };
+        held(findings, &at.key("output"), output, main.validator());
     }
 }
 
@@ -138,28 +133,9 @@ fn port(findings: &mut Findings, at: &Pointer, port: &Value) -> bool {
 }
 
 /// Adds a finding at each place in `output`, an example's at `at`, where it does not fit
-/// `main`'s schema, by its validator, each position that `x-stated-by` leaves to a node taking
-/// the schema that `stated` gives its field, which the one judge read, or anything where it
-/// gives none. Where `main` leaves no position to a node, its own validator holds `output`;
-/// else the two, each read and both of 2020-12, the one draft of a port's schema that leaves a
-/// position to a node, are read as one.
-fn held(
-    findings: &mut Findings,
-    at: &Pointer,
-    output: &Value,
-    (main, validator): (&Map<String, Value>, &Validator),
-    stated: &BTreeMap<String, Map<String, Value>>,
-) {
-    let mut marked = false;
-    let schema = schemas::replaced(main, &mut |position| {
-        let field = position.get("x-stated-by")?.as_str()?;
-        marked = true;
-        Some(stated.get(field).cloned().unwrap_or_default())
-    });
-    let replaced = (marked)
-        .then(|| Validator::new(&Value::Object(schema)).ok())
-        .flatten();
-    let validator = replaced.as_ref().unwrap_or(validator);
+/// `main`'s schema, by `validator`, which read it with each position that `x-stated-by` leaves
+/// to a node taking the schema that the example states there, as [`stated_main`] reads it.
+fn held(findings: &mut Findings, at: &Pointer, output: &Value, validator: &Validator) {
     for unmet in validator.unmet(output) {
         let (place, message) = unfit(at, output, &unmet, HeldTo::Port("main"));
         findings.add(place, message);

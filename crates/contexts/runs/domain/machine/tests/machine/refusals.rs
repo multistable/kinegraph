@@ -183,7 +183,7 @@ fn reads_everywhere() -> Value {
         .collect()
 }
 
-/// A start is refused where an expression that it would work out reads what its reader is given no value of: each named by its position, in the order in which the document writes them, so that no read named by its keys is taken for nothing (document §4, §6, types §2.2).
+/// A start is refused where an expression that it would work out reads what its reader is given no value of: each named by its position, in the order of the walk over the value's form, an object's members by their keys and a list's items in their order, so that no read named by its keys is taken for nothing (document §4, §6, types §2.2).
 ///
 /// Scenario: a start, a literal transform `a` after it, a transform `b` after `a` and a transform `later` after `b`. `b`'s value is a list of expressions that read `secrets`, `event`, a key that names no source, `later`, which is after it, `b` itself, a field that `a`'s source does not have, a field that the run does not have and a node that the graph does not hold; of three that read what `b` is given: `input`, the whole of its sources, and `a`'s value; and of four that write an index between their keys: `steps.a[0].outputs`, `$[0].secrets`, `steps[0].later` and `run[0].deep`. The output reads `now`, the run's id, the space and `later`.
 ///
@@ -235,6 +235,59 @@ fn an_expression_is_refused_where_it_reads_what_is_not_given() {
          the expression at `/nodes/2/with/value/0`, which reads `secrets`; \
          the expression at `/nodes/2/with/value/1`, which reads `event`."
     );
+}
+
+/// A start is refused where its trigger's `input_mapping` reads a source other than `event`, the one source that a mapping is given (document §5, §7 item 14): named at the mapping's position, or at that of the expression in it, as an effect's configuration is.
+///
+/// Scenario: a trigger whose `input_mapping` is the expression `input.n`; one whose mapping is an object that reads, each under its own key and written out of their keys' order, `steps`, `space`, `secrets`, `run`, `now` and `input`, each source that a node's expression or the output may read and `secrets`, beside an `order` that reads `event.id`; and one whose mapping is `event.id` alone; each with a transform `t` after it, its start applied.
+///
+/// Expected behavior:
+/// - the first is refused at `/nodes/0/with/input_mapping`, which reads `input`;
+/// - the second with the six reads, by their keys, each at `/nodes/0/with/input_mapping/<key>` and naming its source, and nothing of `order`;
+/// - the third is applied.
+#[test]
+fn a_trigger_s_mapping_is_refused_where_it_reads_a_source_other_than_event() {
+    let starting = |mapping: Value| {
+        document(
+            &json!([
+                {"id": "start", "kind": "on_start@1", "with": {"input_mapping": mapping}},
+                {"id": "t", "kind": "transform@1", "with": {"value": 1}}
+            ]),
+            &json!([{"from": "start", "to": "t"}]),
+            None,
+        )
+    };
+    let source = |position: &str, source: &str| NotCarriedOut::Source {
+        position: position.parse().unwrap(),
+        source: source.to_owned(),
+    };
+    let whole = starting(json!({"$expr": "input.n"}));
+    assert_eq!(
+        refusal(&whole),
+        Some(NotApplied::NotCarriedOut(vec![source(
+            "/nodes/0/with/input_mapping",
+            "input"
+        )]))
+    );
+    let object = starting(json!({
+        "steps": {"$expr": "steps.t.output"},
+        "space": {"$expr": "space"},
+        "secrets": {"$expr": "secrets.key"},
+        "run": {"$expr": "run.id"},
+        "order": {"$expr": "event.id"},
+        "now": {"$expr": "now"},
+        "input": {"$expr": "input.n"}
+    }));
+    let sources = ["input", "now", "run", "secrets", "space", "steps"];
+    assert_eq!(
+        refusal(&object),
+        Some(NotApplied::NotCarriedOut(
+            (sources.iter())
+                .map(|key| source(&format!("/nodes/0/with/input_mapping/{key}"), key))
+                .collect()
+        ))
+    );
+    assert_eq!(refusal(&starting(json!({"$expr": "event.id"}))), None);
 }
 
 /// A start is refused where a switch's guard reads what its node is given no value of, by an expression's read or a predicate's subject, named at the guard's position by the first such read, in the order of the cases.
