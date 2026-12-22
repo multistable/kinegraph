@@ -325,15 +325,17 @@ fn the_walk_reads_config_in_its_draft() {
 /// Scenario: `note`, with no `x-takes`, holds `{"a": {"$expr": "input.x"}}`, where
 /// `patternProperties` may give `a` a schema that takes an expression; where `properties` reach
 /// `a/b` through `a`, and `patternProperties` may give `a` one whose `b` takes one; where
-/// `properties` give
-/// `a` a schema that says nothing and an `allOf` may give it one that takes one; and, in Draft
-/// 7, where `note` holds a `$ref` to a schema that takes one, beside an `x-takes` that the draft
-/// ignores.
+/// `properties` give `a` a schema that says nothing and an `allOf` may give it one that takes
+/// one; where `dependencies` lists keys alone, which gives no schema, and then where it holds a
+/// schema that may give `a` one that takes one; and, in Draft 7, where `note` holds a `$ref` to a
+/// schema that takes one, beside an `x-takes` that the draft ignores.
 ///
 /// Expected behavior:
 /// - each is refused where the expression stands, `note/a` or `note/a/b`: this build does not
-///   read whether the position takes an expression, where `"patternProperties"`, `"allOf"`, and
-///   `a "$ref" in Draft 7` may give it a schema.
+///   read whether the position takes an expression, where `"patternProperties"`, `"allOf"`,
+///   `"dependencies"` and `a "$ref" in Draft 7` may give it a schema;
+/// - but where `dependencies` lists keys alone, with the manifest's sentence: the position takes
+///   none.
 #[test]
 fn an_expression_where_this_build_does_not_read_x_takes_is_refused_as_such() {
     let inside = json!({"note": {"a": {"$expr": "input.x"}}});
@@ -359,6 +361,21 @@ fn an_expression_where_this_build_does_not_read_x_takes_is_refused_as_such() {
     assert_eq!(
         refused,
         [found("/nodes/1/with/note/a", &unread("\"allOf\""))]
+    );
+    let keys = json!({"note": {"properties": {"a": {}}, "dependencies": {"a": ["b"]}}});
+    let takes_none = "This position takes no expression, as the kind's manifest leaves it without \
+                      \"x-takes\", and this value is one: write a literal.";
+    assert_eq!(
+        pinged_with(&keys, &inside),
+        [found("/nodes/1/with/note/a", takes_none)]
+    );
+    let schema = json!({"note": {
+        "properties": {"a": {}},
+        "dependencies": {"a": {"properties": {"a": {"x-takes": "expression"}}}}
+    }});
+    assert_eq!(
+        pinged_with(&schema, &inside),
+        [found("/nodes/1/with/note/a", &unread("\"dependencies\""))]
     );
     let drafted = json!({
         "$schema": "http://json-schema.org/draft-07/schema#",

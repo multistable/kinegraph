@@ -221,7 +221,7 @@ impl<'s> Position<'s> {
             &[]
         };
         let way = (both.iter().chain(drafted))
-            .find(|way| holder.contains_key(**way))
+            .find(|way| holder.get(**way).is_some_and(|given| gives(way, given)))
             .map(|way| Value::from(*way).to_string());
         let unread = self.unread.clone().or(way);
         match reached {
@@ -354,6 +354,17 @@ fn inside(
 /// Returns whether `formed` is a literal whole.
 fn literal(formed: &Formed) -> bool {
     matches!(formed, Formed::Literal(_))
+}
+
+/// Returns whether `given`, the value of the keyword `way` beside a position's holder, may give
+/// the position a schema: `dependencies` only where one of its values is a schema, an object or
+/// a boolean, since one that is a list of keys gives none; any other keyword always.
+fn gives(way: &str, given: &Value) -> bool {
+    match (way, given) {
+        ("dependencies", Value::Object(dependencies)) => (dependencies.values())
+            .any(|dependency| matches!(dependency, Value::Object(_) | Value::Bool(_))),
+        (_, _) => true,
+    }
 }
 
 /// Returns the finding of an expression at a position that takes a literal as far as the check
