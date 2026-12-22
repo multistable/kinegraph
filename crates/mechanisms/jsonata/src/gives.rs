@@ -52,17 +52,19 @@ pub enum Gives {
     /// function, which no value of JSON is.
     Function,
     /// Anything else, with its operands, which may be anything. A call of a function is
-    /// one, written or made by `~>`: its operands are the read of what it is evaluated at,
-    /// which a function may take for a first argument that the call leaves out, what names
-    /// its function where that is read, and its arguments; and those of a `~>` are its
-    /// left operand and its right.
+    /// one, written or made by `~>`: its operands are what names its function where that is
+    /// read, and its arguments; and those of a `~>` are its left operand and its right. What
+    /// a call is evaluated at, which its function may take for a first argument that the call
+    /// leaves out, is no operand: at the root, [`Expression::calls`](crate::Expression::calls)
+    /// tells the call, and within a step, the step's path reads what the call stands at.
     Unknown(Vec<Gives>),
 }
 
 impl Gives {
     /// Returns each read that it is worked out from, in the order of its tree. It holds
     /// every read that an evaluation can make, or a read of what holds it, as `x` holds
-    /// `x.a`; and it can hold one that no evaluation makes.
+    /// `x.a`, but the root that a call at the root takes for its first argument, which the
+    /// call tells; and it can hold one that no evaluation makes.
     #[must_use]
     pub fn reads(&self) -> Vec<&Read> {
         let mut reads = Vec::new();
@@ -262,15 +264,10 @@ impl Walk {
     }
 
     /// Returns what a call gives, with `args`, evaluated at `at`, where `named` is what
-    /// names its function, where that is read: anything, with the read of what it is
-    /// evaluated at, `named`, and what each argument gives.
+    /// names its function, where that is read: anything, with `named` and what each argument
+    /// gives.
     fn call(&self, named: Option<Gives>, args: &[AstNode], at: &At) -> Gives {
-        Gives::Unknown(
-            iter::once(read(at, Vec::new()))
-                .chain(named)
-                .chain(self.all(args, at))
-                .collect(),
-        )
+        Gives::Unknown(named.into_iter().chain(self.all(args, at)).collect())
     }
 
     /// Returns what an object built of `pairs` gives, evaluated at `at`: each key with what

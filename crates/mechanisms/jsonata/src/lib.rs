@@ -16,7 +16,8 @@
 //! [`Read`] for each place that it may read from. It tells each place where it takes a
 //! value [`Whole`], and not by a key, and each [`Call`] at the root, with its function's
 //! [`Signature`] where it is one of `JSONata`'s, stated once and held to the evaluator, by
-//! which a call [`TakesContext`] for its first argument or not.
+//! which a call [`TakesContext`] for its first argument or not: the root that such a call
+//! takes is told by the call alone, and by no read.
 //!
 //! The evaluator is the one of `jsonata-core` that walks the tree, over the very tree
 //! that the parse gave. Each evaluation reads the wall clock once, as it starts, for

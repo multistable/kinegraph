@@ -25,11 +25,6 @@ fn whole(steps: &[&str]) -> Gives {
     Gives::Read(Read::new(Vec::new(), keys(steps)))
 }
 
-/// Returns the read of `steps` from what `within` reaches.
-fn inside(within: &[&str], steps: &[&str]) -> Gives {
-    Gives::Read(Read::new(keys(within), keys(steps)))
-}
-
 /// Returns whether `gives` holds a function, itself or in any of its operands.
 fn holds_a_function(gives: &Gives) -> bool {
     match gives {
@@ -187,30 +182,27 @@ fn a_built_object_and_a_built_list_give_what_they_are_built_of() {
     );
 }
 
-/// A call of a function, written or made by `~>`, gives anything, with each read that it may make: of what it is evaluated at, which a function may take for a first argument that the call leaves out, of what names its function where that is read, of its arguments, and of the left operand of the `~>`.
+/// A call of a function, written or made by `~>`, gives anything, with what names its function where that is read, its arguments, and the left operand of the `~>`. What it is evaluated at, which a function may take for a first argument that the call leaves out, is no operand: a call at the root tells it, and within a step the step's path reads it.
 ///
 /// Scenario: `$string(order.total)`, `order.total ~> $string()`, `order.total ~> $string`, `order.lines.$string()`, `string(total)` without its `$`, and `(order.format)(total)`, which calls what a path gives.
 ///
 /// Expected behavior:
-/// - the first gives the read of the whole and of `order.total`;
-/// - the second gives the read of `order.total`, and the call with the read of the whole;
+/// - the first gives the read of `order.total` alone;
+/// - the second gives the read of `order.total`, and the call with nothing;
 /// - the third gives the read of `order.total`, and the function;
-/// - the fourth gives the read of `order.lines`, and the call with the read of each of its items;
-/// - the fifth gives the read of the whole, of `string` and of `total`;
-/// - the last gives the read of the whole, of `order.format` and of `total`.
+/// - the fourth gives the read of `order.lines`, and the call with nothing;
+/// - the fifth gives the read of `string` and of `total`;
+/// - the last gives the read of `order.format` and of `total`.
 #[test]
-fn a_call_gives_anything_with_each_read_that_it_may_make() {
+fn a_call_gives_anything_with_what_names_its_function_and_its_arguments() {
     let pairs = [
         (
             "$string(order.total)",
-            Gives::Unknown(vec![whole(&[]), whole(&["order", "total"])]),
+            Gives::Unknown(vec![whole(&["order", "total"])]),
         ),
         (
             "order.total ~> $string()",
-            Gives::Unknown(vec![
-                whole(&["order", "total"]),
-                Gives::Unknown(vec![whole(&[])]),
-            ]),
+            Gives::Unknown(vec![whole(&["order", "total"]), Gives::Unknown(Vec::new())]),
         ),
         (
             "order.total ~> $string",
@@ -218,22 +210,15 @@ fn a_call_gives_anything_with_each_read_that_it_may_make() {
         ),
         (
             "order.lines.$string()",
-            Gives::Unknown(vec![
-                whole(&["order", "lines"]),
-                Gives::Unknown(vec![inside(&["order", "lines"], &[])]),
-            ]),
+            Gives::Unknown(vec![whole(&["order", "lines"]), Gives::Unknown(Vec::new())]),
         ),
         (
             "string(total)",
-            Gives::Unknown(vec![whole(&[]), whole(&["string"]), whole(&["total"])]),
+            Gives::Unknown(vec![whole(&["string"]), whole(&["total"])]),
         ),
         (
             "(order.format)(total)",
-            Gives::Unknown(vec![
-                whole(&[]),
-                whole(&["order", "format"]),
-                whole(&["total"]),
-            ]),
+            Gives::Unknown(vec![whole(&["order", "format"]), whole(&["total"])]),
         ),
     ];
 
