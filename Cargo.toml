@@ -85,6 +85,9 @@ serde_json = { version = "1.0.157", default-features = false, features = ["float
 # The one reader of JSON whose tree keeps each number's text and each key in its place.
 jsonc-parser = { version = "0.34.2", default-features = false }
 sha2 = { version = "0.11.3", default-features = false }
+# The position at which a value is refused as it is read, through any reader: the SDK's
+# reader of a configuration, which keeps what serde expected and never the value.
+serde_path_to_error = { version = "0.1.20", default-features = false }
 # Instants, read and written as types §2.6 writes them. `std` stays off, so
 # nothing can name a clock through it: the change that turns `std` on adds
 # `jiff::Timestamp::now` and `jiff::ZonedDateTime::now` to the disallowed methods

@@ -12,36 +12,41 @@
   - a schema holds the format of an integer that its type gives, such as `uint32`, which schemars writes and Pydantic does not;
   - a schema's keys stand in the order that each generator writes them.
 
-  The libraries differ in two ways more, which the example kind does not show: a failure's details are of any type that serde writes, where Python's are a model; and Python's model of a manifest refuses a retry out of its bounds, which `graphs::Retry` does not hold, so that the check alone refuses it here.
+  The libraries differ in ways more, which the example kind does not show, each for its reason:
+  - a failure's details are of any type that serde writes, where Python's are a model;
+  - Python's model of a manifest refuses a retry out of its bounds, which `graphs::Retry` does not hold, so that the check alone refuses it here;
+  - where serde reads a value out of what it first took whole, as for a flattened struct and an internally tagged, adjacently tagged or untagged enum, a violation stands at the place that the reader reached and says that what it names was expected inside it, where Python's names the place inside, since serde gives none there;
+  - the library installs no panic hook, as it installs no other state of the whole process, so a panic's message is written where the program's own hook writes it, where Python writes nothing of a crashed attempt;
+  - a number that is not finite, which a handler gives, is written as null, as `serde_json` writes one, where Python's attempt crashes;
+  - a failure's wait of 2^64 seconds or more settles as `attempt.crashed`, since the format does not read it back, where Python sends it;
+  - a violation's `expected` and a crash's message are each language's own words, since nothing decides by either.
 
   Held by `the_example_kinds_lock_file_is_written_as_it_was_pinned`, and by the Python package's own pin.
-- **A worker's server is reached as the Python package's `server` reaches it, and the two hold one set of twin tests,** `crates/sdk/sdk/tests/sdk/server/{calls,told,reached,read_past,desk_judges}.rs` and `python/kinegraph/tests/test_server*.py`, by the same names: what a worker is told and the order of its refusals, the call's request, a problem carried whole, `Retry-After` read as seconds alone, the program's own three reasons, the bound of 60 seconds beyond the hold, and the credential read again for each call. The library installs nothing for the whole process: its TLS takes ring's provider by name, and no runtime is made. The two differ in five ways, each for its reason:
-  - hyper refuses a reply's head whole, so a reply whose length is no number, or which has more than 100 headers, is `reply_unread` with no status, where Python's gives the status that it read;
-  - hyper refuses a head once it has read 64 KiB of it without its end, so a head of a little more that comes in one piece may be read, where Python's reader refuses a line past 64 KiB exactly;
-  - why a connection failed is said in io's, rustls's and hyper's words;
-  - the certificates that verify a server are the machine's, or those that `SSL_CERT_FILE` and `SSL_CERT_DIR` name among the variables that `Server::told` is given, and a server's own certificate is taken only where it says that it is no authority;
-  - a space that the code names is a Rust text, so the Python package's refusal of one that UTF-8 does not write has no twin.
-
-  Held by the twin tests, and by `a_program_that_installed_another_default_provider_still_connects`.
+- **One reader reads every configuration,** a deserializer of the crate's own over the JSON value, whose error keeps what serde expected and never the value, with `serde_path_to_error` for the position: an example as it is read back and an attempt's reading alike, so that what passes and what a violation says cannot differ. It reads as `serde_json` does, a key of an object among it, but for a number of no fraction, which it reads as the whole number (types §2.6). A violation names a place that the value has, or the key that a missing field is not at; where serde reads out of what it first took whole, that is the place that the reader reached, and a field missing anywhere inside is named as a field of that place, as the head of `crates/sdk/sdk/src/read.rs` says. Held by `what_serde_json_reads_the_library_reads_the_same`, `a_violation_is_where_the_fault_was_planted_and_holds_no_value` and `a_violation_says_what_is_true_of_the_place_that_the_reader_reached`.
+- **No secret's value leaves an attempt** (foundations L17): `Effect::attempt` gives a `Withheld`, which withholding alone makes, so a worker can send nothing that was not withheld; it withholds in the fields of the body that the kind's code writes, the result, and a failure's error type, message and details. Held by `withholding_is_the_pages_rule_over_any_body_of_settle`, `no_value_of_four_characters_or_more_leaves_an_attempt` and `the_body_beside_its_result_is_as_it_was`.
+- **This build's library does not hold a filled configuration to the kind's schema (worker §2):** it reads it into the type that the handler takes, so a keyword that the type does not hold, such as a bound that an attribute states, is not judged here. Shown by `a_configuration_is_held_to_what_its_type_reads_and_to_no_keyword_beyond`.
+- **Every way that an attempt ends gives a body:** a secret not found, a configuration not read, a failure of a stated type, a panic anywhere in the kind's code, an output or details that serde cannot write, and a failure that the format does not read back each settle the attempt; a job not in form alone is refused. Held by the tests of `crates/sdk/sdk/tests/sdk/attempts.rs` and `crates/sdk/sdk/tests/sdk/secrets.rs`.
+- **A worker's server is reached as the Python package's `server` reaches it,** by twin tests of the same names, `crates/sdk/sdk/tests/sdk/server/` and `python/kinegraph/tests/test_server*.py`, and the library installs nothing for the whole process. The head of `crates/sdk/sdk/src/server.rs` says the five ways in which the two differ, each for its reason. Held by the twin tests, and by `a_program_that_installed_another_default_provider_still_connects`.
 - **Change this file in the change that adds a crate to the row, or a rule of its own.**
 
 ## Map
 
-- `crates/sdk/sdk`: `kinegraph-sdk`, the library: `effect` and the kind that it makes, the marks of what a position takes, the failures that a kind states and that a handler gives back, the job, the worker that carries a program's kinds and gives their lock file, and the server that a worker is told and calls. Its `Job`, `kinegraph_sdk::Job`, is the job that a handler is handed; `runs::Job` is a job as `take` hands it out.
+- `crates/sdk/sdk`: `kinegraph-sdk`, the library: `effect` and the kind that it makes, the marks of what a position takes, the failures that a kind states and that a handler gives back, the job, the library's part of an attempt, with its secrets and what it withholds, the worker that carries a program's kinds and gives their lock file, and the server that a worker is told and calls. Its `Job`, `kinegraph_sdk::Job`, is the job that a handler is handed; `runs::Job` is a job as `take` hands it out.
 
 ## Language
 
 Reads from the [errors page](../../docs/spec/errors.md):
 
-- **stated failure**: a failure of a kind's own code, of an error type that the kind states (errors §4). The library splits it in two: `StatedFailure` is what the kind states of it, its error type, its description and the type of its details, and `Failed` is one that a handler gives back, made by `StatedFailure::failed` or `failed_with`. The Python package makes the two one class, `StatedFailure`.
+- **stated failure**: what a kind's manifest states in `failures` of one error type (errors §4), which the library writes as a `StatedFailure`: its error type, its description and the type of its details. A failure of a stated type that a handler gives back is a `Failed`, made by `StatedFailure::failed` or `failed_with`. The Python package makes the two one class, `StatedFailure`.
 
 Reads from the [command line page](../../docs/spec/cli.md):
 
-- **refusal**: what a call is answered with where it is not answered with its reply: a server's problem whole, or the program's own reason, `server_unreachable`, `server_unverified` or `reply_unread` (command line §5). `Refused` holds one, and its class says what the caller may do.
+- **refusal**: what a call is answered with where not with its reply: a server's problem whole, or the program's own reason (command line §5). `Refused` holds one.
 
 Owns:
 
 - **handler**: the `async` function that does a kind's work, which `effect` makes a kind of; the pages call it "a kind's code", and [`python/AGENTS.md`](../../python/AGENTS.md) says it of the Python package's in the same sense. A `Worker` carries each kind.
 - **not an effect**: said of a kind whose manifest cannot be worked out; `NotAnEffect` says why, opening with the kind and naming what is refused and its mend.
-- **not started**: said of a worker that what it is told would refuse a leaf; `NotStarted` says why, by the command line's reason, as the Python package's does.
+- **not in form**: said of a job handed out whose read of a secret names no position of its configuration that holds null, which is not a job as worker §2 writes it; `NotInForm` refuses it, and nothing of it is filled. The Python package says it in the same sense.
+- **not started**: said of a worker that what it is told would refuse a leaf; `NotStarted` says why, by the command line's reason.
 - **not carried**: said of a worker that gives no lock file, since a kind that it carries is not an effect or it carries two of one kind and version; `NotCarried` says which.

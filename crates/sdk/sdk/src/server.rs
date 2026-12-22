@@ -14,6 +14,13 @@
 //! - an `https://` server is verified against the machine's certificates, and nothing is asked of one that does not pass;
 //! - a reply is waited for 60 seconds beyond the time for which the call asks the server to hold it (command line §6);
 //! - the library installs nothing for the whole process: no crypto provider, no runtime and no hook.
+//!
+//! The client and the Python package's are twins, whose tests bear the same names, and they differ in five ways, each for its reason:
+//! - hyper refuses a reply's head whole, so a reply whose length is no number, or which has more than 100 headers, is `reply_unread` with no status, where Python's gives the status that it read;
+//! - hyper refuses a head once it has read 64 KiB of it without its end, so a head of a little more that comes in one piece may be read, where Python's reader refuses a line past 64 KiB exactly;
+//! - why a connection failed is said in io's, rustls's and hyper's words;
+//! - the certificates that verify a server are the machine's, or those that `SSL_CERT_FILE` and `SSL_CERT_DIR` name among the variables that [`Server::told`] is given, and a server's own certificate is taken only where it says that it is no authority;
+//! - a space that the code names is a Rust text, so the Python package's refusal of one that UTF-8 does not write has no twin.
 
 mod exchange;
 mod refusal;

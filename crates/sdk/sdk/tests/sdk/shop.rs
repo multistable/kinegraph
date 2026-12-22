@@ -82,6 +82,19 @@ where
     serde_json::from_str(&kind.manifest().unwrap()).unwrap()
 }
 
+/// Returns each text of a JSON value, each key of an object among them.
+pub(crate) fn texts(value: &Value) -> Vec<String> {
+    match value {
+        Value::String(text) => vec![text.clone()],
+        Value::Array(items) => items.iter().flat_map(texts).collect(),
+        Value::Object(members) => members
+            .iter()
+            .flat_map(|(key, member)| std::iter::once(key.clone()).chain(texts(member)))
+            .collect(),
+        Value::Null | Value::Bool(_) | Value::Number(_) => Vec::new(),
+    }
+}
+
 /// How many times [`ready`] polls a future before it gives up.
 const POLLS: u32 = 1_000;
 

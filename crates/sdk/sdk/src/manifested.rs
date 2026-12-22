@@ -14,6 +14,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 use crate::described::described;
+use crate::read::read;
 use crate::takes::MARKS;
 
 /// What keeps a manifest from being worked out of a kind's code and of what is stated beside it, with the reason.
@@ -172,9 +173,10 @@ where
             "an example's output cannot be written as JSON: {error}"
         ))
     })?;
-    if let Err(error) = serde_json::from_value::<C>(given.clone()) {
+    if let Err(violation) = read::<C>(&given) {
         return Err(NotAnEffect::because(format!(
-            "an example's configuration, as the manifest writes it, is not read by `{name}`: {error}. A type may write what it does not read, such as a field that serde skips as it reads"
+            "an example's configuration, as the manifest writes it, is not read by `{name}`: it expected {} at `{}`, and found {}. A type may write what it does not read, such as a field that serde skips as it reads",
+            violation.expected, violation.at, violation.found
         )));
     }
     let Value::Object(given) = given else {
