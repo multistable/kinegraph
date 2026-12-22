@@ -197,6 +197,8 @@ A value that does not pass a schema, a bound ([bounds](bounds.md) §1) or a rule
 
 Every schema that a document or a manifest can state belongs to one row of this table, and so does the one schema that a turn gives, a question's `answer_schema`. There is no field for a schema that nothing enforces.
 
+A worker is not among these points. The engine validates a node's configuration before its secrets are in, with each position that reads one counted as text (document §4). Where the work runs, the library puts the values in and reads the configuration into the type that the kind's code takes, and refuses what the type refuses, by no schema and with no validator ([worker](worker.md) §2). A kind's schema states nothing that its type does not hold ([manifest](manifest.md) §5), so the type refuses what the schema would, a secret's text included. What it refuses fails the attempt with `config.violated`, and is described by a violation as at any point of entry.
+
 ### 2.6 Values
 
 A value is null, a boolean, a number, text, a list or an object. A run carries nothing else: a date and a decimal are not values of their own.
