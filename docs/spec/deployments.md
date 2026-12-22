@@ -114,9 +114,11 @@ At the third, `together`:
 
 ## 9. Laws
 
+Where a law has a holder in this build, its cell names it after "so far", and the change that builds another names it in this table.
+
 | | Law | Held by |
 |---|---|---|
-| D1 | **Whole or not at all.** A deployment that is refused changes nothing. One that is made is made whole: no reader finds some of its revisions live and others not yet, nor a deployment under its number with only some of its changes | a suite of properties over each store, with a failure planted at each write; so far the suite of the port that keeps deployments, which `an_adapter_that_keeps_to_the_port_passes` runs and `an_adapter_with_a_fault_breaks_its_clause` holds to each of its clauses |
+| D1 | **Whole or not at all.** A deployment that is refused changes nothing. One that is made is made whole: no reader finds some of its revisions live and others not yet, nor a deployment under its number with only some of its changes | a suite of properties over each store, with a failure planted at each write; so far the suite of the port that keeps deployments, which `an_adapter_that_keeps_to_the_port_passes` runs and `an_adapter_with_a_fault_breaks_its_clause` holds to each of its clauses, over two things alone: a deployment over a number that is not the space's last keeps nothing, and one that was kept is read back whole once its keep has returned; with an adapter in memory, no failure planted at a write and no reader during a keep |
 | D2 | **One live revision.** A workflow has at most one live revision at every instant, and a start or a call finds that one or none | a suite of properties over each store, with deployments and starts that race; so far `of_two_revisions_of_one_workflow_the_later_stands`, over what is live alone, with no store and no race |
 | D3 | **A digest, one revision.** A revision is never changed, and one document beside the same manifests is one revision however often it is deployed | a suite of properties over generated documents and manifests; so far `a_digest_is_one_revision`, over generated pairs of values that are equal though written apart, each given by a transform's document beside one manifest and beside another |
 | D4 | **A plan is what is made.** For a space as it stands, the changes that a plan shows are the changes that the deployment given the same makes, and a plan's refusal is that deployment's | a suite of properties over generated spaces |
