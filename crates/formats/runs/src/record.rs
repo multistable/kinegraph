@@ -3,7 +3,7 @@
 //!
 //! Each member is named as the page names it, and a member that the page lets be absent is left out where it is, never written as null. A closed set is an enum whose cases carry only their own members: a run's [`Status`], a firing's [`Phase`], who wrote the status ([`WrittenBy`]), and what is [`Open`]. The schema of each case refuses a member that only another case holds.
 //!
-//! Each set holds the cases that this build writes, and each other is added with what first writes it: of a run's status, `pending`, `cancelled` and the endings that a runner writes (record §3), and so `runner` of who wrote it; of a firing's phase, `cancelled`; and of what is open, a called run, an approval, a held firing and a process.
+//! A run's [`Status`] and a firing's [`Phase`] hold every case that a state's hold (machine §7), so that a record can be written of whatever a state holds; [`WrittenBy`] and [`Open`] hold the cases that this build writes. Each other case is added with what first writes it: of a run's status, `pending`, which a start writes before the run has a state (machine §1), and the endings that a runner writes (record §3), and so `runner` of who wrote it; and of what is open, a called run, an approval, a held firing and a process.
 
 mod firing;
 
@@ -71,6 +71,11 @@ pub enum Status {
     Failed {
         /// Its error (errors §3.3).
         error: Error,
+        /// The instant at which the run ended.
+        ended_at: Instant,
+    },
+    /// The run was asked to stop, and stopped.
+    Cancelled {
         /// The instant at which the run ended.
         ended_at: Instant,
     },

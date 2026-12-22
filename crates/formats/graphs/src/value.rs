@@ -32,6 +32,38 @@ pub enum Literal {
     Object(Object<Literal>),
 }
 
+impl Literal {
+    /// Returns `value` as a literal, or none where an object in it, at any depth, holds the key `$expr`, which a document reads as an expression or refuses (document §4).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_graphs::Literal;
+    /// use serde_json::json;
+    ///
+    /// assert_eq!(Literal::of(&json!([1])), Some(Literal::List(vec![Literal::Number(1.into())])));
+    /// assert_eq!(Literal::of(&json!([{"$expr": "a"}])), None);
+    /// ```
+    #[must_use]
+    pub fn of(value: &serde_json::Value) -> Option<Self> {
+        Some(match value {
+            serde_json::Value::Null => Self::Null,
+            serde_json::Value::Bool(boolean) => Self::Boolean(*boolean),
+            serde_json::Value::Number(number) => Self::Number(number.clone()),
+            serde_json::Value::String(text) => Self::Text(text.clone()),
+            serde_json::Value::Array(items) => {
+                Self::List(items.iter().map(Self::of).collect::<Option<_>>()?)
+            }
+            serde_json::Value::Object(object) if object.contains_key("$expr") => return None,
+            serde_json::Value::Object(object) => Self::Object(Object(
+                (object.iter())
+                    .map(|(key, value)| Some((key.clone(), Self::of(value)?)))
+                    .collect::<Option<_>>()?,
+            )),
+        })
+    }
+}
+
 /// An expression: an object with the one key `$expr`, whose value is its text (document §4).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]

@@ -4,7 +4,10 @@
 //! give the same value, wherever and whenever an expression is evaluated. And `??` and
 //! `?:`: `JSONata`'s grammar reads the right side of each as all that follows it, and binds
 //! each above `and` and `or`, where `jsonata-core` binds each below them and groups a chain
-//! of them from the left, so one text would give two values.
+//! of them from the left, so one text would give two values. And, before what it may not
+//! write and its depth are judged, a `:=` that binds no name: its left side is no `$name`,
+//! which `JSONata`'s parser does not read, or is `$$` or a name with `[]`, which `jsonata-core`
+//! cannot bind; it is refused as the parse refuses it, with `S0212`.
 
 use jsonata_core::ast::{AstNode, BinaryOp, Stage};
 
