@@ -199,14 +199,14 @@ fn an_instant_moved_past_the_last_that_can_be_written_is_the_last() {
 
 /// Seconds are taken as a duration to the nearest nanosecond, to the even one of two that are equally near, and more seconds than a duration holds are the longest duration, which from any instant reaches past the last (types §2.6).
 ///
-/// Scenario: 1.5 seconds; 1/1024 and 3/1024 of a second, which are 976562.5 and 2929687.5 nanoseconds exactly; 0 and -0; the largest double below 2^64; 2^64 seconds, 1e30 seconds and seconds without end, each more than a duration holds; and -1 second, the largest double below 0, seconds without end below 0 and what is no number.
+/// Scenario: 1.5 seconds; 1/1024 and 3/1024 of a second, which are 976562.5 and 2929687.5 nanoseconds exactly; 0, -0 and the smallest double above 0; the largest double below 2^64; 2^64 seconds, 1e30 seconds and seconds without end, each more than a duration holds; and -1 second, the largest double below 0, the largest of those that are not subnormal, seconds without end below 0 and what is no number.
 ///
 /// Expected behavior:
 /// - 1.5 seconds are a second and a half, and each of the two ties goes to the even nanosecond, 976562 and 2929688;
-/// - 0 and -0 are no time at all;
+/// - 0, -0 and the smallest double above 0, which is nearer to no nanosecond than to one, are no time at all;
 /// - the largest double below 2^64 is its own whole number of seconds;
 /// - each of the three that are more is the longest duration, and the first instant of the year 0 that much later is the last instant of the year 9999;
-/// - each of the last four is no duration.
+/// - each of the last five is no duration.
 #[test]
 fn seconds_are_a_duration_to_the_nearest_nanosecond_and_the_longest_where_they_are_more() {
     let last = "9999-12-31T23:59:59.999999999Z";
@@ -221,8 +221,8 @@ fn seconds_are_a_duration_to_the_nearest_nanosecond_and_the_longest_where_they_a
         ]
     );
     assert_eq!(
-        [duration_of(0.0), duration_of(-0.0)],
-        [Some(Duration::ZERO); 2]
+        [0.0, -0.0, f64::from_bits(1)].map(duration_of),
+        [Some(Duration::ZERO); 3]
     );
     assert_eq!(
         duration_of(18_446_744_073_709_549_568.0),
@@ -237,7 +237,13 @@ fn seconds_are_a_duration_to_the_nearest_nanosecond_and_the_longest_where_they_a
             "{more}"
         );
     }
-    for none in [-1.0, -f64::MIN_POSITIVE, f64::NEG_INFINITY, f64::NAN] {
+    for none in [
+        -1.0,
+        -f64::from_bits(1),
+        -f64::MIN_POSITIVE,
+        f64::NEG_INFINITY,
+        f64::NAN,
+    ] {
         assert_eq!(duration_of(none), None, "{none}");
     }
 }
