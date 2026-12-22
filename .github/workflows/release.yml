@@ -247,8 +247,7 @@ jobs:
       # Apple silicon kills a program whose signature does not hold when it starts. The
       # system asks a signature of an Apple-silicon program alone, and the linker signs no
       # other; nothing after `cargo build` changes the program's bytes. Its processor, and
-      # the oldest macOS it runs on, are held by the packing step below
-      # (`package.py platform`).
+      # the oldest macOS it runs on, are held by the packing step below.
       - name: Check that the Apple-silicon program's signature holds
         if: matrix.target == 'aarch64-apple-darwin'
         run: codesign --verify --verbose "target/$TARGET/release/kinegraph"
