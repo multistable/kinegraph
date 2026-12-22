@@ -8,7 +8,8 @@ brings a node of a new type makes the place shorter and never wrong, and the pin
 no bound on pydantic's version is needed for the place to be right. A kind's own code that runs
 before its schema reads the value (a function before or around it, a model's own `__init__`)
 ends the walk at its own place, since such code can move, drop or rename what it is given and
-nothing tells the walk whether it did.
+nothing tells the walk whether it did; so does a model that sets `loc_by_alias` off, whose `loc`
+names fields and not the keys that were read.
 """
 
 from collections.abc import Sequence
@@ -118,7 +119,8 @@ class _Walk:
     def _ends_at(self, node: CoreSchema) -> bool:
         """Returns whether the walk ends at a node, taking the settings of a model that it enters.
 
-        It ends where a kind's own code runs before the schema reads the value.
+        It ends where a kind's own code runs before the schema reads the value, and at a model, a
+        dataclass or a typed dictionary whose `loc` names fields and not the keys that were read.
         """
         if node["type"] == "function-before" or node["type"] == "function-wrap":
             return True
@@ -126,6 +128,7 @@ class _Walk:
             return True
         if node["type"] == "model" or node["type"] == "dataclass" or node["type"] == "typed-dict":
             self.config = node.get("config", {})
+            return not self.config.get("loc_by_alias", True)
         return False
 
     def _field(
@@ -135,30 +138,23 @@ class _Walk:
     ) -> CoreSchema | None:
         """Returns the schema of the field that the next step names, taking its key as written.
 
-        `loc` names the key that pydantic read, unless the model sets `loc_by_alias` off, where it
-        names the field, so the key is then the alias where the configuration holds it under that
-        and the model reads by alias. A key that the model forbids is its own place. A field read
-        from a path may read a key that no field names, so such a key ends the walk at the object.
+        `loc` names the key that pydantic read, so the field is the one whose alias it is where
+        the model reads by alias, else the one whose name it is where the model reads by name. A
+        key that the model forbids is its own place. A field read from a path may read a key that
+        no field names, so such a key ends the walk at the object.
         """
         step = self.steps[0]
         by_alias = self.config.get("validate_by_alias", True)
         by_name = self.config.get("validate_by_name", False) or not by_alias
-        if self.config.get("loc_by_alias", True):
-            read = [schema for _, (schema, alias) in fields.items() if by_alias and alias == step]
-            read += [
-                schema
-                for name, (schema, alias) in fields.items()
-                if name == step and (alias is None or by_name)
-            ]
-            if read:
-                self.steps.pop(0)
-                return self._key(step, read[0])
-        elif step in fields:
-            schema, alias = fields[step]
+        read = [schema for _, (schema, alias) in fields.items() if by_alias and alias == step]
+        read += [
+            schema
+            for name, (schema, alias) in fields.items()
+            if name == step and (alias is None or by_name)
+        ]
+        if read:
             self.steps.pop(0)
-            if by_alias and isinstance(alias, str) and isinstance(self.value, dict):
-                return self._key(alias if alias in self.value else step, schema)
-            return self._key(step, schema)
+            return self._key(step, read[0])
         if self.forbidden and self.steps == [step]:
             self._key(self.steps.pop(0), {"type": "any"})
             return None

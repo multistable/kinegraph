@@ -252,6 +252,20 @@ class Located(BaseModel):
     """The count, read under `amount`."""
 
 
+class CrossedLocated(Crossed):
+    """Two fields, each read under the name of the other, where pydantic names the fields."""
+
+    model_config = ConfigDict(loc_by_alias=False, validate_by_name=True)
+
+
+class Ledger(TypedDict):
+    """Two fields, each read under the name of the other, in a typed dictionary that names them."""
+
+    __pydantic_config__ = ConfigDict(loc_by_alias=False, validate_by_name=True)  # pyright: ignore[reportGeneralTypeIssues] -- how pydantic reads a typed dictionary's settings
+    limit: Annotated[str, Field(alias="cap")]
+    cap: Annotated[list[int], Field(alias="limit")]
+
+
 class Keyed(BaseModel):
     """Models that read fields under keys other than their names."""
 
@@ -261,6 +275,10 @@ class Keyed(BaseModel):
     """A count read under its name alone."""
     located: Located | None = None
     """A count read under another key."""
+    crossed: CrossedLocated | None = None
+    """Two fields, each read under the name of the other."""
+    ledger: Ledger | None = None
+    """The same, in a typed dictionary."""
     swapped: Swapped | None = None
     """An amount and a note that the model's own `__init__` reads."""
 
@@ -351,11 +369,16 @@ def test_a_fault_is_placed_where_the_schema_says_its_steps_go(given: JsonValue, 
         ),
         pytest.param(Swapped, {"note": "x"}, "", id="a-models-own-init"),
         pytest.param(Keyed, {"swapped": {"note": "x"}}, "/swapped", id="a-models-own-init-within"),
+        pytest.param(Keyed, {"located": {}}, "/located", id="a-missing-member"),
+        pytest.param(Keyed, {"located": {"amount": "x"}}, "/located", id="a-value-under-the-alias"),
         pytest.param(
-            Keyed,
-            {"located": {"amount": "x"}},
-            "/located/amount",
-            id="a-key-where-pydantic-names-the-field",
+            Keyed, {"located": {"amount": 5, "cents": 5}}, "/located", id="a-forbidden-key"
+        ),
+        pytest.param(
+            Keyed, {"crossed": {"cap": "s", "limit": ["x"]}}, "/crossed", id="two-crossed-keys"
+        ),
+        pytest.param(
+            Keyed, {"ledger": {"cap": "s", "limit": ["x"]}}, "/ledger", id="a-typed-dictionarys-own"
         ),
     ],
 )
@@ -366,14 +389,16 @@ def test_a_field_is_named_under_the_key_read_or_at_its_model_where_none_says_it(
 
     Scenario: models read fields under other keys: one where each of two fields is read under
     the name of the other; one that reads by name alone, given both the alias and the name; one
-    where pydantic names the field and not the key; and one whose `__init__` reads the amount
-    under `note`, at the root and inside another.
+    whose `__init__` reads the amount under `note`, at the root and inside another; and models
+    and a typed dictionary that set `loc_by_alias` off, so that `loc` names a field and not the
+    key read, given a member missing, a wrong value under an alias, a key that the model forbids
+    beside the alias, and a wrong value under a key that names another field.
 
     Expected behavior:
     - the place is the key that the configuration wrote and the model read, never one that it
       did not;
-    - where a model's own `__init__` runs first, the place is the model's own, since the walk
-      does not know which key it read.
+    - where a model's own `__init__` runs first, or `loc` names fields, the place is the
+      model's own, since the walk does not guess which key was read.
     """
     assert placed(model.__pydantic_core_schema__, given) == at
 
