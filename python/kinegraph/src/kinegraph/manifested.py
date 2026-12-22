@@ -19,10 +19,11 @@ from typing import Protocol, get_args, get_type_hints
 from pydantic import BaseModel, JsonValue, TypeAdapter, ValidationError
 from pydantic.errors import PydanticInvalidForJsonSchema
 from pydantic.json_schema import GenerateJsonSchema, JsonSchemaMode
-from pydantic_core import ErrorDetails
+from pydantic_core import CoreSchema, ErrorDetails
 from pydantic_core.core_schema import ErrorType
 
 from kinegraph.graphs import manifest
+from kinegraph.placed import place_of
 from kinegraph.runs.calls import Found, Violation
 
 
@@ -233,39 +234,19 @@ def schema_of(model: type[BaseModel], mode: JsonSchemaMode) -> dict[str, JsonVal
     return schema
 
 
-def violation_of(error: ValidationError, given: JsonValue) -> Violation:
+def violation_of(error: ValidationError, given: JsonValue, schema: CoreSchema) -> Violation:
     """Returns the first place where a configuration does not pass its model, as a violation.
 
-    `at` is the place of each reading of pydantic's `loc` against the configuration that holds
-    the value that pydantic refused, as JSON writes it, or one past it where a member is missing,
-    and where more than one place is left, or none, the deepest place that they share. So `at` is
-    the fault's place where the value refused is the fault's own and no other reading's place
-    holds one equal to it, and one above the fault where another does. Where the value refused is
-    not the fault's own, such as a value that the model made or the text of a key that it
-    refuses, `at` is the whole configuration where no place holds one equal to it, and can be
-    beside the fault where one does, as pydantic's `input` does not say whose the value is.
-    `expected` is said by `expected_of`, and `found` is the kind of what `at` holds, or `missing`
-    (errors §1).
+    `at` is the place that `place_of` reads from the model's schema, cut to the deepest place
+    that the configuration holds, or one past it where a member is missing; `expected` is said by
+    `expected_of`, and `found` is the kind of what `at` holds, or `missing` (errors §1).
     """
     first = error.errors()[0]
-    loc = list(first["loc"])
-    reached = _reached(given, loc)
-    try:
-        refused = json.dumps(first["input"])
-    except TypeError:
-        # A value that the model made, such as a validator's, which is not JSON.
-        refused = None
-    held = [place for place, value in reached.items() if json.dumps(value) == refused]
-    if first["type"] == "missing":
-        # The value refused is the object or the array that lacks the member that `loc` ends with.
-        held = [(*place, loc[-1]) for place in held]
-    shared: list[str | int] = []
-    for steps in zip(*held, strict=False):
-        if any(step != steps[0] for step in steps):
-            break
-        shared.append(steps[0])
-    at = tuple(shared)
-    found = _kind(reached[at]) if at in reached else Found.missing
+    at = place_of(schema, first, given)
+    held, value = _held(given, at)
+    if first["type"] != "missing" or held < len(at) - 1:
+        at = at[:held]
+    found = _kind(value) if held == len(at) else Found.missing
     return Violation(at=_pointer(at), expected=expected_of(first), found=found)
 
 
@@ -290,22 +271,17 @@ def expected_of(error: ErrorDetails) -> str:
     return OWN_READER
 
 
-def _reached(
-    given: JsonValue, steps: Sequence[str | int]
-) -> dict[tuple[str | int, ...], JsonValue]:
-    """Returns each place of a configuration that a reading of `steps` names, and what it holds.
-
-    A step is read as a key of an object or an index of an array, where the value holds it, or as
-    a label, such as the name of a union's member, which names no place.
-    """
-    reached: dict[tuple[str | int, ...], JsonValue] = {(): given}
-    for step in steps:
-        for place, value in list(reached.items()):
-            if isinstance(value, dict) and isinstance(step, str) and step in value:
-                reached[(*place, step)] = value[step]
-            if isinstance(value, list) and isinstance(step, int) and step < len(value):
-                reached[(*place, step)] = value[step]
-    return reached
+def _held(given: JsonValue, steps: Sequence[str | int]) -> tuple[int, JsonValue]:
+    """Returns how many of a place's first steps the configuration holds, and the value there."""
+    value = given
+    for held, step in enumerate(steps):
+        if isinstance(value, list) and isinstance(step, int) and 0 <= step < len(value):
+            value = value[step]
+            continue
+        if not (isinstance(value, dict) and isinstance(step, str) and step in value):
+            return held, value
+        value = value[step]
+    return len(steps), value
 
 
 def _kind(value: object) -> Found:

@@ -43,6 +43,11 @@ def _in_cents(value: object) -> object:
     return Decimal(value) * 100 if isinstance(value, str) else value
 
 
+def _split(value: object) -> object:
+    """Reads lines given as one text, split at its commas."""
+    return value.split(",") if isinstance(value, str) else value
+
+
 def _limit(value: object) -> object:
     """Reads a limit of 0 as none, and one given as text as a decimal, neither a whole number."""
     if value == 0:
@@ -119,6 +124,8 @@ class Itemized(Reimbursement):
     """The grams of each parcel sent back alone, by its name."""
     by_line: dict[int, str] = Field(default_factory=dict[int, str])
     """A note for each line, by its number."""
+    parts: Annotated[list[int], BeforeValidator(_split)] = Field(default_factory=list[int])
+    """The cents of each part, which may be given as one text."""
 
 
 # Whether the handler ran.
@@ -232,25 +239,25 @@ def fresh() -> None:
         pytest.param(
             {**GIVEN, "notice": {"type": "email", "email": "today", "sent_at": "today"}},
             {
-                "at": "/notice",
+                "at": "/notice/sent_at",
                 "expected": "a value that the type's own reader takes",
-                "found": "object",
+                "found": "string",
             },
             id="where-two-places-hold-equal-values",
         ),
         pytest.param(
             {**GIVEN, "cents": "1.5"},
-            {"at": "", "expected": "Input should be a valid integer", "found": "object"},
+            {"at": "/cents", "expected": "Input should be a valid integer", "found": "string"},
             id="of-a-value-that-the-model-made",
         ),
         pytest.param(
             {**GIVEN, "line": {"limit": "5"}, "limit": None},
-            {"at": "", "expected": "Input should be a valid integer", "found": "object"},
+            {"at": "/line/limit", "expected": "Input should be a valid integer", "found": "string"},
             id="of-a-value-that-the-model-made-beside-a-null",
         ),
         pytest.param(
             {**GIVEN, "line": {"limit": 0}, "limit": None},
-            {"at": "/limit", "expected": "Input should be a valid integer", "found": "null"},
+            {"at": "/line/limit", "expected": "Input should be a valid integer", "found": "number"},
             id="of-a-value-that-the-model-made-equal-to-another-place",
         ),
         pytest.param(
@@ -264,13 +271,13 @@ def fresh() -> None:
         ),
         pytest.param(
             {**GIVEN, "box": {"parcel": {}}, "parcel": {}},
-            {"at": "", "expected": "Field required", "found": "object"},
+            {"at": "/box/parcel/grams", "expected": "Field required", "found": "missing"},
             id="missing-where-two-places-hold-equal-values",
         ),
         pytest.param(
             {**GIVEN, "by_line": {"x": "a"}},
             {
-                "at": "",
+                "at": "/by_line",
                 "expected": "Input should be a valid integer, unable to parse string as an integer",
                 "found": "object",
             },
@@ -279,11 +286,16 @@ def fresh() -> None:
         pytest.param(
             {**GIVEN, "by_line": {"order_id": "a"}, "order_id": "order_id"},
             {
-                "at": "/order_id",
+                "at": "/by_line",
                 "expected": "Input should be a valid integer, unable to parse string as an integer",
-                "found": "string",
+                "found": "object",
             },
             id="a-key-that-the-model-refuses-whose-text-another-place-holds",
+        ),
+        pytest.param(
+            {**GIVEN, "parts": "500,x"},
+            {"at": "/parts", "expected": "Input should be a valid integer", "found": "string"},
+            id="inside-a-value-that-the-model-made",
         ),
     ],
 )
@@ -292,20 +304,18 @@ def test_a_configuration_that_its_model_refuses_fails_the_attempt_with_its_viola
 ) -> None:
     """A configuration that its model refuses fails the attempt, and no handler runs.
 
-    Scenario: the attempt is handed a configuration that the model refuses at one place, which
-    some readings of pydantic's place pass beside: a union's member that pydantic names, an
-    index read against the list around it, a tag that names a key, a place that holds a value
-    that Python takes as equal and JSON writes apart, a place that holds the text of a key that
-    the model refuses.
+    Scenario: the attempt is handed a configuration that the model refuses at one place, where
+    pydantic's place names a union's member, a tag that names a key, a value that the model made,
+    a place inside one, or a key that it refuses, and where other places hold a value equal to
+    the one refused.
 
     Expected behavior:
     - the attempt fails with `config.violated`, which another attempt cannot mend;
-    - its details are the violation: the place, as a JSON Pointer into the configuration as it
-      arrived, where the value refused is the fault's own and no other place holds one equal to
-      it, and else one above the fault, or, where the value refused is not the fault's own, such
-      as a value that the model made or the text of a key that it refuses, the place beside it
-      that holds an equal value; pydantic's words for what it expected; and the kind of what the
-      place holds;
+    - its details are the violation: the fault's own place, as a JSON Pointer into the
+      configuration as it arrived, or for a key that the model refuses, the object that holds
+      it, and for a place inside a value that the model made, the deepest place above it that
+      the configuration holds, and never a place beside the fault; what was expected; and the
+      kind of what the place holds;
     - its message names the kind, what was expected and the place;
     - the body holds the job's key and the attempt's number, and passes its definition;
     - the handler does not run.
