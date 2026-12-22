@@ -21,7 +21,7 @@ impl Name {
         Self("main".to_owned())
     }
 
-    /// Returns the port `error`, the second port that an effect's shape gives it, which emits an error (manifest §3, errors §1).
+    /// Returns the port `error`, which every node that settles once has and on which nothing is emitted: an edge that leaves it reads the firing that failed (foundations §2.3, manifest §3).
     #[must_use]
     pub fn error() -> Self {
         Self("error".to_owned())
