@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A file nests at most 256 levels (bounds §1), and the parser's own bound of 512 never decides.
 
-use kinegraph_check::{MOST_NESTING, parse};
+use kinegraph_check::parse;
+use nesting::DEEPEST;
 
 use crate::parsing::{finding, refused};
 
@@ -35,7 +36,7 @@ fn members(depth: usize) -> String {
 /// Returns the sentence of a file that nests past the bound.
 fn too_deep() -> String {
     format!(
-        "The file opens more than {MOST_NESTING} brackets and braces outside its texts in double quotes before it closes them, and a file nests {MOST_NESTING} levels at most."
+        "The file opens more than {DEEPEST} brackets and braces outside its texts in double quotes before it closes them, and a file nests {DEEPEST} levels at most."
     )
 }
 
@@ -48,7 +49,7 @@ fn too_deep() -> String {
 /// - the text is parsed.
 #[test]
 fn a_file_nested_as_deep_as_the_bound_is_parsed() {
-    assert_eq!(MOST_NESTING, 256);
+    assert_eq!(DEEPEST, 256);
     assert!(parse(&nested(256), None).is_ok());
 }
 

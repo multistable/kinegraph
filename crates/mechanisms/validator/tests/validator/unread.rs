@@ -83,11 +83,13 @@ fn a_reference_into_the_schema_resolves() {
     }
 }
 
-/// A pattern that the `regex` crate does not read is unread, at the pattern, in either draft.
+/// A pattern that the `regex` crate does not build is unread, at the pattern, in either draft:
+/// one that it does not read, and one too large for it, since a schema's pattern has no bound of
+/// its own.
 ///
-/// Scenario: a `pattern` with a look-ahead, one with a back-reference and one that is not
-/// closed, in the 2020-12 draft and in Draft 7; and a key of `patternProperties` with a
-/// look-ahead.
+/// Scenario: a `pattern` with a look-ahead, one with a back-reference, one that is not closed
+/// and one too large for the crate to build, in the 2020-12 draft and in Draft 7; and a key of
+/// `patternProperties` with a look-ahead.
 ///
 /// Expected behavior:
 /// - each is `Unread::Pattern`, at the pointer to the `pattern` or to the key.
@@ -95,7 +97,7 @@ fn a_reference_into_the_schema_resolves() {
 fn a_pattern_that_the_regex_crate_does_not_read_is_unread() {
     let draft_7 = "http://json-schema.org/draft-07/schema#";
     let at = |at: &str| Some(Unread::Pattern { at: crate::at(at) });
-    for pattern in ["(?=a)", "(a)\\1", "("] {
+    for pattern in ["(?=a)", "(a)\\1", "(", "a{1000}{1000}"] {
         let schema = json!({"properties": {"a": {"pattern": pattern}}});
         assert_eq!(unread(&schema), at("/properties/a/pattern"), "{schema}");
         let schema = json!({"$schema": draft_7, "properties": {"a": {"pattern": pattern}}});
