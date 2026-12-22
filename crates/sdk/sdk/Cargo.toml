@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-sdk"
-description = "What a kind's work is written with in Rust: `effect`, which works a kind's manifest out of its handler's types, what a handler states and is given, and the worker that carries the kinds and gives their lock file."
+description = "What a kind's work is written with in Rust: `effect`, which works a kind's manifest out of its handler's types, what a handler states and is given, and the worker that carries the kinds, gives their lock file, and takes and settles their jobs at the server that it is told."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
