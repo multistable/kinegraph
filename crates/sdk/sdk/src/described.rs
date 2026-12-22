@@ -100,7 +100,7 @@ fn wrapper(variant: &Map<String, Value>) -> Option<&str> {
         .then_some(field.as_str())
 }
 
-/// Returns the tag of an internally or adjacently tagged enum: the property that every variant requires and writes as its own name, as `{"type": "string", "const": <the variant>}`.
+/// Returns the tag of an internally or adjacently tagged enum: the property that every variant requires and writes as its own name, a schema of `"type": "string"` whose `const` is a text. What else that schema holds is not judged.
 fn tag_of(variants: &[Value]) -> Option<&str> {
     let first = variants.first()?.as_object()?;
     properties(first)?.keys().map(String::as_str).find(|tag| {
@@ -109,8 +109,7 @@ fn tag_of(variants: &[Value]) -> Option<&str> {
                 let named = (properties(variant).and_then(|fields| fields.get(*tag)))
                     .and_then(Value::as_object)
                     .is_some_and(|schema| {
-                        schema.len() == 2
-                            && schema.get("type").and_then(Value::as_str) == Some("string")
+                        schema.get("type").and_then(Value::as_str) == Some("string")
                             && schema.get("const").is_some_and(Value::is_string)
                     });
                 named && requires(variant, tag)
