@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The check of an effect's manifest: what manifest §7 refuses of it, but for its examples'
-//! ports and values (item 10) and the error types that `non_retryable_error_types` names (item
-//! 12).
+//! The check of an effect's manifest: what manifest §7 refuses of it, its examples held to it
+//! as `example.rs` says (item 10), but for the error types that `non_retryable_error_types`
+//! names (item 12), which are not checked.
 
 use graphs::{EngineErrorType, ErrorType};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 use validator::Validator;
 
+use super::config::Reading;
+use super::example::{self, Holding};
 use super::schemas;
 use crate::attempts;
 use crate::check::list;
 use crate::findings::{Findings, Object};
-use crate::forms::takes::{TAKES, Takes};
-use crate::forms::{Form, NO_EXPRESSION, form};
-use crate::names;
+use crate::forms::takes::{self, Takes};
 
 /// The fields that an effect's manifest takes, and the five of a process that it is refused
 /// with a sentence of their own (manifest §1).
@@ -55,9 +55,6 @@ const PORT: [&str; 3] = ["schema", "closes", "cap"];
 /// The fields that a failure takes (errors §4).
 const FAILURE: [&str; 2] = ["description", "details"];
 
-/// The fields that an example takes (manifest §4).
-const EXAMPLE: [&str; 3] = ["with", "port", "output"];
-
 /// Whether a node of the kind names a connection, by name (providers §3).
 const CONNECTION: [(&str, ()); 2] = [("required", ()), ("optional", ())];
 
@@ -92,11 +89,12 @@ pub(super) fn judge(
     let config = config.and_then(|config| findings.schema(&config_at, config).ok());
     let validator = config
         .as_ref()
-        .and_then(|config| super::config::read(findings, &config_at, config));
+        .and_then(|config| super::config::read(findings, &config_at, config, Reading::Config));
     let config = config.filter(|config| configuration(findings, &config_at, config));
+    let mut main = None;
     if let Ok(ports) = findings.required(at, object, Object::Effect, "ports") {
         let config = config.as_ref().map(|config| (&config_at, config));
-        self::ports(findings, &at.key("ports"), ports, config);
+        main = self::ports(findings, &at.key("ports"), ports, config);
     }
     if let Some(failures) = object.get("failures") {
         self::failures(findings, &at.key("failures"), failures, namespace);
@@ -109,7 +107,16 @@ pub(super) fn judge(
     }
     findings.one_of(at, object, "connection", &CONNECTION).ok();
     if let Some(examples) = object.get("examples") {
-        list(findings, &at.key("examples"), examples, example);
+        let config = validator.as_ref().filter(|_| !findings.within(&config_at));
+        let holding = Holding::of(object, config, main.as_ref());
+        list(
+            findings,
+            &at.key("examples"),
+            examples,
+            |findings, at, value| {
+                example::judge(findings, at, value, &holding);
+            },
+        );
     }
     validator
 }
@@ -130,7 +137,7 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
     }
     schemas::positions(config, at, &mut |position, at| {
         let read = match findings
-            .one_of(at, position, "x-takes", &TAKES)
+            .one_of(at, position, "x-takes", &takes::said())
             .ok()
             .flatten()
         {
@@ -152,19 +159,22 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
 /// Judges an effect's `ports`, at `at`: `main` alone, with the schema of what it emits, and no
 /// `closes` or `cap`; and each `x-stated-by` in that schema, alone in its position, against
 /// `config` where its fields were read (manifest §3, §7, 5 and 8). Where that schema leaves a
-/// position to the node, each `$schema` in it is the one text of [`DRAFT`].
+/// position to the node, each `$schema` in it is the one text of [`DRAFT`]. Returns the
+/// validator of `main`'s schema, where it was read: none where a finding stands at or inside
+/// it.
 fn ports(
     findings: &mut Findings,
     at: &Pointer,
     ports: &Value,
     config: Option<(&Pointer, &Map<String, Value>)>,
-) {
+) -> Option<Validator> {
     let Some(ports) = ports.as_object() else {
         let message = "An effect's \"ports\" is an object of its ports by name, and this value is \
                        not one.";
         findings.add(at.clone(), message.to_owned());
-        return;
+        return None;
     };
+    let mut read = None;
     if !ports.contains_key("main") {
         let message = "An effect states the port \"main\", and these ports do not.";
         findings.add(at.clone(), message.to_owned());
@@ -172,7 +182,7 @@ fn ports(
     for (name, port) in ports {
         let at = at.key(name);
         if name == "main" {
-            main(findings, &at, port, config);
+            read = main(findings, &at, port, config);
         } else if name == "error" || name == "failed" {
             let quoted = Value::from(name.as_str());
             let message =
@@ -183,18 +193,20 @@ fn ports(
             findings.add(at, message.to_owned());
         }
     }
+    read
 }
 
 /// Judges an effect's port `main`, at `at`, against `config` and where it stands, where it was
-/// read.
+/// read. Returns the validator of its schema, read once, as `config.rs` reads a schema, where
+/// nothing in it was refused before; none where it was not read, whose findings stand alone.
 fn main(
     findings: &mut Findings,
     at: &Pointer,
     port: &Value,
     config: Option<(&Pointer, &Map<String, Value>)>,
-) {
+) -> Option<Validator> {
     let Ok(port) = findings.object(at, port, Object::Port, &PORT) else {
-        return;
+        return None;
     };
     for field in ["closes", "cap"]
         .into_iter()
@@ -205,10 +217,7 @@ fn main(
         findings.add(at.key(field), message);
     }
     let schema = findings.required(at, port, Object::Port, "schema").ok();
-    let Some(schema) = schema.and_then(|schema| findings.schema(&at.key("schema"), schema).ok())
-    else {
-        return;
-    };
+    let schema = schema.and_then(|schema| findings.schema(&at.key("schema"), schema).ok())?;
     let mut marked = false;
     schemas::positions(&schema, &at.key("schema"), &mut |position, at| {
         let Some(stated_by) = position.get("x-stated-by") else {
@@ -261,6 +270,8 @@ fn main(
     if marked {
         drafted(findings, &at.key("schema"), &schema);
     }
+    let at = at.key("schema");
+    (!findings.within(&at)).then(|| super::config::read(findings, &at, &schema, Reading::Main))?
 }
 
 /// The one text of `$schema` that this build takes in a port's schema that leaves a position to
@@ -297,16 +308,17 @@ fn failures(findings: &mut Findings, at: &Pointer, failures: &Value, namespace: 
     };
     for (error_type, failure) in failures {
         let at = at.key(error_type);
-        if !names::error_type(error_type) {
+        let written = ErrorType::written(error_type);
+        if written.is_none() {
             let message = "This is not an error type, which is two or more parts joined by dots, \
                            each a lower-case letter and then lower-case letters, digits and `_`.";
             findings.add(at.clone(), message.to_owned());
-        } else if EngineErrorType::of(&ErrorType(error_type.clone())).is_some() {
+        } else if written.as_ref().and_then(EngineErrorType::of).is_some() {
             let message = "The engine makes this error type, and a kind's failures are its own \
                            code's alone.";
             findings.add(at.clone(), message.to_owned());
         } else if let Some(namespace) = namespace
-            && error_type.split('.').next() != Some(namespace)
+            && !written.is_some_and(|written| written.opens_with(namespace))
         {
             let quoted = Value::from(namespace);
             let message = format!(
@@ -348,58 +360,5 @@ fn retry(findings: &mut Findings, at: &Pointer, retry: &Value) {
                 findings.text(at, value).ok();
             },
         );
-    }
-}
-
-/// Judges an example, at `at`: a configuration of literals, a port by its name, and what the
-/// port gave (manifest §4).
-fn example(findings: &mut Findings, at: &Pointer, value: &Value) {
-    let Ok(example) = findings.object(at, value, Object::Example, &EXAMPLE) else {
-        return;
-    };
-    if let Ok(with) = findings.required(at, example, Object::Example, "with") {
-        if with.is_object() {
-            literals(findings, &at.key("with"), with);
-        } else {
-            let message = "An example's \"with\" is an object, and this value is not one.";
-            findings.add(at.key("with"), message.to_owned());
-        }
-    }
-    if let Ok(port) = findings.required(at, example, Object::Example, "port") {
-        findings.name(&at.key("port"), port).ok();
-    }
-    findings
-        .required(at, example, Object::Example, "output")
-        .ok();
-}
-
-/// Adds a finding at each object in `value`, at `at`, that is written as an expression is: an
-/// example's configuration has its reads resolved, so it holds literals alone (manifest §4).
-fn literals(findings: &mut Findings, at: &Pointer, value: &Value) {
-    match form(value) {
-        Form::Literal => {}
-        Form::Expression => {
-            let message = "An example's configuration holds literals alone, and this object is \
-                           written as an expression is.";
-            findings.add(at.clone(), message.to_owned());
-            return;
-        }
-        Form::NoExpression => {
-            findings.add(at.clone(), NO_EXPRESSION.to_owned());
-            return;
-        }
-    }
-    match value {
-        Value::Object(object) => {
-            for (key, value) in object {
-                literals(findings, &at.key(key), value);
-            }
-        }
-        Value::Array(items) => {
-            for (index, value) in items.iter().enumerate() {
-                literals(findings, &at.index(index), value);
-            }
-        }
-        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
     }
 }

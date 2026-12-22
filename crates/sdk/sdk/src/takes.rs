@@ -18,27 +18,25 @@
 //!
 //! The mark covers every position inside the field. A position that no mark covers takes a literal alone.
 
+use graphs::Takes;
 use schemars::Schema;
 
 /// Marks a position that takes a literal or an expression.
 pub fn expression(schema: &mut Schema) {
-    marked(schema, "expression");
+    marked(schema, Takes::Expression);
 }
 
 /// Marks a position that takes a literal, a template or an expression. A template gives text, so text fits the position.
 pub fn template(schema: &mut Schema) {
-    marked(schema, "template");
+    marked(schema, Takes::Template);
 }
 
 /// Marks a position that takes the read of a secret, alone.
 pub fn secret(schema: &mut Schema) {
-    marked(schema, "secret");
+    marked(schema, Takes::Secret);
 }
 
-/// The values that `x-takes` holds, each as one of the marks writes it.
-pub(crate) const MARKS: [&str; 3] = ["expression", "template", "secret"];
-
-/// Writes the mark into a position's schema.
-fn marked(schema: &mut Schema, takes: &str) {
-    schema.insert("x-takes".to_owned(), takes.into());
+/// Writes the mark into a position's schema, by the word that the published language gives it.
+fn marked(schema: &mut Schema, takes: Takes) {
+    schema.insert("x-takes".to_owned(), takes.word().into());
 }

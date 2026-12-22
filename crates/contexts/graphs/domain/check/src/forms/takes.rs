@@ -27,6 +27,7 @@
 //! takes one.
 use std::collections::BTreeMap;
 
+use graphs::Takes as Word;
 use pointer::Pointer;
 use serde_json::Value;
 use validator::Draft;
@@ -49,13 +50,22 @@ pub(crate) enum Takes {
     Secret,
 }
 
-/// What `x-takes` says, by name; a position that leaves it out takes what the one that holds it
-/// takes, and `config`'s root a literal.
-pub(crate) const TAKES: [(&str, Takes); 3] = [
-    ("expression", Takes::Expression),
-    ("template", Takes::Template),
-    ("secret", Takes::Secret),
-];
+impl Takes {
+    /// Returns what a position takes whose `x-takes` writes `word` (manifest §2).
+    const fn of(word: Word) -> Self {
+        match word {
+            Word::Expression => Self::Expression,
+            Word::Template => Self::Template,
+            Word::Secret => Self::Secret,
+        }
+    }
+}
+
+/// Returns what `x-takes` says, by each word that the published language gives it; a position
+/// that leaves it out takes what the one that holds it takes, and `config`'s root a literal.
+pub(crate) fn said() -> [(&'static str, Takes); Word::ALL.len()] {
+    Word::ALL.map(|word| (word.word(), Takes::of(word)))
+}
 
 /// Why a position takes a literal alone, which the finding of an expression there says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -152,10 +162,7 @@ impl<'s> Position<'s> {
     /// check does not read it: beside a `$ref` in Draft 7, which ignores it.
     pub(crate) fn takes(&self) -> Option<Takes> {
         let said = self.read()?.get("x-takes")?;
-        TAKES
-            .into_iter()
-            .find(|(name, _)| said.as_str() == Some(name))
-            .map(|(_, takes)| takes)
+        Word::written(said.as_str()?).map(Takes::of)
     }
 
     /// Returns the position of the member `key` of an object that stands here: by `properties`,

@@ -7,7 +7,7 @@
 
 use serde_json::{Value, json};
 
-use super::{refund, refused, refused_with, taken_with};
+use super::{lock_file, refund, refused, refused_with, taken_with};
 use crate::document::{changed, found};
 
 /// The place of the effect's configuration.
@@ -65,7 +65,7 @@ fn config_is_the_schema_of_an_exact_object() {
 ///
 /// Scenario: `cents` says `x-takes: literal`; `cents`, an integer, says `template`, and then
 /// `secret`; a position inside a list's items, inside `anyOf`, says `template` where it is an
-/// integer; a position with no type says `template` where its `const` is 5, or its `enum` lists
+/// integer, and so does the first of a list of items in a `config` of Draft 7; a position with no type says `template` where its `const` is 5, or its `enum` lists
 /// numbers alone; `cents` says `template` where its type is an integer or null; `x-takes:
 /// bogus` stands in a schema under `config`'s `$defs`, and in a branch of a `oneOf` at a
 /// position that takes an expression, whose type is not read; a position says `template` where
@@ -83,27 +83,31 @@ fn x_takes_says_one_of_three_and_template_or_secret_only_where_text_fits() {
     let at = format!("{CONFIG}/properties/cents/x-takes");
     let message =
         "\"x-takes\" is one of expression, template, secret, and this value is none of them.";
-    assert_eq!(
-        refused_with(&at, Some(json!("literal"))),
-        [found(&at, message)]
-    );
+    let refused = refused_with(&at, Some(json!("literal")));
+    assert_eq!(refused, [found(&at, message)]);
     let template = "\"x-takes\" says \"template\" at a position that text does not fit, and a \
                     template gives text.";
-    assert_eq!(
-        refused_with(&at, Some(json!("template"))),
-        [found(&at, template)]
-    );
+    let refused = refused_with(&at, Some(json!("template")));
+    assert_eq!(refused, [found(&at, template)]);
     let message = "\"x-takes\" says \"secret\" at a position that text does not fit, and a secret \
                    is text.";
-    assert_eq!(
-        refused_with(&at, Some(json!("secret"))),
-        [found(&at, message)]
-    );
+    let refused = refused_with(&at, Some(json!("secret")));
+    assert_eq!(refused, [found(&at, message)]);
     let deep =
         json!({"type": "array", "items": {"anyOf": [{"type": "integer", "x-takes": "template"}]}});
     let refused = refused_with(&format!("{CONFIG}/properties/tags"), Some(deep));
     let inside = format!("{CONFIG}/properties/tags/items/anyOf/0/x-takes");
     assert_eq!(refused, [found(&inside, template)]);
+    let draft_7 = json!("http://json-schema.org/draft-07/schema#");
+    let listed = json!({"type": "array", "items": [{"type": "integer", "x-takes": "template"}]});
+    let listed = changed(
+        lock_file(),
+        &format!("{CONFIG}/properties/tags"),
+        Some(listed),
+    );
+    let listed = changed(listed, &format!("{CONFIG}/$schema"), Some(draft_7));
+    let inside = format!("{CONFIG}/properties/tags/items/0/x-takes");
+    assert_eq!(super::refused(&listed), [found(&inside, template)]);
     let at = format!("{CONFIG}/properties/kind");
     for narrowed in [
         json!({"const": 5, "x-takes": "template"}),
