@@ -118,7 +118,7 @@ rustls-native-certs = { version = "0.8.5", default-features = false }
 # `deny.toml` lets `kinegraph-sqlite` alone name it. The default features are off:
 # `cache` would bring a crate for a cache of statements that nothing here uses, and
 # `ffi-sqlite-wasm-rs` a binding for WebAssembly.
-rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled"] }
+rusqlite = { version = "0.43.0", default-features = false, features = ["bundled"] }
 # The worker's lines, said through the facade that the program's own logger writes, or nothing.
 log = { version = "0.4.35", default-features = false }
 
