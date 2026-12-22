@@ -5,8 +5,9 @@ use std::slice;
 
 use at_once::at_once;
 use kinegraph_deployments::{Given, Kept, Live, Stated, Unmade, deploy};
+use kinegraph_graphs::Finding;
 use kinegraph_kept_deployments::{KeptDeployments, suite};
-use kinegraph_releases::Refusal;
+use kinegraph_releases::{AloneReason, Refusal};
 
 use crate::keeping::Keeping;
 
@@ -22,13 +23,13 @@ fn stated(kept: &Kept) -> Given {
     }
 }
 
-/// A revision that the suite left live, stated by its digest, is made again under that digest where its texts are taken, and refused at `alone` where a manifest's text is no JSON.
+/// A revision that the suite left live, stated by its digest, is made again under that digest where today's build takes its texts, and refused with the parse's finding where today's parse refuses them: a build judges again whatever it reads back.
 ///
-/// Scenario: the suite is run over an adapter that keeps in memory; then each revision live in its space after it, `orders`, `re-run` and `refunds`, whose manifest's text is no JSON, is stated by its digest over an empty space, beside the revision as it was read back.
+/// Scenario: the suite is run over an adapter that keeps in memory; then each revision live in its space after it, `orders`, `re-run` and `refunds`, whose document's text starts with U+FEFF, is stated by its digest over an empty space, beside the revision as it was read back.
 ///
 /// Expected behavior:
 /// - `orders` and `re-run` are each made, with the digest that it was kept by;
-/// - `refunds` is refused at `alone`: its manifest is left out, so its document is refused at the node that names its kind.
+/// - `refunds` is refused at `alone` with `document_refused` of `refunds` for the parse's one finding, at the document's root, that its text starts with U+FEFF.
 #[test]
 fn a_revision_read_back_is_made_again_under_its_digest() {
     let keeping = Keeping::default();
@@ -54,8 +55,16 @@ fn a_revision_read_back_is_made_again_under_its_digest() {
             kept.workflow.0
         );
     }
-    assert!(
-        matches!(refused, Err(Unmade::Refused(Refusal::Alone { reasons: _ }))),
-        "{refused:?}"
+    assert_eq!(
+        refused.map(|_| ()),
+        Err(Unmade::Refused(Refusal::Alone {
+            reasons: vec![AloneReason::DocumentRefused {
+                workflows: vec![refunds.workflow.clone()],
+                finding: Finding {
+                    at: "".parse().unwrap(),
+                    message: "The file is not JSON: U+FEFF stands outside its texts in double quotes, where JSON writes only ASCII.".to_owned(),
+                },
+            }],
+        }))
     );
 }
