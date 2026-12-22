@@ -61,11 +61,12 @@ fn an_input_schema_that_is_no_object_is_refused() {
     assert_eq!(refused, [found("/input_schema", message)]);
 }
 
-/// The document's `input_schema` and a trigger's `event_schema` are each read by the validator,
-/// once, as a kind's `config` is, and what it does not read is refused in the sentence of
-/// `config`'s, naming the schema.
+/// The document's `input_schema`, a trigger's `event_schema` and a transform's `value_schema`
+/// are each read by the validator, once, as a kind's `config` is, and what it does not read is
+/// refused in the sentence of `config`'s, naming the schema.
 ///
-/// Scenario: `input_schema`, and then the start's `event_schema`, gives a property `a` a pattern
+/// Scenario: `input_schema`, the start's `event_schema`, and then the first transform's
+/// `value_schema`, gives a property `a` a pattern
 /// that looks ahead, a `type` of 5, a `$ref` that leads nowhere, or one that names another
 /// document; or names Draft 4 in its `$schema`; then, in documents that are taken, each gives
 /// `a` a `$ref` into its own `$defs`.
@@ -83,6 +84,7 @@ fn a_document_s_schema_that_the_validator_does_not_read_is_refused() {
     for (at, field) in [
         ("/input_schema", "\"input_schema\""),
         ("/nodes/0/with/event_schema", "\"event_schema\""),
+        ("/nodes/1/with/value_schema", "\"value_schema\""),
     ] {
         let a = format!("{at}/properties/a");
         let with_a = |schema| json!({"type": "object", "properties": {"a": schema}});

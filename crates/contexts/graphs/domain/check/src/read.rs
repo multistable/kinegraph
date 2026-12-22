@@ -6,8 +6,9 @@
 //! position (manifest §2, document §4); the schema of its port `main`, so that each example's
 //! `output` is held to it (manifest §4); the `details` of each failure that it states (errors
 //! §4); a schema that a node or an example states for a position of `main`, which is refused
-//! where it is not one (manifest §3); and a trigger's `event_schema` and the document's
-//! `input_schema` (document §5), which a run holds an event and an input to (types §2.5).
+//! where it is not one (manifest §3); a trigger's `event_schema` and the document's
+//! `input_schema` (document §5), which a run holds an event and an input to (types §2.5); and a
+//! transform's `value_schema` (kinds §2).
 //!
 //! A reference in it leads inside it: a `$ref` or a `$dynamicRef` that names another document,
 //! once it is resolved against the base that the root's `$id` gives, as the validator resolves
@@ -76,6 +77,8 @@ pub(crate) enum Reading<'s> {
     Event,
     /// The document's `input_schema`.
     Input,
+    /// A transform's `value_schema`.
+    Value,
 }
 
 impl Reading<'_> {
@@ -89,6 +92,7 @@ impl Reading<'_> {
             Self::Composed => "the schema of \"main\" with the stated schemas put in".to_owned(),
             Self::Event => "\"event_schema\"".to_owned(),
             Self::Input => "\"input_schema\"".to_owned(),
+            Self::Value => "\"value_schema\"".to_owned(),
         }
     }
 
@@ -119,7 +123,8 @@ pub(crate) fn schema(
         | Reading::Details(_)
         | Reading::Stated
         | Reading::Event
-        | Reading::Input => place,
+        | Reading::Input
+        | Reading::Value => place,
     };
     let whole = Value::Object(schema.clone());
     let mut outside = None;
