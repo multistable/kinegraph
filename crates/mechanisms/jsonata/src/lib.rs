@@ -2,9 +2,9 @@
 //! `JSONata`, and the paths that it writes, read by one parser and evaluated by one evaluator.
 //!
 //! A text is parsed once into a tree, and it is refused before anything of it is
-//! evaluated where it passes a bound: [`MOST_CHARACTERS`] code points, or [`MOST_DEPTH`]
-//! levels of its tree; or where it writes `??` or `?:`, which the parser groups otherwise
-//! than `JSONata`'s grammar. A [`Path`] is the expression that is keys and indexes alone, and
+//! evaluated where it passes one of the [`Bounds`] that its caller gives, of its code
+//! points or of the levels of its tree; or where it writes `??` or `?:`, which the parser
+//! groups otherwise than `JSONata`'s grammar. A [`Path`] is the expression that is keys and indexes alone, and
 //! its [`Step`]s say what it reads. A value is JSON, and what is missing is `None`,
 //! never null.
 //!
@@ -28,7 +28,7 @@ mod refused;
 mod tree;
 mod value;
 
-pub use bounds::{MOST_CHARACTERS, MOST_DEPTH};
+pub use bounds::Bounds;
 pub use expression::Expression;
 pub use failure::{Failure, Refusal, Unread};
 pub use gives::Gives;

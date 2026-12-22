@@ -2,13 +2,16 @@
 //! What the check refuses of a document's structure (document §7, 2 to 6; foundations §2.2;
 //! kinds §9, 2): ids that two nodes share, edges that two write alike, an end or a port that is
 //! not there, an edge into a trigger, a node that nothing enters, a node of several in-edges
-//! that names no join, a document with no trigger, a cycle, and a switch's case or port that
-//! leads nowhere; that each judgment is made where something it does not read is unread; and
-//! that none is made where what it reads is unread.
+//! that names no join, a document with no trigger, a cycle, a switch's case or port that leads
+//! nowhere or names `error`, and an edge on the port `error` of a node that does not say
+//! `continue`; that each judgment is made where something it does not read is unread; and that
+//! none is made where what it reads is unread.
 
+use graphs::Name;
+use kinegraph_check::Edge;
 use serde_json::json;
 
-use crate::document::{changed, document, found, refused, refused_with};
+use crate::document::{changed, checked, document, found, refused, refused_with};
 
 /// The finding of a value that is no name.
 const NOT_A_NAME: &str =
@@ -145,25 +148,26 @@ fn the_edge_that_closes_a_cycle_is_refused() {
 /// A port that the node an edge leaves does not have is refused where it is written, or at the
 /// edge where `main` is left out; the node's ports are named.
 ///
-/// Scenario: an edge leaves the transform's `error` port, which no core kind has, and the
+/// Scenario: an edge leaves the transform's `failed` port, which no core kind has, and the
 /// edge from the switch's `large` port is written with no port.
 ///
 /// Expected behavior:
-/// - one finding at the `error` port, which names `main`;
-/// - one at the edge that leaves the switch by `main`, which names `large` and `small`.
+/// - one finding at the `failed` port, which names `main` and `error`;
+/// - one at the edge that leaves the switch by `main`, which names `large`, `small` and `error`.
 #[test]
 fn a_port_that_the_node_does_not_have_is_refused() {
-    let error = json!({"from": "amount", "port": "error", "to": "done"});
-    let document = changed(document(), "/edges/5", Some(error));
+    let failed = json!({"from": "amount", "port": "failed", "to": "done"});
+    let document = changed(document(), "/edges/5", Some(failed));
     let document = changed(document, "/edges/2/port", None);
     let refused = refused(&document);
-    let message = "The node it leaves has no port \"error\", and its ports are \"main\".";
+    let message =
+        "The node it leaves has no port \"failed\", and its ports are \"main\", \"error\".";
     assert!(
         refused.contains(&found("/edges/5/port", message)),
         "{refused:?}"
     );
-    let message =
-        "The node it leaves has no port \"main\", and its ports are \"large\", \"small\".";
+    let message = "The node it leaves has no port \"main\", and its ports are \"large\", \
+                   \"small\", \"error\".";
     assert!(refused.contains(&found("/edges/2", message)), "{refused:?}");
 }
 
@@ -247,7 +251,8 @@ fn a_switch_with_no_case_a_port_twice_or_a_port_that_leads_nowhere_is_refused() 
     let message = "Another case names the port \"large\", and each case names a port of its own.";
     let twice = refused_with("/nodes/2/with/cases/1", Some(again));
     assert_eq!(twice, [found("/nodes/2/with/cases/1/port", message)]);
-    let message = "No edge leaves the port \"small\", and every port of a switch leads somewhere.";
+    let message = "No edge leaves the port \"small\", and every port that a switch's case or \
+                   default names leads somewhere.";
     let nowhere = refused_with("/edges/3", None);
     assert_eq!(nowhere, [found("/nodes/2/with/default_port", message)]);
     let small = json!({"port": "small", "when": {"$expr": "false"}});
@@ -260,6 +265,53 @@ fn a_switch_with_no_case_a_port_twice_or_a_port_that_leads_nowhere_is_refused() 
         refused(&twice),
         [found("/nodes/2/with/cases/1/port", message)]
     );
+}
+
+/// Every node of kinegraph's own kinds has the port `error`, after its own, and an edge on it is
+/// refused where the node does not say `on_error: continue` (foundations §2.2, §2.3).
+///
+/// Scenario: an edge leaves the port `error` of the start, of the transform, of the switch and of
+/// the wait in turn, for the last transform; and then each says `on_error: continue`.
+///
+/// Expected behavior:
+/// - each edge is refused at its port, as its node does not say `continue`;
+/// - with `continue`, each document checks, and its edge leaves by `error`.
+#[test]
+fn an_edge_leaves_the_port_error_of_a_core_node_only_where_it_says_continue() {
+    let message = "The node it leaves does not say \"on_error\": \"continue\", and only a node \
+                   that says so has an edge on its port \"error\".";
+    for (index, id) in ["start", "amount", "route", "hold"].into_iter().enumerate() {
+        let error = json!({"from": id, "port": "error", "to": "done"});
+        let document = changed(document(), "/edges/5", Some(error));
+        assert_eq!(
+            refused(&document),
+            [found("/edges/5/port", message)],
+            "{id}"
+        );
+        let at = format!("/nodes/{index}/on_error");
+        let document = changed(document, &at, Some(json!("continue")));
+        let graph = checked(&document).unwrap();
+        let from = Name(id.to_owned());
+        let leaving: Vec<&Edge> = graph.out_edges(&from, &Name::error()).collect();
+        assert_eq!(leaving.len(), 1, "{id}");
+    }
+}
+
+/// Neither a switch's case nor its `default_port` names the port `error` (kinds §2, §9, 2).
+///
+/// Scenario: the switch's first case names `error`; and, in another document, its default does.
+///
+/// Expected behavior:
+/// - one finding each, at the `port` or the `default_port` that names it; the switch's ports are
+///   then not read, so no edge that leaves it is judged by them.
+#[test]
+fn a_switch_s_case_or_default_that_names_the_port_error_is_refused() {
+    let message = "Neither a case nor \"default_port\" names the port \"error\", which a \
+                   node that settles once has.";
+    let at = "/nodes/2/with/cases/0/port";
+    assert_eq!(refused_with(at, Some(json!("error"))), [found(at, message)]);
+    let at = "/nodes/2/with/default_port";
+    assert_eq!(refused_with(at, Some(json!("error"))), [found(at, message)]);
 }
 
 /// What the check has not read is judged by nothing that reads it: the ports of a node whose

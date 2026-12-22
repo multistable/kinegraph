@@ -2,6 +2,9 @@
 //! The checks of `JSONata` and its paths: the bounds that a text is refused past, how deep a tree is counted, what an expression may not name, what it gives and reads, how it compares two values and what it does with one that is missing, which expressions are paths, and what a path reads.
 
 #[cfg(test)]
+use kinegraph_jsonata::Bounds;
+
+#[cfg(test)]
 mod bounds;
 #[cfg(test)]
 mod depth;
@@ -25,3 +28,10 @@ mod reading;
 mod refused;
 #[cfg(test)]
 mod texts;
+
+/// The bounds that these checks hold a text to: 8,192 code points, and a tree 64 deep.
+#[cfg(test)]
+const BOUNDS: Bounds = Bounds {
+    characters: 8_192,
+    depth: 64,
+};

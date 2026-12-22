@@ -31,6 +31,8 @@ pub(crate) enum Object {
     Configured,
     /// A case of a switch.
     Case,
+    /// A predicate, as a guard writes one.
+    Predicate,
     /// A lock file.
     LockFile,
     /// A manifest in a lock file, of any shape.
@@ -57,6 +59,7 @@ impl Object {
             Self::Configuration(kind) => format!("The configuration of a {kind}"),
             Self::Configured => "The configuration of a node of this kind".to_owned(),
             Self::Case => "A case of a switch".to_owned(),
+            Self::Predicate => "A predicate".to_owned(),
             Self::LockFile => "A lock file".to_owned(),
             Self::Manifest => "A manifest".to_owned(),
             Self::Effect => "The manifest of an effect".to_owned(),
@@ -222,36 +225,3 @@ impl Findings {
         found
     }
 }
-
-/// What a value is written as, where an expression may be asked for (document §4).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Form {
-    /// A literal: any value but an object with the key `$expr`.
-    Literal,
-    /// An expression: an object with the one key `$expr`, whose value is text.
-    Expression,
-    /// An object with the key `$expr` that is no expression, and so no literal either: one with
-    /// another key, or whose `$expr` is not text.
-    NoExpression,
-}
-
-/// Returns what `value` is written as: a literal, an expression, or an object with the key
-/// `$expr` that is neither (document §4).
-pub(crate) fn expression(value: &Value) -> Form {
-    match value.as_object() {
-        Some(object) if object.contains_key("$expr") => {
-            let text = object.get("$expr").is_some_and(Value::is_string);
-            if object.len() == 1 && text {
-                Form::Expression
-            } else {
-                Form::NoExpression
-            }
-        }
-        Some(_) | None => Form::Literal,
-    }
-}
-
-/// The finding of an object with the key `$expr` that is no expression.
-pub(crate) const NO_EXPRESSION: &str = "An expression is an object with the one key \"$expr\", \
-                                        whose value is text, and this object, which holds \
-                                        \"$expr\", is not one.";

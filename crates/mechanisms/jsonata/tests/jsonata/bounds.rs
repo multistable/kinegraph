@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The bounds of a text: the code points that it holds, and how deep its tree is, each taken at the bound and one past it.
 
-use kinegraph_jsonata::{Expression, MOST_CHARACTERS, MOST_DEPTH, Path, Refusal};
+use kinegraph_jsonata::{Bounds, Expression, Path, Refusal};
 
+use crate::BOUNDS;
 use crate::texts::{lists, within};
 
 /// A text of as many code points as the bound is parsed, and one of one more is refused, however many bytes each holds.
@@ -15,14 +16,14 @@ use crate::texts::{lists, within};
 #[test]
 fn a_text_is_refused_one_code_point_past_its_bound() {
     for letter in ["a", "é"] {
-        let at = format!("\"{}\"", letter.repeat(MOST_CHARACTERS - 2));
-        let past = format!("\"{}\"", letter.repeat(MOST_CHARACTERS - 1));
+        let at = format!("\"{}\"", letter.repeat(BOUNDS.characters - 2));
+        let past = format!("\"{}\"", letter.repeat(BOUNDS.characters - 1));
 
-        assert_eq!(Expression::parse(&at).err(), None, "{letter}");
+        assert_eq!(Expression::parse(&at, BOUNDS).err(), None, "{letter}");
         assert_eq!(
-            Expression::parse(&past).err(),
+            Expression::parse(&past, BOUNDS).err(),
             Some(Refusal::Long {
-                characters: MOST_CHARACTERS + 1
+                characters: BOUNDS.characters + 1
             }),
             "{letter}"
         );
@@ -37,12 +38,12 @@ fn a_text_is_refused_one_code_point_past_its_bound() {
 /// - it is refused as long, not as unread.
 #[test]
 fn a_text_past_its_length_is_refused_before_it_is_read() {
-    let past = format!("\"{}", "a".repeat(MOST_CHARACTERS));
+    let past = format!("\"{}", "a".repeat(BOUNDS.characters));
 
     assert_eq!(
-        Expression::parse(&past).err(),
+        Expression::parse(&past, BOUNDS).err(),
         Some(Refusal::Long {
-            characters: MOST_CHARACTERS + 1
+            characters: BOUNDS.characters + 1
         })
     );
 }
@@ -67,12 +68,12 @@ fn an_expression_is_refused_one_level_past_its_bound() {
     ];
 
     for build in built {
-        let at = build(MOST_DEPTH);
-        let past = build(MOST_DEPTH + 1);
+        let at = build(BOUNDS.depth);
+        let past = build(BOUNDS.depth + 1);
 
-        assert_eq!(Expression::parse(&at).err(), None, "{at}");
+        assert_eq!(Expression::parse(&at, BOUNDS).err(), None, "{at}");
         assert_eq!(
-            Expression::parse(&past).err(),
+            Expression::parse(&past, BOUNDS).err(),
             Some(Refusal::Deep),
             "{past}"
         );
@@ -88,16 +89,41 @@ fn an_expression_is_refused_one_level_past_its_bound() {
 /// - the second is refused as deep, not as no path.
 #[test]
 fn a_path_is_held_to_the_bounds_of_an_expression() {
-    let long = "a".repeat(MOST_CHARACTERS + 1);
+    let long = "a".repeat(BOUNDS.characters + 1);
 
     assert_eq!(
-        Path::parse(&long).err(),
+        Path::parse(&long, BOUNDS).err(),
         Some(Refusal::Long {
-            characters: MOST_CHARACTERS + 1
+            characters: BOUNDS.characters + 1
         })
     );
     assert_eq!(
-        Path::parse(&lists(MOST_DEPTH + 1)).err(),
+        Path::parse(&lists(BOUNDS.depth + 1), BOUNDS).err(),
+        Some(Refusal::Deep)
+    );
+}
+
+/// The bounds are the caller's: a text is held to the numbers that its caller gives, whatever they are.
+///
+/// Scenario: bounds of 10 code points and 3 levels; a text of 10 code points and of 11; and an expression 3 deep and 4 deep.
+///
+/// Expected behavior:
+/// - the first of each pair is parsed;
+/// - the second is refused: as long, with the code points that it holds, and as deep.
+#[test]
+fn the_bounds_are_the_ones_that_the_caller_gives() {
+    let small = Bounds {
+        characters: 10,
+        depth: 3,
+    };
+    assert_eq!(Expression::parse("\"abcdefgh\"", small).err(), None);
+    assert_eq!(
+        Expression::parse("\"abcdefghi\"", small).err(),
+        Some(Refusal::Long { characters: 11 })
+    );
+    assert_eq!(Expression::parse(&lists(3), small).err(), None);
+    assert_eq!(
+        Expression::parse(&lists(4), small).err(),
         Some(Refusal::Deep)
     );
 }

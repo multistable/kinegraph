@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An expression is refused where it writes a function, calls one in part, or names one of `JSONata`'s functions that evaluates a text, reads the clock or draws at random.
 
-use kinegraph_jsonata::{Expression, MOST_CHARACTERS, MOST_DEPTH, Refusal};
+use kinegraph_jsonata::{Expression, Refusal};
 
+use crate::BOUNDS;
 use crate::texts::lists;
 
 /// Returns why `text` is refused, where it is.
 fn refusal(text: &str) -> Option<Refusal> {
-    Expression::parse(text).err()
+    Expression::parse(text, BOUNDS).err()
 }
 
 /// Returns the refusal of an expression that names `name`.
@@ -134,7 +135,7 @@ fn other_names_and_functions_are_parsed() {
 /// - each `~>` is refused for the name on its left.
 #[test]
 fn a_text_is_given_the_first_of_its_refusals() {
-    let long = format!("$now() + {}", "1".repeat(MOST_CHARACTERS));
+    let long = format!("$now() + {}", "1".repeat(BOUNDS.characters));
     let refused = [
         ("$now() + ◊", Some(names("$now"))),
         ("function($x) { ◊ }", Some(Refusal::WritesFunction)),
@@ -146,8 +147,8 @@ fn a_text_is_given_the_first_of_its_refusals() {
     ));
     assert!(matches!(refusal("$now() +"), Some(Refusal::Unread(_))));
     for (form, at) in refused {
-        let at_bound = form.replace('◊', &lists(MOST_DEPTH - 1));
-        let past = form.replace('◊', &lists(MOST_DEPTH));
+        let at_bound = form.replace('◊', &lists(BOUNDS.depth - 1));
+        let past = form.replace('◊', &lists(BOUNDS.depth));
         assert_eq!(refusal(&at_bound), at, "{form}");
         assert_eq!(refusal(&past), Some(Refusal::Deep), "{form}");
     }
