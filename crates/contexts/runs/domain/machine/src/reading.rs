@@ -58,44 +58,40 @@ fn ancestors(graph: &Graph, node: &Name) -> BTreeSet<Name> {
 
 /// Returns the first read of `expression`, in the order of its tree, that `reader` is given no value of in this build, written as a path up to the key that names what is not given; or none where it is given each. `nodes` are the nodes that `reader` may read, as [`readable`] gives them.
 ///
-/// A read names what is not given where it starts with a key that names no source that the reader may read, `secrets` and `event` among them; with `steps` and a key that is not the id of a node that it may read; with that and a key that is not a field of a node's source; or with `run` and a key that is not a field of the run. A read of the whole of what the expression reads from, or of the whole of a source, names nothing that is not given.
+/// A read names what is not given where its keys start with one that names no source that the reader may read, `secrets` and `event` among them; with `steps` and a key that is not the id of a node that it may read; with that and a key that is not a field of a node's source; or with `run` and a key that is not a field of the run. An index between its keys is passed over: an index into an object reads the object as a list of one, so `steps.a[0].outputs` names what `steps.a.outputs` names. A read of the whole of what the expression reads from, or of the whole of a source, names nothing by its keys; what it reaches through that whole is evaluated over the sources that [`node_sources`] and [`output_sources`] give, which hold what the reader may read and nothing else.
 pub(crate) fn unread(
     expression: &Expression,
     reader: Reader<'_>,
     nodes: &BTreeSet<Name>,
 ) -> Option<String> {
     expression.reads().into_iter().find_map(|read| {
-        let path: Vec<&Step> = read.within().chain(read.steps()).collect();
-        let mut keys = path.iter().map(|step| match step {
-            Step::Key(key) => Some(key.as_str()),
-            Step::Index(_) => None,
-        });
-        let Some(Some(source)) = keys.next() else {
-            return None;
-        };
-        let given = |field: Option<Option<&str>>, fields: &[&str]| match field {
-            Some(Some(field)) => fields.contains(&field),
-            Some(None) | None => true,
+        let mut keys = read
+            .within()
+            .chain(read.steps())
+            .filter_map(|step| match step {
+                Step::Key(key) => Some(key.as_str()),
+                Step::Index(_) => None,
+            });
+        let source = keys.next()?;
+        let given = |field: Option<&str>, fields: &[&str]| {
+            field.is_none_or(|field| fields.contains(&field))
         };
         match (source, reader) {
             ("input", Reader::Node(_) | Reader::Output) | ("now" | "space", Reader::Node(_)) => {
                 None
             }
             ("steps", Reader::Node(_) | Reader::Output) => match keys.next() {
-                Some(Some(id)) if !nodes.contains(&Name(id.to_owned())) => {
-                    Some(format!("steps.{id}"))
-                }
-                Some(Some(id)) => {
+                Some(id) if !nodes.contains(&Name(id.to_owned())) => Some(format!("steps.{id}")),
+                Some(id) => {
                     let field = keys.next();
                     (!given(field, &NODE_FIELDS))
-                        .then(|| format!("steps.{id}.{}", field.flatten().unwrap_or_default()))
+                        .then(|| format!("steps.{id}.{}", field.unwrap_or_default()))
                 }
-                Some(None) | None => None,
+                None => None,
             },
             ("run", Reader::Node(_)) => {
                 let field = keys.next();
-                (!given(field, &RUN_FIELDS))
-                    .then(|| format!("run.{}", field.flatten().unwrap_or_default()))
+                (!given(field, &RUN_FIELDS)).then(|| format!("run.{}", field.unwrap_or_default()))
             }
             (other, Reader::Node(_) | Reader::Output) => Some(other.to_owned()),
         }

@@ -146,7 +146,7 @@ fn a_node_s_expression_reads_each_source_that_it_is_given() {
 
 /// An expression that fails as it runs fails its transform's firing with `expression.failed`, at the expression's position; a firing that failed and that nothing answers for fails the run with `run.unanswered_failure`, and a node that says `on_error: continue` answers for its own (kinds §2, errors §3.1, §3.3, foundations §2.3).
 ///
-/// Scenario: a start with the input `{"cents": "text"}`, a transform `f` after it whose value is `{"a": [1, {"$expr": "input.cents + 1"}]}`, and a literal transform `g` after `f`; started once as written, and once with `f` saying `on_error: continue`.
+/// Scenario: a start with the input `{"cents": "text"}`, a transform `f` after it whose value is `{"a": [1, {"$expr": "input.cents + 1"}]}`, and a literal transform `g` after `f`; started once as written, and once with `f` saying `on_error: continue`; and each again with `f`'s list opening with an expression that gives no value, `{"a": [{"$expr": "input.none"}, {"$expr": "input.cents + 1"}]}`, so that the position counts the items as the document writes them.
 ///
 /// Expected behavior:
 /// - `f` fails with `expression.failed`, whose `details` are `{"position": "/nodes/1/with/value/a/1"}`, and emits nothing; `g` is upstream failed;
@@ -154,8 +154,13 @@ fn a_node_s_expression_reads_each_source_that_it_is_given() {
 /// - with `on_error: continue`, the run completes.
 #[test]
 fn an_expression_that_fails_fails_its_firing() {
-    for continues in [false, true] {
-        let mut f = json!({"id": "f", "kind": "transform@1", "with": {"value": {"a": [1, {"$expr": "input.cents + 1"}]}}});
+    let failing = json!({"$expr": "input.cents + 1"});
+    let lists = [
+        json!([1, failing]),
+        json!([{"$expr": "input.none"}, failing]),
+    ];
+    for (list, continues) in lists.iter().flat_map(|list| [(list, false), (list, true)]) {
+        let mut f = json!({"id": "f", "kind": "transform@1", "with": {"value": {"a": list}}});
         if continues {
             f["on_error"] = json!("continue");
         }
@@ -255,12 +260,13 @@ fn a_run_completes_with_its_output_worked_out() {
 
 /// A run that would complete and whose output cannot be worked out fails with `run.no_output`, at the position of what could not be: an output that is an expression and gives no value, or an expression in it that fails; and a failure that nothing answered comes before it (foundations §2.3, errors §3.3).
 ///
-/// Scenario: a start and a literal transform `t` after it, with the output `{"$expr": "input.none"}`, and with `{"a": [{"$expr": "$number(\"x\")"}]}`; and the second output again with `t` failing, as `$number("y")`.
+/// Scenario: a start and a literal transform `t` after it, with the output `{"$expr": "input.none"}`; with `{"a": [{"$expr": "$number(\"x\")"}]}`; with `{"a": [{"$expr": "input.none"}, {"$expr": "$number(\"x\")"}]}`, whose first item gives no value; and the second output again with `t` failing, as `$number("y")`.
 ///
 /// Expected behavior:
 /// - the first run fails with `run.no_output`, whose `details` are `{"position": "/output"}`;
 /// - the second with `run.no_output` at `/output/a/0`;
-/// - the third with `run.unanswered_failure`, naming `t`.
+/// - the third at `/output/a/1`, counting the items as the document writes them;
+/// - the fourth with `run.unanswered_failure`, naming `t`.
 #[test]
 fn an_output_that_cannot_be_worked_out_fails_the_run() {
     let failing = json!({"a": [{"$expr": "$number(\"x\")"}]});
@@ -276,6 +282,12 @@ fn an_output_that_cannot_be_worked_out_fails_the_run() {
             failing.clone(),
             EngineErrorType::RunNoOutput,
             json!({"position": "/output/a/0"}),
+        ),
+        (
+            json!(1),
+            json!({"a": [{"$expr": "input.none"}, {"$expr": "$number(\"x\")"}]}),
+            EngineErrorType::RunNoOutput,
+            json!({"position": "/output/a/1"}),
         ),
         (
             json!({"$expr": "$number(\"y\")"}),
@@ -297,4 +309,46 @@ fn an_output_that_cannot_be_worked_out_fails_the_run() {
         is(error, error_type, &details);
         assert_eq!(made.state.status, Status::Failed);
     }
+}
+
+/// A read made through the whole of what an expression reads from names nothing by its keys, so the start takes it; it is evaluated over the sources that the reader is given and no others, and gives no value where it reaches what is not there (document §4).
+///
+/// Scenario: a start, a literal transform `a` after it, a literal transform `beside` after the start, a transform `b` after `a`, and a literal transform `later` after `b`. `b`'s value reads, each through `$lookup` over the whole, the node ids under `steps`, `secrets`, and `later` under `steps`; and the keys of the whole.
+///
+/// Expected behavior:
+/// - the run starts and completes;
+/// - `b` emits `{"value": {"steps": ["start", "a"], "sources": ["input", "steps", "now", "run", "space"]}}`: the nodes before it alone, and `secrets` and `later` left out, since each gives no value.
+#[test]
+fn a_read_through_the_whole_reaches_only_what_its_reader_is_given() {
+    let value = json!({
+        "steps": {"$expr": "$keys($lookup($, \"steps\"))"},
+        "secrets": {"$expr": "$lookup($, \"secrets\")"},
+        "later": {"$expr": "$lookup($lookup($, \"steps\"), \"later\")"},
+        "sources": {"$expr": "$keys($)"}
+    });
+    let graph = graph(&document(
+        &json!([
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "a", "kind": "transform@1", "with": {"value": 1}},
+            {"id": "beside", "kind": "transform@1", "with": {"value": 1}},
+            {"id": "b", "kind": "transform@1", "with": {"value": value}},
+            {"id": "later", "kind": "transform@1", "with": {"value": 1}}
+        ]),
+        &json!([
+            {"from": "start", "to": "a"},
+            {"from": "start", "to": "beside"},
+            {"from": "a", "to": "b"},
+            {"from": "b", "to": "later"}
+        ]),
+        None,
+    ));
+    let made = step(&graph, None, &started("start", json!({}))).unwrap();
+    assert_eq!(made.state.status, Status::Completed);
+    assert_eq!(
+        emitted(&made.state, "b"),
+        Some(&json!({"value": {
+            "steps": ["start", "a"],
+            "sources": ["input", "steps", "now", "run", "space"]
+        }}))
+    );
 }

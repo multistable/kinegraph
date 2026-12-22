@@ -182,43 +182,49 @@ fn a_start_is_refused_with_each_thing_that_this_build_does_not_carry_out() {
     );
 }
 
+/// Returns the value of `b` in `an_expression_is_refused_where_it_reads_what_is_not_given`: a list of expressions, each in its place, of which the eleventh's `$expr` is no text and the twelfth has a second key.
+fn reads_everywhere() -> Value {
+    let reads = [
+        "secrets.key",
+        "event",
+        "nothing.here",
+        "steps.later.output",
+        "steps.b.output",
+        "steps.a.outputs",
+        "run.deep",
+        "steps.ghost.output",
+        "&& x",
+        "$now()",
+    ];
+    let given = [
+        "input.cents",
+        "$keys($)",
+        "steps.a.output.value",
+        "steps.a[0].outputs",
+        "$[0].secrets",
+        "steps[0].later",
+        "run[0].deep",
+    ];
+    let expression = |text: &&str| json!({"$expr": text});
+    (reads.iter().map(expression))
+        .chain([
+            json!({"$expr": 5}),
+            json!({"$expr": "input", "lang": "cel"}),
+        ])
+        .chain(given.iter().map(expression))
+        .collect()
+}
+
 /// A start is refused where an expression that it would work out reads what its reader is given no value of, or is not read: each named by its position, in the order in which the document writes them, so that no read is ever taken for nothing (document §4, §6, types §2.2).
 ///
-/// Scenario: a start, a literal transform `a` after it, a transform `b` after `a` and a transform `later` after `b`. `b`'s value is a list of expressions that read `secrets`, `event`, a key that names no source, `later`, which is after it, `b` itself, a field that `a`'s source does not have, a field that the run does not have and a node that the graph does not hold; of a text in which `JSONata` reads nothing, of one that names `$now`, of an object whose `$expr` is no text, and of one with a second key; and of three that read what `b` is given: `input`, the whole of its sources, and `a`'s value. The output reads `now`, the run's id, the space and `later`.
+/// Scenario: a start, a literal transform `a` after it, a transform `b` after `a` and a transform `later` after `b`. `b`'s value is a list of expressions that read `secrets`, `event`, a key that names no source, `later`, which is after it, `b` itself, a field that `a`'s source does not have, a field that the run does not have and a node that the graph does not hold; of a text in which `JSONata` reads nothing, of one that names `$now`, of an object whose `$expr` is no text, and of one with a second key; of three that read what `b` is given: `input`, the whole of its sources, and `a`'s value; and of four that write an index between their keys: `steps.a[0].outputs`, `$[0].secrets`, `steps[0].later` and `run[0].deep`. The output reads `now`, the run's id, the space and `later`.
 ///
 /// Expected behavior:
-/// - the start is refused with the eight reads, named by their positions under `/nodes/2/with/value` and by what each names up to what is not given; the four texts that are not read, by their positions; and the output's three reads of what it may not read, under `/output`;
+/// - the start is refused with the eight reads, named by their positions under `/nodes/2/with/value` and by what each names up to what is not given; the four texts that are not read, by their positions; the four reads with an index, each named by its keys, the index passed over; and the output's three reads of what it may not read, under `/output`;
 /// - the refusal of a read and of a text that is not read say so, in its sentence.
 #[test]
 fn an_expression_is_refused_where_it_reads_what_is_not_given() {
-    let expressions =
-        |texts: &[Value]| -> Value { texts.iter().map(|text| json!({"$expr": text})).collect() };
-    let mut value = expressions(&[
-        json!("secrets.key"),
-        json!("event"),
-        json!("nothing.here"),
-        json!("steps.later.output"),
-        json!("steps.b.output"),
-        json!("steps.a.outputs"),
-        json!("run.deep"),
-        json!("steps.ghost.output"),
-        json!("&& x"),
-        json!("$now()"),
-        json!(5),
-    ]);
-    if let Value::Array(items) = &mut value {
-        items.push(json!({"$expr": "input", "lang": "cel"}));
-        items.extend(
-            expressions(&[
-                json!("input.cents"),
-                json!("$keys($)"),
-                json!("steps.a.output.value"),
-            ])
-            .as_array()
-            .cloned()
-            .unwrap(),
-        );
-    }
+    let value = reads_everywhere();
     let nodes = [
         json!({"id": "a", "kind": "transform@1", "with": {"value": 1}}),
         json!({"id": "b", "kind": "transform@1", "with": {"value": value}}),
@@ -250,6 +256,10 @@ fn an_expression_is_refused_where_it_reads_what_is_not_given() {
             unread(&at(9)),
             unread(&at(10)),
             unread(&at(11)),
+            source(&at(15), "steps.a.outputs"),
+            source(&at(16), "secrets"),
+            source(&at(17), "steps.later"),
+            source(&at(18), "run.deep"),
             source("/output/now", "now"),
             source("/output/run", "run"),
             source("/output/space", "space"),

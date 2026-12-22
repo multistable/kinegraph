@@ -68,14 +68,12 @@ pub enum NotCarriedOut {
         /// The node.
         node: Name,
     },
-    /// An expression in the document's output (document §6). This build works out an output's expressions, and makes this case no more.
-    Output,
     /// A position that holds an object with the key `$expr` whose text this build does not read: one that is no expression (document §4); or an expression in which `JSONata` reads none, that is past its bound, or that writes what an expression may not (document §4, §7, items 10 and 12). The check keeps an expression as written in this build, so the start refuses each that the check is to refuse.
     Unread {
         /// Where it stands: a JSON Pointer into the document.
         position: Pointer,
     },
-    /// An expression that reads what its reader is given no value of in this build (document §4, types §2.2): a source that it may not read, `secrets` and `event` among them, a node that is not before it, or a field that a node's source or the run's does not have; and, in the output, `now`, `run` and `space`. Such a read is never read as nothing.
+    /// An expression that names by its keys what its reader is given no value of in this build (document §4, types §2.2): a source that it may not read, `secrets` and `event` among them, a node that is not before it, or a field that a node's source or the run's does not have; and, in the output, `now`, `run` and `space`. An index between the keys is passed over, since an index into an object reads it as a list of one. A read made through the whole of what the expression reads from, as `$lookup($, "secrets")`, names nothing by its keys: it is evaluated over exactly the sources that its reader is given, and gives no value where it reaches what is not there.
     Source {
         /// Where the expression stands: a JSON Pointer into the document.
         position: Pointer,
@@ -87,8 +85,6 @@ pub enum NotCarriedOut {
 /// A field of a node's configuration that can hold an expression, of the fields that this build knows (document §4).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExpressionField {
-    /// A transform's `value` (kinds §2). This build works out a transform's value, and refuses it no more by this case.
-    Value,
     /// A wait's `duration_seconds` (kinds §4).
     DurationSeconds,
 }
@@ -143,7 +139,6 @@ impl fmt::Display for NotCarriedOut {
             ),
             Self::Expression { node, field } => {
                 let field = match field {
-                    ExpressionField::Value => "value",
                     ExpressionField::DurationSeconds => "duration_seconds",
                 };
                 write!(
@@ -155,7 +150,6 @@ impl fmt::Display for NotCarriedOut {
             Self::ValueSchema { node } => {
                 write!(formatter, "the `value_schema` of the node `{}`", node.0)
             }
-            Self::Output => formatter.write_str("the expression in the output"),
             Self::Unread { position } => {
                 write!(
                     formatter,
