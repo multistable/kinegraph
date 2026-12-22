@@ -235,12 +235,14 @@ class OpenPathed(BaseModel):
     """Counts read from a path."""
 
 
-class Open(BaseModel):
-    """A configuration that takes other counts under keys of their own."""
+class Spare(BaseModel):
+    """Counts under keys of their own, beside a count read under another key."""
 
     model_config = ConfigDict(extra="allow")
 
-    __pydantic_extra__: dict[str, int] = Field(init=False)  # pyright: ignore[reportIncompatibleVariableOverride] -- how pydantic types its extras
+    __pydantic_extra__: dict[str, list[int]] = Field(init=False)  # pyright: ignore[reportIncompatibleVariableOverride] -- how pydantic types its extras
+    cents: int = Field(default=0, alias="amount")
+    """A count, read under `amount` alone."""
 
 
 class Located(BaseModel):
@@ -406,15 +408,18 @@ def test_a_field_is_named_under_the_key_read_or_at_its_model_where_none_says_it(
 def test_a_key_that_extras_read_is_a_place() -> None:
     """A model that takes other keys reads each by its extras' schema, at the key.
 
-    Scenario: a model that takes counts under keys of their own is given a text under one; and
-    one that takes such counts beside a field read from a path is given a text in that path.
+    Scenario: a model that takes lists of counts under keys of their own, beside a field read
+    under an alias alone, is given a text in a list under another key and under the field's name;
+    and one that takes counts beside a field read from a path is given a text in that path.
 
     Expected behavior:
-    - the place is the key;
+    - the place is the key, and the item where the extras read one, even under a field's name
+      that the model does not read;
     - where a field is read from a path, whose first key no field names, the place is the
       object, since the key may be the path's and not an extra one.
     """
-    assert placed(Open.__pydantic_core_schema__, {"other": "x"}) == "/other"
+    assert placed(Spare.__pydantic_core_schema__, {"other": ["x"]}) == "/other/0"
+    assert placed(Spare.__pydantic_core_schema__, {"cents": ["x"]}) == "/cents/0"
     assert placed(OpenPathed.__pydantic_core_schema__, {"deep": {"in": [1, "x"]}}) == ""
 
 
