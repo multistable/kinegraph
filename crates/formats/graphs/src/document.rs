@@ -102,7 +102,7 @@ pub enum Join {
 pub enum OnError {
     /// The failure fails the run.
     FailRun,
-    /// The failure travels on the node's `error` port, and the run goes on.
+    /// The node answers for its own failure, which then does not fail the run. An edge may leave its `error` port, and reads the firing that failed (foundations §2.3).
     Continue,
 }
 
