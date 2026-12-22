@@ -8,10 +8,12 @@ from decimal import Decimal
 from typing import Annotated, Literal
 
 import pytest
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, JsonValue
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, JsonValue, ValidationError
 from shop import GIVEN, Reimbursed, Reimbursement, handed, same, settled
 
 from kinegraph import Example, Job, Takes, effect
+from kinegraph.manifested import violation_of
+from kinegraph.runs.calls import Found
 
 
 class Email(BaseModel):
@@ -332,3 +334,28 @@ def test_a_configuration_that_its_model_refuses_fails_the_attempt_with_its_viola
         f"{violation['expected']}, at `{violation['at']}`."
     )
     assert not RAN
+
+
+class Defaulted(BaseModel):
+    """A count whose default its model refuses, which no kind with an example can have."""
+
+    count: int = Field(default="none", validate_default=True)
+    """The count."""
+
+
+def test_a_place_that_the_configuration_does_not_hold_is_cut_to_one_that_it_does() -> None:
+    """A fault at a place that the configuration does not hold is said at the deepest that it does.
+
+    Scenario: a model whose default it refuses reads a configuration that gives no count, so
+    pydantic names the place of the count, which the configuration does not hold.
+
+    Expected behavior:
+    - the violation stands at the whole configuration, an object, and not at a place that the
+      configuration does not have.
+    """
+    with pytest.raises(ValidationError) as raised:
+        Defaulted.model_validate_json("{}")
+
+    violation = violation_of(raised.value, {}, Defaulted.__pydantic_core_schema__)
+
+    assert (violation.at, violation.found) == ("", Found.object)

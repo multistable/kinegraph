@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The place of a configuration that pydantic's error names, as the walk of its schema reads it."""
 
+import json
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
@@ -47,14 +48,27 @@ class Tree(BaseModel):
     """The trees under it."""
 
 
+class Sheet(BaseModel):
+    """A sheet of a page."""
+
+    page: int
+    """Its page."""
+
+
 class Elsewhere:
-    """A namespace that holds a model of the name of another."""
+    """A namespace that holds models of the names of others."""
 
     class Tree(BaseModel):
         """Counts, under the name of the tree of counts."""
 
         count: list[int]
         """The counts."""
+
+    class Sheet(BaseModel):
+        """Sheets of pages, under the name of a sheet of a page."""
+
+        pages: list[int]
+        """Their pages."""
 
 
 class Counts(TypedDict):
@@ -153,6 +167,8 @@ class Shapes(BaseModel):
     """A tree of counts."""
     tree_or_count: Tree | int = 0
     """A tree of counts, or a count."""
+    sheets: Sheet | Elsewhere.Sheet | None = None
+    """A sheet, or sheets under the same name, each built alone."""
     keys: Annotated[list[Annotated[str, AfterValidator(_key)]], BeforeValidator(_no_blanks)] = (
         Field(default_factory=list[str])
     )
@@ -237,7 +253,7 @@ class OpenPathed(BaseModel):
 def placed(schema: CoreSchema, given: JsonValue) -> str:
     """Returns the place of the first fault of a configuration, as a JSON Pointer."""
     with pytest.raises(ValidationError) as raised:
-        SchemaValidator(schema).validate_python(given)
+        SchemaValidator(schema).validate_json(json.dumps(given))
     return "".join(f"/{step}" for step in place_of(schema, raised.value.errors()[0], given))
 
 
@@ -277,6 +293,7 @@ def placed(schema: CoreSchema, given: JsonValue) -> str:
         pytest.param({"before": ["x"]}, "/before/0", id="after-a-function-before"),
         pytest.param({"after": ["x"]}, "/after/0", id="before-a-function-after"),
         pytest.param({"wrapped": ["x"]}, "/wrapped/0", id="inside-a-function-around"),
+        pytest.param({"sheets": {"pages": ["x"]}}, "/sheets", id="two-members-of-one-name"),
         pytest.param({"keys": ["", "nope"]}, "/keys", id="after-a-function-that-drops-an-item"),
         pytest.param(
             {"lines": [{"n": 2, "cents": 5}, {"n": 1, "cents": "x"}]},
@@ -292,14 +309,15 @@ def placed(schema: CoreSchema, given: JsonValue) -> str:
 def test_a_fault_is_placed_where_the_schema_says_its_steps_go(given: JsonValue, at: str) -> None:
     """Each step of an error's `loc` that names a place is taken, and each label is passed over.
 
-    Scenario: a configuration with a fault is read by a model of a field of each shape that the
-    walk reads, and the place of the fault is read from the model's core schema.
+    Scenario: a configuration with a fault is read as JSON, as the worker reads it, by a model of
+    a field of each shape that the walk reads, and the place of the fault is read from the
+    model's core schema.
 
     Expected behavior:
     - the place is the fault's own, under the key that the configuration wrote, or the nearest
       place above it where the walk cannot say a step: a field read from a path, a key that a
       dictionary refuses, a member that cannot be built on its own, whatever the others' names,
-      and a tag that no member has;
+      two members of one name, and a tag that no member has;
     - below a function that runs before its schema, or around it, and drops or moves an item, the
       place is the function's own, since the item that pydantic names is not the one given
       there; where the function moves nothing, the place is the fault's own.
@@ -370,7 +388,7 @@ def test_a_union_member_is_found_by_its_own_label() -> None:
         }
     )
     with pytest.raises(ValidationError) as raised:
-        SchemaValidator(schema).validate_python({"x": ["a"]})
+        SchemaValidator(schema).validate_json('{"x": ["a"]}')
     many = next(error for error in raised.value.errors() if "many" in error["loc"])
 
     assert place_of(schema, many, {"x": ["a"]}) == ("x", 0)
@@ -412,7 +430,7 @@ def test_a_node_that_the_walk_does_not_know_ends_it_at_the_place_above() -> None
         {"x": core_schema.typed_dict_field(core_schema.list_schema(core_schema.int_schema()))}
     )
     with pytest.raises(ValidationError) as raised:
-        SchemaValidator(known).validate_python({"x": ["a"]})
+        SchemaValidator(known).validate_json('{"x": ["a"]}')
     later = {
         "type": "typed-dict",
         "fields": {
