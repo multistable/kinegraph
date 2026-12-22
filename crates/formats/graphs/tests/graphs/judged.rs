@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The names whose form `written` judges: what each takes and what it refuses, a kind's namespace, what an error type opens with, and the order of names; and the words that `x-takes` writes.
 
-use kinegraph_graphs::{ErrorType, KindAndVersion, KindName, KindVersion, Takes, WorkflowName};
+use kinegraph_graphs::{
+    ErrorType, KindAndVersion, KindName, KindVersion, Name, Takes, WorkflowName,
+};
 
-use crate::name_texts::{Texts, error_types, kind_names, kind_versions, kinds_and_versions};
+use crate::name_texts::{
+    Texts, error_types, kind_names, kind_versions, kinds_and_versions, names_in_a_document,
+    workflow_names,
+};
 
 /// Returns the texts that `written` judges otherwise than their list says: an admitted one that it refuses or gives back changed, and a refused one that it takes.
 fn misjudged(texts: &Texts, written: impl Fn(&str) -> Option<String>) -> Vec<String> {
@@ -14,7 +19,7 @@ fn misjudged(texts: &Texts, written: impl Fn(&str) -> Option<String>) -> Vec<Str
 
 /// `written` gives a name of a text of its form, holding the text as it stands, and none of any other text.
 ///
-/// Scenario: each admitted and each refused text of `name_texts.rs` is given to `written`, of a kind's name, a kind's version, a kind with its version and an error type.
+/// Scenario: each admitted and each refused text of `name_texts.rs` is given to `written`, of a workflow's name, a name in a document, a kind's name, a kind's version, a kind with its version and an error type.
 ///
 /// Expected behavior:
 /// - each admitted text gives the name that holds it;
@@ -22,6 +27,14 @@ fn misjudged(texts: &Texts, written: impl Fn(&str) -> Option<String>) -> Vec<Str
 #[test]
 fn written_takes_a_text_of_its_form_and_no_other() {
     let none = Vec::<String>::new();
+    let workflows = misjudged(&workflow_names(), |text| {
+        WorkflowName::written(text).map(|name| name.0)
+    });
+    assert_eq!(workflows, none, "a workflow's name");
+    let in_documents = misjudged(&names_in_a_document(), |text| {
+        Name::written(text).map(|name| name.0)
+    });
+    assert_eq!(in_documents, none, "a name in a document");
     let names = misjudged(&kind_names(), |text| {
         KindName::written(text).map(|name| name.0)
     });
