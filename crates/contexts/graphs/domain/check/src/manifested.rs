@@ -17,7 +17,7 @@
 //! and what the validator does not read in it is refused (manifest §3). An expression stands where its position takes
 //! one, parsed within its bounds (bounds §2), and the judgment of each field gives it by its form.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use graphs::{ErrorType, Name, StatedFailure};
 use pointer::Pointer;
@@ -79,8 +79,10 @@ pub(crate) fn judge(
         let empty = Value::Object(Map::new());
         let validator = manifest.schemas().config.as_ref().map(Schema::validator);
         match object.get("with") {
-            Some(with) => configuration(findings, &at.key("with"), with, config, stated, validator),
-            None => configuration(findings, at, &empty, config, stated, validator),
+            Some(with) => {
+                configuration(findings, &at.key("with"), with, config, manifest, validator)
+            }
+            None => configuration(findings, at, &empty, config, manifest, validator),
         }
     });
     let ports = [Name::main(), Name::error()]
@@ -93,7 +95,7 @@ pub(crate) fn judge(
 }
 
 /// Judges `with`, a node's configuration at `at`, by `config`, the schema of an exact object
-/// that the kind's manifest, `stated`, gives it: no field that `config` does not declare, each
+/// that the kind's `manifest` gives it: no field that `config` does not declare, each
 /// that `config`'s own `required` names, and in each field a form that its position takes, as
 /// the table of `takes.rs` says. `with` is an empty object where the node writes none, at the
 /// node. Each literal part of a field is held to `config` at its position, where a schema
@@ -104,7 +106,7 @@ fn configuration(
     at: &Pointer,
     with: &Value,
     config: &Value,
-    stated: &Map<String, Value>,
+    manifest: &Manifest,
     validator: Option<&Validator>,
 ) -> Option<BTreeMap<String, Formed>> {
     let empty = Map::new();
@@ -122,7 +124,7 @@ fn configuration(
     }
     let root = Position::root(config);
     let whole = root.takes().unwrap_or(Takes::Literal(Because::Manifest));
-    let stated_by = stated_by(stated);
+    let stated_by = &manifest.schemas().stated_by;
     let fields: Vec<_> = with
         .iter()
         .filter(|(field, _)| declared.contains_key(field.as_str()))
@@ -311,25 +313,6 @@ fn unstated(keyword: &str) -> Option<String> {
     }
 }
 
-/// Returns the fields of `config` that `x-stated-by` names in the schema of the manifest's
-/// port `main`, each of which holds a schema on a node (manifest §3).
-pub(crate) fn stated_by(stated: &Map<String, Value>) -> BTreeSet<String> {
-    let mut named = BTreeSet::new();
-    let schema = stated
-        .get("ports")
-        .and_then(|ports| ports.get("main"))
-        .and_then(|main| main.get("schema"))
-        .and_then(Value::as_object);
-    if let Some(schema) = schema {
-        schemas::positions(schema, &Pointer::root(), &mut |position, _| {
-            if let Some(field) = position.get("x-stated-by").and_then(Value::as_str) {
-                named.insert(field.to_owned());
-            }
-        });
-    }
-    named
-}
-
 /// Returns the shape of a node of an effect, `object`, by its kind's `manifest`: its `retry`
 /// and `timeout_seconds` resolved, the schema of what it emits on `main`, its `configuration` by
 /// form, as [`configuration`] judged it, its kind's `config`, and the failures that its kind
@@ -352,13 +335,13 @@ fn effect(
     let with = object.get("with").and_then(Value::as_object);
     let with_at = with.map_or_else(|| at.clone(), |_| at.key("with"));
     let mut given = BTreeMap::new();
-    for field in stated_by(stated) {
-        let Some(value) = with.and_then(|with| with.get(&field)) else {
+    for field in &read.stated_by {
+        let Some(value) = with.and_then(|with| with.get(field)) else {
             continue;
         };
         match (value, form(value)) {
             (Value::Object(schema), Form::Literal) => {
-                given.insert(field, schema.clone());
+                given.insert(field.clone(), schema.clone());
             }
             (_, Form::Literal | Form::Expression | Form::NoExpression) => return None,
         }

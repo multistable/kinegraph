@@ -23,7 +23,7 @@ use validator::Validator;
 
 use crate::findings::{Findings, Object};
 use crate::forms::{Form, NO_EXPRESSION, form};
-use crate::manifested::{HeldTo, stated_by, stated_main, stated_schema, unfit};
+use crate::manifested::{HeldTo, stated_main, stated_schema, unfit};
 use crate::read::Schema;
 
 /// The fields that an example takes (manifest §4).
@@ -40,22 +40,23 @@ pub(super) struct Holding<'m> {
     /// refused: where it was, its own findings stand alone.
     main: Option<&'m Schema>,
     /// The fields of `config` that hold a schema for a position of `main`.
-    stated_by: BTreeSet<String>,
+    stated_by: &'m BTreeSet<String>,
 }
 
 impl<'m> Holding<'m> {
-    /// Returns what the effect's manifest `object` holds an example to, with `config`, the
-    /// validator of its `config`, and `main`, the schema of `main` with its validator, each
-    /// where it was read and taken.
+    /// Returns what an effect's manifest holds an example to: `config`, the validator of its
+    /// `config`, and `main`, the schema of `main` with its validator, each where it was read
+    /// and taken; and `stated_by`, the fields of `config` that `x-stated-by` names in that
+    /// schema.
     pub(super) fn of(
-        object: &Map<String, Value>,
         config: Option<&'m Validator>,
         main: Option<&'m Schema>,
+        stated_by: &'m BTreeSet<String>,
     ) -> Self {
         Self {
             config,
             main,
-            stated_by: stated_by(object),
+            stated_by,
         }
     }
 }
