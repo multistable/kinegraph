@@ -83,6 +83,22 @@ class Busy(StatedFailure):
     error_type = "shop.busy"
 
 
+class Window(BaseModel):
+    """When the payment desk opens again."""
+
+    model_config = ConfigDict(use_attribute_docstrings=True)
+
+    opens_at: str = Field(alias="opensAt")
+    """The hour at which it opens."""
+
+
+class Closed(StatedFailure):
+    """The payment desk is closed, and says when it opens."""
+
+    error_type = "shop.closed"
+    Details = Window
+
+
 def decorated(handler: object, **given: object) -> None:
     """Decorates a handler, with what is given beside it.
 
