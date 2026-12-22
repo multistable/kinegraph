@@ -19,7 +19,7 @@ use crate::violation;
 /// Why an occurrence was not applied (machine §1). A later build, which takes occurrences that this one does not carry out, adds a case for one that reaches a run that has not ended; this build takes no such occurrence.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotApplied {
-    /// A run was to start from a graph that holds what this build does not carry out: each such thing, in the document's order.
+    /// The graph holds what this build does not carry out: each such thing, node by node in the document's order and last the output, as the start walks the graph. A start gives it, and a later step gives it only where a schema of an effect's kind is one that the validator cannot read, which the start refuses.
     NotCarriedOut(Vec<NotCarriedOut>),
     /// The occurrence is not a start, and the run has not started.
     NoRun,
@@ -204,7 +204,7 @@ impl fmt::Display for NotCarriedOut {
     }
 }
 
-/// Returns nothing where this build carries out all that `graph` holds, or each thing that it does not, in the document's order: each node's own, then the guards of the edges that enter it, and last the output; of a value, its expressions in the order in which the document writes them.
+/// Returns nothing where this build carries out all that `graph` holds, or each thing that it does not, node by node in the document's order: each node's own, then the guards of the edges that enter it, and last the output. Of a transform's value and of the output, the expressions come in the order in which the document writes them; of an effect, the expressions of its configuration by their fields' names, since the graph keeps no order in which they were written, then `exhausted: hold`, then its kind's schemas.
 pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
     let mut things = Vec::new();
     for (place, node) in graph.nodes().iter().enumerate() {

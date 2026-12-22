@@ -5,7 +5,7 @@ use std::num::NonZeroU32;
 use std::time::Duration;
 
 use check::Graph;
-use graphs::{EngineErrorType, ErrorType, Name};
+use graphs::{ErrorType, Name};
 use kinegraph_machine::{Step, attempt_key, job_key, root_tag};
 use runs::{
     Attempt, Error, Failure, Instant, Occurrence, Reached, RunId, Settlement, State, Status, Taken,
@@ -17,7 +17,7 @@ use crate::effects::{failed_with, reached, refund, refunding, runs};
 use crate::{graph_beside, now, started, step, step_at};
 
 /// Returns the graph of `refunding`, whose `order_id` is `"o1"`, an expression, and whose node writes `more` beside its `with`, beside the manifest of `shop.refund`.
-fn refunds(more: &Value) -> Graph {
+pub(crate) fn refunds(more: &Value) -> Graph {
     graph_beside(
         &refunding(&json!({"order_id": {"$expr": "\"o1\""}}), more),
         &[refund()],
@@ -25,14 +25,14 @@ fn refunds(more: &Value) -> Graph {
 }
 
 /// Returns the state of the run of `graph` once it has started.
-fn begun(graph: &Graph) -> State {
+pub(crate) fn begun(graph: &Graph) -> State {
     step(graph, None, &started("start", json!({})))
         .unwrap()
         .state
 }
 
 /// Returns the `attempt_settled` of the attempt numbered `number` at `refund`'s job, with `settlement`.
-fn settled(number: u32, settlement: Settlement) -> Occurrence {
+pub(crate) fn settled(number: u32, settlement: Settlement) -> Occurrence {
     let job = job_key(
         &RunId("r1".to_owned()),
         &Name("refund".to_owned()),
@@ -46,14 +46,14 @@ fn settled(number: u32, settlement: Settlement) -> Occurrence {
 
 /// What a failure says of another attempt: that it could help, that it could help after the wait that it names, or that it could not.
 #[derive(Clone, Copy)]
-enum Again {
+pub(crate) enum Again {
     May,
     After(Duration),
     MayNot,
 }
 
 /// Returns a failure of `error_type`, with `details` where they are an object, that says of another attempt what `again` says.
-fn failure(error_type: &str, details: &Value, again: Again) -> Settlement {
+pub(crate) fn failure(error_type: &str, details: &Value, again: Again) -> Settlement {
     let (retryable, retry_after_seconds) = match again {
         Again::May => (true, None),
         Again::After(wait) => (true, Some(wait)),
@@ -70,8 +70,18 @@ fn failure(error_type: &str, details: &Value, again: Again) -> Settlement {
     })
 }
 
+/// Returns the taken id of the settlement of the attempt numbered `number` at `refund`'s job.
+pub(crate) fn taken(number: u32) -> Taken {
+    let Occurrence::AttemptSettled { key, settlement: _ } =
+        settled(number, Settlement::Result(json!({})))
+    else {
+        panic!("`settled` gives an `attempt_settled`");
+    };
+    Taken::AttemptSettled { key }
+}
+
 /// Returns `details` as an error holds them.
-fn object(details: &Value) -> Option<Map<String, Value>> {
+pub(crate) fn object(details: &Value) -> Option<Map<String, Value>> {
     details.as_object().cloned()
 }
 
@@ -123,100 +133,13 @@ fn a_result_that_passes_succeeds_the_firing_and_emits_it_on_main() {
     assert_eq!(made.state.status, Status::Completed);
 }
 
-/// A settlement is judged against what the kind states: a result against the schema of `main`, and a failure against its stated failures and the four that a library or a provider makes, each with the `details` that its row states (types §2.5, errors §3.1, §4).
-///
-/// Scenario: runs of `refunding` whose node says `retry: {"attempts": 1}`, so that the first failed attempt fails the firing; attempt 1 settles with, in turn: a result with no `refund_id`; `shop.busy` with no `details`; `shop.busy` with `details`; `shop.refused` with `{"reason": "closed"}`; `shop.refused` with `{"reason": 5}`; `shop.refused` with no `details`; `shop.lost`, which the kind does not state; `attempt.crashed`; `secret.not_found` with `{"name": "k", "what": "file"}`; `connection.not_found` with `{"name": 5}`; and `config.violated` with a violation.
-///
-/// Expected behavior:
-/// - the result fails `refund` with `result.violated`, at `/refund_id`, expecting `"required": ["refund_id"]`, with `missing` found;
-/// - a failure that passes fails it with its own error: `shop.busy`, `shop.refused` with its `details`, `attempt.crashed`, `secret.not_found` and `config.violated`;
-/// - one that does not fails it with `failure.violated`: `shop.busy` with `details` at `/details`, expecting `"false": false`; `shop.refused` at `/details/reason`, expecting `"type": "string"`, and with no `details` at `/details`, expecting `"required": ["details"]`; `shop.lost` at `/type`, expecting the six types that may stand there; and `connection.not_found` at `/details/name`.
-#[test]
-fn a_settlement_is_judged_against_what_its_kind_states() {
-    let violation = json!({"at": "/cents", "expected": "\"minimum\": 1", "found": "number"});
-    let violated = |at: &str, expected: &str, found: &str| {
-        (
-            EngineErrorType::FailureViolated.error_type(),
-            object(&json!({"at": at, "expected": expected, "found": found})),
-        )
-    };
-    let own =
-        |error_type: &str, details: &Value| (ErrorType(error_type.to_owned()), object(details));
-    let types = "\"enum\": [\"shop.busy\",\"shop.refused\",\"attempt.crashed\",\"secret.not_found\",\"connection.not_found\",\"config.violated\"]";
-    let cases = [
-        (
-            Settlement::Result(json!({"id": "r1"})),
-            (
-                EngineErrorType::ResultViolated.error_type(),
-                object(
-                    &json!({"at": "/refund_id", "expected": "\"required\": [\"refund_id\"]", "found": "missing"}),
-                ),
-            ),
-        ),
-        (
-            failure("shop.busy", &Value::Null, Again::May),
-            own("shop.busy", &Value::Null),
-        ),
-        (
-            failure("shop.busy", &json!({"why": 1}), Again::May),
-            violated("/details", "\"false\": false", "object"),
-        ),
-        (
-            failure("shop.refused", &json!({"reason": "closed"}), Again::May),
-            own("shop.refused", &json!({"reason": "closed"})),
-        ),
-        (
-            failure("shop.refused", &json!({"reason": 5}), Again::May),
-            violated("/details/reason", "\"type\": \"string\"", "number"),
-        ),
-        (
-            failure("shop.refused", &Value::Null, Again::May),
-            violated("/details", "\"required\": [\"details\"]", "missing"),
-        ),
-        (
-            failure("shop.lost", &Value::Null, Again::May),
-            violated("/type", types, "string"),
-        ),
-        (
-            failure("attempt.crashed", &Value::Null, Again::May),
-            own("attempt.crashed", &Value::Null),
-        ),
-        (
-            failure(
-                "secret.not_found",
-                &json!({"name": "k", "what": "file"}),
-                Again::MayNot,
-            ),
-            own("secret.not_found", &json!({"name": "k", "what": "file"})),
-        ),
-        (
-            failure("connection.not_found", &json!({"name": 5}), Again::MayNot),
-            violated("/details/name", "\"type\": \"string\"", "number"),
-        ),
-        (
-            failure("config.violated", &violation, Again::MayNot),
-            own("config.violated", &violation),
-        ),
-    ];
-    let graph = refunds(&json!({"retry": {"attempts": 1}}));
-    let state = begun(&graph);
-    for (settlement, (error_type, details)) in cases {
-        let made = step(&graph, Some(&state), &settled(1, settlement)).unwrap();
-        assert_eq!(failed_with(&made.state, "refund"), (error_type, details));
-        assert_eq!(runs(&made), Vec::<&Attempt>::new());
-        assert!(made.state.jobs.is_empty());
-        assert_eq!(made.state.status, Status::Failed);
-    }
-}
-
 /// After a failed attempt another is asked for under the job's key where the failure allows one and fewer than `attempts` were made, not before its wait: `first_seconds` before the second, `factor` times longer before each after, or the wait that the failure names where it is longer (machine §5.3, errors §3.1).
 ///
-/// Scenario: `refund` tries three times, the second a second and a half after the first and twice that before the third. Attempt 1 fails with a `shop.busy` that may be tried again, an hour after the start; attempt 2, an hour later, with one that names a wait of 1 second and, apart, with one that names 10 seconds; attempt 3 with one more. Apart: attempt 1 fails with a `shop.busy` that may not be tried again; with a result that does not pass; and with a failure that does not pass and says another attempt could help, and with one that says it could not.
+/// Scenario: `refund` tries three times, the second a second and a half after the first and twice that before the third. Attempt 1 fails with a `shop.busy` that may be tried again, an hour after the start; attempt 2, an hour later, with one that names a wait of 1 second and, apart, with one that names 10 seconds; attempt 3 with one more.
 ///
 /// Expected behavior:
 /// - after attempt 1, the step asks `run` for attempt 2 of the same job, given the same configuration, not before 1.5 s after its instant; after attempt 2, for attempt 3, not before 3 s after its instant where the failure named 1 s, and 10 s after where it named 10 s, which is longer; after attempt 3 the firing fails with its error, as `attempts` were made;
-/// - the job stays open, with its newest attempt, until then;
-/// - a failure that may not be tried again fails the firing at once; a result that does not pass is tried again, and a failure that does not pass is tried again as it said.
+/// - the job stays open, with its newest attempt, until then, and attempt 1's key is taken once it settles.
 #[test]
 fn another_attempt_follows_a_failure_that_allows_one_after_its_wait() {
     let graph = refunds(&json!({}));
@@ -246,6 +169,7 @@ fn another_attempt_follows_a_failure_that_allows_one_after_its_wait() {
         Some(2)
     );
     assert_eq!(reached(&first.state, "refund"), &Reached::Running);
+    assert!(first.state.taken.contains(&taken(1)));
     let after_second = |again| {
         let made = step_at(
             &graph,
@@ -276,39 +200,52 @@ fn another_attempt_follows_a_failure_that_allows_one_after_its_wait() {
         ErrorType("shop.busy".to_owned())
     );
     assert!(third.state.jobs.is_empty());
+}
+
+/// What a failed attempt says decides whether another follows, and the wait that it names is kept where the engine judges the failure (machine §5.3, errors §3.1).
+///
+/// Scenario: attempt 1 of `refund` fails, apart: with a `shop.busy` that may not be tried again; with a result that does not pass; with a failure of `shop.lost`, which the kind does not state, that says another attempt could help, with one that says it could not, and with one that names a wait of 10 seconds.
+///
+/// Expected behavior:
+/// - the `shop.busy` fails the firing at once, and so does the `shop.lost` that says it could not;
+/// - the result is tried again after 1.5 s, since `result.violated` allows another attempt;
+/// - the `shop.lost` that could help is tried again after 1.5 s, and the one that names 10 s after 10 s: `failure.violated` keeps what the failure said.
+#[test]
+fn what_a_failed_attempt_says_decides_another_attempt() {
+    let graph = refunds(&json!({}));
+    let state = begun(&graph);
     let tried_again = |settlement: Settlement| {
         let made = step(&graph, Some(&state), &settled(1, settlement)).unwrap();
-        runs(&made)
-            .iter()
-            .map(|run| run.attempt.get())
+        (runs(&made).iter())
+            .map(|run| (run.attempt.get(), run.not_before))
             .collect::<Vec<_>>()
     };
+    let after = |millis: u64| vec![(2, now().later_by(Duration::from_millis(millis)))];
+    let lost = |again| failure("shop.lost", &Value::Null, again);
     assert_eq!(
         tried_again(failure("shop.busy", &Value::Null, Again::MayNot)),
-        Vec::<u32>::new()
+        vec![]
     );
-    assert_eq!(tried_again(Settlement::Result(json!([]))), vec![2]);
+    assert_eq!(tried_again(Settlement::Result(json!([]))), after(1_500));
+    assert_eq!(tried_again(lost(Again::May)), after(1_500));
+    assert_eq!(tried_again(lost(Again::MayNot)), vec![]);
     assert_eq!(
-        tried_again(failure("shop.lost", &Value::Null, Again::May)),
-        vec![2]
-    );
-    assert_eq!(
-        tried_again(failure("shop.lost", &Value::Null, Again::MayNot)),
-        Vec::<u32>::new()
+        tried_again(lost(Again::After(Duration::from_secs(10)))),
+        after(10_000)
     );
 }
 
 /// A retry's wait is made a duration in one place: rounded to the nearest nanosecond, and the latest instant where it is longer than any (machine §5.3).
 ///
-/// Scenario: `refund` says `first_seconds` 1.0000000005 and, apart, `first_seconds` 1e300; attempt 1 fails with a `shop.busy` that may be tried again.
+/// Scenario: `refund` says `first_seconds` 1.0000000005, and, apart, 1.0000000004999, just under half a nanosecond past a second, and 1e300; attempt 1 fails with a `shop.busy` that may be tried again.
 ///
 /// Expected behavior:
-/// - the first asks attempt 2 not before 1.000000001 s after the step's instant;
-/// - the second not before the last instant that can be written.
+/// - the first asks attempt 2 not before 1.000000001 s after the step's instant, the second 1 s after it, and the third not before the last instant that can be written.
 #[test]
 fn a_retry_s_wait_is_rounded_to_the_nearest_nanosecond_and_saturates() {
-    let cases: [(f64, Instant); 2] = [
+    let cases: [(f64, Instant); 3] = [
         (1.000_000_000_5, now().later_by(Duration::new(1, 1))),
+        (1.000_000_000_499_9, now().later_by(Duration::from_secs(1))),
         (1e300, "9999-12-31T23:59:59.999999999Z".parse().unwrap()),
     ];
     for (first_seconds, not_before) in cases {
@@ -364,5 +301,30 @@ fn a_settlement_that_names_no_newest_attempt_changes_nothing() {
     unchanged(
         &done,
         settled(2, Settlement::Result(json!({"refund_id": "r1"}))),
+    );
+}
+
+/// A retry's wait is worked out the same bit for bit wherever a step runs: `factor` to its power by squaring, with `*` alone (machine §5.3, law L1).
+///
+/// Scenario: `refund` says `attempts` 7, `first_seconds` 1e9 and `factor` 1.1; attempts 1 to 6 each fail with a `shop.busy` that may be tried again, at the start's instant.
+///
+/// Expected behavior:
+/// - attempt 7 is asked not before 1,610,510,000 s and 477 ns after that instant: 1e9 times 1.1 to the power 5, 1.1 times the square of 1.1 squared, is 1,610,510,000.0000005 s as a double, and to the nearest nanosecond 1,610,510,000.000000477 s.
+#[test]
+fn a_retry_s_wait_is_pinned_to_its_nanoseconds() {
+    let graph = refunds(&json!({"retry": {"attempts": 7, "first_seconds": 1e9, "factor": 1.1}}));
+    let mut state = begun(&graph);
+    let mut asked = Vec::new();
+    for number in 1..=6 {
+        let busy = failure("shop.busy", &Value::Null, Again::May);
+        let made = step(&graph, Some(&state), &settled(number, busy)).unwrap();
+        asked = (runs(&made).iter())
+            .map(|run| (run.attempt.get(), run.not_before))
+            .collect();
+        state = made.state;
+    }
+    assert_eq!(
+        asked,
+        vec![(7, now().later_by(Duration::new(1_610_510_000, 477)))]
     );
 }

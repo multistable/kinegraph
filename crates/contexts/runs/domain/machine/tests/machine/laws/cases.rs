@@ -172,7 +172,7 @@ fn documents() -> impl Strategy<Value = Document> {
                 vec(proptest::option::of(1_u32..=2_592_000), after),
                 vec(
                     proptest::option::of((
-                        prop_oneof![3 => Just(1), 1 => 2..=MOST_ATTEMPTS],
+                        prop_oneof![2 => Just(1), 1 => 2..=MOST_ATTEMPTS],
                         0..EXPRESSIONS.len(),
                         0_usize..3,
                     )),
@@ -252,9 +252,9 @@ enum Later {
     Settle(usize, u32, usize),
 }
 
-/// Returns a settlement by its place: a result that passes, one that does not, and, each once saying that it may be tried again and once that it may not, a `shop.busy`, a `shop.bad` with no `details`, which does not pass, and a failure of a type that the kind does not state.
+/// Returns a settlement by its place: a result that passes, two that do not, and, each once saying that it may be tried again and once that it may not, a `shop.busy`, a `shop.bad` with no `details`, which does not pass, and a failure of a type that the kind does not state; a `shop.busy` and a `shop.lost` that each name a wait of 90 seconds; and an `attempt.crashed`, a type that a library makes, which may be tried again.
 fn settlement(place: usize) -> Settlement {
-    let failure = |error_type: &str, retryable: bool| {
+    let failure = |error_type: &str, retryable: bool, wait: Option<u64>| {
         Settlement::Failure(Failure {
             error: Error {
                 error_type: graphs::ErrorType(error_type.to_owned()),
@@ -262,18 +262,22 @@ fn settlement(place: usize) -> Settlement {
                 details: None,
             },
             retryable,
-            retry_after_seconds: None,
+            retry_after_seconds: wait.map(Duration::from_secs),
         })
     };
-    match place % 8 {
+    match place % 12 {
         0 => Settlement::Result(json!({})),
         1 => Settlement::Result(json!(5)),
-        2 => failure("shop.busy", true),
-        3 => failure("shop.busy", false),
-        4 => failure("shop.bad", true),
-        5 => failure("shop.bad", false),
-        6 => failure("shop.lost", true),
-        _ => failure("shop.lost", false),
+        2 => failure("shop.busy", true, None),
+        3 => failure("shop.busy", false, None),
+        4 => failure("shop.bad", true, None),
+        5 => failure("shop.bad", false, None),
+        6 => failure("shop.lost", true, None),
+        7 => failure("shop.lost", false, None),
+        8 => failure("shop.busy", true, Some(90)),
+        9 => failure("shop.lost", true, Some(90)),
+        10 => Settlement::Result(json!([])),
+        _ => failure("attempt.crashed", true, None),
     }
 }
 

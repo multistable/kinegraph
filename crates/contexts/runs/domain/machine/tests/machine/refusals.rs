@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a step does not apply: a start from a graph that holds what this build does not carry out, refused once and whole; an occurrence with no run; a state of another revision; and a start from a node that is no trigger.
 
-use graphs::{KindAndVersion, Name};
+use graphs::{KindAndVersion, KindName, KindVersion, Name};
 use kinegraph_machine::{ExpressionField, NotApplied, NotCarriedOut, apply};
 use runs::{AttemptKey, Occurrence, Settlement, TimerKey};
 use serde_json::{Value, json};
 
-use crate::{graph, now, started, step};
+use crate::{document, graph, now, started, step};
 
 /// Returns a node's id.
 fn name(id: &str) -> Name {
@@ -17,12 +17,12 @@ fn name(id: &str) -> Name {
 fn of_kind(id: &str, kind: &str) -> NotCarriedOut {
     NotCarriedOut::Kind {
         node: name(id),
-        kind: KindAndVersion(format!("{kind}@1")),
+        kind: KindAndVersion::of(&KindName(kind.to_owned()), &KindVersion("1".to_owned())),
     }
 }
 
-/// Returns a document of a start and the nodes `nodes`, each after the start where `edges` leaves it out, with `edges` and `output` where they are given.
-fn document(nodes: &[Value], edges: Option<Value>, output: Option<Value>) -> Value {
+/// Returns the document of a start and the nodes `nodes`, each after the start where `edges` leaves it out, with `edges` and `output` where they are given.
+fn after_a_start(nodes: &[Value], edges: Option<Value>, output: Option<Value>) -> Value {
     let mut all = vec![json!({"id": "start", "kind": "on_start@1"})];
     all.extend_from_slice(nodes);
     let edges = edges.unwrap_or_else(|| {
@@ -33,11 +33,7 @@ fn document(nodes: &[Value], edges: Option<Value>, output: Option<Value>) -> Val
                 .collect(),
         )
     });
-    let mut document = json!({"kinegraph": 1, "name": "refused", "nodes": all, "edges": edges});
-    if let Some(output) = output {
-        document["output"] = output;
-    }
-    document
+    document(&Value::Array(all), &edges, output)
 }
 
 /// Returns what a start of the run of `document` is refused with, or none where it is applied.
@@ -138,7 +134,7 @@ fn a_start_is_refused_with_each_thing_that_this_build_does_not_carry_out() {
     let (mut nodes, mut edges, mut output, mut refused) =
         (Vec::new(), Vec::new(), None, Vec::new());
     for thing in things() {
-        let alone = document(
+        let alone = after_a_start(
             &thing.nodes,
             Some(Value::from(thing.edges.clone())),
             thing.output.clone(),
@@ -154,7 +150,7 @@ fn a_start_is_refused_with_each_thing_that_this_build_does_not_carry_out() {
         output = output.or(thing.output);
         refused.push(thing.refused);
     }
-    let all = document(&nodes, Some(Value::from(edges)), output);
+    let all = after_a_start(&nodes, Some(Value::from(edges)), output);
     assert_eq!(refusal(&all), Some(NotApplied::NotCarriedOut(refused)));
     let x = json!({
         "id": "x",
@@ -164,7 +160,7 @@ fn a_start_is_refused_with_each_thing_that_this_build_does_not_carry_out() {
     });
     let guarded = json!([{"from": "start", "to": "x", "when": {"$expr": "true"}}]);
     assert_eq!(
-        refusal(&document(&[x], Some(guarded), None)),
+        refusal(&after_a_start(&[x], Some(guarded), None)),
         Some(NotApplied::NotCarriedOut(vec![
             NotCarriedOut::Source {
                 position: "/nodes/1/with/value".parse().unwrap(),
@@ -239,7 +235,7 @@ fn an_expression_is_refused_where_it_reads_what_is_not_given() {
         position: position.parse().unwrap(),
     };
     let at = |index: usize| format!("/nodes/2/with/value/{index}");
-    let refused = refusal(&document(&nodes, Some(edges), Some(output)));
+    let refused = refusal(&after_a_start(&nodes, Some(edges), Some(output)));
     assert_eq!(
         refused,
         Some(NotApplied::NotCarriedOut(vec![
@@ -292,7 +288,7 @@ fn a_start_from_a_graph_with_a_choice_is_refused_naming_its_kind() {
         {"from": "c", "port": "yes", "to": "y"},
         {"from": "c", "port": "no", "to": "y"}
     ]);
-    let refused = refusal(&document(&[switch, joined], Some(edges), None));
+    let refused = refusal(&after_a_start(&[switch, joined], Some(edges), None));
     assert_eq!(
         refused,
         Some(NotApplied::NotCarriedOut(vec![NotCarriedOut::Kind {
@@ -320,7 +316,8 @@ fn a_refusal_names_each_thing_in_one_sentence() {
     let guarded = json!({"id": "g", "kind": "transform@1", "when": {"$expr": "true"}, "with": {"value": true}});
     let wait =
         json!({"id": "w", "kind": "wait@1", "with": {"duration_seconds": {"$expr": "input.s"}}});
-    let said = refusal(&document(&[guarded, wait], None, None)).map(|refusal| refusal.to_string());
+    let said =
+        refusal(&after_a_start(&[guarded, wait], None, None)).map(|refusal| refusal.to_string());
     assert_eq!(
         said.as_deref(),
         Some(
@@ -338,7 +335,7 @@ fn a_refusal_names_each_thing_in_one_sentence() {
 /// - each is refused as having no run.
 #[test]
 fn an_occurrence_with_no_run_is_refused() {
-    let graph = graph(&document(&[], Some(json!([])), None));
+    let graph = graph(&after_a_start(&[], Some(json!([])), None));
     let fired = Occurrence::TimerFired {
         key: TimerKey("[]".to_owned()),
     };
@@ -363,7 +360,7 @@ fn an_occurrence_with_no_run_is_refused() {
 /// - it is refused as a state of another revision.
 #[test]
 fn a_state_of_another_revision_is_refused() {
-    let graph = graph(&document(&[], Some(json!([])), None));
+    let graph = graph(&after_a_start(&[], Some(json!([])), None));
     let state = step(&graph, None, &started("start", json!({})))
         .unwrap()
         .state;
@@ -386,7 +383,7 @@ fn a_state_of_another_revision_is_refused() {
 /// - each is refused, naming the node that the start names.
 #[test]
 fn a_start_from_a_node_that_is_no_trigger_is_refused() {
-    let graph = graph(&document(
+    let graph = graph(&after_a_start(
         &[json!({"id": "t", "kind": "transform@1", "with": {"value": 1}})],
         None,
         None,

@@ -68,22 +68,13 @@ pub(crate) fn ended(status: Status) -> Error {
     }
 }
 
-/// Returns `violation` as the `details` of an error hold it: `at`, `expected` and `found` (errors §1).
+/// Returns `violation` as the `details` of an error hold it, as its type writes itself: `at`, `expected` and `found` (errors §1).
 fn violation_details(violation: &Violation) -> Map<String, Value> {
-    Map::from_iter([
-        (
-            "at".to_owned(),
-            Value::String(violation.at.as_str().to_owned()),
-        ),
-        (
-            "expected".to_owned(),
-            Value::String(violation.expected.clone()),
-        ),
-        (
-            "found".to_owned(),
-            Value::String(violation.found.to_string()),
-        ),
-    ])
+    match serde_json::to_value(violation) {
+        Ok(Value::Object(details)) => details,
+        // A violation is written as an object of three texts, which serde never fails to write.
+        Ok(_) | Err(_) => Map::new(),
+    }
 }
 
 /// Returns the error of a firing whose configuration, with its reads resolved, does not pass its kind's `config` (errors §3.1, types §2.5). Its `details` are the violation, with `at` counted from the configuration.

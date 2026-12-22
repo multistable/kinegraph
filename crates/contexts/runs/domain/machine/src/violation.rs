@@ -37,7 +37,7 @@ pub fn violation(unmet: &Unmet) -> Violation {
     }
 }
 
-/// Returns nothing where `value` passes `schema`, or the violation that describes it: of the keywords that it does not meet, the first, which is the one that describes the value (types §2.5).
+/// Returns nothing where `value` passes `schema`, or the violation that describes it: of the keywords that it does not meet, the first in the validator's order, by the place in the value, then by the keyword's place in the schema, then by the keyword (types §2.5). That order is the validator's own and reads no order of keys, so the same value and schema always give the same violation.
 ///
 /// # Errors
 ///

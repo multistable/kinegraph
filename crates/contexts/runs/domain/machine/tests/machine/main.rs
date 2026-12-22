@@ -8,6 +8,8 @@ mod effects;
 #[cfg(test)]
 mod joins;
 #[cfg(test)]
+mod judgments;
+#[cfg(test)]
 mod keys;
 #[cfg(test)]
 mod laws;
@@ -48,6 +50,21 @@ fn graph(document: &serde_json::Value) -> check::Graph {
         &check::LockFile::empty(),
     )
     .unwrap()
+}
+
+/// Returns a document named `graph` of `nodes` and `edges`, with `output` where it is given.
+#[cfg(test)]
+fn document(
+    nodes: &serde_json::Value,
+    edges: &serde_json::Value,
+    output: Option<serde_json::Value>,
+) -> serde_json::Value {
+    let mut document =
+        serde_json::json!({"kinegraph": 1, "name": "graph", "nodes": nodes, "edges": edges});
+    if let Some(output) = output {
+        document["output"] = output;
+    }
+    document
 }
 
 /// Returns the graph that the check makes of `document`, beside a lock file that holds `manifests`.

@@ -9,7 +9,7 @@ use kinegraph_machine::{Step, root_tag, timer_key};
 use runs::{Command, Ended, Error, Firing, Occurrence, Reached, RunId, State, Status, TimerName};
 use serde_json::{Value, json};
 
-use crate::{graph, now, started, step, step_at};
+use crate::{document, graph, now, started, step, step_at};
 
 /// Returns the payload that `node` emitted in the run of `state`, where it emitted one.
 fn emitted<'s>(state: &'s State, node: &str) -> Option<&'s Value> {
@@ -38,15 +38,6 @@ fn ended(step: &Step) -> Option<&Ended> {
 fn is(error: &Error, error_type: EngineErrorType, details: &Value) {
     assert_eq!(EngineErrorType::of(&error.error_type), Some(error_type));
     assert_eq!(error.details.as_ref(), details.as_object());
-}
-
-/// Returns a document named `values` of `nodes` and `edges`, with `output` where it is given.
-fn document(nodes: &Value, edges: &Value, output: Option<Value>) -> Value {
-    let mut document = json!({"kinegraph": 1, "name": "values", "nodes": nodes, "edges": edges});
-    if let Some(output) = output {
-        document["output"] = output;
-    }
-    document
 }
 
 /// A transform's value is worked out over what it reads: each expression gives its value in its place, a member or an item whose expression gives none is left out, and a transform whose whole value is an expression that gives none emits an object with no key (kinds §2, types §2.6).

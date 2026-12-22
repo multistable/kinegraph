@@ -195,9 +195,25 @@ pub(crate) fn another_attempt(
 
 /// Returns the wait before the attempt that follows the attempt numbered `made` (machine §5.3): `first_seconds` of `retry` before the second, and `factor` times longer before each one after; or `named`, the wait that the failure named, where it is longer. The seconds are made a duration in one place, [`duration_of`].
 pub(crate) fn wait_before(retry: &Retry, made: NonZeroU32, named: Option<Duration>) -> Duration {
-    let power = i32::try_from(made.get() - 1).unwrap_or(i32::MAX);
-    let wait = duration_of(retry.first_seconds() * retry.factor().powi(power));
+    let wait = duration_of(retry.first_seconds() * power_of(retry.factor(), made.get() - 1));
     named.map_or(wait, |named| named.max(wait))
+}
+
+/// Returns `factor` to the power `power`, by squaring: the factor is squared step by step, and each square that a bit of `power` names is multiplied in, from the lowest bit up, with `*` alone. It stops once the product is infinite.
+///
+/// No power of the standard library is used: of `powi` and `powf` it says that their precision varies by platform and by Rust version, and can differ within one execution. Each `*` is rounded as IEEE 754 says, in an order that the source fixes, so a wait is the same bit for bit wherever a step runs (law L1).
+pub(crate) fn power_of(factor: f64, power: u32) -> f64 {
+    let (mut product, mut square, mut left) = (1.0_f64, factor, power);
+    while left > 0 && product.is_finite() {
+        if left & 1 == 1 {
+            product *= square;
+        }
+        left >>= 1;
+        if left > 0 {
+            square *= square;
+        }
+    }
+    product
 }
 
 /// Returns `seconds` as a duration, rounded to the nearest nanosecond, as the standard library rounds them: the longest duration where they are more than it holds, and none where they are not more than 0.
@@ -360,14 +376,7 @@ fn row_details(made: EngineErrorType) -> Option<Map<String, Value>> {
         EngineErrorType::ConnectionNotFound => {
             object(json!({"name": {"type": "string"}}), json!(["name"]))
         }
-        EngineErrorType::ConfigViolated => object(
-            json!({
-                "at": {"type": "string"},
-                "expected": {"type": "string"},
-                "found": {"enum": ["null", "boolean", "number", "string", "array", "object", "missing"]}
-            }),
-            json!(["at", "expected", "found"]),
-        ),
+        EngineErrorType::ConfigViolated => Violation::schema().as_object().cloned(),
         EngineErrorType::AttemptCrashed
         | EngineErrorType::AttemptLost
         | EngineErrorType::AttemptTimedOut

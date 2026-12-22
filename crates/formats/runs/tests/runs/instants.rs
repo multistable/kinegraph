@@ -180,7 +180,7 @@ fn an_instant_moves_by_seconds_and_measures_the_seconds_between_two() {
 ///
 /// Expected behavior:
 /// - the first three give `9999-12-31T23:59:59.999999999Z`;
-/// - the third reaches that last instant exactly, and gives it too.
+/// - the fourth reaches that last instant exactly, and gives it too.
 #[test]
 fn an_instant_moved_past_the_last_that_can_be_written_is_the_last() {
     let last = "9999-12-31T23:59:59.999999999Z";

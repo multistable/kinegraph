@@ -19,7 +19,7 @@ pub enum EdgeState {
 /// The port that an edge leaves, as the edge's state reads it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Port {
-    /// The node's `error` port, on which a failure of its firing travels.
+    /// The node's `error` port. Nothing is emitted on it (foundations §2.3): an edge that leaves it reads the firing that failed.
     Error,
     /// Another port, which the firing made active.
     Active(ErrorEdge),

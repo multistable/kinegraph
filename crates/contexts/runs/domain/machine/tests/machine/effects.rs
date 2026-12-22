@@ -95,8 +95,9 @@ pub(crate) fn runs(step: &Step) -> Vec<&Attempt> {
 
 /// Returns the error type and the `details` of the error that the firing of `node` failed with in the run of `state`.
 pub(crate) fn failed_with(state: &State, node: &str) -> (ErrorType, Option<Map<String, Value>>) {
-    let Reached::Failed { error } = reached(state, node) else {
-        panic!("`{node}` failed");
+    let reached = reached(state, node);
+    let Reached::Failed { error } = reached else {
+        panic!("`{node}` has not failed: it has reached {reached:?}");
     };
     (error.error_type.clone(), error.details.clone())
 }
@@ -170,33 +171,43 @@ fn an_effect_asks_for_its_first_attempt_with_its_configuration_worked_out() {
 
 /// An effect whose configuration cannot be worked out, or does not pass its kind's `config` once it is, fails its firing before any attempt is asked for (machine §5.2, types §2.5, errors §3.1).
 ///
-/// Scenario: three runs of `refunding`, with the input `{"order": "o1", "cents": "ten"}`: one whose `a/b~c` is `$number("x")`, which fails as it runs; one whose `cents` is `input.cents`, a text where `config` takes an integer; and one whose `order_id`, which `config` requires, is `input.none`, which gives no value, so that the field is left out.
+/// Scenario: four runs of `refunding`, with the input `{"order": "o1", "cents": "ten"}`: one whose `a/b~c` is `$number("x")`, which fails as it runs; one whose `cents` is `input.cents`, a text where `config` takes an integer; one whose `order_id`, which `config` requires, is `input.none`, which gives no value, so that the field is left out; and one with both of the last two, which leaves two keywords unmet.
 ///
 /// Expected behavior:
 /// - the first fails with `expression.failed` at `/nodes/1/with/a~1b~0c`, the field's name written as RFC 6901 writes a token;
 /// - the second with `config.violated`, whose `details` are `{"at": "/cents", "expected": "\"type\": \"integer\"", "found": "string"}`;
 /// - the third with `config.violated` at `/order_id`, expecting `"required": ["order_id"]`, with `missing` found;
+/// - the fourth with the violation of the second, at `/cents`, which comes first in the validator's order, before `/order_id`;
 /// - in each, no `run` is asked for, no job is open, and the run fails with `run.unanswered_failure`.
 #[test]
 fn an_effect_whose_configuration_cannot_be_worked_out_or_does_not_pass_fails_before_any_attempt() {
     let cases = [
         (
+            "an expression that fails",
             json!({"order_id": {"$expr": "input.order"}, "a/b~c": {"$expr": "$number(\"x\")"}}),
             EngineErrorType::ExpressionFailed,
             json!({"position": "/nodes/1/with/a~1b~0c"}),
         ),
         (
+            "a text where an integer is taken",
             json!({"order_id": {"$expr": "input.order"}, "cents": {"$expr": "input.cents"}}),
             EngineErrorType::ConfigViolated,
             json!({"at": "/cents", "expected": "\"type\": \"integer\"", "found": "string"}),
         ),
         (
+            "two keywords unmet",
+            json!({"order_id": {"$expr": "input.none"}, "cents": {"$expr": "input.cents"}}),
+            EngineErrorType::ConfigViolated,
+            json!({"at": "/cents", "expected": "\"type\": \"integer\"", "found": "string"}),
+        ),
+        (
+            "a required field left out",
             json!({"order_id": {"$expr": "input.none"}}),
             EngineErrorType::ConfigViolated,
             json!({"at": "/order_id", "expected": "\"required\": [\"order_id\"]", "found": "missing"}),
         ),
     ];
-    for (with, error_type, details) in cases {
+    for (case, with, error_type, details) in cases {
         let graph = graph_beside(&refunding(&with, &json!({})), &[refund()]);
         let made = step(
             &graph,
@@ -205,11 +216,11 @@ fn an_effect_whose_configuration_cannot_be_worked_out_or_does_not_pass_fails_bef
         )
         .unwrap();
         let (failed, held) = failed_with(&made.state, "refund");
-        assert_eq!(EngineErrorType::of(&failed), Some(error_type));
-        assert_eq!(held.as_ref(), details.as_object());
-        assert_eq!(runs(&made), Vec::<&Attempt>::new());
-        assert!(made.state.jobs.is_empty());
-        assert_eq!(made.state.status, Status::Failed);
+        assert_eq!(EngineErrorType::of(&failed), Some(error_type), "{case}");
+        assert_eq!(held.as_ref(), details.as_object(), "{case}");
+        assert_eq!(runs(&made), Vec::<&Attempt>::new(), "{case}");
+        assert!(made.state.jobs.is_empty(), "{case}");
+        assert_eq!(made.state.status, Status::Failed, "{case}");
     }
 }
 
@@ -294,4 +305,43 @@ fn an_effect_is_refused_where_this_build_does_not_carry_it_out() {
              the schema of the `details` of `shop.refused` of the kind of the node `refund`, which is not read."
         )
     );
+}
+
+/// A step's commands come in the order of the document's nodes, whichever pass made each node ready: an effect's `run` among a wait's `set_timer` and another effect's `run` (machine §6).
+///
+/// Scenario: a document of a start, then the effect `first`, after a transform `t`; the effect `second` and the wait `w`, after the start; and `t`, after the start, written last. The run starts.
+///
+/// Expected behavior:
+/// - `first` becomes ready in a later pass than `second` and `w`, once `t` has settled;
+/// - the step asks `run` of `first`, `run` of `second` and `set_timer` of `w`, in that order.
+#[test]
+fn an_effect_s_run_comes_in_the_document_s_order() {
+    let effect = |id: &str| json!({"id": id, "kind": "shop.refund@1", "with": {"order_id": {"$expr": "\"o1\""}}});
+    let document = json!({
+        "kinegraph": 1,
+        "name": "ordered",
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            effect("first"),
+            effect("second"),
+            {"id": "w", "kind": "wait@1", "with": {"duration_seconds": 60}},
+            {"id": "t", "kind": "transform@1", "with": {"value": 1}}
+        ],
+        "edges": [
+            {"from": "t", "to": "first"},
+            {"from": "start", "to": "second"},
+            {"from": "start", "to": "w"},
+            {"from": "start", "to": "t"}
+        ]
+    });
+    let graph = graph_beside(&document, &[refund()]);
+    let made = step(&graph, None, &started("start", json!({}))).unwrap();
+    let asked: Vec<String> = (made.commands.iter())
+        .map(|command| match command {
+            Command::Run(attempt) => format!("run {}", attempt.node.0),
+            Command::SetTimer { key: _, at: _ } => "set_timer".to_owned(),
+            Command::Finish { key: _, ended: _ } => "finish".to_owned(),
+        })
+        .collect();
+    assert_eq!(asked, ["run first", "run second", "set_timer"]);
 }

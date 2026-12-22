@@ -3,10 +3,12 @@
 
 mod cases;
 
+use std::time::Duration;
+
 use kinegraph_machine::{Step, attempt_key, ending, move_phase};
-use proptest::test_runner::TestRunner;
+use proptest::test_runner::{Config as ProptestConfig, TestRunner};
 use proptest::{prop_assert, prop_assert_eq, prop_assert_ne};
-use runs::{Command, Ended, Occurrence, RunId, State, Status};
+use runs::{Command, Ended, Instant, Occurrence, RunId, State, Status};
 
 use crate::step_at;
 use cases::{cases, steps};
@@ -176,43 +178,52 @@ fn a_run_that_is_not_final_has_a_timer_or_a_job_open() {
         .unwrap();
 }
 
+/// Adds to `seen` what `step`, made at `at`, came to: each run's end by its status or its error's type, each firing's failure by its error's type, `another attempt` where it asks for an attempt after the first, and `a named wait` where that attempt waits longer than any wait that a generated node's `retry` gives.
+fn tally(step: &Step, at: Instant, seen: &mut std::collections::BTreeSet<String>) {
+    for command in &step.commands {
+        match command {
+            Command::Finish { key: _, ended } => {
+                seen.insert(match ended {
+                    Ended::Failed { error } => error.error_type.0.clone(),
+                    Ended::Completed { output: _ } | Ended::Cancelled => {
+                        format!("{:?}", status(ended))
+                    }
+                });
+            }
+            Command::Run(attempt) if attempt.attempt.get() > 1 => {
+                seen.insert("another attempt".to_owned());
+                if attempt.not_before > at.later_by(Duration::from_mins(1)) {
+                    seen.insert("a named wait".to_owned());
+                }
+            }
+            Command::Run(_) | Command::SetTimer { key: _, at: _ } => {}
+        }
+    }
+    for reached in step.state.firings.values() {
+        if let runs::Reached::Failed { error } = reached {
+            seen.insert(error.error_type.0.clone());
+        }
+    }
+}
+
 /// Law L10: in a run that completed, every firing has settled.
 ///
-/// Scenario: 256 generated cases; the state after each step, and after the last, once every wait's timer has fired and every effect's attempts have settled.
+/// Scenario: 1,024 generated cases; the state after each step, and after the last, once every wait's timer has fired and every effect's attempts have settled.
 ///
 /// Expected behavior:
 /// - after the last step the run has ended, with a firing for each node, since every node is a trigger, a transform, a wait whose timer fired or that settled without one, or an effect whose attempt settled or that settled without one; it has completed, or failed with a failure that nothing answered or an output that could not be worked out, and never stalled;
 /// - in each state whose run has completed, every firing has settled;
-/// - over the cases, firings failed with `expression.failed`, `config.violated`, `result.violated`, `failure.violated` and a failure of the kind's own after its last attempt, another attempt was asked for, and runs completed, failed with `run.unanswered_failure` and failed with `run.no_output`.
+/// - over the cases, firings failed with `expression.failed`, `config.violated`, `result.violated`, `failure.violated` and a failure of the kind's own and `attempt.crashed`, a library's, after the last attempt, another attempt was asked for, once after a wait that the failure named, and runs completed, failed with `run.unanswered_failure` and failed with `run.no_output`.
 #[test]
 fn a_completed_run_has_every_firing_settled() {
     let seen = std::cell::RefCell::new(std::collections::BTreeSet::new());
-    TestRunner::default()
+    // The tally needs outcomes that only some cases reach, so this law runs over four times the cases of the others.
+    TestRunner::new(ProptestConfig::with_cases(1_024))
         .run(&cases(), |case| {
             let made = steps(&case.graph, &case.occurrences, None);
             let mut seen = seen.borrow_mut();
-            for (_, step) in &made {
-                for command in &step.commands {
-                    match command {
-                        Command::Finish { key: _, ended } => {
-                            seen.insert(match ended {
-                                Ended::Failed { error } => error.error_type.0.clone(),
-                                Ended::Completed { output: _ } | Ended::Cancelled => {
-                                    format!("{:?}", status(ended))
-                                }
-                            });
-                        }
-                        Command::Run(attempt) if attempt.attempt.get() > 1 => {
-                            seen.insert("another attempt".to_owned());
-                        }
-                        Command::Run(_) | Command::SetTimer { key: _, at: _ } => {}
-                    }
-                }
-                for reached in step.state.firings.values() {
-                    if let runs::Reached::Failed { error } = reached {
-                        seen.insert(error.error_type.0.clone());
-                    }
-                }
+            for ((_, step), (_, at)) in made.iter().zip(&case.occurrences) {
+                tally(step, *at, &mut seen);
             }
             let last = &made.last().unwrap().1.state;
             prop_assert_ne!(last.status, Status::Running);
@@ -243,6 +254,8 @@ fn a_completed_run_has_every_firing_settled() {
         "failure.violated",
         "shop.busy",
         "another attempt",
+        "a named wait",
+        "attempt.crashed",
         "run.unanswered_failure",
         "run.no_output",
     ] {
