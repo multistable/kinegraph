@@ -18,7 +18,7 @@ use validator::{Unmet, Validator};
 use crate::phase::advance;
 use crate::values::configuration::resolve_configuration;
 use crate::values::reading::node_sources;
-use crate::values::violation::{held, violation};
+use crate::values::violation::{violated, violation};
 use crate::{attempt_key, errors, job_key, ready};
 
 /// What an effect's firing comes to as it starts (machine §5.2).
@@ -66,7 +66,7 @@ pub(crate) fn first_attempt(
             return Begun::Failed(errors::expression_failed(&failed.position));
         }
     };
-    if let Some(violation) = held(effect.config_validator(), &Value::Object(config.clone())) {
+    if let Some(violation) = violated(effect.config_validator(), &Value::Object(config.clone())) {
         return Begun::Failed(errors::config_violated(&violation));
     }
     let job = job_key(&state.run, &firing.node, &firing.tag);
@@ -238,7 +238,7 @@ pub(crate) fn effect_of<'g>(graph: &'g Graph, id: &Name) -> Option<(&'g Node, &'
 /// Returns what `settlement` of an attempt at the work of `effect` comes to (machine §5.3, errors §4).
 pub(crate) fn judged(effect: &Effect, settlement: &Settlement) -> Judged {
     match settlement {
-        Settlement::Result(result) => match held(effect.main_validator(), result) {
+        Settlement::Result(result) => match violated(effect.main_validator(), result) {
             None => Judged::Passed(result.clone()),
             Some(violation) => Judged::Failed(FailedAttempt {
                 error: errors::result_violated(&violation),
@@ -279,7 +279,7 @@ fn failure_violation(effect: &Effect, failure: &Failure) -> Option<Violation> {
     let read = if effect.failures().contains_key(error_type) {
         effect.details_validator(error_type).map(Ok)
     } else if let Some(made) = EngineErrorType::of(error_type).filter(|made| made.in_a_failure()) {
-        // A row's schema is its type's in the published language, which the validator reads, as `a_library_type_s_failure_is_held_to_its_row`, which passes a failure of each row's type, holds; one that it did not read is answered below as details that do not pass.
+        // A row's schema is its type's in the published language, which the validator reads, as `a_library_type_s_failure_is_validated_against_its_row`, which passes a failure of each row's type, holds; one that it did not read is answered below as details that do not pass.
         row = row_details(made).map(|schema| Validator::new(&Value::Object(schema)));
         row.as_ref().map(Result::as_ref)
     } else {
@@ -315,11 +315,12 @@ fn failure_violation(effect: &Effect, failure: &Failure) -> Option<Violation> {
         (None, None) => None,
         (None | Some(Err(_)), Some(_)) => unmet("false", Value::Bool(false), Found::Object),
         (Some(_), None) => unmet("required", json!(["details"]), Found::Missing),
-        (Some(Ok(validator)), Some(details)) => held(validator, &Value::Object(details.clone()))
-            .map(|violation| Violation {
+        (Some(Ok(validator)), Some(details)) => {
+            violated(validator, &Value::Object(details.clone())).map(|violation| Violation {
                 at: (violation.at.steps()).fold(details_at.clone(), |at, step| at.key(&step)),
                 ..violation
-            }),
+            })
+        }
     }
 }
 

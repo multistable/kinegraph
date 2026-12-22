@@ -87,7 +87,7 @@ fn a_settlement_is_judged_against_what_its_kind_states() {
 /// - each other fails it with `failure.violated`: `attempt.crashed` with `details` at `/details`, expecting "no value", since its row states none; at `/details`, expecting "this key, which is required", for a `secret.not_found` with none, since its row states them; at `/details/more`, expecting "no key of this name"; at `/details/what`, expecting "this key, which is required", and there again, for a word that is none of `runs::SecretNotFound`'s, expecting "a value that exactly one schema of \"oneOf\" takes"; at `/details/name`; at `/details/what` of a connection, expecting "no key of this name"; at `/details/at`, expecting the pattern of a pointer; and at `/details/found`, for a word that is none of `runs::Violation`'s, expecting the same;
 /// - in each, attempt 1's key is taken.
 #[test]
-fn a_library_type_s_failure_is_held_to_its_row() {
+fn a_library_type_s_failure_is_validated_against_its_row() {
     let violation = json!({"at": "/cents", "expected": "\"minimum\": 1", "found": "number"});
     let own =
         |error_type: &str, details: &Value| (ErrorType(error_type.to_owned()), object(details));
