@@ -35,4 +35,4 @@ pub use not_applied::{ExpressionField, NotApplied, NotCarriedOut};
 pub use phase::{NotForward, move_phase};
 pub use record::{Seen, record_after};
 pub use start::judging::judge_start;
-pub use values::violation::violation;
+pub use values::violation::{violated, violation};

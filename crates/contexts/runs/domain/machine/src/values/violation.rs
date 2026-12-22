@@ -5,7 +5,7 @@ use runs::Violation;
 use serde_json::Value;
 use validator::{Unmet, Validator};
 
-/// Returns the violation that describes a value through `unmet`, a keyword of a schema that it does not meet (errors §1). It is the one place where the machine writes a violation, for every point of entry that validates a value.
+/// Returns the violation that describes a value through `unmet`, a keyword of a schema that it does not meet (errors §1). It is the one place where a violation is written from an unmet keyword: the machine writes each of its own here, for every point of entry that validates a value, and every reader above the machine that describes a value so reads it here.
 ///
 /// `at` and `found` are the unmet keyword's. `expected` is what the keyword expected, in the validator's words ([`Unmet::expectation`]), as in `an integer`: the one text that describes an unmet keyword wherever a value is validated. Errors §1 says that `expected` is text and fixes no form, so nothing may read it for meaning: it is for a person.
 ///
@@ -34,6 +34,21 @@ pub fn violation(unmet: &Unmet) -> Violation {
 }
 
 /// Returns nothing where `value` passes what `validator` read, or the violation that describes it: of the keywords that it does not meet, the first in the validator's order, by the place in the value, then by the keyword's place in the schema, then by the keyword (types §2.5). That order is the validator's own and reads no order of keys, so the same value and schema always give the same violation.
-pub(crate) fn violated(validator: &Validator, value: &Value) -> Option<Violation> {
+///
+/// # Examples
+///
+/// ```
+/// use kinegraph_machine::violated;
+/// use serde_json::json;
+/// use validator::Validator;
+///
+/// let validator = Validator::new(&json!({"properties": {"cents": {"type": "integer"}}}))?;
+/// assert_eq!(violated(&validator, &json!({"cents": 10})), None);
+/// let described = violated(&validator, &json!({"cents": "ten"}));
+/// assert_eq!(described.map(|violation| violation.at.to_string()), Some("/cents".to_owned()));
+/// # Ok::<(), validator::Unread>(())
+/// ```
+#[must_use]
+pub fn violated(validator: &Validator, value: &Value) -> Option<Violation> {
     validator.unmet(value).first().map(violation)
 }
