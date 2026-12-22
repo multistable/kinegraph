@@ -184,12 +184,14 @@ fn a_scenario_that_does_not_pass_its_schema_is_refused_with_its_first_violation(
     );
 }
 
-/// A scenario whose `at` is written in an instant's form and names a day, or a second, that the calendar lacks passes the schema, whose pattern cannot state the calendar, and is refused at `at` (types §2.6).
+/// A scenario whose `at` is written in an instant's form and names no instant, a day that the calendar does not have, an hour past 23, or a second past 59, passes the schema, whose pattern cannot state the calendar, and is refused at `at` (types §2.6).
 ///
-/// Scenario: the scenario is read with each text of the runs formats' list of those refused for the calendar at `at`.
+/// The cases are the runs formats' list of those refused for the calendar: a second of 60, written with `Z` and with `+00:00`, the 30th of February, and an hour of 24.
+///
+/// Scenario: the scenario is read with each text of that list at `at`.
 ///
 /// Expected behavior:
-/// - each is refused with `malformed` alone: at `/at`, expected "an instant of a day that the calendar has", found a string.
+/// - each is refused with `malformed` alone: at `/at`, expected "an instant that the calendar has", found a string.
 #[test]
 fn a_day_that_the_calendar_lacks_is_malformed_at_at() {
     for text in GIVEN_REFUSED_FOR_CALENDAR {
@@ -198,7 +200,7 @@ fn a_day_that_the_calendar_lacks_is_malformed_at_at() {
             Some(one(Unfit::Malformed {
                 violation: Violation {
                     at: pointer("/at"),
-                    expected: "an instant of a day that the calendar has".to_owned(),
+                    expected: "an instant that the calendar has".to_owned(),
                     found: Found::String,
                 },
             })),

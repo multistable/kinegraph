@@ -27,7 +27,7 @@ pub enum Unfit {
         #[schemars(length(min = 1))]
         findings: Vec<Finding>,
     },
-    /// Item 1: the scenario is not the object that §1 states, or a field holds what the page does not allow there. It holds the one violation that describes the scenario as a value: the validator's first, as every point of entry holds a value (types §2.5); or, of a value that passes the schema, the one at `/at` where it names a day that the calendar lacks, which the schema's pattern cannot state. Its place is the violation's.
+    /// Item 1: the scenario is not the object that §1 states, or a field holds what the page does not allow there. It holds the one violation that describes the scenario as a value: the validator's first, as every point of entry holds a value (types §2.5); or, of a value that passes the schema, the one at `/at` where it names no instant: a day that the calendar does not have, an hour past 23, or a minute or a second past 59, a leap second among them (types §2.6), which the schema's pattern cannot state. Its place is the violation's.
     Malformed {
         /// What does not pass, and where in the scenario.
         violation: Violation,

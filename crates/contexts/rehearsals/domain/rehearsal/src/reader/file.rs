@@ -17,7 +17,7 @@ use super::{Fault, NotRead};
 static SCENARIO: LazyLock<Result<Validator, Unread>> =
     LazyLock::new(|| Validator::new(&output::scenario_schema()));
 
-/// Returns the violation of the scenario's `at`, where it is written in an instant's form and is no instant that the calendar has, such as the 30th of February: its schema's pattern states the form and cannot state the calendar, so the reader judges that alone, before the scenario's type reads it (types §2.6).
+/// Returns the violation of the scenario's `at`, where it is written in an instant's form and names no instant: a day that the calendar does not have, an hour past 23, or a minute or a second past 59, a leap second among them: its schema's pattern states the form and cannot state the calendar, so the reader judges that alone, before the scenario's type reads it (types §2.6).
 fn not_of_the_calendar(scenario: &Value) -> Option<Violation> {
     let written = scenario.get("at")?.as_str()?;
     written.parse::<GivenInstant>().is_err().then(|| Violation {
@@ -27,12 +27,12 @@ fn not_of_the_calendar(scenario: &Value) -> Option<Violation> {
     })
 }
 
-/// What a violation of a scenario's `at` that the calendar does not have expected, in the manner of the validator's own words for a type (errors §1).
-const AN_INSTANT_OF_THE_CALENDAR: &str = "an instant of a day that the calendar has";
+/// What a violation of a scenario's `at` that names no instant expected, in the manner of the validator's own words for a type (errors §1).
+const AN_INSTANT_OF_THE_CALENDAR: &str = "an instant that the calendar has";
 
 /// Reads the scenario that `text`, a scenario's file, holds (scenario §1, §6 item 1).
 ///
-/// The text is parsed as the check parses a file: where no value can be read, the scenario is refused with the check's findings (`file_refused`). The value is then held to the scenario's published schema by the engine's validator: where it does not pass, the scenario is refused with the one violation that describes it, the validator's first (`malformed`, types §2.5); and where it passes and its `at` is no instant that the calendar has, with the violation of `at`. Only a value that passes is read by the scenario's type, so a scenario's author is never told what that reading says.
+/// The text is parsed as the check parses a file: where no value can be read, the scenario is refused with the check's findings (`file_refused`). The value is then held to the scenario's published schema by the engine's validator: where it does not pass, the scenario is refused with the one violation that describes it, the validator's first (`malformed`, types §2.5); and where it passes and its `at` names no instant, with the violation of `at`. Only a value that passes is read by the scenario's type, so a scenario's author is never told what that reading says.
 ///
 /// # Errors
 ///
