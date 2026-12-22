@@ -174,15 +174,16 @@ fn a_path_is_shared_between_threads() {
 }
 
 /// A step is written as a path writes it, and a path reads it back: a key that is a plain name
-/// as it is, any other key between backticks, the three words that `JSONata` reads as values
+/// as it is, any other key between backticks, the four words that `JSONata` reads as values
 /// among them, and an index between brackets.
 ///
-/// Scenario: the keys `a`, `_t`, `t1`, `T`, `and`, `true`, `false`, `null`, `t-1`, `1t` and
-/// `a b`, and the indexes 0 and -1, each written after `steps`; and `steps.true` as written.
+/// Scenario: the keys `a`, `_t`, `t1`, `T`, `and`, `or`, `in`, `function`, `true`, `false`,
+/// `null`, `undefined`, `t-1`, `1t` and `a b`, and the indexes 0 and -1, each written after
+/// `steps`; and `steps.true` as written.
 ///
 /// Expected behavior:
-/// - `a`, `_t`, `t1`, `T` and `and` are written as they are, the others between backticks, and
-///   the indexes as `[0]` and `[-1]`;
+/// - `a`, `_t`, `t1`, `T`, `and`, `or`, `in` and `function` are written as they are, the others
+///   between backticks, and the indexes as `[0]` and `[-1]`;
 /// - each written path is read back as `steps` and the step;
 /// - `steps.true` is refused with `S0213`, since `true` there is a value.
 #[test]
@@ -194,9 +195,13 @@ fn a_step_is_written_as_a_path_reads_it_back() {
         ("t1", "t1"),
         ("T", "T"),
         ("and", "and"),
+        ("or", "or"),
+        ("in", "in"),
+        ("function", "function"),
         ("true", "`true`"),
         ("false", "`false`"),
         ("null", "`null`"),
+        ("undefined", "`undefined`"),
         ("t-1", "`t-1`"),
         ("1t", "`1t`"),
         ("a b", "`a b`"),

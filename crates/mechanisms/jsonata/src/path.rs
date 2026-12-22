@@ -23,9 +23,9 @@ pub enum Step {
     Index(i64),
 }
 
-/// The words that `JSONata` reads as values, `true`, `false` and `null`, which a path writes as
-/// keys only between backticks.
-const VALUES: [&str; 3] = ["true", "false", "null"];
+/// The words that `JSONata` reads as values, `true`, `false`, `null` and `undefined`, which a
+/// path writes as keys only between backticks.
+const VALUES: [&str; 4] = ["true", "false", "null", "undefined"];
 
 impl fmt::Display for Step {
     /// Writes the step as a path writes it, after a `.` where it is a key: a key that is a plain
