@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The reasons: every fixed name of why a request is refused, in one closed list (API §4).
 //!
-//! Each reason has one status, one [`Class`], a title, a fix, and the keys of its details. The title and the fix are the same each time, and stand in `reason/texts.rs`; what differs from one refusal to the next is in the details alone. A reason is added by a member of [`Reason`], its place in [`Reason::ALL`], and an arm in each `match` here and in `reason/texts.rs`, which the compiler asks for. The test `the_reasons_are_the_apis_table` holds the list to the table of `docs/spec/api.md` §4.
+//! Each reason has one status, one [`Class`], a title, a fix, the keys of its details, and the challenge that a reply refusing for it carries, where there is one. The title and the fix are the same each time, and stand in `reason/texts.rs`; what differs from one refusal to the next is in the details alone. A reason is added by a member of [`Reason`], its place in [`Reason::ALL`], and an arm in each `match` here and in `reason/texts.rs`, which the compiler asks for. The test `the_reasons_are_the_apis_table` holds the list to the table of `docs/spec/api.md` §4.
 //!
 //! A reason is listed here once the page states it, and a problem can be made of it once its details have a type, and `answer_refused`, whose details are a violation, once its route comes (see [`Refusal`](crate::Refusal)).
 
@@ -152,7 +152,7 @@ impl Reason {
         }
     }
 
-    /// Returns the challenge that a reply refusing for the reason carries in its header `WWW-Authenticate`, or none. It is `Bearer` for the two reasons of a credential's check, whose 401 API §3 gives, as HTTP asks (API §4). `sender_unproven` is a 401 that the door gives, and carries none.
+    /// Returns the challenge that a reply refusing for the reason carries in its header `WWW-Authenticate`, or none. It is `Bearer` for the two 401s that API §3 gives, `unauthenticated` and `credential_refused`, as HTTP asks (API §4). `sender_unproven` is a 401 that the door gives, and carries none.
     #[must_use]
     pub const fn challenge(self) -> Option<&'static str> {
         match self {

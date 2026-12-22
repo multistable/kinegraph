@@ -111,14 +111,15 @@ fn formats(schema: &serde_json::Value, at: &Pointer) -> Vec<Pointer> {
     }
 }
 
-/// Returns the pointers, from `at` down, at which a file's value holds a text with a line that opens a fenced block, with backticks or with tildes, or that is the heading of a doc comment's examples.
+/// Returns the pointers, from `at` down, at which a file's value holds a text with a mark of a doc comment's example: a fence, of backticks or of tildes, wherever it stands; a line that opens with four spaces or a tab, as an indented block does; or the heading of the examples, `# Example` or `# Examples`.
 fn examples(value: &serde_json::Value, at: &Pointer) -> Vec<Pointer> {
     match value {
         serde_json::Value::String(text) => {
-            let example = text.lines().map(str::trim_start).any(|line| {
-                line.starts_with("```") || line.starts_with("~~~") || line.starts_with("# Example")
+            let fenced = text.contains("```") || text.contains("~~~");
+            let marked = text.lines().any(|line| {
+                line.starts_with("    ") || line.starts_with('\t') || line.starts_with("# Example")
             });
-            if example {
+            if fenced || marked {
                 vec![at.clone()]
             } else {
                 Vec::new()
@@ -141,12 +142,11 @@ fn examples(value: &serde_json::Value, at: &Pointer) -> Vec<Pointer> {
 
 /// No generated file carries an example of a doc comment, which a type's own doc comment would bring into the description that its schema states.
 ///
-/// Scenario: every text of every file that the crate generates is read line by line, for a line that opens a fenced block, with backticks or with tildes, and for the heading of a doc comment's examples, `# Example` or `# Examples`; then four descriptions are read the same way, each with one of those marks alone, and a fifth that names all of them inside a line.
+/// Scenario: every text of every file that the crate generates is read for the marks of a doc comment's example: a fence, of backticks or of tildes, wherever it stands; a line that opens with four spaces or a tab; and the heading `# Example` or `# Examples`. Then five descriptions are read the same way, each with one mark alone: a fence of backticks, a fence of tildes, an indented block, the heading, and a fence inside a list's item.
 ///
 /// Expected behavior:
-/// - no file holds either;
-/// - each of the four is found, at its place: a fence of backticks, a fence of tildes, the heading `# Example`, and a fence that is indented;
-/// - the fifth is not found.
+/// - no file holds a mark;
+/// - each of the five is found, at its place.
 #[test]
 fn no_generated_file_holds_an_example_of_a_doc_comment() {
     for file in generated() {
@@ -167,8 +167,9 @@ fn no_generated_file_holds_an_example_of_a_doc_comment() {
     for planted in [
         "Why.\n\n```\nlet one = 1;\n```",
         "Why.\n\n~~~\nlet one = 1;\n~~~",
+        "Why.\n\n    let one = 1;",
         "Why.\n\n# Example\n\nSee the module.",
-        "Why.\n\n  ```rust\n  let one = 1;\n  ```",
+        "Why.\n\n1. ```\n   let one = 1;\n   ```",
     ] {
         assert_eq!(
             described(planted),
@@ -176,10 +177,6 @@ fn no_generated_file_holds_an_example_of_a_doc_comment() {
             "{planted}"
         );
     }
-    assert_eq!(
-        described("A line may name ```, ~~~ or # Example inside it."),
-        Vec::<Pointer>::new()
-    );
 }
 
 /// No generated schema asserts a `format`, which the engine never asserts.

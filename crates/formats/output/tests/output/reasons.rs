@@ -171,7 +171,7 @@ fn a_planted_list_of_reasons_fails_its_schema() {
     }
 }
 
-/// The two reasons of a credential's check state the challenge `Bearer`, and no other reason states one (API §4).
+/// The two 401s that API §3 gives, `unauthenticated` and `credential_refused`, state the challenge `Bearer`, and no other reason states one (API §4).
 ///
 /// Scenario: every reason is asked for the challenge that a reply refusing for it carries.
 ///
@@ -179,12 +179,12 @@ fn a_planted_list_of_reasons_fails_its_schema() {
 /// - `unauthenticated` and `credential_refused` state `Bearer`, and each is a 401;
 /// - every other reason states none, `sender_unproven`, the third 401, and `start_refused` among them.
 #[test]
-fn the_two_reasons_of_a_credential_s_check_state_the_bearer_challenge_and_no_other_does() {
+fn unauthenticated_and_credential_refused_state_the_bearer_challenge_and_no_other_reason_does() {
     for reason in Reason::ALL {
-        let of_a_check = [Reason::Unauthenticated, Reason::CredentialRefused].contains(&reason);
+        let challenged = [Reason::Unauthenticated, Reason::CredentialRefused].contains(&reason);
         assert_eq!(
             reason.challenge(),
-            of_a_check.then_some("Bearer"),
+            challenged.then_some("Bearer"),
             "{}",
             reason.name()
         );

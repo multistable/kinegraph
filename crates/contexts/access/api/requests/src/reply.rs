@@ -10,7 +10,7 @@ use serde::Serialize;
 
 /// Returns the reply that refuses for `refusal`: its problem, as `application/problem+json`, with the problem's status.
 ///
-/// It carries `WWW-Authenticate` where the refusal's reason states a challenge, which the two reasons of a credential's check do (API §4).
+/// It carries `WWW-Authenticate` where the refusal's reason states a challenge, which the two 401s that API §3 gives do, `unauthenticated` and `credential_refused` (API §4).
 #[must_use]
 pub fn problem(refusal: Refusal) -> Response<Full<Bytes>> {
     let challenge = refusal.reason().challenge();
