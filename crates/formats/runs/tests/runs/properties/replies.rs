@@ -203,10 +203,11 @@ fn a_verdict_that_a_reply_does_not_have_is_refused() {
 
 /// A job whose read of a secret names the whole configuration is refused, by the maker of a read of a secret, so no job holds what that maker refuses.
 ///
-/// Scenario: the job with every field given is written, and its one read of a secret is set to the position `""`, the whole configuration; it is read as a job, and as the reply of `take` that holds it.
+/// Scenario: the job with every field given is written, and its one read of a secret is set to the position `""`, the whole configuration; it is read as a job, and as the reply of `take` that holds it. A job's key alone, as a text, is read as a job too.
 ///
 /// Expected behavior:
-/// - both are refused, and the job's refusal is the maker's: a secret fills a position inside the configuration.
+/// - both are refused, and the job's refusal is the maker's: a secret fills a position inside the configuration;
+/// - a job written as a text is refused as what is not a job.
 #[test]
 fn a_job_whose_secret_fills_the_whole_configuration_is_refused() {
     let mut job = written(&calls::full_job("team-a".parse().unwrap()));
@@ -217,5 +218,9 @@ fn a_job_whose_secret_fills_the_whole_configuration_is_refused() {
     assert_eq!(
         refused,
         Err("a secret fills a position inside the configuration, never the whole of it".to_owned())
+    );
+    assert_eq!(
+        serde_json::from_value::<Job>(json!("k1")).map_err(|refusal| refusal.to_string()),
+        Err("invalid type: string \"k1\", expected a job".to_owned())
     );
 }

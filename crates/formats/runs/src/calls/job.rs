@@ -133,6 +133,7 @@ enum Written<'a> {
 
 /// An attempt at an effect's work, as a worker is handed it.
 #[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(expecting = "a job")]
 struct EffectJob<'a> {
     /// The job's key (machine §4), the same for every attempt at the job. Work that must happen once is made safe to repeat by it.
     key: Cow<'a, JobKey>,
@@ -232,7 +233,7 @@ impl Written<'_> {
 }
 
 impl<'de> Deserialize<'de> for Written<'_> {
-    /// Reads the form of its one case, an effect's work, so that a refusal names what in that form is wrong. A form of more than one case will be told apart by what each holds alone.
+    /// Reads the form of its one case, an effect's work, so that a refusal names what in that form is wrong.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         EffectJob::deserialize(deserializer).map(Self::Effect)
     }

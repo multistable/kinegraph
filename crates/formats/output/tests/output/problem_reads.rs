@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A problem as a client reads it: every problem that the crate writes, one of a reason that this build does not know, and what is not a problem, against the schema's verdict.
+//! A problem as a client reads it: every problem that the crate writes, one of a reason that this build does not know, and what is not a problem, against the schema's verdict, with the two ways in which the reader and the schema differ.
 
 use kinegraph_output::{Class, ProblemRead, Reason};
 use serde_json::{Value, json};
 
 use crate::problems::{NOT_YET, SCHEMA, written};
-use crate::schemas::complaints_at;
+use crate::schemas::{complaints_at, validator_at};
 
 /// Returns `value` read as a problem, or none where it is refused.
 fn read(value: &Value) -> Option<ProblemRead> {
@@ -76,15 +76,15 @@ fn a_problem_of_a_reason_that_this_build_does_not_know_is_read_by_its_class() {
     assert_eq!(read.reason(), None);
 }
 
-/// What lacks a member, or holds one of a form that the schema does not take, is not a problem: what the reader refuses, the schema refuses.
+/// What lacks a member, or holds a member that the schema does not take, is not a problem: each such fault that the reader refuses, the schema refuses.
 ///
-/// Scenario: the problem of `gone` is planted with one fault at a time: each of its seven members taken out; a `code` that is no class; an address of another form; a status of 399, 600 and 200; a reason's name with a capital, a doubled underscore, a trailing underscore, and none; and details that are a list.
+/// Scenario: the problem of `gone` is planted with one fault at a time: each of its seven members taken out; a `code` that is no class; an address of another version, of a capital, and of a digit; a status of 399, 600 and 200; a reason's name with a capital, a digit, a hyphen, a doubled underscore, a trailing underscore, and none; and details that are a list.
 ///
 /// Expected behavior:
 /// - each planted problem is refused by the reader;
 /// - each has a complaint from the schema, which the unplanted problem does not.
 #[test]
-fn what_lacks_a_member_or_is_of_another_form_is_not_a_problem() {
+fn what_lacks_a_member_or_holds_one_that_the_schema_does_not_take_is_not_a_problem() {
     assert_eq!(complaints_at(SCHEMA, &later()), Ok(Vec::new()));
     let mut planted: Vec<Value> = [
         "type", "status", "title", "code", "reason", "details", "fix",
@@ -101,10 +101,13 @@ fn what_lacks_a_member_or_is_of_another_form_is_not_a_problem() {
         ("code", json!("NotFound")),
         ("type", json!("/v2/reasons/gone")),
         ("type", json!("/v1/reasons/Gone")),
+        ("type", json!("/v1/reasons/gone1")),
         ("status", json!(399)),
         ("status", json!(600)),
         ("status", json!(200)),
         ("reason", json!("Gone")),
+        ("reason", json!("gone1")),
+        ("reason", json!("go-ne")),
         ("reason", json!("a__b")),
         ("reason", json!("gone_")),
         ("reason", json!("")),
@@ -119,4 +122,69 @@ fn what_lacks_a_member_or_is_of_another_form_is_not_a_problem() {
         assert_eq!(read(&problem), None, "{problem}");
         assert_ne!(complaints_at(SCHEMA, &problem), Ok(Vec::new()), "{problem}");
     }
+}
+
+/// A reason's name is read exactly where the schema takes it, in `reason` and at the end of `type`.
+///
+/// Scenario: every text of at most four characters, each of `a`, `z`, `_`, `A`, `1`, `-` and `é`, is put as the problem of `gone`'s `reason`, and again as the name at the end of its `type`.
+///
+/// Expected behavior:
+/// - each problem is read exactly where the schema has no complaint of it.
+#[test]
+fn a_reasons_name_is_read_exactly_where_the_schema_takes_it() {
+    let mut texts = vec![String::new()];
+    let mut longer = vec![String::new()];
+    for _ in 0..4 {
+        longer = longer
+            .iter()
+            .flat_map(|text| {
+                ['a', 'z', '_', 'A', '1', '-', 'é'].map(|next| format!("{text}{next}"))
+            })
+            .collect();
+        texts.extend(longer.iter().cloned());
+    }
+
+    let schema = validator_at(SCHEMA).unwrap();
+    for text in texts {
+        for (member, value) in [
+            ("reason", json!(text)),
+            ("type", json!(format!("/v1/reasons/{text}"))),
+        ] {
+            let mut problem = later();
+            problem[member] = value;
+            assert_eq!(
+                read(&problem).is_some(),
+                schema.is_valid(&problem),
+                "{problem}"
+            );
+        }
+    }
+}
+
+/// The reader and the schema differ in two ways, each of a form that no server writes: a whole number written with a fraction, which the reader refuses and the schema takes, and a problem written as the list of its members, which the reader takes and the schema refuses.
+///
+/// Scenario: the problem of `gone` is read with its status written as `410.0`; and as the list of its seven members in their order.
+///
+/// Expected behavior:
+/// - the status written with a fraction is refused by the reader, and the schema has no complaint of it;
+/// - the list is read as the problem, and the schema complains of it.
+#[test]
+fn the_reader_refuses_a_whole_number_with_a_fraction_and_takes_a_problem_as_a_list() {
+    let mut fraction = later();
+    fraction["status"] = json!(410.0);
+    let problem = later();
+    let listed = json!([
+        problem["type"],
+        problem["status"],
+        problem["title"],
+        problem["code"],
+        problem["reason"],
+        problem["details"],
+        problem["fix"],
+    ]);
+
+    assert_eq!(read(&fraction), None);
+    assert_eq!(complaints_at(SCHEMA, &fraction), Ok(Vec::new()));
+    assert_eq!(read(&listed), read(&problem));
+    assert_ne!(complaints_at(SCHEMA, &listed), Ok(Vec::new()));
 }

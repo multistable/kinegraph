@@ -3,7 +3,7 @@
 //!
 //! A [`ProblemRead`] is a type apart from [`Problem`]. A problem is made from a refusal alone, so that its status, its class and its details are its reason's (API §10, H2); a problem that is read is made from what a server wrote, and may name a reason that this build does not know, which a client takes by its class (API §9). So it holds the reason as its name, and [`ProblemRead::reason`] says which reason of this build it is, if any. It states no schema of its own: the schema is [`Problem`]'s.
 //!
-//! Each member is held as the schema states it: `type` the address of a reason's name, `status` from 400 to 599, `code` one of the six classes, `reason` a reason's name, and `details` an object. A member that it does not know is read past. That a reason of this build has its own status, class, address and details is not held.
+//! Each member is held as the schema states it: `type` the address of a reason's name, `status` from 400 to 599, `code` one of the six classes, `reason` a reason's name, and `details` an object. A member that it does not know is read past. The reader differs from the schema in two ways. It is stricter in one: a whole number written with a fraction, such as a `status` of `410.0`, which the schema takes as an integer, is refused, as serde reads a `u16`. And it takes one form that the schema refuses: a reader that serde derives takes an object written as the list of its members in their order too, so a problem written as the list of its seven members is read; no server writes one. That a reason of this build has its own status, class, address and details is not held.
 
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
@@ -147,8 +147,8 @@ impl<'de> Deserialize<'de> for ProblemRead {
     }
 }
 
-/// Returns whether the text is a reason's name, as the schema's pattern `^[a-z]+(_[a-z]+)*$` takes one: words of `a` to `z`, each joined to the next by one underscore.
-fn is_a_reasons_name(text: &str) -> bool {
+/// Returns whether the text is a reason's name, as [`REASON_PATTERN`](crate::problem::REASON_PATTERN) writes one: words of `a` to `z`, each joined to the next by one underscore.
+pub(crate) fn is_a_reasons_name(text: &str) -> bool {
     text.split('_')
         .all(|word| !word.is_empty() && word.bytes().all(|byte| byte.is_ascii_lowercase()))
 }
