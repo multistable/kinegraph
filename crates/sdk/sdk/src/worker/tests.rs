@@ -34,7 +34,7 @@ use serde_json::{Value, json};
 use super::{NotRun, Pace, Worker};
 use crate::{Effect, Failed, Job, Refused, effect};
 use desk::{Desk, PROBLEM, Reply, answered, problem};
-use given::{NAMED, instant, job, ran, told};
+use given::{NAMED, beat_body, instant, job, ran, told};
 
 /// The pace of a worker here: a beat every twentieth of a second, and waits from a hundredth of a second to two.
 pub(super) const QUICK: Pace = Pace {
@@ -190,8 +190,7 @@ pub(super) fn take(max_jobs: u8, wait_seconds: u8, kinds: &[&str]) -> (String, V
 
 /// Returns a `beat` as a worker asks it for the attempt at the job `k1`.
 pub(super) fn beat() -> (String, Value) {
-    let body = json!({"protocol": 1, "key": "k1", "attempt": 1});
-    ("beat".to_owned(), body)
+    ("beat".to_owned(), beat_body())
 }
 
 /// Returns why a worker that carries the kinds given ended, against the test server at its quick pace, with `max_jobs` slots and the variables given beside the server and the space.

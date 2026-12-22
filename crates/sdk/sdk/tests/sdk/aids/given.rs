@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the tests of a worker and its server share beside the test server: the runtime that a call runs on, the variables that a worker is told, a job that it is handed and how it names its attempt, a folder for a test's files, and the certificate of a server over TLS, which `openssl` makes for the test.
+//! What the tests of a worker and its server share beside the test server: the runtime that a call runs on, the variables that a worker is told, a job that it is handed, a beat of it and how it names its attempt, a folder for a test's files, and the certificate of a server over TLS, which `openssl` makes for the test.
 //!
 //! The library's own tests of its worker read this file too, beside the loop, as they read the test server's: it names nothing of the library, so that both trees build it.
 
@@ -77,6 +77,11 @@ pub(crate) fn job(
         "deadline": deadline.unwrap_or_else(|| instant(30.0)),
         "trace": format!("00-{}-{}-01", "1".repeat(32), "2".repeat(16)),
     })
+}
+
+/// Returns the body of a beat of the job `k1`'s first attempt.
+pub(crate) fn beat_body() -> Value {
+    json!({"protocol": 1, "key": "k1", "attempt": 1})
 }
 
 /// A folder of a test's own, under the system's folder for temporary files, which is removed with it. It is not under the build's folder for tests, which cargo names to the integration tree alone, as the library's own tests read this file too.

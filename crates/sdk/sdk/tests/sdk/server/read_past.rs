@@ -8,9 +8,8 @@ use runs::{BeatReply, SettleReply, TakeReply};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use super::beat_body;
 use crate::aids::desk::{Desk, answered};
-use crate::aids::given::{job, ran, told};
+use crate::aids::given::{beat_body, job, ran, told};
 
 /// Returns a value read as a reply's type, as the test's own expectation.
 fn read<R: DeserializeOwned>(value: &Value) -> Answered<R> {
