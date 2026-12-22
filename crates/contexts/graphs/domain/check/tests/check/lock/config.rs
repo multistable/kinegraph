@@ -87,7 +87,10 @@ fn config_is_read_by_the_validator_and_each_case_it_does_not_read_is_told() {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "$id": "https://shop.test/c.json#",
         "type": "object",
-        "properties": {"cents": {"$ref": "https://shop.test/c.json#/definitions/n"}},
+        "properties": {
+            "order_id": {"type": "string"},
+            "cents": {"$ref": "https://shop.test/c.json#/definitions/n"}
+        },
         "definitions": {"n": {"type": "integer"}},
         "additionalProperties": false
     });
@@ -95,7 +98,7 @@ fn config_is_read_by_the_validator_and_each_case_it_does_not_read_is_told() {
     let relative = json!({
         "$id": "https://shop.test/a/c.json",
         "type": "object",
-        "properties": {"cents": {"$ref": "c.json#/$defs/n"}},
+        "properties": {"order_id": {"type": "string"}, "cents": {"$ref": "c.json#/$defs/n"}},
         "$defs": {"n": {"type": "integer"}},
         "additionalProperties": false
     });

@@ -312,12 +312,14 @@ fn connection_is_required_or_optional() {
 ///
 /// Scenario: `examples` is an object; the example holds a field `x`; its `with` is a list, or
 /// holds an expression two levels down, in a list, or an object whose `$expr` is a number; its
-/// port is `no port`; its `with`, its port and its `output` are each left out; and, in a lock
-/// file that is taken, its `with` holds an object with no key `$expr`.
+/// port is `no port`; its `with`, its port and its `output` are each left out; and its `with`
+/// holds an object with no key `$expr` at `note`, which takes text.
 ///
 /// Expected behavior:
 /// - each is refused with its one finding, at the value, or at the example where a field is
-///   left out; the object whose `$expr` is a number, with what an expression is.
+///   left out; the object whose `$expr` is a number, with what an expression is;
+/// - the object with no key `$expr` is a literal, so it is held to `config`, which finds only
+///   that it is not text.
 #[test]
 fn an_example_holds_literals_a_port_by_its_name_and_what_the_port_gave() {
     let message = "This field holds a list, and this value is not one.";
@@ -354,5 +356,7 @@ fn an_example_holds_literals_a_port_by_its_name_and_what_the_port_gave() {
         assert_eq!(refused, [found(at, &message)], "{field}");
     }
     let object = json!({"order_id": "o1", "cents": 500, "note": {"expr": "input"}});
-    assert!(taken_with(&with, Some(object)));
+    let message = "The kind's \"config\" takes text here, and this value is an object.";
+    let refused = refused_with(&with, Some(object));
+    assert_eq!(refused, [found(&format!("{with}/note"), message)]);
 }

@@ -8,12 +8,12 @@ use pointer::Pointer;
 use serde_json::{Map, Value};
 use validator::Validator;
 
+use super::example::{self, Holding};
 use super::schemas;
 use crate::attempts;
 use crate::check::list;
 use crate::findings::{Findings, Object};
 use crate::forms::takes::{TAKES, Takes};
-use crate::forms::{Form, NO_EXPRESSION, form};
 use crate::names;
 
 /// The fields that an effect's manifest takes, and the five of a process that it is refused
@@ -54,9 +54,6 @@ const PORT: [&str; 3] = ["schema", "closes", "cap"];
 
 /// The fields that a failure takes (errors §4).
 const FAILURE: [&str; 2] = ["description", "details"];
-
-/// The fields that an example takes (manifest §4).
-const EXAMPLE: [&str; 3] = ["with", "port", "output"];
 
 /// Whether a node of the kind names a connection, by name (providers §3).
 const CONNECTION: [(&str, ()); 2] = [("required", ()), ("optional", ())];
@@ -109,7 +106,16 @@ pub(super) fn judge(
     }
     findings.one_of(at, object, "connection", &CONNECTION).ok();
     if let Some(examples) = object.get("examples") {
-        list(findings, &at.key("examples"), examples, example);
+        let config = validator.as_ref().filter(|_| !findings.within(&config_at));
+        let holding = Holding::of(object, config);
+        list(
+            findings,
+            &at.key("examples"),
+            examples,
+            |findings, at, value| {
+                example::judge(findings, at, value, &holding);
+            },
+        );
     }
     validator
 }
@@ -348,58 +354,5 @@ fn retry(findings: &mut Findings, at: &Pointer, retry: &Value) {
                 findings.text(at, value).ok();
             },
         );
-    }
-}
-
-/// Judges an example, at `at`: a configuration of literals, a port by its name, and what the
-/// port gave (manifest §4).
-fn example(findings: &mut Findings, at: &Pointer, value: &Value) {
-    let Ok(example) = findings.object(at, value, Object::Example, &EXAMPLE) else {
-        return;
-    };
-    if let Ok(with) = findings.required(at, example, Object::Example, "with") {
-        if with.is_object() {
-            literals(findings, &at.key("with"), with);
-        } else {
-            let message = "An example's \"with\" is an object, and this value is not one.";
-            findings.add(at.key("with"), message.to_owned());
-        }
-    }
-    if let Ok(port) = findings.required(at, example, Object::Example, "port") {
-        findings.name(&at.key("port"), port).ok();
-    }
-    findings
-        .required(at, example, Object::Example, "output")
-        .ok();
-}
-
-/// Adds a finding at each object in `value`, at `at`, that is written as an expression is: an
-/// example's configuration has its reads resolved, so it holds literals alone (manifest §4).
-fn literals(findings: &mut Findings, at: &Pointer, value: &Value) {
-    match form(value) {
-        Form::Literal => {}
-        Form::Expression => {
-            let message = "An example's configuration holds literals alone, and this object is \
-                           written as an expression is.";
-            findings.add(at.clone(), message.to_owned());
-            return;
-        }
-        Form::NoExpression => {
-            findings.add(at.clone(), NO_EXPRESSION.to_owned());
-            return;
-        }
-    }
-    match value {
-        Value::Object(object) => {
-            for (key, value) in object {
-                literals(findings, &at.key(key), value);
-            }
-        }
-        Value::Array(items) => {
-            for (index, value) in items.iter().enumerate() {
-                literals(findings, &at.index(index), value);
-            }
-        }
-        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
     }
 }

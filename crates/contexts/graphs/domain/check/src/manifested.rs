@@ -157,7 +157,7 @@ fn held(
                 return;
             };
             for unmet in validator.unmet(value) {
-                let (place, message) = unfit(at, value, &unmet);
+                let (place, message) = unfit(at, value, &unmet, HeldTo::Config);
                 findings.add(place, message);
             }
         }
@@ -187,28 +187,52 @@ fn held(
     }
 }
 
+/// The schema that a literal is held to, which the finding of a keyword that it does not meet
+/// names.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum HeldTo<'s> {
+    /// The kind's `config`.
+    Config,
+    /// The schema of the kind's port of this name.
+    Port(&'s str),
+}
+
+impl HeldTo<'_> {
+    /// Returns the schema's name, after "the".
+    fn named(self) -> String {
+        match self {
+            Self::Config => "kind's \"config\"".to_owned(),
+            Self::Port(port) => format!("schema of {}", Value::from(port)),
+        }
+    }
+}
+
 /// Returns the finding of `unmet`, a keyword that `value`, a literal at `at`, does not meet:
-/// where it stands, and what `config` takes there and what stands there, in our words. A key
-/// that is not there is found at the object that does not hold it, and so is a key that does
-/// not fit, which the validator says of the object's keys.
-fn unfit(at: &Pointer, value: &Value, unmet: &Unmet) -> (Pointer, String) {
+/// where it stands, and what the schema that it is `held_to` takes there and what stands
+/// there, in our words: the one sentence of such a keyword, of a node's configuration and of an
+/// example alike. A key that is not there is found at the object that does not hold it, and so
+/// is a key that does not fit, which the validator says of the object's keys.
+pub(crate) fn unfit(
+    at: &Pointer,
+    value: &Value,
+    unmet: &Unmet,
+    held_to: HeldTo<'_>,
+) -> (Pointer, String) {
     let mut steps: Vec<String> = unmet.at.steps().collect();
     let expectation = unmet.expectation();
+    let schema = held_to.named();
     let message = match value.pointer(unmet.at.as_str()) {
         None => {
             let key = Value::from(steps.pop().unwrap_or_default());
-            format!(
-                "This object does not hold {key}, and the kind's \"config\" takes {expectation} \
-                 here."
-            )
+            format!("This object does not hold {key}, and the {schema} takes {expectation} here.")
         }
         Some(_) if unmet.of_a_key => format!(
-            "The kind's \"config\" takes {expectation} here, and this object holds a key that \
-             does not fit."
+            "The {schema} takes {expectation} here, and this object holds a key that does not \
+             fit."
         ),
         Some(found) => {
             let found = kind(found);
-            format!("The kind's \"config\" takes {expectation} here, and this value is {found}.")
+            format!("The {schema} takes {expectation} here, and this value is {found}.")
         }
     };
     let place = steps.iter().fold(at.clone(), |place, step| place.key(step));
@@ -228,11 +252,15 @@ fn kind(value: &Value) -> &'static str {
 }
 
 /// Adds a finding at each keyword that `schema`, the schema that a node's field at `at` states
-/// for a position of a port, holds at any of its positions and may not hold once it is put in
-/// whole at that position of `main`'s schema, where types §2.1 reads it on its own, as
-/// [`unstated`] says. A value of `enum`, `const`, `default` or `examples` is no position.
-/// Returns whether it holds none.
-fn stated_schema(findings: &mut Findings, at: &Pointer, schema: &Map<String, Value>) -> bool {
+/// for a position of a port, or an example's field, holds at any of its positions and may not
+/// hold once it is put in whole at that position of `main`'s schema, where types §2.1 reads it
+/// on its own, as [`unstated`] says: one judge of both. A value of `enum`, `const`, `default`
+/// or `examples` is no position. Returns whether it holds none.
+pub(crate) fn stated_schema(
+    findings: &mut Findings,
+    at: &Pointer,
+    schema: &Map<String, Value>,
+) -> bool {
     let mut holds_none = true;
     schemas::positions(schema, at, &mut |position, at| {
         for keyword in position.keys() {
@@ -271,7 +299,7 @@ fn unstated(keyword: &str) -> Option<String> {
 
 /// Returns the fields of `config` that `x-stated-by` names in the schema of the manifest's
 /// port `main`, each of which holds a schema on a node (manifest §3).
-fn stated_by(stated: &Map<String, Value>) -> BTreeSet<String> {
+pub(crate) fn stated_by(stated: &Map<String, Value>) -> BTreeSet<String> {
     let mut named = BTreeSet::new();
     let schema = stated
         .get("ports")
