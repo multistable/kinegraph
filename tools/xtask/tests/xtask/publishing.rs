@@ -268,7 +268,12 @@ fn a_program_is_built_on_its_builder_and_run_on_its_runner() {
         ]
     );
     let steps = steps(&release, "build");
-    let at = |text: &str| steps.iter().position(|step| held_text(step).contains(text)).unwrap();
+    let at = |text: &str| {
+        steps
+            .iter()
+            .position(|step| held_text(step).contains(text))
+            .unwrap()
+    };
     let signed = steps[at("codesign")];
     assert!(signed.contains("\n        if: matrix.target == 'aarch64-apple-darwin'\n"));
     assert!(signed.contains(
