@@ -311,13 +311,15 @@ fn connection_is_required_or_optional() {
 /// gave, and no other field.
 ///
 /// Scenario: `examples` is an object; the example holds a field `x`; its `with` is a list, or
-/// holds an expression two levels down, in a list, or an object whose `$expr` is a number; its
-/// port is `no port`; its `with`, its port and its `output` are each left out; and its `with`
-/// holds an object with no key `$expr` at `note`, which takes text.
+/// holds an expression two levels down, in a list, or an object whose `$expr` is a number, or
+/// two expressions, one in an object and one in a list; its port is `no port`; its `with`, its
+/// port and its `output` are each left out; and its `with` holds an object with no key `$expr`
+/// at `note`, which takes text.
 ///
 /// Expected behavior:
 /// - each is refused with its one finding, at the value, or at the example where a field is
 ///   left out; the object whose `$expr` is a number, with what an expression is;
+/// - each of the two expressions is found;
 /// - the object with no key `$expr` is a literal, so it is held to `config`, which finds only
 ///   that it is not text.
 #[test]
@@ -342,6 +344,12 @@ fn an_example_holds_literals_a_port_by_its_name_and_what_the_port_gave() {
     let expression = json!({"order_id": [{"$expr": "input.order_id"}], "cents": 500});
     let refused = refused_with(&with, Some(expression));
     assert_eq!(refused, [found(&format!("{with}/order_id/0"), message)]);
+    let two = json!({"order_id": {"a": {"$expr": "input.a"}}, "cents": [{"$expr": "input.b"}]});
+    let expected = [
+        found(&format!("{with}/order_id/a"), message),
+        found(&format!("{with}/cents/0"), message),
+    ];
+    assert_eq!(refused_with(&with, Some(two)), expected);
     let message = "An expression is an object with the one key \"$expr\", whose value is text, \
                    and this object, which holds \"$expr\", is not one.";
     let object = json!({"order_id": {"$expr": 5}, "cents": 500});
