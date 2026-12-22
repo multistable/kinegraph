@@ -38,6 +38,7 @@ from producer.image import (
     build,
     context,
     fetch,
+    found,
     pack,
     pushed,
 )
@@ -292,14 +293,18 @@ def refusals(
 
 
 class StandIn:
-    """Docker, as the fetch and the build meet it: it records each command, says it is the
-    pinned `buildx`, holds a builder once one is made, and writes for a build the layout of
-    `programs`, run as `runs` gives for each build in turn."""
+    """Docker, as the fetch and the build meet it: it records each command, and the text of
+    the file that each build is given; says it is the `buildx` of `buildx`; holds a builder
+    of the BuildKit `buildkit` once one is made; ends with 1 each command that `failing`
+    names by its first two words; and writes for a build the layout of `programs`, run as
+    `runs` gives for each build in turn."""
 
     def __init__(self, release: Release, programs: dict[str, bytes], *, made: bool) -> None:
         """A Docker that holds the builder where `made` says so, and has asked nothing yet."""
         self.release, self.programs, self.made = release, programs, made
-        self.buildx = release.image["buildx"]
+        self.buildx, self.buildkit = release.image["buildx"], release.image["buildkit"]
+        self.failing: list[str] = []
+        self.files: list[str] = []
         self.asked: list[tuple[list[str], dict[str, str]]] = []
         self.runs: list[dict[str, object]] = []
         self.dated: list[float] = []
@@ -308,10 +313,14 @@ class StandIn:
         """Answers one command."""
         given = list(arguments)
         self.asked.append((given, dict(variables)))
+        if " ".join(given[:2]) in self.failing:
+            return Ran(1, "")
+        if "--file" in given:
+            self.files.append(Path(given[given.index("--file") + 1]).read_text())
         if given[:2] == ["buildx", "version"]:
             return Ran(0, f"github.com/docker/buildx v{self.buildx} abc\n")
         if given[:2] == ["buildx", "inspect"]:
-            driver = f'Driver Options: image="{self.release.image["buildkit"]}"\n'
+            driver = f'Driver Options: image="{self.buildkit}"\n'
             return Ran(0, driver) if self.made else Ran(1, "")
         if given[:2] == ["buildx", "create"]:
             self.made = True
@@ -330,13 +339,29 @@ def builds(release: Release, programs: dict[str, bytes], archives: Path) -> list
     fresh = StandIn(release, programs, made=False)
     fetch(release, fresh)
     asked = [given for given, _ in fresh.asked]
+    platforms = ",".join(f"linux/{architecture}" for architecture in ARCHITECTURES.values())
     results.append(
         (
             "the fetch makes the builder of the pinned BuildKit, and pulls the pinned base",
             asked[1][:3] == ["buildx", "create", "--name"]
             and f"image={release.image['buildkit']}" in asked[1]
-            and asked[2][:4] == ["buildx", "build", "--builder", BUILDER]
-            and "type=oci,dest=/dev/null" in asked[2],
+            and asked[2][:6] == ["buildx", "build", "--builder", BUILDER, "--platform", platforms]
+            and "type=oci,dest=/dev/null" in asked[2]
+            and fresh.files == [f"FROM {release.image['base']}\n"],
+        )
+    )
+    unmade = StandIn(release, programs, made=False)
+    unmade.failing = ["buildx create"]
+    results.append(
+        (
+            "a fetch whose builder cannot be made is refused",
+            refused(lambda: fetch(release, unmade), "ended with 1"),
+        )
+    )
+    results.append(
+        (
+            "a program that is not on the `PATH` is refused",
+            refused(lambda: found("kinegraph-no-such-program"), "is on the `PATH`"),
         )
     )
     again = StandIn(release, programs, made=True)
@@ -376,6 +401,17 @@ def builds(release: Release, programs: dict[str, bytes], archives: Path) -> list
                 refused(
                     lambda: build(release, archives, root / "o", commit=commit, run=other),
                     "the image is built by",
+                ),
+            )
+        )
+        stale = StandIn(release, programs, made=True)
+        stale.buildkit = "mirror.gcr.io/moby/buildkit:v0.1.0"
+        results.append(
+            (
+                "a builder of another BuildKit than the pinned one is refused",
+                refused(
+                    lambda: build(release, archives, root / "k", commit=commit, run=stale),
+                    "does not run the pinned BuildKit",
                 ),
             )
         )
