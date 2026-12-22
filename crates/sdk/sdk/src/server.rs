@@ -19,7 +19,7 @@
 //! - hyper refuses a reply's head whole, so a reply whose length is no number, or which has more than 100 headers, is `reply_unread` with no status, where Python's gives the status that it read;
 //! - hyper refuses a head once it has read 64 KiB of it without its end, so a head of a little more that comes in one piece may be read, where Python's reader refuses a line past 64 KiB exactly;
 //! - why a connection failed is said in io's, rustls's and hyper's words;
-//! - the certificates that verify a server: the client reads `SSL_CERT_FILE` and `SSL_CERT_DIR` from the variables that [`Server::told`] is given, each file of a folder whatever its name, and where those name neither, reads the machine's as rustls-native-certs reads them, which honours the same two names in the process's own environment; Python's reads neither from what `told` is given, and takes OpenSSL's defaults, which honour the two names in the process's own environment, a folder's files by their hashed names alone; and rustls takes a server's own certificate only where it says that it is no authority;
+//! - the certificates that verify a server: the client reads `SSL_CERT_FILE` and `SSL_CERT_DIR` from the variables that [`Server::told`] is given, each file of a folder whatever its name, and where neither variable is given, reads the machine's as rustls-native-certs reads them, which honours the same two variables in the process's own environment; Python's reads neither from what `told` is given, and takes OpenSSL's defaults, which honour the two names in the process's own environment, a folder's files by their hashed names alone; and rustls takes a server's own certificate only where it says that it is no authority;
 //! - a space that the code names is a Rust text, so the Python package's refusal of one that UTF-8 does not write has no twin.
 
 mod exchange;
@@ -79,7 +79,7 @@ impl fmt::Debug for Server {
 impl Server {
     /// Returns the server that a worker is told of, or refuses its start as a leaf is refused.
     ///
-    /// `server` and `space` are what the code that starts the worker names, and `variables` the program's environment, as `std::env::vars_os` gives it. A refusal is the first of the command line's order that holds: `invalid_variable`, `invalid_argument`, `no_space` and `credential_unusable`. The certificates that verify an `https://` server are read here, once: those that `SSL_CERT_FILE` and `SSL_CERT_DIR` name among `variables`, and where these name neither, the machine's, as the TLS library reads them, which honours the same two names in the process's own environment.
+    /// `server` and `space` are what the code that starts the worker names, and `variables` the program's environment, as `std::env::vars_os` gives it. A refusal is the first of the command line's order that holds: `invalid_variable`, `invalid_argument`, `no_space` and `credential_unusable`. The certificates that verify an `https://` server are read here, once: those that `SSL_CERT_FILE` and `SSL_CERT_DIR` name, where `variables` holds either, and where it holds neither, the machine's, as the TLS library reads them, which honours the same two variables in the process's own environment.
     ///
     /// # Errors
     ///
