@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The one door to SQLite: the only crate that names its library, holding a connection and no policy.
+//! The one crate that names SQLite's library: a database opened with its settings, its version and the moves that take it forward, and its two transactions.
 //!
 //! Each crate that keeps tables in a SQLite database reads SQLite through this one, and names no other crate of it: [`Connection`], [`Transaction`], [`Row`], [`Error`] and the rest are the library's own types, given again under this crate's name, and none is made again here.
 //!
