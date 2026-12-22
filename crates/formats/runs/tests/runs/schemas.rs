@@ -126,7 +126,7 @@ fn the_details_of_what_was_not_found_have_the_schema_that_their_type_states() {
     assert_eq!(connection["properties"]["name"]["type"], json!("string"));
 }
 
-/// The details that a line of errors §3.1 states are given for each error of an attempt, a type whose last column is not empty, and for no other error type (errors §3.1, §4).
+/// The details that errors §3.1 states for its type are given for each error of an attempt, a type whose last column is not empty, and for no other error type (errors §3.1, §4).
 ///
 /// Scenario: every error type that the engine makes is asked for the details of the error of an attempt.
 ///
@@ -135,7 +135,7 @@ fn the_details_of_what_was_not_found_have_the_schema_that_their_type_states() {
 /// - `config.violated`, `result.violated` and `failure.violated` give `Violation`'s;
 /// - every other type gives none: the six other errors of an attempt, which state no details, and each type of §3.1 whose last column is empty, or of §3.2 to §3.4, though the page may state details for it.
 #[test]
-fn each_error_of_an_attempt_gives_the_details_that_its_line_states() {
+fn each_error_of_an_attempt_gives_the_details_stated_for_its_type() {
     use graphs::EngineErrorType;
     use kinegraph_runs::{ConnectionNotFound, SecretNotFound, Violation, attempt_error_details};
     for made in EngineErrorType::ALL {

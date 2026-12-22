@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The details of the two error types that say what was not found (errors §3.1): `secret.not_found`, which a worker's library makes (worker §2), and `connection.not_found`, which a provider makes (providers §3).
 //!
-//! Each is a type with its schema, as a [`Violation`](crate::Violation) is for `config.violated`, so that what writes such a failure and what holds one to its row go by one statement. A [`SecretNotFound`] gives itself as an error's `details` too, for the library that writes it; a [`ConnectionNotFound`] will where a provider first writes one. A row that states no details has no type here.
+//! Each is a type with its schema, as a [`Violation`](crate::Violation) is for `config.violated`, so that what writes such a failure and what holds one to the details that errors §3.1 states for its type go by one statement. A [`SecretNotFound`] gives itself as an error's `details` too, for the library that writes it; a [`ConnectionNotFound`] will where a provider first writes one. A type for which errors §3.1 states no details has none here.
 //!
-//! [`attempt_error_details`] gives, for the error of an attempt, the schema of the details that its line of errors §3.1 states: whatever holds a failure of an attempt to its error type reads it there.
+//! [`attempt_error_details`] gives, for the error of an attempt, the schema of the details that errors §3.1 states for its type: whatever holds a failure of an attempt to its error type reads it there.
 
 use std::fmt;
 
@@ -107,7 +107,7 @@ impl ConnectionNotFound {
     }
 }
 
-/// Returns, for `made` where it is the error of an attempt, a type of errors §3.1 whose last column is not empty, the schema of the `details` that its line of the table states: the details of [`SecretNotFound`] and of [`ConnectionNotFound`], and a [`Violation`] for `config.violated`, `result.violated` and `failure.violated`. It is none for the six of them whose lines state no details, and none for any other error type, which is no error of an attempt, though the page may state details for it.
+/// Returns, for `made` where it is the error of an attempt, a type of errors §3.1 whose last column is not empty, the schema of the `details` that errors §3.1 states for its type: the details of [`SecretNotFound`] and of [`ConnectionNotFound`], and a [`Violation`] for `config.violated`, `result.violated` and `failure.violated`. It is none for the six of them for which it states no details, and none for any other error type, which is no error of an attempt, though the page may state details for it.
 ///
 /// # Examples
 ///

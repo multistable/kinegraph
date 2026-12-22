@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The error types that the engine makes, against the four tables of errors §3, read from the page: each written as the page writes it and reached back only from that word, by no serializer, and what each says of another attempt; against errors §4, which of them a failure may name; and against errors §5, which error types an attempt can fail with.
+//! The error types that the engine makes, against the four tables of errors §3, read from the page: each written as the page writes it and reached back only from that word, by no serializer, and what each says of another attempt; against errors §4, which of them a failure may name; and against errors §5, of which kinds an attempt can fail with each error type.
 
 use kinegraph_graphs::{AnotherAttempt, EngineErrorType, ErrorType, FailsAnAttempt};
 
