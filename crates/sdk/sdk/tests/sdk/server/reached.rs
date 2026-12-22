@@ -101,7 +101,9 @@ fn a_program_that_installed_another_default_provider_still_connects() {
         cipher_suites: Vec::new(),
         ..rustls::crypto::ring::default_provider()
     };
-    let _ = none.install_default();
+    none.install_default().expect(
+        "no default provider was installed in this process before this test: the library installs none, and no other test does",
+    );
     let trusting = told(&[("SSL_CERT_FILE", certificate.to_str().unwrap())]);
 
     let answered = beat(
