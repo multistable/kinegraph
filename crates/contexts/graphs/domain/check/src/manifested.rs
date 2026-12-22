@@ -160,7 +160,7 @@ fn held(
                 return;
             };
             for unmet in validator.unmet(value) {
-                let (place, message) = unfit(at, value, &unmet, HeldTo::Config);
+                let (place, message) = unfit(at, &unmet, HeldTo::Config);
                 findings.add(place, message);
             }
         }
@@ -210,21 +210,16 @@ impl HeldTo<'_> {
     }
 }
 
-/// Returns the finding of `unmet`, a keyword that `value`, a literal at `at`, does not meet:
-/// where it stands, and what the schema that it is `held_to` takes there and what stands
-/// there, in our words: the one sentence of such a keyword, of a node's configuration and of an
+/// Returns the finding of `unmet`, a keyword that a literal at `at` does not meet: where it
+/// stands, and what the schema that it is `held_to` takes there and what stands there, in the
+/// validator's words: the one sentence of such a keyword, of a node's configuration and of an
 /// example alike. A key that is not there is found at the object that does not hold it, and so
 /// is a key that does not fit, which the validator says of the object's keys.
-pub(crate) fn unfit(
-    at: &Pointer,
-    value: &Value,
-    unmet: &Unmet,
-    held_to: HeldTo<'_>,
-) -> (Pointer, String) {
+pub(crate) fn unfit(at: &Pointer, unmet: &Unmet, held_to: HeldTo<'_>) -> (Pointer, String) {
     let mut steps: Vec<String> = unmet.at.steps().collect();
     let expectation = unmet.expectation();
     let schema = held_to.named();
-    let message = match value.pointer(unmet.at.as_str()) {
+    let message = match unmet.found_in_words() {
         None => {
             let key = Value::from(steps.pop().unwrap_or_default());
             format!("This object does not hold {key}, and the {schema} takes {expectation} here.")
@@ -233,25 +228,10 @@ pub(crate) fn unfit(
             "The {schema} takes {expectation} here, and this object holds a key that does not \
              fit."
         ),
-        Some(found) => {
-            let found = kind(found);
-            format!("The {schema} takes {expectation} here, and this value is {found}.")
-        }
+        Some(found) => format!("The {schema} takes {expectation} here, and this value is {found}."),
     };
     let place = steps.iter().fold(at.clone(), |place, step| place.key(step));
     (place, message)
-}
-
-/// Returns the kind of `value`, in our words.
-fn kind(value: &Value) -> &'static str {
-    match value {
-        Value::Null => "null",
-        Value::Bool(_) => "a boolean",
-        Value::Number(_) => "a number",
-        Value::String(_) => "text",
-        Value::Array(_) => "a list",
-        Value::Object(_) => "an object",
-    }
 }
 
 /// Adds a finding at each keyword that `schema`, the schema that a node's field at `at` states

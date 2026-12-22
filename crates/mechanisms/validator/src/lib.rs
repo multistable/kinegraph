@@ -11,7 +11,8 @@
 //! root. A schema that cannot be read so is [`Unread`], and says why.
 //!
 //! A subschema is validated within the whole schema that holds it, by [`Validator::at`], and
-//! what a keyword that a value does not meet expected is said once, by [`Unmet::expectation`].
+//! what a keyword that a value does not meet expected is said once, by [`Unmet::expectation`],
+//! and the kind of value found there in the same words, by [`Unmet::found_in_words`].
 //!
 //! The keywords that a value does not meet come in one order: by where they stand in the value,
 //! then by where they stand in the schema, each compared step by step: a step written as a

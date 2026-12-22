@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a keyword that a value does not meet expected, said once, in words of our own: the one
-//! text that describes it wherever a value is validated.
+//! What a keyword that a value does not meet expected, and the kind of value found where it is
+//! not met, each said once, in words of our own: the one text that describes each wherever a
+//! value is validated. A kind found is said in the words of its type.
 
 use serde_json::Value;
 
@@ -40,6 +41,26 @@ impl Unmet {
             (true, "false") => "an object of no key".to_owned(),
             (true, _) => format!("an object whose every key is {said}"),
         }
+    }
+
+    /// Returns the kind of the value found at `at`, in the words that [`Unmet::expectation`]
+    /// gives its type: `null`, `a boolean`, `a number`, `text`, `a list` or `an object`; none
+    /// where no value stands there. It says what kind the value is, and never what it holds.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_validator::Validator;
+    /// use serde_json::json;
+    ///
+    /// let validator = Validator::new(&json!({"required": ["id", "name"], "properties": {"id": {"type": "string"}}})).unwrap();
+    /// let unmet = validator.unmet(&json!({"id": [1]}));
+    /// let found: Vec<Option<&str>> = unmet.iter().map(|unmet| unmet.found_in_words()).collect();
+    /// assert_eq!(found, [Some("a list"), None]);
+    /// ```
+    #[must_use]
+    pub fn found_in_words(&self) -> Option<&'static str> {
+        word(&self.found.to_string())
     }
 }
 
@@ -125,7 +146,8 @@ fn types(expected: &Value) -> Option<String> {
     }
 }
 
-/// Returns JSON Schema's type `name` in our words (types §2.1); none of a name that is none.
+/// Returns JSON Schema's type `name` in our words (types §2.1); none of a name that is none, as
+/// `missing`, the word of a kind found where no value stands.
 fn word(name: &str) -> Option<&'static str> {
     match name {
         "null" => Some("null"),

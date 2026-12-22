@@ -102,7 +102,7 @@ fn configuration(
     }
     if let Some(validator) = holding.config {
         for unmet in validator.unmet(with) {
-            let (place, message) = unfit(at, with, &unmet, HeldTo::Config);
+            let (place, message) = unfit(at, &unmet, HeldTo::Config);
             findings.add(place, message);
         }
     }
@@ -137,7 +137,7 @@ fn port(findings: &mut Findings, at: &Pointer, port: &Value) -> bool {
 /// to a node taking the schema that the example states there, as [`stated_main`] reads it.
 fn held(findings: &mut Findings, at: &Pointer, output: &Value, validator: &Validator) {
     for unmet in validator.unmet(output) {
-        let (place, message) = unfit(at, output, &unmet, HeldTo::Port("main"));
+        let (place, message) = unfit(at, &unmet, HeldTo::Port("main"));
         findings.add(place, message);
     }
 }
