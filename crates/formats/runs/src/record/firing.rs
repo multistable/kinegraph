@@ -25,7 +25,7 @@ pub struct Firing {
     pub phase: Phase,
     /// For a firing whose work is done outside the machine, once its configuration was resolved: that configuration, the secrets that it reads, and the attempts at its work. Which firings hold it is the record page's rule (§2.2), kept by what writes a record.
     #[serde(flatten)]
-    pub work: Option<Work>,
+    pub work: Option<OutsideWork>,
     /// The record's number at the write that last changed the firing.
     pub changed: NonZeroU64,
 }
@@ -68,7 +68,7 @@ pub enum Phase {
 
 /// The work of a firing that is done outside the machine (record §2.2).
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
-pub struct Work {
+pub struct OutsideWork {
     /// The firing's configuration, as it was resolved when the firing started. Each position that a secret fills holds null (law 17).
     pub config: Map<String, Value>,
     /// Each read of a secret in the configuration, written as an item of a job's `secrets` is (worker §2).
@@ -90,7 +90,7 @@ pub struct Attempt {
     pub failure: Option<Failure>,
 }
 
-/// The members of a firing's [`Work`], which a firing holds all together or not at all.
+/// The members of a firing's [`OutsideWork`], which a firing holds all together or not at all.
 const WORK: [&str; 3] = ["config", "secrets", "attempts"];
 
 /// Makes the schema of a firing require each member of its work where it holds one, since its work is written whole or left out.

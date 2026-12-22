@@ -17,7 +17,7 @@ use graphs::{Digest, KindAndVersion, Name, WorkflowName};
 
 use crate::{Edition, Error, Instant, JobKey, RunId, StartKey, Tag, TimerKey, TimerName};
 
-pub use firing::{Attempt, Firing, Phase, Work};
+pub use firing::{Attempt, Firing, OutsideWork, Phase};
 
 /// The run's own fields (record §2.1): one part of its record.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]

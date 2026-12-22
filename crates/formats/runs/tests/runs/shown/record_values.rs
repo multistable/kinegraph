@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use graphs::{ErrorType, KindAndVersion, Name, WorkflowName};
 use kinegraph_runs::record::{
-    Attempt, Firing, Open, Phase, Run, Status, Token, TokenId, Work, WrittenBy,
+    Attempt, Firing, Open, OutsideWork, Phase, Run, Status, Token, TokenId, WrittenBy,
 };
 use kinegraph_runs::{
     Edition, Error, Failure, Instant, JobKey, RunId, SecretRead, StartKey, Tag, TimerKey, TimerName,
@@ -115,12 +115,12 @@ pub(crate) fn ended_runs() -> [Run; 3] {
 }
 
 /// Returns the work of `refund`'s firing: its configuration with the position that a secret fills empty, the read of that secret, and `attempts`.
-fn work(attempts: Vec<Attempt>) -> Work {
+fn work(attempts: Vec<Attempt>) -> OutsideWork {
     let mut config = Map::new();
     config.insert("order".to_owned(), json!("o1"));
     config.insert("token".to_owned(), Value::Null);
     let secret = "refund_token".parse().unwrap();
-    Work {
+    OutsideWork {
         config,
         secrets: vec![SecretRead::new(secret, Pointer::root().key("token")).unwrap()],
         attempts,
@@ -128,7 +128,7 @@ fn work(attempts: Vec<Attempt>) -> Work {
 }
 
 /// Returns a firing of `node` under the root tag in `phase`, with `work` where it has some, last changed at the record's number 2.
-pub(crate) fn firing(node: &str, phase: Phase, work: Option<Work>) -> Firing {
+pub(crate) fn firing(node: &str, phase: Phase, work: Option<OutsideWork>) -> Firing {
     Firing {
         node: name(node),
         tag: Tag("[]".to_owned()),
