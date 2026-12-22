@@ -15,7 +15,7 @@ from pydantic import (
     Field,
     JsonValue,
     ValidationError,
-    ValidatorFunctionWrapHandler,
+    ValidationInfo,
     WrapValidator,
     field_validator,
 )
@@ -105,37 +105,43 @@ def _same(value: object) -> object:
     return value
 
 
-def _no_blanks(value: JsonValue) -> JsonValue:
-    """Drops the empty texts of a list, which moves each text after one."""
-    return [each for each in value if each != ""] if isinstance(value, list) else value
-
-
-def _reversed(value: JsonValue, read: ValidatorFunctionWrapHandler) -> object:
-    """Reads a list in the reverse of its order, which moves each item but one in the middle."""
-    return read(value[::-1] if isinstance(value, list) else value)
-
-
-def _key(value: str) -> str:
-    """Refuses a text that does not open with `k-`."""
-    if not value.startswith("k-"):
-        msg = "no key"
-        raise ValueError(msg)
-    return value
-
-
-def _number(line: JsonValue) -> int:
-    """Returns the number of a line as given, or 0 where it has none."""
-    number = line.get("n") if isinstance(line, dict) else None
-    return number if isinstance(number, int) else 0
+def _limit(line: JsonValue) -> int:
+    """Returns the limit of a line as given, or 0 where it has none."""
+    limit = line.get("limit") if isinstance(line, dict) else None
+    return limit if isinstance(limit, int) else 0
 
 
 class Line(BaseModel):
-    """A line of an order."""
+    """A line of an order, whose amount is within its limit."""
 
-    n: int
-    """Its number."""
+    limit: int
+    """The most that it may amount to."""
     cents: int
     """Its amount."""
+
+    @field_validator("cents")
+    @classmethod
+    def _within(cls, value: int, info: ValidationInfo) -> int:
+        """Refuses an amount over the line's limit."""
+        limit = info.data.get("limit")
+        if isinstance(limit, int) and value > limit:
+            msg = "over the limit"
+            raise ValueError(msg)
+        return value
+
+
+class Swapped(BaseModel):
+    """An amount and a note, whose own `__init__` reads each under the other's key."""
+
+    cents: int = 0
+    """The amount, given under `note`."""
+    note: str = ""
+    """The note, given under `cents`."""
+
+    def __init__(self, **given: JsonValue) -> None:
+        """Reads the amount under `note` and the note under `cents`."""
+        given["cents"], given["note"] = given.get("note", 0), given.get("cents", "")
+        super().__init__(**given)
 
 
 class Shapes(BaseModel):
@@ -169,14 +175,8 @@ class Shapes(BaseModel):
     """A tree of counts, or a count."""
     sheets: Sheet | Elsewhere.Sheet | None = None
     """A sheet, or sheets under the same name, each built alone."""
-    keys: Annotated[list[Annotated[str, AfterValidator(_key)]], BeforeValidator(_no_blanks)] = (
-        Field(default_factory=list[str])
-    )
-    """Keys, of which empty texts are dropped before each is read."""
     lines: list[Line] = Field(default_factory=list[Line])
-    """Lines, read in the order of their numbers."""
-    backwards: Annotated[list[int], WrapValidator(_reversed)] = Field(default_factory=list[int])
-    """Counts, read from the last."""
+    """Lines, read in the order of their limits."""
     trees: Tree | Elsewhere.Tree | None = None
     """A tree of counts, or counts under the same name."""
     counts: Counts | None = None
@@ -193,23 +193,16 @@ class Shapes(BaseModel):
         default_factory=list[int]
     )
     """Counts read inside a function around them."""
+    told: Annotated[str, BeforeValidator(_same)] = ""
+    """A text read after a function before."""
 
     @field_validator("lines", mode="before")
     @classmethod
     def _ordered(cls, value: JsonValue) -> JsonValue:
-        """Sorts the lines by their numbers, which moves a line given out of its order."""
+        """Sorts the lines by their limits, which moves a line given out of its order."""
         if not isinstance(value, list):
             return value
-        return sorted(value, key=_number)
-
-
-class Located(BaseModel):
-    """A count read under another key, where pydantic names the field and not the key."""
-
-    model_config = ConfigDict(loc_by_alias=False)
-
-    cents: int = Field(alias="amount")
-    """The count, read under `amount`."""
+        return sorted(value, key=_limit)
 
 
 class Crossed(BaseModel):
@@ -232,14 +225,6 @@ class ByName(BaseModel):
     """The count, read under its name alone."""
 
 
-class Open(BaseModel):
-    """A configuration that takes other counts under keys of their own."""
-
-    model_config = ConfigDict(extra="allow")
-
-    __pydantic_extra__: dict[str, int] = Field(init=False)  # pyright: ignore[reportIncompatibleVariableOverride] -- how pydantic types its extras
-
-
 class OpenPathed(BaseModel):
     """A configuration that takes other counts under keys of their own, and one from a path."""
 
@@ -248,6 +233,36 @@ class OpenPathed(BaseModel):
     __pydantic_extra__: dict[str, int] = Field(init=False)  # pyright: ignore[reportIncompatibleVariableOverride] -- how pydantic types its extras
     pathed: list[int] = Field(default_factory=list[int], validation_alias=AliasPath("deep", "in"))
     """Counts read from a path."""
+
+
+class Open(BaseModel):
+    """A configuration that takes other counts under keys of their own."""
+
+    model_config = ConfigDict(extra="allow")
+
+    __pydantic_extra__: dict[str, int] = Field(init=False)  # pyright: ignore[reportIncompatibleVariableOverride] -- how pydantic types its extras
+
+
+class Located(BaseModel):
+    """A count read under another key, where pydantic names the field and not the key."""
+
+    model_config = ConfigDict(loc_by_alias=False, extra="forbid")
+
+    cents: int = Field(alias="amount")
+    """The count, read under `amount`."""
+
+
+class Keyed(BaseModel):
+    """Models that read fields under keys other than their names."""
+
+    crossed_read: Crossed | None = None
+    """Two fields, each read under the name of the other."""
+    by_name: ByName | None = None
+    """A count read under its name alone."""
+    located: Located | None = None
+    """A count read under another key."""
+    swapped: Swapped | None = None
+    """An amount and a note that the model's own `__init__` reads."""
 
 
 def placed(schema: CoreSchema, given: JsonValue) -> str:
@@ -290,19 +305,15 @@ def placed(schema: CoreSchema, given: JsonValue) -> str:
             {"notice": {"type": "email", "sent": ["x"]}}, "/notice/sent/0", id="a-tagged-member"
         ),
         pytest.param({"notice": {"type": "fax"}}, "/notice", id="a-tag-that-no-member-has"),
-        pytest.param({"before": ["x"]}, "/before/0", id="after-a-function-before"),
+        pytest.param({"before": ["x"]}, "/before", id="a-function-before-a-list"),
+        pytest.param({"told": 5}, "/told", id="a-function-before-a-text"),
         pytest.param({"after": ["x"]}, "/after/0", id="before-a-function-after"),
-        pytest.param({"wrapped": ["x"]}, "/wrapped/0", id="inside-a-function-around"),
+        pytest.param({"wrapped": ["x"]}, "/wrapped", id="a-function-around-a-list"),
         pytest.param({"sheets": {"pages": ["x"]}}, "/sheets", id="two-members-of-one-name"),
-        pytest.param({"keys": ["", "nope"]}, "/keys", id="after-a-function-that-drops-an-item"),
         pytest.param(
-            {"lines": [{"n": 2, "cents": 5}, {"n": 1, "cents": "x"}]},
+            {"lines": [{"limit": 10, "cents": 5}, {"limit": 1, "cents": 5}]},
             "/lines",
-            id="after-a-function-that-moves-an-item",
-        ),
-        pytest.param({"backwards": [1, "x"]}, "/backwards", id="inside-a-function-that-moves"),
-        pytest.param(
-            {"lines": [{"n": 1}]}, "/lines/0/cents", id="missing-after-a-function-that-moves-none"
+            id="a-function-before-that-moves-items-of-equal-amounts",
         ),
     ],
 )
@@ -318,9 +329,10 @@ def test_a_fault_is_placed_where_the_schema_says_its_steps_go(given: JsonValue, 
       place above it where the walk cannot say a step: a field read from a path, a key that a
       dictionary refuses, a member that cannot be built on its own, whatever the others' names,
       two members of one name, and a tag that no member has;
-    - below a function that runs before its schema, or around it, and drops or moves an item, the
-      place is the function's own, since the item that pydantic names is not the one given
-      there; where the function moves nothing, the place is the fault's own.
+    - where a kind's own code runs before the schema reads the value, a function before or around
+      it, the place is that code's own, since the code can move or drop what it is given: exact
+      for a text, and the list's place above an item, even where an item moved holds an amount
+      equal to the one refused.
     """
     assert placed(Shapes.__pydantic_core_schema__, given) == at
 
@@ -329,24 +341,39 @@ def test_a_fault_is_placed_where_the_schema_says_its_steps_go(given: JsonValue, 
     ("model", "given", "at"),
     [
         pytest.param(
-            Located, {"amount": "x"}, "/amount", id="a-key-where-pydantic-names-the-field"
+            Keyed,
+            {"crossed_read": {"limit": ["x"], "cap": "s"}},
+            "/crossed_read/limit/0",
+            id="two-crossed-keys-read",
         ),
-        pytest.param(Crossed, {"limit": ["x"], "cap": "s"}, "/limit/0", id="two-crossed-keys"),
-        pytest.param(ByName, {"amount": 5, "cents": "x"}, "/cents", id="a-key-not-read-by-alias"),
+        pytest.param(
+            Keyed, {"by_name": {"amount": 5, "cents": "x"}}, "/by_name/cents", id="by-name-alone"
+        ),
+        pytest.param(Swapped, {"note": "x"}, "", id="a-models-own-init"),
+        pytest.param(Keyed, {"swapped": {"note": "x"}}, "/swapped", id="a-models-own-init-within"),
+        pytest.param(
+            Keyed,
+            {"located": {"amount": "x"}},
+            "/located/amount",
+            id="a-key-where-pydantic-names-the-field",
+        ),
     ],
 )
-def test_a_field_is_named_under_the_key_that_pydantic_read(
+def test_a_field_is_named_under_the_key_read_or_at_its_model_where_none_says_it(
     model: type[BaseModel], given: JsonValue, at: str
 ) -> None:
-    """A field is named under the key that the model read, never one that it did not.
+    """A field is named under the key that its model read, or the model is the fault's place.
 
-    Scenario: three models read a field under an alias: one where pydantic names the field and
-    not the key; one where each of two fields is read under the name of the other; and one that
-    reads by name alone, given both the alias and the name.
+    Scenario: models read fields under other keys: one where each of two fields is read under
+    the name of the other; one that reads by name alone, given both the alias and the name; one
+    where pydantic names the field and not the key; and one whose `__init__` reads the amount
+    under `note`, at the root and inside another.
 
     Expected behavior:
-    - the place is the key that the configuration wrote and the model read: the alias, the
-      alias of the field whose counts are refused, and the name.
+    - the place is the key that the configuration wrote and the model read, never one that it
+      did not;
+    - where a model's own `__init__` runs first, the place is the model's own, since the walk
+      does not know which key it read.
     """
     assert placed(model.__pydantic_core_schema__, given) == at
 
@@ -375,18 +402,9 @@ def test_a_union_member_is_found_by_its_own_label() -> None:
     Expected behavior:
     - the place is the list's item, past the label.
     """
-    schema = core_schema.typed_dict_schema(
-        {
-            "x": core_schema.typed_dict_field(
-                core_schema.union_schema(
-                    [
-                        (core_schema.list_schema(core_schema.int_schema()), "many"),
-                        (core_schema.str_schema(), "text"),
-                    ]
-                )
-            )
-        }
-    )
+    many = core_schema.list_schema(core_schema.int_schema())
+    labelled = core_schema.union_schema([(many, "many"), (core_schema.str_schema(), "text")])
+    schema = core_schema.typed_dict_schema({"x": core_schema.typed_dict_field(labelled)})
     with pytest.raises(ValidationError) as raised:
         SchemaValidator(schema).validate_json('{"x": ["a"]}')
     many = next(error for error in raised.value.errors() if "many" in error["loc"])

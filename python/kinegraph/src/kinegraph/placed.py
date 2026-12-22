@@ -5,12 +5,12 @@ The walk reads `pydantic_core`'s core schema along the error's `loc`, which tell
 names a place of the configuration from one that names a member of a union. A node, a step or a
 member that it does not know ends it at the nearest place above, so a later pydantic-core that
 brings a node of a new type makes the place shorter and never wrong, and the pinned cases fail;
-no bound on pydantic's version is needed for the place to be right. Below a function that runs
-before its schema, which can move or drop what it is given, a place is kept only where the
-configuration holds there what pydantic judged; else the walk names the function's own place.
+no bound on pydantic's version is needed for the place to be right. A kind's own code that runs
+before its schema reads the value (a function before or around it, a model's own `__init__`)
+ends the walk at its own place, since such code can move, drop or rename what it is given and
+nothing tells the walk whether it did.
 """
 
-import json
 from collections.abc import Sequence
 
 from pydantic import JsonValue
@@ -29,14 +29,7 @@ def place_of(schema: CoreSchema, error: ErrorDetails, given: JsonValue) -> tuple
     node: CoreSchema | None = schema
     while node is not None:
         node = walk.through(node)
-    place = tuple(walk.place)
-    if walk.reshaped is None or len(place) <= walk.reshaped:
-        return place
-    judged = place[:-1] if error["type"] == "missing" else place
-    depth, value = reached(given, judged)
-    return (
-        place if depth == len(judged) and _same(value, error["input"]) else place[: walk.reshaped]
-    )
+    return tuple(walk.place)
 
 
 def reached(given: JsonValue, steps: Sequence[str | int]) -> tuple[int, JsonValue]:
@@ -52,14 +45,6 @@ def reached(given: JsonValue, steps: Sequence[str | int]) -> tuple[int, JsonValu
     return len(steps), value
 
 
-def _same(value: JsonValue, judged: object) -> bool:
-    """Returns whether a value of the configuration is, as JSON, what pydantic judged."""
-    try:
-        return json.dumps(value, sort_keys=True) == json.dumps(judged, sort_keys=True)
-    except (TypeError, ValueError):
-        return False
-
-
 class _Walk:
     """A walk along an error's `loc`: the steps left, the place reached and the value there."""
 
@@ -71,9 +56,6 @@ class _Walk:
         self.definitions: dict[str, CoreSchema] = {}
         # The settings of the model, the dataclass or the typed dictionary that the walk is in.
         self.config: CoreConfig = {}
-        # How deep the place was where the walk first passed a function that runs before its
-        # schema, if it has.
-        self.reshaped: int | None = None
 
     def through(self, node: CoreSchema) -> CoreSchema | None:
         """Returns the node that the walk goes on to from one, taking the steps that it reads.
@@ -87,11 +69,9 @@ class _Walk:
             return node["schema"]
         if node["type"] == "definition-ref":
             return self.definitions.get(node["schema_ref"])
+        if self._ends_at(node):
+            return None
         if node["type"] == "model" or node["type"] == "dataclass":
-            self.config = node.get("config", {})
-            return node["schema"]
-        if node["type"] == "function-before" or node["type"] == "function-wrap":
-            self.reshaped = len(self.place) if self.reshaped is None else self.reshaped
             return node["schema"]
         if (
             node["type"] == "default"
@@ -110,7 +90,6 @@ class _Walk:
             }
             return self._field(node.get("extras_schema"), fields)
         if node["type"] == "typed-dict":
-            self.config = node.get("config", {})
             fields = {
                 name: (field["schema"], field.get("validation_alias"))
                 for name, field in node["fields"].items()
@@ -135,6 +114,19 @@ class _Walk:
         if node["type"] == "union":
             return _member(node["choices"], self.steps.pop(0))
         return None
+
+    def _ends_at(self, node: CoreSchema) -> bool:
+        """Returns whether the walk ends at a node, taking the settings of a model that it enters.
+
+        It ends where a kind's own code runs before the schema reads the value.
+        """
+        if node["type"] == "function-before" or node["type"] == "function-wrap":
+            return True
+        if node["type"] == "model" and node.get("custom_init", False):
+            return True
+        if node["type"] == "model" or node["type"] == "dataclass" or node["type"] == "typed-dict":
+            self.config = node.get("config", {})
+        return False
 
     def _field(
         self,
