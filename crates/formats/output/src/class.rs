@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A reason's class: which of six kinds a reason is, which says what its client may do (API §4).
 //!
-//! A problem writes the class as `code`. A client that meets a reason that it does not know acts on its class, so the six are fixed: a later version adds reasons, never a class.
+//! A problem writes the class as `code`. A client that meets a reason that it does not know acts on its class, so the six are fixed: a later version adds reasons, never a class. So a class is read from its name, and a name that is none of the six is refused.
 
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Which of six kinds a reason is, written as a problem's `code`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, JsonSchema)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Class {
     /// The client presents a credential, or a good one.

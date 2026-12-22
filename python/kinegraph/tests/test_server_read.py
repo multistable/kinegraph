@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: Apache-2.0
+"""How a reply that a call is answered with is read, past what it does not know.
+
+The calls are made to the test server of `desk.py`, whose replies here are written as given,
+without judging them by their schema. How a call reaches its server is in `test_server.py`.
+"""
+
+import asyncio
+
+from desk import BEAT, Desk, answered, unjudged
+from jobs import job, take
+from pydantic import JsonValue, TypeAdapter
+
+from kinegraph.describe import Context
+from kinegraph.runs.calls import (
+    BeatReply,
+    BeatVerdict,
+    SettleReplyVerdict,
+    SettleReplyViolated,
+    TakeReply,
+)
+from kinegraph.server import Answered, Server
+
+
+def test_a_member_that_a_reply_does_not_know_is_read_past(desk: Desk) -> None:
+    """A member that a reply does not know is read past, at any depth (API §9).
+
+    Scenario: what `take` answers, with a member more at the reply, at its job and under the
+    job's `given`; what `beat` answers with a member more; and what `settle` answers with
+    `violated`, with a member more at the reply and in its violation, read by the adapter of
+    the two replies and by the model of `violated`, and `accepted` beside a violation that it
+    does not take, are read.
+
+    Expected behavior:
+    - each reads as the reply without the member: the job, `go_on`, the violation twice, and
+      `accepted`.
+    """
+    handed = job("k1")
+    given: JsonValue = {"config": {"order_id": "o1"}, "later": None}
+    later: JsonValue = {**handed, "later": {"a": [1]}, "given": given}
+    violation: JsonValue = {"at": "/slip_id", "expected": "a text", "found": "number"}
+    violated: dict[str, JsonValue] = {"verdict": "violated", "violation": violation}
+    more: JsonValue = {
+        **violated,
+        "later": "text",
+        "violation": {"at": "/slip_id", "expected": "a text", "found": "number", "later": True},
+    }
+    desk.replies += [
+        unjudged(answered(200, {"jobs": [later], "later": 1})),
+        unjudged(answered(200, {"verdict": "go_on", "later": 1})),
+        *[unjudged(answered(200, more))] * 2,
+        unjudged(answered(200, {"verdict": "accepted", "violation": violation})),
+    ]
+    told = Server.told(desk.address, "shop", {})
+    settled = TypeAdapter(SettleReplyVerdict | SettleReplyViolated)
+    settle: dict[str, JsonValue] = {"protocol": 1, "key": "k1", "attempt": 1, "result": None}
+    taking = take()[1]
+    assert isinstance(taking, dict)
+
+    async def answers() -> tuple[object, ...]:
+        return (
+            await told.call(Context.runs, "take", taking, TakeReply),
+            await told.call(Context.runs, "beat", BEAT, BeatReply),
+            await told.call(Context.runs, "settle", settle, settled),
+            await told.call(Context.runs, "settle", settle, SettleReplyViolated),
+            await told.call(Context.runs, "settle", settle, settled),
+        )
+
+    assert asyncio.run(answers()) == (
+        Answered(TakeReply.model_validate({"jobs": [handed]})),
+        Answered(BeatReply(verdict=BeatVerdict.go_on)),
+        *[Answered(SettleReplyViolated.model_validate(violated))] * 2,
+        Answered(SettleReplyVerdict.model_validate({"verdict": "accepted"})),
+    )
