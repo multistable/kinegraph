@@ -44,8 +44,8 @@ fn kept(document: &Value, manifests: &[Value]) -> Kept {
     Kept {
         workflow: made.workflow().clone(),
         digest: made.digest().clone(),
-        document: parsed(document),
-        manifests: manifests.iter().map(parsed).collect(),
+        document: document.to_string(),
+        manifests: manifests.iter().map(Value::to_string).collect(),
     }
 }
 
