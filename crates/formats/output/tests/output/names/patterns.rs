@@ -13,7 +13,7 @@ const SCHEMA: &str = "contracts/schemas/worker.v1.json";
 /// Whether a text is of a form.
 type Judge = fn(&str) -> bool;
 
-/// Texts of a name's form, in each of which `X` stands at one position, where a character is tried.
+/// Texts of a name's form, in each of which `X` stands at one position, where a character is tried: inside a part or at one of its ends, or where a separator stands.
 type Shapes = &'static [&'static str];
 
 /// Returns the four names: the definition that states each, whether `written` takes a text as one, the texts of its form, and its shapes.
@@ -23,25 +23,30 @@ fn names() -> [(&'static str, Judge, Texts, Shapes); 4] {
             "KindName",
             |text| KindName::written(text).is_some(),
             kind_names(),
-            &["X", "aX", "Xa", "Xa.b", "aX.b", "a.X", "a.bX"],
+            &[
+                "X", "aX", "Xa", "aXb", "Xa.b", "aX.b", "a.X", "a.bX", "a.bXc",
+            ],
         ),
         (
             "KindVersion",
             |text| KindVersion::written(text).is_some(),
             kind_versions(),
-            &["X", "1X", "X1"],
+            &["X", "1X", "X1", "1X1"],
         ),
         (
             "KindAndVersion",
             |text| KindAndVersion::written(text).is_some(),
             kinds_and_versions(),
-            &["X@1", "aX@1", "aX.b@1", "a.X@1", "a.bX@1", "a@X", "a.b@1X"],
+            &[
+                "X@1", "aX@1", "aX.b@1", "a.X@1", "a.bX@1", "a@X", "a.b@1X", "aX1", "a.bX1",
+                "a@1X1",
+            ],
         ),
         (
             "ErrorType",
             |text| ErrorType::written(text).is_some(),
             error_types(),
-            &["X.a", "aX.b", "a.X", "a.bX"],
+            &["X.a", "aX.b", "a.X", "a.bX", "aXb", "a.bXc", "aXb.c"],
         ),
     ]
 }
@@ -110,9 +115,9 @@ fn a_judge_and_its_pattern_agree_on_every_short_text() {
     }
 }
 
-/// A judge and the pattern of its schema agree on every character at every position, so neither takes a character that the other refuses, such as the `+` of a version written `1.0.0+build`.
+/// A judge and the pattern of its schema agree on every character at each position that the shapes hold, so neither takes a character that the other refuses, such as the `+` of a version written `1.0.0+build`, and neither parts a name at a character that the other does not.
 ///
-/// Scenario: for each of the four names, each of the 128 characters of ASCII and four outside it (`é`, the Kelvin sign, an Arabic-Indic digit and U+2028) is put where `X` stands in each of the name's shapes, which hold a position at the start, in the middle and at the end of each of its parts; each text is validated against the name's definition and given to its `written`.
+/// Scenario: for each of the four names, each of the 128 characters of ASCII and four outside it (`é`, the Kelvin sign, an Arabic-Indic digit and U+2028) is put where `X` stands in each of the name's shapes, which hold a position at the start, inside and at the end of a part, and the position of each separator, the dot and the `@`; each text is validated against the name's definition and given to its `written`.
 ///
 /// Expected behavior:
 /// - for each name, no text passes the definition that `written` refuses, and none is refused that it takes;
