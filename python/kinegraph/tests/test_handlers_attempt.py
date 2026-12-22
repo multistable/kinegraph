@@ -9,20 +9,9 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from schemas import validate
-from shop import GIVEN, Busy, Reimbursement, handed, same, settled
+from shop import GIVEN, Busy, Reimbursed, Reimbursement, handed, same, settled
 
 from kinegraph import Example, Job, StatedFailure, effect
-
-
-class Refunded(BaseModel):
-    """What a refund gives."""
-
-    model_config = ConfigDict(use_attribute_docstrings=True, serialize_by_alias=True)
-
-    refund_id: str
-    """The refund's id at the payment desk."""
-    paid_at: datetime = Field(alias="paidAt")
-    """When the order was paid."""
 
 
 class Window(BaseModel):
@@ -67,7 +56,7 @@ class Weighed(BaseModel):
 
 # The instant of `GIVEN`, and what the handler gives for it.
 PAID_AT = datetime(2026, 12, 1, 9, 30, tzinfo=UTC)
-PAID = Refunded(refund_id="k1/o1", paidAt=PAID_AT)
+PAID = Reimbursed(reimbursement_id="k1/o1", paidAt=PAID_AT)
 CONFIG = Reimbursement.model_validate_json(json.dumps(GIVEN))
 EXAMPLES = [Example(CONFIG, PAID)]
 
@@ -88,13 +77,13 @@ HANDED: list[Job] = []
     examples=EXAMPLES,
     failures=[Busy, Closed],
 )
-async def refund(job: Job, config: Reimbursement) -> Refunded:
+async def reimburse(job: Job, config: Reimbursement) -> Reimbursed:
     """Reimburse an order at the shop's payment desk."""
     HANDED.append(job)
     RAN.append(config)
     if RAISED:
         raise RAISED[0]
-    return Refunded(refund_id=f"{job.key}/{config.order_id}", paidAt=config.paid_at)
+    return Reimbursed(reimbursement_id=f"{job.key}/{config.order_id}", paidAt=config.paid_at)
 
 
 # What the weighing gives, which a test sets.
@@ -146,15 +135,15 @@ def test_an_attempt_that_succeeds_settles_its_result_as_the_port_writes_it() -> 
       definition;
     - its result is what the handler gave as the port's schema writes it, and passes that schema.
     """
-    body = settled(asyncio.run(refund.attempt(handed(GIVEN))))
+    body = settled(asyncio.run(reimburse.attempt(handed(GIVEN))))
 
     (given,) = RAN
     (job,) = HANDED
     assert job == Job(key="k1", trace=f"00-{'1' * 32}-{'2' * 16}-01")
     assert given == Reimbursement(order_id="o1", paid_at=PAID_AT)
-    result = {"refund_id": "k1/o1", "paidAt": "2026-12-01T09:30:00Z"}
+    result = {"reimbursement_id": "k1/o1", "paidAt": "2026-12-01T09:30:00Z"}
     assert same(body, {"protocol": 1, "key": "k1", "attempt": 2, "result": result})
-    validate(result, json.loads(refund.manifest())["ports"]["main"]["schema"])
+    validate(result, json.loads(reimburse.manifest())["ports"]["main"]["schema"])
 
 
 def test_a_handler_is_handed_the_trace_of_its_own_attempt() -> None:
@@ -170,7 +159,7 @@ def test_a_handler_is_handed_the_trace_of_its_own_attempt() -> None:
     traces = [f"00-{'a' * 32}-{'b' * 16}-01", f"00-{'c' * 32}-{'d' * 16}-00"]
 
     for trace in traces:
-        asyncio.run(refund.attempt(handed(GIVEN).model_copy(update={"trace": trace})))
+        asyncio.run(reimburse.attempt(handed(GIVEN).model_copy(update={"trace": trace})))
 
     first, second = HANDED
     assert first == Job(key="k1", trace=traces[0])
@@ -200,7 +189,7 @@ def test_a_raised_stated_failure_settles_with_its_own_error_type() -> None:
     bodies: list[dict[str, JsonValue]] = []
     for failure in stated:
         RAISED[:] = [failure]
-        bodies.append(settled(asyncio.run(refund.attempt(handed(GIVEN)))))
+        bodies.append(settled(asyncio.run(reimburse.attempt(handed(GIVEN)))))
 
     closed = {
         "type": "shop.closed",
@@ -278,7 +267,7 @@ def test_an_error_that_gives_no_body_of_its_own_settles_as_a_crash(
     """
     RAISED[:] = [raised]
 
-    assert crashed(asyncio.run(refund.attempt(handed(GIVEN)))) == said
+    assert crashed(asyncio.run(reimburse.attempt(handed(GIVEN)))) == said
 
 
 @pytest.mark.parametrize(
@@ -335,11 +324,11 @@ def test_a_cancelled_attempt_settles_nothing() -> None:
         started = asyncio.Event()
 
         @effect("shop.wait@1", examples=EXAMPLES)
-        async def wait(job: Job, config: Reimbursement) -> Refunded:
+        async def wait(job: Job, config: Reimbursement) -> Reimbursed:
             """Wait for the desk."""
             started.set()
             await asyncio.Event().wait()
-            return Refunded(refund_id=job.key, paidAt=config.paid_at)
+            return Reimbursed(reimbursement_id=job.key, paidAt=config.paid_at)
 
         task = asyncio.create_task(wait.attempt(handed(GIVEN)))
         await started.wait()

@@ -112,6 +112,17 @@ class Reimbursement(BaseModel):
     """When the order was paid."""
 
 
+class Reimbursed(BaseModel):
+    """What a reimbursement gives."""
+
+    model_config = ConfigDict(use_attribute_docstrings=True, serialize_by_alias=True)
+
+    reimbursement_id: str
+    """The reimbursement's id at the payment desk."""
+    paid_at: datetime = Field(alias="paidAt")
+    """When the order was paid."""
+
+
 # The configuration of a reimbursement that a job of the handlers' tests is handed: the order, and
 # when it was paid.
 GIVEN: dict[str, JsonValue] = {"order_id": "o1", "paid_at": "2026-12-01T09:30:00Z"}
@@ -123,4 +134,4 @@ def handed(config: dict[str, JsonValue], *reads: tuple[str, str]) -> EffectJob:
     Each read given is a secret's name and the position in the configuration that it fills.
     """
     first = job("k1", "shop.reimburse@1", "2026-12-21T10:00:00Z", config, reads)
-    return EffectJob.model_validate({**first, "attempt": 2, "node": "refund"})
+    return EffectJob.model_validate({**first, "attempt": 2, "node": "reimburse"})
