@@ -3,6 +3,7 @@
 //!
 //! How a worker asks a refused call again, and which refusals end it, is in `refused.rs`; what it refuses to start with, and where it finds its secrets, in `started.rs`; how a signal stops a program's worker in `tests/sdk/worker.rs`, but for the twin of `test_worker_stopped.py`'s stop while a beat waits, which stands here, since the wait that it stops is the library's pace, which the tests shorten. Each worker here ends where the test server refuses a `take` for good. Python's test of work that ends cancelled unasked has no twin: a handler's future cannot end cancelled by itself.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -10,11 +11,12 @@ use serde_json::{Value, json};
 use super::desk::{Desk, Reply, answered, go_on, raw};
 use super::given::{ran, told};
 use super::{
-    NAMED, beat, by_call, calls, done, ending, job, jobs, kind, lines, order, plain, refusal,
-    served, started, take, wait,
+    NAMED, QUICK, beat, by_call, calls, done, ending, job, jobs, kind, lines, order, plain,
+    refusal, served, started, take, wait,
 };
+use crate::worker::attempting::Attempt;
 use crate::worker::{NotRun, Pace};
-use crate::{Failed, Job, Worker};
+use crate::{Failed, Job, Server, Worker};
 
 use super::{Order, Slip};
 
@@ -307,4 +309,35 @@ fn a_signal_stops_a_worker_whose_beat_waits_to_be_asked_again() {
             format!("the work of the attempt at {NAMED} is cancelled: the worker stopped"),
         ]
     );
+}
+
+/// An attempt that the worker stops before its work was first polled says so, as one stopped later does.
+///
+/// Scenario: an attempt at a job of `shop.wait@1` is made, as the worker makes one where it takes the job, and dropped before it is first polled, as the worker's stop drops it.
+///
+/// Expected behavior:
+/// - the worker says that the stop cancels the attempt's work;
+/// - the work never started.
+#[test]
+fn an_attempt_stopped_before_its_work_was_first_polled_says_so() {
+    let told = Server::told(Some("http://127.0.0.1:9"), Some("shop"), &told(&[])).unwrap();
+    let handed: runs::Job =
+        serde_json::from_value(job("k1", "shop.wait@1", None, None, &[])).unwrap();
+    let attempt = Attempt {
+        told: Arc::new(told),
+        carried: Arc::new(wait()),
+        secrets: None,
+        pace: QUICK,
+    };
+    lines();
+
+    drop(attempt.done(handed));
+
+    assert_eq!(
+        lines(),
+        [format!(
+            "the work of the attempt at {NAMED} is cancelled: the worker stopped"
+        )]
+    );
+    assert_eq!(done().0, Vec::<String>::new());
 }

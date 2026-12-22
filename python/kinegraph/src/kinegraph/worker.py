@@ -28,7 +28,9 @@ Laws:
 - a line that the worker says of an attempt names it by its run, its node and its tag's SHA-256,
   and nothing else of the job, and says a violation without its place (security §4);
 - a stopped worker takes nothing more, cancels the work of its attempts and settles nothing: the
-  engine ends them as lost or timed out, and the node's `retry` tries them again (worker §4).
+  engine ends them as lost or timed out, and the node's `retry` tries them again (worker §4); it
+  says so of every attempt that it took, whether or not the attempt's task had begun, and a stop
+  runs no step of a handler.
 
 The handlers run on the worker's one event loop, beside its calls. A handler that holds the loop,
 as code that is not `async` does, holds the beats of every attempt for as long, and one that holds

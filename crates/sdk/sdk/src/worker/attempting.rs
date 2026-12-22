@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! One attempt at a job, on a task of its own: its work, polled beside its beats, and its settlement, within its deadline (worker §4).
 //!
-//! An attempt's work is dropped where its beat is answered `stop` or `unknown`, where its deadline passes, where its beat is refused for good, and where the worker stops, and the worker says why. The deadline is read on the wall's clock, once, as the attempt starts.
+//! An attempt's work is dropped where its beat is answered `stop` or `unknown`, where its deadline passes, where its beat is refused for good, and where the worker stops, and the worker says why, of every attempt that it took, whether or not its work was first polled. The deadline is read on the wall's clock, once, as the attempt starts.
 
 use std::fmt::Write as _;
 use std::future::{Future, poll_fn};
@@ -32,14 +32,21 @@ pub(super) struct Attempt {
 }
 
 impl Attempt {
-    /// Does one attempt at a job: its work, a beat while it runs, and its settlement, all within its deadline; returns the refusal that ends the worker, if any.
-    pub(super) async fn done(self, job: runs::Job) -> Result<(), Refused> {
-        let left = left_until(job.deadline);
-        let mut said = Dropped {
+    /// Returns one attempt at a job: its work, a beat while it runs, and its settlement, all within its deadline, which gives the refusal that ends the worker, if any.
+    ///
+    /// What the worker says where the work is dropped is made here, before the attempt is first polled, and moved into it, so that an attempt that the worker stops before its work was first polled says so as one stopped later does.
+    pub(super) fn done(self, job: runs::Job) -> impl Future<Output = Result<(), Refused>> {
+        let said = Dropped {
             named: named(&job),
             why: "the worker stopped",
             done: false,
         };
+        self.dropped_or_done(job, said)
+    }
+
+    /// Does the attempt, and says why where its work is dropped.
+    async fn dropped_or_done(self, job: runs::Job, mut said: Dropped) -> Result<(), Refused> {
+        let left = left_until(job.deadline);
         let beaten = tokio::time::timeout(left, self.beaten(&job, &mut said)).await;
         beaten.unwrap_or_else(|_| {
             said.why = "its deadline passed";

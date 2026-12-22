@@ -6,6 +6,7 @@ that process and fails its test, and not the tests' own process. How a worker ta
 settles them is in `test_worker_served.py`.
 """
 
+import asyncio
 import signal
 import subprocess
 import time
@@ -15,6 +16,12 @@ import pytest
 from desk import GO_ON, Desk, raw
 from jobs import NAMED, beat, by_call, calls, job, jobs, take
 from programs import environment, program
+from shop import EXAMPLES, Order, Slip
+
+from kinegraph import Job, effect
+from kinegraph.runs.calls import EffectJob
+from kinegraph.server import Server
+from kinegraph.serving import Serving
 
 # A program that carries `shop.wait@1`, whose work waits until it is cancelled, and says on its
 # standard output when its work starts, when it is cancelled, and when `run()` returns. It beats
@@ -173,3 +180,50 @@ def test_a_signal_stops_a_worker_whose_beat_waits_to_be_asked_again(
     assert (status, out) == (0, ["started", "cancelled", "returned"])
     assert err == [WAITS.format("beat"), STOPPED]
     assert calls(desk) == [take(1, 60, "shop.wait@1"), beat()]
+
+
+# The jobs whose work started, of the kind `shop.wait@1` that the test of a stop below carries.
+STARTED: list[str] = []
+
+
+@effect("shop.wait@1", examples=EXAMPLES)
+async def waits(job: Job, config: Order) -> Slip:
+    """Record that the work started, and wait until it is cancelled."""
+    STARTED.append(job.key)
+    await asyncio.Event().wait()
+    return Slip(slip_id=config.order_id)
+
+
+def test_an_attempt_stopped_before_its_work_was_first_polled_says_so(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """An attempt that the worker stops before its task begins says so, as one stopped later does.
+
+    `run()` is the package's one door to a worker, and no test can place a signal between the step
+    that starts an attempt and the attempt's first step; so this test starts the attempt and
+    cancels it as the stop does, through the loop's own routines.
+
+    Scenario: a worker's loop starts an attempt at a job of `shop.wait@1`, as it does where it
+    takes the job, and its task is cancelled before its first step, as a stop cancels it.
+
+    Expected behavior:
+    - the worker says that the stop cancels the attempt's work;
+    - no step of the handler ran.
+    """
+    STARTED.clear()
+    told = Server.told("http://127.0.0.1:9", "shop", {})
+    handed = EffectJob.model_validate(job("k1", "shop.wait@1"))
+
+    async def taken_and_stopped() -> None:
+        loop = Serving(told, [waits], 1)
+        loop._start(handed)  # noqa: SLF001 -- a case that no public door places  # pyright: ignore[reportPrivateUsage] -- a case that no public door places
+        held = list(loop._held)  # noqa: SLF001 -- a case that no public door places  # pyright: ignore[reportPrivateUsage] -- a case that no public door places
+        for task in held:
+            task.cancel()
+        await asyncio.gather(*held, return_exceptions=True)
+        await asyncio.sleep(0)
+
+    asyncio.run(taken_and_stopped())
+
+    said = [record.getMessage() for record in caplog.records]
+    assert (said, STARTED) == ([STOPPED], [])

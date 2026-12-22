@@ -13,6 +13,7 @@ import signal
 import socket
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from functools import partial
 from http import HTTPStatus
 from pathlib import Path
 from typing import Protocol, TypeVar, assert_never
@@ -80,6 +81,9 @@ _LAST_WAIT = 30.0
 _SETTLED: TypeAdapter[SettleReplyVerdict | SettleReplyViolated] = TypeAdapter(
     SettleReplyVerdict | SettleReplyViolated
 )
+
+# Why the work of an attempt is cancelled where the worker stops.
+_STOPPED = "the worker stopped"
 
 # The message of an attempt whose work ended cancelled where the worker did not cancel it.
 _UNASKED = "The kind's code ended cancelled, which the worker did not ask for."
@@ -224,23 +228,33 @@ class Serving:
                 _named(job),
             )
             return
-        task = asyncio.create_task(self._attempt(handler, job))
+        # Set by the attempt's own `finally`, which says why its work is cancelled where it is.
+        ended_itself = asyncio.Event()
+        task = asyncio.create_task(self._attempt(handler, job, ended_itself))
         self._held.add(task)
-        task.add_done_callback(self._attempted)
+        task.add_done_callback(partial(self._attempted, job, ended_itself))
 
-    def _attempted(self, task: asyncio.Task[None]) -> None:
-        """Frees an attempt's slot, and ends the worker where the attempt was refused for good."""
+    def _attempted(
+        self, job: EffectJob, ended_itself: asyncio.Event, task: asyncio.Task[None]
+    ) -> None:
+        """Frees an attempt's slot, and ends the worker where the attempt was refused for good.
+
+        An attempt whose task the stop cancelled before its first step never ran its own `finally`,
+        so it is said here, as one cancelled later is: a stop runs no step of a handler.
+        """
         self._held.discard(task)
+        if task.cancelled() and not ended_itself.is_set():
+            _LOG.warning("the work of the attempt at %s is cancelled: %s", _named(job), _STOPPED)
         if not task.cancelled() and (error := task.exception()) is not None:
             self._failure = self._failure or error
             self._ended.set()
 
-    async def _attempt(self, handler: Carried, job: EffectJob) -> None:
+    async def _attempt(self, handler: Carried, job: EffectJob, ended_itself: asyncio.Event) -> None:
         """Does one attempt at a job: its work, a beat while it runs, and its settlement."""
         # The deadline is read before the work starts, so that one that cannot be read starts none.
         deadline = datetime.fromisoformat(job.deadline).astimezone(UTC)
         work = asyncio.create_task(handler.attempt(job, secrets=self._secrets))
-        why = "the worker stopped"
+        why = _STOPPED
         left = (deadline - datetime.now(UTC)).total_seconds()
         try:
             async with asyncio.timeout(left):
@@ -267,6 +281,7 @@ class Serving:
             why = "its beat was refused for good"
             raise
         finally:
+            ended_itself.set()
             if not work.done():
                 work.cancel()
                 _LOG.warning("the work of the attempt at %s is cancelled: %s", _named(job), why)
