@@ -117,10 +117,7 @@ fn configuration(
     for field in required.into_iter().flatten().filter_map(Value::as_str) {
         findings.required(at, with, Object::Configured, field).ok();
     }
-    let root = Position {
-        schema: config,
-        at: Pointer::root(),
-    };
+    let root = Position::root(config);
     let whole = root.takes().unwrap_or(Takes::Literal(Because::Manifest));
     let stated_by = stated_by(stated);
     let fields: Vec<_> = with
@@ -129,13 +126,13 @@ fn configuration(
         .map(|(field, value)| {
             let at = at.key(field);
             let position = root.member(field);
-            let formed = takes::formed(findings, &at, value, whole, position.as_ref()).ok()?;
+            let formed = takes::formed(findings, &at, value, whole, Some(&position)).ok()?;
             if stated_by.contains(field.as_str()) {
                 let schema = findings.schema(&at, value).ok()?;
                 stated_schema(findings, &at, &schema).then_some(())?;
             }
-            if let Some((validator, position)) = validator.zip(position.as_ref()) {
-                held(findings, &at, &formed, position, validator);
+            if let Some(validator) = validator {
+                held(findings, &at, &formed, &position, validator);
             }
             Some((field.clone(), formed))
         })
@@ -156,7 +153,7 @@ fn held(
 ) {
     match formed {
         Formed::Literal(value) => {
-            let Some(validator) = validator.at(&position.at) else {
+            let Some(validator) = position.held_at().and_then(|at| validator.at(at)) else {
                 return;
             };
             for unmet in validator.unmet(value) {
@@ -167,16 +164,24 @@ fn held(
         Formed::Expression(_) => {}
         Formed::Object(members) => {
             for (key, member) in members {
-                if let Some(position) = position.member(key) {
-                    held(findings, &at.key(key), member, &position, validator);
-                }
+                held(
+                    findings,
+                    &at.key(key),
+                    member,
+                    &position.member(key),
+                    validator,
+                );
             }
         }
         Formed::List(items) => {
             for (index, item) in items.iter().enumerate() {
-                if let Some(position) = position.item(index) {
-                    held(findings, &at.index(index), item, &position, validator);
-                }
+                held(
+                    findings,
+                    &at.index(index),
+                    item,
+                    &position.item(index),
+                    validator,
+                );
             }
         }
     }
@@ -184,7 +189,8 @@ fn held(
 
 /// Returns the finding of `unmet`, a keyword that `value`, a literal at `at`, does not meet:
 /// where it stands, and what `config` takes there and what stands there, in our words. A key
-/// that is not there is found at the object that does not hold it.
+/// that is not there is found at the object that does not hold it, and so is a key that does
+/// not fit, which the validator says of the object's keys.
 fn unfit(at: &Pointer, value: &Value, unmet: &Unmet) -> (Pointer, String) {
     let mut steps: Vec<String> = unmet.at.steps().collect();
     let expectation = unmet.expectation();
@@ -196,6 +202,10 @@ fn unfit(at: &Pointer, value: &Value, unmet: &Unmet) -> (Pointer, String) {
                  here."
             )
         }
+        Some(_) if unmet.of_a_key => format!(
+            "The kind's \"config\" takes {expectation} here, and this object holds a key that \
+             does not fit."
+        ),
         Some(found) => {
             let found = kind(found);
             format!("The kind's \"config\" takes {expectation} here, and this value is {found}.")

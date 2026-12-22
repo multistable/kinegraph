@@ -24,6 +24,7 @@
 //! In a 2020-12 schema, Draft 7's `dependencies` is judged too, as the package keeps it: the
 //! 2020-12 draft lists the keyword as deprecated, and an implementation may keep it.
 
+mod base;
 mod expectation;
 mod pointer;
 mod subschemas;
@@ -31,6 +32,7 @@ mod unmet;
 mod unread;
 mod validator;
 
+pub use base::{Draft, draft, names_another_document};
 pub use unmet::Unmet;
 pub use unread::Unread;
 pub use validator::Validator;

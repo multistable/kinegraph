@@ -33,6 +33,7 @@ fn a_subschema_is_judged_by_its_own_keywords_alone() {
         keyword_at: at("/properties/a/minimum"),
         expected: Some(json!(1)),
         found: Found::Number,
+        of_a_key: false,
     };
     assert_eq!(unmet_at(&schema, "/properties/a", &json!(0)), [below]);
     assert_eq!(unmet_at(&schema, "/properties/a", &json!(2)), []);

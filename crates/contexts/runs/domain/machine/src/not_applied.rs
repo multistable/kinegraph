@@ -279,7 +279,7 @@ fn effect_things(graph: &Graph, place: usize, id: &Name, effect: &Effect) -> Vec
             )
             .into_iter()
             .collect(),
-            // No checked graph of this build gives a configuration an object or a list, since the check refuses a literal of that form there. Such a value is read as a transform's value is, through the value as written, until the machine reads every value by its form.
+            // The check gives a field an object or a list where a literal part stands beside an expression in it. Such a value is read as a transform's value is, through the value as written, each read in it at its own position.
             Formed::Object(_) | Formed::List(_) => unread_in(
                 graph,
                 &formed.written(),

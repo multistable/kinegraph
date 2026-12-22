@@ -2,10 +2,10 @@
 //! An effect's `config`, read by the one validator, so that each literal of a node's
 //! configuration is held to it at its position (manifest §2, document §4).
 //!
-//! A reference in it leads inside it: a `$ref` or a `$dynamicRef` whose text before `#` names a
-//! document other than the one that the root's `$id` names, or any where the root states none,
-//! is refused, so that no draft's own schema, which the validator holds, is reached from a
-//! manifest. What the validator does not read is refused, each case in a sentence of ours.
+//! A reference in it leads inside it: a `$ref` or a `$dynamicRef` that names another document,
+//! once it is resolved against the base that the root's `$id` gives, as the validator resolves
+//! it, or whose text before `#` is not empty where the root states none, is refused, so that no
+//! draft's own schema, which the validator holds, is reached from a manifest. What the validator does not read is refused, each case in a sentence of ours.
 //! Held by `config_is_read_by_the_validator_and_each_case_it_does_not_read_is_told`.
 
 use pointer::Pointer;
@@ -22,21 +22,18 @@ pub(super) fn read(
     at: &Pointer,
     config: &Map<String, Value>,
 ) -> Option<Validator> {
-    let id = config.get("$id").and_then(Value::as_str);
+    let whole = Value::Object(config.clone());
     let mut outside = false;
     schemas::positions(config, at, &mut |position, at| {
         for keyword in ["$ref", "$dynamicRef"] {
             let Some(target) = position.get(keyword).and_then(Value::as_str) else {
                 continue;
             };
-            let document = target
-                .split_once('#')
-                .map_or(target, |(document, _)| document);
-            if !document.is_empty() && Some(document) != id {
+            if validator::names_another_document(&whole, target) {
                 let quoted = Value::from(keyword);
                 let message = format!(
-                    "{quoted} leads to a position of \"config\" alone, written from \"#\", and \
-                     this one names another document."
+                    "{quoted} leads to a position of \"config\" alone, and this one names \
+                     another document."
                 );
                 findings.add(at.key(keyword), message);
                 outside = true;
@@ -46,7 +43,7 @@ pub(super) fn read(
     if outside {
         return None;
     }
-    let read = Validator::new(&Value::Object(config.clone()));
+    let read = Validator::new(&whole);
     read.map_err(|unread| {
         let (within, message) = unread_finding(&unread);
         let place = within

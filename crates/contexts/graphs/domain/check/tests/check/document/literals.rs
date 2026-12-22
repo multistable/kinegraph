@@ -32,8 +32,9 @@ fn unfit(expected: &str, found: &str) -> String {
 /// it, in our words.
 ///
 /// Scenario: `count` takes an integer of at least 1, and `label` takes its type from
-/// `#/$defs/label`, text of at most 3 characters, and requires `id` of an object at `pair`;
-/// the ping writes in turn `count: 0`, `count: "2"`, `label: "long"`, `pair: {}` and, last,
+/// `#/$defs/label`, text of at most 3 characters, requires `id` of an object at `pair`, and
+/// takes at `codes` an object whose keys start `x-`; the ping writes in turn `count: 0`,
+/// `count: "2"`, `label: "long"`, `pair: {}`, `codes: {"y": 1}` and, last,
 /// `count: 2` with `label: "ok"`; once where `config` takes an expression at every position,
 /// and once where it takes a literal.
 ///
@@ -42,13 +43,15 @@ fn unfit(expected: &str, found: &str) -> String {
 /// - `count: "2"` at `count`, which takes an integer, and finds text;
 /// - `label: "long"` at `label`, through the `$ref`, which takes text of at most 3 characters;
 /// - `pair: {}` at `pair`, which does not hold `id`;
+/// - `codes: {"y": 1}` at `codes`, of its keys: it holds one that does not fit;
 /// - `count: 2` and `label: "ok"` are taken, each a literal in the graph.
 #[test]
 fn a_literal_in_a_node_s_configuration_is_held_to_config_at_its_position() {
     let properties = json!({
         "count": {"type": "integer", "minimum": 1},
         "label": {"$ref": "#/$defs/label"},
-        "pair": {"type": "object", "required": ["id"]}
+        "pair": {"type": "object", "required": ["id"]},
+        "codes": {"type": "object", "propertyNames": {"pattern": "^x-"}}
     });
     let defs = json!({"label": {"type": "string", "maxLength": 3}});
     for takes in [true, false] {
@@ -85,6 +88,10 @@ fn a_literal_in_a_node_s_configuration_is_held_to_config_at_its_position() {
                   which is required here.";
         let pair = refused(json!({"pair": {}})).unwrap_err();
         assert_eq!(pair, [found("/nodes/1/with/pair", id)]);
+        let key = "The kind's \"config\" takes an object whose every key is text in which the \
+                   pattern \"^x-\" is found here, and this object holds a key that does not fit.";
+        let codes = refused(json!({"codes": {"y": 1}})).unwrap_err();
+        assert_eq!(codes, [found("/nodes/1/with/codes", key)]);
         let graph = refused(json!({"count": 2, "label": "ok"})).unwrap();
         let configuration = effect(&graph, "ping").configuration();
         let forms: Vec<Value> = configuration.values().map(form).collect();
@@ -99,15 +106,13 @@ fn a_literal_in_a_node_s_configuration_is_held_to_config_at_its_position() {
 /// Scenario: `headers`, `pair` and `tags` each take an expression; `headers` is an exact object
 /// of `x-order`, text, and `accept`, one of two texts; `pair`, a list of text and then
 /// integers; `tags`, an object whose keys a pattern gives text, and any other key a boolean.
-/// The ping writes `headers` with `x-order` an expression, `accept: 5` and `extra: 1`; `pair` with an expression first and `"x"` second; and `tags` with an expression
-/// and a number at a key of the pattern; then `pair` alone under a Draft 7 `config`, whose
-/// `items` lists text and whose `additionalItems` takes integers; then the first with each
-/// literal part fitting.
+/// The ping writes `headers` with `x-order` an expression, `accept: 5` and `extra: 1`; `pair`
+/// with an expression first and `"x"` second; and `tags` with an expression and a number at a
+/// key of the pattern; then the first with each literal part fitting.
 ///
 /// Expected behavior:
 /// - one finding at `accept`, which takes one of the two texts; one at `extra`, which takes no
 ///   value; one at the list's second item, which takes an integer; none at `tags`;
-/// - under Draft 7, one at the list's second item, which takes an integer;
 /// - where each part fits, the graph holds `headers` and `pair` by form, each literal part a
 ///   literal beside the expression.
 #[test]
@@ -150,22 +155,6 @@ fn a_literal_part_beside_expressions_is_held_at_its_own_position() {
             found(&at("pair/1"), &unfit("an integer", "text")),
         ]
     );
-    let drafted = json!({
-        "$schema": "http://json-schema.org/draft-07/schema#",
-        "type": "object",
-        "properties": {"pair": {
-            "x-takes": "expression",
-            "items": [{"type": "string"}],
-            "additionalItems": {"type": "integer"}
-        }},
-        "additionalProperties": false
-    });
-    let with = json!({"with": {"pair": [order, "x"]}});
-    let refused = pinged(&with, &json!({"config": drafted})).unwrap_err();
-    assert_eq!(
-        refused,
-        [found(&at("pair/1"), &unfit("an integer", "text"))]
-    );
     let with = json!({"headers": {"x-order": order, "accept": "json"}, "pair": [order, 2]});
     let config = json!({"type": "object", "properties": properties, "additionalProperties": false});
     let graph = pinged(&json!({"with": with}), &json!({"config": config})).unwrap();
@@ -186,8 +175,8 @@ fn a_literal_part_beside_expressions_is_held_at_its_own_position() {
 /// schema. A position inside that says `x-takes: expression` takes one, as manifest §2 says.
 ///
 /// Scenario: `note`, with no `x-takes`, holds `{"a": {"$expr": "input.x"}}`, and then
-/// `{"a": {"$expr": 5}}`, and then the text `$.input.x`; `data_schema`, which `x-stated-by` names, holds a schema whose
-/// `const` is an expression; a transform's `value_schema` holds one whose `default` is one;
+/// `{"a": {"$expr": 5}}`, and then the text `$.input.x`; `data_schema`, which `x-stated-by`
+/// names, holds a schema whose `const` is an expression; a transform's `value_schema` holds one whose `default` is one;
 /// and `filter`, with no `x-takes`, whose `by` says `x-takes: expression`, holds an expression
 /// at `by`.
 ///
@@ -255,4 +244,130 @@ fn a_field_that_takes_no_expression_holds_none_at_any_depth() {
         forms,
         [json!({"object": [["by", {"expression": "input.by"}]]})]
     );
+}
+
+/// The walk reads `config` in its draft (types §2.1): in Draft 7, a list of `items` and then
+/// `additionalItems`, no `prefixItems`, and nothing beside a `$ref`, which the draft ignores.
+///
+/// Scenario: Draft 7 `config`s. `pair`, whose `items` lists text and whose `additionalItems`
+/// takes integers, holds an expression and then `"x"`. Where `config` takes an expression,
+/// `obj`, a `$ref` to a loose object beside `properties` that give `a` an integer, holds an
+/// expression at `e` and text at `a`, then text at `a` alone, then a number. `pair`, with a
+/// 2020-12 `prefixItems` of text and `items` of integers, holds `"x"` and an expression; and
+/// `bare`, which takes no expression and has a `prefixItems` that says it takes one, holds an
+/// expression.
+///
+/// Expected behavior:
+/// - one finding at the list's second item, which takes an integer;
+/// - `obj` is taken with the expression, and with text at `a` alone, as a run takes both, and
+///   the number is refused at `obj`, which takes an object through the `$ref`;
+/// - one at `pair/0`, which `items` gives an integer, and then one at `bare/0`, whose manifest
+///   leaves it without `x-takes`.
+#[test]
+fn the_walk_reads_config_in_its_draft() {
+    let order = json!({"$expr": "input.order_id"});
+    let at = |place: &str| format!("/nodes/1/with/{place}");
+    let drafted = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {"pair": {
+            "x-takes": "expression",
+            "items": [{"type": "string"}],
+            "additionalItems": {"type": "integer"}
+        }},
+        "additionalProperties": false
+    });
+    let with = json!({"with": {"pair": [order, "x"]}});
+    let refused = pinged(&with, &json!({"config": drafted})).unwrap_err();
+    assert_eq!(
+        refused,
+        [found(&at("pair/1"), &unfit("an integer", "text"))]
+    );
+    let seven = |properties: Value| {
+        json!({"config": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "type": "object",
+            "properties": properties,
+            "definitions": {"loose": {"type": "object"}},
+            "additionalProperties": false
+        }})
+    };
+    let mut referred = seven(json!({"obj": {
+        "$ref": "#/definitions/loose",
+        "properties": {"a": {"type": "integer"}}
+    }}));
+    referred["config"]["x-takes"] = json!("expression");
+    let referred = |obj: Value| pinged(&json!({"with": {"obj": obj}}), &referred);
+    assert!(referred(json!({"e": order, "a": "text"})).is_ok());
+    assert!(referred(json!({"a": "text"})).is_ok());
+    let object = [found(&at("obj"), &unfit("an object", "a number"))];
+    assert_eq!(referred(json!(5)).unwrap_err(), object);
+    let listed = seven(json!({
+        "pair": {"x-takes": "expression", "prefixItems": [{"type": "string"}], "items": {"type": "integer"}},
+        "bare": {"prefixItems": [{"x-takes": "expression"}]}
+    }));
+    let with = json!({"with": {"pair": ["x", order], "bare": [order]}});
+    let takes_none = "This position takes no expression, as the kind's manifest leaves it \
+                      without \"x-takes\", and this value is one: write a literal.";
+    assert_eq!(
+        pinged(&with, &listed).unwrap_err(),
+        [
+            found(&at("pair/0"), &unfit("an integer", "text")),
+            found(&at("bare/0"), takes_none),
+        ]
+    );
+}
+
+/// An expression where the position that holds it takes a literal, and where a keyword that the
+/// walk does not reach may give the position a schema that says it takes one, is refused as
+/// what this build does not read, naming the keyword: never as a position that takes none.
+///
+/// Scenario: `note`, with no `x-takes`, holds `{"a": {"$expr": "input.x"}}`, where
+/// `patternProperties` may give `a` a schema that takes an expression; where `properties` reach
+/// `a/b` through `a`, and `patternProperties` may give `a` one whose `b` takes one; where
+/// `properties` give
+/// `a` a schema that says nothing and an `allOf` may give it one that takes one; and, in Draft
+/// 7, where `note` holds a `$ref` to a schema that takes one, beside an `x-takes` that the draft
+/// ignores.
+///
+/// Expected behavior:
+/// - each is refused where the expression stands, `note/a` or `note/a/b`: this build does not
+///   read whether the position takes an expression, where `"patternProperties"`, `"allOf"`, and
+///   `a "$ref" in Draft 7` may give it a schema.
+#[test]
+fn an_expression_where_this_build_does_not_read_x_takes_is_refused_as_such() {
+    let inside = json!({"note": {"a": {"$expr": "input.x"}}});
+    let unread = |way: &str| {
+        format!(
+            "This build does not read whether this position takes an expression, where {way} \
+             may give it a schema, and this value is one."
+        )
+    };
+    let patterned = json!({"note": {"patternProperties": {"^a": {"x-takes": "expression"}}}});
+    let refused = pinged_with(&patterned, &inside);
+    let pattern = unread("\"patternProperties\"");
+    assert_eq!(refused, [found("/nodes/1/with/note/a", &pattern)]);
+    let deep = json!({"note": {
+        "properties": {"a": {"properties": {"b": {}}}},
+        "patternProperties": {"^a": {"properties": {"b": {"x-takes": "expression"}}}}
+    }});
+    let below = json!({"note": {"a": {"b": {"$expr": "input.x"}}}});
+    let refused = pinged_with(&deep, &below);
+    assert_eq!(refused, [found("/nodes/1/with/note/a/b", &pattern)]);
+    let joined = json!({"note": {"properties": {"a": {}}, "allOf": [{"properties": {"a": {"x-takes": "expression"}}}]}});
+    let refused = pinged_with(&joined, &inside);
+    assert_eq!(
+        refused,
+        [found("/nodes/1/with/note/a", &unread("\"allOf\""))]
+    );
+    let drafted = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {"note": {"$ref": "#/definitions/n", "x-takes": "expression"}},
+        "definitions": {"n": {"type": "object", "x-takes": "expression"}},
+        "additionalProperties": false
+    });
+    let refused = pinged(&json!({"with": inside}), &json!({"config": drafted})).unwrap_err();
+    let referred = unread("a \"$ref\" in Draft 7");
+    assert_eq!(refused, [found("/nodes/1/with/note/a", &referred)]);
 }

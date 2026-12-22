@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The two drafts that are read: a schema means the same in either, a keyword that only
-//! describes refuses no value in either, and no other draft is read.
+//! describes refuses no value in either, no other draft is read, and a schema's draft is read
+//! from its root.
 
-use kinegraph_validator::{Unread, Validator};
+use kinegraph_validator::{Draft, Unread, Validator, draft};
 use serde_json::{Value, json};
 
 use crate::unmet;
@@ -164,4 +165,39 @@ fn a_schema_is_read_in_the_two_drafts_and_no_other() {
         unmet(&json!({"prefixItems": [{"type": "string"}]}), &json!([1])).len(),
         1
     );
+}
+
+/// A schema's draft is read from its root's `$schema`: Draft 7 where it names that one, the
+/// 2020-12 draft where it names that one or none, and no draft where it names another.
+///
+/// Scenario: schemas name Draft 7, the 2020-12 draft, none, Draft 4 and the 2019-09 draft, and
+/// one that names none holds Draft 7's `$schema` below its root.
+///
+/// Expected behavior:
+/// - Draft 7, the 2020-12 draft twice, no draft twice, and the 2020-12 draft.
+#[test]
+fn a_schema_s_draft_is_read_from_its_root() {
+    let rows = [
+        (json!({"$schema": DRAFT_7}), Some(Draft::V7)),
+        (
+            json!({"$schema": "https://json-schema.org/draft/2020-12/schema"}),
+            Some(Draft::V202012),
+        ),
+        (json!({"type": "integer"}), Some(Draft::V202012)),
+        (
+            json!({"$schema": "http://json-schema.org/draft-04/schema#"}),
+            None,
+        ),
+        (
+            json!({"$schema": "https://json-schema.org/draft/2019-09/schema"}),
+            None,
+        ),
+        (
+            json!({"properties": {"a": {"$schema": DRAFT_7}}}),
+            Some(Draft::V202012),
+        ),
+    ];
+    for (schema, read) in rows {
+        assert_eq!(draft(&schema), read, "{schema}");
+    }
 }

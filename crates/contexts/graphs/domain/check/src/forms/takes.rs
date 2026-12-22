@@ -17,14 +17,19 @@
 //! `a_field_that_takes_no_expression_holds_none_at_any_depth`.
 //!
 //! A schema reaches a position inside the one that holds it by `properties`,
-//! `additionalProperties`, `prefixItems`, `items` and `additionalItems`, by address alone; a
-//! position that `patternProperties` or a `$ref` would give is not reached, and what is written
-//! there is judged by what the position that holds it takes.
-
+//! `additionalProperties`, `prefixItems` and `items` in the 2020-12 draft, and a list of `items`
+//! and `additionalItems` in Draft 7, by address alone, as the draft of `config` reads them; and
+//! in Draft 7 nothing is read beside a `$ref`, which ignores it (types §2.1). Beside
+//! `patternProperties` an object is loose, and the walk stops there. A position that a
+//! `$ref` gives, or another keyword beside those, is not reached by this build: a literal part
+//! there is not held, and an expression there, where the position that holds it takes a
+//! literal, is refused as what this build does not read, since the schema there may say that it
+//! takes one.
 use std::collections::BTreeMap;
 
 use pointer::Pointer;
 use serde_json::Value;
+use validator::Draft;
 
 use super::{Form, NO_EXPRESSION, expressed, form, path_text};
 use crate::findings::{Findings, Refused};
@@ -82,66 +87,180 @@ impl Because {
     }
 }
 
-/// A position of a schema, where the check reaches the one at which a value stands: the
-/// position's schema, and where it stands in the schema that holds it.
+/// The keywords beside which a schema may give a member of an object a schema that the check
+/// does not reach, in either draft, and in the 2020-12 draft alone.
+const MEMBERS: [&[&str]; 2] = [
+    &[
+        "patternProperties",
+        "$ref",
+        "allOf",
+        "anyOf",
+        "oneOf",
+        "if",
+        "then",
+        "else",
+        "dependencies",
+    ],
+    &["$dynamicRef", "dependentSchemas", "unevaluatedProperties"],
+];
+
+/// The keywords beside which a schema may give an item of a list a schema that the check does
+/// not reach, in either draft, and in the 2020-12 draft alone.
+const ITEMS: [&[&str]; 2] = [
+    &[
+        "$ref", "allOf", "anyOf", "oneOf", "if", "then", "else", "contains",
+    ],
+    &["$dynamicRef", "unevaluatedItems"],
+];
+
+/// A position of `config`, where a value stands: the schema that the check reaches it by, and
+/// the keyword by which a schema may give it one that the check does not read.
 #[derive(Debug, Clone)]
 pub(crate) struct Position<'s> {
-    /// The schema at the position: an object, or `true` or `false`.
-    pub(crate) schema: &'s Value,
-    /// Where it stands in the whole schema.
-    pub(crate) at: Pointer,
+    /// The schema at the position, an object, `true` or `false`, where the check reaches one;
+    /// none where nothing that it reads gives the position a schema.
+    schema: Option<&'s Value>,
+    /// Where the schema stands in the whole of `config`.
+    at: Pointer,
+    /// The draft that `config` is read in.
+    draft: Draft,
+    /// The keyword, quoted, by which a schema may give this position, or one that holds it, a
+    /// schema that the check does not read; none where every schema that it may have is read.
+    unread: Option<String>,
 }
 
 impl<'s> Position<'s> {
-    /// Returns what the position's own `x-takes` says; none where it says nothing.
+    /// Returns the root of `config`, read in the draft that its `$schema` names.
+    pub(crate) fn root(config: &'s Value) -> Self {
+        let draft = validator::draft(config).unwrap_or(Draft::V202012);
+        Self {
+            schema: Some(config),
+            at: Pointer::root(),
+            draft,
+            unread: None,
+        }
+        .referred()
+    }
+
+    /// Returns where the schema at the position stands in `config`, which a literal there is
+    /// held to; none where the check reaches no schema there.
+    pub(crate) fn held_at(&self) -> Option<&Pointer> {
+        self.schema.map(|_| &self.at)
+    }
+
+    /// Returns what the position's own `x-takes` says; none where it says nothing, or where the
+    /// check does not read it: beside a `$ref` in Draft 7, which ignores it.
     pub(crate) fn takes(&self) -> Option<Takes> {
-        let said = self.schema.get("x-takes")?;
+        let said = self.read()?.get("x-takes")?;
         TAKES
             .into_iter()
             .find(|(name, _)| said.as_str() == Some(name))
             .map(|(_, takes)| takes)
     }
 
-    /// Returns the position of the member `key` of an object that stands here, where the
-    /// schema reaches it: by `properties`, and else by `additionalProperties` where no
-    /// `patternProperties` stands beside it.
-    pub(crate) fn member(&self, key: &str) -> Option<Self> {
-        let schema = self.schema.as_object()?;
-        let declared = schema
-            .get("properties")
-            .and_then(|declared| declared.get(key));
-        if let Some(declared) = declared {
-            return Some(self.inside(declared, &["properties", key]));
-        }
-        if schema.contains_key("patternProperties") {
-            return None;
-        }
-        let other = schema.get("additionalProperties")?;
-        Some(self.inside(other, &["additionalProperties"]))
+    /// Returns the position of the member `key` of an object that stands here: by `properties`,
+    /// and else by `additionalProperties` where no `patternProperties` stands beside it.
+    pub(crate) fn member(&self, key: &str) -> Self {
+        let Some(schema) = self.read() else {
+            return self.beyond();
+        };
+        let declared = (schema.get("properties")).and_then(|declared| declared.get(key));
+        let reached = match declared {
+            Some(declared) => Some((declared, vec!["properties", key])),
+            None if schema.contains_key("patternProperties") => None,
+            None => (schema.get("additionalProperties"))
+                .map(|other| (other, vec!["additionalProperties"])),
+        };
+        self.inside(schema, reached, &MEMBERS)
     }
 
-    /// Returns the position of the item at `index` of a list that stands here, where the schema
-    /// reaches it: by `prefixItems` and then `items`, or by a list of `items` and then
-    /// `additionalItems`, as Draft 7 writes them, or by `items`.
-    pub(crate) fn item(&self, index: usize) -> Option<Self> {
-        let schema = self.schema.as_object()?;
+    /// Returns the position of the item at `index` of a list that stands here: by
+    /// `prefixItems` and then `items` in the 2020-12 draft, and by a list of `items` and then
+    /// `additionalItems` in Draft 7, or by an `items` that is one schema in either.
+    pub(crate) fn item(&self, index: usize) -> Self {
+        let Some(schema) = self.read() else {
+            return self.beyond();
+        };
         let at = index.to_string();
-        let (listed, rest) = match (schema.get("prefixItems"), schema.get("items")) {
-            (Some(Value::Array(listed)), _) => (Some((listed, "prefixItems")), "items"),
-            (_, Some(Value::Array(listed))) => (Some((listed, "items")), "additionalItems"),
-            (_, _) => (None, "items"),
+        let (listed, rest) = match (self.draft, schema.get("items")) {
+            (Draft::V7, Some(Value::Array(listed))) => (Some((listed, "items")), "additionalItems"),
+            (Draft::V7, _) => (None, "items"),
+            (Draft::V202012, _) => match schema.get("prefixItems") {
+                Some(Value::Array(listed)) => (Some((listed, "prefixItems")), "items"),
+                _ => (None, "items"),
+            },
         };
         let named = listed.and_then(|(listed, keyword)| Some((listed.get(index)?, keyword)));
-        match named {
-            Some((item, keyword)) => Some(self.inside(item, &[keyword, &at])),
-            None => schema.get(rest).map(|other| self.inside(other, &[rest])),
+        let reached = match named {
+            Some((item, keyword)) => Some((item, vec![keyword, at.as_str()])),
+            None => schema.get(rest).map(|other| (other, vec![rest])),
+        };
+        self.inside(schema, reached, &ITEMS)
+    }
+
+    /// Returns the keywords of the schema at the position that its draft reads: none where it
+    /// is no object, or holds a `$ref` in Draft 7, which ignores every keyword beside one.
+    fn read(&self) -> Option<&'s serde_json::Map<String, Value>> {
+        let schema = self.schema?.as_object()?;
+        (self.draft == Draft::V202012 || !schema.contains_key("$ref")).then_some(schema)
+    }
+
+    /// Returns the position, inside this one, that `reached` gives, the schema `steps` inside
+    /// it, or that nothing gives where it is none; unread where this one is, or where
+    /// `holder`, the schema here, holds one of `ways` of its draft.
+    fn inside(
+        &self,
+        holder: &serde_json::Map<String, Value>,
+        reached: Option<(&'s Value, Vec<&str>)>,
+        ways: &[&[&str]; 2],
+    ) -> Self {
+        let [both, latest] = ways;
+        let drafted: &[&str] = if self.draft == Draft::V202012 {
+            latest
+        } else {
+            &[]
+        };
+        let way = (both.iter().chain(drafted))
+            .find(|way| holder.contains_key(**way))
+            .map(|way| Value::from(*way).to_string());
+        let unread = self.unread.clone().or(way);
+        match reached {
+            Some((schema, steps)) => Self {
+                schema: Some(schema),
+                at: steps.iter().fold(self.at.clone(), |at, step| at.key(step)),
+                draft: self.draft,
+                unread,
+            }
+            .referred(),
+            None => Self {
+                schema: None,
+                unread,
+                ..self.clone()
+            },
         }
     }
 
-    /// Returns the position of `schema`, which stands `steps` inside this one.
-    fn inside(&self, schema: &'s Value, steps: &[&str]) -> Self {
-        let at = steps.iter().fold(self.at.clone(), |at, step| at.key(step));
-        Self { schema, at }
+    /// Returns the position of what stands inside this one, where the check reads no keyword
+    /// here: no schema, and unread where this one is.
+    fn beyond(&self) -> Self {
+        Self {
+            schema: None,
+            ..self.clone()
+        }
+    }
+
+    /// Returns this position, unread where it holds a `$ref` in Draft 7, whose target the
+    /// check does not read.
+    fn referred(self) -> Self {
+        let holds = (self.schema.and_then(Value::as_object))
+            .is_some_and(|schema| schema.contains_key("$ref"));
+        match (self.draft, holds, &self.unread) {
+            (Draft::V7, true, None) => Self {
+                unread: Some("a \"$ref\" in Draft 7".to_owned()),
+                ..self
+            },
+            (Draft::V7 | Draft::V202012, _, _) => self,
+        }
     }
 }
 
@@ -155,16 +274,21 @@ pub(crate) fn formed(
     takes: Takes,
     position: Option<&Position<'_>>,
 ) -> Result<Formed, Refused> {
-    let takes = position.and_then(Position::takes).unwrap_or(takes);
+    let own = position.and_then(Position::takes);
+    let unread = position
+        .filter(|_| own.is_none())
+        .and_then(|position| position.unread.as_deref());
+    let takes = own.unwrap_or(takes);
     match (takes, form(value)) {
         (Takes::Template, _) => Err(unchecked(findings, at, "\"template\"")),
         (Takes::Secret, _) => Err(unchecked(findings, at, "\"secret\"")),
         (Takes::Literal(_) | Takes::Expression, Form::NoExpression) => {
             Err(findings.add(at.clone(), NO_EXPRESSION.to_owned()))
         }
-        (Takes::Literal(because), Form::Expression) => {
-            Err(findings.add(at.clone(), because.finding().to_owned()))
-        }
+        (Takes::Literal(because), Form::Expression) => Err(match unread {
+            Some(way) => findings.add(at.clone(), unread_takes(way)),
+            None => findings.add(at.clone(), because.finding().to_owned()),
+        }),
         (Takes::Expression, Form::Expression) => {
             expressed(findings, at, value).map(Formed::Expression)
         }
@@ -189,7 +313,7 @@ fn inside(
             let members: Vec<_> = object
                 .iter()
                 .map(|(key, member)| {
-                    let position = position.and_then(|position| position.member(key));
+                    let position = position.map(|position| position.member(key));
                     let at = at.key(key);
                     let formed = formed(findings, &at, member, takes, position.as_ref())?;
                     Ok((key.clone(), formed))
@@ -207,7 +331,7 @@ fn inside(
                 .iter()
                 .enumerate()
                 .map(|(index, item)| {
-                    let position = position.and_then(|position| position.item(index));
+                    let position = position.map(|position| position.item(index));
                     let at = at.index(index);
                     formed(findings, &at, item, takes, position.as_ref())
                 })
@@ -230,6 +354,16 @@ fn inside(
 /// Returns whether `formed` is a literal whole.
 fn literal(formed: &Formed) -> bool {
     matches!(formed, Formed::Literal(_))
+}
+
+/// Returns the finding of an expression at a position that takes a literal as far as the check
+/// reads `config`, where `way`, a keyword, may give it a schema that the check does not read,
+/// whose `x-takes` may say otherwise.
+fn unread_takes(way: &str) -> String {
+    format!(
+        "This build does not read whether this position takes an expression, where {way} may \
+         give it a schema, and this value is one."
+    )
 }
 
 /// Adds the finding, at `at`, of what a position that takes `what`, a template or a secret,

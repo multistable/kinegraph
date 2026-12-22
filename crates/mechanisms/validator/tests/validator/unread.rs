@@ -278,6 +278,7 @@ fn a_reference_to_a_draft_s_own_schema_resolves_into_that_schema() {
         keyword_at: crate::at("/properties/type/anyOf"),
         expected: None,
         found: Found::Number,
+        of_a_key: false,
     };
     assert_eq!(unmet(&schema, &json!({"type": 5})), [one]);
 }

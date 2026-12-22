@@ -13,7 +13,8 @@ use crate::unmet;
 ///
 /// Expected behavior:
 /// - the first unmet says the phrase of its row: each type in our words, each bound with its
-///   number, each key and item with what the schema asks of it;
+///   number, each key and item with what the schema asks of it, and a keyword under
+///   `propertyNames`, through a `$ref` too, of the object's every key;
 /// - a keyword in a draft's own schema, whose value this schema does not hold, is said by its
 ///   name.
 #[test]
@@ -48,7 +49,10 @@ fn each_keyword_that_a_value_does_not_meet_says_what_it_expected() {
         [{"not": {"type": "string"}}, "a", "a value that the schema of \"not\" does not take"],
         [{"anyOf": [{"type": "string"}, {"type": "null"}]}, 1, "a value that a schema of \"anyOf\" takes"],
         [{"oneOf": [{"type": "integer"}, {"type": "number"}]}, 1, "a value that exactly one schema of \"oneOf\" takes"],
-        [{"prefixItems": [{}], "unevaluatedItems": false}, [1, 2], "no item past those that the schema names"]
+        [{"prefixItems": [{}], "unevaluatedItems": false}, [1, 2], "no item past those that the schema names"],
+        [{"propertyNames": {"pattern": "^x-"}}, {"y": 1}, "an object whose every key is text in which the pattern \"^x-\" is found"],
+        [{"propertyNames": {"$ref": "#/$defs/short"}, "$defs": {"short": {"maxLength": 1}}}, {"ab": 1}, "an object whose every key is text of at most 1 character"],
+        [{"propertyNames": false}, {"a": 1}, "an object of no key"]
     ]);
     for row in rows.as_array().unwrap() {
         let (schema, value, said) = (&row[0], &row[1], row[2].as_str().unwrap());

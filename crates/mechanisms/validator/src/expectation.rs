@@ -10,7 +10,9 @@ impl Unmet {
     /// Returns what the keyword expected at `at`, as one phrase: such as `an integer`, `a number
     /// of at least 1` or `no key of this name`. It says what the schema asks for, and never
     /// what the value holds. A keyword that it has no phrase of, or whose value the schema does
-    /// not hold, as under a `$ref` to a draft's own schema, is said by its name.
+    /// not hold, as under a `$ref` to a draft's own schema, is said by its name. A keyword that a
+    /// key does not meet is said of the object's keys: `an object whose every key is` the
+    /// phrase, or `an object of no key` where the keyword takes no value.
     ///
     /// # Examples
     ///
@@ -21,6 +23,9 @@ impl Unmet {
     /// let validator = Validator::new(&json!({"minimum": 1})).unwrap();
     /// let unmet = validator.unmet(&json!(0));
     /// assert_eq!(unmet[0].expectation(), "a number of at least 1");
+    /// let keys = Validator::new(&json!({"propertyNames": {"maxLength": 1}})).unwrap();
+    /// let unmet = keys.unmet(&json!({"ab": 1}));
+    /// assert_eq!(unmet[0].expectation(), "an object whose every key is text of at most 1 character");
     /// ```
     #[must_use]
     pub fn expectation(&self) -> String {
@@ -28,7 +33,13 @@ impl Unmet {
             .expected
             .as_ref()
             .and_then(|expected| phrase(&self.keyword, expected));
-        said.unwrap_or_else(|| format!("what {} says", Value::from(self.keyword.as_str())))
+        let said =
+            said.unwrap_or_else(|| format!("what {} says", Value::from(self.keyword.as_str())));
+        match (self.of_a_key, self.keyword.as_str()) {
+            (false, _) => said,
+            (true, "false") => "an object of no key".to_owned(),
+            (true, _) => format!("an object whose every key is {said}"),
+        }
     }
 }
 

@@ -224,6 +224,58 @@ fn an_effect_whose_configuration_cannot_be_worked_out_or_does_not_pass_fails_bef
     }
 }
 
+/// A field that the check gives as an object or a list, where a literal part stands beside an expression in it, is worked out as a transform's value is: each expression in it gives its value at its own position, a member or an item that gives none is left out, and a read inside it that the start refuses is refused at its own position (machine §5.2, §5.3, types §2.6).
+///
+/// Scenario: `shop.refund`'s `config` also takes `headers`, an object, and `tags`, a list, each an expression at any position. Runs start with `{"order": "o9", "tag": "t1"}` of a node that writes `order_id: "o1"` and: `headers` as `{"x-order": input.order}` and `tags` as `[input.tag]`; then `headers` as `{"x-order": input.none, "accept": "json"}` and `tags` as `[input.none, input.tag]`; then `headers` as `{"x-order": secrets.k}`.
+///
+/// Expected behavior:
+/// - the first asks a `run` given `{"headers": {"x-order": "o9"}, "order_id": "o1", "tags": ["t1"]}`;
+/// - the second a `run` given `{"headers": {"accept": "json"}, "order_id": "o1", "tags": ["t1"]}`;
+/// - the third start is refused with `Source` at `/nodes/1/with/headers/x-order`, reading `secrets`.
+#[test]
+fn a_configuration_s_object_or_list_is_worked_out_at_each_position_inside_it() {
+    let mut manifest = refund();
+    let properties = &mut manifest["config"]["properties"];
+    properties["headers"] = json!({"type": "object", "x-takes": "expression"});
+    properties["tags"] = json!({"type": "array", "x-takes": "expression"});
+    let input = json!({"order": "o9", "tag": "t1"});
+    let started_with = |with: Value| {
+        let graph = graph_beside(
+            &refunding(&with, &json!({})),
+            std::slice::from_ref(&manifest),
+        );
+        step(&graph, None, &started("start", input.clone()))
+    };
+    let config = |with: Value| match started_with(with).unwrap().commands.as_slice() {
+        [Command::Run(attempt)] => Value::Object(attempt.config.clone()),
+        commands => panic!("one run, not {commands:?}"),
+    };
+    let order = json!({"$expr": "input.order"});
+    let tag = json!({"$expr": "input.tag"});
+    let none = json!({"$expr": "input.none"});
+    assert_eq!(
+        config(json!({"order_id": "o1", "headers": {"x-order": order}, "tags": [tag]})),
+        json!({"headers": {"x-order": "o9"}, "order_id": "o1", "tags": ["t1"]})
+    );
+    let left_out = json!({
+        "order_id": "o1",
+        "headers": {"x-order": none, "accept": "json"},
+        "tags": [none, tag]
+    });
+    assert_eq!(
+        config(left_out),
+        json!({"headers": {"accept": "json"}, "order_id": "o1", "tags": ["t1"]})
+    );
+    let secret = json!({"order_id": "o1", "headers": {"x-order": {"$expr": "secrets.k"}}});
+    assert_eq!(
+        started_with(secret).err(),
+        Some(NotApplied::NotCarriedOut(vec![NotCarriedOut::Source {
+            position: "/nodes/1/with/headers/x-order".parse().unwrap(),
+            source: "secrets".to_owned(),
+        }]))
+    );
+}
+
 /// The position of an expression of a configuration is built from its node's place and its field's name, and names that expression in the document (errors §3.1).
 ///
 /// Scenario: documents of `refunding` whose `a/b~c` is `$number("x")`, and whose `refund` node stands first, second or third in `nodes`; each run starts, and the expression fails.

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The checks of the validator: each keyword of the language of types and each refinement, the
 //! keywords that judge a list or an object as a whole, a key that is missing, numbers, the two
-//! drafts, the schemas that are not read, and the order of what a value does not meet.
+//! drafts, the documents that a reference names, the schemas that are not read, and the order of what a value does not meet.
 
 #[cfg(test)]
 mod collections;
+#[cfg(test)]
+mod documents;
 #[cfg(test)]
 mod drafts;
 #[cfg(test)]

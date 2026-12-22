@@ -14,30 +14,34 @@ const CONFIG: &str = "/kinds/0/config";
 /// stands; a reference leads to a position of `config` alone.
 ///
 /// Scenario: in the page's effect's `config`, a field's `$ref` names another document, and
-/// then the 2020-12 draft's own schema; one names a pointer that leads nowhere; the root's
+/// then the 2020-12 draft's own schema, and so does a field's `$dynamicRef`; one names a pointer that leads nowhere; the root's
 /// `$schema` names Draft 4; a field states `$schema`, and then `$id`; a `pattern` looks ahead;
 /// a `minimum` is text; the root's `$id` is a number; and a `$ref` names the document that the
-/// root's `$id` names, and then a pointer from `#`.
+/// root's `$id` names, and then a pointer from `#`; then, in Draft 7, a root whose `$id` ends in
+/// `#` has a `$ref` that names it with no `#` of its own before the pointer; and a root whose
+/// `$id` stands in a folder has a `$ref` relative to it.
 ///
 /// Expected behavior:
 /// - each is refused with one finding, at the keyword, or at `config` where the validator does
 ///   not say where the reference stands;
-/// - the last two are taken.
+/// - the last four are taken: a reference resolves against the root's base before it is called
+///   another document's.
 #[test]
 fn config_is_read_by_the_validator_and_each_case_it_does_not_read_is_told() {
     let cents = format!("{CONFIG}/properties/cents");
-    let outside = "\"$ref\" leads to a position of \"config\" alone, written from \"#\", and this \
-                   one names another document.";
-    for document in [
-        "other.json#/a",
-        "https://json-schema.org/draft/2020-12/schema",
-    ] {
-        let refused = refused_with(&format!("{cents}/$ref"), Some(json!(document)));
-        assert_eq!(
-            refused,
-            [found(&format!("{cents}/$ref"), outside)],
-            "{document}"
+    for keyword in ["$ref", "$dynamicRef"] {
+        let outside = format!(
+            "{} leads to a position of \"config\" alone, and this one names another document.",
+            json!(keyword)
         );
+        for document in [
+            "other.json#/a",
+            "https://json-schema.org/draft/2020-12/schema",
+        ] {
+            let place = format!("{cents}/{keyword}");
+            let refused = refused_with(&place, Some(json!(document)));
+            assert_eq!(refused, [found(&place, &outside)], "{keyword} {document}");
+        }
     }
     let nowhere = "A \"$ref\" or a \"$dynamicRef\" in \"config\" leads nowhere inside it, and \
                    nothing is fetched.";
@@ -79,4 +83,21 @@ fn config_is_read_by_the_validator_and_each_case_it_does_not_read_is_told() {
         "additionalProperties": false
     });
     assert!(taken_with(CONFIG, Some(root)));
+    let trailing = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "$id": "https://shop.test/c.json#",
+        "type": "object",
+        "properties": {"cents": {"$ref": "https://shop.test/c.json#/definitions/n"}},
+        "definitions": {"n": {"type": "integer"}},
+        "additionalProperties": false
+    });
+    assert!(taken_with(CONFIG, Some(trailing)));
+    let relative = json!({
+        "$id": "https://shop.test/a/c.json",
+        "type": "object",
+        "properties": {"cents": {"$ref": "c.json#/$defs/n"}},
+        "$defs": {"n": {"type": "integer"}},
+        "additionalProperties": false
+    });
+    assert!(taken_with(CONFIG, Some(relative)));
 }
