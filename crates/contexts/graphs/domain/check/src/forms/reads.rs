@@ -36,8 +36,9 @@ use crate::check::{ReadEdge, ReadNode};
 use crate::findings::Findings;
 use crate::graph::{DurationSeconds, Formed, Guard, Shape};
 
-/// The fields at which a node is read, in document §4's order.
-const NODE: [&str; 5] = [
+/// The fields at which a node is read, in document §4's order: the one statement of their
+/// names, by which the check judges a read of a node, and the machine builds a node's record.
+pub const NODE_FIELDS: [&str; 5] = [
     "output",
     "successful",
     "skipped",
@@ -45,8 +46,9 @@ const NODE: [&str; 5] = [
     "error",
 ];
 
-/// The keys of the run, in document §4's order.
-const RUN: [&str; 4] = ["id", "revision", "started_at", "depth"];
+/// The keys of the run, in document §4's order: the one statement of their names, by which the
+/// check judges a read of the run, and the machine builds the run's record.
+pub const RUN_FIELDS: [&str; 4] = ["id", "revision", "started_at", "depth"];
 
 /// The most characters of a secret's name, as of a space's (principals §1).
 const LONGEST_SECRET: usize = 63;
@@ -380,9 +382,9 @@ fn named<'s>(
         ("event", Reader::Mapping)
         | ("input", Reader::Node | Reader::Edge | Reader::Output)
         | ("now" | "space", Reader::Node | Reader::Edge) => None,
-        ("run", Reader::Node | Reader::Edge) => keys
-            .next()
-            .and_then(|key| (!RUN.contains(&key)).then(|| one_of("The run", &RUN, key))),
+        ("run", Reader::Node | Reader::Edge) => keys.next().and_then(|key| {
+            (!RUN_FIELDS.contains(&key)).then(|| one_of("The run", &RUN_FIELDS, key))
+        }),
         ("steps", Reader::Node | Reader::Edge | Reader::Output) => {
             let nodes = reading.nodes.as_ref()?;
             let id = keys.next()?;
@@ -436,7 +438,7 @@ fn node(nodes: &BTreeMap<&Name, bool>, id: &str, field: Option<&str>) -> Option<
         ));
     };
     match field {
-        Some(field) if !NODE.contains(&field) => Some(one_of("A node", &NODE, field)),
+        Some(field) if !NODE_FIELDS.contains(&field) => Some(one_of("A node", &NODE_FIELDS, field)),
         Some("output") if *error_alone => Some(format!(
             "Only the port \"error\" of {quoted} leads to this reader, and nothing is emitted on \
              \"error\": read the node's error, at {}.",

@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use check::Graph;
+use check::{Graph, NODE_FIELDS, RUN_FIELDS};
 use graphs::Name;
 use jsonata::{Expression, Path, Step};
 use runs::{Firing, Instant, Reached, State};
@@ -23,18 +23,6 @@ pub(crate) enum Reader<'r> {
     /// A trigger's `input_mapping`, worked out as the run starts (document §5). It reads `event` alone, and no node.
     Mapping,
 }
-
-/// The fields of a node's source, in document §4's order: the one statement of their names, which both the source that [`steps`] builds and the reads that [`unread`] judges take.
-const NODE_FIELDS: [&str; 5] = [
-    "output",
-    "successful",
-    "skipped",
-    "upstream_failed",
-    "error",
-];
-
-/// The fields of the source `run`, in document §4's order: the one statement of their names, which both the source that [`node_sources`] builds and the reads that [`unread`] judges take.
-const RUN_FIELDS: [&str; 4] = ["id", "revision", "started_at", "depth"];
 
 /// Returns the ids of the nodes that `reader` may read: of a node's expression, each node from which a path of edges leads to it, its ancestors (types §2.2, rule 1); of the output, every node, since every node of this build is in the root region; of a mapping, none.
 pub(crate) fn readable(graph: &Graph, reader: Reader<'_>) -> BTreeSet<Name> {

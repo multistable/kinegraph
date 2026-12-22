@@ -115,6 +115,7 @@ mod structure;
 pub use check::check;
 pub use digest::digest;
 pub use findings::{Finding, Location};
+pub use forms::reads::{NODE_FIELDS, RUN_FIELDS};
 pub use graph::{
     Case, Choice, DurationSeconds, Edge, Effect, Expression, Formed, Graph, Guard, Mode, Node,
     Retry, Shape, Transform, Trigger, Wait,
