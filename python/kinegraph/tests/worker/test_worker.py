@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a worker's program gives where it is asked for its manifests, or refuses to start.
 
-Here too is where a worker finds its jobs' secrets. How a worker takes jobs and settles them is in
-`test_worker_served.py`.
+Here too is where a worker finds its jobs' secrets, and how it reads a job that is not in form.
+How a worker takes jobs and settles them is in `test_worker_served.py`.
 
 The kinds are made of the shop's plain handler in `shop.py`, each under its own kind's name.
 """
@@ -20,9 +20,9 @@ from jobs import ENDING, by_call, calls, job, jobs
 from programs import environment, program
 from pydantic import JsonValue
 from schemas import schema, validate
-from shop import EXAMPLES, Keyed, Slip, plain
+from shop import EXAMPLES, ORDER, Keyed, Slip, plain
 
-from kinegraph import Example, Job, NotServed, effect, worker
+from kinegraph import Example, Job, NotServed, effect, serving
 from kinegraph.runs.calls import Take
 from kinegraph.server import NotStarted
 from kinegraph.worker import Worker
@@ -231,7 +231,7 @@ def test_a_worker_beats_within_its_page_and_waits_as_its_module_says() -> None:
     - the beat's interval is 30 seconds at most, as worker §4 asks;
     - the first wait is 1 second, and the last 30, as the module says.
     """
-    stated = vars(worker)
+    stated = vars(serving)
 
     assert stated["_BEAT_SECONDS"] <= BEAT_AT_MOST
     assert (stated["_FIRST_WAIT"], stated["_LAST_WAIT"]) == (1.0, 30.0)
@@ -268,7 +268,7 @@ def test_a_field_of_take_with_no_whole_least_and_most_is_refused_where_it_is_rea
         monkeypatch.setattr(Take.model_fields[field], "metadata", metadata)
 
     with pytest.raises(TypeError) as refused:
-        vars(worker)["_bounds"](field)
+        vars(serving)["_bounds"](field)
 
     assert str(refused.value) == (
         f"`Take.{field}` states no whole least and most, as `ge` and `le`, for the worker"
@@ -298,14 +298,14 @@ DESK_KEY = ("desk_key", "/key")
         pytest.param("", {"failure": {"name": "desk_key", "what": "folder"}}, id="empty"),
     ],
 )
-def test_a_worker_finds_its_secrets_where_its_variable_named_them_when_it_started(
+def test_a_worker_finds_its_secrets_under_the_folder_that_its_variable_names(
     desk: Desk,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     named: str | None,
     settled: dict[str, JsonValue],
 ) -> None:
-    """A worker reads `KINEGRAPH_SECRETS` once, where it starts, from the folder it starts in.
+    """A worker finds its secrets under the folder that `KINEGRAPH_SECRETS` names at its start.
 
     Scenario: the program starts in a folder that holds `secrets/shop/desk_key`, with the
     variable naming `secrets`, unset or empty; it is handed two jobs of a call, each reading the
@@ -385,3 +385,61 @@ def test_a_job_whose_read_is_not_in_form_ends_the_worker_as_a_reply_not_read(
     assert ended.value.details == {"status": 200}
     assert type(ended.value.details["status"]) is int
     assert [name for name, _ in calls(desk)] == ["take"]
+
+
+def test_a_job_whose_connection_is_null_is_done_as_one_that_names_none(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A job whose connection is null is done as one that names none, as the reader takes null.
+
+    Scenario: a worker that carries `shop.order@1` is handed a job whose `connection` is null,
+    which the schema of `take`'s reply refuses, so the test server serves that reply unjudged; the
+    settlement is answered `accepted`.
+
+    Expected behavior:
+    - the attempt is settled with what the handler gave, and the worker takes again.
+    """
+    monkeypatch.setattr(sys, "argv", ["worker"])
+    handed = {**job("k1"), "connection": None}
+    desk.replies += by_call(take=[unjudged(jobs(handed)), ENDING], settle=[ACCEPTED])
+
+    with pytest.raises(NotServed):
+        Worker([ORDER], server=desk.address, space="shop").run()
+
+    asked = calls(desk)
+    assert [name for name, _ in asked] == ["take", "settle", "take"]
+    assert asked[1][1] == {"protocol": 1, "key": "k1", "attempt": 1, "result": {"slip_id": "k1o1"}}
+
+
+@pytest.mark.parametrize(
+    ("named", "starts"),
+    [
+        pytest.param("/run/secrets", True, id="absolute"),
+        pytest.param("secrets", False, id="relative"),
+    ],
+)
+def test_the_folder_of_secrets_is_named_from_the_folder_that_the_program_runs_in(
+    desk: Desk, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, named: str, starts: bool
+) -> None:
+    """The folder that the program runs in is read for a relative `KINEGRAPH_SECRETS` alone.
+
+    Scenario: the program runs in a folder that is then removed, so that it cannot be read, and
+    the variable names an absolute path, or a relative one; the test server ends the worker at
+    its first `take`.
+
+    Expected behavior:
+    - absolute, the worker starts, and asks its `take`;
+    - relative, the start raises Python's own `OSError`, and nothing is asked.
+    """
+    gone = tmp_path / "gone"
+    gone.mkdir()
+    monkeypatch.chdir(gone)
+    gone.rmdir()
+    monkeypatch.setattr(sys, "argv", ["worker"])
+    monkeypatch.setenv("KINEGRAPH_SECRETS", named)
+    desk.replies += by_call(take=[ENDING])
+
+    with pytest.raises(NotServed if starts else OSError):
+        Worker([ORDER], server=desk.address, space="shop").run()
+
+    assert [name for name, _ in calls(desk)] == (["take"] if starts else [])

@@ -9,7 +9,7 @@ use std::os::unix::ffi::OsStringExt as _;
 
 use kinegraph_sdk::{NotStarted, Server, Unstarted};
 
-use super::given::{CREDENTIAL_FILE, Folder, told};
+use crate::aids::given::{CREDENTIAL_FILE, Folder, told};
 
 /// What the details of a refusal expect of a server's address.
 const ADDRESS: &str = "`http://` or `https://`, a host, and a port where it is not the scheme's own, such as `http://127.0.0.1:5463`";
@@ -107,7 +107,7 @@ fn an_address_of_a_scheme_a_host_and_a_port_is_taken() {
 
 /// What is not a scheme, a host and a port alone is no server's address.
 ///
-/// Scenario: the code names each address that holds one thing that an address may not: another scheme, no host, a host of another form, a user, a port past the last, a path, a query and a fragment, white space or a control character after, before and inside, an empty query and an empty fragment, an IPv6 host with a zone, the port 0, and a bracketed host that is no IPv6 address.
+/// Scenario: the code names each address that holds one thing that an address may not: another scheme, no host, a host of another form, a user, a port past the last, a path, a query and a fragment, white space or a control character after, before and inside, an empty query and an empty fragment, an IPv6 host with a zone, the port 0, a bracketed host that is no IPv6 address, and text before a bracketed host.
 ///
 /// Expected behavior:
 /// - the start is refused as `invalid_argument`, whose details name the server, and say how an address is written;
@@ -131,6 +131,8 @@ fn an_address_of_anything_more_or_less_is_refused() {
         "http://[fe80::1%25eth0]:5463",
         "http://a.b:0",
         "http://[v1.x]:5463",
+        // Text before a bracket: the host's form refuses it, as a bracket opens a host or is none of it.
+        "http://a[::1]:5463",
     ] {
         let refusal = refused(Some(address), Some("shop"), &HashMap::new());
 

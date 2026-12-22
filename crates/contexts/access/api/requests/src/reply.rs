@@ -10,28 +10,10 @@ use serde::Serialize;
 
 /// Returns the reply that refuses for `refusal`: its problem, as `application/problem+json`, with the problem's status.
 ///
-/// A refusal for a credential, `unauthenticated` or `credential_refused`, carries `WWW-Authenticate: Bearer`, as HTTP asks of a 401 (API §4).
+/// It carries `WWW-Authenticate` where the refusal's reason states a challenge, which the two 401s that API §3 gives do, `unauthenticated` and `credential_refused` (API §4).
 #[must_use]
 pub fn problem(refusal: Refusal) -> Response<Full<Bytes>> {
-    let challenged = match refusal {
-        Refusal::Unauthenticated | Refusal::CredentialRefused(_) => true,
-        Refusal::KeysUnavailable
-        | Refusal::ForeignOrigin
-        | Refusal::UnknownRoute
-        | Refusal::NotFound
-        | Refusal::Forbidden(_)
-        | Refusal::UnsupportedMediaType
-        | Refusal::TooLarge(_)
-        | Refusal::Malformed(_)
-        | Refusal::VersionUnspoken(_)
-        | Refusal::DeploymentRefused(_)
-        | Refusal::RunLive
-        | Refusal::NotOpen
-        | Refusal::MethodNotAllowed
-        | Refusal::SenderUnproven(_)
-        | Refusal::Unavailable
-        | Refusal::InternalError => false,
-    };
+    let challenge = refusal.reason().challenge();
     let problem = Problem::from(refusal);
     let status =
         StatusCode::from_u16(problem.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
@@ -40,8 +22,8 @@ pub fn problem(refusal: Refusal) -> Response<Full<Bytes>> {
     *reply.status_mut() = status;
     let headers = reply.headers_mut();
     headers.insert(CONTENT_TYPE, HeaderValue::from_static(Problem::MEDIA_TYPE));
-    if challenged {
-        headers.insert(WWW_AUTHENTICATE, HeaderValue::from_static("Bearer"));
+    if let Some(challenge) = challenge {
+        headers.insert(WWW_AUTHENTICATE, HeaderValue::from_static(challenge));
     }
     reply
 }
