@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use check::{Graph, digest};
-use graphs::{Digest, KindAndVersion, Name};
+use graphs::{Digest, KindAndVersion, KindName, KindVersion, Name};
 use releases::Differs;
 use serde_json::{Map, Value};
 
@@ -41,7 +41,7 @@ fn fields(document: &Map<String, Value>) -> BTreeMap<String, Digest> {
         .collect()
 }
 
-/// Returns the manifests of a graph's kinds, by the kind's name and then its version.
+/// Returns the manifests of a graph's kinds, by the kind's name and then its version, each as text: the order of a lock file.
 fn kinds(graph: &Graph) -> BTreeMap<(String, String), Digest> {
     (graph.manifests().iter())
         .map(|manifest| {
@@ -68,6 +68,6 @@ fn differing_kinds(
     other: &BTreeMap<(String, String), Digest>,
 ) -> Vec<KindAndVersion> {
     (differing(one, other).into_iter())
-        .map(|(kind, version)| KindAndVersion(format!("{kind}@{version}")))
+        .map(|(kind, version)| KindAndVersion::of(&KindName(kind), &KindVersion(version)))
         .collect()
 }

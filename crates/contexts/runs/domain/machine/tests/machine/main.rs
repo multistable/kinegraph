@@ -89,13 +89,5 @@ fn step_at(
     now: runs::Instant,
 ) -> Result<kinegraph_machine::Step, kinegraph_machine::NotApplied> {
     let digest = digest();
-    kinegraph_machine::apply(
-        kinegraph_machine::Revision {
-            graph,
-            digest: &digest,
-        },
-        state,
-        occurrence,
-        now,
-    )
+    kinegraph_machine::apply(graph, &digest, state, occurrence, now)
 }

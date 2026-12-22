@@ -118,7 +118,7 @@ mod tests {
     use crate::ready::fire_ready;
     use crate::start::{Started, start};
     use crate::timer::timer_fired;
-    use crate::{Revision, apply, finish_key, root_tag, timer_key};
+    use crate::{apply, finish_key, root_tag, timer_key};
 
     /// Returns the graph of a start, two transforms in a chain, `p` then `r`, and four more transforms after the start, and the state of its run once the step that starts it has completed it.
     fn left_open() -> (check::Graph, State) {
@@ -157,11 +157,7 @@ mod tests {
             space: "shop".parse().unwrap(),
         };
         let now = "2026-12-21T09:30:00Z".parse().unwrap();
-        let revision = Revision {
-            graph: &graph,
-            digest: &digest,
-        };
-        let state = apply(revision, None, &started, now).unwrap().state;
+        let state = apply(&graph, &digest, None, &started, now).unwrap().state;
         (graph, state)
     }
 
@@ -286,11 +282,7 @@ mod tests {
             "nodes": [{"id": "start", "kind": "on_start@1"}, {"id": "t", "kind": "transform@1", "with": {"value": 1}}],
             "edges": [{"from": "start", "to": "t"}]
         }));
-        let revision = Revision {
-            graph: &at_once,
-            digest: &digest,
-        };
-        let mut state = start(revision, &started, now).unwrap();
+        let mut state = start(&at_once, &digest, &started, now).unwrap();
         fire_ready(&at_once, &mut state, now);
         ends_completed_as_it_was(&at_once, state);
         let held = checked(&json!({
@@ -303,10 +295,6 @@ mod tests {
             ],
             "edges": [{"from": "start", "to": "hold"}, {"from": "hold", "to": "done"}]
         }));
-        let revision = Revision {
-            graph: &held,
-            digest: &digest,
-        };
         let occurrence = Occurrence::Started {
             run: run.clone(),
             trigger,
@@ -314,7 +302,7 @@ mod tests {
             input: json!({}),
             space,
         };
-        let waiting = apply(revision, None, &occurrence, now).unwrap().state;
+        let waiting = apply(&held, &digest, None, &occurrence, now).unwrap().state;
         let key = timer_key(
             &run,
             &Name("hold".to_owned()),
