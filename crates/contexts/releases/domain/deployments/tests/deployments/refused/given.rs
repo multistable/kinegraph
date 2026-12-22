@@ -93,12 +93,12 @@ fn a_digest_that_names_no_kept_revision_of_its_workflow_is_digest_unknown() {
     );
 }
 
-/// A manifest of a kind that is kinegraph's own, of a kind or a version that no document given names, or of a kind and version given before, is `manifest_unasked`, once for each kind and version, in the order given; it is not judged again, and of two of one kind and version the first is.
+/// A manifest of a kind that is kinegraph's own, of a kind or a version that no document given names, or of a kind and version given before, is `manifest_unasked`, once for each kind and version, where the first manifest that it refuses is given; it is not judged again, and of two of one kind and version the first is.
 ///
-/// Scenario: a document names `shop.pay@1`; a revision kept of `orders`, stated by its digest, names `shop.ship@1`. The manifests given are, in order: one of `transform@1`, which has no namespace; `shop.ship@1`; `shop.pay@2`, a version that no document names; `shop.pay@1` with no description, which the check refuses; `shop.pay@1` again, as the check takes it; `shop.ship@1` again; and `transform@1` again.
+/// Scenario: a document names `shop.pay@1`; a revision kept of `orders`, stated by its digest, names `shop.ship@1`. The manifests given are, in order: one of `transform@1`, which has no namespace; `shop.ship@1`; `shop.pay@1` with no description, which the check refuses; `shop.pay@2`, a version that no document names; `shop.pay@1` again, as the check takes it; `shop.ship@1` again; and `transform@1` again.
 ///
 /// Expected behavior:
-/// - it is refused at `given` with `manifest_unasked` of `transform@1`, then `shop.ship@1`, then `shop.pay@2`, then `shop.pay@1`, each with no workflow;
+/// - it is refused at `given` with `manifest_unasked` of `transform@1`, then `shop.ship@1`, then `shop.pay@2`, then `shop.pay@1`, which stands at the second manifest of it and so after `shop.pay@2`, each with no workflow;
 /// - then `manifest_refused` for each finding of the first `shop.pay@1`, with its kind;
 /// - the manifests of `transform@1`, unasked, give no `manifest_refused`, though the check would refuse them.
 #[test]
@@ -114,8 +114,8 @@ fn an_unasked_manifest_is_manifest_unasked_once_for_its_kind_and_not_judged_agai
         &[
             own.clone(),
             ship.clone(),
-            effect("shop.pay", "2", "Pay an order."),
             undescribed(),
+            effect("shop.pay", "2", "Pay an order."),
             pay("Pay an order."),
             ship,
             own,
@@ -154,12 +154,14 @@ fn an_unasked_manifest_is_manifest_unasked_once_for_its_kind_and_not_judged_agai
 
 /// Each finding of a manifest that the check refuses is `manifest_refused`, in the order in which the manifests are given and then as the check orders them, with the manifest's kind where it can be read.
 ///
-/// Scenario: a document names `shop.pay@1` and `shop.ship@1`; the manifests given are one of `shop.ship@1` whose `kind` is a number, then one of `shop.pay@1` with no description.
+/// Scenario: a document names `shop.pay@1` and `shop.ship@1`; the manifests given are one of `shop.ship@1` with no description, then one whose `kind` is a number, then one of `shop.pay@1` with no description, so that no order of their kinds is the order given.
 ///
 /// Expected behavior:
-/// - it is refused at `given` with `manifest_refused` for each finding of the first, with no kind, then of the second, with `shop.pay@1`.
+/// - it is refused at `given` with `manifest_refused` for each finding of the first, with `shop.ship@1`, then of the second, with no kind, then of the third, with `shop.pay@1`.
 #[test]
 fn each_finding_of_a_refused_manifest_is_manifest_refused() {
+    let mut ship = effect("shop.ship", "1", "Ship an order.");
+    ship.as_object_mut().unwrap().remove("description");
     let mut kindless = effect("shop.ship", "1", "Ship an order.");
     kindless["kind"] = json!(5);
     let stated = given(
@@ -168,7 +170,7 @@ fn each_finding_of_a_refused_manifest_is_manifest_refused() {
             &json!(1),
             &[("shop.pay", "1"), ("shop.ship", "1")],
         )],
-        &[kindless.clone(), undescribed()],
+        &[ship.clone(), kindless.clone(), undescribed()],
     );
     let refused_as = |manifest: &Value| {
         let found = check_manifest(&parsed(manifest)).unwrap_err();
@@ -183,9 +185,9 @@ fn each_finding_of_a_refused_manifest_is_manifest_refused() {
 
     let refused = judged(&stated, &[]);
 
-    let first = refused_as(&kindless);
+    let second = refused_as(&kindless);
     assert!(matches!(
-        first.as_slice(),
+        second.as_slice(),
         [
             GivenReason::ManifestRefused {
                 workflows: _,
@@ -197,7 +199,7 @@ fn each_finding_of_a_refused_manifest_is_manifest_refused() {
     ));
     assert_eq!(
         refused,
-        at_given([first, refused_as(&undescribed())].concat())
+        at_given([refused_as(&ship), second, refused_as(&undescribed())].concat())
     );
 }
 

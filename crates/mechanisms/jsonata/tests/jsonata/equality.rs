@@ -8,11 +8,17 @@ use proptest::test_runner::TestRunner;
 use proptest::{prop_assert, prop_assert_eq};
 use serde_json::{Value, json};
 
+use crate::BOUNDS;
+
 /// Returns what `one = other`, `other = one`, `one != other` and `other != one` give, where `one` and `other` are read from an object that holds the two.
 fn compared(one: &Value, other: &Value) -> [Option<Value>; 4] {
     let data = json!({"one": one, "other": other});
-    ["one = other", "other = one", "one != other", "other != one"]
-        .map(|text| Expression::parse(text).unwrap().evaluate(&data).unwrap())
+    ["one = other", "other = one", "one != other", "other != one"].map(|text| {
+        Expression::parse(text, BOUNDS)
+            .unwrap()
+            .evaluate(&data)
+            .unwrap()
+    })
 }
 
 /// Returns what [`compared`] gives where each of its four says `said`.
@@ -90,7 +96,12 @@ fn no_value_changes_its_type_for_either_operator() {
 #[test]
 fn a_test_of_membership_compares_by_the_one_equality() {
     let data = json!({"one": 1, "ones": [1.0], "unit": [1], "nulls": [null]});
-    let membership = |text: &str| Expression::parse(text).unwrap().evaluate(&data).unwrap();
+    let membership = |text: &str| {
+        Expression::parse(text, BOUNDS)
+            .unwrap()
+            .evaluate(&data)
+            .unwrap()
+    };
 
     assert_eq!(membership("one in ones"), Some(json!(true)));
     assert_eq!(membership("true in unit"), Some(json!(false)));
@@ -107,7 +118,7 @@ fn a_test_of_membership_compares_by_the_one_equality() {
 /// - it gives false.
 #[test]
 fn the_crate_compares_an_object_in_a_list_by_what_it_is() {
-    let expression = Expression::parse("{\"p\": 1} in [{\"p\": 1}]").unwrap();
+    let expression = Expression::parse("{\"p\": 1} in [{\"p\": 1}]", BOUNDS).unwrap();
 
     assert_eq!(expression.evaluate(&json!({})), Ok(Some(json!(false))));
 }

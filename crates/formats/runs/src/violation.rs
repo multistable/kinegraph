@@ -7,6 +7,7 @@ use found::Found;
 use pointer::Pointer;
 use schemars::JsonSchema;
 use serde::Serialize;
+use serde_json::Value;
 
 /// Where a value does not pass, what was expected there, and the kind of value that was found.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
@@ -18,4 +19,22 @@ pub struct Violation {
     pub expected: String,
     /// The kind of value that was found there, or `missing` where a required key, or the whole value, is not there.
     pub found: Found,
+}
+
+impl Violation {
+    /// Returns the schema that a violation's type states, as JSON: an object of `at`, a pointer with the RFC's pattern, `expected`, a text, and `found`, one of the seven words of [`Found`], and no other member. It is the one place where that schema is written, so that what holds a violation, as an error's `details` do, is held to the type that writes it (errors §1, §3.1).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_runs::Violation;
+    ///
+    /// let schema = Violation::schema();
+    /// assert_eq!(schema["additionalProperties"], false);
+    /// assert_eq!(schema["required"], serde_json::json!(["at", "expected", "found"]));
+    /// ```
+    #[must_use]
+    pub fn schema() -> Value {
+        schemars::schema_for!(Self).to_value()
+    }
 }

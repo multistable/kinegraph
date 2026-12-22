@@ -3,10 +3,10 @@
 ## Rules
 
 - **A text is parsed once, and the tree that the parse gave is the one evaluated,** by the evaluator of `jsonata-core` that walks a tree, never by the form that it compiles a tree to. Held by a reader.
-- **A text past a bound is refused before anything of it is evaluated:** an expression of more than 8,192 code points, or whose tree is more than 64 deep. Held by `a_text_is_refused_one_code_point_past_its_bound`, `an_expression_is_refused_one_level_past_its_bound` and `a_text_nested_as_far_as_its_length_allows_is_refused`.
+- **A text past a bound that its caller gives is refused before anything of it is evaluated:** one of more code points, or whose tree is deeper. Held by `a_text_is_refused_one_code_point_past_its_bound`, `an_expression_is_refused_one_level_past_its_bound` and `a_text_nested_as_far_as_its_length_allows_is_refused`.
 - **`jsonata-core`'s parser reads no text nested more than 1,000 levels,** as it counts them, each parenthesis, `.` and `[` among them: such a text is unread, with the code `U1002`, whatever its depth. Held by `a_text_nested_past_the_parser_s_limit_is_unread`.
 - **An expression does with a missing operand as `JSONata` does:** `=`, `!=` and `in` are false, an ordering and arithmetic give no value, and a joining takes it as empty text. Held by `equality_and_difference_are_false_where_an_operand_is_missing`, `a_test_of_membership_compares_by_the_one_equality` and `an_ordering_and_arithmetic_give_no_value_and_a_joining_takes_empty_text`.
-- **Depth is counted on the expression as `JSONata`'s grammar reads it,** as the head of `crates/mechanisms/jsonata/src/bounds.rs` says, and on no program's tree. Held by `each_form_stands_above_its_operand_as_the_grammar_reads_it`, `a_path_counts_one_where_its_steps_are_names_alone`, `the_name_of_a_called_function_is_an_operand`, `a_binding_adds_nothing` and `a_chain_of_one_operator_is_grouped_as_the_grammar_groups_it`.
+- **Depth is counted on the expression as `JSONata`'s grammar reads it,** as bounds §2 says, and on no program's tree. Held by `each_form_stands_above_its_operand_as_the_grammar_reads_it`, `a_path_counts_one_where_its_steps_are_names_alone`, `the_name_of_a_called_function_is_an_operand`, `a_binding_adds_nothing` and `a_chain_of_one_operator_is_grouped_as_the_grammar_groups_it`.
 - **An expression writes neither `??` nor `?:`:** `jsonata-core` groups each otherwise than `JSONata`'s grammar, so one text would give two values; a condition in parentheses says what either would. Held by `an_expression_that_writes_either_operator_is_refused` and `a_mark_that_is_no_operator_is_parsed`, the condition by `a_condition_in_parentheses_gives_what_either_operator_gives` and `a_condition_in_parentheses_is_parsed_alone_or_as_an_operand`, and the crate's values of today by `the_crate_reads_either_operator_otherwise_than_the_grammar`.
 - **An expression writes no function, and names none that evaluates a text, reads the clock or draws at random:** `function`, `λ` and `?` for an argument are refused, and so is any name of `$eval`, `$now`, `$millis`, `$random` or `$shuffle`; `$toMillis` is called with one argument alone, written between its parentheses, and stands nowhere in the right operand of a `~>`. Held by `an_expression_that_writes_a_function_is_refused`, `an_expression_that_applies_a_function_in_part_is_refused`, `an_expression_that_names_a_function_that_is_never_named_is_refused`, `to_millis_is_called_with_one_argument_alone` and `a_text_is_given_the_first_of_its_refusals`.
 - **A date and a time that state no offset are read in UTC,** whatever the zone of the machine. Held by `a_date_and_a_time_are_read_alike_in_each_zone`.
@@ -25,8 +25,8 @@ Owns, in `JSONata`'s sense:
 - **read**, of an expression: as types §2.2 has one. Here it is keys and indexes from the whole of the value, or from within each item that other keys and indexes reach.
 - **gives**: what an expression gives, by the rows of types §2.4. Here each row is one case of a closed set.
 - **function**: one of `JSONata`'s functions, which an expression names with `$` and `jsonata-core` evaluates, or a regular expression. No value of JSON is one.
-- **depth**: how many levels a tree counts, from the whole expression, which is 1, down to its deepest operand.
-- **test**: in an expression, `=`, `!=` or `in` (types §2.4). Not a test of the code.
+- **depth**: how many levels a tree counts, from the whole expression, which is 1, down to its deepest operand. Not a predicate's depth.
+- **test**: in an expression, `=`, `!=` or `in` (types §2.4). Not a predicate's test, nor a test of the code.
 - **failure**: why an evaluation gives no value: `JSONata` stopped, or the value holds what JSON cannot hold, a function or a number that is not finite.
 
 ## Commands

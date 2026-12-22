@@ -6,6 +6,7 @@ use std::hash::{Hash, Hasher};
 use jsonata_core::ast::{AstNode, PathStep, Stage, UnaryOp};
 use serde_json::{Map, Value};
 
+use crate::bounds::Bounds;
 use crate::expression::Expression;
 use crate::failure::{Failure, Refusal};
 use crate::value::{self, whole};
@@ -35,14 +36,14 @@ pub struct Path {
 }
 
 impl Path {
-    /// Parses `text` as a path.
+    /// Parses `text` as a path, held to `bounds`.
     ///
     /// # Errors
     ///
     /// Returns what [`Expression::parse`] refuses `text` for, and else
     /// [`Refusal::NoPath`] where the expression is more than keys and indexes.
-    pub fn parse(text: &str) -> Result<Self, Refusal> {
-        let expression = Expression::parse(text)?;
+    pub fn parse(text: &str, bounds: Bounds) -> Result<Self, Refusal> {
+        let expression = Expression::parse(text, bounds)?;
         let steps = steps(expression.tree()).ok_or(Refusal::NoPath)?;
         Ok(Self { steps, expression })
     }

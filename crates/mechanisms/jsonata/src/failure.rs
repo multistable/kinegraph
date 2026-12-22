@@ -6,13 +6,13 @@ use std::ops::Range;
 /// Why a text is refused, which is always before anything of it is evaluated.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refusal {
-    /// The text holds more than [`MOST_CHARACTERS`](crate::MOST_CHARACTERS) code points:
-    /// it holds `characters`.
+    /// The text holds more code points than its [`Bounds`](crate::Bounds) allow: it holds
+    /// `characters`.
     Long {
         /// The code points that the text holds.
         characters: usize,
     },
-    /// The tree is deeper than [`MOST_DEPTH`](crate::MOST_DEPTH).
+    /// The tree is deeper than its [`Bounds`](crate::Bounds) allow.
     Deep,
     /// `JSONata` reads no expression in the text.
     Unread(Unread),
@@ -46,9 +46,8 @@ pub enum Refusal {
 pub struct Unread {
     /// `JSONata`'s code for what it found, such as `S0213`, where it gives one.
     pub code: Option<String>,
-    /// What `JSONata` says it found, which opens with its code where it gives one.
-    pub message: String,
-    /// The code points of the text at which `JSONata` stopped, where it says.
+    /// The code points of the text at which `JSONata` stopped, where it says, and none where
+    /// what it says is of the whole text.
     pub at: Option<Range<usize>>,
 }
 

@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import pytest
-from desk import Desk, answered
+from desk import ACCEPTED, Desk
 from hypothesis import HealthCheck, assume, event, example, given, settings
 from hypothesis import strategies as st
 from jobs import ENDING, by_call, calls, job, jobs
@@ -320,7 +320,7 @@ def test_no_value_leaves_the_worker_in_a_body_a_line_or_an_error(
     """Nothing that leaves a worker holds a secret's value, nor a path under its folder.
 
     Scenario: a worker is handed three jobs whose code puts the key in its result, in an error and
-    in a stated failure, and a fourth that reads a secret with no file; every settlement is
+    in a raised `StatedFailure`, and a fourth that reads a secret with no file; every settlement is
     answered `accepted`, and the next `take` is refused for good. The key is of each sort.
 
     Expected behavior:
@@ -345,8 +345,7 @@ def test_no_value_leaves_the_worker_in_a_body_a_line_or_an_error(
             ]
         )
     ]
-    accepted = answered(200, {"verdict": "accepted"})
-    desk.replies += by_call(take=[jobs(*handing), ENDING], settle=[accepted] * len(handing))
+    desk.replies += by_call(take=[jobs(*handing), ENDING], settle=[ACCEPTED] * len(handing))
     caplog.set_level(logging.DEBUG)
 
     with pytest.raises(NotServed) as ended:

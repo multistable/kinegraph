@@ -8,9 +8,11 @@
 mod configurations;
 mod configured;
 mod effects;
+mod expressions;
 mod fields;
 mod forms;
 mod graph;
+mod guards;
 mod kinds;
 mod named;
 mod places;
@@ -19,7 +21,8 @@ mod structure;
 mod work;
 
 use graphs::Name;
-use kinegraph_check::{Effect, Graph, LockFile, Shape, check, parse};
+use jsonata::Step;
+use kinegraph_check::{Effect, Formed, Graph, Guard, LockFile, Shape, check, parse};
 use serde_json::{Value, json};
 
 /// Returns a document of the four kinds: a start, a transform, a switch of two ports, a wait on
@@ -152,6 +155,51 @@ pub(crate) fn refused_with(at: &str, value: Option<Value>) -> Vec<(String, Strin
 pub(crate) const NO_EXPRESSION: &str = "An expression is an object with the one key \"$expr\", \
                                         whose value is text, and this object, which holds \
                                         \"$expr\", is not one.";
+
+/// Returns `formed` by its form at each position that has one: `{"literal": value}`,
+/// `{"expression": text}`, `{"object": [[key, form], ...]}` by key, or
+/// `{"list": [form, ...]}`.
+pub(crate) fn form(formed: &Formed) -> Value {
+    match formed {
+        Formed::Literal(value) => json!({"literal": value}),
+        Formed::Expression(expression) => json!({"expression": expression.text()}),
+        Formed::Object(members) => {
+            let members: Vec<Value> = members
+                .iter()
+                .map(|(key, member)| json!([key, form(member)]))
+                .collect();
+            json!({"object": members})
+        }
+        Formed::List(items) => json!({"list": items.iter().map(form).collect::<Vec<_>>()}),
+    }
+}
+
+/// Returns `guard` by its form: `{"expression": text}`, or `{"predicate": subjects}`, the paths
+/// that the predicate tests, each by its steps, keys and `[index]`es joined by dots, in the
+/// order written.
+pub(crate) fn guarded(guard: &Guard) -> Value {
+    match guard {
+        Guard::Expression(expression) => json!({"expression": expression.text()}),
+        Guard::Predicate(predicate) => {
+            let subjects: Vec<String> = predicate
+                .subjects()
+                .iter()
+                .map(|path| {
+                    let steps: Vec<String> = path
+                        .steps()
+                        .iter()
+                        .map(|step| match step {
+                            Step::Key(key) => key.clone(),
+                            Step::Index(index) => format!("[{index}]"),
+                        })
+                        .collect();
+                    steps.join(".")
+                })
+                .collect();
+            json!({"predicate": subjects})
+        }
+    }
+}
 
 /// Returns a finding at `at` with `message`, as [`refused`] gives one.
 pub(crate) fn found(at: &str, message: &str) -> (String, String) {

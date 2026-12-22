@@ -7,7 +7,7 @@ one attempt makes its body, outside a worker, is in `test_handlers_attempt.py` a
 """
 
 import pytest
-from desk import Desk, answered
+from desk import ACCEPTED, Desk
 from jobs import ENDING, by_call, calls, job, jobs, take
 from pydantic import BaseModel, ConfigDict, Field
 from shop import EXAMPLES, ORDER, Order, Slip, same
@@ -38,17 +38,13 @@ async def closes(_job: Job, config: Order) -> Slip:
     raise Closed(closed, retryable=True, details=Window(opensAt="09:00"), retry_after_seconds=60.5)
 
 
-# A settlement's answer that takes it.
-ACCEPTED = answered(200, {"verdict": "accepted"})
-
-
 @pytest.fixture(autouse=True)
 def started(monkeypatch: pytest.MonkeyPatch) -> None:
     """Starts each worker's program with no argument."""
     monkeypatch.setattr("sys.argv", ["worker"])
 
 
-def test_a_stated_failure_is_settled_as_its_kind_states_it(desk: Desk) -> None:
+def test_a_raised_stated_failure_is_settled_as_its_kind_states_it(desk: Desk) -> None:
     """An attempt whose code fails with a failure that its kind states settles it, through a worker.
 
     Scenario: a worker that carries `shop.close@1` is handed a job, whose code finds the desk

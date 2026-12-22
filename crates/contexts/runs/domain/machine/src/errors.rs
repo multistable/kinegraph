@@ -3,7 +3,7 @@
 
 use graphs::{EngineErrorType, Name};
 use pointer::Pointer;
-use runs::{Error, Status};
+use runs::{Error, Status, Violation};
 use serde_json::{Map, Value, json};
 
 /// Returns `nodes`, the ids of nodes in the order given, as the `details` of a run's error hold them (errors §3.3).
@@ -65,5 +65,41 @@ pub(crate) fn ended(status: Status) -> Error {
         error_type: EngineErrorType::RunEnded.error_type(),
         message: "The firing was still running when its run ended.".to_owned(),
         details: Some(Map::from_iter([("status".to_owned(), json!(status))])),
+    }
+}
+
+/// Returns `violation` as the `details` of an error hold it, as its type writes itself: `at`, `expected` and `found` (errors §1).
+fn violation_details(violation: &Violation) -> Map<String, Value> {
+    match serde_json::to_value(violation) {
+        Ok(Value::Object(details)) => details,
+        // A violation is written as an object of three texts, which serde never fails to write.
+        Ok(_) | Err(_) => Map::new(),
+    }
+}
+
+/// Returns the error of a firing whose configuration, with its reads resolved, does not pass its kind's `config` (errors §3.1, types §2.5). Its `details` are the violation, with `at` counted from the configuration.
+pub(crate) fn config_violated(violation: &Violation) -> Error {
+    Error {
+        error_type: EngineErrorType::ConfigViolated.error_type(),
+        message: "The node's configuration does not pass its kind's schema.".to_owned(),
+        details: Some(violation_details(violation)),
+    }
+}
+
+/// Returns the error of an attempt whose result does not pass the schema of `main` (errors §3.1, types §2.5). Its `details` are the violation, with `at` counted from the result.
+pub(crate) fn result_violated(violation: &Violation) -> Error {
+    Error {
+        error_type: EngineErrorType::ResultViolated.error_type(),
+        message: "The attempt's result does not pass the schema of its port.".to_owned(),
+        details: Some(violation_details(violation)),
+    }
+}
+
+/// Returns the error of an attempt whose failure does not pass what its kind states (errors §3.1, §4). Its `details` are the violation, with `at` counted from the failure.
+pub(crate) fn failure_violated(violation: &Violation) -> Error {
+    Error {
+        error_type: EngineErrorType::FailureViolated.error_type(),
+        message: "The attempt's failure does not pass what its kind states.".to_owned(),
+        details: Some(violation_details(violation)),
     }
 }

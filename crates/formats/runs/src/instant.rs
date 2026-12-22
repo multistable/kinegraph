@@ -5,6 +5,7 @@
 
 use std::fmt;
 use std::str::FromStr;
+use std::time::Duration;
 
 use jiff::SignedDuration;
 use jiff::civil::DateTime;
@@ -31,23 +32,25 @@ pub enum NotAnInstant {
 }
 
 impl Instant {
-    /// Returns the instant `seconds` later, or the last instant that can be written, the last nanosecond of the year 9999, where that would be past it.
+    /// Returns the instant `by` later, to the nanosecond, or the last instant that can be written, the last nanosecond of the year 9999, where that would be past it.
     ///
     /// # Examples
     ///
     /// ```
+    /// use std::time::Duration;
+    ///
     /// use kinegraph_runs::{Instant, NotAnInstant};
     ///
     /// let at: Instant = "2026-12-21T09:30:00.25Z".parse()?;
-    /// assert_eq!(at.later_by(86_400).to_string(), "2026-12-22T09:30:00.25Z");
+    /// let day = Duration::from_hours(24);
+    /// assert_eq!(at.later_by(day).to_string(), "2026-12-22T09:30:00.25Z");
     /// # Ok::<(), NotAnInstant>(())
     /// ```
     #[must_use]
-    pub fn later_by(self, seconds: u32) -> Self {
-        Self(
-            self.0
-                .saturating_add(SignedDuration::from_secs(i64::from(seconds))),
-        )
+    pub fn later_by(self, by: Duration) -> Self {
+        // A duration past the longest that jiff holds is past the last instant from any instant, so it is taken as that longest one, and the move saturates.
+        let by = SignedDuration::try_from(by).unwrap_or(SignedDuration::MAX);
+        Self(self.0.saturating_add(by))
     }
 
     /// Returns the seconds from `earlier` to this instant, as a number (types §2.6), less than 0 where `earlier` is after this instant. Where the two are a whole number of seconds apart it is that integer. Otherwise it is the nearest double to the seconds, so that past about 104 days apart a fraction of some nanoseconds is lost; and where that double has no fraction, it is given as the integer that it is, since `1` and `1.0` are one value.
