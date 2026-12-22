@@ -66,6 +66,7 @@ deployed-spaces = { package = "kinegraph-deployed-spaces", path = "crates/contex
 found = { package = "kinegraph-found", path = "crates/utils/found" }
 graphs = { package = "kinegraph-graphs", path = "crates/formats/graphs" }
 json-strategies = { package = "kinegraph-json-strategies", path = "crates/utils/json-strategies" }
+jsonata = { package = "kinegraph-jsonata", path = "crates/mechanisms/jsonata" }
 listen = { package = "kinegraph-listen", path = "crates/utils/listen" }
 nesting = { package = "kinegraph-nesting", path = "crates/utils/nesting" }
 output = { package = "kinegraph-output", path = "crates/formats/output" }

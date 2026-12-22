@@ -2,46 +2,68 @@
 //! The end (machine §5.10, foundations §2.3): a run that is quiet ends, with the first final status that applies, and the step asks `finish`.
 
 use check::Graph;
-use graphs::Name;
+use graphs::{Name, OnError};
 use runs::{Command, Ended, Phase, Reached, State, Status};
 use serde_json::{Map, Value};
 
 use crate::phase::advance;
+use crate::reading::output_sources;
+use crate::values::{output, resolve};
 use crate::{errors, finish_key};
 
 /// Returns how the run of `state` ends, or none while it is not quiet: while a job or a timer is open.
 ///
 /// It is given a state as a step leaves it once it has fired all that is ready, so nothing in it is ready, and quiet is then that nothing is open (machine §5.10). Given a state with a firing still ready, it would read that firing as stalled. It is public so that the status that a step stores can be worked out again from a state (law L11).
 ///
-/// The ending is the first of foundations §2.3's list that applies. A run that has a firing not settled has stalled, and fails with `run.stalled`, naming the nodes in the document's order. Otherwise it completes, with the document's output, or an empty object where the document leaves it out (document §6). The other endings of the list, a stop, a failure that nothing answered and an output that cannot be worked out, come with what makes them.
+/// The ending is the first of foundations §2.3's list that applies. A run that has a firing not settled has stalled, and fails with `run.stalled`. One in which a firing failed whose node does not say `on_error: continue` fails with `run.unanswered_failure`: a node that says so answers for its own. Each names its nodes in the document's order. Otherwise the output is worked out, over the run's input and its nodes (document §6): where it gives a value, the run completes with it, or with an empty object where the document leaves the output out; where an expression of it fails as it runs, or it is an expression that gives no value, the run fails with `run.no_output`, at the expression's position. The first ending of the list, a stop, comes with what makes it.
 #[must_use]
 pub fn ending(graph: &Graph, state: &State) -> Option<Ended> {
     if !(state.jobs.is_empty() && state.timers.is_empty()) {
         return None;
     }
-    let unsettled: Vec<Name> = graph
-        .nodes()
-        .iter()
-        .filter(|node| {
-            state
-                .firings
-                .iter()
-                .any(|(firing, reached)| firing.node == *node.id() && !reached.phase().is_settled())
-        })
-        .map(|node| node.id().clone())
-        .collect();
-    Some(if unsettled.is_empty() {
-        Ended::Completed {
-            output: graph
-                .output()
-                .cloned()
-                .unwrap_or_else(|| Value::Object(Map::new())),
-        }
-    } else {
-        Ended::Failed {
+    let holding = |holds: &dyn Fn(&check::Node, &Reached) -> bool| -> Vec<Name> {
+        graph
+            .nodes()
+            .iter()
+            .filter(|node| {
+                state
+                    .firings
+                    .iter()
+                    .any(|(firing, reached)| firing.node == *node.id() && holds(node, reached))
+            })
+            .map(|node| node.id().clone())
+            .collect()
+    };
+    let unsettled = holding(&|_, reached| !reached.phase().is_settled());
+    if !unsettled.is_empty() {
+        return Some(Ended::Failed {
             error: errors::stalled(&unsettled),
-        }
-    })
+        });
+    }
+    let unanswered = holding(&|node, reached| {
+        reached.phase() == Phase::Failed && node.on_error() == OnError::FailRun
+    });
+    if !unanswered.is_empty() {
+        return Some(Ended::Failed {
+            error: errors::unanswered(&unanswered),
+        });
+    }
+    let Some(written) = graph.output() else {
+        return Some(Ended::Completed {
+            output: Value::Object(Map::new()),
+        });
+    };
+    Some(
+        match resolve(written, &output(), &output_sources(graph, state)) {
+            Ok(Some(output)) => Ended::Completed { output },
+            Ok(None) => Ended::Failed {
+                error: errors::no_output(&output()),
+            },
+            Err(failed) => Ended::Failed {
+                error: errors::no_output(&failed.position),
+            },
+        },
+    )
 }
 
 /// Ends the run of `state` where it is quiet, and returns the step's `finish`; or nothing where it is not quiet.
