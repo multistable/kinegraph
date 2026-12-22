@@ -22,9 +22,9 @@ fn stated_as(found: &Kept, given: Kept) -> Result<(), Unmade> {
     deploy(&stated, &Live::default(), &[given]).map(|_| ())
 }
 
-/// Texts given back under a revision's digest that are not that revision's make nothing, and are said apart from any refusal: another manifest, another document, or a document of another name, whether the check takes it or refuses it.
+/// Texts given back under a revision's digest that are not that revision's make nothing, and are said apart from any refusal: another manifest, another document, or a document that does not name the workflow, by another name, whether the check takes it or refuses it, or by none.
 ///
-/// Scenario: a revision of `refunds` that names `shop.pay@1` is kept; a deployment states a document of `alpha` that the check refuses, and then the revision by its digest, and is given back, under that digest, the texts with another manifest of `shop.pay@1`, those of another document of `refunds`, those of a document of `orders`, and those of a document of `orders` that the check refuses.
+/// Scenario: a revision of `refunds` that names `shop.pay@1` is kept; a deployment states a document of `alpha` that the check refuses, and then the revision by its digest, and is given back, under that digest, the texts with another manifest of `shop.pay@1`, those of another document of `refunds`, those of a document of `orders`, those of a document of `orders` that the check refuses, and those of its document with no `name`.
 ///
 /// Expected behavior:
 /// - each makes nothing, and is `KeptAstray` of `refunds` with the digest stated, and not the refusal of `alpha`.
@@ -47,12 +47,19 @@ fn texts_that_make_another_revision_make_nothing_and_are_no_refusal() {
         document: astray("orders").to_string(),
         ..found.clone()
     };
+    let mut nameless = paying("refunds", &json!(1));
+    nameless.as_object_mut().unwrap().remove("name");
+    let no_name = Kept {
+        document: nameless.to_string(),
+        ..found.clone()
+    };
 
     for given in [
         other_manifest,
         other_document,
         other_name,
         other_name_refused,
+        no_name,
     ] {
         assert_eq!(
             stated_as(&found, given.clone()),
