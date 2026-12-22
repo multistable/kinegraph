@@ -91,7 +91,7 @@ fn a_wait_s_timer_settles_it_and_emits_when_it_resumed_and_how_long_it_waited() 
     assert_eq!(
         made.state.firings[&firing("hold")],
         Reached::Succeeded {
-            active: active.clone()
+            ports: active.clone()
         }
     );
     let token = made
@@ -112,7 +112,7 @@ fn a_wait_s_timer_settles_it_and_emits_when_it_resumed_and_how_long_it_waited() 
     }));
     assert_eq!(
         made.state.firings[&firing("done")],
-        Reached::Succeeded { active }
+        Reached::Succeeded { ports: active }
     );
     assert_eq!(made.state.status, Status::Completed);
     assert_eq!(
@@ -164,7 +164,7 @@ fn an_occurrence_that_names_nothing_open_changes_nothing() {
 fn a_timer_that_fires_for_a_closed_firing_changes_nothing() {
     let closed_phases = [
         Reached::Succeeded {
-            active: BTreeSet::from([Name::main()]),
+            ports: BTreeSet::from([Name::main()]),
         },
         Reached::Failed {
             error: runs::Error {

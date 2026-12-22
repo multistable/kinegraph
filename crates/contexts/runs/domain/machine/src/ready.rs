@@ -106,7 +106,7 @@ pub(crate) fn succeeded_on_main(firing: &Firing, payload: Value) -> (Reached, To
         payload,
     };
     let succeeded = Reached::Succeeded {
-        active: BTreeSet::from([Name::main()]),
+        ports: BTreeSet::from([Name::main()]),
     };
     (succeeded, token)
 }
@@ -120,7 +120,7 @@ fn transformed(
     sources: Map<String, Value>,
 ) -> Reached {
     match resolve(
-        &transform.value().written(),
+        transform.value(),
         &transform_value(place),
         &Value::Object(sources),
     ) {
@@ -155,7 +155,7 @@ fn chose(
                 payload: payload.clone(),
             }));
             Reached::Succeeded {
-                active: active.into_iter().collect(),
+                ports: active.into_iter().collect(),
             }
         }
         Err(failed) => Reached::Failed {
@@ -236,7 +236,7 @@ fn read(graph: &Graph, state: &State, edge: &Edge) -> Option<EdgeState> {
         ErrorEdge::Absent
     };
     let active = match source {
-        Reached::Succeeded { active } => active.contains(edge.port()),
+        Reached::Succeeded { ports } => ports.contains(edge.port()),
         Reached::Pending
         | Reached::Running
         | Reached::Failed { error: _ }

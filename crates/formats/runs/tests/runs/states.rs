@@ -47,7 +47,7 @@ fn state() -> Option<State> {
             (root("audit"), Reached::Cancelled),
             (root("check"), Reached::Pending),
             (root("notify"), Reached::UpstreamFailed),
-            (root("on_order"), Reached::Succeeded { active: main }),
+            (root("on_order"), Reached::Succeeded { ports: main }),
             (root("on_return"), Reached::Skipped),
             (root("pause"), Reached::Running),
             (root("refund"), Reached::Failed { error: declined }),
@@ -99,7 +99,7 @@ fn state() -> Option<State> {
 fn literal() -> Value {
     let firing = |node: &str, phase: &str| json!({"node": node, "tag": "[]", "phase": phase});
     let succeeded =
-        json!({"node": "on_order", "tag": "[]", "phase": "succeeded", "active": ["main"]});
+        json!({"node": "on_order", "tag": "[]", "phase": "succeeded", "ports": ["main"]});
     let error = json!({"type": "shop.declined", "message": "The card was declined."});
     let failed = json!({"node": "refund", "tag": "[]", "phase": "failed", "error": error});
     json!({
@@ -221,11 +221,11 @@ fn a_state_that_is_not_written_so_is_refused() {
         ),
         (
             "active ports out of order",
-            with("/firings/3/active", json!(["main", "a"])),
+            with("/firings/3/ports", json!(["main", "a"])),
         ),
         (
             "an active port named twice",
-            with("/firings/3/active", json!(["main", "main"])),
+            with("/firings/3/ports", json!(["main", "main"])),
         ),
         (
             "a token's id that the build does not know",

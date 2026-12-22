@@ -223,7 +223,7 @@ fn tally(
                     seen.insert("a switch failed".to_owned());
                 }
             }
-            runs::Reached::Succeeded { active } => {
+            runs::Reached::Succeeded { ports: active } => {
                 if let Some(choice) = choice {
                     seen.insert(format!("a switch under {:?}", choice.mode()));
                     seen.insert(
