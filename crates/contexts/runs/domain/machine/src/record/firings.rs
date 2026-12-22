@@ -7,7 +7,7 @@ use std::num::NonZeroU64;
 use check::Graph;
 use graphs::Name;
 use runs::record::{Attempt, Firing, OutsideWork, Phase};
-use runs::{Command, Failure, Instant, Occurrence, Reached, Settlement, Tag};
+use runs::{Command, Failure, Instant, Occurrence, Reached, Settlement, Tag, Taken};
 
 use super::stamped;
 use crate::attempts::{Judged, effect_of, judged};
@@ -17,7 +17,7 @@ use crate::{Step, attempt_key, job_key};
 ///
 /// Each firing's phase is the state's, with the instants that the record keeps: a firing that starts in a step started at its `now`, and one that settles in a step settled at its `now`, which the firing keeps after. A firing that both started and settled in one step started and settled at the same instant.
 ///
-/// A firing's work is written once its job opens, from the configuration and the secrets that the `run` of its first attempt carries, and kept after the job closes. Each `run` that the step asks for adds its attempt. An `attempt_settled` of the newest attempt at an open job ends that attempt at `now`, with the failure that the step made of its settlement: none for a result that passes, the worker's failure where it passes what the kind states, and the engine's where the settlement does not pass. A firing that fails before its first attempt, as one whose configuration fails does, has no work: no job was opened for it.
+/// A firing's work is written once its job opens, from the configuration and the secrets that the `run` of its first attempt carries, and kept after the job closes. Each `run` that the step asks for adds its attempt. An `attempt_settled` that the step took, as the state's taken ids say, ends the newest attempt at `now` where it is that attempt's and the attempt has not ended, with the failure that the step made of its settlement: none for a result that passes, the worker's failure where it passes what the kind states, and the engine's where the settlement does not pass. One that the step did not take ends nothing: a settlement that arrives after its firing was cancelled changes no state, so it changes no record either. A firing that fails before its first attempt, as one whose configuration fails does, has no work: no job was opened for it.
 pub(super) fn written(
     before: &[Firing],
     graph: &Graph,
@@ -53,7 +53,7 @@ pub(super) fn written(
         .collect()
 }
 
-/// Returns the work of the firing `firing` after `step`, made at `now` from `occurrence`, where the record before held `work` of it: the attempt that the step settled ended, and each attempt that it asks `run` for added, the first with the configuration and the secrets that its `run` carries.
+/// Returns the work of the firing `firing` after `step`, made at `now` from `occurrence`, where the record before held `work` of it: the attempt whose settlement the step took ended, and each attempt that it asks `run` for added, the first with the configuration and the secrets that its `run` carries.
 fn work(
     mut work: Option<OutsideWork>,
     firing: &runs::Firing,
@@ -69,6 +69,9 @@ fn work(
             settlement,
         },
     ) = (work.as_mut(), occurrence)
+        && (step.state.taken).contains(&Taken::AttemptSettled {
+            key: settled.clone(),
+        })
     {
         let job = job_key(&step.state.run, &firing.node, &firing.tag);
         if let Some(newest) = work.attempts.last_mut().filter(|newest| {

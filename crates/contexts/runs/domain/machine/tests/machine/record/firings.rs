@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use super::{attempt, configuration, failure_of, firing, hour, ports, recorded, records, seen};
 use crate::effects::{refund, refunding};
 use crate::settlements::{Again, failure, refunds};
-use crate::{graph, graph_beside, settled, started};
+use crate::{graph, graph_beside, settled, started, step_at};
 
 /// A firing keeps the instant at which it started and the one at which it settled; one that starts and settles in one step does both at its instant, and a firing that did no work has no instant.
 ///
@@ -183,12 +183,12 @@ fn each_firing_is_written_at_the_phase_that_the_state_holds() {
 
 /// A run that is cancelled is written `cancelled`, with the instant of the step that asked `finish`, and each firing that the state shows cancelled is written so: with the instant at which it started where it had, and none where it had not, at the instant of the first step that shows it cancelled, keeping its work (foundations §2.4).
 ///
-/// Scenario: a run of `refunding` starts at 09:30, and `refund`'s attempt 1 is asked for. This build's machine makes no step that cancels, so the step at 10:30 is made from the start's by hand: `refund` and `after` cancelled, no job open, the run's status `cancelled`, and `finish` asked with `cancelled`, for an occurrence that names nothing in the run. At 11:30 the same state is handed over again, with no command.
+/// Scenario: a run of `refunding` starts at 09:30, and `refund`'s attempt 1 is asked for. This build's machine makes no step that cancels, so the step at 10:30 is made from the start's by hand: `refund` and `after` cancelled, no job open, the run's status `cancelled`, and `finish` asked with `cancelled`, for an occurrence that names nothing in the run. At 11:30 attempt 1 settles late, with a result that passes, and the machine makes the step of that settlement from the cancelled state.
 ///
 /// Expected behavior:
 /// - at 10:30, the run is `cancelled`, ended at 10:30, and waits for nothing;
-/// - `refund` is cancelled, started at 09:30 and ended at 10:30, with its work and its attempt 1 as they were; `after`, which never started, is cancelled at 10:30 with no `started_at`; `start` is as it was;
-/// - at 11:30, the record is the one at 10:30, with its number.
+/// - `refund` is cancelled, started at 09:30 and ended at 10:30, with its work and its attempt 1 as they were, not ended; `after`, which never started, is cancelled at 10:30 with no `started_at`; `start` is as it was;
+/// - at 11:30, the step changes no state, and the record is the one at 10:30, with its number: the late settlement ends no attempt.
 #[test]
 fn a_cancelled_run_and_its_cancelled_firings_are_written_so() {
     let graph = refunds(&json!({}));
@@ -203,15 +203,11 @@ fn a_cancelled_run_and_its_cancelled_firings_are_written_so() {
     state.jobs.clear();
     state.status = runs::Status::Cancelled;
     let cancelled = Step {
-        state: state.clone(),
+        state,
         commands: vec![runs::Command::Finish {
             key: kinegraph_machine::finish_key(&RunId("r1".to_owned())),
             ended: Ended::Cancelled,
         }],
-    };
-    let quiet = Step {
-        state,
-        commands: Vec::new(),
     };
     let nothing = Occurrence::TimerFired {
         key: runs::TimerKey("nothing".to_owned()),
@@ -236,6 +232,9 @@ fn a_cancelled_run_and_its_cancelled_firings_are_written_so() {
         }
     );
     assert_eq!(firing(&after, "start"), firing(first, "start"));
-    let again = Record::after(Some(&after), &graph, &nothing, hour(2), &quiet, &seen);
+    let late = settled("refund", 1, Settlement::Result(json!({"refund_id": "x1"})));
+    let quiet = step_at(&graph, Some(&cancelled.state), &late, hour(2)).unwrap();
+    assert_eq!(quiet.state, cancelled.state);
+    let again = Record::after(Some(&after), &graph, &late, hour(2), &quiet, &seen);
     assert_eq!(again, after);
 }
