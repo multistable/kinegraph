@@ -211,10 +211,10 @@ fn a_settlement_is_judged_against_what_its_kind_states() {
 
 /// After a failed attempt another is asked for under the job's key where the failure allows one and fewer than `attempts` were made, not before its wait: `first_seconds` before the second, `factor` times longer before each after, or the wait that the failure names where it is longer (machine §5.3, errors §3.1).
 ///
-/// Scenario: `refund` tries three times, the second a second and a half after the first and twice that before the third. Attempt 1 fails with a `shop.busy` that may be tried again, an hour after the start; attempt 2 with one that names a wait of 10 seconds, an hour later; attempt 3 with one more. Apart: attempt 1 fails with a `shop.busy` that may not be tried again; with a result that does not pass; and with a failure that does not pass and says another attempt could help, and with one that says it could not.
+/// Scenario: `refund` tries three times, the second a second and a half after the first and twice that before the third. Attempt 1 fails with a `shop.busy` that may be tried again, an hour after the start; attempt 2, an hour later, with one that names a wait of 1 second and, apart, with one that names 10 seconds; attempt 3 with one more. Apart: attempt 1 fails with a `shop.busy` that may not be tried again; with a result that does not pass; and with a failure that does not pass and says another attempt could help, and with one that says it could not.
 ///
 /// Expected behavior:
-/// - after attempt 1, the step asks `run` for attempt 2 of the same job, given the same configuration, not before 1.5 s after its instant; after attempt 2, for attempt 3, not before 10 s after, since the failure's wait is longer than 3 s; after attempt 3 the firing fails with its error, as `attempts` were made;
+/// - after attempt 1, the step asks `run` for attempt 2 of the same job, given the same configuration, not before 1.5 s after its instant; after attempt 2, for attempt 3, not before 3 s after its instant where the failure named 1 s, and 10 s after where it named 10 s, which is longer; after attempt 3 the firing fails with its error, as `attempts` were made;
 /// - the job stays open, with its newest attempt, until then;
 /// - a failure that may not be tried again fails the firing at once; a result that does not pass is tried again, and a failure that does not pass is tried again as it said.
 #[test]
@@ -246,23 +246,26 @@ fn another_attempt_follows_a_failure_that_allows_one_after_its_wait() {
         Some(2)
     );
     assert_eq!(reached(&first.state, "refund"), &Reached::Running);
-    let second = step_at(
-        &graph,
-        Some(&first.state),
-        &settled(2, busy(Again::After(Duration::from_secs(10)))),
-        hour(2),
-    )
-    .unwrap();
-    assert_eq!(
-        runs(&second)
-            .iter()
+    let after_second = |again| {
+        let made = step_at(
+            &graph,
+            Some(&first.state),
+            &settled(2, busy(again)),
+            hour(2),
+        )
+        .unwrap();
+        let asked: Vec<_> = (runs(&made).iter())
             .map(|run| (run.attempt.get(), run.not_before))
-            .collect::<Vec<_>>(),
-        vec![(3, hour(2).later_by(Duration::from_secs(10)))]
-    );
+            .collect();
+        (asked, made.state)
+    };
+    let (asked, _) = after_second(Again::After(Duration::from_secs(1)));
+    assert_eq!(asked, vec![(3, hour(2).later_by(Duration::from_secs(3)))]);
+    let (asked, second) = after_second(Again::After(Duration::from_secs(10)));
+    assert_eq!(asked, vec![(3, hour(2).later_by(Duration::from_secs(10)))]);
     let third = step_at(
         &graph,
-        Some(&second.state),
+        Some(&second),
         &settled(3, busy(Again::May)),
         hour(3),
     )
