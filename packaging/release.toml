@@ -71,8 +71,9 @@ buildkit = "mirror.gcr.io/moby/buildkit:v0.35.2@sha256:806a47f64ca083ba572996293
 # 19 to 22 December 2026, 36 of 230 Apple-silicon jobs got none, and no Intel one
 # missed. Only the run needs Apple silicon. Both macOS 15 runners, `macos-15` and
 # `macos-15-intel`, are deprecated from 2 August 2027 and retired on 29 November 2027
-# (https://github.com/actions/runner-images/issues/15456): by then both platforms move
-# to newer runners, and the build back to Apple silicon or to another that builds for it.
+# (https://github.com/actions/runner-images/issues/15456): by then neither label exists,
+# so each macOS platform needs another runner, and the build goes back to Apple silicon
+# or to another runner that builds for it.
 [[platform]]
 target = "aarch64-apple-darwin"
 runner = "macos-15"
