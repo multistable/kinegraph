@@ -23,11 +23,11 @@ PROGRAM = '''
 import asyncio
 import sys
 
-from kinegraph import Job, Worker, effect, worker
+from kinegraph import Job, Worker, effect, serving
 from shop import EXAMPLES, Order, Slip
 
-worker._BEAT_SECONDS = 0.05
-worker._FIRST_WAIT = 1.0
+serving._BEAT_SECONDS = 0.05
+serving._FIRST_WAIT = 1.0
 
 
 @effect("shop.wait@1", examples=EXAMPLES)

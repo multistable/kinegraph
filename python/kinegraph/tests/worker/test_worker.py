@@ -22,7 +22,7 @@ from pydantic import JsonValue
 from schemas import schema, validate
 from shop import EXAMPLES, ORDER, Keyed, Slip, plain
 
-from kinegraph import Example, Job, NotServed, effect, worker
+from kinegraph import Example, Job, NotServed, effect, serving
 from kinegraph.runs.calls import Take
 from kinegraph.server import NotStarted
 from kinegraph.worker import Worker
@@ -231,7 +231,7 @@ def test_a_worker_beats_within_its_page_and_waits_as_its_module_says() -> None:
     - the beat's interval is 30 seconds at most, as worker §4 asks;
     - the first wait is 1 second, and the last 30, as the module says.
     """
-    stated = vars(worker)
+    stated = vars(serving)
 
     assert stated["_BEAT_SECONDS"] <= BEAT_AT_MOST
     assert (stated["_FIRST_WAIT"], stated["_LAST_WAIT"]) == (1.0, 30.0)
@@ -268,7 +268,7 @@ def test_a_field_of_take_with_no_whole_least_and_most_is_refused_where_it_is_rea
         monkeypatch.setattr(Take.model_fields[field], "metadata", metadata)
 
     with pytest.raises(TypeError) as refused:
-        vars(worker)["_bounds"](field)
+        vars(serving)["_bounds"](field)
 
     assert str(refused.value) == (
         f"`Take.{field}` states no whole least and most, as `ge` and `le`, for the worker"
