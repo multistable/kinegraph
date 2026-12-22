@@ -16,6 +16,7 @@ members = [
     "crates/formats/access",
     "crates/formats/graphs",
     "crates/formats/output",
+    "crates/formats/rehearsals",
     "crates/formats/releases",
     "crates/formats/runs",
     "crates/hosts/kinegraph",
@@ -74,6 +75,7 @@ output = { package = "kinegraph-output", path = "crates/formats/output" }
 pointer = { package = "kinegraph-pointer", path = "crates/utils/pointer" }
 predicate = { package = "kinegraph-predicate", path = "crates/mechanisms/predicate" }
 principals = { package = "kinegraph-principals", path = "crates/contexts/access/domain/principals" }
+rehearsals = { package = "kinegraph-rehearsals", path = "crates/formats/rehearsals" }
 releases = { package = "kinegraph-releases", path = "crates/formats/releases" }
 requests = { package = "kinegraph-requests", path = "crates/contexts/access/api/requests" }
 runs = { package = "kinegraph-runs", path = "crates/formats/runs" }

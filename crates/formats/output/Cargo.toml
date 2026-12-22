@@ -12,13 +12,15 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# found says the kind of value that `malformed` found, as a violation says it, and
-# releases gives the refusal of a deployment, which `deployment_refused` holds.
+# found says the kind of value that `malformed` found, as a violation says it,
+# releases gives the refusal of a deployment, which `deployment_refused` holds, and
+# rehearsals gives a scenario and what a rehearsal gives, whose schemas `generated` writes.
 [dependencies]
 access.workspace = true
 found.workspace = true
 graphs.workspace = true
 pointer.workspace = true
+rehearsals.workspace = true
 releases.workspace = true
 runs.workspace = true
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }

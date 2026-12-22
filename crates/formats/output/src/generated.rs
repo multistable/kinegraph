@@ -7,6 +7,7 @@ use std::borrow::Cow;
 
 use access::Whoami;
 use graphs::{Document, LockFile, Manifest};
+use rehearsals::{Rehearsed, Scenario, ScenarioRefusal};
 use runs::{Beat, BeatReply, SecretNotFound, Settle, SettleReply, Take, TakeReply, record};
 use schemars::transform::RecursiveTransform;
 use schemars::{JsonSchema, Schema, SchemaGenerator, generate::SchemaSettings, json_schema};
@@ -64,6 +65,14 @@ pub fn generated() -> Vec<Generated> {
             text: read_past(&schema::<RecordParts>()),
         },
         Generated {
+            path: "contracts/schemas/rehearsal.v1.json",
+            text: read_past(&schema::<Rehearsal>()),
+        },
+        Generated {
+            path: "contracts/schemas/scenario.v1.json",
+            text: schema::<Scenario>(),
+        },
+        Generated {
             path: "contracts/schemas/whoami.v1.json",
             text: schema::<Whoami>(),
         },
@@ -119,6 +128,25 @@ impl JsonSchema for RecordParts {
                 generator.subschema_for::<record::Run>(),
                 generator.subschema_for::<record::Firing>(),
                 generator.subschema_for::<record::Token>(),
+            ],
+        })
+    }
+}
+
+/// What a rehearsal gives, and the refusal of a scenario, which one file states (scenario §6), each under `$defs`, where a reader takes the one that it reads.
+struct Rehearsal;
+
+impl JsonSchema for Rehearsal {
+    fn schema_name() -> Cow<'static, str> {
+        "Rehearsal".into()
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "description": "What a rehearsal gives, and the refusal of a scenario that does not fit its document (scenario §6), each under `$defs`. A reply is judged by the definition of its own; either passes this one. Of the cases that the page names, this file states those that a rehearsal gives so far; each other is added with what first gives it (API §9).",
+            "anyOf": [
+                generator.subschema_for::<Rehearsed>(),
+                generator.subschema_for::<ScenarioRefusal>(),
             ],
         })
     }

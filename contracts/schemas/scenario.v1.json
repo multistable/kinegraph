@@ -1,0 +1,504 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "scenario": {
+      "type": "integer",
+      "const": 1,
+      "description": "The version of this format, which is `1`."
+    },
+    "name": {
+      "$ref": "#/$defs/ScenarioName",
+      "description": "The scenario's name, by which a result names it."
+    },
+    "description": {
+      "type": "string",
+      "description": "What the scenario shows, for whoever reads it."
+    },
+    "document": {
+      "type": "string",
+      "description": "The path of the document that is rehearsed, from the scenario's own folder. It is checked beside its project's lock file (manifest §5)."
+    },
+    "space": {
+      "description": "The name that the source `space` reads (document §4). It is `rehearsal` where left out.",
+      "$ref": "#/$defs/Space"
+    },
+    "at": {
+      "description": "The instant at which the run starts (types §2.6). It is `2000-01-01T00:00:00Z` where left out.",
+      "$ref": "#/$defs/Instant"
+    },
+    "trigger": {
+      "description": "The id of the trigger that the run starts from. A document with one trigger needs none.",
+      "$ref": "#/$defs/Name"
+    },
+    "event": {
+      "description": "The trigger's event. It is an empty object where left out."
+    },
+    "stand_ins": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[A-Za-z0-9_-]+$": {
+          "$ref": "#/$defs/StandIn"
+        }
+      },
+      "description": "What is answered for a node's work, by the node's id (§2)."
+    },
+    "arrivals": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Arrival"
+      },
+      "description": "What reaches the run from outside while it runs, in the order in which a rehearsal owes it (§3, §4)."
+    },
+    "expect": {
+      "description": "What must have happened (§5). A scenario with none has no difference to find.",
+      "$ref": "#/$defs/Expect"
+    }
+  },
+  "required": [
+    "scenario",
+    "name",
+    "document"
+  ],
+  "description": "A scenario (scenario §1): the document that it rehearses, how the run starts, what is answered for each node's work, what reaches the run while it runs, and what must have happened.",
+  "title": "Scenario",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ScenarioName": {
+      "type": "string",
+      "description": "A scenario's name, by which a result names it (scenario §1). It is any text, compared as it is written."
+    },
+    "Space": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$",
+      "description": "The name of a space: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most (principals §1)."
+    },
+    "Instant": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{0,8}[1-9])?Z$",
+      "description": "An instant, as the engine writes it: text in the form of RFC 3339, in UTC, written `YYYY-MM-DDTHH:MM:SSZ`, with a fraction of a second of 1 to 9 digits, the last of them not `0`, after the seconds where it has one; its seconds are `00` to `59` (types §2.6). It names an instant to the nanosecond."
+    },
+    "Name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "description": "A name in a document: letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too."
+    },
+    "StandIn": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Answer",
+          "description": "An effect's, or a placeholder's: one answer, which every attempt takes."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "attempts": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Answer"
+              },
+              "description": "The answers, at least one.",
+              "minItems": 1
+            }
+          },
+          "required": [
+            "attempts"
+          ],
+          "description": "An effect's, or a placeholder's: an answer for each attempt. Attempt 1 takes the list's first answer, attempt 2 its second, and an attempt past the list's end takes its last."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "emits": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Emission"
+              },
+              "description": "The emissions, in the order in which a rehearsal owes them for one command (§4)."
+            }
+          },
+          "required": [
+            "emits"
+          ],
+          "description": "A process's or a call's: what the firing emits, and when. A stand-in with no emission on a port that closes leaves its firing open."
+        }
+      ],
+      "description": "What a scenario answers for one node's work (scenario §2). Each firing of the node is answered from it."
+    },
+    "Answer": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "output": {
+              "description": "The payload that the attempt gives for `main`."
+            }
+          },
+          "required": [
+            "output"
+          ],
+          "description": "The attempt gives a payload for `main`, which must pass the port's schema."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "error": {
+              "$ref": "#/$defs/Failure",
+              "description": "The failure that the attempt ends in, written as a worker writes one (worker §3). Its error type must be one that an attempt of its node can fail with, with details that pass (errors §5)."
+            }
+          },
+          "required": [
+            "error"
+          ],
+          "description": "The attempt fails."
+        }
+      ],
+      "description": "How one attempt at an effect's work ends (scenario §2): with exactly one of the two fields."
+    },
+    "Failure": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/ErrorType",
+          "description": "The error type (errors §2)."
+        },
+        "message": {
+          "type": "string",
+          "description": "Text for a person. Nothing decides by it."
+        },
+        "details": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "An object with the keys that the error type states. An error whose type states none has none."
+        },
+        "retryable": {
+          "type": "boolean",
+          "description": "False where another attempt could not help."
+        },
+        "retry_after_seconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How long to wait before another attempt, in seconds, where what failed said so."
+        }
+      },
+      "required": [
+        "type",
+        "message",
+        "retryable"
+      ],
+      "description": "An error, with whether another attempt could help."
+    },
+    "ErrorType": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
+      "description": "An error type: two or more parts joined by dots, each a lower-case letter and then lower-case letters, digits and `_` (errors §2)."
+    },
+    "Emission": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "port": {
+          "$ref": "#/$defs/Name",
+          "description": "The port that the firing emits on. For a process, one of the node's ports, `failed` among them, where the payload is an error (errors §1). For a call, `completed`, where the payload is the called run's output; `failed`, where it is the called run's error; or the name of an emit that the call has a port for."
+        },
+        "payload": {
+          "description": "What the firing emits there. It is an empty object where left out."
+        },
+        "after_seconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How long after the firing started, in seconds. It is 0 where left out."
+        }
+      },
+      "required": [
+        "port"
+      ],
+      "description": "One emission of a process's or a call's stand-in (scenario §2)."
+    },
+    "Arrival": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "after_seconds": {
+              "type": "number",
+              "minimum": 0,
+              "description": "How long after the run's start, in seconds. It is 0 where left out."
+            },
+            "message": {
+              "$ref": "#/$defs/Message",
+              "description": "The message, as the call `message` takes it."
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "description": "A message, for a receive or for a process; the rehearsal gives the machine a `message`."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "after_seconds": {
+              "type": "number",
+              "minimum": 0,
+              "description": "How long after the run's start, in seconds. It is 0 where left out."
+            },
+            "answer": {
+              "$ref": "#/$defs/Answered",
+              "description": "The answer, as the call `answer` takes it."
+            }
+          },
+          "required": [
+            "answer"
+          ],
+          "description": "A person's answer, to an approval or to a held firing; the rehearsal gives the machine an `answered` or a `hold_answered`."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "after_seconds": {
+              "type": "number",
+              "minimum": 0,
+              "description": "How long after the run's start, in seconds. It is 0 where left out."
+            },
+            "stop": {
+              "$ref": "#/$defs/Stop",
+              "description": "An empty object, since the call `stop` takes nothing but the run."
+            }
+          },
+          "required": [
+            "stop"
+          ],
+          "description": "A request to stop the run; the rehearsal gives the machine a `stop_requested`."
+        }
+      ],
+      "description": "Something that reaches the run at its start and `after_seconds` (scenario §3): a message, a person's answer, or a request to stop, by exactly one of three fields."
+    },
+    "Message": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "receive": {
+              "$ref": "#/$defs/Name",
+              "description": "The receive's name."
+            },
+            "payload": {
+              "description": "What the message carries."
+            },
+            "id": {
+              "type": "string",
+              "description": "The message's id. It is the arrival's number in the list, from 1 and as text, where left out.",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "receive",
+            "payload"
+          ],
+          "description": "To a receive."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "node": {
+              "$ref": "#/$defs/Name",
+              "description": "The process's node."
+            },
+            "tag": {
+              "description": "The firing's tag, written as a record writes one (record §2.2). It is the root tag where left out.",
+              "$ref": "#/$defs/Tag"
+            },
+            "name": {
+              "$ref": "#/$defs/Name",
+              "description": "The message's name."
+            },
+            "payload": {
+              "description": "What the message carries."
+            },
+            "id": {
+              "type": "string",
+              "description": "The message's id. It is the arrival's number in the list, from 1 and as text, where left out.",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "node",
+            "name",
+            "payload"
+          ],
+          "description": "To a process's firing."
+        }
+      ],
+      "description": "A message that a scenario sends (scenario §3, API §7.1): to a receive by its name, or to a process's firing by its node, its tag and the message's name."
+    },
+    "Tag": {
+      "type": "string",
+      "description": "A firing's tag: the text that tells apart the firings of one node in one run (machine §4). It is `[]` for the root tag, and else the JSON list of the node, the port and the id of the token that made it. A worker writes it in its logs as its SHA-256 (worker §2), and reads no part out of it."
+    },
+    "Answered": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "node": {
+          "$ref": "#/$defs/Name",
+          "description": "The firing's node."
+        },
+        "tag": {
+          "description": "The firing's tag, written as a record writes one (record §2.2). It is the root tag where left out.",
+          "$ref": "#/$defs/Tag"
+        },
+        "answer": {
+          "$ref": "#/$defs/AnswerWord",
+          "description": "The answer."
+        },
+        "comment": {
+          "type": "string",
+          "description": "What the person said beside an approval's answer."
+        }
+      },
+      "required": [
+        "node",
+        "answer"
+      ],
+      "description": "A person's answer that a scenario gives (scenario §3, API §7.1): to an approval node's approval or to a held firing, by the firing."
+    },
+    "AnswerWord": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "approve",
+          "description": "The approval is given."
+        },
+        {
+          "type": "string",
+          "const": "reject",
+          "description": "The approval is refused."
+        },
+        {
+          "type": "string",
+          "const": "again",
+          "description": "The held firing is run again."
+        },
+        {
+          "type": "string",
+          "const": "fail",
+          "description": "The held firing fails."
+        }
+      ],
+      "description": "An answer that a scenario may give, by the word that the call `answer` takes (API §7.1): an approval's two, and a held firing's two. A question's two are a process's, which a rehearsal does not ask (scenario §3)."
+    },
+    "Stop": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A request to stop, which holds nothing."
+    },
+    "Expect": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "description": "The run's status when the rehearsal stops.",
+          "$ref": "#/$defs/Status"
+        },
+        "tokens": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExpectedToken"
+          },
+          "description": "The tokens that the run must have emitted, in this order, with others between them where the run emitted others."
+        },
+        "receipts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExpectedReceipt"
+          },
+          "description": "The receipts that the run's message edges must have written, in this order, with others between them where they wrote others."
+        }
+      },
+      "description": "What must have happened (scenario §5)."
+    },
+    "Status": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "running",
+          "description": "The run has started, and has not ended."
+        },
+        {
+          "type": "string",
+          "const": "completed",
+          "description": "The run ended quiet, with nothing that failed it, and with its output worked out."
+        },
+        {
+          "type": "string",
+          "const": "failed",
+          "description": "The run ended quiet, and stalled, or with a failure that nothing answered for, or with an output that could not be worked out."
+        },
+        {
+          "type": "string",
+          "const": "cancelled",
+          "description": "The run was asked to stop, and stopped."
+        }
+      ],
+      "description": "Where a run that has started stands: `running`, or one of the three final statuses that the machine works out (foundations §2.3)."
+    },
+    "ExpectedToken": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "node": {
+          "$ref": "#/$defs/Name",
+          "description": "The node that emitted it."
+        },
+        "port": {
+          "description": "The port that it was emitted on, where the scenario cares for it.",
+          "$ref": "#/$defs/Name"
+        },
+        "holds": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^(/([^~/]|~[01])*)*$": true
+          },
+          "description": "What its payload must hold, by JSON Pointer (RFC 6901). A pointer that leads nowhere in the payload equals nothing."
+        }
+      },
+      "required": [
+        "node"
+      ],
+      "description": "A token that the run must have emitted (scenario §5). A token fits it where its node is the entry's, its port is the entry's where the entry names one, and its payload holds, at each of the entry's pointers, a value equal to the entry's (types §2.6)."
+    },
+    "ExpectedReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "edge": {
+          "$ref": "#/$defs/Name",
+          "description": "The message edge's id."
+        },
+        "receipt": {
+          "type": "string",
+          "description": "The receipt, by the name that the foundations give it (foundations §2.5). It is a text until runs' formats give a receipt's name a type, and then takes it."
+        }
+      },
+      "required": [
+        "edge",
+        "receipt"
+      ],
+      "description": "A receipt that a message edge must have written (scenario §5). A receipt fits where both its edge and its name are the entry's."
+    }
+  }
+}

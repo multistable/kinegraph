@@ -162,6 +162,38 @@ fn a_token_writes_its_id_its_firing_its_port_and_its_payload() {
     );
 }
 
+/// A whole record writes its number and its parts, as `read` writes one (API §7.1): the run's own fields under `run`, and each firing and each token in its list, each part as it writes alone.
+///
+/// Scenario: the record at the number 3 of a running run, with a pending firing, a running one and one token, is written as JSON.
+///
+/// Expected behavior:
+/// - it is exactly `number`, 3, `run`, `firings` and `tokens`, in that order;
+/// - `run`, each firing and the token are what each writes alone.
+#[test]
+fn a_whole_record_writes_its_number_and_its_parts() {
+    let run = values::running_run();
+    let [pending, running, ..] = values::firings();
+    let record = written(&values::record(run.clone()));
+
+    assert_eq!(
+        record
+            .as_object()
+            .map(|members| members.keys().cloned().collect::<Vec<_>>()),
+        Some(
+            ["number", "run", "firings", "tokens"]
+                .map(str::to_owned)
+                .to_vec()
+        )
+    );
+    assert_eq!(record["number"], json!(3));
+    assert_eq!(record["run"], written(&run));
+    assert_eq!(
+        record["firings"],
+        json!([written(&pending), written(&running)])
+    );
+    assert_eq!(record["tokens"], json!([written(&values::token())]));
+}
+
 /// Returns a start's refusal at each step: the workflow's, with no violation, and each other's with a violation at the top of what it judged.
 fn refusals() -> [StartRefusal; 3] {
     let violation = Some(Violation {
