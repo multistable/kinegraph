@@ -68,6 +68,7 @@ path = [
     "contracts/**/*.json",
     "crates/hosts/kinegraph/tests/kinegraph/chart.toml",
     "crates/mechanisms/validator/tests/validator/referenced.json",
+    "crates/sdk/sdk/tests/sdk/refund.lock.json",
     "python/.python-version",
     "python/kinegraph/tests/refund.lock.json",
     "python/uv.lock",

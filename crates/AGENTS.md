@@ -19,6 +19,7 @@
 - `crates/formats/<context>`: a context's published language.
 - `crates/formats/output`: what the program says of itself and of a refusal, and the generator of `contracts/`.
 - `crates/hosts/kinegraph`: the program.
+- [`crates/sdk/`](sdk/AGENTS.md): the row `sdk`, what a kind's work is written with in Rust.
 
 ## Language
 

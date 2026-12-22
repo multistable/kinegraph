@@ -1,0 +1,269 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The manifest that `effect` works out of a handler's types and of what is stated beside them, held to the schema of a manifest and to the check.
+
+use check::{check_manifest, parse};
+use kinegraph_sdk::{ConnectionField, Failed, Job, Retryable, Stated, effect};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use crate::shop::{Receipt, Refund, manifest_of, order, refund};
+
+/// The schema that every manifest passes.
+const SCHEMA: &str = include_str!("../../../../../contracts/schemas/manifest.v1.json");
+
+/// Refuses a manifest, as text, that does not pass the schema of a manifest or that the check refuses.
+pub(crate) fn passes(manifest: &str) {
+    let schema: Value = serde_json::from_str(SCHEMA).unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    let errors: Vec<String> = validator
+        .iter_errors(&serde_json::from_str(manifest).unwrap())
+        .map(|error| error.to_string())
+        .collect();
+    assert_eq!(errors, Vec::<String>::new());
+    check_manifest(&parse(manifest, None).unwrap()).unwrap();
+}
+
+/// The manifest of manifest §1's example is worked out of its handler, passes its schema and the check.
+///
+/// Scenario: the kind `shop.refund@1` is written as a handler, with its configuration, its output, a failure, its retry and an example, and its manifest is read back.
+///
+/// Expected behavior:
+/// - the manifest is the page's example, with a description on each field and each type, and the format of `cents` that its type gives;
+/// - it passes `contracts/schemas/manifest.v1.json`;
+/// - the check takes it.
+#[test]
+fn the_example_kind_states_what_its_code_says() {
+    let kind = refund();
+
+    let stated = manifest_of(&kind);
+
+    assert_eq!(
+        stated,
+        json!({
+            "shape": "effect",
+            "manifest": 1,
+            "kind": "shop.refund",
+            "version": "1",
+            "description": "Refund an order at the shop's payment desk.",
+            "config": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "order_id": {"type": "string", "description": "The order to refund.", "x-takes": "expression"},
+                    "cents": {"type": "integer", "format": "uint32", "minimum": 1, "description": "How much to refund, in cents.", "x-takes": "expression"},
+                    "note": {"type": "string", "description": "A note for the customer, which is empty where a node writes none.", "default": "", "x-takes": "template"}
+                },
+                "required": ["order_id", "cents"],
+                "description": "What a refund takes."
+            },
+            "ports": {"main": {"schema": {
+                "type": "object",
+                "properties": {"refund_id": {"type": "string", "description": "The refund's id at the payment desk."}},
+                "required": ["refund_id"],
+                "description": "What a refund gives."
+            }}},
+            "failures": {"shop.busy": {"description": "The payment desk is closed, and opens again."}},
+            "retry": {"attempts": 3},
+            "examples": [{"with": {"order_id": "o1", "cents": 500, "note": ""}, "port": "main", "output": {"refund_id": "r1"}}]
+        })
+    );
+    passes(&kind.manifest().unwrap());
+}
+
+/// A kind's timeout and its connection are stated beside its handler, and what is not stated is left out.
+///
+/// Scenario: a kind is made with `timeout_seconds` and `connection`, and states no failure and no retry.
+///
+/// Expected behavior:
+/// - its manifest holds the timeout and the connection as stated;
+/// - it holds no `failures` and no `retry`;
+/// - it passes the schema and the check.
+#[test]
+fn what_the_code_cannot_say_is_stated_beside_it_and_nothing_else() {
+    let slow = effect("shop.slow@1", "Refund slowly.", crate::shop::refunds)
+        .example(
+            order(),
+            Receipt {
+                refund_id: "r1".to_owned(),
+            },
+        )
+        .timeout_seconds(60)
+        .connection(ConnectionField::Required);
+
+    let stated = manifest_of(&slow);
+
+    assert_eq!(
+        (&stated["timeout_seconds"], &stated["connection"]),
+        (&json!(60), &json!("required"))
+    );
+    assert_eq!((stated.get("failures"), stated.get("retry")), (None, None));
+    passes(&slow.manifest().unwrap());
+}
+
+/// When the payment desk opens again.
+#[derive(Serialize, JsonSchema)]
+struct Window {
+    /// The hour at which it opens, as `09:00`.
+    #[serde(rename = "opensAt")]
+    opens_at: String,
+}
+
+/// The payment desk is closed for the day.
+const CLOSED: Stated<Window> =
+    Stated::new("shop.closed", "The payment desk is closed for the day.");
+
+/// Finds the payment desk closed.
+async fn closes(_job: Job, config: Refund) -> Result<Receipt, Failed> {
+    let message = format!("closed for {} until nine", config.order_id);
+    let window = Window {
+        opens_at: "09:00".to_owned(),
+    };
+    Err(CLOSED
+        .failed_with(message, Retryable::Yes, &window)
+        .retry_after(60.5))
+}
+
+/// A failure is stated with the schema of its details as they are written, and the handler gives one back with them.
+///
+/// Scenario: a kind states `shop.closed`, whose details name their field otherwise than the code, and its handler fails with it.
+///
+/// Expected behavior:
+/// - the manifest states the failure with its description and the schema of its details, by the name that they are written with;
+/// - it passes the schema and the check;
+/// - the handler's failure holds the error type, the message, that another attempt could help, the details as written, and the wait.
+#[test]
+fn a_failure_is_stated_with_the_schema_of_its_details() {
+    let kind = effect("shop.close@1", "Find the payment desk closed.", closes)
+        .example(
+            order(),
+            Receipt {
+                refund_id: "r1".to_owned(),
+            },
+        )
+        .failure(&CLOSED);
+
+    let stated = manifest_of(&kind);
+    let failed = crate::shop::ready(kind.call(Job::new("k1"), order())).unwrap_err();
+
+    assert_eq!(
+        stated["failures"],
+        json!({"shop.closed": {
+            "description": "The payment desk is closed for the day.",
+            "details": {
+                "type": "object",
+                "properties": {"opensAt": {"type": "string", "description": "The hour at which it opens, as `09:00`."}},
+                "required": ["opensAt"],
+                "description": "When the payment desk opens again."
+            }
+        }})
+    );
+    passes(&kind.manifest().unwrap());
+    assert_eq!(
+        (failed.error_type(), failed.message(), failed.retryable()),
+        ("shop.closed", "closed for o1 until nine", Retryable::Yes)
+    );
+    assert_eq!(
+        (failed.details(), failed.retry_after_seconds()),
+        (Some(&json!({"opensAt": "09:00"})), Some(60.5))
+    );
+}
+
+/// Where a parcel goes.
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Address {
+    /// The city.
+    city: String,
+}
+
+/// What a parcel takes: where it goes, and the courier's key.
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Parcel {
+    /// Where the parcel goes.
+    #[schemars(transform = kinegraph_sdk::takes::expression)]
+    to: Address,
+    /// The courier's key.
+    #[schemars(transform = kinegraph_sdk::takes::secret)]
+    key: String,
+}
+
+/// Sends a parcel.
+async fn sends(job: Job, _config: Parcel) -> Result<Receipt, Failed> {
+    Ok(Receipt {
+        refund_id: job.key().to_owned(),
+    })
+}
+
+/// Each position says what it takes, and a schema that names another type holds it, so that it stands whole.
+///
+/// Scenario: a kind takes a parcel, whose address is a type of its own that takes an expression, and whose key takes a secret.
+///
+/// Expected behavior:
+/// - the address is a reference into the configuration's own `$defs`, marked `expression`, and its type is described there, with no title;
+/// - the key is marked `secret`;
+/// - the manifest passes the schema and the check, which resolves the reference inside it.
+#[test]
+fn each_position_says_what_it_takes_and_its_schema_stands_whole() {
+    let kind = effect("shop.send@1", "Send a parcel.", sends).example(
+        Parcel {
+            to: Address {
+                city: "Lyon".to_owned(),
+            },
+            key: "k".to_owned(),
+        },
+        Receipt {
+            refund_id: "r".to_owned(),
+        },
+    );
+
+    let stated = manifest_of(&kind);
+
+    let config = &stated["config"];
+    assert_eq!(
+        config["properties"]["to"],
+        json!({"$ref": "#/$defs/Address", "description": "Where the parcel goes.", "x-takes": "expression"})
+    );
+    assert_eq!(
+        config["$defs"]["Address"],
+        json!({
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {"city": {"type": "string", "description": "The city."}},
+            "required": ["city"],
+            "description": "Where a parcel goes."
+        })
+    );
+    assert_eq!(config["properties"]["key"]["x-takes"], json!("secret"));
+    passes(&kind.manifest().unwrap());
+}
+
+/// The handler does its work for a job that a test makes, which carries its key and its trace.
+///
+/// Scenario: the example kind's handler is called with a job of the key `k1`, and a job is made under a trace.
+///
+/// Expected behavior:
+/// - the handler gives the receipt of the key and the order;
+/// - the job made under a trace gives its key and its trace, and one made without gives none.
+#[test]
+fn the_handler_does_its_work_for_a_job() {
+    let given = crate::shop::ready(refund().call(Job::new("k1"), order()));
+
+    let traced =
+        Job::new("k2").with_trace("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01");
+    assert_eq!(
+        given,
+        Ok(Receipt {
+            refund_id: "k1/o1".to_owned()
+        })
+    );
+    assert_eq!(
+        (traced.key(), traced.trace(), Job::new("k3").trace()),
+        (
+            "k2",
+            Some("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"),
+            None
+        )
+    );
+}

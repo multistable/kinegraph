@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The tests of `kinegraph-sdk`, one file for each behaviour.
+
+#[cfg(test)]
+mod lock_files;
+#[cfg(test)]
+mod manifests;
+#[cfg(test)]
+mod refused;
+#[cfg(test)]
+mod shop;
