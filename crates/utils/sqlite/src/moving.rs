@@ -30,6 +30,8 @@ pub fn version(connection: &Connection) -> Result<u32, Fault> {
 ///
 /// `moves` is every move, in their one order, each the text of its statements: the version is how many of them the database holds. Each move is applied with the version's step to the next in one transaction, which takes the write lock at its start and reads the version inside it. So a move is made whole or not at all, two that move one database at once apply each move once, and one that is stopped leaves a version from which the next goes on. A database at the count of `moves` is left as it is.
 ///
+/// A move's text begins and ends no transaction and writes no version, since `forward` does both: one that ends its transaction, by `COMMIT`, `END` or `ROLLBACK`, fails, and may leave part of itself made.
+///
 /// # Errors
 ///
 /// [`Fault::Newer`] where the version is past the count of `moves`, and [`Fault::BelowZero`] where it is below 0: the database is left as it is. A move that SQLite refuses is [`Fault::Failed`], and the database is left at the version before it. Otherwise as SQLite fails ([`Fault::Busy`] where another connection held the write lock for longer than the busy time, and the rest).
