@@ -7,7 +7,7 @@
 //!
 //! Of what deployments §5 says is kept of a deployment, this build keeps its number and what it made live. Who made it and when, its labels and its evidence are not kept: `deploy` takes no labels and no evidence in this build, and no call of it reads a deployment back by its number. So [`suite`] holds an adapter to what [`KeptDeployments::live`], [`KeptDeployments::revisions`] and [`KeptDeployments::workflows`] answer after each deployment, and to nothing else of the deployment itself.
 //!
-//! Each adapter passes [`suite`], which it is handed empty. An adapter whose store can fail to answer holds its [`Unavailable`] in its own tests, since only it can make its store stop. `kinegraph-at-once` runs the suite, or a caller of the port, over an adapter that answers at once, with no runtime.
+//! Each adapter passes [`suite`], which it is handed empty. An adapter whose store can fail to answer holds its [`Unavailable`] in its own tests, since only it can make its store stop. So too an adapter holds in its own tests, against its store with two connections, that of two keeps at once over one `after`, one is kept: [`suite`] awaits each keep before the next, so an adapter that reads the last number and keeps in two steps passes it. `kinegraph-at-once` runs the suite, or a caller of the port, over an adapter that answers at once, with no runtime.
 
 mod suite;
 
@@ -34,7 +34,7 @@ pub trait KeptDeployments {
         asked: &BTreeSet<(WorkflowName, Digest)>,
     ) -> impl Future<Output = Result<Vec<Kept>, Unavailable>> + Send;
 
-    /// Returns the workflows of `space`, each by its name with the digest of its live revision, in the order of their names, compared byte by byte, at most `limit` of them. Where `after` is given, they start at the first name that follows it in that order, whether or not `after` names a workflow of the space: a client sends `after` back as it was answered, and may send any name (API §5).
+    /// Returns the workflows of `space`, each by its name with the digest of its live revision, in the order of their names, compared byte by byte, at most `limit` of them. Where `after` is given, they start at the first name that follows it in that order, whether or not `after` names a workflow of the space: the port does not hold what a client sends back as `after` (API §5) to be a name that the space has.
     fn workflows(
         &self,
         space: &Space,
@@ -44,7 +44,7 @@ pub trait KeptDeployments {
 
     /// Keeps `deployment` in `space`, all of it or none of it, and returns its number: the one after its `after`. Each revision that it made live is kept, where it is not yet, and is its workflow's live one; one kept already keeps the texts that it was first kept with.
     ///
-    /// Comparing `after` with the space's last number and keeping are one step: of deployments kept at once over one `after`, one is kept and each other is [`NotKept::Moved`], so no two deployments of a space share a number.
+    /// Comparing `after` with the space's last number and keeping are one step: of deployments kept at once over one `after`, one is kept and each other is [`NotKept::Moved`], so no two deployments of a space share a number. Each adapter holds this in its own tests, as the crate's head says, since [`suite`] cannot.
     ///
     /// # Errors
     ///
