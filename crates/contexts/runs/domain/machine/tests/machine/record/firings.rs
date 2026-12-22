@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Each firing as a record holds it (record §2.2): its phase with its instants, its work and the attempts at it (record §2.3).
 
+use std::time::Duration;
+
 use graphs::EngineErrorType;
 use kinegraph_machine::{Record, Step};
 use runs::record::{OutsideWork, Phase, Status};
@@ -56,15 +58,19 @@ fn a_firing_keeps_the_instants_at_which_it_started_and_settled() {
 
 /// A firing's work holds the configuration as it was resolved, and every attempt at its job, each ended when it settled and with the failure that the step made of it; it is kept after the job closes.
 ///
-/// Scenario: a run of `refunding`, whose kind tries its work three times, starts at 09:30; attempt 1 settles at 10:30 with `shop.busy`, attempt 2 at 11:30 with a `shop.refused` whose `reason` is a number, and attempt 3 at 12:30 with a result that passes.
+/// Scenario: a run of `refunding`, whose kind tries its work three times, starts at 09:30; attempt 1 settles at 10:30 with `shop.busy`, which may be tried again after 60 seconds, attempt 2 at 11:30 with a `shop.refused` whose `reason` is a number, and attempt 3 at 12:30 with a result that passes.
 ///
 /// Expected behavior:
 /// - after the start, `refund`'s work is `{"order_id": "o1"}`, with no secret, and attempt 1, which has not ended;
-/// - at the end, its work is the same configuration, with attempt 1 ended at 10:30 with the `shop.busy` as it was settled, attempt 2 ended at 11:30 with `failure.violated` at `/details/reason`, expecting "text", with `number` found, which may be tried again as the failure said, and attempt 3 ended at 12:30 with no failure, while no job is open.
+/// - at the end, its work is the same configuration, with attempt 1 ended at 10:30 with the `shop.busy` as it was settled, which may be tried again after 60 seconds, attempt 2 ended at 11:30 with `failure.violated` at `/details/reason`, expecting "text", with `number` found, which may be tried again as the failure said, and attempt 3 ended at 12:30 with no failure, while no job is open.
 #[test]
 fn an_effect_keeps_its_configuration_and_every_attempt_after_its_job_closes() {
     let graph = refunds(&json!({}));
-    let busy = failure("shop.busy", &Value::Null, Again::May);
+    let busy = failure(
+        "shop.busy",
+        &Value::Null,
+        Again::After(Duration::from_secs(60)),
+    );
     let made = recorded(
         &graph,
         &[
@@ -105,7 +111,15 @@ fn an_effect_keeps_its_configuration_and_every_attempt_after_its_job_closes() {
     assert_eq!(
         firing(record, "refund").work,
         work(vec![
-            attempt(1, Some(hour(1)), failure_of(&busy)),
+            attempt(
+                1,
+                Some(hour(1)),
+                Some(runs::Failure {
+                    retryable: true,
+                    retry_after_seconds: Some(Duration::from_secs(60)),
+                    ..failure_of(&busy).unwrap()
+                }),
+            ),
             attempt(2, Some(hour(2)), Some(violated)),
             attempt(3, Some(hour(3)), None),
         ])
@@ -143,7 +157,7 @@ fn a_firing_that_fails_before_its_first_attempt_has_no_work() {
 ///
 /// Expected behavior:
 /// - in the first, `b` and `after_b` are skipped;
-/// - in the second, `refund` failed with `shop.busy`, started at 09:30 and settled at 10:30, and `after` is `upstream_failed`.
+/// - in the second, `refund` failed with `shop.busy`, started at 09:30 and settled at 10:30, and its work holds attempt 1, ended at 10:30 with the `shop.busy`, which may not be tried again and names no wait; `after` is `upstream_failed`.
 #[test]
 fn each_firing_is_written_at_the_phase_that_the_state_holds() {
     let two = graph(&json!({
@@ -177,6 +191,19 @@ fn each_firing_is_written_at_the_phase_that_the_state_holds() {
             started_at: hour(0),
             ended_at: hour(1),
         }
+    );
+    let attempts = (firing(&made[1], "refund").work.as_ref()).map(|work| work.attempts.clone());
+    assert_eq!(
+        attempts,
+        Some(vec![attempt(
+            1,
+            Some(hour(1)),
+            Some(runs::Failure {
+                retryable: false,
+                retry_after_seconds: None,
+                ..failure_of(&busy).unwrap()
+            }),
+        )])
     );
     assert_eq!(firing(&made[1], "after").phase, Phase::UpstreamFailed);
 }
