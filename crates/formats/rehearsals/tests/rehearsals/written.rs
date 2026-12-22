@@ -11,6 +11,13 @@ fn written<T: serde::Serialize>(value: &T) -> Value {
     serde_json::to_value(value).unwrap_or(Value::Null)
 }
 
+/// Returns the names of an object's members in the order in which it writes them, which two values that are equal as JSON need not share.
+fn members(value: &Value) -> Option<Vec<&str>> {
+    value
+        .as_object()
+        .map(|members| members.keys().map(String::as_str).collect())
+}
+
 /// A scenario with only what it needs writes the three fields that the page requires, and leaves out each other.
 ///
 /// Scenario: a scenario with its version, its name and its document alone is written as JSON.
@@ -37,8 +44,25 @@ fn a_bare_scenario_writes_the_three_fields_that_it_needs() {
 /// - the expectations are the status `completed`, two tokens, the first with a port and the second with what its payload holds at a pointer, and one receipt.
 #[test]
 fn a_whole_scenario_writes_each_field_as_the_page_does() {
+    let whole = written(&values::whole_scenario());
     assert_eq!(
-        written(&values::whole_scenario()),
+        members(&whole),
+        Some(vec![
+            "scenario",
+            "name",
+            "description",
+            "document",
+            "space",
+            "at",
+            "trigger",
+            "event",
+            "stand_ins",
+            "arrivals",
+            "expect"
+        ])
+    );
+    assert_eq!(
+        whole,
         json!({
             "scenario": 1,
             "name": "an order that nobody picks is refunded",
@@ -85,6 +109,7 @@ fn a_whole_scenario_writes_each_field_as_the_page_does() {
 /// Scenario: a rehearsal that ended with three differences, one that stopped unanswered at `refund`, and one whose start was refused at `event` are written as JSON.
 ///
 /// Expected behavior:
+/// - each writes its members in the order named here;
 /// - the first is exactly `stopped`, `scenario`, `record` and `differences`: a difference of `/expect/status` that found `failed`; one of `/expect/tokens/1` that found a token on `main` whose payload holds `"r2"` at `/refund_id`, and nothing at `/note`, which leads nowhere; and one of `/expect/tokens/2` with no `found`;
 /// - the second is exactly `stopped`, `scenario`, `node`, `record` and `differences`, which is empty;
 /// - the third is exactly `stopped`, `scenario`, `refusal`, the step `event` with its violation, and `differences`, which is empty;
@@ -97,6 +122,14 @@ fn a_rehearsal_writes_how_it_stopped_with_what_that_way_holds() {
     let running = written(&record_values::record(record_values::running_run()));
     let name = "an order that nobody picks is refunded";
 
+    assert_eq!(
+        [&ended, &unanswered, &refused].map(members),
+        [
+            Some(vec!["stopped", "scenario", "record", "differences"]),
+            Some(vec!["stopped", "scenario", "node", "record", "differences"]),
+            Some(vec!["stopped", "scenario", "refusal", "differences"]),
+        ]
+    );
     assert_eq!(
         ended,
         json!({
