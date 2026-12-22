@@ -14,7 +14,7 @@ use crate::findings::{Findings, Object};
 use crate::forms::{self, Refused, guard, optional};
 use crate::graph::{Edge, Graph, Guard, Node, Shape};
 use crate::kinds::{Carried, Checked, Core, Judged, Ports, carried};
-use crate::lock::{LockFile, Manifest, Written};
+use crate::lock::{Key, LockFile, Manifest, Written};
 use crate::manifested;
 use crate::names;
 use crate::parse::Parsed;
@@ -181,13 +181,10 @@ fn document(findings: &mut Findings, value: &Value, lock_file: &LockFile) -> Opt
     let output = optional(findings, &at, document, "output", forms::value);
     structure::judge(findings, nodes.as_deref(), edges.as_deref());
     let nodes = nodes?;
-    let manifests: BTreeMap<(String, String), Manifest> = nodes
+    let manifests: BTreeMap<Key, Manifest> = nodes
         .iter()
         .filter_map(|read| read.manifest.clone())
-        .map(|manifest| {
-            let key = (manifest.kind().0.clone(), manifest.version().0.clone());
-            (key, manifest)
-        })
+        .map(|manifest| (Key::of(manifest.kind(), manifest.version()), manifest))
         .collect();
     let nodes = nodes
         .into_iter()

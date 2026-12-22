@@ -9,16 +9,11 @@ use kinegraph_check::{LockFile, Shape};
 use serde_json::{Map, Value, json};
 
 use crate::document::{NO_EXPRESSION, changed, checked, checked_beside, document, form, found};
-use crate::lock::{lock_file, pick, refund};
+use crate::lock::{lock_file, pick, projects, refund};
 
 /// Returns the name of a node or a port.
 fn name(name: &str) -> Name {
     Name(name.to_owned())
-}
-
-/// Returns the lock file that the check makes of `manifests`.
-fn lock_of(manifests: &[Value]) -> LockFile {
-    crate::lock::checked(&json!({"lock": 1, "kinds": manifests})).unwrap()
 }
 
 /// Returns the lock file of the page's effect and process.
@@ -146,7 +141,7 @@ fn a_node_of_a_process_or_a_trigger_is_refused_as_not_checked() {
     let says = "This build does not check \"shop.pick@1\".";
     assert_eq!(process, [found("/nodes/4/kind", says)]);
     let trigger = json!({"shape": "trigger", "kind": "shop.on_order", "version": "1"});
-    let lock_file = lock_of(&[refund(), pick(), trigger]);
+    let lock_file = projects::lock_file(&[refund(), pick(), trigger]);
     let document = changed(refunds(), "/nodes/4/kind", Some(json!("shop.on_order@1")));
     let says = "This build does not check \"shop.on_order@1\".";
     assert_eq!(
@@ -236,7 +231,7 @@ fn what_an_effect_s_node_or_manifest_states_that_is_not_checked_is_refused() {
             "This build does not check \"{field}\", which the manifest of \"shop.refund@1\" states."
         );
         assert_eq!(
-            checked_beside(&refunds(), &lock_of(&[manifest])).unwrap_err(),
+            checked_beside(&refunds(), &projects::lock_file(&[manifest])).unwrap_err(),
             [found("/nodes/4/kind", &says)]
         );
     }
@@ -363,7 +358,7 @@ fn each_field_holds_a_form_that_its_position_takes() {
         "properties": {"tag": {"type": "string"}},
         "additionalProperties": false
     });
-    let labels = lock_of(&[
+    let labels = projects::lock_file(&[
         effect("shop.label", &config, &data),
         effect("shop.tag", &tag_config, &json!({"type": "object"})),
     ]);
@@ -454,10 +449,10 @@ fn an_edge_leaves_the_port_error_only_of_a_node_that_says_on_error_continue() {
 #[test]
 fn a_graph_holds_the_manifests_of_the_kinds_that_its_nodes_name() {
     let page = checked_beside(&refunds(), &lock()).unwrap();
-    let alone = checked_beside(&refunds(), &lock_of(&[refund()])).unwrap();
+    let alone = checked_beside(&refunds(), &projects::lock_file(&[refund()])).unwrap();
     assert_eq!(page, alone);
     let described = changed(refund(), "/description", Some(json!("Refund an order.")));
-    let other = checked_beside(&refunds(), &lock_of(&[described])).unwrap();
+    let other = checked_beside(&refunds(), &projects::lock_file(&[described])).unwrap();
     assert_ne!(page, other);
     let four = checked_beside(&document(), &lock()).unwrap();
     assert_eq!(four, checked(&document()).unwrap());
