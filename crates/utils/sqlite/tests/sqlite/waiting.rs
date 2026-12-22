@@ -3,11 +3,11 @@
 
 use std::path::PathBuf;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use kinegraph_sqlite::{Connection, open};
+use kinegraph_sqlite::{Connection, Fault, open};
 
-use crate::files::{PATIENT, folder};
+use crate::files::{HASTY, PATIENT, folder};
 
 /// Returns a connection to a new database in the file `kept.db` of the test `name`'s own folder, in SQLite's rollback journal, as a tool other than this crate makes one, with a table to write in.
 fn journalled(name: &str) -> (Connection, PathBuf) {
@@ -48,4 +48,29 @@ fn an_opening_waits_for_a_write_lock_that_another_holds_and_lets_go() {
 
     letting_go.join().unwrap();
     assert_eq!(opened, Ok("wal".to_owned()));
+}
+
+/// An opening of a file that another connection holds whole is busy once its busy time has passed, and well within a second.
+///
+/// Scenario: a connection to a file in the rollback journal begins an exclusive transaction and writes, and holds it; the file is opened with a busy time of 50 ms.
+///
+/// Expected behavior:
+/// - it is `Busy`, in less than a second.
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "how long the opening waits is what the test holds, and no clock is handed to it"
+)]
+fn an_opening_of_a_file_held_whole_is_busy_after_its_busy_time() {
+    let (other, path) = journalled("held-whole");
+    other
+        .execute_batch("BEGIN EXCLUSIVE; INSERT INTO kept VALUES (1)")
+        .unwrap();
+
+    let started = Instant::now();
+    let opened = open(&path, HASTY).map(|_| ());
+    let waited = started.elapsed();
+
+    assert_eq!(opened, Err(Fault::Busy));
+    assert!(waited < Duration::from_secs(1), "{waited:?}");
 }

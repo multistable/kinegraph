@@ -2,6 +2,7 @@
 //! A database is opened on a file that is there, on a file made where it is missing, or in memory, with its settings; and what is no database, is missing or is refused is said by its fault.
 
 use std::fs;
+use std::path::Path;
 use std::time::Duration;
 
 use kinegraph_sqlite::{Connection, Fault, make, memory, open, version};
@@ -149,6 +150,25 @@ fn a_file_that_the_system_lets_be_read_and_not_written_is_refused() {
     fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
     assert_eq!(opened, Err(Fault::Refused));
     assert_eq!(made, Err(Fault::Refused));
+}
+
+/// A connection whose journal reads back as another than the write-ahead log is unsettled.
+///
+/// Scenario: a database is made at the empty path, which SQLite opens as a temporary database of its own, whose journal stays `delete`.
+///
+/// Expected behavior:
+/// - it is `Unsettled`, naming `journal_mode` and `delete`.
+#[test]
+fn a_journal_that_reads_back_as_another_is_unsettled() {
+    let made = make(Path::new(""), PATIENT).map(|_| ());
+
+    assert_eq!(
+        made,
+        Err(Fault::Unsettled {
+            setting: "journal_mode",
+            found: "delete".to_owned(),
+        })
+    );
 }
 
 /// A database in memory is at version 0, with `foreign_keys = ON`.
