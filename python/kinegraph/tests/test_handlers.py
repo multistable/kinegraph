@@ -304,7 +304,7 @@ class Late(StatedFailure):
 
 
 def test_a_failure_is_stated_with_the_schema_of_its_details() -> None:
-    """A stated failure's details are worked out from its model, and a raised one holds them.
+    """A stated failure's details are worked out from its model, and an instance raised holds them.
 
     Scenario: a kind states a failure whose class holds a model of its details, and the failure is
     raised with details.

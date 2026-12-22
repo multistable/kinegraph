@@ -44,7 +44,7 @@ def started(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("sys.argv", ["worker"])
 
 
-def test_a_stated_failure_is_settled_as_its_kind_states_it(desk: Desk) -> None:
+def test_a_raised_stated_failure_is_settled_as_its_kind_states_it(desk: Desk) -> None:
     """An attempt whose code fails with a failure that its kind states settles it, through a worker.
 
     Scenario: a worker that carries `shop.close@1` is handed a job, whose code finds the desk
