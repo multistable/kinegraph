@@ -82,9 +82,10 @@
 //! the version alone. An effect's it checks as manifest §7 refuses it, its examples held to it
 //! (item 10), but for the error types that `non_retryable_error_types` names (item 12). Where
 //! it reads the type of a position in a manifest's schema, a `$ref`, a `$dynamicRef`, an `anyOf`
-//! and a `oneOf` are refused as not checked, since it reads none of them. An effect's `config`
-//! is read by the one validator, a reference in it leads inside it, and what the validator does
-//! not read is refused in a sentence of ours.
+//! and a `oneOf` are refused as not checked, since it reads none of them. Each schema of an
+//! effect's manifest, `config`, the schema of `main` and each failure's `details`, is read by the
+//! one validator, once; a reference in it leads inside it, and what the validator does not read
+//! is refused in a sentence of ours. A document's schemas are read alike, as `read.rs` says.
 //!
 //! [`check_manifest`] judges one manifest alone, as [`check_lock_file`] judges each in its list,
 //! its findings pointing into the manifest, and gives beside them the manifest's kind and
