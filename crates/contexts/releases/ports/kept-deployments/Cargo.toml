@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-kept-deployments"
-description = "The port by which releases keeps the deployments of each space and the revisions that they made live, as the texts that were given, the suite that each adapter passes, and what runs a future that is ready at once."
+description = "The port by which releases keeps the deployments of each space and the revisions that they made live, as the texts that were given, and the suite that each adapter passes."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

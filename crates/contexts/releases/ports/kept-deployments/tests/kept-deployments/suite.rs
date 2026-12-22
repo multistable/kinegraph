@@ -31,7 +31,7 @@ fn an_adapter_that_keeps_to_the_port_passes() {
 
 /// An adapter with a fault breaks the clause that the fault is against, and none before it.
 ///
-/// Scenario: the suite is run over an empty adapter for each fault: it numbers with a gap; trims its texts; drops a byte order mark and carriage returns; reads back the live revisions in the order made live; orders names with `-` skipped; keeps over any number; answers a stale deployment with a number and keeps nothing of it; answers a stale deployment as moved and keeps its revisions; keeps a deployment over a number ahead; drops a revision when another of its workflow is made live; keeps a revision again; keeps the texts given last of a revision made live again; finds a revision for any workflow; keeps every space as one; numbers every space from one counter; lists every workflow whatever it is asked; lists with `-` skipped; or lists from the start past a name that is no workflow.
+/// Scenario: the suite is run over an empty adapter for each fault: it answers a space in which nothing was kept as one with a deployment; it numbers with a gap; trims its texts; drops a byte order mark and carriage returns; reads back the live revisions in the order made live; orders names with `-` skipped; keeps over any number; answers a stale deployment with a number and keeps nothing of it; answers a stale deployment as moved and keeps its revisions; keeps a deployment over a number ahead; drops a revision when another of its workflow is made live; keeps a revision again; keeps the texts given last of a revision made live again; finds a revision for any workflow; keeps every space as one; numbers every space from one counter; lists every workflow whatever it is asked; lists with `-` skipped; or lists from the start past a name that is no workflow.
 ///
 /// Expected behavior:
 /// - each breaks, by its answer, the clause named beside it below.
@@ -39,6 +39,7 @@ fn an_adapter_that_keeps_to_the_port_passes() {
 fn an_adapter_with_a_fault_breaks_its_clause() {
     let (space, other) = spaces();
     let faults = [
+        (Fault::NeverEmpty, Clause::Empty),
         (Fault::Gap, Clause::Numbered),
         (Fault::Trimmed, Clause::ReadBack),
         (Fault::Normalised, Clause::ReadBack),
