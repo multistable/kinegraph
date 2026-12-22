@@ -11,7 +11,7 @@ use crate::fault::{Fault, fault, held};
 
 /// Opens the SQLite database in the file at `path`, which is there, with its settings; a connection waits `busy` for a lock that another holds.
 ///
-/// The busy time is taken to the whole millisecond below it, and at most 2^31 − 1 of them, so one under a millisecond turns waiting off. An opening may wait it twice: as it first reads the file, and again for the write lock where its ask for the write-ahead log is answered busy.
+/// The busy time is taken to the whole millisecond below it, and at most 2^31 − 1 of them, so one under a millisecond turns waiting off. An opening may wait it more than once: as it first reads the file, for the write lock where its ask for the write-ahead log is answered busy, and for other connections' reads to end as the file is switched to the log.
 ///
 /// # Errors
 ///
@@ -97,7 +97,7 @@ fn settle(connection: &Connection, busy: Duration) -> Result<(), Fault> {
 
 /// Asks for the write-ahead log, and returns the journal that the database then has.
 ///
-/// On a file in the rollback journal, the switch writes the file's header, and SQLite answers it busy at once, asking no busy handler, where another connection holds the write lock: among others, one that switches the same new file at the same time. So where it is answered busy, the connection waits for the write lock by beginning a transaction that takes it, which waits the busy time, ends that transaction, and asks once more. The second ask finds the log already there, or the write lock free, unless another connection took it again in the instant between, and then it is answered busy.
+/// On a file in the rollback journal, the switch writes the file's header, and SQLite answers it busy at once, asking no busy handler, where another connection holds the write lock: among others, one that switches the same new file at the same time. So where it is answered busy, the connection waits for the write lock by beginning a transaction that takes it, which waits the busy time, ends that transaction, and asks once more. The second ask finds the log already there, or the write lock free. It is then answered busy in two ways: at once, where another connection took the write lock again in the instant between; and once the busy time has passed, where another connection reads the file in the rollback journal for longer, since a switch waits for every read to end, through the busy handler, as the first ask did too.
 fn journal(connection: &Connection) -> Result<String, Fault> {
     match logged(connection) {
         Err(Fault::Busy) => {
