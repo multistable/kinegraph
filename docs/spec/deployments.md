@@ -96,7 +96,7 @@ At the first stage, `given`:
 
 1. `name_twice`: two of the workflows that it states have one name;
 2. `digest_unknown`: a workflow is stated with a digest that is not written as §1 says, or that names no revision of that workflow;
-3. `manifest_unasked`: a manifest is given of a kind and version that none of the documents it was given names, or of a kind that is kinegraph's own, or two are given of one kind and version. It comes once for each kind and version, and stands where the first manifest that it refuses is given: of two of a kind and version that a document names, the second;
+3. `manifest_unasked`: a manifest is given of a kind and version that none of the documents it was given names, or of a kind that is kinegraph's own, or two are given of one kind and version. It comes once for each kind and version, and stands where the first manifest that it refuses is given. It refuses every manifest of a kind that is kinegraph's own, every one of a kind and version that none of the documents names, and of any other kind and version each one after the first;
 4. `manifest_refused`: a manifest that the check refuses (manifest §7), where item 3 has not refused it already.
 
 At the second, `alone`:
