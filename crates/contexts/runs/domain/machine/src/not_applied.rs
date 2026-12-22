@@ -66,7 +66,7 @@ pub enum NotCarriedOut {
         /// Where it stands: a JSON Pointer into the document.
         position: Pointer,
     },
-    /// An expression, or a path that a predicate tests, that names by its keys what its reader is given no value of in this build (document §4, types §2.2): a source that it may not read, `secrets` and `event` among them, a node that is not before it, or a field that a node's source or the run's does not have; and, in the output, `now`, `run` and `space`. An index between the keys is passed over, since an index into an object reads it as a list of one. A read made through the whole of what the expression reads from, as `$lookup($, "secrets")`, names nothing by its keys: it is evaluated over exactly the sources that its reader is given, and gives no value where it reaches what is not there.
+    /// An expression, or a path that a predicate tests, that names by its keys what its reader is given no value of in this build (document §4, types §2.2): a source that it may not read, `secrets` by any, `event` by any but a trigger's `input_mapping`, and every other by a mapping, a node that is not before it, or a field that a node's source or the run's does not have; and, in the output, `now`, `run` and `space`. An index between the keys is passed over, since an index into an object reads it as a list of one. A read made through the whole of what the expression reads from, as `$lookup($, "secrets")`, names nothing by its keys: it is evaluated over exactly the sources that its reader is given, and gives no value where it reaches what is not there.
     Source {
         /// Where the expression, or the guard that tests the path, stands: a JSON Pointer into the document.
         position: Pointer,
@@ -194,13 +194,18 @@ impl fmt::Display for NotCarriedOut {
     }
 }
 
-/// Returns nothing where this build carries out all that `graph` holds, or each thing that it does not, node by node in the document's order: each node's own, then the guards of the edges that enter it, and last the output. Of a transform's value and of the output, the expressions come in the order in which the document writes them; of a choice, its cases' guards in their order; of an effect, the expressions of its configuration by their fields' names, since the graph keeps no order in which they were written, then `exhausted: hold`, then its kind's schemas.
+/// Returns nothing where this build carries out all that `graph` holds, or each thing that it does not, node by node in the document's order: each node's own, then the guards of the edges that enter it, and last the output. Of a trigger, the expressions of its `input_mapping` whose reads name a source other than `event`, in the order in which the document writes them; of a transform's value and of the output, the expressions come in the order in which the document writes them; of a choice, its cases' guards in their order; of an effect, the expressions of its configuration by their fields' names, since the graph keeps no order in which they were written, then `exhausted: hold`, then its kind's schemas.
 pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
     let mut things = Vec::new();
     for (place, node) in graph.nodes().iter().enumerate() {
         let id = node.id();
         match node.shape() {
-            Shape::Trigger(_) => {}
+            Shape::Trigger(trigger) => {
+                if let Some(mapping) = trigger.input_mapping() {
+                    let at = configuration_position(place, "input_mapping");
+                    things.extend(formed_things(graph, mapping, &at, Reader::Mapping));
+                }
+            }
             Shape::Transform(transform) => {
                 things.extend(unread_in(
                     graph,
@@ -271,26 +276,10 @@ fn choice_things(graph: &Graph, place: usize, id: &Name, choice: &Choice) -> Vec
 
 /// Returns what the effect `effect` of the node `id`, at `place` in the document's `nodes`, holds that this build does not carry out: each expression of its configuration whose reads name what the node is given no value of, by the fields' names; `exhausted: hold`; and each of its kind's schemas that the validator cannot read, `config`, then `main`, then the `details` of each stated failure by its error type.
 fn effect_things(graph: &Graph, place: usize, id: &Name, effect: &Effect) -> Vec<NotCarriedOut> {
-    let nodes = readable(graph, Reader::Node(id));
     let mut things: Vec<NotCarriedOut> = (effect.configuration().iter())
-        .flat_map(|(field, formed)| match formed {
-            Formed::Literal(_) => Vec::new(),
-            Formed::Expression(expression) => {
-                (unread(expression.parsed(), Reader::Node(id), &nodes))
-                    .map(|source| NotCarriedOut::Source {
-                        position: configuration_position(place, field),
-                        source,
-                    })
-                    .into_iter()
-                    .collect()
-            }
-            // The check gives a field an object or a list where a literal part stands beside an expression in it. Such a value is read as a transform's value is, through the value as written, each read in it at its own position.
-            Formed::Object(_) | Formed::List(_) => unread_in(
-                graph,
-                &formed.written(),
-                &configuration_position(place, field),
-                Reader::Node(id),
-            ),
+        .flat_map(|(field, formed)| {
+            let at = configuration_position(place, field);
+            formed_things(graph, formed, &at, Reader::Node(id))
         })
         .collect();
     match effect.retry().exhausted() {
@@ -322,6 +311,30 @@ fn effect_things(graph: &Graph, place: usize, id: &Name, effect: &Effect) -> Vec
             }),
     );
     things
+}
+
+/// Returns each expression of `formed`, a value that the check gave a form and that stands at `at`, whose reads name what `reader` is given no value of: a literal has none; an expression is named at `at`, by its first such read; and an object or a list as [`unread_in`] names those in it.
+fn formed_things(
+    graph: &Graph,
+    formed: &Formed,
+    at: &Pointer,
+    reader: Reader<'_>,
+) -> Vec<NotCarriedOut> {
+    match formed {
+        Formed::Literal(_) => Vec::new(),
+        Formed::Expression(expression) => {
+            let nodes = readable(graph, reader);
+            (unread(expression.parsed(), reader, &nodes))
+                .map(|source| NotCarriedOut::Source {
+                    position: at.clone(),
+                    source,
+                })
+                .into_iter()
+                .collect()
+        }
+        // The check gives a field an object or a list where a literal part stands beside an expression in it. Such a value is read as a transform's value is, through the value as written, each read in it at its own position.
+        Formed::Object(_) | Formed::List(_) => unread_in(graph, &formed.written(), at, reader),
+    }
 }
 
 /// Returns why the expression whose text is `text`, at `position`, is not carried out for `reader`, which may read `nodes`: its text is not read, or a read of it names what `reader` is given no value of; or none where it is carried out.

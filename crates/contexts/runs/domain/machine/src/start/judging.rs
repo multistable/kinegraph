@@ -2,6 +2,8 @@
 //! How a start is judged (starts §2): of the five steps by whose order a start is settled, the three that this build gives, each over the checked graph and what the start carries, and nothing else.
 //!
 //! Step 1, a key that the start carries already, is answered by what holds the runs' keys before the judging is asked, so it is not here. Step 4, a key that a trigger works out, comes with the first trigger that works one out: no trigger of this build does. Of step 2, "no workflow of that name is live in the space" is a store's question, since the judging is handed a graph, and every trigger that passes the check takes a start by name, so neither is judged here.
+//!
+//! A trigger's `input_mapping` that reads a source other than `event` is refused by `apply` of the `started`, whole, as not carried out (document §7, item 14). One that gives no value for it, as `input.x` alone does, is refused here first, at `input`, with no violation, since the check does not judge what a mapping reads yet: the judging refuses what the mapping gives, not what it reads, and a start of such a graph never reaches `apply`.
 
 use access::Space;
 use check::{Graph, Node, Shape, Trigger};

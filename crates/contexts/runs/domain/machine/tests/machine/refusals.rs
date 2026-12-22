@@ -237,6 +237,39 @@ fn an_expression_is_refused_where_it_reads_what_is_not_given() {
     );
 }
 
+/// A start is refused where its trigger's `input_mapping` reads a source other than `event`, the one source that a mapping is given (document §5, §7 item 14): named at the mapping's position, or at that of the expression in it, as an effect's configuration is.
+///
+/// Scenario: a trigger whose `input_mapping` is the expression `input.n`; one whose mapping is an object, `{"order": event.id, "n": input.n}`; and one whose mapping is `event.id` alone; each with a transform after it, its start applied.
+///
+/// Expected behavior:
+/// - the first is refused at `/nodes/0/with/input_mapping`, which reads `input`;
+/// - the second at `/nodes/0/with/input_mapping/n`, which reads `input`;
+/// - the third is applied.
+#[test]
+fn a_trigger_s_mapping_is_refused_where_it_reads_a_source_other_than_event() {
+    let starting = |mapping: Value| {
+        document(
+            &json!([
+                {"id": "start", "kind": "on_start@1", "with": {"input_mapping": mapping}},
+                {"id": "t", "kind": "transform@1", "with": {"value": 1}}
+            ]),
+            &json!([{"from": "start", "to": "t"}]),
+            None,
+        )
+    };
+    let read = |position: &str| {
+        Some(NotApplied::NotCarriedOut(vec![NotCarriedOut::Source {
+            position: position.parse().unwrap(),
+            source: "input".to_owned(),
+        }]))
+    };
+    let whole = starting(json!({"$expr": "input.n"}));
+    assert_eq!(refusal(&whole), read("/nodes/0/with/input_mapping"));
+    let object = starting(json!({"order": {"$expr": "event.id"}, "n": {"$expr": "input.n"}}));
+    assert_eq!(refusal(&object), read("/nodes/0/with/input_mapping/n"));
+    assert_eq!(refusal(&starting(json!({"$expr": "event.id"}))), None);
+}
+
 /// A start is refused where a switch's guard reads what its node is given no value of, by an expression's read or a predicate's subject, named at the guard's position by the first such read, in the order of the cases.
 ///
 /// Scenario: a start and a switch `c` after it, with a transform after each of its ports, whose four cases read: `input`, which it is given, by an expression; `secrets` by an expression; `steps.ghost.output`, a node that the graph does not hold, by a predicate's subject; and `run.deep`, a field that the run does not have, by the second subject of an `and`.
