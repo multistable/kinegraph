@@ -39,7 +39,7 @@ pub enum Unread {
         at: Pointer,
     },
     /// The schema is no schema of its draft: the draft's own schema refuses it at `at`, or its
-    /// root states an `$id` that is no URI, at `/$id`.
+    /// root states an `$id` that is no URI reference, at `/$id`.
     Schema {
         /// Where in the schema the draft's own schema finds it wrong.
         at: Pointer,

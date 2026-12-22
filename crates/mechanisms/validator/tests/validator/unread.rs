@@ -21,8 +21,8 @@ fn unread(schema: &Value) -> Option<Unread> {
 /// as a schema in a file that is, by a relative name and under a base that `$id` gives; a `$ref`
 /// to a pointer and to an anchor that the schema does not hold, in either draft; a `$ref` whose
 /// percent-encoding no URI writes, one whose pointer is percent-encoded as no UTF-8, one that
-/// indexes a list by a word, and one that is no URI; and a `$dynamicRef` to an anchor that it
-/// does not hold.
+/// indexes a list by a word, and one that is no URI reference; and a `$dynamicRef` to an anchor
+/// that it does not hold.
 ///
 /// Expected behavior:
 /// - each is `Unread::Reference`, the schema in a file that is there among them, since nothing
@@ -148,7 +148,7 @@ fn a_pattern_is_read_as_the_regex_crate_reads_one() {
 /// A schema that its draft's own schema refuses is unread, at the pointer to what it refuses.
 ///
 /// Scenario: a `type` that is a number, one that names no type, a `minimum` that is text, a
-/// `$schema` that is no text, a root `$id` that is no URI, in two forms and in either draft,
+/// `$schema` that is no text, a root `$id` that is no URI reference, in two forms and in either draft,
 /// and, in Draft 7, a `contentMediaType` that is a number and a `required` that names one key
 /// twice.
 ///
