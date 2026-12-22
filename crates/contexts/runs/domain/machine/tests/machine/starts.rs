@@ -3,7 +3,8 @@
 
 use graphs::Name;
 use kinegraph_machine::{finish_key, root_tag};
-use runs::{Command, Edition, Ended, Reached, RunId, State, Status, Token, TokenId};
+use runs::state::TokenId;
+use runs::{Command, Edition, Ended, Reached, RunId, State, Status, Token};
 use serde_json::{Value, json};
 
 use crate::{digest, graph, now, reached, started, step, succeeded};
