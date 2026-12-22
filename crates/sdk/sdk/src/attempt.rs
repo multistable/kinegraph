@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The library's part of one attempt at a job (worker §2, errors §3.1): the secrets put in, the configuration read, the kind's code run, and the body that settles the attempt, withheld.
 //!
-//! Every way that the attempt can end gives a body. A secret that is not found fails it with `secret.not_found`, and the kind's code is not run. A configuration that its type does not read fails it with `config.violated`, whose details are the violation. What the handler gives is the result; a failure that it gives back fails the attempt with its own error type. A panic of the kind's code, an output that serde cannot write and details that it could not write fail the attempt with `attempt.crashed`, which another attempt may mend.
+//! Every way that the attempt can end gives a body. A secret that is not found fails it with `secret.not_found`, and the kind's code is not run. A configuration that its type does not read fails it with `config.violated`, whose details are the violation. What the handler gives is the result; a failure that it gives back fails the attempt with its own error type. A panic of the kind's code, wherever it stands, an output that serde cannot write, details that it could not write and a failure that the format would not read back fail the attempt with `attempt.crashed`, which another attempt may mend.
+//!
+//! Everything of the kind's code runs inside one future whose panics are caught: the reading of the configuration into its type, whose reader may be written by hand, the handler's call and each poll of what it returns, and the writing of its output. The library installs no panic hook, as it installs no other state of the whole process, so a panic's message is written where the program's own hook writes it.
 
 use std::any::Any;
 use std::future::Future;
@@ -11,7 +13,7 @@ use std::pin::Pin;
 use std::task::{Context, Poll};
 
 use graphs::ErrorType;
-use runs::{Error, Failure, Settle, Settlement, Work};
+use runs::{Error, Failure, Settle, Settlement, Violation, Work};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -28,7 +30,7 @@ where
 {
     /// Does one attempt at a job as a worker is handed it, and returns the body that settles it, withheld.
     ///
-    /// `secrets` is the folder of secrets, as `KINEGRAPH_SECRETS` names it, or none where nothing names one. Each secret that the configuration reads is found in its file there, now, and put at its position; the first that is not found fails the attempt with `secret.not_found`, and the kind's code is not run. The configuration with its secrets in is read by the library's one reader into the type that the handler takes; one that it does not read fails the attempt with `config.violated`. The handler's output is the result. A failure that the handler gives back fails the attempt with its error type, and a panic, an output that serde cannot write, or details that it could not write, with `attempt.crashed`. The body is then withheld of each secret's value that the attempt was given.
+    /// `secrets` is the folder of secrets, as `KINEGRAPH_SECRETS` names it, or none where nothing names one. Each secret that the configuration reads is found in its file there, now, and put at its position; the first that is not found fails the attempt with `secret.not_found`, and the kind's code is not run. The configuration with its secrets in is read by the library's one reader into the type that the handler takes; one that it does not read fails the attempt with `config.violated`. This build's library does not hold a filled configuration to the kind's schema (worker §2): it reads it into the type that the handler takes, so a keyword that the type does not hold, such as a bound that an attribute states, is not judged here. The handler's output is the result. A failure that the handler gives back fails the attempt with its error type, and a panic, an output that serde cannot write, details that it could not write, or a failure that the format would not read back, such as a wait too long for it, with `attempt.crashed`. The library installs no panic hook, so a panic's message is written by the program's own. The body is then withheld of each secret's value that the attempt was given.
     ///
     /// # Errors
     ///
@@ -57,40 +59,58 @@ where
             attempt: job.attempt,
             settlement,
         };
-        Ok(Withheld::of(written(&body), &values))
+        Ok(Withheld::of(body, &values))
     }
 
     /// Does one attempt with its configuration given, its secrets in, and returns how it ended.
     async fn attempted(&self, job: &runs::Job, given: &Value) -> Settlement {
-        let config = match read::<C>(given) {
-            Ok(config) => config,
-            Err(violation) => {
-                let message = format!(
-                    "The configuration is refused by the type that `{}` takes: it expected {} at `{}`, and found {}.",
-                    self.named(),
-                    violation.expected,
-                    violation.at,
-                    violation.found
-                );
-                let details = match serde_json::to_value(&violation) {
-                    Ok(Value::Object(details)) => Some(details),
-                    Ok(_) | Err(_) => None,
-                };
-                return failure("config.violated", message, details, Retryable::No);
+        let handed = Job::new(job.key.0.clone()).with_trace(job.trace.clone());
+        let work = async {
+            let config = match read::<C>(given) {
+                Ok(config) => config,
+                Err(violation) => return Ran::Refused(violation),
+            };
+            match self.call(handed, config).await {
+                Ok(output) => Ran::Gave(serde_json::to_value(&output)),
+                Err(failed) => Ran::Failed(failed),
             }
         };
-        let handed = Job::new(job.key.0.clone()).with_trace(job.trace.clone());
-        match Caught(Box::pin(self.call(handed, config))).await {
+        match Caught(Box::pin(work)).await {
             Err(Panicked(said)) => crashed(format!("the kind's code panicked: {said}")),
-            Ok(Err(failed)) => failed_with(&failed),
-            Ok(Ok(output)) => match serde_json::to_value(&output) {
-                Ok(result) => Settlement::Result(result),
-                Err(error) => crashed(format!(
-                    "what the kind's code gave cannot be written as JSON: {error}"
-                )),
-            },
+            Ok(Ran::Refused(violation)) => self.violated(&violation),
+            Ok(Ran::Failed(failed)) => failed_with(&failed),
+            Ok(Ran::Gave(Ok(result))) => Settlement::Result(result),
+            Ok(Ran::Gave(Err(error))) => crashed(format!(
+                "what the kind's code gave cannot be written as JSON: {error}"
+            )),
         }
     }
+
+    /// Returns the failure `config.violated` of a configuration that the handler's type does not read, whose details are the violation.
+    fn violated(&self, violation: &Violation) -> Settlement {
+        let message = format!(
+            "The configuration is refused by the type that `{}` takes: it expected {} at `{}`, and found {}.",
+            self.named(),
+            violation.expected,
+            violation.at,
+            violation.found
+        );
+        let details = match serde_json::to_value(violation) {
+            Ok(Value::Object(details)) => Some(details),
+            Ok(_) | Err(_) => None,
+        };
+        failure("config.violated", message, details, Retryable::No)
+    }
+}
+
+/// How the kind's code ran, where it did not panic: its configuration refused, a failure given back, or an output, as serde writes it.
+enum Ran {
+    /// The configuration that the handler's type does not read, and where.
+    Refused(Violation),
+    /// A failure that the handler gave back.
+    Failed(Failed),
+    /// The handler's output, as serde writes it, or why it cannot.
+    Gave(serde_json::Result<Value>),
 }
 
 /// Returns the failure that a handler gave back, as the attempt settles with it, or `attempt.crashed` where its details could not be written.
@@ -113,7 +133,7 @@ fn failed_with(failed: &Failed) -> Settlement {
         }
         None => None,
     };
-    Settlement::Failure(Failure {
+    let given = Failure {
         error: Error {
             error_type: ErrorType(failed.error_type().to_owned()),
             message: failed.message().to_owned(),
@@ -121,7 +141,16 @@ fn failed_with(failed: &Failed) -> Settlement {
         },
         retryable: failed.retryable() == Retryable::Yes,
         retry_after_seconds: failed.wait(),
-    })
+    };
+    // The failure is judged by the format's own reader, as the engine reads it: a wait too long for it is not read back.
+    let read_back = serde_json::to_value(&given).and_then(serde_json::from_value::<Failure>);
+    match read_back {
+        Ok(_) => Settlement::Failure(given),
+        Err(said) => crashed(format!(
+            "the failure `{}` is not one that the format reads: {said}",
+            failed.error_type()
+        )),
+    }
 }
 
 /// Returns the failure of an error type, as an attempt settles with it.
@@ -145,18 +174,6 @@ fn failure(
 /// Returns the failure `attempt.crashed`, with the message given, which another attempt may mend.
 fn crashed(message: String) -> Settlement {
     failure("attempt.crashed", message, None, Retryable::Yes)
-}
-
-/// Returns a body of `settle` as the JSON object that the format writes.
-fn written(body: &Settle) -> Map<String, Value> {
-    match serde_json::to_value(body) {
-        Ok(Value::Object(written)) => written,
-        // A body of `settle` holds JSON values, texts, whole numbers and a wait alone, which serde_json writes as an object without fail.
-        Ok(
-            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_),
-        )
-        | Err(_) => Map::new(),
-    }
 }
 
 /// The kind's work, whose panic is caught as it is polled and given back as what it said.

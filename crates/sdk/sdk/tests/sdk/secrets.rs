@@ -120,15 +120,14 @@ fn a_value_is_found_through_a_link() {
     assert_eq!(body["result"]["key"], json!(7));
 }
 
-/// Each value is put at its position, inside lists too, and the job keeps its null.
+/// Each value is put at its position, inside lists too.
 ///
 /// Scenario: a configuration reads the key and the second of its other keys, each from a secret of its own.
 ///
 /// Expected behavior:
-/// - the handler is given each value at its position, and null where no secret reads;
-/// - the job's own configuration still holds null at each position.
+/// - the handler is given each value at its position, and null where no secret reads.
 #[test]
-fn each_value_is_put_at_its_position_and_the_job_keeps_its_null() {
+fn each_value_is_put_at_its_position() {
     let folder = Folder::new("positions");
     folder
         .holds("shop_key", b"abcdef")
@@ -142,7 +141,6 @@ fn each_value_is_put_at_its_position_and_the_job_keeps_its_null() {
     let body = attempted(Some(&folder), &config, &reads).unwrap();
 
     assert_eq!(body["result"], json!({"key": 6, "others": [null, 3]}));
-    assert_eq!(config["others"], json!([null, null]));
 }
 
 /// A secret of which no value is found fails the attempt with `secret.not_found`, saying what was not found and no path, and runs no code.

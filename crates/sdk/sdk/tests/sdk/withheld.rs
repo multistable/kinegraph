@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Law 17's suite over the Rust library: no secret's value leaves an attempt (foundations L17).
 //!
-//! Withholding finds a value as it was given, of four characters or more, and where values overlap in a text, all that they cover is withheld as one (worker §2). The suite holds that rule over generated values and bodies, against the rule written here on its own. It also gives a kind's code values of every sort, which the code puts into what it gives back: a text, an item of a list and a key of its result, the text of a panic, and the message and the details of a failure that it states. What leaves is judged as a structure, each text and each key of it, as JSON writes some characters with an escape. A value that the library's own words hold already says nothing of withholding, and is not judged.
+//! Withholding finds a value as it was given, of four characters or more, and where values overlap in a text, all that they cover is withheld as one (worker §2). The suite holds that rule over generated values and bodies of `settle`, against the rule written here on its own. It also gives a kind's code values of every sort, which the code puts into what it gives back: a text, an item of a list and a key of its result, the text of a panic, and the message and the details of a failure of a stated type. What leaves is judged as a structure, each text and each key of it, as JSON writes some characters with an escape. A value that the library's own words hold already says nothing of withholding, and is not judged.
 
 use kinegraph_sdk::{Failed, Job, Retryable, StatedFailure, effect};
 use proptest::collection::{btree_map, vec};
@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::handed::{Folder, handed};
-use crate::shop::ready;
+use crate::shop::{ready, texts};
 
 /// The stand-in that the page names.
 const STAND_IN: &str = "[withheld]";
@@ -34,8 +34,8 @@ struct Given {
     values: Vec<Option<String>>,
 }
 
-/// What a handler gives back: a result, or the message and the details of a failure.
-type Gives = Result<Value, (String, Map<String, Value>)>;
+/// What a handler gives back: a result, or the error type, the message and the details of a failure.
+type Gives = Result<Value, (String, String, Map<String, Value>)>;
 
 /// The details of a failure that says its values.
 #[derive(Serialize, JsonSchema)]
@@ -47,19 +47,6 @@ struct Told {
 /// The call failed, and says its values.
 const LEAKED: StatedFailure<Told> =
     StatedFailure::new("shop.leaked", "The call failed, and says its values.");
-
-/// Returns each text of a JSON value, each key of an object among them.
-fn texts(value: &Value) -> Vec<String> {
-    match value {
-        Value::String(text) => vec![text.clone()],
-        Value::Array(items) => items.iter().flat_map(texts).collect(),
-        Value::Object(members) => members
-            .iter()
-            .flat_map(|(key, member)| std::iter::once(key.clone()).chain(texts(member)))
-            .collect(),
-        Value::Null | Value::Bool(_) | Value::Number(_) => Vec::new(),
-    }
-}
 
 /// Returns a text withheld by the page's rule, written on its own (worker §2): every character that a value of four characters or more covers, where it stands as it was given, is marked, and two neighbouring characters are joined where one place of a value covers both. Each run of joined marks is one stand-in; the rest is kept.
 fn by_the_page(text: &str, values: &[String]) -> String {
@@ -108,32 +95,26 @@ fn walked(value: &Value, values: &[String]) -> Value {
     }
 }
 
-/// Returns what an attempt settles with whose handler gives back the body given, its configuration's values filled by secrets that hold the values given.
+/// Returns what an attempt settles with whose handler gives back the body given, its configuration's values filled by secrets that hold the values given. A failure is of an error type of its own, made for it.
 fn attempted(folder: &Folder, values: &[String], gives: Gives) -> Value {
     let handler = move |_job: Job, _given: Given| {
         let gives = gives.clone();
         async move {
-            gives.map_err(|(message, details)| {
-                let told = Told {
-                    told: details
-                        .get("told")
-                        .and_then(Value::as_str)
-                        .unwrap_or_default()
-                        .to_owned(),
-                };
-                LEAKED.failed_with(message, Retryable::No, &told)
+            gives.map_err(|(error_type, message, details)| {
+                let error_type: &'static str = Box::leak(error_type.into_boxed_str());
+                let stated: StatedFailure<Map<String, Value>> =
+                    StatedFailure::new(error_type, "The call failed.");
+                stated.failed_with(message, Retryable::No, &details)
             })
         }
     };
-    let kind = effect("shop.leak@1", "Give back.", handler)
-        .example(
-            Given {
-                mode: "result".to_owned(),
-                values: Vec::new(),
-            },
-            Value::Null,
-        )
-        .failure(&LEAKED);
+    let kind = effect("shop.leak@1", "Give back.", handler).example(
+        Given {
+            mode: "result".to_owned(),
+            values: Vec::new(),
+        },
+        Value::Null,
+    );
     let mut reads = Vec::new();
     for (index, value) in values.iter().enumerate() {
         let name = format!("value{index}");
@@ -168,7 +149,7 @@ const LETTERS: [char; 13] = [
     ' ',
 ];
 
-/// Returns values cut from one text, so that they overlap, touch and hold one another, and a result or the message and details of a failure whose texts and keys are made of them, of the text and of other letters. At times the text repeats a short run of letters, so that a value cut from it overlaps itself where it stands twice.
+/// Returns values cut from one text, so that they overlap, touch and hold one another, and a result, or the error type, the message and the details of a failure, whose texts and keys are made of them, of the text and of other letters. At times the text repeats a short run of letters, so that a value cut from it overlaps itself where it stands twice.
 fn secrets_and_bodies() -> impl Strategy<Value = (Vec<String>, Gives)> {
     let letter = select(&LETTERS[..]);
     // A run of one to three letters repeated to four to eight letters, so that a value cut from it stands in it again where it overlaps itself.
@@ -209,11 +190,14 @@ fn secrets_and_bodies() -> impl Strategy<Value = (Vec<String>, Gives)> {
                         .prop_map(|members| Value::Object(members.into_iter().collect())),
                 ]
             });
+            let details = btree_map(text.clone(), tree.clone(), 0..=3)
+                .prop_map(|members| members.into_iter().collect::<Map<_, _>>());
             let body = prop_oneof![
                 tree.prop_map(Ok),
-                (text.clone(), text).prop_map(|(message, told)| Err((
+                (text.clone(), text, details).prop_map(|(error_type, message, details)| Err((
+                    format!("shop.{error_type}"),
                     message,
-                    Map::from_iter([("told".to_owned(), Value::String(told))])
+                    details
                 ))),
             ];
             (Just(values), body)
@@ -225,31 +209,40 @@ fn kept(value: &str) -> bool {
     !(value.matches('\n').count() == 1 && value.ends_with('\n'))
 }
 
-/// What leaves an attempt is its body with every stretch that the values cover withheld as one, by the page's rule written on its own.
+/// What leaves an attempt is its body of `settle` with every stretch that the values cover withheld as one, by the page's rule written on its own, in each field that the kind's code writes.
 ///
-/// Scenario: 256 cases of values cut from one text, at times a text that repeats a short run of letters, so that one is a prefix, a suffix or the inside of another, two overlap, one overlaps itself, two touch and one stands more than once, each the value of a secret that an attempt reads, and a result, or the message and details of a stated failure, whose texts and keys at any depth are made of them and of other letters, which the handler gives back.
+/// Scenario: 256 cases of values cut from one text, at times a text that repeats a short run of letters, so that one is a prefix, a suffix or the inside of another, two overlap, one overlaps itself, two touch and one stands more than once, each the value of a secret that an attempt reads, and a body of `settle`: a result, or a failure of an error type, a message and details, whose texts and keys at any depth are made of them and of other letters, which the handler gives back.
 ///
 /// Expected behavior:
-/// - the body's `result`, or its `failure`, is as the page's rule withholds it: each stretch that overlapping values cover is one stand-in, and values that only touch are a stand-in each;
-/// - no value of four characters or more is left in any text or key of it.
+/// - the body's `result`, or its failure's error type, message and details, are as the page's rule withholds them: each stretch that overlapping values cover is one stand-in, and values that only touch are a stand-in each;
+/// - the body's own keys and the failure's, and whether another attempt may mend it, are as they were;
+/// - no value of four characters or more is left in any text or key of what the code wrote.
 #[test]
-fn withholding_is_the_pages_rule_over_any_body() {
+fn withholding_is_the_pages_rule_over_any_body_of_settle() {
     let folder = Folder::new("rule");
     TestRunner::default()
         .run(&secrets_and_bodies(), |(values, gives)| {
-            let unwithheld = match &gives {
-                Ok(result) => json!({"protocol": 1, "key": "k1", "attempt": 1, "result": result}),
-                Err((message, details)) => json!({
-                    "protocol": 1, "key": "k1", "attempt": 1,
-                    "failure": {"type": "shop.leaked", "message": message, "details": details, "retryable": false}
-                }),
+            let (expected, part) = match &gives {
+                Ok(result) => (
+                    json!({"protocol": 1, "key": "k1", "attempt": 1, "result": walked(result, &values)}),
+                    "result",
+                ),
+                Err((error_type, message, details)) => (
+                    json!({
+                        "protocol": 1, "key": "k1", "attempt": 1,
+                        "failure": {
+                            "type": by_the_page(error_type, &values),
+                            "message": by_the_page(message, &values),
+                            "details": walked(&Value::Object(details.clone()), &values),
+                            "retryable": false
+                        }
+                    }),
+                    "failure",
+                ),
             };
-            let part = if gives.is_ok() { "result" } else { "failure" };
 
             let body = attempted(&folder, &values, gives);
 
-            let mut expected = unwithheld.clone();
-            expected[part] = walked(&unwithheld[part], &values);
             prop_assert_eq!(&body, &expected);
             let long: Vec<&String> = values.iter().filter(|value| value.chars().count() >= SHORTEST).collect();
             let left: Vec<String> = texts(&body[part]).into_iter().filter(|text| long.iter().any(|value| text.contains(value.as_str()))).collect();
@@ -259,7 +252,7 @@ fn withholding_is_the_pages_rule_over_any_body() {
         .unwrap();
 }
 
-/// Puts its values where the mode says: in its result as a text, an item of a list and a key; in a panic; or in a failure that it states, in its message and its details.
+/// Puts its values where the mode says: in its result as a text, an item of a list and a key; in a panic; or in a failure of a stated type, in its message and its details.
 async fn leaks(_job: Job, given: Given) -> Result<Value, Failed> {
     let value = given.values.first().cloned().flatten().unwrap_or_default();
     match given.mode.as_str() {
@@ -298,7 +291,7 @@ fn leaked(folder: &Folder, mode: &str, value: &str) -> Value {
 
 /// What an attempt settles with holds no value of four characters or more of a secret that it was given, wherever the code put it.
 ///
-/// Scenario: 256 cases of a kind's code given a value of every sort, any text, a text too short to be withheld, a text of the characters that JSON escapes or that are outside ASCII, or the text of a JSON string, which it puts in its result, in a panic, or in a failure that it states.
+/// Scenario: 256 cases of a kind's code given a value of every sort, any text, a text too short to be withheld, a text of the characters that JSON escapes or that are outside ASCII, or the text of a JSON string, which it puts in its result, in a panic, or in a failure of a stated type.
 ///
 /// Expected behavior:
 /// - no text and no key of the body holds the value, where it is four characters or more;

@@ -10,6 +10,8 @@ mod lock_files;
 #[cfg(test)]
 mod manifests;
 #[cfg(test)]
+mod places;
+#[cfg(test)]
 mod reading;
 #[cfg(test)]
 mod refused;

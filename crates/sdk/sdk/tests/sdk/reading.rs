@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The library's one reader of a configuration: it reads what `serde_json` reads, and where it refuses one, its violation says where and what, and never the value.
+//! The library's one reader of a configuration: it reads what `serde_json` reads, a number with no fraction read as the whole number, and where it refuses one, its violation says where and what, and never the value.
 
 use std::collections::BTreeMap;
 
@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::handed::handed;
-use crate::shop::{Refund, order, ready};
+use crate::shop::{Refund, order, ready, texts};
 
 /// A shelf: a count, items in a list, and items by their names.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -43,6 +43,30 @@ struct Item {
     inner: Option<Box<Item>>,
     /// The item's shape.
     shape: Shape,
+    /// The item's mark, of one character.
+    mark: char,
+    /// The item's width and height.
+    size: [u32; 2],
+    /// The item's tag.
+    tag: Tag,
+}
+
+/// A tag, which its own reader reads from a text that opens with `t-`, and refuses as serde's own readers do, with the text it found.
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+struct Tag(String);
+
+impl<'de> Deserialize<'de> for Tag {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        if text.starts_with("t-") {
+            Ok(Self(text))
+        } else {
+            Err(serde::de::Error::invalid_value(
+                serde::de::Unexpected::Str(&text),
+                &"a tag",
+            ))
+        }
+    }
 }
 
 /// The shape of an item: a variant of no value, of one, and of fields.
@@ -89,23 +113,32 @@ where
         .unwrap()
 }
 
-/// Returns items, nested two deep, with labels and counts of any value.
+/// Returns the parts of an item but the item inside it: labels, counts, marks, sizes and tags of any value, and shapes of every variant.
+fn parts() -> impl Strategy<Value = (String, u32, Shape, char, [u32; 2], Tag)> {
+    (
+        "[a-z]{0,4}",
+        any::<u32>(),
+        shapes(),
+        any::<char>(),
+        any::<[u32; 2]>(),
+        "t-[a-z]{0,3}".prop_map(Tag),
+    )
+}
+
+/// Returns items, nested two deep, with labels, counts, marks, sizes and tags of any value.
 fn items() -> impl Strategy<Value = Item> {
-    let leaf = ("[a-z]{0,4}", any::<u32>(), shapes()).prop_map(|(label, count, shape)| Item {
+    let made = |(label, count, shape, mark, size, tag), inner: Option<Item>| Item {
         label,
         count,
-        inner: None,
+        inner: inner.map(Box::new),
         shape,
-    });
-    leaf.prop_recursive(2, 4, 1, |inner| {
-        ("[a-z]{0,4}", any::<u32>(), option::of(inner), shapes()).prop_map(
-            |(label, count, inner, shape)| Item {
-                label,
-                count,
-                inner: inner.map(Box::new),
-                shape,
-            },
-        )
+        mark,
+        size,
+        tag,
+    };
+    let leaf = parts().prop_map(move |parts| made(parts, None));
+    leaf.prop_recursive(2, 4, 1, move |inner| {
+        (parts(), option::of(inner)).prop_map(move |(parts, inner)| made(parts, inner))
     })
 }
 
@@ -128,7 +161,7 @@ enum Standing {
     Item,
 }
 
-/// Returns each position of a shelf, as JSON writes it, at which a count or an item stands, with what a violation there expects.
+/// Returns each position of a shelf, as JSON writes it, at which a count, an item, a shape, a mark, a size or a tag stands, with what a violation there expects.
 fn positions(
     value: &Value,
     at: &Pointer,
@@ -145,6 +178,10 @@ fn positions(
         let inside = at.key(key);
         match key.as_str() {
             "count" => found.push((inside, "u32")),
+            "shape" => found.push((inside, "one of the variants `Flat`, `Round`, `Boxed`")),
+            "mark" => found.push((inside, "a character")),
+            "size" => found.push((inside, "an array of length 2")),
+            "tag" => found.push((inside, "a tag")),
             "items" => {
                 for (index, each) in member.as_array().into_iter().flatten().enumerate() {
                     positions(each, &inside.index(index), Standing::Item, found);
@@ -161,25 +198,12 @@ fn positions(
     }
 }
 
-/// Returns each text of a JSON value, each key of an object among them.
-fn texts(value: &Value) -> Vec<String> {
-    match value {
-        Value::String(text) => vec![text.clone()],
-        Value::Array(items) => items.iter().flat_map(texts).collect(),
-        Value::Object(members) => members
-            .iter()
-            .flat_map(|(key, member)| std::iter::once(key.clone()).chain(texts(member)))
-            .collect(),
-        Value::Null | Value::Bool(_) | Value::Number(_) => Vec::new(),
-    }
-}
-
 /// A violation's position is where the fault was planted, and no text of it holds the value that was planted.
 ///
-/// Scenario: 256 generated shelves, whose names hold `/` and `~`, each with a long text planted at one of its positions that holds a count or an item, at any depth, in a list or under a name.
+/// Scenario: 256 generated shelves, whose names hold `/` and `~`, each with a long text planted at one of its positions that holds a count, an item, an enum's variant, a character, a list of fixed length or a tag whose reader written by hand refuses it with the text it found, at any depth, in a list or under a name.
 ///
 /// Expected behavior:
-/// - the attempt fails with `config.violated`, at the position planted, expecting `u32` or `struct Item`, and finding a string;
+/// - the attempt fails with `config.violated`, at the position planted, expecting what that position takes, and finding a string;
 /// - no text of the failure, its message among them, holds the planted text.
 #[test]
 fn a_violation_is_where_the_fault_was_planted_and_holds_no_value() {
@@ -250,6 +274,98 @@ fn sizes() -> impl Strategy<Value = Value> {
     vec(any::<u32>(), 0..=3).prop_map(|size| json!({"size": size}))
 }
 
+/// A label, read as the text that it holds.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
+pub(crate) struct Label(pub(crate) String);
+
+/// Counts by keys that are not texts: a number, a boolean and a newtype over a text.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Indexed {
+    /// Counts by a number.
+    pub(crate) numbered: BTreeMap<u32, u32>,
+    /// Counts by a boolean.
+    pub(crate) flagged: BTreeMap<bool, u32>,
+    /// Counts by a label.
+    pub(crate) labelled: BTreeMap<Label, u32>,
+}
+
+/// Returns configurations of counts by keys: each map's keys numbers, booleans, texts, a number below zero or a fraction, as JSON writes keys.
+fn indexed() -> impl Strategy<Value = Value> {
+    let key = prop_oneof![
+        any::<u32>().prop_map(|number| number.to_string()),
+        Just("true".to_owned()),
+        Just("false".to_owned()),
+        "[a-z]{0,3}",
+        Just("-1".to_owned()),
+        Just("1.5".to_owned()),
+    ];
+    let counts = btree_map(key, any::<u32>(), 0..3);
+    (counts.clone(), counts.clone(), counts).prop_map(|(numbered, flagged, labelled)| {
+        json!({"numbered": numbered, "flagged": flagged, "labelled": labelled})
+    })
+}
+
+/// What holds a shape.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Shaped {
+    /// The shape.
+    shape: Shape,
+}
+
+/// Returns configurations of a shape: each variant as serde writes it, and enum values that serde does not write: an empty object, an object of two variants, a variant written with the value of another, a text that names no variant, and values that are not text.
+fn shaped() -> impl Strategy<Value = Value> {
+    let shape = prop_oneof![
+        shapes().prop_map(|shape| serde_json::to_value(shape).unwrap()),
+        Just(json!({})),
+        Just(json!({"Flat": null, "Round": 1})),
+        Just(json!({"Flat": null})),
+        Just(json!({"Round": "one"})),
+        Just(json!({"Boxed": 1})),
+        "[A-Za-z]{0,6}".prop_map(Value::String),
+        any::<i64>().prop_map(Value::from),
+        Just(Value::Null),
+        Just(json!(["Flat"])),
+    ];
+    shape.prop_map(|shape| json!({"shape": shape}))
+}
+
+/// Returns a value with each number of no fraction whose whole number of 64 bits is exact written as that whole number, as types §3 writes `1.0` as `1`.
+fn canonical(value: &Value) -> Value {
+    match value {
+        Value::Number(number) if number.is_f64() => number
+            .as_f64()
+            .and_then(whole_of)
+            .unwrap_or_else(|| value.clone()),
+        Value::Array(items) => Value::Array(items.iter().map(canonical).collect()),
+        Value::Object(members) => Value::Object(
+            members
+                .iter()
+                .map(|(key, member)| (key.clone(), canonical(member)))
+                .collect(),
+        ),
+        Value::Number(_) | Value::Null | Value::Bool(_) | Value::String(_) => value.clone(),
+    }
+}
+
+/// Returns the whole number of 64 bits that a double of no fraction is, where it is one exactly, read from the double's whole decimal text.
+fn whole_of(double: f64) -> Option<Value> {
+    if double.fract() != 0.0 {
+        return None;
+    }
+    let text = format!("{double:.0}");
+    text.parse::<u64>()
+        .map(Value::from)
+        .or_else(|_| text.parse::<i64>().map(Value::from))
+        .ok()
+}
+
+/// Returns what `serde_json` reads of a configuration as a `C`, its numbers of no fraction written as whole numbers, and written back as JSON.
+fn read_as<C: DeserializeOwned + Serialize>(config: &Value) -> Result<Value, serde_json::Error> {
+    serde_json::from_value::<C>(canonical(config)).map(|read| serde_json::to_value(read).unwrap())
+}
+
 /// What a kind is given, for the type that it takes.
 #[derive(Clone, Copy, Debug)]
 enum Takes {
@@ -259,14 +375,20 @@ enum Takes {
     Shelf,
     /// A box.
     Carton,
+    /// Counts by keys that are not texts.
+    Indexed,
+    /// A shape, written as serde writes it or not.
+    Shaped,
+    /// Any object, read as JSON.
+    Json,
 }
 
-/// What `serde_json` reads into a type, the library's reader reads the same, and what `serde_json` refuses, it refuses.
+/// What `serde_json` reads into a type, the library's reader reads the same, and what `serde_json` refuses, it refuses, with one difference, a number of no fraction, which the library reads as the whole number (types §3).
 ///
-/// Scenario: 256 generated configurations of the example kind, each field of any JSON value, of its own type, or left out, with a field more at times; generated shelves; and boxes whose size of two numbers is given none to three; each given to a kind that gives back what it is given.
+/// Scenario: 256 generated configurations of the example kind, each field of any JSON value, of its own type, or left out, with a field more at times; generated shelves; boxes whose size of two numbers is given none to three; counts by keys that are numbers, booleans, texts and labels, and keys that none of those reads; shapes as serde writes them and as it does not; and objects of any JSON value; each given to a kind that gives back what it is given, and each read by `serde_json` with its numbers of no fraction written as whole numbers.
 ///
 /// Expected behavior:
-/// - where `serde_json` reads the configuration into the type, the attempt's result is what it read;
+/// - where `serde_json` reads the configuration so into the type, the attempt's result is what it read;
 /// - where it refuses it, the attempt fails with `config.violated`.
 #[test]
 fn what_serde_json_reads_the_library_reads_the_same() {
@@ -277,29 +399,36 @@ fn what_serde_json_reads_the_library_reads_the_same() {
         by: BTreeMap::new(),
     });
     let carton = echo(Carton { size: [1, 1] });
+    let indexed_kind = echo(Indexed {
+        numbered: BTreeMap::new(),
+        flagged: BTreeMap::new(),
+        labelled: BTreeMap::new(),
+    });
+    let shaped_kind = echo(Shaped { shape: Shape::Flat });
+    let json_kind = echo(Map::new());
+    let objects = values().prop_filter_map("an object", |value| match value {
+        Value::Object(_) => Some(value),
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) => {
+            None
+        }
+    });
     let given = prop_oneof![
         refunds().prop_map(|config| (Takes::Refund, config)),
         shelves().prop_map(|shelf| (Takes::Shelf, serde_json::to_value(shelf).unwrap())),
         sizes().prop_map(|config| (Takes::Carton, config)),
+        indexed().prop_map(|config| (Takes::Indexed, config)),
+        shaped().prop_map(|config| (Takes::Shaped, config)),
+        objects.prop_map(|config| (Takes::Json, config)),
     ];
     TestRunner::default()
         .run(&given, |(takes, config)| {
             let (body, read) = match takes {
-                Takes::Refund => (
-                    settled(&refund, &config),
-                    serde_json::from_value::<Refund>(config.clone())
-                        .map(|read| serde_json::to_value(read).unwrap()),
-                ),
-                Takes::Shelf => (
-                    settled(&shelf, &config),
-                    serde_json::from_value::<Shelf>(config.clone())
-                        .map(|read| serde_json::to_value(read).unwrap()),
-                ),
-                Takes::Carton => (
-                    settled(&carton, &config),
-                    serde_json::from_value::<Carton>(config.clone())
-                        .map(|read| serde_json::to_value(read).unwrap()),
-                ),
+                Takes::Refund => (settled(&refund, &config), read_as::<Refund>(&config)),
+                Takes::Shelf => (settled(&shelf, &config), read_as::<Shelf>(&config)),
+                Takes::Carton => (settled(&carton, &config), read_as::<Carton>(&config)),
+                Takes::Indexed => (settled(&indexed_kind, &config), read_as::<Indexed>(&config)),
+                Takes::Shaped => (settled(&shaped_kind, &config), read_as::<Shaped>(&config)),
+                Takes::Json => (settled(&json_kind, &config), Ok(canonical(&config))),
             };
 
             if let Ok(read) = read {
