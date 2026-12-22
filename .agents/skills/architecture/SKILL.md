@@ -31,7 +31,7 @@ Ask, in this order:
 3. **Is it what another program reads of ours?** `formats`, in the crate of the context that owns the words.
 4. **Does it only wire the others together?** `hosts`, or `cli` for a leaf.
 
-Two rows import less than the order allows: a pack imports `sdk` and `formats` alone, and a mechanism imports `utils` alone. Held by the check `map`.
+Three rows import less than the order allows: a pack imports `sdk` and `formats` alone, a mechanism imports `utils` alone, and a crate of `sdk` imports `formats` alone. Held by the check `map`.
 
 ## 2. The context
 
