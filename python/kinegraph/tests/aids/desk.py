@@ -210,6 +210,16 @@ def answered(status: int, value: JsonValue, *headers: tuple[str, str]) -> Reply:
     return replied(status, json.dumps(value).encode(), *headers)
 
 
+# A server's refusal of a call as `unavailable`: the body of its 503.
+UNAVAILABLE = problem(503, "transient", "unavailable")
+
+# The reply to a `beat` that tells the worker to go on.
+GO_ON = answered(200, {"verdict": "go_on"})
+
+# The reply to a `settle` that takes the settlement.
+ACCEPTED = answered(200, {"verdict": "accepted"})
+
+
 def raw(data: bytes) -> Reply:
     """Returns a reply of the bytes given and nothing else, after which the connection closes."""
 

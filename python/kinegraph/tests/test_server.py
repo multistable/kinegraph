@@ -18,7 +18,9 @@ import pytest
 from desk import (
     CALLS,
     CREDENTIAL_FILE,
+    GO_ON,
     PROBLEM,
+    UNAVAILABLE,
     Desk,
     Reply,
     answered,
@@ -40,9 +42,6 @@ from kinegraph.server import Answered, Refused, Server
 # A wait written as the instant at which to ask again, which the library does not read.
 DATE = "Mon, 21 Dec 2026 07:28:00 GMT"
 
-# A server's refusal of a call as `unavailable`.
-UNAVAILABLE = problem(503, "transient", "unavailable")
-
 
 def test_a_call_is_a_post_of_its_body_at_its_address_with_the_credential(
     desk: Desk, tmp_path: Path
@@ -61,7 +60,7 @@ def test_a_call_is_a_post_of_its_body_at_its_address_with_the_credential(
     held = tmp_path / "credential"
     held.write_text("one")
     told = Server.told(desk.address, "a/b", {CREDENTIAL_FILE: str(held)})
-    desk.replies += [answered(200, {"verdict": "go_on"})] * 2
+    desk.replies += [GO_ON] * 2
 
     first = beat(told)
     held.write_text("two")
@@ -254,7 +253,7 @@ def test_a_reply_is_waited_for_beyond_the_hold_and_no_longer(
     - the second is refused as `server_unreachable`, saying how long it waited.
     """
     monkeypatch.setattr(server, "_REPLY_SECONDS", 0.2)
-    desk.replies += [late(0.5, answered(200, {"verdict": "go_on"}))] * 2
+    desk.replies += [late(0.5, GO_ON)] * 2
     told = Server.told(desk.address, "shop", {})
 
     held = beat(told, hold_seconds=1)
@@ -326,7 +325,7 @@ def test_the_test_server_fails_its_test_with_a_body_out_of_the_schema() -> None:
     """
     made = serving(None)
     desk = next(made)
-    desk.replies.append(answered(200, {"verdict": "go_on"}))
+    desk.replies.append(GO_ON)
 
     answered_status = posted(desk, "beat", {"protocol": 1, "attempt": 1})
 
@@ -382,7 +381,7 @@ def test_the_test_server_fails_its_test_when_asked_no_call() -> None:
     """
     made = serving(None)
     desk = next(made)
-    desk.replies.append(answered(200, {"verdict": "go_on"}))
+    desk.replies.append(GO_ON)
 
     answered_status = posted(desk, "nothing", {"protocol": 1, "key": "k1", "attempt": 1})
 
@@ -407,7 +406,7 @@ def test_the_test_server_fails_its_test_when_it_cannot_judge(
     monkeypatch.setitem(CALLS, "beat", ("Missing", "Missing"))
     made = serving(None)
     desk = next(made)
-    desk.replies.append(answered(200, {"verdict": "go_on"}))
+    desk.replies.append(GO_ON)
 
     answer = beat(Server.told(desk.address, "shop", {}))
 
