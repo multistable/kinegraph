@@ -15,8 +15,9 @@
 //! object with a key that is not written as a text. Such a call written as a step after the
 //! value that it works on takes that value and not the whole, and the finding says so: a
 //! function that the answer can turn on has a parameter that takes the context (types §2.4).
-//! `steps` alone is no source, and neither is a node: [`stops`] judges a read that
-//! takes either whole or steps on from it by an index, and `reads.rs` what else a read names.
+//! `steps` alone is no source, and neither is a node: [`stops`] judges a read that takes either
+//! whole, as a filter, a grouping, an order, a wildcard and a call written as a step after it
+//! each read it, or steps on from it by an index, and `reads.rs` what else a read names.
 
 use jsonata::{Call, Expression, Function, Gives, Step, TakesContext, Type, Types, Whole};
 use pointer::Pointer;

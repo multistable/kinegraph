@@ -160,9 +160,17 @@ fn an_expression_takes_no_value_whole_but_by_the_key_of_a_source() {
 /// on from one but by the key that follows, in an expression and in a predicate's subject.
 ///
 /// Scenario: `b`'s value reads `steps`, `steps.a`, `steps.a[0].output`, `steps[0].a`,
-/// `$keys(steps)`, `steps.a.(output)`, `steps.a[output = 1]` and `$$.steps.a`; and
-/// `steps.a.output`, `steps.a.output[0]` and `steps.a.error.code`. The edge from `a` to `b` is
-/// guarded by the predicate `{"op": "exists", "subject": "steps.a"}`.
+/// `$keys(steps)`, `steps.a.(output)`, `steps.a[output = 1]` and `$$.steps.a`; then
+/// `steps.a.output`, `steps.a.output[0]` and `steps.a.error.code`; then, each working something
+/// out against `steps` or a node, a filter (`steps[true].a.output`, `steps.a[true].output`,
+/// `steps[$string() = ""].a.output`, `steps.a[$lookup("output") = 1].output`,
+/// `$$.steps[true].a.output`, `input.$$.steps[true].a.output`), a grouping
+/// (`steps{"k": $string()}`, `steps.a{"k": $string()}`), an order
+/// (`steps^($string()).a.output`, `steps.a^(output).output`), a transform
+/// (`steps ~> |a|{"x": 1}|`), a wildcard (`steps.*.output`, `steps.a.*`), descendants
+/// (`steps.**.output`), a focus (`steps@$s.a.output`) and a call as a step (`steps.$string()`,
+/// `steps.a.$keys()`). The edge from `a` to `b` is guarded by the predicate
+/// `{"op": "exists", "subject": "steps.a"}`.
 ///
 /// Expected behavior:
 /// - `steps` and `$keys(steps)` are refused as stopping at `steps`, and `steps[0].a` as stepping
@@ -170,8 +178,11 @@ fn an_expression_takes_no_value_whole_but_by_the_key_of_a_source() {
 /// - `steps.a`, `steps.a.(output)`, `steps.a[output = 1]` and `$$.steps.a` as stopping at the
 ///   node, the filter's `output` reading the node's field, and `steps.a[0].output` as stepping
 ///   on from it by an index;
-/// - the predicate's subject as stopping at the node, at `/edges/1/when/subject`;
-/// - nothing of the last three.
+/// - nothing of the next three;
+/// - each of the last seventeen as stopping at `steps` or at the node that it works on: a
+///   filter, a grouping, an order, a transform, a wildcard, descendants, a focus and a call
+///   each read it whole;
+/// - the predicate's subject as stopping at the node, at `/edges/1/when/subject`.
 #[test]
 fn a_read_neither_stops_at_steps_or_a_node_nor_steps_on_from_one_but_by_the_key_that_follows() {
     let texts = [
@@ -186,6 +197,23 @@ fn a_read_neither_stops_at_steps_or_a_node_nor_steps_on_from_one_but_by_the_key_
         "steps.a.output",
         "steps.a.output[0]",
         "steps.a.error.code",
+        "steps[true].a.output",
+        "steps.a[true].output",
+        "steps[$string() = \"\"].a.output",
+        "steps.a[$lookup(\"output\") = 1].output",
+        "$$.steps[true].a.output",
+        "input.$$.steps[true].a.output",
+        "steps{\"k\": $string()}",
+        "steps.a{\"k\": $string()}",
+        "steps^($string()).a.output",
+        "steps.a^(output).output",
+        "steps ~> |a|{\"x\": 1}|",
+        "steps.*.output",
+        "steps.a.*",
+        "steps.**.output",
+        "steps@$s.a.output",
+        "steps.$string()",
+        "steps.a.$keys()",
     ];
     let guarded = json!({
         "from": "a",
@@ -204,6 +232,23 @@ fn a_read_neither_stops_at_steps_or_a_node_nor_steps_on_from_one_but_by_the_key_
             found(&at(5), &none()),
             found(&at(6), &none()),
             found(&at(7), &none()),
+            found(&at(11), &steps_alone("names none")),
+            found(&at(12), &none()),
+            found(&at(13), &steps_alone("names none")),
+            found(&at(14), &none()),
+            found(&at(15), &steps_alone("names none")),
+            found(&at(16), &steps_alone("names none")),
+            found(&at(17), &steps_alone("names none")),
+            found(&at(18), &none()),
+            found(&at(19), &steps_alone("names none")),
+            found(&at(20), &none()),
+            found(&at(21), &steps_alone("names none")),
+            found(&at(22), &steps_alone("names none")),
+            found(&at(23), &none()),
+            found(&at(24), &steps_alone("names none")),
+            found(&at(25), &steps_alone("names none")),
+            found(&at(26), &steps_alone("names none")),
+            found(&at(27), &none()),
             found("/edges/1/when/subject", &none()),
         ]
     );

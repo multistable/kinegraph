@@ -51,12 +51,25 @@ pub enum Gives {
     /// One of `JSONata`'s functions, named and not called, or a regular expression: a
     /// function, which no value of JSON is.
     Function,
-    /// Anything else, with its operands, which may be anything. A call of a function is
-    /// one, written or made by `~>`: its operands are what names its function where that is
-    /// read, and its arguments; and those of a `~>` are its left operand and its right. What
-    /// a call is evaluated at, which its function may take for a first argument that the call
-    /// leaves out, is no operand: at the root, [`Expression::calls`](crate::Expression::calls)
-    /// tells the call, and within a step, the step's path reads what the call stands at.
+    /// Anything else, with its operands, which may be anything; this is the one list of what
+    /// gives anything:
+    /// - a call of a function, written or made by `~>`, whose operands are what names its
+    ///   function where that is read, and its arguments, and those of a `~>` its left operand
+    ///   and its right;
+    /// - a path with a step that is no key, brackets that hold no number, or a name bound by
+    ///   `@` or `#`; and `*`, `**` and `%`;
+    /// - a `$name` that names none of `JSONata`'s functions, or one that the expression binds;
+    /// - a condition; a block of no expression or of more than one; a range, `??`, `?:` and
+    ///   `:=`; a grouping, a sort and a transform; an object with a key that is not written as
+    ///   a text;
+    /// - `undefined`, and a numeral that JSON cannot hold;
+    /// - a read where what it reads from is not known, as within a transform;
+    /// - any other form of `jsonata-core`'s tree.
+    ///
+    /// What a call is evaluated at, which its function may take for a first argument that the
+    /// call leaves out, is no operand: at the root, [`Expression::calls`](crate::Expression::calls)
+    /// tells the call; within a step, the path's read up to that step reads what the call
+    /// stands at; and within a filter, the filter's read of what it stands at, whole.
     Unknown(Vec<Gives>),
 }
 
@@ -292,7 +305,8 @@ impl Walk {
     /// are keys and indexes alone; and else anything, with the read as far as it goes, what
     /// each step through which it does not go on gives where that step stands, and what
     /// stands between its brackets. What stands between brackets is evaluated within the
-    /// read, which it shares. `*` and `**` give the read of where they stand, `%` the read
+    /// read, which it shares; a filter that is no index works out its condition against what
+    /// it stands at, so it gives the read of that, whole, beside what its condition gives. `*` and `**` give the read of where they stand, `%` the read
     /// of the whole, which it may reach from a path that holds its own; a step that binds
     /// `@` ends the read at its input, from which the steps after it read; and `$$` after the
     /// first step, where it binds no name by `@`, ends the read so far and opens a read of the
@@ -335,6 +349,7 @@ impl Walk {
                 } else {
                     keys_alone = false;
                     let here = reading.as_ref().map(|read| Within::part(read, count));
+                    operands.push(read(&here, Vec::new()));
                     operands.push(self.gives(between, &here));
                 }
             }

@@ -76,7 +76,9 @@ fn a_path_of_keys_and_indexes_is_a_read_of_them() {
         );
     }
     let expression = Expression::parse("order.lines[parts[price > 10]]", BOUNDS).unwrap();
-    let within = expression.reads()[0];
+    let within = (expression.reads().into_iter())
+        .find(|read| read.steps() == keys(&["price"]))
+        .unwrap();
 
     assert_eq!(
         within.within().cloned().collect::<Vec<_>>(),
@@ -182,7 +184,7 @@ fn a_built_object_and_a_built_list_give_what_they_are_built_of() {
     );
 }
 
-/// A call of a function, written or made by `~>`, gives anything, with what names its function where that is read, its arguments, and the left operand of the `~>`. What it is evaluated at, which a function may take for a first argument that the call leaves out, is no operand: a call at the root tells it, and within a step the step's path reads it.
+/// A call of a function, written or made by `~>`, gives anything, with what names its function where that is read, its arguments, and the left operand of the `~>`. What it is evaluated at, which a function may take for a first argument that the call leaves out, is no operand: a call at the root tells it, within a step the path's read up to that step reads it, and within a filter the filter's read of what it stands at, whole.
 ///
 /// Scenario: `$string(order.total)`, `order.total ~> $string()`, `order.total ~> $string`, `order.lines.$string()`, `string(total)` without its `$`, and `(order.format)(total)`, which calls what a path gives.
 ///
@@ -258,10 +260,11 @@ fn a_bound_name_is_no_function_and_a_named_function_gives_a_function() {
 type Written = (&'static [&'static str], &'static [&'static str]);
 
 /// Each text that the reads check reads, with each of its reads, in order.
-const READS: [(&str, &[Written]); 16] = [
+const READS: [(&str, &[Written]); 17] = [
     (
         "order.lines[price > 10].sku",
         &[
+            (&["order", "lines"], &[]),
             (&["order", "lines"], &["price"]),
             (&[], &["order", "lines", "sku"]),
         ],
@@ -269,6 +272,8 @@ const READS: [(&str, &[Written]); 16] = [
     (
         "order.lines[parts[price > 10]].sku",
         &[
+            (&["order", "lines"], &[]),
+            (&["order", "lines", "parts"], &[]),
             (&["order", "lines", "parts"], &["price"]),
             (&["order", "lines"], &["parts"]),
             (&[], &["order", "lines", "sku"]),
@@ -279,11 +284,18 @@ const READS: [(&str, &[Written]); 16] = [
     ("**.a", &[(&[], &[])]),
     ("o.b.%.c", &[(&[], &["o", "b"]), (&[], &[])]),
     ("o.%", &[(&[], &["o"]), (&[], &[])]),
-    ("o.b[%.c = 7]", &[(&[], &[]), (&[], &["o", "b"])]),
+    (
+        "o.b[%.c = 7]",
+        &[(&["o", "b"], &[]), (&[], &[]), (&[], &["o", "b"])],
+    ),
     ("x@$v.a", &[(&[], &[]), (&[], &["x"])]),
     ("x.y@$v.a", &[(&[], &["x"]), (&["x"], &["y"])]),
     ("a ? b.c : 1", &[(&[], &["a"]), (&[], &["b", "c"])]),
-    ("x[$$.a > 0]", &[(&[], &["a"]), (&[], &["x"])]),
+    (
+        "x[$$.a > 0]",
+        &[(&["x"], &[]), (&[], &["a"]), (&[], &["x"])],
+    ),
+    ("x[$string()].y", &[(&["x"], &[]), (&[], &["x", "y"])]),
     ("x.$.a", &[(&[], &["x", "a"])]),
     ("x.$$.a", &[(&[], &["x"]), (&[], &["a"])]),
     ("x^(a)", &[(&[], &["x"]), (&["x"], &["a"])]),
@@ -293,21 +305,22 @@ const READS: [(&str, &[Written]); 16] = [
     ),
 ];
 
-/// What an expression reads is each read that it is worked out from: a filter reads within each item of what it filters, however deep the filters stand, and so do a sort's terms and a grouping's keys and values; `$$` reads from the whole wherever it stands, and the keys after it with it, `$` within a path adds no step, and a step that is no key ends the read. `*` and `**` read the whole of where they stand, `%` the whole of the value, since it may reach past its own path, and a step that binds `@` ends the read at its input, from which the steps after it read.
+/// What an expression reads is each read that it is worked out from: a filter that is no index reads what it stands at, whole, since it works out its condition against it, and reads within each item of what it filters, however deep the filters stand, and so do a sort's terms and a grouping's keys and values; `$$` reads from the whole wherever it stands, and the keys after it with it, `$` within a path adds no step, and a step that is no key ends the read. `*` and `**` read the whole of where they stand, `%` the whole of the value, since it may reach past its own path, and a step that binds `@` ends the read at its input, from which the steps after it read.
 ///
-/// Scenario: `order.lines[price > 10].sku`, `order.lines[parts[price > 10]].sku`, `order.*.total`, `*.a`, `**.a`, `o.b.%.c`, `o.%`, `o.b[%.c = 7]`, `x@$v.a`, `x.y@$v.a`, `a ? b.c : 1`, `x[$$.a > 0]`, `x.$.a`, `x.$$.a`, `x^(a)` and `x{a: b}`.
+/// Scenario: `order.lines[price > 10].sku`, `order.lines[parts[price > 10]].sku`, `order.*.total`, `*.a`, `**.a`, `o.b.%.c`, `o.%`, `o.b[%.c = 7]`, `x@$v.a`, `x.y@$v.a`, `a ? b.c : 1`, `x[$$.a > 0]`, `x[$string()].y`, `x.$.a`, `x.$$.a`, `x^(a)` and `x{a: b}`.
 ///
 /// Expected behavior:
-/// - the first reads `price` within each item of `order.lines`, and `order.lines.sku`;
-/// - the second reads `price` within each item of `parts` within each item of `order.lines`, then `parts` within each item of `order.lines`, and `order.lines.sku`;
+/// - the first reads `order.lines` whole, where its filter stands, `price` within each item of it, and `order.lines.sku`;
+/// - the second reads `order.lines` whole, then `parts` whole within each item of it, `price` within each item of that, then `parts` within each item of `order.lines`, and `order.lines.sku`;
 /// - `order.*.total` reads `order`, and the whole of each item of it, where `*` stands;
 /// - `*.a` and `**.a` each read the whole;
 /// - `o.b.%.c` reads `o.b`, then the whole, and `o.%` reads `o`, then the whole;
-/// - `o.b[%.c = 7]` reads the whole, within the filter, and `o.b`;
+/// - `o.b[%.c = 7]` reads `o.b` whole, the whole, within the filter, and `o.b`;
 /// - `x@$v.a` reads the whole, the input of its first step, then `x`;
 /// - `x.y@$v.a` reads `x`, the input of the step that binds, then `y` within each item of it;
 /// - `a ? b.c : 1` reads `a` and `b.c`;
-/// - `x[$$.a > 0]` reads `a` from the whole, within the filter, and `x`;
+/// - `x[$$.a > 0]` reads `x` whole, `a` from the whole, within the filter, and `x`;
+/// - `x[$string()].y` reads `x` whole, which the call within the filter stands at, and `x.y`;
 /// - `x.$.a` reads `x.a`;
 /// - `x.$$.a` reads `x`, then `a` from the whole;
 /// - `x^(a)` reads `x`, and `a` within each item of it;
@@ -340,7 +353,10 @@ fn an_expression_reads_what_it_is_worked_out_from() {
 #[test]
 fn a_read_is_equal_and_hashes_alike_by_its_keys_and_indexes() {
     let expression = Expression::parse("order.lines[parts[price > 10]]", BOUNDS).unwrap();
-    let read = expression.reads()[0].clone();
+    let read = (expression.reads().into_iter())
+        .find(|read| read.steps() == keys(&["price"]))
+        .unwrap()
+        .clone();
     let built = Read::new(keys(&["order", "lines", "parts"]), keys(&["price"]));
     let hasher = RandomState::new();
 
