@@ -8,9 +8,9 @@ JSON body, as a worker's client reads it: by the schema of the call's reply wher
 `200`, and of a problem where it is another, whatever its `Content-Type`. A test that it served
 fails with each fault, by the call's name and the pointer of the fault. Each file of the server's
 tests serves it. Beside it stand a beat asked of a server, a server's problem and the header sent
-beside it, the three replies that more than one file gives it, which are a `beat`'s `go_on`, a
-`settle`'s `accepted` and the problem `unavailable`, and the variable that names a credential's
-file.
+beside it, the problem `unavailable` that more than one file sends, the two replies that more than
+one file gives it, a `beat`'s `go_on` and a `settle`'s `accepted`, and the variable that names a
+credential's file.
 """
 
 import asyncio
