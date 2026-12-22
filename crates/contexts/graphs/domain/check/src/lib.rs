@@ -41,11 +41,12 @@
 //! as its manifest gives them (manifest §2, §3). It refuses a kind with a namespace whose manifest
 //! the lock file does not hold. It refuses a node of any other kind, of a process or a trigger, a
 //! wait's `until`, a message edge, a guard in CEL, and of an effect's node
-//! `non_retryable_error_types`, `connection` and what a template's or a secret's position holds,
+//! `non_retryable_error_types`, `connection` and what a template's position holds,
 //! with a finding that says "This build does not check" and what: the kind with its version, or the field by its name; and so a reference, a
 //! base, an anchor or `$schema` in a schema that a node states for a position of a port, and, in a
 //! port's schema that leaves a position to the node, a `$schema` that is not the one text of
-//! 2020-12, whatever draft it names. A node's schema holds no `x-stated-by` either. A schema is
+//! 2020-12, whatever draft it names. A position that takes a secret holds the read of one alone,
+//! as `forms/reads.rs` says. A node's schema holds no `x-stated-by` either. A schema is
 //! kept as written, but for an effect's schema of `main`, in which each position that the node
 //! states is the node's schema. Each expression is parsed as `JSONata` within its bounds, and each
 //! guard built as an expression or a predicate within its own (bounds §2), before the graph is made
