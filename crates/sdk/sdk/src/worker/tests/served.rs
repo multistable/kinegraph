@@ -286,11 +286,14 @@ fn a_signal_stops_a_worker_whose_beat_waits_to_be_asked_again() {
             .server(&desk.address)
             .space("shop")
     };
-    // Stops once the worker says that it waits to ask the refused beat again: the attempt asked the beat, so it ran.
+    // Stops once the worker says that it waits to ask the refused beat again, as the attempt that asked the beat ran, or after 3 seconds, so that a line never said fails the test below.
     let stop = async {
-        while lines().is_empty() {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
+        let said = async {
+            while lines().is_empty() {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        };
+        let _ = tokio::time::timeout(Duration::from_secs(3), said).await;
     };
     lines();
 
