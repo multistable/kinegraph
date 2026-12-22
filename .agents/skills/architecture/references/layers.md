@@ -6,7 +6,7 @@ How to choose between two layers, and when a port is earned. The skill's table s
 
 1. **Can it be stated with no clock, no network, no environment and no random source, as a function of what it is given?** `domain`. A decision belongs here even when one caller uses it; the time is passed in, never read.
 2. **Is it a trait that the layers above call, and that something outside implements?** `ports`, with the suite that every implementation passes.
-3. **Does it speak to one supplier, such as a database, a vendor's client or a file system?** `infrastructure`. It is its context's only way in to that supplier: no other layer of the context reaches it. Where several contexts each keep their own tables in one database, the driver's library is named once, by a crate of `utils` that carries no policy, and each of their adapters reads that crate.
+3. **Does it speak to one supplier, such as a database, a vendor's client or a file system?** `infrastructure`. It is its context's only way in to that supplier: no other layer of the context names the supplier's library, and the layers above reach the supplier through a port. A context's tables, queries and migrations stand in its adapter. Where several contexts each keep their own tables in one database, the supplier's library is named once, by a crate of `utils` that holds a connection and no policy; each of their adapters reads that crate, and no other layer of a context does. The dependency policy names each supplier with the one crate that may reach it (`deny.toml`), which is held by `a_dependency_is_held_to_the_policy`. That only an adapter reads such a crate is held by a reader.
 4. **Does it do one thing that a caller asks, by applying the domain's decisions and calling ports?** `application`.
 5. **Does it coordinate over time, keep state between events, and wake on a timer or a message?** `processes`.
 6. **Does it turn a request from outside into a call, and the answer into a response?** `api`.
@@ -22,7 +22,7 @@ How to choose between two layers, and when a port is earned. The skill's table s
 
 A port is a trait, and a trait costs a second place to read. It is earned when one of these holds:
 
-- **A forbidden import:** the caller may not import the supplier, as a domain may not import a database driver.
+- **A forbidden import:** the caller may not import the supplier's library, as a domain may not import a database's.
 - **Two real implementations:** two stores, two runners, a real one and one that a rehearsal drives.
 - **Something slow, random or outside:** a clock, a source of ids, the network, so that a test can stand in for it.
 
