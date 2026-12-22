@@ -143,7 +143,7 @@ pub(crate) fn output_sources(graph: &Graph, state: &State) -> Value {
 
 /// Returns the source `steps` as `reader` reads it in the run of `state`. It holds, for each node that `reader` may read, in the document's order, an object of its firing under the root tag: `output`, the payload of the token that the firing emitted, left out where it emitted none; `successful`, `skipped` and `upstream_failed`, whether it settled so; and `error`, the error of a firing that failed, and null of any other (document §4).
 ///
-/// A read of a node gives what it emitted on a port from which a path of edges leads to the reader, and of several such ports the first in the order of the document's edges (types §2.2, rule 4). Nothing is emitted on `error` (foundations §2.3). A node of this build emits on `main` alone, but a choice, which emits the same payload on each port that it made active (kinds §2), so the first token of its firing is that payload wherever the node is before the reader; the choice between ports comes with a node that emits on more ports than one what differs. No edge enters the output, and the output reads the token of the firing under the root tag, whichever port holds it (types §2.2, rule 4).
+/// A read of a node gives what it emitted on a port from which a path of edges leads to the reader, and of several such ports the first in the order of the document's edges (types §2.2, rule 4). A port leads to a node's reader where one of its out-edges enters the reader or a node that the reader may read, as [`readable`] gives them; a token on any other port is not read, so a node that emitted on no port that leads gives no `output`. Nothing is emitted on `error` (foundations §2.3). A node of this build emits on more ports than one only as a choice, the same payload on each port that it made active (kinds §2), so the token read is the first of its firing on a port that leads. No edge enters the output, and the output reads the token of the firing under the root tag, whichever port holds it (types §2.2, rule 4).
 fn steps(graph: &Graph, state: &State, reader: Reader<'_>) -> Map<String, Value> {
     let nodes = readable(graph, reader);
     let mut steps = Map::new();
@@ -156,9 +156,14 @@ fn steps(graph: &Graph, state: &State, reader: Reader<'_>) -> Map<String, Value>
             node: id.clone(),
             tag: root_tag(),
         };
+        let leads = |port: &Name| match reader {
+            Reader::Node(reader) => (graph.out_edges(id, port))
+                .any(|edge| edge.to() == reader || nodes.contains(edge.to())),
+            Reader::Output => true,
+        };
         let mut source = Map::new();
-        let emitted =
-            (state.tokens.iter()).find(|token| token.node == *id && token.tag == firing.tag);
+        let emitted = (state.tokens.iter())
+            .find(|token| token.node == *id && token.tag == firing.tag && leads(&token.port));
         if let Some(token) = emitted {
             source.insert("output".to_owned(), token.payload.clone());
         }

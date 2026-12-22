@@ -205,13 +205,26 @@ fn tally(
         }
     }
     for (firing, reached) in &step.state.firings {
+        let node = graph.nodes().iter().find(|node| node.id() == &firing.node);
+        let choice = match node.map(check::Node::shape) {
+            Some(check::Shape::Choice(choice)) => Some(choice),
+            Some(
+                check::Shape::Trigger(_)
+                | check::Shape::Transform(_)
+                | check::Shape::Wait(_)
+                | check::Shape::Effect(_),
+            )
+            | None => None,
+        };
         match reached {
             runs::Reached::Failed { error } => {
                 seen.insert(error.error_type.0.clone());
+                if choice.is_some() {
+                    seen.insert("a switch failed".to_owned());
+                }
             }
             runs::Reached::Succeeded { active } => {
-                let node = graph.nodes().iter().find(|node| node.id() == &firing.node);
-                if let Some(check::Shape::Choice(choice)) = node.map(check::Node::shape) {
+                if let Some(choice) = choice {
                     seen.insert(format!("a switch under {:?}", choice.mode()));
                     seen.insert(
                         if choice.default_port().is_some() {
@@ -221,9 +234,14 @@ fn tally(
                         }
                         .to_owned(),
                     );
-                    if !active.is_empty() {
-                        seen.insert("a port made active".to_owned());
-                    }
+                    seen.insert(
+                        if active.is_empty() {
+                            "no port active"
+                        } else {
+                            "a port made active"
+                        }
+                        .to_owned(),
+                    );
                     let mut ports =
                         (choice.cases().iter().map(check::Case::port)).chain(choice.default_port());
                     if ports.any(|port| !active.contains(port)) {
@@ -247,7 +265,7 @@ fn tally(
 /// Expected behavior:
 /// - after the last step the run has ended, with a firing for each node, since every node is a trigger, a transform, a switch, a wait whose timer fired or that settled without one, or an effect whose attempt settled or that settled without one; it has completed, or failed with a failure that nothing answered or an output that could not be worked out, and never stalled;
 /// - in each state whose run has completed, every firing has settled;
-/// - over the cases, switches succeeded under each mode, with a default port and with none, one made a port active and one left a port of its own inactive, firings failed with `expression.failed`, `config.violated`, `result.violated`, `failure.violated` and a failure of the kind's own and `attempt.crashed`, a library's, after the last attempt, another attempt was asked for, once after a wait that the failure named, and runs completed, failed with `run.unanswered_failure` and failed with `run.no_output`.
+/// - over the cases, switches succeeded under each mode, with a default port and with none, one made a port active, one left a port of its own inactive and one made none active, and a switch failed; firings failed with `expression.failed`, `config.violated`, `result.violated`, `failure.violated` and a failure of the kind's own and `attempt.crashed`, a library's, after the last attempt, another attempt was asked for, once after a wait that the failure named, and runs completed, failed with `run.unanswered_failure` and failed with `run.no_output`.
 #[test]
 fn a_completed_run_has_every_firing_settled() {
     let seen = std::cell::RefCell::new(std::collections::BTreeSet::new());
@@ -298,6 +316,8 @@ fn a_completed_run_has_every_firing_settled() {
         "no default port",
         "a port made active",
         "a port left inactive",
+        "no port active",
+        "a switch failed",
     ] {
         assert!(seen.borrow().contains(outcome), "{outcome}");
     }

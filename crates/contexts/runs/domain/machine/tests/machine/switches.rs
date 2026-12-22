@@ -4,8 +4,8 @@
 use std::collections::BTreeSet;
 
 use graphs::{EngineErrorType, Name};
-use kinegraph_machine::root_tag;
-use runs::{Firing, Reached, State, Status, Token, TokenId};
+use kinegraph_machine::{Step, root_tag};
+use runs::{Command, Ended, Firing, Reached, State, Status, Token, TokenId};
 use serde_json::{Value, json};
 
 use crate::{document, graph, started, step};
@@ -43,8 +43,13 @@ fn token(port: &str, active: &[&str]) -> Token {
     }
 }
 
-/// Returns the state after the start of a run with `input` of a document of a start, the switch `c` after it, whose configuration is `with`, and a transform after each of `ports`, named `after_<port>`, on that port of `c`, whose value is what it reads of `c`.
+/// Returns the state after the start of a run with `input` of the document that [`switch_step`] starts.
 fn switched(with: &Value, ports: &[&str], input: Value) -> State {
+    switch_step(with, ports, input).state
+}
+
+/// Returns the step that starts a run with `input` of a document of a start, the switch `c` after it, whose configuration is `with`, and a transform after each of `ports`, named `after_<port>`, on that port of `c`, whose value is what it reads of `c`.
+fn switch_step(with: &Value, ports: &[&str], input: Value) -> Step {
     let mut nodes = vec![
         json!({"id": "start", "kind": "on_start@1"}),
         json!({"id": "c", "kind": "switch@1", "with": with}),
@@ -56,7 +61,49 @@ fn switched(with: &Value, ports: &[&str], input: Value) -> State {
         edges.push(json!({"from": "c", "port": port, "to": after}));
     }
     let graph = graph(&document(&Value::from(nodes), &Value::from(edges), None));
-    step(&graph, None, &started("start", input)).unwrap().state
+    step(&graph, None, &started("start", input)).unwrap()
+}
+
+/// Returns how the run ended in `step`, where it finished.
+fn ended(step: &Step) -> Option<&Ended> {
+    step.commands.iter().find_map(|command| match command {
+        Command::Finish { key: _, ended } => Some(ended),
+        Command::Run(_) | Command::SetTimer { key: _, at: _ } => None,
+    })
+}
+
+/// Returns the step that starts a run of a document of a start, the switch `c` after it under `first_match`, whose case `a`'s guard is false and case `b`'s holds, and `more_nodes` and `more_edges`, with an output that reads `c`.
+fn after_cases(more_nodes: &[Value], more_edges: &[Value]) -> Step {
+    let mut nodes = vec![
+        json!({"id": "start", "kind": "on_start@1"}),
+        json!({"id": "c", "kind": "switch@1", "with": {"cases": [
+            {"port": "a", "when": {"$expr": "false"}},
+            {"port": "b", "when": {"$expr": "true"}}
+        ]}}),
+    ];
+    nodes.extend(more_nodes.iter().cloned());
+    let mut edges = vec![json!({"from": "start", "to": "c"})];
+    edges.extend(more_edges.iter().cloned());
+    let output = json!({"$expr": "steps.c.output"});
+    let graph = graph(&document(
+        &Value::from(nodes),
+        &Value::from(edges),
+        Some(output),
+    ));
+    step(&graph, None, &started("start", json!({}))).unwrap()
+}
+
+/// Returns the edge from `from`'s port `port`, or its `main` where none is given, to `to`.
+fn edge(from: &str, port: Option<&str>, to: &str) -> Value {
+    port.map_or_else(
+        || json!({"from": from, "to": to}),
+        |port| json!({"from": from, "port": port, "to": to}),
+    )
+}
+
+/// Returns a transform `id` joined by `join` whose value is what it reads of the switch `c`.
+fn reader(id: &str, join: &str) -> Value {
+    json!({"id": id, "kind": "transform@1", "join": join, "with": {"value": {"$expr": "steps.c.output"}}})
 }
 
 /// Returns the configuration of a switch of three cases, `a` whose guard is false, then `b` and `c` whose guards hold, with `d` as its default port, under `mode`.
@@ -130,12 +177,91 @@ fn under_all_matches_every_case_that_holds_makes_its_port_active() {
     }
 }
 
+/// A read of a switch gives what it emitted on a port that leads to the reader, one of whose out-edges enters the reader or a node that the reader may read; a token on another port is not read. The output reads the token of the firing whichever port holds it (types §2.2, rule 4).
+///
+/// Scenario: a switch `c` under `first_match` whose case `a`'s guard is false and `b`'s is true; `after_a` on `a`, joined by `all_done`; `after_b` on `b`; `with_start` on `a` and on the start, joined by `any_success`; each a transform whose value is what it reads of `c`, and the output reads `c` too.
+///
+/// Expected behavior:
+/// - `after_a` and `with_start` fire and emit `{}`: `c` emitted on `b` alone, and `b` leads to neither;
+/// - `after_b` emits `{"value": {"active_ports": ["b"]}}`;
+/// - the run completes with the output `{"active_ports": ["b"]}`.
+#[test]
+fn a_read_of_a_switch_takes_a_token_of_a_port_that_leads_to_the_reader() {
+    let made = after_cases(
+        &[
+            reader("after_a", "all_done"),
+            reader("after_b", "all_success"),
+            reader("with_start", "any_success"),
+        ],
+        &[
+            edge("c", Some("a"), "after_a"),
+            edge("c", Some("b"), "after_b"),
+            edge("c", Some("a"), "with_start"),
+            edge("start", None, "with_start"),
+        ],
+    );
+    for unread in ["after_a", "with_start"] {
+        assert_eq!(
+            reached(&made.state, unread),
+            &succeeded(&["main"]),
+            "{unread}"
+        );
+        assert_eq!(
+            tokens(&made.state, unread)[0].payload,
+            json!({}),
+            "{unread}"
+        );
+    }
+    assert_eq!(
+        tokens(&made.state, "after_b")[0].payload,
+        json!({"value": {"active_ports": ["b"]}})
+    );
+    assert_eq!(
+        ended(&made),
+        Some(&Ended::Completed {
+            output: json!({"active_ports": ["b"]})
+        })
+    );
+}
+
+/// A node that an active port and an inactive port of a switch both lead to reads the token of the active one, whether the active port's edge enters it or enters a node before it.
+///
+/// Scenario: the switch `c` of `a_read_of_a_switch_takes_a_token_of_a_port_that_leads_to_the_reader`; `both` on `a` and on `b`; `after_b` on `b`; and `beyond` on `a` and after `after_b`; `both` and `beyond` joined by `any_success`, each a transform whose value is what it reads of `c`.
+///
+/// Expected behavior:
+/// - `both` and `beyond` each emit `{"value": {"active_ports": ["b"]}}`.
+#[test]
+fn a_node_that_an_active_and_an_inactive_port_lead_to_reads_the_active_one() {
+    let made = after_cases(
+        &[
+            reader("both", "any_success"),
+            reader("after_b", "all_success"),
+            reader("beyond", "any_success"),
+        ],
+        &[
+            edge("c", Some("a"), "both"),
+            edge("c", Some("b"), "both"),
+            edge("c", Some("b"), "after_b"),
+            edge("c", Some("a"), "beyond"),
+            edge("after_b", None, "beyond"),
+        ],
+    );
+    for read in ["both", "beyond"] {
+        assert_eq!(
+            tokens(&made.state, read)[0].payload,
+            json!({"value": {"active_ports": ["b"]}}),
+            "{read}"
+        );
+    }
+}
+
 /// Where no case's guard holds, the default port is active; where none holds and no default is stated, no port is active, the switch has succeeded and emitted nothing, and every edge that leaves it is not taken.
 ///
-/// Scenario: the switch of `under_first_match_the_first_case_that_holds_makes_its_port_active`, under each mode, with the input `{"n": 0}`; and the same switch with no default port and no transform after `d`.
+/// Scenario: the switch of `under_first_match_the_first_case_that_holds_makes_its_port_active`, under each mode, with the input `{"n": 0}`; the same switch under `all_matches` with `b`, a case's port, as its default port, with the input `{"n": 0}` and with `{"n": 2}`; and the same switch with no default port and no transform after `d`.
 ///
 /// Expected behavior:
 /// - under each mode, the switch has succeeded with `d` active, emits `{"active_ports": ["d"]}` on `d`, and the transform after `d` alone fires;
+/// - with `b` as its default port, where no case holds, `b` is active once and the switch emits `{"active_ports": ["b"]}` on `b` alone; where `b` and `c` hold, both are active, and it emits `{"active_ports": ["b", "c"]}` on `b`, then on `c`;
 /// - with no default, the switch has succeeded with no port active and emitted no token, the transforms after it are skipped, and the run completes.
 #[test]
 fn where_no_case_holds_the_default_port_is_active_or_none_is() {
@@ -147,6 +273,18 @@ fn where_no_case_holds_the_default_port_is_active_or_none_is() {
         for skipped in ["after_a", "after_b", "after_c"] {
             assert_eq!(reached(&state, skipped), &Reached::Skipped, "{skipped}");
         }
+    }
+    let mut on_a_case = three_cases("all_matches");
+    on_a_case["default_port"] = json!("b");
+    for (n, active) in [(0, vec!["b"]), (2, vec!["b", "c"])] {
+        let state = switched(&on_a_case, &["a", "b", "c"], json!({"n": n}));
+        assert_eq!(reached(&state, "c"), &succeeded(&active), "{n}");
+        let emitted: Vec<Token> = (active.iter()).map(|port| token(port, &active)).collect();
+        assert_eq!(
+            tokens(&state, "c"),
+            emitted.iter().collect::<Vec<_>>(),
+            "{n}"
+        );
     }
     let mut no_default = three_cases("first_match");
     no_default.as_object_mut().unwrap().remove("default_port");
@@ -232,13 +370,14 @@ fn a_guard_that_cannot_be_evaluated_or_gives_no_boolean_fails_the_switch() {
                 ],
                 "mode": mode
             });
-            let state = switched(&with, &["a", "b"], json!({"n": 2}));
+            let made = switch_step(&with, &["a", "b"], json!({"n": 2}));
+            let state = &made.state;
             let said = format!("{guard}, {first}, {mode}");
             if !fails {
-                assert_eq!(reached(&state, "c"), &succeeded(&["a"]), "{said}");
+                assert_eq!(reached(state, "c"), &succeeded(&["a"]), "{said}");
                 continue;
             }
-            let Reached::Failed { error } = reached(&state, "c") else {
+            let Reached::Failed { error } = reached(state, "c") else {
                 panic!("{said}: the switch fails");
             };
             assert_eq!(
@@ -250,11 +389,19 @@ fn a_guard_that_cannot_be_evaluated_or_gives_no_boolean_fails_the_switch() {
                 error.details.as_ref(),
                 json!({"position": "/nodes/1/with/cases/1/when"}).as_object()
             );
-            assert!(tokens(&state, "c").is_empty(), "{said}");
+            assert!(tokens(state, "c").is_empty(), "{said}");
             for after in ["after_a", "after_b"] {
-                assert_eq!(reached(&state, after), &Reached::UpstreamFailed, "{said}");
+                assert_eq!(reached(state, after), &Reached::UpstreamFailed, "{said}");
             }
             assert_eq!(state.status, Status::Failed, "{said}");
+            let Some(Ended::Failed { error }) = ended(&made) else {
+                panic!("{said}: the run fails");
+            };
+            assert_eq!(
+                EngineErrorType::of(&error.error_type),
+                Some(EngineErrorType::RunUnansweredFailure),
+                "{said}"
+            );
         }
     }
 }
