@@ -10,15 +10,6 @@ use crate::start::{Started, start};
 use crate::timer::timer_fired;
 use crate::{NotApplied, end, ready};
 
-/// A revision: a checked graph, with the digest that names the revision that it is (machine §1, deployments §1). The pair stands until the check gives a graph its revision's digest.
-#[derive(Clone, Copy, Debug)]
-pub struct Revision<'g> {
-    /// The checked graph.
-    pub graph: &'g Graph,
-    /// The digest of the revision.
-    pub digest: &'g Digest,
-}
-
 /// What one step gives (machine §1): the run's state after it, and the commands that it asks for, in the order of machine §6.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Step {
@@ -28,7 +19,7 @@ pub struct Step {
     pub commands: Vec<Command>,
 }
 
-/// Returns the step that `occurrence`, recorded at `now`, makes of the run whose state is `state`, or of a run that has not started where `state` is none (machine §1).
+/// Returns the step that `occurrence`, recorded at `now`, makes of the run whose state is `state`, or of a run that has not started where `state` is none (machine §1). `graph` is the checked graph of the run's revision, and `revision` the digest that names the revision that releases made of it (deployments §1), which a run pins at its start.
 ///
 /// A `started` starts a run where none has started: its trigger fires (machine §5.1), every node that becomes ready fires, and a run that is then quiet ends (machine §5.10). A run that waits stays open past that step, with its timers open.
 ///
@@ -45,7 +36,8 @@ pub struct Step {
 ///
 /// Returns [`NotApplied`]: where a start's graph holds what this build does not carry out, or names a node that is not one of its triggers; where an occurrence that is not a start comes before the run has started; and where the state is of another revision.
 pub fn apply(
-    revision: Revision<'_>,
+    graph: &Graph,
+    revision: &Digest,
     state: Option<&State>,
     occurrence: &Occurrence,
     now: Instant,
@@ -59,7 +51,7 @@ pub fn apply(
                 input,
                 space,
             } => {
-                carried_out(revision.graph)?;
+                carried_out(graph)?;
                 let started = Started {
                     run,
                     trigger,
@@ -67,9 +59,9 @@ pub fn apply(
                     input,
                     space,
                 };
-                let mut state = start(revision, &started, now)?;
-                let mut commands = ready::fire_ready(revision.graph, &mut state, now);
-                commands.extend(end::end(revision.graph, &mut state));
+                let mut state = start(graph, revision, &started, now)?;
+                let mut commands = ready::fire_ready(graph, &mut state, now);
+                commands.extend(end::end(graph, &mut state));
                 Ok(Step { state, commands })
             }
             Occurrence::AttemptSettled {
@@ -79,11 +71,11 @@ pub fn apply(
             | Occurrence::TimerFired { key: _ } => Err(NotApplied::NoRun),
         };
     };
-    if state.revision != *revision.digest {
+    if state.revision != *revision {
         return Err(NotApplied::OtherRevision);
     }
     let taken = match occurrence {
-        Occurrence::TimerFired { key } => timer_fired(revision.graph, state, key, now),
+        Occurrence::TimerFired { key } => timer_fired(graph, state, key, now),
         Occurrence::Started {
             run: _,
             trigger: _,
@@ -102,7 +94,7 @@ pub fn apply(
             commands: Vec::new(),
         },
         |(mut state, mut commands)| {
-            commands.extend(end::end(revision.graph, &mut state));
+            commands.extend(end::end(graph, &mut state));
             Step { state, commands }
         },
     ))

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a step does not apply: a start from a graph that holds what this build does not carry out, refused once and whole; an occurrence with no run; a state of another revision; and a start from a node that is no trigger.
 
-use graphs::{KindName, KindVersion, Name};
-use kinegraph_machine::{ExpressionField, NotApplied, NotCarriedOut, Revision, apply};
+use graphs::{KindAndVersion, Name};
+use kinegraph_machine::{ExpressionField, NotApplied, NotCarriedOut, apply};
 use runs::{AttemptKey, Occurrence, Settlement, TimerKey};
 use serde_json::{Value, json};
 
@@ -17,8 +17,7 @@ fn name(id: &str) -> Name {
 fn of_kind(id: &str, kind: &str) -> NotCarriedOut {
     NotCarriedOut::Kind {
         node: name(id),
-        kind: KindName(kind.to_owned()),
-        version: KindVersion("1".to_owned()),
+        kind: KindAndVersion(format!("{kind}@1")),
     }
 }
 
@@ -302,8 +301,7 @@ fn a_start_from_a_graph_with_an_effect_is_refused_naming_its_kind() {
         step(&graph, None, &started("start", json!({}))).err(),
         Some(NotApplied::NotCarriedOut(vec![NotCarriedOut::Kind {
             node: name("ping"),
-            kind: KindName("shop.ping".to_owned()),
-            version: KindVersion("1".to_owned()),
+            kind: KindAndVersion("shop.ping@1".to_owned()),
         }]))
     );
 }
@@ -368,10 +366,8 @@ fn a_state_of_another_revision_is_refused() {
         .state;
     let other = format!("sha256:{}", "b".repeat(64)).parse().unwrap();
     let applied = apply(
-        Revision {
-            graph: &graph,
-            digest: &other,
-        },
+        &graph,
+        &other,
         Some(&state),
         &started("start", json!({})),
         now(),

@@ -4,12 +4,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use access::Space;
-use check::Shape;
-use graphs::Name;
+use check::{Graph, Shape};
+use graphs::{Digest, Name};
 use runs::{Edition, Firing, Instant, Reached, RunId, State, Status, Token, TokenId};
 use serde_json::{Value, json};
 
-use crate::{NotApplied, Revision, root_tag};
+use crate::{NotApplied, root_tag};
 
 /// What a `started` carries, borrowed from it.
 pub(crate) struct Started<'o> {
@@ -25,7 +25,7 @@ pub(crate) struct Started<'o> {
     pub(crate) space: &'o Space,
 }
 
-/// Returns the first state of the run that `started` starts at `now`, of edition 1 and of the revision's digest.
+/// Returns the first state of the run that `started` starts at `now` over `graph`, of edition 1, pinning `revision`: the digest that names the revision that releases made of `graph` (deployments §1).
 ///
 /// Every node of the root region that has a firing gets it under the root tag, by its shape: the trigger that the start names fires, succeeds and emits on `main` an object of two keys, `event`, the event as it was delivered, and `matched_at`, `now` as the instant at which it took it (document §5, machine §5.1), the other triggers settle as skipped (document §5), and every other is pending. Each settles before the run is quiet (foundations §2.2). Every node of this build is in the root region and has a firing; a shape that has none, as a receive has none (foundations §2.5), comes with its own arm here.
 ///
@@ -33,11 +33,11 @@ pub(crate) struct Started<'o> {
 ///
 /// Returns [`NotApplied::NotATrigger`] where the start names a node that is not one of the graph's triggers.
 pub(crate) fn start(
-    revision: Revision<'_>,
+    graph: &Graph,
+    revision: &Digest,
     started: &Started<'_>,
     now: Instant,
 ) -> Result<State, NotApplied> {
-    let graph = revision.graph;
     if !graph
         .triggers()
         .any(|trigger| trigger.id() == started.trigger)
@@ -78,7 +78,7 @@ pub(crate) fn start(
     };
     Ok(State {
         edition: Edition::One,
-        revision: revision.digest.clone(),
+        revision: revision.clone(),
         run: started.run.clone(),
         space: started.space.clone(),
         started_at: now,
