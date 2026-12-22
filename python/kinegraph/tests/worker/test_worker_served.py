@@ -229,11 +229,14 @@ def test_a_take_that_the_server_has_no_room_for_is_asked_at_once_without_a_hold(
     """A `take` refused as `unavailable` is asked at once holding nothing open, then held again.
 
     Scenario: a worker's first `take` is refused as `unavailable`, with a wait of one second; the
-    next is answered with no job.
+    next is answered with no job. Then another worker's first `take` is refused so with a wait of
+    2^64 - 1 seconds, past what the clock holds, and the next for good.
 
     Expected behavior:
     - the second `take` asks for no hold, at once: within half a second of the first;
-    - the third holds again, once the refusal's second has passed.
+    - the third holds again, once the refusal's second has passed;
+    - with the wait past what the clock holds, the second `take` is asked at once all the same,
+      and the worker ends with the refusal for good.
     """
     unavailable = answered(503, UNAVAILABLE, PROBLEM, ("Retry-After", "1"))
     desk.replies += by_call(take=[unavailable, jobs(), ENDING])
@@ -243,6 +246,16 @@ def test_a_take_that_the_server_has_no_room_for_is_asked_at_once_without_a_hold(
     assert calls(desk) == [take(), take(1, 0), take()]
     assert ASKED_AT[1] - ASKED_AT[0] < AT_ONCE
     assert ASKED_AT[2] - ASKED_AT[0] >= 1
+
+    desk.asked.clear()
+    ASKED_AT.clear()
+    farthest = answered(503, UNAVAILABLE, PROBLEM, ("Retry-After", str(2**64 - 1)))
+    desk.replies += by_call(take=[farthest, ENDING])
+
+    served(desk)
+
+    assert calls(desk) == [take(), take(1, 0)]
+    assert ASKED_AT[1] - ASKED_AT[0] < AT_ONCE
 
 
 def test_a_take_that_holds_nothing_and_is_refused_as_unavailable_waits_as_any_refusal(

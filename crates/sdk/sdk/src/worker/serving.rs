@@ -54,6 +54,9 @@ impl Default for Pace {
     }
 }
 
+/// The longest rest after `unavailable`: thirty years, as far as tokio's own `sleep` goes, for a wait that the clock cannot add.
+const FARTHEST_REST: Duration = Duration::from_hours(24 * 365 * 30);
+
 /// The attempts that a worker holds, each on a task of its own, which ends with the refusal that ends the worker, if any.
 type Held = JoinSet<Result<(), Refused>>;
 
@@ -162,7 +165,9 @@ impl Serving {
                     quick = true;
                     refusals = counted;
                     let wait = Duration::from_secs(refused.retry_after_seconds().unwrap_or(0));
-                    rest_until = Some(tokio::time::Instant::now() + wait);
+                    let now = tokio::time::Instant::now();
+                    // A wait past what the clock holds rests as far as tokio's own `sleep` goes.
+                    rest_until = Some(now.checked_add(wait).unwrap_or(now + FARTHEST_REST));
                 }
                 Either::Left(Ok(taken)) => {
                     refusals = 0;
