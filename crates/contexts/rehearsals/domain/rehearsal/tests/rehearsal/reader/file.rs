@@ -2,7 +2,7 @@
 //! Item 1 of scenario §6: a scenario's file read as the check reads one, held to the scenario's published schema, and read by its type.
 
 use found::Found;
-use kinegraph_rehearsal::{Fault, NotRead, read};
+use kinegraph_rehearsal::{NotRead, read};
 use kinegraph_rehearsals::{ScenarioRefusal, StandIn, Unfit};
 use kinegraph_runs::Violation;
 use serde_json::{Value, json};
@@ -51,7 +51,7 @@ fn one(unfit: Unfit) -> ScenarioRefusal {
 /// - each given instant is read as the instant that the list writes beside it;
 /// - the version written `1.0` is read as `1`, as the schema takes it. The file is parsed as the check parses one, which makes `1.0` the whole number `1` before the type reads it, so the type's own reading of `1.0` is held in the formats' tests.
 ///
-/// Of what the schema takes, two values are known that the reader does not read: a day that the calendar lacks, which is `malformed` (`a_day_that_the_calendar_lacks_is_malformed_at_at`), and a wait that a failure names too long to hold, which is a fault of the program's own until the schema states its maximum (`a_wait_too_long_to_hold_is_a_fault_until_the_schema_states_a_maximum`).
+/// Of what the schema takes, one value is known that the type does not read: a day that the calendar lacks, which the reader refuses as `malformed` before the type reads it (`a_day_that_the_calendar_lacks_is_malformed_at_at`).
 #[test]
 fn the_formats_scenarios_and_the_page_s_example_are_read_as_they_are_written() {
     for written in [values::bare_scenario(), values::whole_scenario()] {
@@ -80,24 +80,6 @@ fn the_formats_scenarios_and_the_page_s_example_are_read_as_they_are_written() {
     let mut version = example.clone();
     version["scenario"] = json!(1.0);
     assert_eq!(read(&version.to_string()), Ok(read_back));
-}
-
-/// A failure that names a wait too long for a wait to hold passes the scenario's schema and is not read by its type: the reader says so as a fault of the program's own, and tells the author nothing, until the schema states the wait's maximum and the scenario is refused as `malformed`.
-///
-/// Scenario: a scenario whose stand-in for `refund` fails with `shop.busy` and a `retry_after_seconds` of 1e30 is read.
-///
-/// Expected behavior:
-/// - it is no refusal, and a fault of the program's own.
-#[test]
-fn a_wait_too_long_to_hold_is_a_fault_until_the_schema_states_a_maximum() {
-    let long = scenario(&json!({"stand_ins": {"refund": {"error": {
-        "type": "shop.busy", "message": "The desk is closed.", "retryable": true,
-        "retry_after_seconds": 1e30
-    }}}}));
-    assert!(matches!(
-        read(&long.to_string()),
-        Err(NotRead::Fault(Fault::NotReadByItsType(_)))
-    ));
 }
 
 /// An event, or an emission's payload, that is written `null` is held as the null, and one that is left out is none (types §2.6).

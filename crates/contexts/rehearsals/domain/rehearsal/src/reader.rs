@@ -31,7 +31,7 @@ pub enum NotRead {
 pub enum Fault {
     /// The validator did not read the scenario's published schema.
     SchemaUnread(Unread),
-    /// A scenario that passes its schema was not read by its type: the reading's own words.
+    /// A scenario that passes its schema was not read by its type: the reading's own words. No input is known to reach it. The schema and the type are two statements, and the type has readers of its own (of the version, a value written `null`, an instant, a name and a wait), so a change to one that the other does not follow would.
     NotReadByItsType(String),
 }
 
