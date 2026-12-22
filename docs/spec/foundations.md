@@ -259,6 +259,8 @@ Never said, with what is said instead:
 | substitution transition, socket | a call node, a port that a caller reads |
 | accordance | fit |
 
+**A name's letters and digits are ASCII's.** Wherever a page gives the form of a name, a letter is one of `a` to `z` and `A` to `Z`, a lower-case letter is one of `a` to `z`, and a digit is one of `0` to `9`.
+
 ## 6. Where the ideas come from
 
 The engine is modelled on none of these as a whole. Each row says what was taken and what was not.

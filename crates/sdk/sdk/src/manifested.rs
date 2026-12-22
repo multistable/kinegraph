@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How a kind's manifest is worked out of a handler's types, and of what is stated beside them: the schemas of a configuration, an output and a failure's details, the forms of a kind's text and of an error type, and the examples; and the reason for what no manifest can state.
+//! How a kind's manifest is worked out of a handler's types, and of what is stated beside them: the schemas of a configuration, an output and a failure's details, a kind's text and an error type, each by the form that the published language judges, and the examples; and the reason for what no manifest can state.
 //!
 //! A schema is the one that schemars writes in the 2020-12 draft of JSON Schema, which names no draft, since a schema that names none is read as that one (types §2.1). No type's `title` is written, which no reader of a manifest reads, so the type's name in the code is no part of it. Each schema stands whole on its own, its `$defs` in it (types §2.1).
 
 use std::collections::BTreeMap;
 use std::fmt;
 
-use graphs::{ErrorType, KindName, KindVersion, Literal, Object};
+use graphs::{ErrorType, KindAndVersion, KindName, KindVersion, Literal, Object, Takes};
 use schemars::JsonSchema;
 use schemars::generate::{Contract, SchemaSettings};
 use serde::Serialize;
@@ -15,7 +15,6 @@ use serde_json::{Map, Value};
 
 use crate::described::described;
 use crate::read::read;
-use crate::takes::MARKS;
 
 /// What keeps a manifest from being worked out of a kind's code and of what is stated beside it, with the reason.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -51,49 +50,25 @@ const KIND: &str = "a kind is written as a node writes it, its namespace, its na
 
 /// Returns a kind's name and version from its text, or refuses a text that a node does not write: a kind of an author has a namespace (manifest §1).
 pub(crate) fn kind_named(kind: &str) -> Result<(KindName, KindVersion), NotAnEffect> {
-    let refused = || NotAnEffect::because(KIND.to_owned());
-    let (name, version) = kind.rsplit_once('@').ok_or_else(refused)?;
-    let (namespace, rest) = name.split_once('.').ok_or_else(refused)?;
-    let named = word(namespace)
-        && (1..=128).contains(&rest.chars().count())
-        && rest
-            .chars()
-            .all(|each| each.is_ascii_alphanumeric() || "_.-".contains(each));
-    let versioned = (1..=64).contains(&version.chars().count())
-        && version
-            .chars()
-            .all(|each| each.is_ascii_alphanumeric() || "_.-".contains(each));
-    if !(named && versioned) {
-        return Err(refused());
-    }
-    Ok((KindName(name.to_owned()), KindVersion(version.to_owned())))
-}
-
-/// Returns whether a text is a lower-case letter and then lower-case letters, digits and `_`: a namespace, and each part of an error type (document §2, errors §2).
-fn word(text: &str) -> bool {
-    let mut each = text.chars();
-    each.next().is_some_and(|first| first.is_ascii_lowercase())
-        && each.all(|next| next.is_ascii_lowercase() || next.is_ascii_digit() || next == '_')
+    let written = KindAndVersion::written(kind).filter(|written| !written.kind().is_own());
+    let written = written.ok_or_else(|| NotAnEffect::because(KIND.to_owned()))?;
+    Ok((written.kind(), written.version()))
 }
 
 /// Returns a failure's error type, or refuses one that is not written as one is (errors §2), or that does not open with the kind's namespace.
 pub(crate) fn error_type(error_type: &str, kind: &KindName) -> Result<ErrorType, NotAnEffect> {
-    let parts: Vec<&str> = error_type.split('.').collect();
-    if parts.len() < 2 || !parts.iter().all(|part| word(part)) {
+    let Some(written) = ErrorType::written(error_type) else {
         return Err(NotAnEffect::because(format!(
             "{error_type}: an error type is two parts or more joined by dots, each a lower-case letter and then lower-case letters, digits and `_` (errors §2)"
         )));
-    }
-    let namespace = kind
-        .0
-        .split_once('.')
-        .map_or(kind.0.as_str(), |(namespace, _)| namespace);
-    if !error_type.starts_with(&format!("{namespace}.")) {
+    };
+    let namespace = kind.namespace().unwrap_or(kind.0.as_str());
+    if !written.opens_with(namespace) {
         return Err(NotAnEffect::because(format!(
             "{error_type}: a kind's error type opens with its namespace, `{namespace}.`, and this one does not"
         )));
     }
-    Ok(ErrorType(error_type.to_owned()))
+    Ok(written)
 }
 
 /// Returns the schema of `T`, as it is read or as it is written, or refuses one that a manifest cannot state: a field with no description, or a value of `x-takes` that is no mark.
@@ -130,7 +105,7 @@ fn marked(name: &str, schema: &Value) -> Result<(), NotAnEffect> {
     match schema {
         Value::Object(members) => {
             if let Some(takes) = members.get("x-takes")
-                && !takes.as_str().is_some_and(|takes| MARKS.contains(&takes))
+                && takes.as_str().and_then(Takes::written).is_none()
             {
                 return Err(NotAnEffect::because(format!(
                     "{name}: `x-takes` is `{takes}`, and a position is marked by `kinegraph_sdk::takes`: `expression`, `template` or `secret`"

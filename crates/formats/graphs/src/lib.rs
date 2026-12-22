@@ -25,7 +25,7 @@ pub use guard::{
 };
 pub use manifest::{
     ConnectionField, Effect, EffectPort, EffectPorts, Example, LockFile, Manifest, NodeKinds,
-    NodePorts, Process, ProcessPort, Runner, StatedFailure, Trigger,
+    NodePorts, Process, ProcessPort, Runner, StatedFailure, Takes, Trigger,
 };
 pub use names::{
     ErrorType, KindAndVersion, KindName, KindVersion, Name, TriggerKindName, WorkflowName,
