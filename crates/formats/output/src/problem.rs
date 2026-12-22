@@ -83,6 +83,7 @@ impl Serialize for Details<'_> {
             Refusal::TooLarge(details) => details.serialize(serializer),
             Refusal::Malformed(details) => details.serialize(serializer),
             Refusal::VersionUnspoken(details) => details.serialize(serializer),
+            Refusal::StartRefused(refusal) => refusal.serialize(serializer),
             Refusal::DeploymentRefused(refusal) => refusal.serialize(serializer),
             Refusal::SenderUnproven(details) => details.serialize(serializer),
             Refusal::Unauthenticated
@@ -169,7 +170,7 @@ impl JsonSchema for Problem {
     }
 }
 
-/// Returns the schema of a reason's details, as a problem of that reason writes them, or none for a reason of which no problem can be made yet: one whose details have no type, or `answer_refused`, which waits for its route.
+/// Returns the schema of a reason's details, as a problem of that reason writes them, or none for the reason of which no problem can be made yet: `answer_refused`, which waits for its route.
 ///
 /// No schema closes the details, nor the problem: a client reads past a member that it does not know (API §1, §9). That a problem writes the seven members, and details under its reason's keys alone, is held by the test `a_problem_writes_its_reasons_keys_alone`.
 fn details(reason: Reason, generator: &mut SchemaGenerator) -> Option<Schema> {
@@ -180,6 +181,7 @@ fn details(reason: Reason, generator: &mut SchemaGenerator) -> Option<Schema> {
         Reason::Malformed => Some(generator.subschema_for::<MalformedDetails>()),
         Reason::VersionUnspoken => Some(generator.subschema_for::<VersionUnspokenDetails>()),
         Reason::SenderUnproven => Some(generator.subschema_for::<SenderUnprovenDetails>()),
+        Reason::StartRefused => Some(generator.subschema_for::<runs::StartRefusal>()),
         Reason::DeploymentRefused => Some(generator.subschema_for::<releases::Refusal>()),
         Reason::Unauthenticated
         | Reason::KeysUnavailable
@@ -192,6 +194,6 @@ fn details(reason: Reason, generator: &mut SchemaGenerator) -> Option<Schema> {
         | Reason::MethodNotAllowed
         | Reason::Unavailable
         | Reason::InternalError => Some(json_schema!({"type": "object"})),
-        Reason::StartRefused | Reason::AnswerRefused => None,
+        Reason::AnswerRefused => None,
     }
 }

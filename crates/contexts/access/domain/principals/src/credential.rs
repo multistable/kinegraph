@@ -5,16 +5,13 @@
 
 use std::collections::BTreeMap;
 
-use access::{Check, Role};
+use access::{Check, LONGEST_CREDENTIAL, Role};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde_json::{Map, Value};
 use sha2::{Digest as _, Sha256};
 
 use crate::{Principal, Spaces};
-
-/// The most bytes of a credential: a longer one fails the check `form` before anything else of it is read (principals §2).
-pub const LONGEST: usize = 8_192;
 
 /// The fewest characters of a listed credential: 32 bytes, written in base64url with no padding (principals §2.3).
 const SHORTEST_LISTED: usize = 43;
@@ -138,11 +135,11 @@ impl Listed {
 ///
 /// # Errors
 ///
-/// [`Check::Form`] where the header is not written so, or its credential is longer than [`LONGEST`]. An empty credential fails the same check as a signed one.
+/// [`Check::Form`] where the header is not written so, or its credential is longer than [`LONGEST_CREDENTIAL`]. An empty credential fails the same check as a signed one.
 pub(crate) fn presented(header: &[u8]) -> Result<&str, Check> {
     let text = std::str::from_utf8(header).map_err(|_| Check::Form)?;
     let (scheme, credential) = text.split_once(' ').ok_or(Check::Form)?;
-    if !scheme.eq_ignore_ascii_case("bearer") || credential.len() > LONGEST {
+    if !scheme.eq_ignore_ascii_case("bearer") || credential.len() > LONGEST_CREDENTIAL {
         return Err(Check::Form);
     }
     Ok(credential)

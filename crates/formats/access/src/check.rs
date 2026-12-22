@@ -6,6 +6,9 @@
 use schemars::JsonSchema;
 use serde::Serialize;
 
+/// The most bytes of a credential (principals §2): a longer one fails the check [`Check::Form`] before anything else of it is read.
+pub const LONGEST_CREDENTIAL: usize = 8_192;
+
 /// A check of a credential: those of a signed credential in their order (principals §2.1), then that of a listed one (§2.3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]

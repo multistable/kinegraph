@@ -111,6 +111,25 @@ fn formats(schema: &serde_json::Value, at: &Pointer) -> Vec<Pointer> {
     }
 }
 
+/// No generated file carries a Rust example, which a type's own doc comment would bring into the description that its schema states.
+///
+/// Scenario: every file that the crate generates is searched for a fenced block and for the heading of a doc comment's examples.
+///
+/// Expected behavior:
+/// - no file holds either.
+#[test]
+fn no_generated_file_holds_a_rust_example() {
+    for file in generated() {
+        for mark in ["```", "# Examples"] {
+            assert!(
+                !file.text.contains(mark),
+                "{} holds `{mark}`: move the example off the type's own doc comment, to a method's or to its module's",
+                file.path
+            );
+        }
+    }
+}
+
 /// No generated schema asserts a `format`, which the engine never asserts.
 ///
 /// Scenario: every schema that the crate generates is searched for the keyword `format`.

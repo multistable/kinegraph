@@ -4,6 +4,24 @@
 //! It is what the problem `start_refused` states as its details, `step` and `violation` (API §4), and it is written as those details are. It is written and never read here.
 //!
 //! Of the four steps that can refuse a start, `key` comes with the first trigger that works a key out (starts §4.1); the judging of this build gives the other three.
+//!
+//! The example stands here and not on the type, whose own text is the description that its schema carries.
+//!
+//! # Examples
+//!
+//! ```
+//! use kinegraph_runs::{StartRefusal, StartStep};
+//!
+//! let refusal = StartRefusal {
+//!     step: StartStep::Workflow,
+//!     violation: None,
+//! };
+//! assert_eq!(
+//!     serde_json::to_value(&refusal)?,
+//!     serde_json::json!({"step": "workflow"})
+//! );
+//! # Ok::<(), serde_json::Error>(())
+//! ```
 
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -11,22 +29,6 @@ use serde::Serialize;
 use crate::Violation;
 
 /// Why a start was refused: the step that refused it, by the name that starts §2 gives the step, and the violation where there is one (types §2.5). A start that is refused makes no run.
-///
-/// # Examples
-///
-/// ```
-/// use kinegraph_runs::{StartRefusal, StartStep};
-///
-/// let refusal = StartRefusal {
-///     step: StartStep::Workflow,
-///     violation: None,
-/// };
-/// assert_eq!(
-///     serde_json::to_value(&refusal)?,
-///     serde_json::json!({"step": "workflow"})
-/// );
-/// # Ok::<(), serde_json::Error>(())
-/// ```
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct StartRefusal {
     /// The step that refused the start.

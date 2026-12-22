@@ -357,6 +357,34 @@
       "if": {
         "properties": {
           "reason": {
+            "const": "start_refused"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "then": {
+        "properties": {
+          "type": {
+            "const": "/v1/reasons/start_refused"
+          },
+          "status": {
+            "const": 422
+          },
+          "code": {
+            "const": "refused"
+          },
+          "details": {
+            "$ref": "#/$defs/StartRefusal"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason": {
             "const": "deployment_refused"
           }
         },
@@ -881,6 +909,67 @@
         "speaks"
       ],
       "description": "The details of `version_unspoken`."
+    },
+    "StartRefusal": {
+      "type": "object",
+      "properties": {
+        "step": {
+          "$ref": "#/$defs/StartStep",
+          "description": "The step that refused the start."
+        },
+        "violation": {
+          "description": "Where the value that the step judged does not pass a schema: what describes it. It is left out where there is none, as where no workflow of the name is live.",
+          "$ref": "#/$defs/Violation"
+        }
+      },
+      "required": [
+        "step"
+      ],
+      "description": "Why a start was refused: the step that refused it, by the name that starts §2 gives the step, and the violation where there is one (types §2.5). A start that is refused makes no run."
+    },
+    "StartStep": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "workflow",
+          "description": "No workflow of the name is live in the space, the workflow has no trigger that takes a start this way, the start names a trigger that is not one of them, or more than one of them takes it and the start names none (starts §1)."
+        },
+        {
+          "type": "string",
+          "const": "event",
+          "description": "The event does not pass the trigger's `event_schema`."
+        },
+        {
+          "type": "string",
+          "const": "input",
+          "description": "The trigger's `input_mapping` cannot be worked out, or the input does not pass the workflow's `input_schema`."
+        }
+      ],
+      "description": "A step of a start's judging that can refuse it, by the name that starts §2 gives it, in the page's order. The first step, a key that the start carries already, answers with a run and refuses nothing."
+    },
+    "Violation": {
+      "type": "object",
+      "description": "Where a value does not pass, what was expected there, and the kind of value that was found.",
+      "properties": {
+        "at": {
+          "type": "string",
+          "pattern": "^(/([^~/]|~[01])*)*$",
+          "description": "A JSON Pointer (RFC 6901) to the position in the value, empty where the whole value is meant, as for a bound."
+        },
+        "expected": {
+          "type": "string",
+          "description": "What the schema, the bound or the rule expected there."
+        },
+        "found": {
+          "$ref": "#/$defs/Found",
+          "description": "The kind of value that was found there, or `missing` where a required key, or the whole value, is not there."
+        }
+      },
+      "required": [
+        "at",
+        "expected",
+        "found"
+      ]
     },
     "DeploymentRefusal": {
       "oneOf": [
