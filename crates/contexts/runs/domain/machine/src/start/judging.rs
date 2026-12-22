@@ -4,6 +4,8 @@
 //! Step 1, a key that the start carries already, is answered by what holds the runs' keys before the judging is asked, so it is not here. Step 4, a key that a trigger works out, comes with the first trigger that works one out: no trigger of this build does. Of step 2, "no workflow of that name is live in the space" is a store's question, since the judging is handed a graph, and every trigger that passes the check takes a start by name, so neither is judged here.
 //!
 //! A trigger's `input_mapping` that reads a source other than `event` is refused by `apply` of the `started`, whole, as not carried out (document §7, item 14). One that gives no value for it, as `input.x` alone does, is refused here first, at `input`, with no violation, since the check does not judge what a mapping reads yet: the judging refuses what the mapping gives, not what it reads, and a start of such a graph never reaches `apply`.
+//!
+//! A schema that the validator cannot read refuses its step with no violation, since the event or the input cannot be judged against it. The check lets such a schema through, since of `event_schema` and `input_schema` it judges only that each is an object.
 
 use access::Space;
 use check::{Graph, Node, Shape, Trigger};
@@ -20,8 +22,6 @@ use crate::violation::held;
 /// - **`workflow`**: the start names a node that is not one of the graph's triggers, or names none where the graph has more than one trigger (starts §1); where it names none and the graph has one, it starts from that one.
 /// - **`event`**: the event does not pass the trigger's `event_schema`, with the violation of the first keyword that it does not meet, in the validator's order (types §2.5). A trigger that states none takes any event.
 /// - **`input`**: the trigger's `input_mapping`, worked out over `{event}` alone (document §5), fails as it runs or gives no value (types §2.4, T6), with no violation; or the input does not pass the graph's `input_schema`, with its violation. With no mapping, the event is the input.
-///
-/// A schema that the validator cannot read is refused at its step with no violation, since the event or the input cannot be judged against it.
 ///
 /// It reads nothing but its arguments: the same arguments give the same answer.
 ///
