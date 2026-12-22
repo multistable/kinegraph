@@ -45,8 +45,8 @@ Reads from the [command line page](../../docs/spec/cli.md):
 
 Owns:
 
-- **handler**: the `async` function that does a kind's work, which `effect` makes a kind of; the pages call it "a kind's code", and [`python/AGENTS.md`](../../python/AGENTS.md) says it of the Python package's in the same sense. A `Worker` carries each kind.
+- **handler**: the `async` function that does a kind's work, which `effect` makes a kind of; the pages call it "a kind's code". A `Worker` carries each kind. [`python/AGENTS.md`](../../python/AGENTS.md) reads it for the Python package's, an `async def`.
 - **not an effect**: said of a kind whose manifest cannot be worked out; `NotAnEffect` says why, opening with the kind and naming what is refused and its mend.
-- **not in form**: said of a job handed out whose read of a secret names no position of its configuration that holds null, which is not a job as worker §2 writes it; `NotInForm` refuses it, and nothing of it is filled. The Python package says it in the same sense.
+- **not in form**: said of a job handed out whose read of a secret names no position of its configuration that holds null, which is not a job as worker §2 writes it; `NotInForm` refuses it, and nothing of it is filled. [`python/AGENTS.md`](../../python/AGENTS.md) reads it for the Python package, whose worker ends on it.
 - **not started**: said of a worker that what it is told would refuse a leaf; `NotStarted` says why, by the command line's reason.
 - **not carried**: said of a worker that gives no lock file, since a kind that it carries is not an effect or it carries two of one kind and version; `NotCarried` says which.
