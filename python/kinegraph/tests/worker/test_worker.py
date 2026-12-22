@@ -194,7 +194,7 @@ def test_the_program_writes_its_manifests_or_nothing_and_needs_nothing_it_is_tol
     [
         pytest.param(1, 0, ("max_jobs", "a whole number from 1 to 100"), id="no-slot"),
         pytest.param(1, 101, ("max_jobs", "a whole number from 1 to 100"), id="101-slots"),
-        pytest.param(0, 1, ("handlers", "one handler at least"), id="no-kind"),
+        pytest.param(0, 1, ("handlers", "one kind at least"), id="no-kind"),
     ],
 )
 def test_a_worker_of_no_kind_no_slot_or_more_than_take_asks_for_does_not_start(
