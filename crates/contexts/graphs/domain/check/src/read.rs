@@ -149,7 +149,7 @@ pub(crate) fn schema(
         return Err(refused);
     }
     let validator = Validator::new(&whole).map_err(|unread| {
-        let (within, message) = unread_finding(&unread, schema, reading);
+        let (within, message) = unread_finding(&unread, reading);
         let place = within
             .steps()
             .fold(at.clone(), |place, step| place.key(&step));
@@ -161,13 +161,8 @@ pub(crate) fn schema(
     })
 }
 
-/// Returns where in `schema`, the one of `reading`, the finding of `unread` stands, and what it
-/// says.
-fn unread_finding(
-    unread: &Unread,
-    schema: &Map<String, Value>,
-    reading: Reading<'_>,
-) -> (Pointer, String) {
+/// Returns where in the schema of `reading` the finding of `unread` stands, and what it says.
+fn unread_finding(unread: &Unread, reading: Reading<'_>) -> (Pointer, String) {
     let (named, opening) = (reading.named(), reading.opening());
     match unread {
         Unread::Draft { at } if at.as_str() == "/$schema" => (
@@ -200,7 +195,7 @@ fn unread_finding(
              the crate does not build this one."
                 .to_owned(),
         ),
-        Unread::Schema { at } if at.as_str() == "/$id" && !reference(schema.get("$id")) => (
+        Unread::Id { at } => (
             at.clone(),
             "The root's \"$id\" is a URI reference, and this one is not.".to_owned(),
         ),
@@ -211,14 +206,4 @@ fn unread_finding(
             ),
         ),
     }
-}
-
-/// Returns whether `id`, a root's `$id`, is a URI reference as the validator reads one: whether
-/// the validator reads it as the `$id` of a schema of Draft 7, whose own schema says no more of
-/// an `$id` than that it is text. Where the root's `$id` is one and is refused, the draft's own
-/// schema refuses it, as the 2020-12 draft's refuses a fragment in it.
-fn reference(id: Option<&Value>) -> bool {
-    let probe =
-        serde_json::json!({"$schema": "http://json-schema.org/draft-07/schema#", "$id": id});
-    Validator::new(&probe).is_ok()
 }

@@ -67,7 +67,7 @@ impl Validator {
             });
         }
         let draft = package(schema);
-        let base = base(schema).map_err(|()| Unread::Schema {
+        let base = base(schema).map_err(|()| Unread::Id {
             at: Pointer::root().key("$id"),
         })?;
         if let Some(unread) = stated_below_the_root(draft, schema) {
