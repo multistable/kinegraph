@@ -92,9 +92,11 @@ pub(super) fn judge(
         .as_ref()
         .and_then(|config| super::config::read(findings, &config_at, config, Reading::Config));
     let config = config.filter(|config| configuration(findings, &config_at, config));
+    let ports_at = at.key("ports");
+    let mut main = None;
     if let Ok(ports) = findings.required(at, object, Object::Effect, "ports") {
         let config = config.as_ref().map(|config| (&config_at, config));
-        self::ports(findings, &at.key("ports"), ports, config);
+        main = self::ports(findings, &ports_at, ports, config);
     }
     if let Some(failures) = object.get("failures") {
         self::failures(findings, &at.key("failures"), failures, namespace);
@@ -108,7 +110,9 @@ pub(super) fn judge(
     findings.one_of(at, object, "connection", &CONNECTION).ok();
     if let Some(examples) = object.get("examples") {
         let config = validator.as_ref().filter(|_| !findings.within(&config_at));
-        let holding = Holding::of(object, config);
+        let main_at = ports_at.key("main").key("schema");
+        let main = main.as_ref().filter(|_| !findings.within(&main_at));
+        let holding = Holding::of(object, config, main);
         list(
             findings,
             &at.key("examples"),
@@ -159,19 +163,21 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
 /// Judges an effect's `ports`, at `at`: `main` alone, with the schema of what it emits, and no
 /// `closes` or `cap`; and each `x-stated-by` in that schema, alone in its position, against
 /// `config` where its fields were read (manifest §3, §7, 5 and 8). Where that schema leaves a
-/// position to the node, each `$schema` in it is the one text of [`DRAFT`].
+/// position to the node, each `$schema` in it is the one text of [`DRAFT`]. Returns the
+/// validator of `main`'s schema, where it was read.
 fn ports(
     findings: &mut Findings,
     at: &Pointer,
     ports: &Value,
     config: Option<(&Pointer, &Map<String, Value>)>,
-) {
+) -> Option<Validator> {
     let Some(ports) = ports.as_object() else {
         let message = "An effect's \"ports\" is an object of its ports by name, and this value is \
                        not one.";
         findings.add(at.clone(), message.to_owned());
-        return;
+        return None;
     };
+    let mut read = None;
     if !ports.contains_key("main") {
         let message = "An effect states the port \"main\", and these ports do not.";
         findings.add(at.clone(), message.to_owned());
@@ -179,7 +185,7 @@ fn ports(
     for (name, port) in ports {
         let at = at.key(name);
         if name == "main" {
-            main(findings, &at, port, config);
+            read = main(findings, &at, port, config);
         } else if name == "error" || name == "failed" {
             let quoted = Value::from(name.as_str());
             let message =
@@ -190,18 +196,20 @@ fn ports(
             findings.add(at, message.to_owned());
         }
     }
+    read
 }
 
 /// Judges an effect's port `main`, at `at`, against `config` and where it stands, where it was
-/// read.
+/// read. Returns the validator of its schema, read once, as `config.rs` reads a schema, where
+/// nothing in it was refused before; none where it was not read, whose findings stand alone.
 fn main(
     findings: &mut Findings,
     at: &Pointer,
     port: &Value,
     config: Option<(&Pointer, &Map<String, Value>)>,
-) {
+) -> Option<Validator> {
     let Ok(port) = findings.object(at, port, Object::Port, &PORT) else {
-        return;
+        return None;
     };
     for field in ["closes", "cap"]
         .into_iter()
@@ -212,10 +220,7 @@ fn main(
         findings.add(at.key(field), message);
     }
     let schema = findings.required(at, port, Object::Port, "schema").ok();
-    let Some(schema) = schema.and_then(|schema| findings.schema(&at.key("schema"), schema).ok())
-    else {
-        return;
-    };
+    let schema = schema.and_then(|schema| findings.schema(&at.key("schema"), schema).ok())?;
     let mut marked = false;
     schemas::positions(&schema, &at.key("schema"), &mut |position, at| {
         let Some(stated_by) = position.get("x-stated-by") else {
@@ -268,6 +273,8 @@ fn main(
     if marked {
         drafted(findings, &at.key("schema"), &schema);
     }
+    let at = at.key("schema");
+    (!findings.within(&at)).then(|| super::config::read(findings, &at, &schema, Reading::Main))?
 }
 
 /// The one text of `$schema` that this build takes in a port's schema that leaves a position to

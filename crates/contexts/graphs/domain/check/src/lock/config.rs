@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A schema that the check holds a value to, read by the one validator: an effect's `config`,
 //! so that each literal of a node's configuration is held to it at its position (manifest §2,
-//! document §4), and a schema that a node or an example states for a position of `main`, which
+//! document §4); the schema of its port `main`, so that each example's `output` is held to it
+//! (manifest §4); and a schema that a node or an example states for a position of `main`, which
 //! is refused where it is not one (manifest §3).
 //!
 //! A reference in it leads inside it: a `$ref` or a `$dynamicRef` that names another document,
 //! once it is resolved against the base that the root's `$id` gives, as the validator resolves
 //! it, or whose text before `#` is not empty where the root states none, is refused, so that no
 //! draft's own schema, which the validator holds, is reached from a manifest. What the validator does not read is refused, each case in a sentence of ours that names the schema.
-//! Held by `config_is_read_by_the_validator_and_each_case_it_does_not_read_is_told` and
+//! Held by `config_is_read_by_the_validator_and_each_case_it_does_not_read_is_told`,
+//! `the_schema_of_main_is_read_by_the_validator_and_each_case_it_does_not_read_is_told` and
 //! `a_schema_that_the_validator_does_not_read_is_refused_where_a_node_states_it`.
 
 use pointer::Pointer;
@@ -23,6 +25,8 @@ use crate::findings::Findings;
 pub(crate) enum Reading {
     /// An effect's `config`.
     Config,
+    /// The schema of an effect's port `main`.
+    Main,
     /// A schema that a node or an example states for a position of `main`.
     Stated,
 }
@@ -32,6 +36,7 @@ impl Reading {
     fn named(self) -> &'static str {
         match self {
             Self::Config => "\"config\"",
+            Self::Main => "the schema of \"main\"",
             Self::Stated => "the stated schema",
         }
     }
@@ -40,6 +45,7 @@ impl Reading {
     fn opening(self) -> &'static str {
         match self {
             Self::Config => "\"config\"",
+            Self::Main => "The schema of \"main\"",
             Self::Stated => "The stated schema",
         }
     }

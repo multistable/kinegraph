@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An effect's `config`, read by the one validator: each case that it does not read, and each
-//! reference that leads outside `config`, is refused in a sentence of ours.
+//! An effect's `config` and the schema of its port `main`, each read by the one validator: each
+//! case that it does not read, and each reference that leads outside the schema, is refused in a
+//! sentence of ours.
 
-use serde_json::json;
+use serde_json::{Value, json};
 
-use super::{refused_with, taken_with};
-use crate::document::found;
+use super::{lock_file, refused_with, taken_with};
+use crate::document::{changed, found};
 
 /// The place of the effect's configuration.
 const CONFIG: &str = "/kinds/0/config";
@@ -103,4 +104,49 @@ fn config_is_read_by_the_validator_and_each_case_it_does_not_read_is_told() {
         "additionalProperties": false
     });
     assert!(taken_with(CONFIG, Some(relative)));
+}
+
+/// The schema of `main` is read by the validator once, as `config` is, and each case that it
+/// does not read is told in the sentence of `config`'s, naming that schema; where it is not
+/// read, no example's `output` is held, and its own finding stands alone.
+///
+/// Scenario: the page's effect's `main` gives `refund_id` a pattern that looks ahead, a `$ref`
+/// that leads nowhere, one that names another document, or a `type` of 5; or names Draft 4 in
+/// its `$schema`; each time with an example's `output` that it would refuse.
+///
+/// Expected behavior:
+/// - each is refused with one finding, at the keyword, or at the schema where the validator
+///   does not say where the reference stands, and none of the `output`.
+#[test]
+fn the_schema_of_main_is_read_by_the_validator_and_each_case_it_does_not_read_is_told() {
+    let schema = "/kinds/0/ports/main/schema";
+    let refund_id = format!("{schema}/properties/refund_id");
+    let refused = |at: &str, value: Value| {
+        let lock_file = changed(lock_file(), at, Some(value));
+        let lock_file = changed(lock_file, "/kinds/0/examples/0/output", Some(json!({})));
+        super::refused(&lock_file)
+    };
+    let pattern = "A pattern is a regular expression as Rust's \"regex\" crate reads one, which \
+                   has no look-around and no back-reference, and this one is not.";
+    let ahead = json!({"type": "string", "pattern": "(?=r)"});
+    let at = format!("{refund_id}/pattern");
+    assert_eq!(refused(&refund_id, ahead), [found(&at, pattern)]);
+    let nowhere = "A \"$ref\" or a \"$dynamicRef\" in the schema of \"main\" leads nowhere inside \
+                   it, and nothing is fetched.";
+    let none = json!({"$ref": "#/$defs/none"});
+    assert_eq!(refused(&refund_id, none), [found(schema, nowhere)]);
+    let another = "\"$ref\" leads to a position of the schema of \"main\" alone, and this one \
+                   names another document.";
+    let outside = json!({"$ref": "https://other.test/refund.json"});
+    let at = format!("{refund_id}/$ref");
+    assert_eq!(refused(&refund_id, outside), [found(&at, another)]);
+    let draft = "The schema of \"main\" is a schema of its draft, and the draft's own schema \
+                 refuses it here.";
+    let at = format!("{refund_id}/type");
+    assert_eq!(refused(&refund_id, json!({"type": 5})), [found(&at, draft)]);
+    let four = "This build reads a schema in the 2020-12 draft or in Draft 7, and this \
+                \"$schema\" names another.";
+    let named = json!("http://json-schema.org/draft-04/schema#");
+    let at = format!("{schema}/$schema");
+    assert_eq!(refused(&at, named), [found(&at, four)]);
 }
