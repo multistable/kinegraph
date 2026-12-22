@@ -89,13 +89,13 @@ class Commit(NamedTuple):
 def head() -> Commit:
     """The commit that the checkout stands at, which the image names, and whose time it
     takes for every file it writes."""
+    arguments = ["log", "-1", "--format=%H %ct"]
     done = subprocess.run(
-        [found("git"), "log", "-1", "--format=%H %ct"],
-        cwd=ROOT,
-        check=True,
-        stdout=subprocess.PIPE,
-        text=True,
+        [found("git"), *arguments], cwd=ROOT, check=False, stdout=subprocess.PIPE, text=True
     )
+    if done.returncode != 0:
+        ended = f"`git {' '.join(arguments)}` ended with {done.returncode}"
+        refuse(f"{ended}: the image names the commit of a checkout of git's")
     revision, seconds = done.stdout.split()
     return Commit(revision, int(seconds))
 
