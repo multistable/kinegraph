@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What an expression reads (document §4): the sources that its reader is given, built in one place for every expression that a run works out, and the reads that name by their keys what this build gives no value of, which the start refuses.
+//! What an expression reads (document §4): the sources that its reader is given, built in one place for every expression that a run, or the judging of its start, works out, and the reads that name by their keys what this build gives no value of, which the start refuses: `apply` of a `started` refuses the graph that holds one, whole, as not carried out; and a mapping that gives no value for it, as `input.x` alone does, is refused first, at `input`, by the judging of its start.
 //!
-//! A node's expressions read `input`, `steps.<id>` of each node before it, `now`, `run` and `space`; the output reads `input` and `steps.<id>` of each node (document §6, types §2.2). `secrets` and `event` are read by no expression that this build works out: a secret only where the work is done outside the machine, and an event only by a trigger's `input_mapping` and a door's key (document §4). So what an expression is given is every source that it may read, and no other, and a read of the whole of it, as a function's call may make, reads what is true.
+//! A node's expressions read `input`, `steps.<id>` of each node before it, `now`, `run` and `space`; the output reads `input` and `steps.<id>` of each node (document §6, types §2.2); and a trigger's `input_mapping` reads `event` alone (document §5). `secrets` is read by no expression that this build works out, since a secret is read only where the work is done outside the machine, and `event` by none but a trigger's `input_mapping`, since a door's key is worked out by no trigger of this build (document §4). So what an expression is given is every source that it may read, and no other, and a read of the whole of it, as a function's call may make, reads what is true.
 
 use std::collections::BTreeSet;
 
@@ -20,6 +20,8 @@ pub(crate) enum Reader<'r> {
     Node(&'r Name),
     /// The document's output, worked out as the run completes (document §6).
     Output,
+    /// A trigger's `input_mapping`, worked out as the run starts (document §5). It reads `event` alone, and no node.
+    Mapping,
 }
 
 /// The fields of a node's source, in document §4's order: the one statement of their names, which both the source that [`steps`] builds and the reads that [`unread`] judges take.
@@ -34,11 +36,12 @@ const NODE_FIELDS: [&str; 5] = [
 /// The fields of the source `run`, in document §4's order: the one statement of their names, which both the source that [`node_sources`] builds and the reads that [`unread`] judges take.
 const RUN_FIELDS: [&str; 4] = ["id", "revision", "started_at", "depth"];
 
-/// Returns the ids of the nodes that `reader` may read: of a node's expression, each node from which a path of edges leads to it, its ancestors (types §2.2, rule 1); of the output, every node, since every node of this build is in the root region.
+/// Returns the ids of the nodes that `reader` may read: of a node's expression, each node from which a path of edges leads to it, its ancestors (types §2.2, rule 1); of the output, every node, since every node of this build is in the root region; of a mapping, none.
 pub(crate) fn readable(graph: &Graph, reader: Reader<'_>) -> BTreeSet<Name> {
     match reader {
         Reader::Node(node) => ancestors(graph, node),
         Reader::Output => graph.nodes().iter().map(|node| node.id().clone()).collect(),
+        Reader::Mapping => BTreeSet::new(),
     }
 }
 
@@ -58,7 +61,7 @@ fn ancestors(graph: &Graph, node: &Name) -> BTreeSet<Name> {
 
 /// Returns the first read of `expression`, in the order of its tree, that `reader` is given no value of in this build, written as a path up to the key that names what is not given; or none where it is given each. `nodes` are the nodes that `reader` may read, as [`readable`] gives them.
 ///
-/// A read names what is not given where its keys start with one that names no source that the reader may read, `secrets` and `event` among them; with `steps` and a key that is not the id of a node that it may read; with that and a key that is not a field of a node's source; or with `run` and a key that is not a field of the run. An index between its keys is passed over: an index into an object reads the object as a list of one, so `steps.a[0].outputs` names what `steps.a.outputs` names. A read of the whole of what the expression reads from, or of the whole of a source, names nothing by its keys; what it reaches through that whole is evaluated over the sources that [`node_sources`] and [`output_sources`] give, which hold what the reader may read and nothing else.
+/// A read names what is not given where its keys start with one that names no source that the reader may read: `secrets`, by any reader; `event`, by any but a mapping; and every source but `event`, by a mapping; with `steps` and a key that is not the id of a node that it may read; with that and a key that is not a field of a node's source; or with `run` and a key that is not a field of the run. An index between its keys is passed over: an index into an object reads the object as a list of one, so `steps.a[0].outputs` names what `steps.a.outputs` names. A read of the whole of what the expression reads from, or of the whole of a source, names nothing by its keys; what it reaches through that whole is evaluated over the sources that [`node_sources`] and [`output_sources`] give, which hold what the reader may read and nothing else.
 pub(crate) fn unread(
     expression: &Expression,
     reader: Reader<'_>,
@@ -91,7 +94,9 @@ fn not_given<'s>(
     let given =
         |field: Option<&str>, fields: &[&str]| field.is_none_or(|field| fields.contains(&field));
     match (source, reader) {
-        ("input", Reader::Node(_) | Reader::Output) | ("now" | "space", Reader::Node(_)) => None,
+        ("input", Reader::Node(_) | Reader::Output)
+        | ("now" | "space", Reader::Node(_))
+        | ("event", Reader::Mapping) => None,
         ("steps", Reader::Node(_) | Reader::Output) => match keys.next() {
             Some(id) if !nodes.contains(&Name(id.to_owned())) => Some(format!("steps.{id}")),
             Some(id) => {
@@ -105,7 +110,7 @@ fn not_given<'s>(
             let field = keys.next();
             (!given(field, &RUN_FIELDS)).then(|| format!("run.{}", field.unwrap_or_default()))
         }
-        (other, Reader::Node(_) | Reader::Output) => Some(other.to_owned()),
+        (other, Reader::Node(_) | Reader::Output | Reader::Mapping) => Some(other.to_owned()),
     }
 }
 
@@ -134,6 +139,11 @@ pub(crate) fn node_sources(
     ])
 }
 
+/// Returns what a trigger's `input_mapping` reads from: an object of `event` alone, the event as it was delivered (document §5). A mapping reads `event` and no other source (document §7, item 14): over this object, a read of another gives no value, and a start whose graph holds such a read is refused whole, as [`unread`] names it of the reader [`Reader::Mapping`].
+pub(crate) fn mapping_sources(event: &Value) -> Value {
+    json!({"event": event})
+}
+
 /// Returns what the output reads from in the run of `state`: an object of `input`, the run's input, and `steps`, as [`steps`] gives it (document §6).
 pub(crate) fn output_sources(graph: &Graph, state: &State) -> Value {
     json!({"input": state.input, "steps": steps(graph, state, Reader::Output)})
@@ -158,6 +168,7 @@ fn steps(graph: &Graph, state: &State, reader: Reader<'_>) -> Map<String, Value>
             Reader::Node(reader) => (graph.out_edges(id, port))
                 .any(|edge| edge.to() == reader || nodes.contains(edge.to())),
             Reader::Output => true,
+            Reader::Mapping => false,
         };
         let emitted = (state.tokens.iter())
             .find(|token| token.node == *id && token.tag == firing.tag && leads(&token.port));
