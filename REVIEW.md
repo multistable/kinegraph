@@ -69,7 +69,7 @@ For example:
 - first · high · 412 lines · head 1a2b3c4 · 30 min · 4 findings: fixed 3, declined 1, deferred 0
 ```
 
-The head is the exact commit read. One line differs: a `follow-up` whose findings were fixed with no other read leaves its line once those fixes are in, and names the head that holds them. Every count is written, zeros too; one finding is `1 finding`. A declined or deferred finding gives its reason on a line beneath.
+The head is the exact commit read, with one exception. A `follow-up` with a finding that was fixed with no other read leaves its line once those fixes are in, and names the head that holds them. That head adds to the commit read those fixes alone, beside any merge of `main`: any other commit is read. Every count is written, zeros too; one finding is `1 finding`. A declined or deferred finding gives its reason on a line beneath.
 
 ## What a reader never does
 
