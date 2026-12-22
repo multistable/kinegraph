@@ -3,6 +3,7 @@
 //!
 //! The program is the crate's example, `examples/worker.rs`, which `cargo test` builds with this test's binary, and which runs in a process of its own, so that a signal that the worker does not handle ends that process and fails its test, and not the tests' own. How a worker takes jobs, beats and settles, which its pace shortens, is in the library's own tests beside its loop, `src/worker/tests/`.
 
+use std::io::{BufRead as _, BufReader};
 use std::path::PathBuf;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc;
@@ -129,9 +130,9 @@ fn the_program_writes_its_manifests_or_nothing_and_needs_nothing_it_is_told() {
     );
 }
 
-/// Runs the example program as a worker of the test server, and sends it the signal named a tenth of a second after its `asked`th call, then waits for it to end.
-fn stopped(desk: &Desk, stop: &str, asked: usize) -> Ended {
-    let running = program(
+/// Runs the example program as a worker of the test server, and sends it the signal named once it has made its `asked`th call and, where a line is given, said that line on standard error, or else a tenth of a second after the call; then waits for it to end.
+fn stopped(desk: &Desk, stop: &str, asked: usize, said: Option<&str>) -> Ended {
+    let mut running = program(
         &[],
         &[
             ("KINEGRAPH_SERVER", &desk.address),
@@ -143,22 +144,56 @@ fn stopped(desk: &Desk, stop: &str, asked: usize) -> Ended {
     .spawn()
     .unwrap();
     let id = running.id().to_string();
+    let (sent_line, lines) = mpsc::channel();
+    let err = running.stderr.take().unwrap();
+    let reader = thread::spawn(move || {
+        for line in BufReader::new(err).lines().map_while(Result::ok) {
+            let _ = sent_line.send(line);
+        }
+    });
+    let mut heard = Vec::new();
     if !desk.awaited(asked, ALLOWED) {
-        let _ = Command::new("kill").args(["-s", "KILL", &id]).status();
-        let gave = ended(running, ALLOWED);
-        panic!(
-            "the worker did not make its first {asked} calls in {ALLOWED:?}, so it was sent no signal; it said {:?}",
-            gave.err
+        killed(
+            running,
+            &format!(
+                "the worker did not make its first {asked} calls in {ALLOWED:?}, so it was sent no signal"
+            ),
         );
     }
-    // A tenth of a second more, unless the program asks another call first, as the worker that is handed a job asks none.
-    let _ = desk.awaited(asked + 1, Duration::from_millis(100));
+    if let Some(said) = said {
+        while !heard.iter().any(|line| line == said) {
+            let Ok(line) = lines.recv_timeout(ALLOWED) else {
+                killed(
+                    running,
+                    &format!(
+                        "the worker did not say {said:?} in {ALLOWED:?}, but {heard:?}, so it was sent no signal"
+                    ),
+                );
+            };
+            heard.push(line);
+        }
+    } else {
+        // A tenth of a second more, unless the program asks another call first, as the worker that is handed a job asks none.
+        let _ = desk.awaited(asked + 1, Duration::from_millis(100));
+    }
     let sent = Command::new("kill")
         .args(["-s", stop, &id])
         .status()
         .unwrap();
     assert!(sent.success());
-    ended(running, ALLOWED)
+    let mut gave = ended(running, ALLOWED);
+    reader.join().unwrap();
+    heard.extend(lines.try_iter());
+    gave.err = heard;
+    gave
+}
+
+/// Kills a program that did not do what its test waited for, and fails the test with why.
+fn killed(running: Child, why: &str) -> ! {
+    let id = running.id().to_string();
+    let _ = Command::new("kill").args(["-s", "KILL", &id]).status();
+    let _ = ended(running, ALLOWED);
+    panic!("{why}");
 }
 
 /// `SIGINT` and `SIGTERM` stop a worker: its work is dropped, and `run()` returns.
@@ -181,7 +216,7 @@ fn a_signal_stops_the_worker_which_cancels_its_work_and_settles_nothing() {
         });
         desk.reply_to("take", answered(200, &json!({"jobs": [handed]}), &[]));
 
-        let gave = stopped(&desk, stop, 1);
+        let gave = stopped(&desk, stop, 1, None);
 
         let said = format!("the work of the attempt at {NAMED} is cancelled: the worker stopped");
         assert_eq!(
@@ -200,7 +235,7 @@ fn a_signal_stops_the_worker_which_cancels_its_work_and_settles_nothing() {
 
 /// A stop that arrives while a refused `take` waits to be asked again ends the wait.
 ///
-/// Scenario: the example program's `take` gets no reply, and the program is sent `SIGTERM` a tenth of a second into the second that it waits to ask again.
+/// Scenario: the example program's `take` gets no reply, and the program is sent `SIGTERM` once it has said that it waits a second to ask again.
 ///
 /// Expected behavior:
 /// - the program ends with status 0;
@@ -210,9 +245,10 @@ fn a_signal_stops_a_worker_whose_take_waits_to_be_asked_again() {
     let desk = Desk::serving(None);
     desk.reply_to("take", raw(b""));
 
-    let gave = stopped(&desk, "TERM", 1);
-
     let waits = "`take` is refused as `server_unreachable`: asking again after 1.0 seconds, and again until it is answered";
+
+    let gave = stopped(&desk, "TERM", 1, Some(waits));
+
     assert_eq!(
         (gave.status.code(), gave.err),
         (Some(0), vec![waits.to_owned()])

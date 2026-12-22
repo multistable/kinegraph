@@ -9,8 +9,11 @@ settles them is in `test_worker_served.py`.
 import asyncio
 import signal
 import subprocess
+import threading
 import time
+from collections.abc import Iterator
 from pathlib import Path
+from typing import IO
 
 import pytest
 from desk import GO_ON, Desk, raw
@@ -66,55 +69,65 @@ ALLOWED = 3.0
 
 
 def stopped(
-    desk: Desk, tmp_path: Path, stop: signal.Signals, asked: int
+    desk: Desk, tmp_path: Path, stop: signal.Signals, asked: int, said: str | None = None
 ) -> tuple[int, list[str], list[str]]:
-    """Runs the program, and sends it the signal a tenth of a second after its `asked`th call.
+    """Runs the program, and sends it the signal once it has made its `asked`th call.
 
-    Returns its status, what it wrote on its standard output, and what it said on its standard
-    error, each line by line. Its waits end together within 3 seconds of the start, inside the
-    test's own time: it fails the test, and signals nothing, where the program has not made its
-    first calls by then, and fails it where the program has not ended by then after the signal.
-    No way out of it leaves the program running: one that has not ended is killed.
+    Where a line is given, the signal waits until the program has said it on its standard error;
+    else it comes a tenth of a second after the call. Returns its status, what it wrote on its
+    standard output, and what it said on its standard error, each line by line. Its waits end
+    together within 3 seconds of the start, inside the test's own time: it fails the test, and
+    signals nothing, where the program has not made its first calls or said the line by then, and
+    fails it where the program has not ended by then after the signal. No way out of it leaves
+    the program running: one that has not ended is killed.
     """
-    running = subprocess.Popen(
+    with subprocess.Popen(
         program(tmp_path, PROGRAM, desk.address),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         env=environment(),
-    )
-    until = time.monotonic() + ALLOWED
-    try:
-        while len(desk.asked) < asked and time.monotonic() < until:
-            time.sleep(0.01)
-        if len(desk.asked) < asked:
-            pytest.fail(
-                f"the worker did not start: it made {len(desk.asked)} of its first {asked} calls "
-                f"in {ALLOWED} seconds, so it was sent no signal; {killed(running)}"
-            )
-        time.sleep(0.1)
-        running.send_signal(stop)
+    ) as running:
+        out, err = running.stdout, running.stderr
+        assert out is not None
+        assert err is not None
+        heard: list[str] = []
+        reader = threading.Thread(target=lambda: heard.extend(heard_from(err)))
+        reader.start()
+        until = time.monotonic() + ALLOWED
         try:
-            out, err = running.communicate(timeout=max(until - time.monotonic(), 0))
-        except subprocess.TimeoutExpired:
-            pytest.fail(
-                f"the worker did not end within {ALLOWED} seconds of its start, after "
-                f"{stop.name}; {killed(running)}"
-            )
-    finally:
-        if running.poll() is None:
-            running.kill()
-            running.communicate()
-    return running.returncode, out.decode().splitlines(), err.decode().splitlines()
+            while len(desk.asked) < asked and time.monotonic() < until:
+                time.sleep(0.01)
+            if len(desk.asked) < asked:
+                pytest.fail(
+                    f"the worker did not start: it made {len(desk.asked)} of its first {asked} "
+                    f"calls in {ALLOWED} seconds, so it was sent no signal; it said {heard}"
+                )
+            while said is not None and said not in heard and time.monotonic() < until:
+                time.sleep(0.01)
+            if said is not None and said not in heard:
+                pytest.fail(f"the worker did not say {said!r} in {ALLOWED} seconds, but {heard}")
+            if said is None:
+                time.sleep(0.1)
+            running.send_signal(stop)
+            try:
+                running.wait(timeout=max(until - time.monotonic(), 0))
+            except subprocess.TimeoutExpired:
+                pytest.fail(
+                    f"the worker did not end within {ALLOWED} seconds of its start, after "
+                    f"{stop.name}; it said {heard}"
+                )
+        finally:
+            if running.poll() is None:
+                running.kill()
+                running.wait()
+            reader.join()
+        return running.returncode, out.read().decode().splitlines(), heard
 
 
-def killed(running: subprocess.Popen[bytes]) -> str:
-    """Kills the program, and returns what it wrote on its standard output and error."""
-    running.kill()
-    out, err = running.communicate()
-    return (
-        f"it was killed, and wrote {out.decode()!r} on its standard output and "
-        f"{err.decode()!r} on its standard error"
-    )
+def heard_from(err: IO[bytes]) -> Iterator[str]:
+    """Gives each line that a program says on its standard error, as it says it."""
+    for line in err:
+        yield line.decode().rstrip("\n")
 
 
 @pytest.mark.parametrize("stop", [signal.SIGINT, signal.SIGTERM], ids=["SIGINT", "SIGTERM"])
@@ -144,8 +157,8 @@ def test_a_signal_stops_a_worker_whose_take_waits_to_be_asked_again(
 ) -> None:
     """A stop that arrives while a refused `take` waits to be asked again ends the wait.
 
-    Scenario: a worker's `take` gets no reply, and the program is sent `SIGTERM` a tenth of a
-    second into the second that it waits to ask again.
+    Scenario: a worker's `take` gets no reply, and the program is sent `SIGTERM` once it has said
+    that it waits a second to ask again.
 
     Expected behavior:
     - the program ends with status 0, and `run()` returns;
@@ -154,7 +167,7 @@ def test_a_signal_stops_a_worker_whose_take_waits_to_be_asked_again(
     """
     desk.replies.append(raw(b""))
 
-    status, out, err = stopped(desk, tmp_path, signal.SIGTERM, 1)
+    status, out, err = stopped(desk, tmp_path, signal.SIGTERM, 1, WAITS.format("take"))
 
     assert (status, out, err) == (0, ["returned"], [WAITS.format("take")])
     assert calls(desk) == [take(1, 60, "shop.wait@1")]

@@ -259,7 +259,7 @@ fn a_job_of_a_kind_that_the_worker_does_not_carry_is_said_and_not_settled() {
 
 /// A stop that arrives while a refused `beat` waits to be asked again settles nothing.
 ///
-/// Scenario: a worker's attempt waits, its beat gets no reply, and the worker is stopped a tenth of a second into the second that it waits to ask again, as `run()` is by `SIGTERM`; it beats every twentieth of a second, and waits a second after a refusal.
+/// Scenario: a worker's attempt waits, its beat gets no reply, and the worker is stopped once it has said that it waits to ask again, as `run()` is by `SIGTERM`; it beats every twentieth of a second, and waits a second after a refusal.
 ///
 /// Expected behavior:
 /// - `serve` returns, at its stop, once the work has ended, before the beat would be asked again;
@@ -286,22 +286,27 @@ fn a_signal_stops_a_worker_whose_beat_waits_to_be_asked_again() {
             .server(&desk.address)
             .space("shop")
     };
+    // Stops once the worker says that it waits to ask the refused beat again: the attempt asked the beat, so it ran.
     let stop = async {
-        while desk.asked().len() < 2 {
+        while lines().is_empty() {
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
-        tokio::time::sleep(Duration::from_millis(100)).await;
     };
     lines();
 
-    let ended = ran(worker.serve(&told(&[]), stop));
+    let ended = ran(async {
+        let ended = worker.serve(&told(&[]), stop).await;
+        // Read before the runtime is dropped, which would drop the work that it still held.
+        let dropped = done().1.len();
+        (ended, dropped)
+    });
 
-    assert!(ended.is_ok(), "{ended:?}");
+    assert!(ended.0.is_ok(), "{:?}", ended.0);
+    assert_eq!(ended.1, 1, "the work had not ended where `serve` returned");
     let kinds = ["shop.wait@1"];
     assert_eq!(calls(&desk), [take(1, 60, &kinds), beat()]);
     let since = desk.asked()[1].at.elapsed();
     assert!(since < Duration::from_secs(1), "{since:?}");
-    assert_eq!(done().1.len(), 1);
     assert_eq!(
         lines(),
         [
