@@ -314,7 +314,7 @@ fn a_server_that_no_one_listens_for_is_no_reply() {
 ///
 /// Expected behavior:
 /// - the first is answered;
-/// - the two others are refused as `server_unreachable`, saying that they waited 61 seconds and 60.
+/// - the two others are refused as `server_unreachable` after 61 seconds of the stopped clock and after 60, each saying so.
 #[test]
 fn a_reply_is_waited_for_beyond_the_hold_and_no_longer() {
     let desk = Desk::serving(None);
@@ -337,15 +337,19 @@ fn a_reply_is_waited_for_beyond_the_hold_and_no_longer() {
                 .start_paused(true)
                 .build()
                 .unwrap();
-            let refusal = stopped
-                .block_on(unanswered.call::<BeatReply>(
-                    kinegraph_sdk::Context::Runs,
-                    "beat",
-                    &json!({"protocol": 1, "key": "k1", "attempt": 1}),
-                    hold,
-                ))
-                .unwrap_err();
-            refusal.details()["why"].clone()
+            stopped.block_on(async {
+                let started = tokio::time::Instant::now();
+                let refusal = unanswered
+                    .call::<BeatReply>(
+                        kinegraph_sdk::Context::Runs,
+                        "beat",
+                        &json!({"protocol": 1, "key": "k1", "attempt": 1}),
+                        hold,
+                    )
+                    .await
+                    .unwrap_err();
+                (started.elapsed(), refusal.details()["why"].clone())
+            })
         })
         .collect();
 
@@ -360,8 +364,14 @@ fn a_reply_is_waited_for_beyond_the_hold_and_no_longer() {
     assert_eq!(
         waited,
         [
-            json!("no reply came within 61 seconds"),
-            json!("no reply came within 60 seconds")
+            (
+                Duration::from_secs(61),
+                json!("no reply came within 61 seconds")
+            ),
+            (
+                Duration::from_secs(60),
+                json!("no reply came within 60 seconds")
+            )
         ]
     );
 }

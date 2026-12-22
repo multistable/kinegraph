@@ -4,6 +4,7 @@
 //! The certificate of a server over TLS is made for each test by `openssl`, as `desk.rs` says, and no system holds it.
 
 use std::net::TcpListener;
+use std::time::Duration;
 
 use kinegraph_sdk::{Class, Context, Server};
 use runs::BeatReply;
@@ -155,7 +156,7 @@ fn an_address_with_no_port_asks_its_schemes_own() {
 /// Scenario: with the clock stopped, so that time passes only while the program waits, a settle of a text of 16 MB is asked of a server that never reads it. The size passes what the two ends of a connection hold between them unread: Linux, where the checks run, lets them hold up to about 10 MiB. A body held whole would leave nothing unsent, and a call that waited to close its connection would end too.
 ///
 /// Expected behavior:
-/// - the call is refused as `server_unreachable`, saying that it waited 60 seconds.
+/// - the call is refused as `server_unreachable` after 60 seconds of the stopped clock, saying so.
 #[test]
 fn a_call_to_a_server_that_does_not_read_ends_within_its_bound() {
     let deaf = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -173,10 +174,16 @@ fn a_call_to_a_server_that_does_not_read_ends_within_its_bound() {
         .build()
         .unwrap();
 
-    let refusal = stopped
-        .block_on(server.call::<BeatReply>(Context::Runs, "settle", &settle, 0))
-        .unwrap_err();
+    let (waited, refusal) = stopped.block_on(async {
+        let started = tokio::time::Instant::now();
+        let refusal = server
+            .call::<BeatReply>(Context::Runs, "settle", &settle, 0)
+            .await
+            .unwrap_err();
+        (started.elapsed(), refusal)
+    });
 
+    assert_eq!(waited, Duration::from_secs(60));
     assert_eq!(refusal.reason(), "server_unreachable");
     assert_eq!(
         refusal.details()["why"],
