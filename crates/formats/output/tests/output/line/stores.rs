@@ -105,7 +105,7 @@ fn typed_reasons() -> Vec<(String, String, Vec<String>)> {
             };
             (
                 refusal.reason().to_owned(),
-                refusal.class().name().to_owned(),
+                refusal.code().name().to_owned(),
                 keys,
             )
         })

@@ -18,7 +18,7 @@ use crate::Class;
 ///     server_version: 3,
 ///     store_version: Some(1),
 /// });
-/// assert_eq!((refusal.reason(), refusal.class()), ("store_refused", Class::Refused));
+/// assert_eq!((refusal.reason(), refusal.code()), ("store_refused", Class::Refused));
 /// assert_eq!(
 ///     serde_json::to_value(&refusal).unwrap(),
 ///     serde_json::json!({"why": "version", "server_version": 3, "store_version": 1})
@@ -42,9 +42,9 @@ impl StoreRefusal {
         }
     }
 
-    /// Returns the reason's class, which the line's `error` writes as `code`, and which sets the exit class (command line §4).
+    /// Returns the reason's code, which the line's `error` writes as `code`, and which sets the exit class (command line §4).
     #[must_use]
-    pub const fn class(&self) -> Class {
+    pub const fn code(&self) -> Class {
         match self {
             Self::Refused(_) => Class::Refused,
             Self::Unreachable(_) => Class::Transient,
