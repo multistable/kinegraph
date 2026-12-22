@@ -179,7 +179,7 @@ def test_a_signal_stops_a_worker_whose_beat_waits_to_be_asked_again(
     """A stop that arrives while a refused `beat` waits to be asked again settles nothing.
 
     Scenario: a worker's attempt waits, its beat gets no reply, and the program is sent `SIGTERM`
-    a tenth of a second into the second that it waits to ask again.
+    once it has said that it waits a second to ask again.
 
     Expected behavior:
     - the program ends with status 0, once the work has ended and `run()` has returned;
@@ -188,7 +188,7 @@ def test_a_signal_stops_a_worker_whose_beat_waits_to_be_asked_again(
     """
     desk.replies += by_call(take=[jobs(job("k1", "shop.wait@1"))], beat=[raw(b"")])
 
-    status, out, err = stopped(desk, tmp_path, signal.SIGTERM, 2)
+    status, out, err = stopped(desk, tmp_path, signal.SIGTERM, 2, WAITS.format("beat"))
 
     assert (status, out) == (0, ["started", "cancelled", "returned"])
     assert err == [WAITS.format("beat"), STOPPED]
