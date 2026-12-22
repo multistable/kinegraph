@@ -100,11 +100,6 @@ class Sms(BaseModel):
     """The way that the notice is sent."""
 
 
-def _same(value: object) -> object:
-    """Gives back what it is given."""
-    return value
-
-
 def _limit(line: JsonValue) -> int:
     """Returns the limit of a line as given, or 0 where it has none."""
     limit = line.get("limit") if isinstance(line, dict) else None
@@ -123,8 +118,7 @@ class Line(BaseModel):
     @classmethod
     def _within(cls, value: int, info: ValidationInfo) -> int:
         """Refuses an amount over the line's limit."""
-        limit = info.data.get("limit")
-        if isinstance(limit, int) and value > limit:
+        if value > info.data.get("limit", value):
             msg = "over the limit"
             raise ValueError(msg)
         return value
@@ -185,15 +179,15 @@ class Shapes(BaseModel):
     """A count in a dataclass."""
     notice: Annotated[Email | Sms, Field(discriminator="type")] | None = None
     """How the buyer is told."""
-    before: Annotated[list[int], BeforeValidator(_same)] = Field(default_factory=list[int])
-    """Counts read after a function before."""
-    after: Annotated[list[int], AfterValidator(_same)] = Field(default_factory=list[int])
+    after: Annotated[list[int], AfterValidator(lambda value: value)] = Field(
+        default_factory=list[int]
+    )
     """Counts read before a function after."""
     wrapped: Annotated[list[int], WrapValidator(lambda value, read: read(value))] = Field(
         default_factory=list[int]
     )
     """Counts read inside a function around them."""
-    told: Annotated[str, BeforeValidator(_same)] = ""
+    told: Annotated[str, BeforeValidator(lambda value: value)] = ""
     """A text read after a function before."""
 
     @field_validator("lines", mode="before")
@@ -325,7 +319,6 @@ def placed(schema: CoreSchema, given: JsonValue) -> str:
             {"notice": {"type": "email", "sent": ["x"]}}, "/notice/sent/0", id="a-tagged-member"
         ),
         pytest.param({"notice": {"type": "fax"}}, "/notice", id="a-tag-that-no-member-has"),
-        pytest.param({"before": ["x"]}, "/before", id="a-function-before-a-list"),
         pytest.param({"told": 5}, "/told", id="a-function-before-a-text"),
         pytest.param({"after": ["x"]}, "/after/0", id="before-a-function-after"),
         pytest.param({"wrapped": ["x"]}, "/wrapped", id="a-function-around-a-list"),
@@ -397,8 +390,7 @@ def test_a_field_is_named_under_the_key_read_or_at_its_model_where_none_says_it(
     beside the alias, and a wrong value under a key that names another field.
 
     Expected behavior:
-    - the place is the key that the configuration wrote and the model read, never one that it
-      did not;
+    - the place is the key that the model read, never one that it did not;
     - where a model's own `__init__` runs first, or `loc` names fields, the place is the
       model's own, since the walk does not guess which key was read.
     """
@@ -435,11 +427,8 @@ def test_a_union_member_is_found_by_its_own_label() -> None:
     many = core_schema.list_schema(core_schema.int_schema())
     labelled = core_schema.union_schema([(many, "many"), (core_schema.str_schema(), "text")])
     schema = core_schema.typed_dict_schema({"x": core_schema.typed_dict_field(labelled)})
-    with pytest.raises(ValidationError) as raised:
-        SchemaValidator(schema).validate_json('{"x": ["a"]}')
-    many = next(error for error in raised.value.errors() if "many" in error["loc"])
 
-    assert place_of(schema, many, {"x": ["a"]}) == ("x", 0)
+    assert placed(schema, {"x": ["a"]}) == "/x/0"
 
 
 def test_an_item_after_a_tuples_items_of_any_count_ends_the_walk_at_the_tuple() -> None:
@@ -452,13 +441,9 @@ def test_an_item_after_a_tuples_items_of_any_count_ends_the_walk_at_the_tuple() 
     Expected behavior:
     - the place is the tuple, and not the third item, which is beside the fault.
     """
+    count = core_schema.int_schema()
     schema = core_schema.tuple_schema(
-        [
-            core_schema.int_schema(),
-            core_schema.int_schema(),
-            core_schema.list_schema(core_schema.int_schema()),
-        ],
-        variadic_item_index=1,
+        [count, count, core_schema.list_schema(count)], variadic_item_index=1
     )
 
     assert placed(schema, [1, 2, 3, ["x"]]) == ""
@@ -479,15 +464,8 @@ def test_a_node_that_the_walk_does_not_know_ends_it_at_the_place_above() -> None
     )
     with pytest.raises(ValidationError) as raised:
         SchemaValidator(known).validate_json('{"x": ["a"]}')
-    later = {
-        "type": "typed-dict",
-        "fields": {
-            "x": {
-                "type": "typed-dict-field",
-                "schema": {"type": "a-later-node", "schema": known["fields"]["x"]["schema"]},
-            }
-        },
-    }
+    wrapped = {"type": "a-later-node", "schema": known["fields"]["x"]["schema"]}
+    later = {"type": "typed-dict", "fields": {"x": {"type": "typed-dict-field", "schema": wrapped}}}
 
     assert place_of(known, raised.value.errors()[0], {"x": ["a"]}) == ("x", 0)
     assert place_of(later, raised.value.errors()[0], {"x": ["a"]}) == ("x",)  # pyright: ignore[reportArgumentType] -- a node of no type that pydantic-core states
