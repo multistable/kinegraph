@@ -61,6 +61,10 @@ async def plain(job: Job, config: Order) -> Slip:
     return Slip(slip_id=job.key + config.order_id)
 
 
+# The kind of the plain handler that the workers carry.
+ORDER = effect("shop.order@1", examples=EXAMPLES)(plain)
+
+
 class Receipt(BaseModel):
     """What a refund gives."""
 
