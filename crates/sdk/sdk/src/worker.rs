@@ -24,8 +24,7 @@
 //! - `take`'s `name` is an empty text, where Python sends the machine's name, until the server first reads a worker's name;
 //! - `run()` returns where Python's ends the program: the program's `main` gives the status, and says the error;
 //! - where the lock file's line is not written, or no handler for `SIGINT` or `SIGTERM` is given, `run()` gives [`NotRun::NotWritten`] or [`NotRun::NotStoppable`], where Python raises its own `OSError`, and where `KINEGRAPH_SECRETS` is relative and the folder that the program runs in cannot be read, the start is refused as `invalid_variable`, where Python raises its own `OSError`;
-//! - tokio's handlers of the two signals stay for as long as the process does, so a signal after `run()` returns no longer ends the program by itself, where Python gives the signals back;
-//! - the program's own panic hook writes a panic's message, by default on standard error with whatever the kind's code put there, where Python writes nothing of a crashed attempt.
+//! - tokio's handlers of the two signals stay for as long as the process does, so a signal after `run()` returns no longer ends the program by itself, where Python gives the signals back.
 
 mod attempting;
 mod serving;
@@ -186,7 +185,7 @@ impl Worker {
     ///
     /// Started with `--manifests` as its last argument, it writes one line to standard output, the lock file of its kinds' manifests, as [`Worker::lock_file`] gives it, and returns. It reads nothing that a worker is told, takes no job and asks no server.
     ///
-    /// Started otherwise, it is the worker that [`Worker::serve`] is, over the program's own variables, until `SIGINT` or `SIGTERM` stops it, and then returns. tokio's handlers of the two signals stay for as long as the process does. The library installs no panic hook: a panic of a kind's code settles its attempt as `attempt.crashed`, and the program's own hook writes its message, by default on standard error, with whatever the code put there.
+    /// Started otherwise, it is the worker that [`Worker::serve`] is, over the program's own variables, until `SIGINT` or `SIGTERM` stops it, and then returns. tokio's handlers of the two signals stay for as long as the process does. A panic of a kind's code settles its attempt as `attempt.crashed`; where its message is written is in the head of `src/effect.rs`.
     ///
     /// # Errors
     ///
