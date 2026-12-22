@@ -14,4 +14,4 @@
 
 ## Language
 
-Reads from below: `crates/utils/nesting` and `crates/utils/pointer`; the parser, `jsonc-parser`; and the values it gives, `serde_json`'s.
+Reads from below: `crates/utils/nesting`, `crates/utils/number` and `crates/utils/pointer`; the parser, `jsonc-parser`; and the values it gives, `serde_json`'s.

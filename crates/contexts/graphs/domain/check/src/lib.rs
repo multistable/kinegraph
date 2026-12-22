@@ -97,8 +97,8 @@
 //! field that its kind's manifest marks `node_kinds`. A [`Finding`] becomes a
 //! deployment's, `graphs::Finding`, with no file, line or column (types §3).
 //! [`NODE_FIELDS`] and [`RUN_FIELDS`] state once the fields at which a node is read and the keys
-//! of the run, in document §4's order, by which the check judges a read and a run builds what
-//! it reads.
+//! of the run, in document §4's order, by which the check judges a read and the machine builds
+//! what a run's expressions read.
 
 mod attempts;
 mod check;

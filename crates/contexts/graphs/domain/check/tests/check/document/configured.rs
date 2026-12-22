@@ -145,9 +145,8 @@ fn an_effect_gives_the_failures_that_its_kind_states() {
         "shop.busy": {"description": "The desk is closed."}
     });
     let graph = pinged(&json!({}), &json!({"failures": failures})).unwrap();
-    let given: Vec<(&str, &str, Option<Value>)> = effect(&graph, "ping")
-        .failures()
-        .iter()
+    let failures = effect(&graph, "ping").failures();
+    let given: Vec<(&str, &str, Option<Value>)> = (failures.iter())
         .map(|(ErrorType(error_type), failure)| {
             let details = failure.details.clone().map(Value::Object);
             (error_type.as_str(), failure.description.as_str(), details)

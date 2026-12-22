@@ -625,6 +625,7 @@ dependencies = [
  "kinegraph-json-strategies",
  "kinegraph-jsonata",
  "kinegraph-nesting",
+ "kinegraph-number",
  "kinegraph-pointer",
  "kinegraph-predicate",
  "kinegraph-validator",
@@ -687,6 +688,7 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "jsonata-core",
  "kinegraph-json-strategies",
+ "kinegraph-number",
  "proptest",
  "serde_json",
 ]
@@ -722,6 +724,13 @@ dependencies = [
 [[package]]
 name = "kinegraph-nesting"
 version = "0.1.0-alpha.0"
+
+[[package]]
+name = "kinegraph-number"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "serde_json",
+]
 
 [[package]]
 name = "kinegraph-output"

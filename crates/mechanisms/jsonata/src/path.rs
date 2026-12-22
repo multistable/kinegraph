@@ -5,12 +5,13 @@ use std::fmt;
 use std::hash::{Hash, Hasher};
 
 use jsonata_core::ast::{AstNode, PathStep, Stage, UnaryOp};
+use number::whole;
 use serde_json::{Map, Value};
 
 use crate::bounds::Bounds;
 use crate::expression::Expression;
 use crate::failure::Refusal;
-use crate::value::{self, whole};
+use crate::value;
 
 /// One step of a path.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

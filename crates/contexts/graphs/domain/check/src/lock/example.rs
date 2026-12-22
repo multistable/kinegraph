@@ -22,7 +22,7 @@ use serde_json::{Map, Value};
 use validator::Validator;
 
 use crate::findings::{Findings, Object};
-use crate::forms::{Form, NO_EXPRESSION, form};
+use crate::forms::takes::{self, Because, Takes};
 use crate::manifested::{HeldTo, stated_main, stated_schema, unfit};
 use crate::read::Schema;
 
@@ -98,7 +98,8 @@ fn configuration(
         findings.add(at.clone(), message.to_owned());
         return None;
     };
-    if !literals(findings, at, with) {
+    let literal = Takes::Literal(Because::Example);
+    if takes::formed(findings, at, with, literal, None).is_err() {
         return Some(BTreeMap::new());
     }
     if let Some(validator) = holding.config {
@@ -140,40 +141,6 @@ fn held(findings: &mut Findings, at: &Pointer, output: &Value, validator: &Valid
     for unmet in validator.unmet(output) {
         let (place, message) = unfit(at, &unmet, HeldTo::Port("main"));
         findings.add(place, message);
-    }
-}
-
-/// Adds a finding at each object in `value`, at `at`, that is written as an expression is: an
-/// example's configuration has its reads resolved, so it holds literals alone (manifest §4).
-/// Returns whether it adds none.
-fn literals(findings: &mut Findings, at: &Pointer, value: &Value) -> bool {
-    match form(value) {
-        Form::Literal => {}
-        Form::Expression => {
-            let message = "An example's configuration holds literals alone, and this object is \
-                           written as an expression is.";
-            findings.add(at.clone(), message.to_owned());
-            return false;
-        }
-        Form::NoExpression => {
-            findings.add(at.clone(), NO_EXPRESSION.to_owned());
-            return false;
-        }
-    }
-    match value {
-        Value::Object(object) => {
-            let each: Vec<bool> = (object.iter())
-                .map(|(key, value)| literals(findings, &at.key(key), value))
-                .collect();
-            each.into_iter().all(|literal| literal)
-        }
-        Value::Array(items) => {
-            let each: Vec<bool> = (items.iter().enumerate())
-                .map(|(index, value)| literals(findings, &at.index(index), value))
-                .collect();
-            each.into_iter().all(|literal| literal)
-        }
-        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => true,
     }
 }
 

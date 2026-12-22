@@ -13,9 +13,11 @@ publish.workspace = true
 workspace = true
 
 # jsonata-core parses and evaluates the language. Its default feature reads JSON
-# with SIMD, which nothing here asks of it: a value arrives already read.
+# with SIMD, which nothing here asks of it: a value arrives already read. `number`
+# makes a number that an expression gives a JSON number, and an index a whole one.
 [dependencies]
 jsonata-core = { version = "2.3.1", default-features = false }
+number.workspace = true
 serde_json.workspace = true
 
 # proptest runs the properties, and json-strategies generates the values that

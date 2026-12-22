@@ -26,6 +26,7 @@ Owns, in `JSONata`'s sense:
 - **read**, of an expression: as types §2.2 has one. Here it is keys and indexes from the whole of the value, or from within each item that other keys and indexes reach.
 - **gives**: what an expression gives, by the rows of types §2.4. Here each row is one case of a closed set.
 - **function**: one of `JSONata`'s functions, which an expression names with `$` and `jsonata-core` evaluates, or a regular expression. No value of JSON is one.
+- **unread**, of a text: `JSONata` reads no expression in it, with its code and where it stopped, where it says them. Not a schema's unread.
 - **depth**: how many levels a tree counts, from the whole expression, which is 1, down to its deepest operand. Not a predicate's depth.
 - **test**: in an expression, `=`, `!=` or `in` (types §2.4). Not a predicate's test, nor a test of the code.
 - **failure**: why an evaluation gives no value: `JSONata` stopped, or the value holds what JSON cannot hold, a function or a number that is not finite.
