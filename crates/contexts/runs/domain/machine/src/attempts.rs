@@ -10,7 +10,7 @@ use graphs::{AnotherAttempt, EngineErrorType, Name};
 use pointer::Pointer;
 use runs::{
     Attempt, AttemptKey, Command, ConnectionNotFound, Error, Failure, Firing, Instant, JobKey,
-    OpenJob, Phase, Reached, SecretNotFound, Settlement, State, Taken, Violation,
+    OpenJob, Phase, Reached, SecretNotFound, Settlement, State, Taken, Violation, duration_of,
 };
 use serde_json::{Map, Value, json};
 use validator::{Unmet, Validator};
@@ -169,9 +169,11 @@ pub(crate) fn another_attempt(
         .flatten()
 }
 
-/// Returns the wait before the attempt that follows the attempt numbered `made` (machine §5.3): `first_seconds` of `retry` before the second, and `factor` times longer before each one after; or `named`, the wait that the failure named, where it is longer. The seconds are made a duration in one place, [`duration_of`].
+/// Returns the wait before the attempt that follows the attempt numbered `made` (machine §5.3): `first_seconds` of `retry` before the second, and `factor` times longer before each one after; or `named`, the wait that the failure named, where it is longer. The seconds are made a duration in one place, [`duration_of`], by which the failure's own wait is read too.
 pub(crate) fn wait_before(retry: &Retry, made: NonZeroU32, named: Option<Duration>) -> Duration {
-    let wait = duration_of(retry.first_seconds() * power_of(retry.factor(), made.get() - 1));
+    // A first wait of 0 seconds times a factor that has grown past every double is no number, and 0 seconds times anything are no wait.
+    let wait = duration_of(retry.first_seconds() * power_of(retry.factor(), made.get() - 1))
+        .unwrap_or_default();
     named.map_or(wait, |named| named.max(wait))
 }
 
@@ -190,15 +192,6 @@ pub(crate) fn power_of(factor: f64, power: u32) -> f64 {
         }
     }
     product
-}
-
-/// Returns `seconds` as a duration, rounded to the nearest nanosecond, as the standard library rounds them: the longest duration where they are more than it holds, and none where they are not more than 0.
-pub(crate) fn duration_of(seconds: f64) -> Duration {
-    Duration::try_from_secs_f64(seconds).unwrap_or(if seconds > 0.0 {
-        Duration::MAX
-    } else {
-        Duration::ZERO
-    })
 }
 
 /// Returns the `run` of the attempt numbered `number` at the job `job` of the firing `firing` of the effect `effect`, of the node `node`, given `config`, not to start before `not_before` (machine §3).
