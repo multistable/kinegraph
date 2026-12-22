@@ -62,7 +62,8 @@ pub(crate) fn refused(tree: &AstNode) -> Option<Refusal> {
 /// it is refused as the parse would refuse it, before its depth and what it may not write
 /// are judged. A `$name@$other` on the left is no such text here, where `JSONata` refuses it:
 /// `jsonata-core`'s parse drops a focus that stands on no step of a path, so the tree holds a
-/// bind of `$name`. Where the refusal stands in the text is not said: the tree carries no
+/// bind of `$name`, as `the_crate_reads_a_focus_bind_as_a_bind_of_its_name`, among the
+/// crate's tests of refusals, holds. Where the refusal stands in the text is not said: the tree carries no
 /// place.
 pub(crate) fn binds_no_name(tree: &AstNode) -> Option<Refusal> {
     let mut trees = vec![tree];

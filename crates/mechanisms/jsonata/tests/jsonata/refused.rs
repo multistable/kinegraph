@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An expression is refused where it writes a function, calls one in part, or names one of `JSONata`'s functions that evaluates a text, reads the clock or draws at random; and where a `:=` binds no name, as `JSONata`'s parser refuses it.
+//! An expression is refused where it writes a function, calls one in part, or names one of `JSONata`'s functions that evaluates a text, reads the clock or draws at random; and where a `:=` binds no name, as `JSONata`'s parser refuses it, though a focus bind on the left is taken as a bind of its name.
 
 use kinegraph_jsonata::{Expression, Refusal, Unread};
+use serde_json::json;
 
 use crate::BOUNDS;
 use crate::texts::lists;
@@ -197,4 +198,24 @@ fn a_bind_of_no_name_is_refused_as_jsonata_s_parser_refuses_it() {
     for text in ["$x := 1", "($x := 2; $x + 1)"] {
         assert_eq!(refusal(text), None, "{text}");
     }
+}
+
+/// `jsonata-core` reads `$x@$y := 1` as a bind of `$x`, where `JSONata`'s parser refuses the text with `S0212`: its pass after the parse drops a focus bind that stands on no step of a path, so the tree holds a plain bind, and an expression takes it. This holds the crate's values of today through the expression; a release that refuses the text makes this check fail.
+///
+/// Scenario: `$x@$y := 1`, and a block that binds so and then reads `$y`, each parsed as an expression and evaluated over an empty object.
+///
+/// Expected behavior:
+/// - `$x@$y := 1` is taken, and gives 1;
+/// - the block is taken, and gives nothing: `$y` is never bound.
+#[test]
+fn the_crate_reads_a_focus_bind_as_a_bind_of_its_name() {
+    let evaluated = |text: &str| {
+        Expression::parse(text, BOUNDS)
+            .unwrap()
+            .evaluate(&json!({}))
+    };
+
+    // `JSONata`: S0212, for each.
+    assert_eq!(evaluated("$x@$y := 1"), Ok(Some(json!(1))));
+    assert_eq!(evaluated("($x@$y := 1; $y)"), Ok(None));
 }

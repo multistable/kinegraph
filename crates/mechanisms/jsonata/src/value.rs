@@ -199,23 +199,6 @@ mod tests {
         }
     }
 
-    /// `jsonata-core` reads `$x@$y := 1` as a bind of `$x`, where `JSONata`'s parser refuses the text with `S0212`: its pass after the parse drops a focus bind that stands on no step of a path, so the tree holds a plain bind. This asks the crate directly and holds its values of today; a release that refuses the text makes this check fail.
-    ///
-    /// Scenario: `$x@$y := 1`, and a block that binds so and then reads `$y`, each parsed and evaluated by the crate over an empty object.
-    ///
-    /// Expected behavior:
-    /// - `$x@$y := 1` gives 1;
-    /// - the block gives nothing: `$y` is never bound.
-    #[test]
-    fn the_crate_reads_a_focus_bind_as_a_bind_of_its_name() {
-        let evaluated =
-            |text: &str| evaluate(&jsonata_core::parser::parse(text).unwrap(), json!({})).unwrap();
-
-        // `JSONata`: S0212, for each.
-        assert_eq!(evaluated("$x@$y := 1"), Some(json!(1)));
-        assert_eq!(evaluated("($x@$y := 1; $y)"), None);
-    }
-
     /// `jsonata-core` reads `??` and `?:` otherwise than `JSONata`'s grammar, which is why an expression may not write them: this asks the crate directly, past the refusal, and holds its values of today. A release of the crate that gives `JSONata`'s values, which stand beside each line below, is the day the two may be admitted, and this check then fails.
     ///
     /// Scenario: `a ?? b ?: c` over three objects in which `a` is there and falsy, and `a or b ?? c` over an object that holds `c` alone, each parsed and evaluated by the crate.
