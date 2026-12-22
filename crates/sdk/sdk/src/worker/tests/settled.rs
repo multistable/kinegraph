@@ -195,7 +195,10 @@ fn an_attempts_work_runs_on_while_its_beat_waits_to_be_asked_again() {
 
     assert!(ended.is_err());
     let asked = desk.asked();
-    let names = asked.iter().map(super::desk::Asked::name).collect::<Vec<_>>();
+    let names = asked
+        .iter()
+        .map(super::desk::Asked::name)
+        .collect::<Vec<_>>();
     assert_eq!(names, ["take", "beat", "beat", "settle", "take"]);
     let work_ended = ENDED.get().unwrap();
     assert!(
