@@ -21,7 +21,7 @@
 - `passed.txt`: the id of each equal case, a line each, in order.
 - `differences.toml`: each unequal case, by its id, in a table `[[difference]]` that gives the reason in `why`.
 - `closed.toml`: the entries, each a table `[[closed]]` that names rows of the recorded lists that a change closes, by their kind in `kind` and their ids in `ids`, and their holder in one of `file` (with `section` or none), `test` and `dropped`.
-- `lists/`: the recorded lists, `capabilities.jsonl` and `explanations.jsonl`, which the export writes. None stands yet.
+- `lists/`: the recorded lists, `capabilities.jsonl` and `explanations.jsonl`, which the export writes.
 - `parity.toml` and `explanations.toml`: the table of each list, which says what holds each closed row; a row without a holder is open.
 
 ## Language
