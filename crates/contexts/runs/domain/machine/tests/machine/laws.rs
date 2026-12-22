@@ -178,8 +178,13 @@ fn a_run_that_is_not_final_has_a_timer_or_a_job_open() {
         .unwrap();
 }
 
-/// Adds to `seen` what `step`, made at `at`, came to: each run's end by its status or its error's type, each firing's failure by its error's type, `another attempt` where it asks for an attempt after the first, and `a named wait` where that attempt waits longer than any wait that a generated node's `retry` gives.
-fn tally(step: &Step, at: Instant, seen: &mut std::collections::BTreeSet<String>) {
+/// Adds to `seen` what `step`, made at `at`, of the run of `graph`, came to: each run's end by its status or its error's type, each firing's failure by its error's type, `another attempt` where it asks for an attempt after the first, `a named wait` where that attempt waits longer than any wait that a generated node's `retry` gives, and, of a switch that succeeded, its mode, whether it states a default port, `a port made active` and `a port left inactive` where a port of its cases or its default, each of which an edge leaves, was not made active.
+fn tally(
+    step: &Step,
+    graph: &check::Graph,
+    at: Instant,
+    seen: &mut std::collections::BTreeSet<String>,
+) {
     for command in &step.commands {
         match command {
             Command::Finish { key: _, ended } => {
@@ -199,9 +204,38 @@ fn tally(step: &Step, at: Instant, seen: &mut std::collections::BTreeSet<String>
             Command::Run(_) | Command::SetTimer { key: _, at: _ } => {}
         }
     }
-    for reached in step.state.firings.values() {
-        if let runs::Reached::Failed { error } = reached {
-            seen.insert(error.error_type.0.clone());
+    for (firing, reached) in &step.state.firings {
+        match reached {
+            runs::Reached::Failed { error } => {
+                seen.insert(error.error_type.0.clone());
+            }
+            runs::Reached::Succeeded { active } => {
+                let node = graph.nodes().iter().find(|node| node.id() == &firing.node);
+                if let Some(check::Shape::Choice(choice)) = node.map(check::Node::shape) {
+                    seen.insert(format!("a switch under {:?}", choice.mode()));
+                    seen.insert(
+                        if choice.default_port().is_some() {
+                            "a default port"
+                        } else {
+                            "no default port"
+                        }
+                        .to_owned(),
+                    );
+                    if !active.is_empty() {
+                        seen.insert("a port made active".to_owned());
+                    }
+                    let mut ports =
+                        (choice.cases().iter().map(check::Case::port)).chain(choice.default_port());
+                    if ports.any(|port| !active.contains(port)) {
+                        seen.insert("a port left inactive".to_owned());
+                    }
+                }
+            }
+            runs::Reached::Pending
+            | runs::Reached::Running
+            | runs::Reached::Skipped
+            | runs::Reached::UpstreamFailed
+            | runs::Reached::Cancelled => {}
         }
     }
 }
@@ -211,9 +245,9 @@ fn tally(step: &Step, at: Instant, seen: &mut std::collections::BTreeSet<String>
 /// Scenario: 1,024 generated cases; the state after each step, and after the last, once every wait's timer has fired and every effect's attempts have settled.
 ///
 /// Expected behavior:
-/// - after the last step the run has ended, with a firing for each node, since every node is a trigger, a transform, a wait whose timer fired or that settled without one, or an effect whose attempt settled or that settled without one; it has completed, or failed with a failure that nothing answered or an output that could not be worked out, and never stalled;
+/// - after the last step the run has ended, with a firing for each node, since every node is a trigger, a transform, a switch, a wait whose timer fired or that settled without one, or an effect whose attempt settled or that settled without one; it has completed, or failed with a failure that nothing answered or an output that could not be worked out, and never stalled;
 /// - in each state whose run has completed, every firing has settled;
-/// - over the cases, firings failed with `expression.failed`, `config.violated`, `result.violated`, `failure.violated` and a failure of the kind's own and `attempt.crashed`, a library's, after the last attempt, another attempt was asked for, once after a wait that the failure named, and runs completed, failed with `run.unanswered_failure` and failed with `run.no_output`.
+/// - over the cases, switches succeeded under each mode, with a default port and with none, one made a port active and one left a port of its own inactive, firings failed with `expression.failed`, `config.violated`, `result.violated`, `failure.violated` and a failure of the kind's own and `attempt.crashed`, a library's, after the last attempt, another attempt was asked for, once after a wait that the failure named, and runs completed, failed with `run.unanswered_failure` and failed with `run.no_output`.
 #[test]
 fn a_completed_run_has_every_firing_settled() {
     let seen = std::cell::RefCell::new(std::collections::BTreeSet::new());
@@ -223,7 +257,7 @@ fn a_completed_run_has_every_firing_settled() {
             let made = steps(&case.graph, &case.occurrences, None);
             let mut seen = seen.borrow_mut();
             for ((_, step), (_, at)) in made.iter().zip(&case.occurrences) {
-                tally(step, *at, &mut seen);
+                tally(step, &case.graph, *at, &mut seen);
             }
             let last = &made.last().unwrap().1.state;
             prop_assert_ne!(last.status, Status::Running);
@@ -258,6 +292,12 @@ fn a_completed_run_has_every_firing_settled() {
         "attempt.crashed",
         "run.unanswered_failure",
         "run.no_output",
+        "a switch under FirstMatch",
+        "a switch under AllMatches",
+        "a default port",
+        "no default port",
+        "a port made active",
+        "a port left inactive",
     ] {
         assert!(seen.borrow().contains(outcome), "{outcome}");
     }
