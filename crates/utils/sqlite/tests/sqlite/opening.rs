@@ -152,6 +152,30 @@ fn a_file_that_the_system_lets_be_read_and_not_written_is_refused() {
     assert_eq!(made, Err(Fault::Refused));
 }
 
+/// A file in a folder that the system lets no one search is refused, by `open` and by `make`, and not said to be missing.
+///
+/// Scenario: a database is made in a folder, its connection closed, and the folder's mode set to none; it is opened, then made.
+///
+/// Expected behavior:
+/// - each is `Refused`.
+#[cfg(unix)]
+#[test]
+fn a_file_in_a_folder_that_the_system_refuses_is_refused() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let hidden = folder("hidden").join("hidden");
+    let path = hidden.join("kept.db");
+    drop(make(&path, PATIENT).unwrap());
+    fs::set_permissions(&hidden, fs::Permissions::from_mode(0o000)).unwrap();
+
+    let opened = open(&path, PATIENT).map(|_| ());
+    let made = make(&path, PATIENT).map(|_| ());
+
+    fs::set_permissions(&hidden, fs::Permissions::from_mode(0o700)).unwrap();
+    assert_eq!(opened, Err(Fault::Refused));
+    assert_eq!(made, Err(Fault::Refused));
+}
+
 /// A connection whose journal reads back as another than the write-ahead log is unsettled.
 ///
 /// Scenario: a database is made at the empty path, which SQLite opens as a temporary database of its own, whose journal stays `delete`.

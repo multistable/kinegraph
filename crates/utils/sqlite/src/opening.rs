@@ -43,12 +43,14 @@ pub fn make(path: &Path, busy: Duration) -> Result<Connection, Fault> {
     Ok(connection)
 }
 
-/// Opens the file at `path` with `flags`, and returns `absent` where SQLite cannot open it and no file is there: what the system did is read from the outcome, and not looked for first, so that no file made or removed in between is misread.
+/// Opens the file at `path` with `flags`, and returns `absent` where SQLite cannot open it and the system says that no file is there, not where it refuses to say: what the system did is read from the outcome, and not looked for first, so that no file made or removed in between is misread.
 ///
 /// A file that the system lets SQLite read and not write is opened read-only, with no word from SQLite: it is [`Fault::Refused`], since nothing could be kept in it.
 fn opened(path: &Path, flags: OpenFlags, absent: Fault) -> Result<Connection, Fault> {
     let connection = Connection::open_with_flags(path, flags).map_err(|error| {
-        if error.sqlite_error_code() == Some(ErrorCode::CannotOpen) && !path.exists() {
+        if error.sqlite_error_code() == Some(ErrorCode::CannotOpen)
+            && matches!(path.try_exists(), Ok(false))
+        {
             absent
         } else {
             fault(&error)
