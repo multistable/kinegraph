@@ -36,7 +36,7 @@ fn every_why() -> Vec<StoreRefused> {
     std::iter::successors(after_why(None), |refused| after_why(Some(refused))).collect()
 }
 
-/// Returns the case of `why` that the test lists after `refused`, or the first where it is none: a match that names every case, so that a case added to the type does not build until it is listed here.
+/// Returns the case of `why` that the test lists after `refused`, or the first where it is none: a match that names every case, so that a case added to the type does not build until it has an arm here. The walk lists a case only where another case's arm leads to it, so whoever adds a case leads the walk to it.
 fn after_why(refused: Option<&StoreRefused>) -> Option<StoreRefused> {
     let path = "/srv/kinegraph/store.db".to_owned();
     match refused {
@@ -61,7 +61,7 @@ fn both() -> Vec<StoreRefusal> {
     std::iter::successors(after_reason(None), |refusal| after_reason(Some(refusal))).collect()
 }
 
-/// Returns the reason that the test lists after `refusal`, or the first where it is none: a match that names every case, so that a reason added to the type does not build until it is listed here.
+/// Returns the reason that the test lists after `refusal`, or the first where it is none: a match that names every case, so that a reason added to the type does not build until it has an arm here. The walk lists a reason only where another reason's arm leads to it, so whoever adds a reason leads the walk to it.
 fn after_reason(refusal: Option<&StoreRefusal>) -> Option<StoreRefusal> {
     match refusal {
         None => Some(StoreRefusal::Refused(StoreRefused::InUse)),
