@@ -9,6 +9,10 @@
 - **A bracket or a brace opens a level of nesting only outside texts in double quotes,** inside which a backslash escapes the byte after it; a closing bracket or brace closes one level, whichever opened it. Held by `what_stands_inside_a_text_opens_nothing`, `a_closed_level_is_counted_no_more` and `a_level_past_the_bound_is_found_where_it_opens`.
 - **How deep what is read may nest is stated once, `nesting::DEEPEST`, which cites its page (bounds §1);** a reader gives it, never a number of its own, as the check and the reader of a request's body do. Held, for the number, by `a_body_nests_no_deeper_than_256` and `a_file_nested_as_deep_as_the_bound_is_parsed`; that each of the two gives `DEEPEST` and no number of its own, and the citation, by a reader.
 - **A double is made a JSON number in one place, `crates/utils/number`, by types §2.6:** whole where it has no fraction and its magnitude is at most 2^53, `-0` as `0`, else the double, and none where it is not finite; the check's parse and `jsonata`'s values, literals and path indexes each read it, and no other arithmetic enters the crate. Held, for the rule, by `a_double_with_no_fraction_within_2_53_is_a_whole_number`, `a_double_with_a_fraction_or_past_2_53_is_the_double_itself` and `a_double_that_is_not_finite_is_no_json_number`; that it is written once and read by those four, by a reader.
+- **SQLite's library is named by `crates/utils/sqlite` alone, the door that each crate keeping tables in SQLite reads;** it gives SQLite's own types again under its name and makes none again. Held, for the library, by `a_dependency_is_held_to_the_policy` over `deny.toml`; that it makes none of SQLite's types again, by a reader.
+- **A database's version is its `user_version`, the count of moves applied to it, and only `forward` writes it:** each move past the version, in order, whole, with the version's step, in a transaction that takes the write lock at its start; a version past the moves given, or below 0, is refused and left as it is. Held by `each_move_is_made_in_order_and_the_version_is_their_count`, `a_database_goes_on_from_its_version`, `a_move_that_fails_is_made_not_at_all`, `a_version_that_the_moves_did_not_write_is_refused` and `two_that_move_one_database_at_once_make_each_move_once`.
+- **A connection to a file takes its busy time, then the write-ahead log, `synchronous = FULL` and `foreign_keys = ON`, and reads each back;** one in memory takes `foreign_keys = ON`. Held by `a_missing_file_is_made_with_its_folders_and_opened_with_its_settings`, `a_database_in_memory_is_at_version_0_with_foreign_keys` and `a_setting_read_back_as_another_value_is_unsettled`.
+- **A write holds the write lock from its start, and a read reads one state throughout.** Held by `a_write_holds_the_write_lock_from_its_start` and `a_read_reads_one_state_throughout`.
 - **Change this file in the change that adds a crate to the row, or a rule of its own.**
 
 ## Map
@@ -20,6 +24,7 @@
 - `crates/utils/nesting`: how deep JSON's bytes nest: the bracket or the brace that opens the first level past a bound, counted outside texts in double quotes; and `DEEPEST`, the bound on how deep what is read may nest.
 - `crates/utils/number`: what a double is as a JSON number, by types §2.6: whole where it has no fraction and its magnitude is at most 2^53, else the double, and none where it is not finite.
 - `crates/utils/pointer`: a JSON Pointer, as RFC 6901 writes one: built from keys and indexes, read from its text (or leniently, as a JSON Schema package writes a reference's target), and read back as its steps.
+- `crates/utils/sqlite`: the one door to SQLite: a database opened on a file or in memory with its settings read back, its version, the moves that take it forward, and its two transactions.
 - `crates/utils/ui-files`: the files of the web page, embedded when the program is built.
 
 ## Language
@@ -33,6 +38,12 @@ Owns, each in RFC 6901's sense:
 Owns, in JSON's sense:
 
 - **found**: the kind of value at a position: one of JSON's six, or `missing` where no value stands. Its words are the names that JSON Schema gives the six types.
+
+Owns, of a supplier:
+
+- **door**: the one crate that names a supplier's library, and that each crate reaching the supplier reads; `deny.toml` names it on the library's line.
+
+Reads **move** and **version**, of a database, in the sense that the [versions](../../docs/spec/versions.md) page gives them of a store (§3): a move takes a database from one version to the next, and the version is the count of moves applied.
 
 Reads **nests**, of a value, as the [bounds](../../docs/spec/bounds.md) page defines it, and counts it in JSON's bytes outside texts in double quotes.
 
@@ -49,4 +60,5 @@ cargo test --package kinegraph-at-once  # what runs a future at once
 cargo test --package kinegraph-found    # the checks of a kind found
 cargo test --package kinegraph-pointer  # the checks of a pointer
 cargo test --package kinegraph-nesting  # the checks of nesting
+cargo test --package kinegraph-sqlite   # the checks of the door to SQLite
 ```

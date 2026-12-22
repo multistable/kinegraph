@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: Apache-2.0
+//! A database is opened on a file that is there, on a file made where it is missing, or in memory, with its settings; and what is no database, is missing or is refused is said by its fault.
+
+use std::fs;
+use std::time::Duration;
+
+use kinegraph_sqlite::{Connection, Fault, make, memory, open, version};
+
+use crate::files::{PATIENT, folder};
+
+/// Returns the journal of the database that `connection` reaches, as SQLite names it.
+#[cfg(test)]
+fn journal(connection: &Connection) -> String {
+    connection
+        .query_row("PRAGMA journal_mode", [], |row| row.get(0))
+        .unwrap()
+}
+
+/// Returns the value of the whole-number setting `setting` of `connection`.
+#[cfg(test)]
+fn number(connection: &Connection, setting: &str) -> i64 {
+    connection
+        .query_row(&format!("PRAGMA {setting}"), [], |row| row.get(0))
+        .unwrap()
+}
+
+/// A file that is missing is made, with the folders above it, and opened with the write-ahead log, `synchronous = FULL`, its busy time and `foreign_keys = ON`, at version 0.
+///
+/// Scenario: a database is made at `a/b/kept.db` in an empty folder, with a busy time of 1,234 ms.
+///
+/// Expected behavior:
+/// - the file is there;
+/// - its journal is `wal`, `synchronous` is `2`, `busy_timeout` is `1234` and `foreign_keys` is `1`;
+/// - its version is 0.
+#[test]
+fn a_missing_file_is_made_with_its_folders_and_opened_with_its_settings() {
+    let path = folder("made").join("a").join("b").join("kept.db");
+
+    let made = make(&path, Duration::from_millis(1_234)).unwrap();
+
+    assert!(path.is_file());
+    assert_eq!(journal(&made), "wal");
+    assert_eq!(number(&made, "synchronous"), 2);
+    assert_eq!(number(&made, "busy_timeout"), 1_234);
+    assert_eq!(number(&made, "foreign_keys"), 1);
+    assert_eq!(version(&made), Ok(0));
+}
+
+/// `open` opens a file that is there, with its settings, and makes none where it is missing.
+///
+/// Scenario: a file that is missing is opened; then one is made, and opened again.
+///
+/// Expected behavior:
+/// - the first opening is `Missing`, and no file is made;
+/// - the second is opened with the write-ahead log and `foreign_keys = ON`, at version 0.
+#[test]
+fn a_file_that_is_there_is_opened_and_none_is_made() {
+    let path = folder("opened").join("kept.db");
+
+    let missing = open(&path, PATIENT).map(|_| ());
+    let made = make(&path, PATIENT).map(|_| ());
+    let opened = open(&path, PATIENT).unwrap();
+
+    assert_eq!(missing, Err(Fault::Missing));
+    assert_eq!(made, Ok(()));
+    assert_eq!(journal(&opened), "wal");
+    assert_eq!(number(&opened, "foreign_keys"), 1);
+    assert_eq!(version(&opened), Ok(0));
+}
+
+/// A file that is there and is no SQLite database is said to be none, by `open` and by `make`, and is left as it was.
+///
+/// Scenario: a file holds a line of text, and is opened, then made.
+///
+/// Expected behavior:
+/// - each is `NotADatabase`;
+/// - the file still holds its line.
+#[test]
+fn a_file_that_is_no_database_is_said_to_be_none() {
+    let path = folder("no-database").join("kept.db");
+    let text = "a line of text, and no database at all, long enough to hold a header\n";
+    fs::write(&path, text).unwrap();
+
+    let opened = open(&path, PATIENT).map(|_| ());
+    let made = make(&path, PATIENT).map(|_| ());
+
+    assert_eq!(opened, Err(Fault::NotADatabase));
+    assert_eq!(made, Err(Fault::NotADatabase));
+    assert_eq!(fs::read_to_string(&path).unwrap(), text);
+}
+
+/// A file whose folder cannot be made is unmade.
+///
+/// Scenario: a database is made at `taken/kept.db`, where `taken` is a file.
+///
+/// Expected behavior:
+/// - it is `Unmade`.
+#[test]
+fn a_file_whose_folder_cannot_be_made_is_unmade() {
+    let taken = folder("unmade").join("taken");
+    fs::write(&taken, "").unwrap();
+
+    let made = make(&taken.join("kept.db"), PATIENT).map(|_| ());
+
+    assert_eq!(made, Err(Fault::Unmade));
+}
+
+/// A file that the system lets no one read or write is refused, by `open` and by `make`.
+///
+/// Scenario: a database is made, its connection closed, and its file's mode set to none; it is opened, then made.
+///
+/// Expected behavior:
+/// - each is `Refused`.
+#[cfg(unix)]
+#[test]
+fn a_file_that_the_system_refuses_is_refused() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let path = folder("refused").join("kept.db");
+    drop(make(&path, PATIENT).unwrap());
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o000)).unwrap();
+
+    let opened = open(&path, PATIENT).map(|_| ());
+    let made = make(&path, PATIENT).map(|_| ());
+
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+    assert_eq!(opened, Err(Fault::Refused));
+    assert_eq!(made, Err(Fault::Refused));
+}
+
+/// A database in memory is at version 0, with `foreign_keys = ON`.
+///
+/// Scenario: a database is opened in memory.
+///
+/// Expected behavior:
+/// - `foreign_keys` is `1`;
+/// - its version is 0.
+#[test]
+fn a_database_in_memory_is_at_version_0_with_foreign_keys() {
+    let kept = memory().unwrap();
+
+    assert_eq!(number(&kept, "foreign_keys"), 1);
+    assert_eq!(version(&kept), Ok(0));
+}

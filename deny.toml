@@ -33,13 +33,17 @@ exceptions = [{ allow = ["Apache-2.0 WITH LLVM-exception"], crate = "ar_archive_
 
 [bans]
 multiple-versions = "allow"
-# A supplier's crate enters by one door. No crate here is a door yet, so each of these is
-# refused everywhere. The change that adds a supplier's adapter names it on the line, as
-# `wrappers = ["<the adapter's package>"]`, and a supplier that is not here gets a line.
+# A supplier's crate enters by one door. A crate that is refused here with no `wrappers` is
+# refused everywhere. A door is the one crate that may name its supplier's library: for a
+# database that several contexts keep tables in, a crate of `utils` that each of their
+# adapters reads; for any other supplier, its one adapter. The change that adds a door
+# names it on its library's line, as `wrappers = ["<the door's package>"]`, and the
+# library's own crate below it on the line of that crate. A supplier that is not here
+# gets a line.
 deny = [
-    { crate = "rusqlite", reason = "SQLite is reached through its adapter alone" },
-    { crate = "libsqlite3-sys", reason = "SQLite is reached through its adapter alone" },
-    { crate = "tokio-postgres", reason = "Postgres is reached through its adapter alone" },
+    { crate = "rusqlite", wrappers = ["kinegraph-sqlite"], reason = "SQLite is reached through its door alone, `kinegraph-sqlite`" },
+    { crate = "libsqlite3-sys", wrappers = ["rusqlite"], reason = "SQLite is reached through its door alone, `kinegraph-sqlite`, which names `rusqlite`" },
+    { crate = "tokio-postgres", reason = "Postgres is reached through its door alone" },
     { crate = "temporalio-client", reason = "Temporal is reached through its runner and the SDK's adapter alone" },
     { crate = "temporalio-sdk", reason = "Temporal is reached through its runner and the SDK's adapter alone" },
 ]

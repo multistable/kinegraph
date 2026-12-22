@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The one door to SQLite: the only crate that names its library, holding a connection and no policy.
+//!
+//! Each crate that keeps tables in a SQLite database reads SQLite through this one, and names no other crate of it: [`Connection`], [`Transaction`], [`Row`], [`Error`] and the rest are the library's own types, given again under this crate's name, and none is made again here.
+//!
+//! **Opening.** [`make`] opens the file at a path, and makes it where it is missing, with the folders above it; [`open`] opens a file that is there and makes none; [`memory`] opens a database in memory, which is lost with its connection. A connection to a file takes its busy time first, so that whatever it waits for, it waits that long; then the write-ahead log, in which a writer does not stop a reader; then `synchronous = FULL`, so that a commit is answered once it is written to the log and flushed; then `foreign_keys = ON`. Each setting is read back, and a connection that holds another value is refused: a commit on it might be answered before it is kept. A connection in memory takes `foreign_keys = ON` alone.
+//!
+//! **The version.** A database's version is SQLite's `user_version`: the whole number that SQLite keeps in the database file's header, which no table holds. It is the count of moves applied to the database, so a database that no move has touched, a new one among them, is at 0. [`forward`] is given every move in their one order, each the text of its statements, and the version says how many of them the database holds: it applies each move past the version, in order, each with the version's step to the next in one transaction, and then the version is the count of moves given. Nothing else writes the version. A move carries no number of its own: its place in the list is its number. So:
+//!
+//! - a move is made whole or not at all, with its step of the version, and a database is never between two versions;
+//! - each transaction takes the write lock at its start and reads the version inside it, so two that move one database at once apply each move once, and one that is stopped leaves a version from which the next goes on;
+//! - a version past the moves given, which a later list wrote, is refused, and so is a version below 0, which no move writes; neither is changed.
+//!
+//! **Transactions.** [`write()`] begins a transaction that takes the write lock at its start, so that what it reads stays as it read it until it commits, and no other connection writes in between: a comparison and the write that rests on it are one step. [`read`] begins one that reads one state of the database throughout, while others write.
+//!
+//! What fails as a database is opened, or its version read or moved, is a [`Fault`], in SQLite's terms. What fails in a transaction is SQLite's own [`Error`].
+
+mod fault;
+mod moving;
+mod opening;
+
+pub use rusqlite::{Connection, Error, ErrorCode, OptionalExtension, Row, Transaction, params};
+
+pub use crate::fault::Fault;
+pub use crate::moving::{Moved, forward, version};
+pub use crate::opening::{make, memory, open};
+
+use rusqlite::TransactionBehavior;
+
+/// Begins a transaction on `connection` that takes the database's write lock at its start, waiting the connection's busy time for it.
+///
+/// What it reads stays as it read it until it commits or rolls back, since no other connection writes meanwhile: a comparison and the write that rests on it are one step. It rolls back where it is dropped.
+///
+/// # Errors
+///
+/// SQLite's own: [`ErrorCode::DatabaseBusy`] where another connection held the write lock for longer than the busy time.
+pub fn write(connection: &mut Connection) -> Result<Transaction<'_>, Error> {
+    connection.transaction_with_behavior(TransactionBehavior::Immediate)
+}
+
+/// Begins a transaction on `connection` that reads one state of the database throughout: the state that its first read finds, whatever other connections write meanwhile.
+///
+/// # Errors
+///
+/// SQLite's own.
+pub fn read(connection: &mut Connection) -> Result<Transaction<'_>, Error> {
+    connection.transaction_with_behavior(TransactionBehavior::Deferred)
+}

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-sqlite"
+description = "The one door to SQLite: a database opened on a file or in memory with its settings read back, its version, the moves that take it forward, and its two transactions, with SQLite's own types given again under this crate's name."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# SQLite's library, which `deny.toml` lets this crate alone name.
+[dependencies]
+rusqlite.workspace = true
