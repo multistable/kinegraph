@@ -23,7 +23,7 @@ from pydantic_core import CoreSchema, ErrorDetails, PydanticKnownError
 from pydantic_core.core_schema import ErrorType
 
 from kinegraph.graphs import manifest
-from kinegraph.placed import place_of
+from kinegraph.placed import place_of, reached
 from kinegraph.runs.calls import Found, Violation
 
 
@@ -243,10 +243,10 @@ def violation_of(error: ValidationError, given: JsonValue, schema: CoreSchema) -
     """
     first = error.errors()[0]
     at = place_of(schema, first, given)
-    held, value = _held(given, at)
-    if first["type"] != "missing" or held < len(at) - 1:
-        at = at[:held]
-    found = _kind(value) if held == len(at) else Found.missing
+    depth, value = reached(given, at)
+    if first["type"] != "missing" or depth < len(at) - 1:
+        at = at[:depth]
+    found = _kind(value) if depth == len(at) else Found.missing
     return Violation(at=_pointer(at), expected=expected_of(first), found=found)
 
 
@@ -278,19 +278,6 @@ def expected_of(error: ErrorDetails) -> str:
             bound = f"{context[key]} {'item' if context[key] == 1 else 'items'}"
             return f"{context['field_type']} should have at {side} {bound} after validation"
     return OWN_READER
-
-
-def _held(given: JsonValue, steps: Sequence[str | int]) -> tuple[int, JsonValue]:
-    """Returns how many of a place's first steps the configuration holds, and the value there."""
-    value = given
-    for held, step in enumerate(steps):
-        if isinstance(value, list) and isinstance(step, int) and 0 <= step < len(value):
-            value = value[step]
-            continue
-        if not (isinstance(value, dict) and isinstance(step, str) and step in value):
-            return held, value
-        value = value[step]
-    return len(steps), value
 
 
 def _kind(value: object) -> Found:

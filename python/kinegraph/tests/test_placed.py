@@ -14,7 +14,9 @@ from pydantic import (
     Field,
     JsonValue,
     ValidationError,
+    ValidatorFunctionWrapHandler,
     WrapValidator,
+    field_validator,
 )
 from pydantic_core import CoreSchema, SchemaValidator, core_schema
 from typing_extensions import TypedDict
@@ -89,6 +91,39 @@ def _same(value: object) -> object:
     return value
 
 
+def _no_blanks(value: JsonValue) -> JsonValue:
+    """Drops the empty texts of a list, which moves each text after one."""
+    return [each for each in value if each != ""] if isinstance(value, list) else value
+
+
+def _reversed(value: JsonValue, read: ValidatorFunctionWrapHandler) -> object:
+    """Reads a list in the reverse of its order, which moves each item but one in the middle."""
+    return read(value[::-1] if isinstance(value, list) else value)
+
+
+def _key(value: str) -> str:
+    """Refuses a text that does not open with `k-`."""
+    if not value.startswith("k-"):
+        msg = "no key"
+        raise ValueError(msg)
+    return value
+
+
+def _number(line: JsonValue) -> int:
+    """Returns the number of a line as given, or 0 where it has none."""
+    number = line.get("n") if isinstance(line, dict) else None
+    return number if isinstance(number, int) else 0
+
+
+class Line(BaseModel):
+    """A line of an order."""
+
+    n: int
+    """Its number."""
+    cents: int
+    """Its amount."""
+
+
 class Shapes(BaseModel):
     """A configuration of a field of each shape that the walk reads."""
 
@@ -118,6 +153,14 @@ class Shapes(BaseModel):
     """A tree of counts."""
     tree_or_count: Tree | int = 0
     """A tree of counts, or a count."""
+    keys: Annotated[list[Annotated[str, AfterValidator(_key)]], BeforeValidator(_no_blanks)] = (
+        Field(default_factory=list[str])
+    )
+    """Keys, of which empty texts are dropped before each is read."""
+    lines: list[Line] = Field(default_factory=list[Line])
+    """Lines, read in the order of their numbers."""
+    backwards: Annotated[list[int], WrapValidator(_reversed)] = Field(default_factory=list[int])
+    """Counts, read from the last."""
     trees: Tree | Elsewhere.Tree | None = None
     """A tree of counts, or counts under the same name."""
     counts: Counts | None = None
@@ -134,6 +177,14 @@ class Shapes(BaseModel):
         default_factory=list[int]
     )
     """Counts read inside a function around them."""
+
+    @field_validator("lines", mode="before")
+    @classmethod
+    def _ordered(cls, value: JsonValue) -> JsonValue:
+        """Sorts the lines by their numbers, which moves a line given out of its order."""
+        if not isinstance(value, list):
+            return value
+        return sorted(value, key=_number)
 
 
 class Open(BaseModel):
@@ -187,6 +238,16 @@ def placed(schema: CoreSchema, given: JsonValue) -> str:
         pytest.param({"before": ["x"]}, "/before/0", id="after-a-function-before"),
         pytest.param({"after": ["x"]}, "/after/0", id="before-a-function-after"),
         pytest.param({"wrapped": ["x"]}, "/wrapped/0", id="inside-a-function-around"),
+        pytest.param({"keys": ["", "nope"]}, "/keys", id="after-a-function-that-drops-an-item"),
+        pytest.param(
+            {"lines": [{"n": 2, "cents": 5}, {"n": 1, "cents": "x"}]},
+            "/lines",
+            id="after-a-function-that-moves-an-item",
+        ),
+        pytest.param({"backwards": [1, "x"]}, "/backwards", id="inside-a-function-that-moves"),
+        pytest.param(
+            {"lines": [{"n": 1}]}, "/lines/0/cents", id="missing-after-a-function-that-moves-none"
+        ),
     ],
 )
 def test_a_fault_is_placed_where_the_schema_says_its_steps_go(given: JsonValue, at: str) -> None:
@@ -199,7 +260,10 @@ def test_a_fault_is_placed_where_the_schema_says_its_steps_go(given: JsonValue, 
     - the place is the fault's own, under the key that the configuration wrote, or the nearest
       place above it where the walk cannot say a step: a field read from a path, a key that a
       dictionary refuses, a member that cannot be built on its own, whatever the others' names,
-      and a tag that no member has.
+      and a tag that no member has;
+    - below a function that runs before its schema, or around it, and drops or moves an item, the
+      place is the function's own, since the item that pydantic names is not the one given
+      there; where the function moves nothing, the place is the fault's own.
     """
     assert placed(Shapes.__pydantic_core_schema__, given) == at
 

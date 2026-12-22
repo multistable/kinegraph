@@ -4,8 +4,14 @@
 The walk reads `pydantic_core`'s core schema along the error's `loc`, which tells a step that
 names a place of the configuration from one that names a member of a union. A node, a step or a
 member that it does not know ends it at the nearest place above, so a later pydantic-core that
-brings a node of a new type makes the place shorter and never wrong, and the pinned cases fail.
+brings a node of a new type makes the place shorter and never wrong, and the pinned cases fail;
+no bound on pydantic's version is needed for the place to be right. Below a function that runs
+before its schema, which can move or drop what it is given, a place is kept only where the
+configuration holds there what pydantic judged; else the walk names the function's own place.
 """
+
+import json
+from collections.abc import Sequence
 
 from pydantic import JsonValue
 from pydantic_core import CoreSchema, ErrorDetails, SchemaError, SchemaValidator
@@ -23,7 +29,35 @@ def place_of(schema: CoreSchema, error: ErrorDetails, given: JsonValue) -> tuple
     node: CoreSchema | None = schema
     while node is not None:
         node = walk.through(node)
-    return tuple(walk.place)
+    place = tuple(walk.place)
+    if walk.reshaped is None or len(place) <= walk.reshaped:
+        return place
+    judged = place[:-1] if error["type"] == "missing" else place
+    depth, value = reached(given, judged)
+    return (
+        place if depth == len(judged) and _same(value, error["input"]) else place[: walk.reshaped]
+    )
+
+
+def reached(given: JsonValue, steps: Sequence[str | int]) -> tuple[int, JsonValue]:
+    """Returns how many of a place's first steps the configuration holds, and the value there."""
+    value = given
+    for depth, step in enumerate(steps):
+        if isinstance(value, list) and isinstance(step, int) and 0 <= step < len(value):
+            value = value[step]
+            continue
+        if not (isinstance(value, dict) and isinstance(step, str) and step in value):
+            return depth, value
+        value = value[step]
+    return len(steps), value
+
+
+def _same(value: JsonValue, judged: object) -> bool:
+    """Returns whether a value of the configuration is, as JSON, what pydantic judged."""
+    try:
+        return json.dumps(value, sort_keys=True) == json.dumps(judged, sort_keys=True)
+    except (TypeError, ValueError):
+        return False
 
 
 class _Walk:
@@ -35,6 +69,9 @@ class _Walk:
         self.value: JsonValue = given
         self.forbidden = error["type"] == "extra_forbidden"
         self.definitions: dict[str, CoreSchema] = {}
+        # How deep the place was where the walk first passed a function that runs before its
+        # schema, if it has.
+        self.reshaped: int | None = None
 
     def through(self, node: CoreSchema) -> CoreSchema | None:
         """Returns the node that the walk goes on to from one, taking the steps that it reads.
@@ -48,14 +85,15 @@ class _Walk:
             return node["schema"]
         if node["type"] == "definition-ref":
             return self.definitions.get(node["schema_ref"])
+        if node["type"] == "model" or node["type"] == "dataclass":
+            return node["schema"]
+        if node["type"] == "function-before" or node["type"] == "function-wrap":
+            self.reshaped = len(self.place) if self.reshaped is None else self.reshaped
+            return node["schema"]
         if (
-            node["type"] == "model"
-            or node["type"] == "dataclass"
-            or node["type"] == "default"
+            node["type"] == "default"
             or node["type"] == "nullable"
-            or node["type"] == "function-before"
             or node["type"] == "function-after"
-            or node["type"] == "function-wrap"
         ):
             return node["schema"]
         return self._stepped(node) if self.steps else None
