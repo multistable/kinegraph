@@ -43,11 +43,13 @@ fn holds_a_function(gives: &Gives) -> bool {
 
 /// A path of keys and indexes is a read of them, from the whole of the value, however it names the whole; a path that binds a name by `#`, or keeps a list by `[]`, is none, and gives anything with the read of what the `#` or the `[]` stands at, whole, and that read. A read says the keys and indexes that lead from the whole to where it starts, and those that it reads from there.
 ///
-/// Scenario: `order.lines[-1].sku`, `$.order.lines[-1].sku` and `$$.order.lines[-1].sku`; then `items#$i.id` and `items[].id`; then the read of `price` in `order.lines[parts[price > 10]]`, which stands within two filters.
+/// Scenario: `order.lines[-1].sku`, `$.order.lines[-1].sku` and `$$.order.lines[-1].sku`; then `items#$i.id` and `items[].id`; then `items[0]#$i.id`, where `#` follows an index, and `items#$i[0].id`, where an index follows `#`; then the read of `price` in `order.lines[parts[price > 10]]`, which stands within two filters.
 ///
 /// Expected behavior:
 /// - each of the first three is the read of `order`, `lines`, the last item and `sku`, from the whole;
 /// - each of the next two gives anything, with the read of `items`, whole, and that of `items.id`;
+/// - `items[0]#$i.id` gives anything, with the read of `items[0]`, whole, where `#` stands, and that of `items[0].id`;
+/// - `items#$i[0].id` gives anything, with the read of `items`, whole, where `#` stands before the index, and that of `items[0].id`;
 /// - the last starts where `order.lines.parts` reaches, and reads `price` from there.
 #[test]
 fn a_path_of_keys_and_indexes_is_a_read_of_them() {
@@ -76,6 +78,19 @@ fn a_path_of_keys_and_indexes_is_a_read_of_them() {
             "{text}"
         );
     }
+    let first = vec![Step::Key("items".to_owned()), Step::Index(0)];
+    let item = Gives::Read(Read::new(
+        Vec::new(),
+        [first.clone(), keys(&["id"])].concat(),
+    ));
+    assert_eq!(
+        gives("items[0]#$i.id"),
+        Gives::Unknown(vec![
+            Gives::Read(Read::new(first, Vec::new())),
+            item.clone()
+        ])
+    );
+    assert_eq!(gives("items#$i[0].id"), Gives::Unknown(vec![kept, item]));
     let expression = Expression::parse("order.lines[parts[price > 10]]", BOUNDS).unwrap();
     let within = (expression.reads().into_iter())
         .find(|read| read.steps() == keys(&["price"]))
