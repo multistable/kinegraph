@@ -82,13 +82,13 @@ fn configuration(expression: usize, n: usize, first: &str, last: &str) -> Value 
     with
 }
 
-/// The texts of the expressions that a generated transform's value holds, each of which reads `input`, the node `{first}` or `{last}` before it, or nothing, by the text that stands in their place. Some give a value, some give none, and some fail as they run: `$number` always, and `+` where `input.a` is no number and is there.
+/// The texts of the expressions that a generated transform's value holds, each of which reads `input`, the node `{first}` or `{last}` before it, or nothing, by the text that stands in their place, a node at each of the five fields at which it is read (document §4) among them. Some give a value, some give none, and some fail as they run: `$number` always, and `+` where `input.a` is no number and is there.
 const EXPRESSIONS: [&str; 7] = [
     "input",
     "steps.{first}.output",
     "$number(\"x\")",
     "input.a + 1",
-    "{\"ok\": steps.{last}.successful, \"at\": $string(now), \"run\": run.id & space & run.depth}",
+    "{\"ok\": steps.{last}.successful, \"skipped\": steps.{last}.skipped, \"failed\": steps.{last}.upstream_failed, \"error\": steps.{last}.error, \"at\": $string(now), \"run\": run.id & space & run.depth}",
     "input.none",
     "$keys(steps.{last}.output)",
 ];
@@ -109,12 +109,12 @@ fn transform_value(literal: Value, expression: Option<usize>, first: &str, last:
     }
 }
 
-/// Returns an output: the literal `literal`, or, where `expression` is given, one that reads the run's first trigger and node, that gives no value, that fails as it runs, or that reads the keys of the input, by its place.
+/// Returns an output: the literal `literal`, or, where `expression` is given, one that reads the run's first trigger at each of the five fields at which a node is read, that gives no value, that fails as it runs, or that reads the keys of the input, by its place.
 fn output_value(literal: Value, expression: Option<usize>) -> Value {
     match expression.map(|place| place % 4) {
         None => literal,
         Some(0) => {
-            json!({"event": {"$expr": "steps.t0.output.event"}, "t0": {"$expr": "steps.t0.successful"}})
+            json!({"event": {"$expr": "steps.t0.output.event"}, "t0": {"$expr": "{\"ok\": steps.t0.successful, \"skipped\": steps.t0.skipped, \"failed\": steps.t0.upstream_failed, \"error\": steps.t0.error}"}})
         }
         Some(1) => json!({"$expr": "input.none"}),
         Some(2) => json!([{"$expr": "$number(\"x\")"}]),
