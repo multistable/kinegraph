@@ -60,9 +60,11 @@ impl Path {
     /// its items, so that `items.id` gives the `id` of each item, and the value itself
     /// where there is one alone.
     ///
-    /// A path never fails as it is read over a value of JSON: `JSONata`'s evaluator fails a
-    /// read only on a function, a number that is not finite, or a stop of its own, and a path
-    /// over JSON meets none of them. So what it reads is a value or nothing.
+    /// A path never fails as it is read over a value of JSON. A function and a number that
+    /// is not finite are refusals of this crate's own conversion of what `jsonata-core` gives,
+    /// not of `JSONata`'s evaluator, and a read of keys and indexes from JSON gives neither;
+    /// nor does the evaluator stop on one. Were a failure to come, it would read as nothing,
+    /// as a missing value does. So what it reads is a value or nothing.
     #[must_use]
     pub fn evaluate(&self, data: &Map<String, Value>) -> Option<Value> {
         value::evaluate(self.expression.tree(), Value::Object(data.clone()))

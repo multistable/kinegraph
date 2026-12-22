@@ -25,7 +25,9 @@ pub struct Expression {
 impl Expression {
     /// Parses `text`, and refuses it where it holds more code points than `bounds` allow;
     /// where `JSONata` reads no expression in it, a `:=` whose left side is no `$name` among
-    /// them, which `jsonata-core`'s parser reads and `JSONata`'s refuses with `S0212`; where
+    /// them, which `jsonata-core`'s parser reads and `JSONata`'s refuses with `S0212`, and so
+    /// with `$$` and a name with `[]` on the left, which `JSONata` reads and `jsonata-core`
+    /// cannot bind; where
     /// its tree is deeper than `bounds` allow; or where it writes what it may not: a
     /// function, a call of one in part, the name of a function that it may not name, or `??`
     /// or `?:`.

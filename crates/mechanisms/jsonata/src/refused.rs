@@ -56,10 +56,14 @@ pub(crate) fn refused(tree: &AstNode) -> Option<Refusal> {
 }
 
 /// Returns the refusal of `tree` where a `:=` in it binds no name: its left side is no
-/// `$name`. `JSONata`'s parser reads no such text, with the code `S0212`, where
-/// `jsonata-core`'s parser reads it and its evaluator stops at it; so it is refused as the
-/// parse would refuse it, before its depth and what it may not write are judged. Where the
-/// refusal stands in the text is not said: the tree carries no place.
+/// `$name`. `JSONata`'s parser reads no such text, with the code `S0212`; nor does
+/// `jsonata-core`'s evaluator bind `$$` or a name with `[]`, which `JSONata` reads, so they
+/// are refused alike. `jsonata-core`'s parser reads each, and its evaluator stops at it; so
+/// it is refused as the parse would refuse it, before its depth and what it may not write
+/// are judged. A `$name@$other` on the left is no such text here, where `JSONata` refuses it:
+/// `jsonata-core`'s parse drops a focus that stands on no step of a path, so the tree holds a
+/// bind of `$name`. Where the refusal stands in the text is not said: the tree carries no
+/// place.
 pub(crate) fn binds_no_name(tree: &AstNode) -> Option<Refusal> {
     let mut trees = vec![tree];
     while let Some(tree) = trees.pop() {

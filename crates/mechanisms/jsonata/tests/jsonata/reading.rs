@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a path reads from a value, as `JSONata` reads it: a missing value stays missing, an index counts from either end, a step through a list is taken in each item, and no read fails.
+//! What a path reads from a value, as `JSONata` reads it: a missing value stays missing, an index counts from either end, a step through a list is taken in each item, no read fails, and an object that holds `__tuple__: true` is read as the crate's tuple.
 
 use json_strategies::values;
 use kinegraph_jsonata::{Expression, Path};
@@ -116,6 +116,20 @@ fn a_key_that_reaches_into_a_list_is_read_in_each_item() {
 
     assert_eq!(read("items.id", &many), Some(json!([1, 3])));
     assert_eq!(read("items.id", &one), Some(json!(1)));
+}
+
+/// An object that holds `__tuple__: true` is read as `jsonata-core`'s own tuple, where `JSONata` reads it as any object: a difference of the crate's, which this holds as it stands today.
+///
+/// Scenario: `a.x` over `{"a": {"@": {"x": 9}, "__tuple__": true, "x": 3}}`.
+///
+/// Expected behavior:
+/// - it reads 9, the `x` of the object at `@`, where `JSONata` reads 3.
+#[test]
+fn an_object_that_holds_tuple_true_is_read_as_the_crate_s_tuple() {
+    let data = json!({"a": {"@": {"x": 9}, "__tuple__": true, "x": 3}});
+
+    // `JSONata`: 3.
+    assert_eq!(read("a.x", &data), Some(json!(9)));
 }
 
 /// Returns the keys that the generated paths and values share: two plain names, and any text of 1 to 4 characters but a backtick, which a path writes between backticks.

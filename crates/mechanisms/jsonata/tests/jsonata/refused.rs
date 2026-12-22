@@ -169,12 +169,12 @@ fn a_text_is_given_the_first_of_its_refusals() {
     assert_eq!(refusal("$random() ~> $now()"), Some(names("$random")));
 }
 
-/// A `:=` whose left side is no `$name` is refused as `JSONata`'s parser refuses it, with the code `S0212`, before the depth and what the text may not write are judged; one whose left side is a `$name` is parsed.
+/// A `:=` whose left side is no `$name` is refused as `JSONata`'s parser refuses it, with the code `S0212`, and so are `$$` and a name with `[]` on the left, which `JSONata` reads and `jsonata-core` cannot bind, before the depth and what the text may not write are judged; one whose left side is a `$name` is parsed.
 ///
-/// Scenario: `a := 1`; a bind to a path inside a block; a bind to a text inside a list; one of no name beside a function; one of no name past the depth's bound; and `$x := 1`, and a block that binds `$x` and reads it.
+/// Scenario: `a := 1`; a bind to a path inside a block; a bind to a text inside a list; one of no name beside a function; one of no name past the depth's bound; `$$ := 1` and `$x[] := 1`; and `$x := 1`, and a block that binds `$x` and reads it.
 ///
 /// Expected behavior:
-/// - each of the first five is refused as unread, with the code `S0212`, and no place;
+/// - each of the first seven is refused as unread, with the code `S0212`, and no place;
 /// - the last two are parsed.
 #[test]
 fn a_bind_of_no_name_is_refused_as_jsonata_s_parser_refuses_it() {
@@ -189,6 +189,8 @@ fn a_bind_of_no_name_is_refused_as_jsonata_s_parser_refuses_it() {
         "[1, (\"x\" := 2)]",
         "function($y) { a := $y }",
         &deep,
+        "$$ := 1",
+        "$x[] := 1",
     ] {
         assert_eq!(refusal(text), Some(unbound.clone()), "{text}");
     }
