@@ -56,7 +56,8 @@ def test_a_call_is_a_post_of_its_body_at_its_address_with_the_credential(
     - each is answered with the call's reply;
     - each is asked at the call's address, with the space's name as one segment;
     - each body is the beat, as JSON;
-    - each presents the credential as its file then held it, and no `Origin` header.
+    - each presents the credential as its file then held it, and no `Origin` header;
+    - each asks that its connection close after the reply.
     """
     held = tmp_path / "credential"
     held.write_text("one")
@@ -73,6 +74,7 @@ def test_a_call_is_a_post_of_its_body_at_its_address_with_the_credential(
     assert [asked.headers["Authorization"] for asked in desk.asked] == ["Bearer one", "Bearer two"]
     assert [asked.headers["Content-Type"] for asked in desk.asked] == ["application/json"] * 2
     assert [asked.headers["Origin"] for asked in desk.asked] == [None, None]
+    assert [asked.headers["Connection"] for asked in desk.asked] == ["close"] * 2
 
 
 def test_with_no_credential_none_is_presented(desk: Desk) -> None:

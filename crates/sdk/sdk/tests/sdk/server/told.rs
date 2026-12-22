@@ -67,17 +67,15 @@ fn a_worker_told_nothing_asks_the_development_server_with_no_credential() {
 
 /// The server and the space that the code names win over their variables, as options do.
 ///
-/// Scenario: the code names a server and a space, and the variables name others, the server's one that is no address.
+/// Scenario: the code names a server and a space, and the variables name others, the server's one that is no address and the space's one of bytes that are not UTF-8.
 ///
 /// Expected behavior:
 /// - the worker asks the code's server, in the code's space;
-/// - the variable's address refuses nothing, as it is not read.
+/// - neither variable refuses anything, as neither is read.
 #[test]
 fn what_the_code_names_wins_over_its_variable_which_is_not_read() {
-    let variables = told(&[
-        ("KINEGRAPH_SERVER", "not an address"),
-        ("KINEGRAPH_SPACE", "other"),
-    ]);
+    let mut variables = told(&[("KINEGRAPH_SERVER", "not an address")]);
+    variables.insert(OsString::from("KINEGRAPH_SPACE"), bytes(b"oth\xffer"));
 
     let told = Server::told(Some("https://kinegraph.example"), Some("shop"), &variables).unwrap();
 

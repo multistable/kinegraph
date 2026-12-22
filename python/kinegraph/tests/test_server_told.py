@@ -48,13 +48,13 @@ def test_what_the_code_names_wins_over_its_variable_which_is_not_read() -> None:
     """The server and the space that the code names win over their variables, as options do.
 
     Scenario: the code names a server and a space, and the variables name others, the server's
-    one that is no address.
+    one that is no address and the space's one of bytes that are not UTF-8.
 
     Expected behavior:
     - the worker asks the code's server, in the code's space;
-    - the variable's address refuses nothing, as it is not read.
+    - neither variable refuses anything, as neither is read.
     """
-    environ = {"KINEGRAPH_SERVER": "not an address", "KINEGRAPH_SPACE": "other"}
+    environ = {"KINEGRAPH_SERVER": "not an address", "KINEGRAPH_SPACE": "oth\udcffer"}
 
     told = Server.told("https://kinegraph.example", "shop", environ)
 

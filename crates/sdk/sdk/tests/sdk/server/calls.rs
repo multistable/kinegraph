@@ -38,7 +38,8 @@ fn refused(called: Result<Answered<BeatReply>, Refused>) -> Refused {
 /// - each is answered with the call's reply;
 /// - each is asked at the call's address, with the space's name as one segment;
 /// - each body is the beat, as JSON;
-/// - each presents the credential as its file then held it, and no `Origin` header.
+/// - each presents the credential as its file then held it, and no `Origin` header;
+/// - each asks that its connection close after the reply.
 #[test]
 fn a_call_is_a_post_of_its_body_at_its_address_with_the_credential() {
     let folder = Folder::new();
@@ -97,6 +98,10 @@ fn a_call_is_a_post_of_its_body_at_its_address_with_the_credential() {
         ]
     );
     assert_eq!(header("origin"), [None, None]);
+    assert_eq!(
+        header("connection"),
+        [Some("close".to_owned()), Some("close".to_owned())]
+    );
 }
 
 /// A worker that has no credential sends no `Authorization` header.
