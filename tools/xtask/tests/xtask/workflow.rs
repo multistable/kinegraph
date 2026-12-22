@@ -48,7 +48,7 @@ fn the_cache_is_written_from_main_alone() {
     assert!(keeps.unwrap().contains(only));
 }
 
-/// The commands that ask a registry for what a run needs, and judge nothing: each is safe to run again.
+/// The commands that this test holds to their three tries: they ask a registry for what a run needs, judge nothing, and are safe to run again.
 const FETCHES: [&str; 2] = ["docker pull ", "packaging/package.py image-fetch"];
 
 /// Returns each line of `workflow` that runs a command of `FETCHES`, each with whether `.github/thrice.sh` runs it.
@@ -68,7 +68,7 @@ fn fetches(workflow: &str) -> Vec<(&str, bool)> {
 /// Scenario: `ci.yml` and `release.yml` are read, and then `ci.yml` with the tries taken off the line that makes the image's builder; a pull fails twice and then succeeds, and another fails each time.
 ///
 /// Expected behavior:
-/// - each line of both that asks a registry runs it by `.github/thrice.sh`: in `ci.yml` the pull of the cluster's images and the image's fetch, in `release.yml` the image's fetch;
+/// - each line of both that runs `docker pull` or `package.py image-fetch` runs it by `.github/thrice.sh`: in `ci.yml` the pull of the cluster's images and the image's fetch, in `release.yml` the image's fetch;
 /// - the line that lost its tries is found;
 /// - the first pull ends well after three tries, with a warning for each that failed;
 /// - the second ends as its last try did, after three.
