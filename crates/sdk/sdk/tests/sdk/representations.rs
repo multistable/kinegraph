@@ -185,3 +185,65 @@ fn a_field_is_asked_its_description_in_each_representation_of_an_enum() {
         assert_eq!(lone, None, "{place:?}");
     }
 }
+
+/// A label of one of two forms, whose schema is written by hand: each form requires, first, a text `label` that says nothing of itself and is no tag, since it names no form.
+#[derive(Clone, Serialize, Deserialize)]
+struct Label {
+    /// The label.
+    label: String,
+    /// A short form.
+    short: String,
+}
+
+impl JsonSchema for Label {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "Label".into()
+    }
+
+    fn json_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({
+            "description": "A label of one of two forms.",
+            "oneOf": [
+                {
+                    "type": "object",
+                    "properties": {
+                        "label": {"type": "string"},
+                        "short": {"type": "string", "description": "A short form."}
+                    },
+                    "required": ["label", "short"]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "label": {"type": "string"},
+                        "long": {"type": "string", "description": "A long form."}
+                    },
+                    "required": ["label", "long"]
+                }
+            ]
+        })
+    }
+}
+
+/// A property that every variant requires as a text, but not as its variant's name, is no tag, and is asked its description.
+///
+/// Scenario: a kind gives a packing that is a label, whose schema, written by hand, is `oneOf` two objects, each of which requires, first, a text `label` with no `const` and no description.
+///
+/// Expected behavior:
+/// - the kind is refused, and the refusal names the type that the schema is of, `Packed`, and `label`.
+#[test]
+fn a_text_that_names_no_variant_is_no_tag() {
+    let given = Label {
+        label: "l".to_owned(),
+        short: "s".to_owned(),
+    };
+
+    let refusal = refusal(Place::Output, given);
+
+    assert_eq!(
+        refusal.as_deref(),
+        Some(
+            "shop.pack@1: Packed: every field has a description, a doc comment, and `label` has none"
+        )
+    );
+}

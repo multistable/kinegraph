@@ -177,6 +177,7 @@ where
     /// Where no manifest can be worked out of the kind's code and of what is stated beside it, with the reason.
     pub fn manifest(&self) -> Result<String, NotAnEffect> {
         let stated = Manifest::Effect(self.stated()?);
+        // No input is known to reach this arm: a manifest's maps are keyed by text, and serde_json writes every value that a manifest holds. It stands because the writer's type can fail.
         serde_json::to_string(&stated).map_err(|error| {
             NotAnEffect::because(format!(
                 "{}: the manifest cannot be written: {error}",
