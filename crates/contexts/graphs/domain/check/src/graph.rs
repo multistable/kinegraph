@@ -13,6 +13,7 @@ use crate::lock::Manifest;
 use crate::read::Schema;
 
 pub use formed::{Expression, Formed, Guard};
+pub(crate) use shape::Failure;
 pub use shape::{
     Case, Choice, DurationSeconds, Effect, Mode, Retry, Shape, Transform, Trigger, Wait,
 };

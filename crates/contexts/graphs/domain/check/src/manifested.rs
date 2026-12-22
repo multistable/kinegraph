@@ -20,7 +20,7 @@
 
 use std::collections::BTreeMap;
 
-use graphs::{ErrorType, Name, StatedFailure};
+use graphs::{ErrorType, Name};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 use validator::{Unmet, Validator};
@@ -30,7 +30,7 @@ use crate::findings::{Findings, Object, Refused};
 use crate::forms::Form;
 use crate::forms::form;
 use crate::forms::takes::{self, Because, Position, Takes};
-use crate::graph::{Effect, Formed, Shape};
+use crate::graph::{Effect, Failure, Formed, Shape};
 use crate::kinds::Ports;
 use crate::lock::Manifest;
 use crate::lock::schemas;
@@ -357,15 +357,18 @@ fn effect(
         main_schema,
         configuration,
         config_schema: read.config.clone()?,
-        failures: failures(stated.get("failures"))?,
-        details: read.details.clone(),
+        failures: failures(stated.get("failures"), &read.details)?,
     }))
 }
 
-/// Returns the failures that `failures`, a manifest's field as written, states, by error type;
-/// none stated where it is left out (errors §4). None where one is not of its form, which the
-/// lock file's check refuses.
-fn failures(failures: Option<&Value>) -> Option<BTreeMap<ErrorType, StatedFailure>> {
+/// Returns the failures that `failures`, a manifest's field as written, states, by error type,
+/// each with its `details` as `read`, the schemas that the lock file's check read, holds them;
+/// none stated where it is left out (errors §4). None where one is not of its form, or its
+/// `details` were not read, which the lock file's check refuses.
+fn failures(
+    failures: Option<&Value>,
+    read: &BTreeMap<ErrorType, Schema>,
+) -> Option<BTreeMap<ErrorType, Failure>> {
     let Some(failures) = failures else {
         return Some(BTreeMap::new());
     };
@@ -373,16 +376,17 @@ fn failures(failures: Option<&Value>) -> Option<BTreeMap<ErrorType, StatedFailur
         .as_object()?
         .iter()
         .map(|(error_type, failure)| {
+            let error_type = ErrorType(error_type.clone());
             let description = failure.get("description")?.as_str()?.to_owned();
             let details = match failure.get("details") {
-                Some(details) => Some(details.as_object()?.clone()),
+                Some(_) => Some(read.get(&error_type)?.clone()),
                 None => None,
             };
-            let failure = StatedFailure {
+            let failure = Failure {
                 description,
                 details,
             };
-            Some((ErrorType(error_type.clone()), failure))
+            Some((error_type, failure))
         })
         .collect()
 }

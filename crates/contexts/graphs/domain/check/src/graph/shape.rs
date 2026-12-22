@@ -97,8 +97,16 @@ pub struct Effect {
     pub(crate) main_schema: Schema,
     pub(crate) configuration: BTreeMap<String, Formed>,
     pub(crate) config_schema: Schema,
-    pub(crate) failures: BTreeMap<ErrorType, StatedFailure>,
-    pub(crate) details: BTreeMap<ErrorType, Schema>,
+    pub(crate) failures: BTreeMap<ErrorType, Failure>,
+}
+
+/// A failure that an effect's kind states, as the check holds it once: its description, and
+/// the schema of its details with the validator that read it, where the kind states them
+/// (errors §4).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Failure {
+    pub(crate) description: String,
+    pub(crate) details: Option<Schema>,
 }
 
 /// How an effect's work is tried again, resolved once: each field as the node states it, else
@@ -247,10 +255,21 @@ impl Effect {
     /// type, with its description and the schema of its details where it states one; none where
     /// the manifest states none (errors §4). The check refuses an error type that is not of its
     /// form, that does not open with the kind's namespace or that the engine makes, and details
-    /// that are not the schema of an object (manifest §7, 11).
+    /// that are not the schema of an object (manifest §7, 11). The map is made at each call, of
+    /// what the check holds once, beside each one's validator.
     #[must_use]
-    pub fn failures(&self) -> &BTreeMap<ErrorType, StatedFailure> {
-        &self.failures
+    pub fn failures(&self) -> BTreeMap<ErrorType, StatedFailure> {
+        (self.failures.iter())
+            .map(|(error_type, failure)| {
+                let details = (failure.details.as_ref()).map(|details| details.written().clone());
+                let description = failure.description.clone();
+                let failure = StatedFailure {
+                    description,
+                    details,
+                };
+                (error_type.clone(), failure)
+            })
+            .collect()
     }
 
     /// Returns the validator of the `details` that the kind states for `error_type`, which the
@@ -258,7 +277,8 @@ impl Effect {
     /// (errors §4). None where the kind states no failure of that type, or one with no details.
     #[must_use]
     pub fn details_validator(&self, error_type: &ErrorType) -> Option<&Validator> {
-        self.details.get(error_type).map(Schema::validator)
+        let failure = self.failures.get(error_type)?;
+        failure.details.as_ref().map(Schema::validator)
     }
 }
 
