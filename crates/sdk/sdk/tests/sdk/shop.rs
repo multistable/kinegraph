@@ -82,13 +82,17 @@ where
     serde_json::from_str(&kind.manifest().unwrap()).unwrap()
 }
 
-/// Returns what a future gives once it is ready, polling it with a waker that wakes nothing: for work that waits on nothing, as a test's handler does.
+/// How many times [`ready`] polls a future before it gives up.
+const POLLS: u32 = 1_000;
+
+/// Returns what a future gives once it is ready, polling it with a waker that wakes nothing: for work that waits on nothing, as a test's handler does. A future that is not ready after a thousand polls fails the test, which would otherwise wait for ever.
 pub(crate) fn ready<T>(work: impl Future<Output = T>) -> T {
     let mut work = pin!(work);
     let mut context = Context::from_waker(Waker::noop());
-    loop {
+    for _ in 0..POLLS {
         if let Poll::Ready(given) = work.as_mut().poll(&mut context) {
             return given;
         }
     }
+    panic!("the work was not ready after {POLLS} polls: a test's handler waits on nothing");
 }

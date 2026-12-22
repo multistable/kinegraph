@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The manifest that `effect` works out of a handler's types and of what is stated beside them, held to the schema of a manifest and to the check.
 
-use check::{check_manifest, parse};
+use std::time::Duration;
+
+use check::{check_lock_file, check_manifest, parse};
 use kinegraph_sdk::{ConnectionField, Failed, Job, Retryable, StatedFailure, effect};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -12,16 +14,28 @@ use crate::shop::{Receipt, Refund, manifest_of, order, refund};
 /// The schema that every manifest passes.
 const SCHEMA: &str = include_str!("../../../../../contracts/schemas/manifest.v1.json");
 
+/// The schema that every lock file passes.
+const LOCK_SCHEMA: &str = include_str!("../../../../../contracts/schemas/lock.v1.json");
+
+/// Returns what keeps a text from passing a schema, each as the validator says it.
+fn unmet(schema: &str, text: &str) -> Vec<String> {
+    let schema: Value = serde_json::from_str(schema).unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    (validator.iter_errors(&serde_json::from_str(text).unwrap()))
+        .map(|error| error.to_string())
+        .collect()
+}
+
 /// Refuses a manifest, as text, that does not pass the schema of a manifest or that the check refuses.
 pub(crate) fn passes(manifest: &str) {
-    let schema: Value = serde_json::from_str(SCHEMA).unwrap();
-    let validator = jsonschema::validator_for(&schema).unwrap();
-    let errors: Vec<String> = validator
-        .iter_errors(&serde_json::from_str(manifest).unwrap())
-        .map(|error| error.to_string())
-        .collect();
-    assert_eq!(errors, Vec::<String>::new());
+    assert_eq!(unmet(SCHEMA, manifest), Vec::<String>::new());
     check_manifest(&parse(manifest, None).unwrap()).unwrap();
+}
+
+/// Refuses a lock file, as text, that does not pass the schema of a lock file or that the check refuses.
+pub(crate) fn locks(lock_file: &str) {
+    assert_eq!(unmet(LOCK_SCHEMA, lock_file), Vec::<String>::new());
+    check_lock_file(&parse(lock_file, None).unwrap()).unwrap();
 }
 
 /// The manifest of manifest §1's example is worked out of its handler, passes its schema and the check.
@@ -121,7 +135,7 @@ async fn closes(_job: Job, config: Refund) -> Result<Receipt, Failed> {
     };
     Err(CLOSED
         .failed_with(message, Retryable::Yes, &window)
-        .retry_after(60.5))
+        .retry_after(Duration::from_millis(60_500)))
 }
 
 /// A failure is stated with the schema of its details as they are written, and the handler gives one back with them.
@@ -164,8 +178,11 @@ fn a_failure_is_stated_with_the_schema_of_its_details() {
         ("shop.closed", "closed for o1 until nine", Retryable::Yes)
     );
     assert_eq!(
-        (failed.details(), failed.retry_after_seconds()),
-        (Some(&json!({"opensAt": "09:00"})), Some(60.5))
+        (failed.details(), failed.wait()),
+        (
+            Some(&json!({"opensAt": "09:00"})),
+            Some(Duration::from_millis(60_500))
+        )
     );
 }
 
@@ -302,4 +319,59 @@ fn the_handler_does_its_work_for_a_job() {
             None
         )
     );
+}
+
+/// What a slip gives, with a note that serde reads as empty where it is left out and always writes.
+#[derive(Serialize, Deserialize, JsonSchema)]
+struct Slip {
+    /// The slip's id.
+    slip_id: String,
+    /// A note, which serde always writes.
+    #[serde(default)]
+    note: String,
+}
+
+/// The payment desk is closed, with a slip.
+const SLIPPED: StatedFailure<Slip> =
+    StatedFailure::new("shop.slipped", "The payment desk gave a slip.");
+
+/// Gives a slip.
+async fn slips(_job: Job, _config: Refund) -> Result<Slip, Failed> {
+    Ok(Slip {
+        slip_id: "s".to_owned(),
+        note: String::new(),
+    })
+}
+
+/// The schemas of `main` and of a failure's details are of what serde writes, and the configuration's of what serde reads.
+///
+/// Scenario: a kind gives a slip whose note serde reads as empty where it is left out, which it always writes, and states a failure whose details are a slip.
+///
+/// Expected behavior:
+/// - `main` and the details require the note, since serde always writes it;
+/// - the configuration does not require `note`, which serde reads as empty where it is left out.
+#[test]
+fn what_is_given_is_described_as_serde_writes_it_and_what_is_taken_as_it_reads_it() {
+    let kind = effect("shop.slip@1", "Give a slip.", slips)
+        .example(
+            order(),
+            Slip {
+                slip_id: "s".to_owned(),
+                note: String::new(),
+            },
+        )
+        .failure(&SLIPPED);
+
+    let stated = manifest_of(&kind);
+
+    assert_eq!(
+        stated["ports"]["main"]["schema"]["required"],
+        json!(["slip_id", "note"])
+    );
+    assert_eq!(
+        stated["failures"]["shop.slipped"]["details"]["required"],
+        json!(["slip_id", "note"])
+    );
+    assert_eq!(stated["config"]["required"], json!(["order_id", "cents"]));
+    passes(&kind.manifest().unwrap());
 }

@@ -27,6 +27,13 @@ impl NotAnEffect {
     pub(crate) fn because(why: String) -> Self {
         Self { why }
     }
+
+    /// Returns the refusal opening with the kind that it refuses, as a node writes it.
+    pub(crate) fn of(self, kind: &str) -> Self {
+        Self {
+            why: format!("{kind}: {}", self.why),
+        }
+    }
 }
 
 impl fmt::Display for NotAnEffect {
@@ -42,7 +49,7 @@ const KIND: &str = "a kind is written as a node writes it, its namespace, its na
 
 /// Returns a kind's name and version from its text, or refuses a text that a node does not write: a kind of an author has a namespace (manifest §1).
 pub(crate) fn kind_named(kind: &str) -> Result<(KindName, KindVersion), NotAnEffect> {
-    let refused = || NotAnEffect::because(format!("{kind}: {KIND}"));
+    let refused = || NotAnEffect::because(KIND.to_owned());
     let (name, version) = kind.rsplit_once('@').ok_or_else(refused)?;
     let (namespace, rest) = name.split_once('.').ok_or_else(refused)?;
     let named = word(namespace)
@@ -112,14 +119,7 @@ pub(crate) fn schema_of<T: JsonSchema>(
             }
         }
     }
-    described(&name, &schema)?;
-    if let Some(Value::Object(defined)) = schema.get("$defs") {
-        for each in defined.values() {
-            if let Value::Object(each) = each {
-                described(&name, each)?;
-            }
-        }
-    }
+    described(&name, &schema, Standing::Elsewhere)?;
     marked(&name, &Value::Object(schema.clone()))?;
     Ok(schema)
 }
@@ -129,21 +129,89 @@ fn untitled(schema: &mut Map<String, Value>) {
     schema.remove("title");
 }
 
-/// Refuses a schema of an object that holds a field with no description.
-fn described(name: &str, schema: &Map<String, Value>) -> Result<(), NotAnEffect> {
-    let Some(Value::Object(properties)) = schema.get("properties") else {
-        return Ok(());
-    };
-    for (field, position) in properties {
-        let has =
-            matches!(position, Value::Object(position) if position.contains_key("description"));
-        if !has {
-            return Err(NotAnEffect::because(format!(
-                "{name}: every field has a description, a doc comment, and `{field}` has none"
-            )));
+/// The keywords whose values are JSON values and no schemas, which a walk of a schema does not read as schemas.
+const VALUES: [&str; 4] = ["const", "default", "enum", "examples"];
+
+/// The keywords whose values are objects of schemas by a name, a field's or a type's, which a walk reads each of as a schema and not the object as one.
+const NAMED: [&str; 4] = [
+    "$defs",
+    "dependentSchemas",
+    "patternProperties",
+    "properties",
+];
+
+/// The keywords whose items are the variants of an enum, as schemars writes one.
+const VARIANTS: [&str; 2] = ["anyOf", "oneOf"];
+
+/// Where a schema stands: as a variant of an enum, or anywhere else.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Standing {
+    /// An item of `oneOf` or `anyOf`.
+    Variant,
+    /// Anywhere else.
+    Elsewhere,
+}
+
+/// Refuses a schema that holds, at any position, the schema of an object with a field that has no description: of the root, of a type in `$defs`, of a variant of an enum, or of any other.
+///
+/// A variant of an enum that holds a value is written as an object of one field, the variant's name, which it requires, and whose description is the object's own: that field is the variant, and its description is not looked for again.
+fn described(
+    name: &str,
+    schema: &Map<String, Value>,
+    standing: Standing,
+) -> Result<(), NotAnEffect> {
+    if let Some(Value::Object(properties)) = schema.get("properties") {
+        let variant = standing == Standing::Variant
+            && properties.len() == 1
+            && schema.contains_key("description")
+            && schema
+                .get("required")
+                .and_then(Value::as_array)
+                .is_some_and(|required| {
+                    required.len() == 1
+                        && properties
+                            .keys()
+                            .all(|field| required.contains(&Value::from(field.as_str())))
+                });
+        for (field, position) in properties {
+            let has =
+                matches!(position, Value::Object(position) if position.contains_key("description"));
+            if !(has || variant) {
+                return Err(NotAnEffect::because(format!(
+                    "{name}: every field has a description, a doc comment, and `{field}` has none"
+                )));
+            }
+        }
+    }
+    for (keyword, member) in schema {
+        match (keyword.as_str(), member) {
+            (keyword, _) if VALUES.contains(&keyword) => {}
+            (keyword, Value::Object(named)) if NAMED.contains(&keyword) => {
+                (named.values())
+                    .try_for_each(|each| described_within(name, each, Standing::Elsewhere))?;
+            }
+            (keyword, member) => {
+                let standing = if VARIANTS.contains(&keyword) {
+                    Standing::Variant
+                } else {
+                    Standing::Elsewhere
+                };
+                described_within(name, member, standing)?;
+            }
         }
     }
     Ok(())
+}
+
+/// Refuses a value of a schema's keyword that holds, at any depth, the schema of an object with a field that has no description.
+fn described_within(name: &str, value: &Value, standing: Standing) -> Result<(), NotAnEffect> {
+    match value {
+        Value::Object(schema) => described(name, schema, standing),
+        Value::Array(items) => {
+            (items.iter()).try_for_each(|item| described_within(name, item, standing))
+        }
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => Ok(()),
+    }
 }
 
 /// Refuses a schema that holds, at any position, a value of `x-takes` that is none of the marks of `kinegraph_sdk::takes`.

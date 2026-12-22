@@ -28,16 +28,20 @@ fn refusal(kind: &str, with: With) -> String {
 
 /// A kind's text that a node does not write, a timeout of no second, and a failure that the kind cannot state are each refused with the reason.
 ///
-/// Scenario: the example's handler is made a kind under texts with no namespace, no version, an empty version, a version of another form, a namespace of another form, an empty namespace and an empty name; with a timeout of 0 seconds; with failures whose error type is of no form, of another namespace, stated twice and undescribed; and with an empty description.
+/// Scenario: the example's handler is made a kind under texts with no namespace, no version, an empty version, a version of another form, a namespace of another form, an empty namespace, an empty name, a name one past 128 characters and a version one past 64; with a timeout of 0 seconds; with failures whose error type is of no form, of another namespace, of a namespace that the kind's opens, stated twice and undescribed; and with an empty description.
 ///
 /// Expected behavior:
-/// - each is refused, and the refusal says the reason as the table gives it.
+/// - each is refused, and the refusal opens with the kind and says the reason as the table gives it;
+/// - a name of 128 characters and a version of 64 are not refused.
 #[test]
 fn a_kind_or_a_failure_that_no_manifest_states_is_refused() {
     const SHOUTED: StatedFailure = StatedFailure::new("shop.Busy", "Busy.");
     const ELSEWHERE: StatedFailure = StatedFailure::new("bank.busy", "Busy.");
     const UNSAID: StatedFailure = StatedFailure::new("shop.quiet", " ");
-    let cases: [(&str, With, String); 13] = [
+    const LONGER: StatedFailure = StatedFailure::new("shopping.busy", "Busy.");
+    let named = format!("shop.{}@1", "n".repeat(129));
+    let versioned = format!("shop.refund@{}", "1".repeat(65));
+    let cases: [(&str, With, String); 16] = [
         ("refund@1", |kind| kind, format!("refund@1: {KIND}")),
         ("shop.refund", |kind| kind, format!("shop.refund: {KIND}")),
         ("shop.refund@", |kind| kind, format!("shop.refund@: {KIND}")),
@@ -45,16 +49,31 @@ fn a_kind_or_a_failure_that_no_manifest_states_is_refused() {
         ("Shop.refund@1", |kind| kind, format!("Shop.refund@1: {KIND}")),
         (".refund@1", |kind| kind, format!(".refund@1: {KIND}")),
         ("shop.@1", |kind| kind, format!("shop.@1: {KIND}")),
+        (&named, |kind| kind, format!("{named}: {KIND}")),
+        (&versioned, |kind| kind, format!("{versioned}: {KIND}")),
         ("shop.refund@1", |kind| kind.timeout_seconds(0), "shop.refund@1: `timeout_seconds` is a whole number of seconds, 1 at least".to_owned()),
-        ("shop.refund@1", |kind| kind.failure(&SHOUTED), "shop.Busy: an error type is two parts or more joined by dots, each a lower-case letter and then lower-case letters, digits and `_` (errors §2)".to_owned()),
-        ("shop.refund@1", |kind| kind.failure(&ELSEWHERE), "bank.busy: a kind's error type opens with its namespace, `shop.`, and this one does not".to_owned()),
+        ("shop.refund@1", |kind| kind.failure(&SHOUTED), "shop.refund@1: shop.Busy: an error type is two parts or more joined by dots, each a lower-case letter and then lower-case letters, digits and `_` (errors §2)".to_owned()),
+        ("shop.refund@1", |kind| kind.failure(&ELSEWHERE), "shop.refund@1: bank.busy: a kind's error type opens with its namespace, `shop.`, and this one does not".to_owned()),
         ("shop.refund@1", |kind| kind.failure(&BUSY).failure(&BUSY), "shop.refund@1: `shop.busy` is stated twice, and a kind states it once".to_owned()),
-        ("shop.refund@1", |kind| kind.failure(&UNSAID), "shop.quiet: a failure is described, and this one is not".to_owned()),
+        ("shop.refund@1", |kind| kind.failure(&LONGER), "shop.refund@1: shopping.busy: a kind's error type opens with its namespace, `shop.`, and this one does not".to_owned()),
+        ("shop.refund@1", |kind| kind.failure(&UNSAID), "shop.refund@1: shop.quiet: a failure is described, and this one is not".to_owned()),
         ("Shop.refund@1", |kind| kind.failure(&SHOUTED), format!("Shop.refund@1: {KIND}")),
     ];
 
     for (kind, with, why) in cases {
         assert_eq!(refusal(kind, with), why, "{kind}");
+    }
+    for longest in [
+        format!("shop.{}@1", "n".repeat(128)),
+        format!("shop.refund@{}", "1".repeat(64)),
+    ] {
+        let kind = effect(&longest, "Refund an order.", refunds).example(
+            order(),
+            Receipt {
+                refund_id: "r1".to_owned(),
+            },
+        );
+        assert!(kind.manifest().is_ok(), "{longest}");
     }
     let undescribed = effect("shop.refund@1", "  ", refunds).example(
         order(),
@@ -145,7 +164,7 @@ where
 /// Scenario: kinds are made whose output has a field with no doc comment; whose configuration takes other fields, or is a text; whose position is marked with a value that no mark writes; whose example's configuration is not read back as it is written, holds an object with the key `$expr`, or whose output JSON cannot write; and one with no example.
 ///
 /// Expected behavior:
-/// - each is refused, and the refusal says the reason, naming the type and the field where it is theirs.
+/// - each is refused, and the refusal opens with the kind and says the reason, naming the type and the field where it is theirs.
 #[test]
 fn a_type_or_an_example_that_no_manifest_states_is_refused() {
     let slip = Receipt {
@@ -173,14 +192,138 @@ fn a_type_or_an_example_that_no_manifest_states_is_refused() {
             none.to_string(),
         ],
         [
-            "Bare: every field has a description, a doc comment, and `stamp` has none".to_owned(),
-            "Open: a configuration is an exact object, so its type is a struct that says `#[serde(deny_unknown_fields)]`".to_owned(),
-            "Plain: a configuration is an exact object, so its type is a struct that says `#[serde(deny_unknown_fields)]`".to_owned(),
-            "Misnamed: `x-takes` is `\"literal\"`, and a position is marked by `kinegraph_sdk::takes`: `expression`, `template` or `secret`".to_owned(),
-            "an example's configuration, as the manifest writes it, is not read by `Stamped`: unknown field `stamped`, expected `order_id`. A type may write what it does not read, such as a field that serde skips as it reads".to_owned(),
-            "an example's configuration holds an object with the key `$expr`, which a document reads as an expression, and an example's configuration holds literals alone (manifest §4)".to_owned(),
-            "an example's output cannot be written as JSON: key must be a string".to_owned(),
+            "shop.order@1: Bare: every field has a description, a doc comment, and `stamp` has none".to_owned(),
+            "shop.order@1: Open: a configuration is an exact object, so its type is a struct that says `#[serde(deny_unknown_fields)]`".to_owned(),
+            "shop.order@1: Plain: a configuration is an exact object, so its type is a struct that says `#[serde(deny_unknown_fields)]`".to_owned(),
+            "shop.order@1: Misnamed: `x-takes` is `\"literal\"`, and a position is marked by `kinegraph_sdk::takes`: `expression`, `template` or `secret`".to_owned(),
+            "shop.order@1: an example's configuration, as the manifest writes it, is not read by `Stamped`: unknown field `stamped`, expected `order_id`. A type may write what it does not read, such as a field that serde skips as it reads".to_owned(),
+            "shop.order@1: an example's configuration holds an object with the key `$expr`, which a document reads as an expression, and an example's configuration holds literals alone (manifest §4)".to_owned(),
+            "shop.order@1: an example's output cannot be written as JSON: key must be a string".to_owned(),
             "shop.order@1: a kind of a handler's library holds one example at least (manifest §4)".to_owned(),
         ]
     );
+}
+
+/// Where a parcel goes, with a field that says nothing of itself.
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Address {
+    /// The city.
+    city: String,
+    street: String,
+}
+
+/// What a parcel takes: where it goes.
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Parcel {
+    /// Where it goes.
+    to: Address,
+}
+
+/// How a parcel is wrapped, of a variant with a field that says nothing of itself.
+#[derive(Serialize, Deserialize, JsonSchema)]
+enum Wrapping {
+    /// In paper.
+    Paper,
+    /// In a box.
+    Boxed {
+        /// The box's width.
+        width: u32,
+        height: u32,
+    },
+}
+
+/// How a parcel is packed, each field of each variant described.
+#[derive(Serialize, Deserialize, JsonSchema)]
+enum Packing {
+    /// Loose.
+    Loose,
+    /// In a crate of a size.
+    Crated(u32),
+    /// In a box.
+    Boxed {
+        /// The box's width.
+        width: u32,
+    },
+}
+
+/// What a packed parcel takes: how it is packed.
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Packed {
+    /// How it is packed.
+    packing: Packing,
+}
+
+/// What a wrapped parcel takes: how it is wrapped.
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Wrapped {
+    /// How it is wrapped.
+    wrapping: Wrapping,
+}
+
+/// When the payment desk opens again, with a field that says nothing of itself.
+#[derive(Serialize, JsonSchema)]
+struct Window {
+    /// The hour at which it opens.
+    opens_at: String,
+    closes_at: String,
+}
+
+/// Every field has a description at any depth: of a type that a field names, of a variant of an enum, and of a failure's details.
+///
+/// Scenario: kinds are made whose configuration names a type with a field that has no doc comment; whose configuration names an enum with a variant of such a field; and that states a failure whose details are of a type with one.
+///
+/// Expected behavior:
+/// - each is refused, and the refusal names the type that the schema is of and the field;
+/// - an enum whose variants hold values, each field of which is described, is not refused: a variant is described by its own doc comment.
+#[test]
+fn a_field_with_no_description_is_refused_at_any_depth() {
+    const CLOSED: StatedFailure<Window> = StatedFailure::new("shop.closed", "Closed.");
+    let slip = Receipt {
+        refund_id: "r".to_owned(),
+    };
+    let parcel = Parcel {
+        to: Address {
+            city: "c".to_owned(),
+            street: "s".to_owned(),
+        },
+    };
+    let wrapped = Wrapped {
+        wrapping: Wrapping::Boxed {
+            width: 1,
+            height: 1,
+        },
+    };
+
+    let refusals = [
+        refused(parcel, slip.clone()),
+        refused(wrapped, slip),
+        refusal("shop.refund@1", |kind| kind.failure(&CLOSED)),
+    ];
+
+    assert_eq!(
+        refusals,
+        [
+            "shop.order@1: Parcel: every field has a description, a doc comment, and `street` has none",
+            "shop.order@1: Wrapped: every field has a description, a doc comment, and `height` has none",
+            "shop.refund@1: Window: every field has a description, a doc comment, and `closes_at` has none",
+        ]
+    );
+    let packed = effect("shop.pack@1", "Pack.", |_job: Job, _config: Packed| async {
+        Ok::<Receipt, Failed>(Receipt {
+            refund_id: "r".to_owned(),
+        })
+    })
+    .example(
+        Packed {
+            packing: Packing::Boxed { width: 1 },
+        },
+        Receipt {
+            refund_id: "r".to_owned(),
+        },
+    );
+    assert!(packed.manifest().is_ok(), "{:?}", packed.manifest());
 }
