@@ -16,6 +16,8 @@ mod laws;
 #[cfg(test)]
 mod phases;
 #[cfg(test)]
+mod record;
+#[cfg(test)]
 mod refusals;
 #[cfg(test)]
 mod settlements;

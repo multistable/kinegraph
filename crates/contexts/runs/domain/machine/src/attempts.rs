@@ -30,7 +30,7 @@ pub(crate) enum Begun {
 }
 
 /// What a settlement comes to once it is judged (machine §5.3).
-enum Judged {
+pub(crate) enum Judged {
     /// A result that passes the schema of `main`.
     Passed(Value),
     /// A failed attempt.
@@ -227,7 +227,7 @@ fn run(
 }
 
 /// Returns the node `id` of `graph` with its effect, or none where it is not an effect's.
-fn effect_of<'g>(graph: &'g Graph, id: &Name) -> Option<(&'g Node, &'g Effect)> {
+pub(crate) fn effect_of<'g>(graph: &'g Graph, id: &Name) -> Option<(&'g Node, &'g Effect)> {
     let node = graph.node(id)?;
     match node.shape() {
         Shape::Effect(effect) => Some((node, effect)),
@@ -236,7 +236,7 @@ fn effect_of<'g>(graph: &'g Graph, id: &Name) -> Option<(&'g Node, &'g Effect)> 
 }
 
 /// Returns what `settlement` of an attempt at the work of `effect` comes to (machine §5.3, errors §4).
-fn judged(effect: &Effect, settlement: &Settlement) -> Judged {
+pub(crate) fn judged(effect: &Effect, settlement: &Settlement) -> Judged {
     match settlement {
         Settlement::Result(result) => match held(effect.main_validator(), result) {
             None => Judged::Passed(result.clone()),

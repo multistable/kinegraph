@@ -15,8 +15,9 @@ workspace = true
 # The machine reads no clock, draws nothing at random and opens no connection (law L1),
 # so it takes only what is pure. `check` gives the checked graph that a run follows;
 # `graphs` states a node's join (document §2) and gives a node's `Name`, a revision's
-# `Digest` and the engine's error types; `runs` gives a firing's phase (foundations §2.3),
-# the occurrences, the commands and the state, the run's id and the types of the keys;
+# `Digest`, a kind and its version as one name, and the engine's error types; `runs` gives a firing's phase (foundations §2.3),
+# the occurrences, the commands and the state, the run's id, the types of the keys, and
+# the parts of a run's record, which the machine works out after each step;
 # `access` gives a run's space; `canonical` writes each key as the canonical form of the
 # list of its parts (machine §4); `jsonata` evaluates an expression that the graph gives
 # parsed, and says what it reads (document §4): its evaluator reads the wall clock as each evaluation starts,

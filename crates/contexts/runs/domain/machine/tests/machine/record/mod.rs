@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: Apache-2.0
+//! A run's record against `docs/spec/record.md` §1 and §2, worked out after each step from the record before it: here, the number of the write that last changed each part; in [`run`], the run's own fields and what it waits for; in [`firings`], each firing with its instants, its work and its attempts; in [`tokens`], each token; and, in [`laws`], what every record of a generated run holds.
+
+#[cfg(test)]
+mod firings;
+#[cfg(test)]
+mod laws;
+#[cfg(test)]
+mod run;
+#[cfg(test)]
+mod tokens;
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::num::{NonZeroU32, NonZeroU64};
+use std::time::Duration;
+
+use check::Graph;
+use graphs::{Name, WorkflowName};
+use kinegraph_machine::{Record, Seen, Step, job_key, root_tag};
+use runs::record::{Attempt, Firing};
+use runs::{Instant, JobKey, Occurrence, RunId, Settlement, StartKey};
+use serde_json::{Map, Value, json};
+
+use crate::settlements::{Again, failure, refunds};
+use crate::{now, settled, started, step_at};
+
+/// Returns the instant `hours` hours after [`now`].
+pub(super) fn hour(hours: u64) -> Instant {
+    now().later_by(Duration::from_hours(hours))
+}
+
+/// Returns the number `number` of a write.
+pub(super) fn number(number: u64) -> NonZeroU64 {
+    NonZeroU64::new(number).unwrap()
+}
+
+/// Returns what the runner saw of the run `r1` of the workflow `refunds`: started by `ana` with the key `order-42`, with an attempt handed out at each job of `handed_out`.
+pub(super) fn seen(handed_out: &[JobKey]) -> Seen {
+    Seen {
+        workflow: WorkflowName("refunds".to_owned()),
+        key: StartKey::new("order-42".to_owned()),
+        started_by: Some("ana".to_owned()),
+        handed_out: handed_out.iter().cloned().collect(),
+    }
+}
+
+/// Returns the key of the job of `node` under the root tag in the run `r1`.
+pub(super) fn job(node: &str) -> JobKey {
+    job_key(&RunId("r1".to_owned()), &Name(node.to_owned()), &root_tag())
+}
+
+/// Returns the steps that `occurrences` make of a run of `graph`, the first recorded at [`now`] and each an hour after the one before it, each with the record after it, worked out from the record before it with what `seen` says.
+pub(super) fn recorded(
+    graph: &Graph,
+    occurrences: &[Occurrence],
+    seen: &Seen,
+) -> Vec<(Step, Record)> {
+    let mut state = None;
+    let mut record: Option<Record> = None;
+    let mut made = Vec::new();
+    for (hours, occurrence) in (0..).zip(occurrences) {
+        let at = hour(hours);
+        let step = step_at(graph, state.as_ref(), occurrence, at).unwrap();
+        let after = Record::after(record.as_ref(), graph, occurrence, at, &step, seen);
+        state = Some(step.state.clone());
+        record = Some(after.clone());
+        made.push((step, after));
+    }
+    made
+}
+
+/// Returns the records alone of what [`recorded`] gives.
+pub(super) fn records(graph: &Graph, occurrences: &[Occurrence], seen: &Seen) -> Vec<Record> {
+    (recorded(graph, occurrences, seen).into_iter())
+        .map(|(_, record)| record)
+        .collect()
+}
+
+/// Returns the firing of `node` under the root tag in `record`.
+pub(super) fn firing<'r>(record: &'r Record, node: &str) -> &'r Firing {
+    (record.firings.iter())
+        .find(|firing| firing.node.0 == node && firing.tag == root_tag())
+        .unwrap()
+}
+
+/// Returns the ports named `names`.
+pub(super) fn ports(names: &[&str]) -> BTreeSet<Name> {
+    names.iter().map(|name| Name((*name).to_owned())).collect()
+}
+
+/// Returns the configuration of [`refunds`]' `refund` as it is resolved.
+pub(super) fn configuration() -> Map<String, Value> {
+    json!({"order_id": "o1"}).as_object().cloned().unwrap()
+}
+
+/// Returns the attempt numbered `number`, ended at `ended_at` where it has, with `failure` where it failed.
+pub(super) fn attempt(
+    number: u32,
+    ended_at: Option<Instant>,
+    failure: Option<runs::Failure>,
+) -> Attempt {
+    Attempt {
+        attempt: NonZeroU32::new(number).unwrap(),
+        ended_at,
+        failure,
+    }
+}
+
+/// Returns the failure of `settlement`, where it is one.
+pub(super) fn failure_of(settlement: &Settlement) -> Option<runs::Failure> {
+    match settlement {
+        Settlement::Result(_) => None,
+        Settlement::Failure(failure) => Some(failure.clone()),
+    }
+}
+
+/// A part that a step changed is written at the record's next number, and each other keeps the number that it had (record §1, §7).
+///
+/// Scenario: a run of `refunding` starts at 09:30; at 10:30 attempt 1 of `refund` settles with `shop.busy`, which may be tried again, and the step asks for attempt 2.
+///
+/// Expected behavior:
+/// - after the start, the record's number is 1, and every part is changed at 1;
+/// - after the settlement, the number is 2: `refund`, whose attempt 1 ended and whose attempt 2 was added, is changed at 2, and the run's own fields, `start`, `after` and `start`'s token are still changed at 1.
+#[test]
+fn a_part_that_a_step_changed_has_the_record_s_next_number() {
+    let graph = refunds(&json!({}));
+    let made = records(
+        &graph,
+        &[
+            started("start", json!({})),
+            settled("refund", 1, failure("shop.busy", &Value::Null, Again::May)),
+        ],
+        &seen(&[]),
+    );
+    let changed = |record: &Record| -> BTreeMap<String, u64> {
+        let mut changed: BTreeMap<String, u64> = (record.firings.iter())
+            .map(|firing| (firing.node.0.clone(), firing.changed.get()))
+            .collect();
+        changed.insert("run".to_owned(), record.run.changed.get());
+        for token in &record.tokens {
+            changed.insert(token.id.0.clone(), token.changed.get());
+        }
+        changed
+    };
+    let at = |numbers: [u64; 5]| -> BTreeMap<String, u64> {
+        [
+            "run",
+            "start",
+            "refund",
+            "after",
+            r#"[["start",[]],"main"]"#,
+        ]
+        .into_iter()
+        .map(str::to_owned)
+        .zip(numbers)
+        .collect()
+    };
+    assert_eq!(made[0].number.get(), 1);
+    assert_eq!(changed(&made[0]), at([1, 1, 1, 1, 1]));
+    assert_eq!(made[1].number.get(), 2);
+    assert_eq!(changed(&made[1]), at([1, 1, 2, 1, 1]));
+}

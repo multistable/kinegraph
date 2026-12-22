@@ -13,7 +13,7 @@
 
 ## Map
 
-- `domain/machine`: the machine's pure core: `apply`, the step (machine §1, §5.1, §5.2, §5.3, §5.5, §5.10), an effect's attempts among it; the values that a run reads and its output (document §4, §6); what a node's join comes to, the state of an edge, and how a firing's phase moves (foundations §2.2, §2.3); and the keys that it makes (machine §4). Its rules are [its own hub](domain/machine/AGENTS.md)'s.
+- `domain/machine`: the machine's pure core: `apply`, the step (machine §1, §5.1, §5.2, §5.3, §5.5, §5.10), an effect's attempts among it; the values that a run reads and its output (document §4, §6); what a node's join comes to, the state of an edge, and how a firing's phase moves (foundations §2.2, §2.3); the keys that it makes (machine §4); and a run's record, worked out after each step (record §1, §2). Its rules are [its own hub](domain/machine/AGENTS.md)'s.
 
 ## Language
 
