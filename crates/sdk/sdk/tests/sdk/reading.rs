@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::handed::handed;
-use crate::places::Indexed;
+use crate::places::{Indexed, Optional, indexed};
 use crate::shop::{Refund, order, ready, texts};
 
 /// A shelf: a count, items in a list, and items by their names.
@@ -281,22 +281,6 @@ fn sizes() -> impl Strategy<Value = Value> {
     vec(any::<u32>(), 0..=3).prop_map(|size| json!({"size": size}))
 }
 
-/// Returns configurations of counts by keys: each map's keys numbers, booleans, texts, a number below zero or a fraction, as JSON writes keys.
-fn indexed() -> impl Strategy<Value = Value> {
-    let key = prop_oneof![
-        any::<u32>().prop_map(|number| number.to_string()),
-        Just("true".to_owned()),
-        Just("false".to_owned()),
-        "[a-z]{0,3}",
-        Just("-1".to_owned()),
-        Just("1.5".to_owned()),
-    ];
-    let counts = btree_map(key, any::<u32>(), 0..3);
-    (counts.clone(), counts.clone(), counts).prop_map(|(numbered, flagged, labelled)| {
-        json!({"numbered": numbered, "flagged": flagged, "labelled": labelled})
-    })
-}
-
 /// What holds a shape.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -322,7 +306,7 @@ fn shaped() -> impl Strategy<Value = Value> {
     shape.prop_map(|shape| json!({"shape": shape}))
 }
 
-/// Returns a value with each number of no fraction whose whole number of 64 bits is exact written as that whole number, as types §3 writes `1.0` as `1`.
+/// Returns a value with each number of no fraction whose whole number of 64 bits is exact written as that whole number, as types §2.6 writes `1.0` as `1`.
 fn canonical(value: &Value) -> Value {
     match value {
         Value::Number(number) if number.is_f64() => number
@@ -368,15 +352,17 @@ enum Takes {
     Carton,
     /// Counts by keys that are not texts.
     Indexed,
+    /// Counts by a number that may be none.
+    Optional,
     /// A shape, written as serde writes it or not.
     Shaped,
     /// Any object, read as JSON.
     Json,
 }
 
-/// What `serde_json` reads into a type, the library's reader reads the same, and what `serde_json` refuses, it refuses, with one difference, a number of no fraction, which the library reads as the whole number (types §3).
+/// What `serde_json` reads into a type, the library's reader reads the same, and what `serde_json` refuses, it refuses, with one difference, a number of no fraction, which the library reads as the whole number (types §2.6).
 ///
-/// Scenario: 256 generated configurations of the example kind, each field of any JSON value, of its own type, or left out, with a field more at times; generated shelves; boxes whose size of two numbers is given none to three; counts by keys that are numbers, booleans, texts and labels, and keys that none of those reads; shapes as serde writes them and as it does not; and objects of any JSON value and of numbers written with a fraction, whole or not; each given to a kind that gives back what it is given, and each read by `serde_json` with its numbers of no fraction written as whole numbers.
+/// Scenario: 256 generated configurations of the example kind, each field of any JSON value, of its own type, or left out, with a field more at times; generated shelves; boxes whose size of two numbers is given none to three; counts by keys that are numbers, booleans, texts, labels, numbers that may be none and variants, and keys that none of those reads, among them texts that JSON's grammar of a number does not read whole; shapes as serde writes them and as it does not; and objects of any JSON value and of numbers written with a fraction, whole or not; each given to a kind that gives back what it is given, and each read by `serde_json` with its numbers of no fraction written as whole numbers.
 ///
 /// Expected behavior:
 /// - where `serde_json` reads the configuration so into the type, the attempt's result is what it read;
@@ -394,6 +380,10 @@ fn what_serde_json_reads_the_library_reads_the_same() {
         numbered: BTreeMap::new(),
         flagged: BTreeMap::new(),
         labelled: BTreeMap::new(),
+        sided: BTreeMap::new(),
+    });
+    let optional_kind = echo(Optional {
+        optional: BTreeMap::new(),
     });
     let shaped_kind = echo(Shaped { shape: Shape::Flat });
     let json_kind = echo(Map::new());
@@ -412,7 +402,12 @@ fn what_serde_json_reads_the_library_reads_the_same() {
         refunds().prop_map(|config| (Takes::Refund, config)),
         shelves().prop_map(|shelf| (Takes::Shelf, serde_json::to_value(shelf).unwrap())),
         sizes().prop_map(|config| (Takes::Carton, config)),
-        indexed().prop_map(|config| (Takes::Indexed, config)),
+        indexed().prop_flat_map(|(indexed, optional)| {
+            prop_oneof![
+                Just((Takes::Indexed, indexed)),
+                Just((Takes::Optional, optional))
+            ]
+        }),
         shaped().prop_map(|config| (Takes::Shaped, config)),
         objects.prop_map(|config| (Takes::Json, config)),
     ];
@@ -423,6 +418,10 @@ fn what_serde_json_reads_the_library_reads_the_same() {
                 Takes::Shelf => (settled(&shelf, &config), read_as::<Shelf>(&config)),
                 Takes::Carton => (settled(&carton, &config), read_as::<Carton>(&config)),
                 Takes::Indexed => (settled(&indexed_kind, &config), read_as::<Indexed>(&config)),
+                Takes::Optional => (
+                    settled(&optional_kind, &config),
+                    read_as::<Optional>(&config),
+                ),
                 Takes::Shaped => (settled(&shaped_kind, &config), read_as::<Shaped>(&config)),
                 Takes::Json => (settled(&json_kind, &config), Ok(canonical(&config))),
             };

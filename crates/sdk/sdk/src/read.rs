@@ -3,12 +3,11 @@
 //!
 //! `serde_json`'s reader writes the value that it refuses into the text of its error, and a violation never holds the value, since a secret's value can stand where it points. So the library reads a configuration with a reader of its own over the JSON value, whose error keeps what serde expected and drops what it found, and `serde_path_to_error` says where the reader stopped. `found` is the kind of what stands there in the configuration, or `missing`.
 //!
-//! The reader reads as `serde_json`'s does, with one difference: a number with no fraction is read as the whole number, where the whole number is exact, since `1` and `1.0` are the same value (types §3). A key of an object is read as `serde_json` reads one: a number, a boolean, a newtype over either or a variant's name from its text.
+//! The reader reads as `serde_json`'s does, with one difference: a number with no fraction is read as the whole number, where the whole number is exact, since `1` and `1.0` are the same value (types §2.6). A key of an object is read as `serde_json` reads one: a number by JSON's grammar of a number, with nothing around it, a boolean, a newtype over either, an option of either or a variant's name from its text; a key read as a number is held to that grammar alone, so `1.0` is no key of a whole number.
 //!
-//! A violation names a place that the value has, and says what is true of it. Where an enum's value is a text, the violation stands at the enum's place, not at a variant's. Where serde reads a value out of what it first took whole, as it does for a flattened struct and for an enum that is internally tagged, adjacently tagged or untagged, the place of a fault inside is not to be had: the violation stands at the place that the reader reached, `found` is the kind of the value there, and `expected` says that what it names was expected at a place inside it. That is told where the kind of value that serde refused is not the kind at the place reached; where the two are one kind, as an object inside an object, the violation reads as one of that place.
+//! A violation names a place and says what is true of it: a place that the value has, or, for a missing field, the key that is not there, as the engine's violation does. Where an enum's value is a text, the violation stands at the enum's place, not at a variant's. Where serde reads a value out of what it first took whole, as it does for a flattened struct and for an enum that is internally tagged, adjacently tagged or untagged, the place of a fault inside is not to be had: the violation stands at the place that the reader reached, `found` is the kind of the value there, and `expected` says that what it names was expected at a place inside it. That is told where the kind of value that serde refused is not the kind at the place reached; where the two are one kind, as an object inside an object, the violation reads as one of that place. A field that is missing inside such a value is named as a field of the place that the reader reached, whichever object inside lacks it: telling the two apart would need each struct's fields kept, and a library that holds a configuration to its kind's schema places such a fault there.
 
 use std::fmt;
-use std::str::FromStr;
 
 use runs::{Found, Pointer, Violation};
 use serde::de::value::{
@@ -189,7 +188,7 @@ const PAST_UNSIGNED: f64 = 18_446_744_073_709_551_616.0;
 /// The least whole number of 64 bits with a sign, -2 to the 63rd, as a double.
 const LEAST_SIGNED: f64 = -9_223_372_036_854_775_808.0;
 
-/// Returns the whole number that a double is, where it has no fraction and the whole number of 64 bits is exact, so that `1.0` is read as `1` (types §3).
+/// Returns the whole number that a double is, where it has no fraction and the whole number of 64 bits is exact, so that `1.0` is read as `1` (types §2.6).
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -232,11 +231,20 @@ impl<'de> IntoDeserializer<'de, Refused> for Key<'de> {
 }
 
 impl Key<'_> {
-    /// Returns the number that the key's text is, or the refusal of its text as what the visitor expected, keeping none of it.
-    fn parsed<N: FromStr>(self, expected: &dyn Expected) -> Result<N, Refused> {
-        self.0
-            .parse()
-            .map_err(|_| de::Error::invalid_type(Unexpected::Str(self.0), expected))
+    /// Returns the number that the key's text is, read as `serde_json` reads a key as a number: a text that opens with a digit or `-`, read by `serde_json`'s own reader of a number, with nothing after the number. Else it gives the refusal of its text as what the visitor expected, keeping none of it.
+    fn parsed<N: DeserializeOwned>(self, expected: &dyn Expected) -> Result<N, Refused> {
+        let refused = || de::Error::invalid_type(Unexpected::Str(self.0), expected);
+        if !self
+            .0
+            .starts_with(|first: char| first.is_ascii_digit() || first == '-')
+        {
+            return Err(refused());
+        }
+        let mut numbers = serde_json::Deserializer::from_str(self.0).into_iter::<N>();
+        match numbers.next() {
+            Some(Ok(number)) if numbers.byte_offset() == self.0.len() => Ok(number),
+            Some(_) | None => Err(refused()),
+        }
     }
 }
 
