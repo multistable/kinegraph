@@ -235,7 +235,7 @@ fn effect_of<'g>(graph: &'g Graph, id: &Name) -> Option<(&'g Node, &'g Effect)> 
     }
 }
 
-/// Returns what `settlement` of an attempt at the work of `effect`, of the node `node`, comes to (machine §5.3, errors §4).
+/// Returns what `settlement` of an attempt at the work of `effect` comes to (machine §5.3, errors §4).
 fn judged(effect: &Effect, settlement: &Settlement) -> Judged {
     match settlement {
         Settlement::Result(result) => match held(effect.main_validator(), result) {
@@ -279,7 +279,7 @@ fn failure_violation(effect: &Effect, failure: &Failure) -> Option<Violation> {
     let read = if effect.failures().contains_key(error_type) {
         effect.details_validator(error_type).map(Ok)
     } else if let Some(made) = EngineErrorType::of(error_type).filter(|made| made.in_a_failure()) {
-        // A row's schema is its type's in the published language, which the validator reads, as the tests that pass a failure of each row's type hold; one that it did not read is answered below as details that do not pass.
+        // A row's schema is its type's in the published language, which the validator reads, as `a_library_type_s_failure_is_held_to_its_row`, which passes a failure of each row's type, holds; one that it did not read is answered below as details that do not pass.
         row = row_details(made).map(|schema| Validator::new(&Value::Object(schema)));
         row.as_ref().map(Result::as_ref)
     } else {
