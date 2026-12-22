@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-rehearsal"
+description = "A rehearsal's pure core: the reader of a scenario, which holds its file to the scenario's published schema, reads it, checks its document beside the project's lock file, and holds what the scenario names to that document, or says the first thing that does not fit."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# A rehearsal reads no clock, draws nothing at random and opens no connection: what it
+# reads, a scenario's text, its document's and its project's lock file's, it is handed.
+# `check` parses each file as the check reads one, checks the document beside the lock file,
+# and gives the checked graph that a scenario is held to; `found` names the kind of value
+# that a violation found, where the reader describes one itself; `graphs` gives a node's
+# `Name`, a finding, and of which kinds an attempt can fail with each error type; `machine`
+# writes a violation from an unmet keyword, in the one place where every point of entry
+# writes one, and holds an error's details to what its type states, as it does for a run;
+# `output` gives the scenario's published schema, the one from which its contract's file is
+# written; `pointer` says where in a scenario a thing stands; `rehearsals` gives a
+# scenario's types and its refusal's; `runs` a violation, a given instant, which the
+# calendar judges, and a stand-in's failure; `validator` holds a scenario's value to that
+# schema, and a stand-in's payload to its port's; and `serde_json` holds the values that a
+# scenario carries.
+[dependencies]
+check.workspace = true
+found.workspace = true
+graphs.workspace = true
+machine.workspace = true
+output.workspace = true
+pointer.workspace = true
+rehearsals.workspace = true
+runs.workspace = true
+serde_json.workspace = true
+validator.workspace = true
