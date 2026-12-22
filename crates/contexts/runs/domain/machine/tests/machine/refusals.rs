@@ -239,11 +239,11 @@ fn an_expression_is_refused_where_it_reads_what_is_not_given() {
 
 /// A start is refused where its trigger's `input_mapping` reads a source other than `event`, the one source that a mapping is given (document §5, §7 item 14): named at the mapping's position, or at that of the expression in it, as an effect's configuration is.
 ///
-/// Scenario: a trigger whose `input_mapping` is the expression `input.n`; one whose mapping is an object, `{"order": event.id, "n": input.n}`; and one whose mapping is `event.id` alone; each with a transform after it, its start applied.
+/// Scenario: a trigger whose `input_mapping` is the expression `input.n`; one whose mapping is an object that reads, each under its own key and written out of their keys' order, `steps`, `space`, `secrets`, `run`, `now` and `input`, each source that a node's expression or the output may read and `secrets`, beside an `order` that reads `event.id`; and one whose mapping is `event.id` alone; each with a transform `t` after it, its start applied.
 ///
 /// Expected behavior:
 /// - the first is refused at `/nodes/0/with/input_mapping`, which reads `input`;
-/// - the second at `/nodes/0/with/input_mapping/n`, which reads `input`;
+/// - the second with the six reads, by their keys, each at `/nodes/0/with/input_mapping/<key>` and naming its source, and nothing of `order`;
 /// - the third is applied.
 #[test]
 fn a_trigger_s_mapping_is_refused_where_it_reads_a_source_other_than_event() {
@@ -257,16 +257,36 @@ fn a_trigger_s_mapping_is_refused_where_it_reads_a_source_other_than_event() {
             None,
         )
     };
-    let read = |position: &str| {
-        Some(NotApplied::NotCarriedOut(vec![NotCarriedOut::Source {
-            position: position.parse().unwrap(),
-            source: "input".to_owned(),
-        }]))
+    let source = |position: &str, source: &str| NotCarriedOut::Source {
+        position: position.parse().unwrap(),
+        source: source.to_owned(),
     };
     let whole = starting(json!({"$expr": "input.n"}));
-    assert_eq!(refusal(&whole), read("/nodes/0/with/input_mapping"));
-    let object = starting(json!({"order": {"$expr": "event.id"}, "n": {"$expr": "input.n"}}));
-    assert_eq!(refusal(&object), read("/nodes/0/with/input_mapping/n"));
+    assert_eq!(
+        refusal(&whole),
+        Some(NotApplied::NotCarriedOut(vec![source(
+            "/nodes/0/with/input_mapping",
+            "input"
+        )]))
+    );
+    let object = starting(json!({
+        "steps": {"$expr": "steps.t.output"},
+        "space": {"$expr": "space"},
+        "secrets": {"$expr": "secrets.key"},
+        "run": {"$expr": "run.id"},
+        "order": {"$expr": "event.id"},
+        "now": {"$expr": "now"},
+        "input": {"$expr": "input.n"}
+    }));
+    let sources = ["input", "now", "run", "secrets", "space", "steps"];
+    assert_eq!(
+        refusal(&object),
+        Some(NotApplied::NotCarriedOut(
+            (sources.iter())
+                .map(|key| source(&format!("/nodes/0/with/input_mapping/{key}"), key))
+                .collect()
+        ))
+    );
     assert_eq!(refusal(&starting(json!({"$expr": "event.id"}))), None);
 }
 

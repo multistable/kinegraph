@@ -194,7 +194,7 @@ impl fmt::Display for NotCarriedOut {
     }
 }
 
-/// Returns nothing where this build carries out all that `graph` holds, or each thing that it does not, node by node in the document's order: each node's own, then the guards of the edges that enter it, and last the output. Of a trigger, the expressions of its `input_mapping` whose reads name a source other than `event`, in the order in which the document writes them; of a transform's value and of the output, the expressions come in the order in which the document writes them; of a choice, its cases' guards in their order; of an effect, the expressions of its configuration by their fields' names, since the graph keeps no order in which they were written, then `exhausted: hold`, then its kind's schemas.
+/// Returns nothing where this build carries out all that `graph` holds, or each thing that it does not, node by node in the document's order: each node's own, then the guards of the edges that enter it, and last the output. Of a trigger's `input_mapping`, whose reads may name `event` alone, of a transform's value and of the output, the expressions come with an object's members by their keys, since the graph keeps no order in which they were written, and a list's items in their order; of a choice, its cases' guards in their order; of an effect, the expressions of its configuration by their fields' names, for the same reason, and within a field as a mapping's do, then `exhausted: hold`, then its kind's schemas.
 pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
     let mut things = Vec::new();
     for (place, node) in graph.nodes().iter().enumerate() {
