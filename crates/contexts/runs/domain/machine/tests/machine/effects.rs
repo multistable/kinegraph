@@ -175,8 +175,8 @@ fn an_effect_asks_for_its_first_attempt_with_its_configuration_worked_out() {
 ///
 /// Expected behavior:
 /// - the first fails with `expression.failed` at `/nodes/1/with/a~1b~0c`, the field's name written as RFC 6901 writes a token;
-/// - the second with `config.violated`, whose `details` are `{"at": "/cents", "expected": "\"type\": \"integer\"", "found": "string"}`;
-/// - the third with `config.violated` at `/order_id`, expecting `"required": ["order_id"]`, with `missing` found;
+/// - the second with `config.violated`, whose `details` are `{"at": "/cents", "expected": "an integer", "found": "string"}`;
+/// - the third with `config.violated` at `/order_id`, expecting "this key, which is required", with `missing` found;
 /// - the fourth with the violation of the second, at `/cents`, which comes first in the validator's order, before `/order_id`;
 /// - in each, no `run` is asked for, no job is open, and the run fails with `run.unanswered_failure`.
 #[test]
@@ -192,19 +192,19 @@ fn an_effect_whose_configuration_cannot_be_worked_out_or_does_not_pass_fails_bef
             "a text where an integer is taken",
             json!({"order_id": {"$expr": "input.order"}, "cents": {"$expr": "input.cents"}}),
             EngineErrorType::ConfigViolated,
-            json!({"at": "/cents", "expected": "\"type\": \"integer\"", "found": "string"}),
+            json!({"at": "/cents", "expected": "an integer", "found": "string"}),
         ),
         (
             "a required field left out",
             json!({"order_id": {"$expr": "input.none"}}),
             EngineErrorType::ConfigViolated,
-            json!({"at": "/order_id", "expected": "\"required\": [\"order_id\"]", "found": "missing"}),
+            json!({"at": "/order_id", "expected": "this key, which is required", "found": "missing"}),
         ),
         (
             "two keywords unmet",
             json!({"order_id": {"$expr": "input.none"}, "cents": {"$expr": "input.cents"}}),
             EngineErrorType::ConfigViolated,
-            json!({"at": "/cents", "expected": "\"type\": \"integer\"", "found": "string"}),
+            json!({"at": "/cents", "expected": "an integer", "found": "string"}),
         ),
     ];
     for (case, with, error_type, details) in cases {
