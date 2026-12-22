@@ -2,6 +2,8 @@
 //! What a worker is handed: one attempt at a job (worker §2).
 //!
 //! An attempt is named by the job's key and its own number. The key, the run's id and the firing's tag are each a type of their own over the text in which the machine writes it, and a worker reads no part out of any of them: it sends the key back as it was handed it, and writes the run's id in its logs as it is written and the tag as its SHA-256 (worker §2). The deadline is an [`Instant`], written in its one form. The work that the attempt is for is a closed set of cases, of which an effect's firing is the one that a worker is handed here. Worker §1 names three more: a turn of a process, which is given its state and an event beside its configuration; a job that a process asked for, which is handed the fields that an effect's firing is; and a provider's upkeep, which names a namespace in place of a kind and a firing. The fields that every case shares are written once, on the [`Job`].
+//!
+//! A job is written through a form of its own, which borrows from it, and read through the same form, which then owns what it holds: so it is read as it is written, and a member that it does not know is read past (API §9).
 
 use std::borrow::Cow;
 use std::num::NonZeroU32;
@@ -130,44 +132,45 @@ enum Written<'a> {
 }
 
 /// An attempt at an effect's work, as a worker is handed it.
-#[derive(Serialize, JsonSchema)]
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(expecting = "a job")]
 struct EffectJob<'a> {
     /// The job's key (machine §4), the same for every attempt at the job. Work that must happen once is made safe to repeat by it.
-    key: &'a JobKey,
+    key: Cow<'a, JobKey>,
     /// The attempt's number, from 1. With `key` it names the attempt in the calls that follow.
     attempt: NonZeroU32,
     /// The kind whose code is asked for.
-    kind: &'a KindName,
+    kind: Cow<'a, KindName>,
     /// The kind's version.
-    version: &'a KindVersion,
+    version: Cow<'a, KindVersion>,
     /// The run's id.
-    run: &'a RunId,
+    run: Cow<'a, RunId>,
     /// The firing's node.
-    node: &'a Name,
+    node: Cow<'a, Name>,
     /// The firing's tag (machine §4), which a worker writes in its logs as its SHA-256.
-    tag: &'a Tag,
+    tag: Cow<'a, Tag>,
     /// The run's space.
-    space: &'a Space,
+    space: Cow<'a, Space>,
     /// What the work is given.
     given: Given<'a>,
     /// The connection that the node names, where it names one (providers §3).
     #[serde(skip_serializing_if = "Option::is_none")]
-    connection: Option<&'a ConnectionName>,
+    connection: Option<Cow<'a, ConnectionName>>,
     /// Each read of a secret in the configuration, whose value the worker puts at its position.
-    secrets: &'a [SecretRead],
+    secrets: Cow<'a, [SecretRead]>,
     /// The instant by which the attempt must be settled, in the form of RFC 3339, in UTC and written with `Z`.
-    deadline: &'a Instant,
+    deadline: Instant,
     /// The trace under which the runner asked for the attempt, as version `00` of the W3C's Trace Context writes it in `traceparent`: the version, the trace's id, the parent's id and the flags, in lower-case hexadecimal, joined by hyphens. The worker's spans join it.
     #[schemars(pattern(r"^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"))]
-    trace: &'a str,
+    trace: Cow<'a, str>,
 }
 
 /// What an effect's work is given.
-#[derive(Serialize, JsonSchema)]
+#[derive(Serialize, Deserialize, JsonSchema)]
 #[schemars(rename = "EffectGiven")]
 struct Given<'a> {
     /// The node's configuration, as it was resolved when the firing started, the same at every attempt. Each position that a secret fills holds null.
-    config: &'a Map<String, Value>,
+    config: Cow<'a, Map<String, Value>>,
 }
 
 impl Job {
@@ -184,27 +187,68 @@ impl Job {
                 connection,
                 secrets,
             } => Written::Effect(EffectJob {
-                key: &self.key,
+                key: Cow::Borrowed(&self.key),
                 attempt: self.attempt,
-                kind,
-                version,
-                run,
-                node,
-                tag,
-                space: &self.space,
-                given: Given { config },
-                connection: connection.as_ref(),
-                secrets,
-                deadline: &self.deadline,
-                trace: &self.trace,
+                kind: Cow::Borrowed(kind),
+                version: Cow::Borrowed(version),
+                run: Cow::Borrowed(run),
+                node: Cow::Borrowed(node),
+                tag: Cow::Borrowed(tag),
+                space: Cow::Borrowed(&self.space),
+                given: Given {
+                    config: Cow::Borrowed(config),
+                },
+                connection: connection.as_ref().map(Cow::Borrowed),
+                secrets: Cow::Borrowed(secrets),
+                deadline: self.deadline,
+                trace: Cow::Borrowed(&self.trace),
             }),
         }
+    }
+}
+
+impl Written<'_> {
+    /// Returns the job that the form holds, which then owns all of it.
+    fn job(self) -> Job {
+        match self {
+            Self::Effect(job) => Job {
+                key: job.key.into_owned(),
+                attempt: job.attempt,
+                space: job.space.into_owned(),
+                work: Work::Effect {
+                    kind: job.kind.into_owned(),
+                    version: job.version.into_owned(),
+                    run: job.run.into_owned(),
+                    node: job.node.into_owned(),
+                    tag: job.tag.into_owned(),
+                    config: job.given.config.into_owned(),
+                    connection: job.connection.map(Cow::into_owned),
+                    secrets: job.secrets.into_owned(),
+                },
+                deadline: job.deadline,
+                trace: job.trace.into_owned(),
+            },
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for Written<'_> {
+    /// Reads the form of its one case, an effect's work, so that a refusal names what in that form is wrong.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        EffectJob::deserialize(deserializer).map(Self::Effect)
     }
 }
 
 impl Serialize for Job {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         self.written().serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for Job {
+    /// Reads a job through the form that it is written in, so each of its names, its instant and each read of a secret is read through the reader that makes it.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Written::deserialize(deserializer).map(Written::job)
     }
 }
 

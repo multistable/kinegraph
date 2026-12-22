@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A space's name and a secret's, read back from JSON through the reader that makes them.
+//! A space's name, a secret's and a connection's, read back from JSON through the reader that makes them.
 
-use kinegraph_access::{SecretName, Space};
+use kinegraph_access::{ConnectionName, SecretName, Space};
 use serde_json::{Value, json};
+
+use crate::connection_texts::{admitted, refused};
 
 /// Returns `value` read as `T`, or none where it is refused.
 fn read<T: serde::de::DeserializeOwned>(value: Value) -> Option<T> {
@@ -37,5 +39,26 @@ fn a_text_that_the_reader_refuses_is_refused_as_json() {
             read::<SecretName>(json!(text)).is_none(),
             "{text:?} as a secret"
         );
+    }
+}
+
+/// A connection's name is read from JSON through the reader that makes it, so it reads what that reader takes and refuses what it refuses.
+///
+/// Scenario: each admitted and each refused text of `connection_texts.rs` is read from JSON as a connection's name, 128 and 129 characters of two bytes each among them.
+///
+/// Expected behavior:
+/// - each admitted text is read, and holds the text as it was written;
+/// - each refused text is refused.
+#[test]
+fn a_connection_is_read_as_its_reader_reads_it() {
+    for text in admitted() {
+        let name = read::<ConnectionName>(json!(text));
+        assert_eq!(
+            name.as_ref().map(ConnectionName::as_str),
+            Some(text.as_str())
+        );
+    }
+    for text in refused() {
+        assert!(read::<ConnectionName>(json!(text)).is_none(), "{text:?}");
     }
 }

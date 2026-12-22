@@ -5,7 +5,8 @@ use std::borrow::Cow;
 use std::num::NonZeroU32;
 
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
-use serde::{Deserialize, Serialize, Serializer};
+use serde::de::{Error as _, Unexpected};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 use graphs::One;
@@ -33,7 +34,7 @@ pub enum Settlement {
     Failure(Failure),
 }
 
-/// What `settle` answers: what became of the settlement.
+/// What `settle` answers: what became of the settlement. It is read through the form that it is written in: a verdict that is none of the four is refused, and so is `violated` with no violation beside it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SettleReply {
     /// The attempt is settled as the worker said.
@@ -86,8 +87,11 @@ struct SettleFailure<'a> {
 }
 
 /// What `settle` answers: a verdict, and the violation beside `violated` alone.
-#[derive(Serialize, JsonSchema)]
-#[serde(untagged)]
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(
+    untagged,
+    expecting = "a verdict of `settle`: `accepted`, `ended`, `unknown`, or `violated` beside a violation"
+)]
 #[schemars(rename = "SettleReply")]
 enum WrittenReply<'a> {
     /// A settlement that was taken, or that changes nothing.
@@ -97,23 +101,23 @@ enum WrittenReply<'a> {
 }
 
 /// What `settle` answers where the settlement was taken, or changes nothing.
-#[derive(Serialize, JsonSchema)]
+#[derive(Serialize, Deserialize, JsonSchema)]
 struct SettleReplyVerdict {
     /// What became of the settlement.
     verdict: SettleVerdict,
 }
 
 /// What `settle` answers where what was settled did not pass.
-#[derive(Serialize, JsonSchema)]
+#[derive(Serialize, Deserialize, JsonSchema)]
 struct SettleReplyViolated<'a> {
     /// `violated`: what was settled did not pass, and the attempt failed.
     verdict: Violated,
     /// Why what was settled did not pass.
-    violation: &'a Violation,
+    violation: Cow<'a, Violation>,
 }
 
 /// What became of a settlement that was taken, or that changes nothing.
-#[derive(Clone, Copy, Serialize, JsonSchema)]
+#[derive(Clone, Copy, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 enum SettleVerdict {
     /// The attempt is settled as the worker said.
@@ -131,6 +135,21 @@ struct Violated;
 impl Serialize for Violated {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_str("violated")
+    }
+}
+
+impl<'de> Deserialize<'de> for Violated {
+    /// Reads the one text `violated`, and refuses every other.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = Cow::<str>::deserialize(deserializer)?;
+        if text == "violated" {
+            Ok(Self)
+        } else {
+            Err(D::Error::invalid_value(
+                Unexpected::Str(&text),
+                &"`violated`",
+            ))
+        }
     }
 }
 
@@ -188,10 +207,26 @@ impl Serialize for SettleReply {
             Self::Unknown => verdict(SettleVerdict::Unknown),
             Self::Violated(violation) => WrittenReply::Violated(SettleReplyViolated {
                 verdict: Violated,
-                violation,
+                violation: Cow::Borrowed(violation),
             }),
         };
         written.serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for SettleReply {
+    /// Reads a reply through the form that it is written in.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(match WrittenReply::deserialize(deserializer)? {
+            WrittenReply::Verdict(SettleReplyVerdict { verdict }) => match verdict {
+                SettleVerdict::Accepted => Self::Accepted,
+                SettleVerdict::Ended => Self::Ended,
+                SettleVerdict::Unknown => Self::Unknown,
+            },
+            WrittenReply::Violated(SettleReplyViolated { violation, .. }) => {
+                Self::Violated(violation.into_owned())
+            }
+        })
     }
 }
 
