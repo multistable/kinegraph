@@ -259,21 +259,8 @@ fn formed(
     reading: &Reading<'_>,
     stands: Stands,
 ) {
-    match formed {
-        Formed::Literal(_) => {}
-        Formed::Expression(expression) => {
-            self::expression(findings, at, expression.parsed(), reading, stands);
-        }
-        Formed::Object(members) => {
-            for (key, member) in members {
-                self::formed(findings, &at.key(key), member, reading, stands);
-            }
-        }
-        Formed::List(items) => {
-            for (index, item) in items.iter().enumerate() {
-                self::formed(findings, &at.index(index), item, reading, stands);
-            }
-        }
+    for (at, expression) in formed.expressions(at) {
+        self::expression(findings, &at, expression.parsed(), reading, stands);
     }
 }
 

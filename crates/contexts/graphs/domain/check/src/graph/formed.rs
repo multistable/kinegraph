@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 
 use jsonata::Path;
+use pointer::Pointer;
 use predicate::Predicate;
 use serde_json::{Map, Value};
 
@@ -47,6 +48,38 @@ pub enum Guard {
 }
 
 impl Formed {
+    /// Returns each expression of the value, which stands at `at`, with its position: the value
+    /// itself where it is one, and each in an object or a list at its own, the members in the
+    /// order of their keys and the items in theirs. A literal holds none.
+    pub fn expressions(&self, at: &Pointer) -> impl Iterator<Item = (Pointer, &Expression)> {
+        let mut expressions = Vec::new();
+        self.expressions_into(at, &mut expressions);
+        expressions.into_iter()
+    }
+
+    /// Puts in `expressions` each expression of the value, which stands at `at`, as
+    /// [`Formed::expressions`] gives them.
+    fn expressions_into<'f>(
+        &'f self,
+        at: &Pointer,
+        expressions: &mut Vec<(Pointer, &'f Expression)>,
+    ) {
+        match self {
+            Self::Literal(_) => {}
+            Self::Expression(expression) => expressions.push((at.clone(), expression)),
+            Self::Object(members) => {
+                for (key, member) in members {
+                    member.expressions_into(&at.key(key), expressions);
+                }
+            }
+            Self::List(items) => {
+                for (index, item) in items.iter().enumerate() {
+                    item.expressions_into(&at.index(index), expressions);
+                }
+            }
+        }
+    }
+
     /// Returns the value as the document writes it, each object in which an expression stands
     /// with its members in the order of their keys, as [`Formed::Object`] holds them, each
     /// expression as an object with the one key `$expr`. Nothing reads a value so at a run, where
