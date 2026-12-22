@@ -92,11 +92,10 @@ pub(super) fn judge(
         .as_ref()
         .and_then(|config| super::config::read(findings, &config_at, config, Reading::Config));
     let config = config.filter(|config| configuration(findings, &config_at, config));
-    let ports_at = at.key("ports");
     let mut main = None;
     if let Ok(ports) = findings.required(at, object, Object::Effect, "ports") {
         let config = config.as_ref().map(|config| (&config_at, config));
-        main = self::ports(findings, &ports_at, ports, config);
+        main = self::ports(findings, &at.key("ports"), ports, config);
     }
     if let Some(failures) = object.get("failures") {
         self::failures(findings, &at.key("failures"), failures, namespace);
@@ -110,9 +109,7 @@ pub(super) fn judge(
     findings.one_of(at, object, "connection", &CONNECTION).ok();
     if let Some(examples) = object.get("examples") {
         let config = validator.as_ref().filter(|_| !findings.within(&config_at));
-        let main_at = ports_at.key("main").key("schema");
-        let main = main.as_ref().filter(|_| !findings.within(&main_at));
-        let holding = Holding::of(object, config, main);
+        let holding = Holding::of(object, config, main.as_ref());
         list(
             findings,
             &at.key("examples"),
@@ -164,7 +161,8 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
 /// `closes` or `cap`; and each `x-stated-by` in that schema, alone in its position, against
 /// `config` where its fields were read (manifest §3, §7, 5 and 8). Where that schema leaves a
 /// position to the node, each `$schema` in it is the one text of [`DRAFT`]. Returns the
-/// validator of `main`'s schema, where it was read.
+/// validator of `main`'s schema, where it was read: none where a finding stands at or inside
+/// it.
 fn ports(
     findings: &mut Findings,
     at: &Pointer,
