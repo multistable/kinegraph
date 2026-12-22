@@ -54,7 +54,7 @@ pub fn ending(graph: &Graph, state: &State) -> Option<Ended> {
         });
     };
     Some(
-        match resolve(written, &output(), &output_sources(graph, state)) {
+        match resolve(&written.written(), &output(), &output_sources(graph, state)) {
             Ok(Some(output)) => Ended::Completed { output },
             Ok(None) => Ended::Failed {
                 error: errors::no_output(&output()),

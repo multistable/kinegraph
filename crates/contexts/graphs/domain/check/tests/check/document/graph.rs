@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a graph shows of the document that the check took: its nodes in order, each with its
 //! shape and its ports, its edges by the nodes and ports that they join, each node's join and
-//! what its failure does as they hold, and what the document writes as it writes it; and that
-//! a document with a finding gives no graph.
+//! what its failure does as they hold, each guard and each value that may be an expression by
+//! its form, and a schema as the document writes it; and that a document with a finding gives no
+//! graph.
 
 use graphs::{Join, Name, OnError};
 use kinegraph_check::{Node, Shape};
 use serde_json::{Value, json};
 
-use crate::document::{changed, checked, document, found};
+use crate::document::{changed, checked, document, form, found, guarded};
 
 /// Returns the name of a node or a port.
 fn name(name: &str) -> Name {
@@ -27,7 +28,8 @@ fn ids<'n>(nodes: impl Iterator<Item = &'n Node>) -> Vec<&'n str> {
 /// edges enter is checked.
 ///
 /// Expected behavior:
-/// - it is a graph, of the document's name, its `input_schema` and its `output`, as written;
+/// - it is a graph, of the document's name, its `input_schema` as written, and its `output` by
+///   its form: an object whose one member is an expression;
 /// - its nodes are `start`, `amount`, `route`, `hold` and `done`, in that order, and `route` is
 ///   found by its id, of the kind `switch` at version `1`; no node is found by an id that the
 ///   document does not hold;
@@ -38,8 +40,8 @@ fn a_document_of_the_four_kinds_is_a_graph_of_its_nodes_in_order() {
     let graph = checked(&document()).unwrap();
     assert_eq!(graph.name().0, "refunds");
     assert_eq!(graph.input_schema(), json!({"type": "object"}).as_object());
-    let output = json!({"done": {"$expr": "steps.done.output.value"}});
-    assert_eq!(graph.output(), Some(&output));
+    let output = json!({"object": [["done", {"expression": "steps.done.output.value"}]]});
+    assert_eq!(graph.output().map(form), Some(output));
     assert_eq!(
         ids(graph.nodes().iter()),
         ["start", "amount", "route", "hold", "done"]
@@ -67,14 +69,14 @@ fn a_document_of_the_four_kinds_is_a_graph_of_its_nodes_in_order() {
 }
 
 /// A node's ports are a choice's cases' in their order and then its default, each once, and
-/// `main` of any other node.
+/// `main` of any other node; and then `error`, of every node.
 ///
 /// Scenario: the switch of the document is given a second case, `small`, which its default
 /// names too, and a third, `medium`, whose edge enters the wait, which names its join.
 ///
 /// Expected behavior:
-/// - the switch's ports are `large`, `small` and `medium`;
-/// - the start's, the transform's and the wait's are `main`.
+/// - the switch's ports are `large`, `small`, `medium` and `error`;
+/// - the start's, the transform's and the wait's are `main` and `error`.
 #[test]
 fn a_choice_s_ports_are_its_cases_and_its_default_each_once() {
     let cases = json!([
@@ -89,39 +91,38 @@ fn a_choice_s_ports_are_its_cases_and_its_default_each_once() {
     let ports = |id: &str| graph.node(&name(id)).unwrap().ports().to_vec();
     assert_eq!(
         ports("route"),
-        [name("large"), name("small"), name("medium")]
+        [name("large"), name("small"), name("medium"), name("error")]
     );
     for id in ["start", "amount", "hold"] {
-        assert_eq!(ports(id), [name("main")]);
+        assert_eq!(ports(id), [name("main"), name("error")]);
     }
 }
 
 /// A node gives its join and what its failure does as they hold: as the document states them,
-/// or as document §2 has them where it leaves them out. It gives its own guard and its
-/// configuration as the document writes them, and none where it writes none.
+/// or as document §2 has them where it leaves them out. It gives its own guard by its form, and
+/// none where it writes none.
 ///
-/// Scenario: the last transform states `any_success`, and is given a guard and `on_error:
-/// continue`; the start states none of the four.
+/// Scenario: the last transform states `any_success`, and is given a guard, a predicate, and
+/// `on_error: continue`; the start states none of the three.
 ///
 /// Expected behavior:
-/// - the transform's join is `any_success`, its guard and its configuration are as written,
-///   and its failure continues;
-/// - the start's join is `all_success` and its failure fails the run; it has no guard and no
-///   configuration.
+/// - the transform's join is `any_success`, its guard a predicate of the subject
+///   `input.cents`, and its failure continues;
+/// - the start's join is `all_success` and its failure fails the run; it has no guard.
 #[test]
-fn a_node_gives_its_join_and_failure_as_they_hold_and_its_guard_and_configuration_as_written() {
+fn a_node_gives_its_join_and_failure_as_they_hold_and_its_guard_by_its_form() {
     let guard = json!({"op": "is_truthy", "subject": "input.cents"});
     let document = changed(document(), "/nodes/4/when", Some(guard.clone()));
     let document = changed(document, "/nodes/4/on_error", Some(json!("continue")));
     let graph = checked(&document).unwrap();
     let done = graph.node(&name("done")).unwrap();
     assert_eq!(done.join(), Join::AnySuccess);
-    assert_eq!(done.when(), Some(&guard));
+    let predicate = json!({"predicate": ["input.cents"]});
+    assert_eq!(done.when().map(guarded), Some(predicate));
     assert_eq!(done.on_error(), OnError::Continue);
-    assert_eq!(done.with(), json!({"value": true}).as_object());
     let start = graph.node(&name("start")).unwrap();
-    let held = (start.join(), start.when(), start.on_error(), start.with());
-    assert_eq!(held, (Join::AllSuccess, None, OnError::FailRun, None));
+    let held = (start.join(), start.when(), start.on_error());
+    assert_eq!(held, (Join::AllSuccess, None, OnError::FailRun));
 }
 
 /// Each join and each `on_error` that a node states is given as the one of that name: the
@@ -161,17 +162,20 @@ fn each_join_and_each_on_error_is_given_as_the_one_of_its_name() {
 
 /// A whole number that the document writes leaves the graph as one, with no fraction.
 ///
-/// Scenario: the document, whose wait lasts `86400` seconds, is checked, and the wait's
-/// configuration is written by `serde_json`.
+/// Scenario: the last transform's value is `{"seconds": 86400}`, and the value that the graph
+/// gives, written as the document writes it, is written by `serde_json`.
 ///
 /// Expected behavior:
-/// - it is written `{"duration_seconds":86400}`, and not `86400.0`.
+/// - it is written `{"seconds":86400}`, and not `86400.0`.
 #[test]
 fn a_whole_number_leaves_the_graph_whole() {
-    let graph = checked(&document()).unwrap();
-    let hold = graph.node(&name("hold")).unwrap();
-    let written = serde_json::to_string(hold.with().unwrap()).unwrap();
-    assert_eq!(written, r#"{"duration_seconds":86400}"#);
+    let value = json!({"seconds": 86400});
+    let graph = checked(&changed(document(), "/nodes/4/with/value", Some(value))).unwrap();
+    let Shape::Transform(done) = graph.node(&name("done")).unwrap().shape() else {
+        panic!("done is no transform");
+    };
+    let written = serde_json::to_string(&done.value().written()).unwrap();
+    assert_eq!(written, r#"{"seconds":86400}"#);
 }
 
 /// A document with a finding gives no graph, though every field that a graph is made of was
@@ -192,14 +196,14 @@ fn a_document_with_a_finding_gives_no_graph_though_every_field_was_read() {
 }
 
 /// A node's in-edges, and its out-edges by port, come in the document's order, each with the
-/// port that it leaves, `main` where the document leaves it out, and its guard as written.
+/// port that it leaves, `main` where the document leaves it out, and its guard by its form.
 ///
 /// Scenario: the edge from the wait to the last transform is given a guard, and a second edge
 /// from the switch's `small` port enters the wait, which names its join.
 ///
 /// Expected behavior:
 /// - the last transform's in-edges leave `route` by `small` and `hold` by `main`, the second
-///   with its guard;
+///   with its guard, an expression;
 /// - the switch's out-edges on `small` enter `done` and then `hold`, and on `large` enter
 ///   `hold`; a port that it does not have has none.
 #[test]
@@ -211,12 +215,13 @@ fn a_node_s_edges_come_in_the_document_s_order_with_their_guards() {
     let graph = checked(&changed(document, "/edges/5", Some(small))).unwrap();
     let entering: Vec<_> = graph
         .in_edges(&name("done"))
-        .map(|edge| (edge.from().0.as_str(), edge.port().0.as_str(), edge.when()))
+        .map(|edge| {
+            let when = edge.when().map(guarded);
+            (edge.from().0.as_str(), edge.port().0.as_str(), when)
+        })
         .collect();
-    assert_eq!(
-        entering,
-        [("route", "small", None), ("hold", "main", Some(&guard))]
-    );
+    let when = Some(json!({"expression": "steps.hold.successful"}));
+    assert_eq!(entering, [("route", "small", None), ("hold", "main", when)]);
     let leaving = |port: &str| -> Vec<String> {
         let edges = graph.out_edges(&name("route"), &name(port));
         edges.map(|edge| edge.to().0.clone()).collect()

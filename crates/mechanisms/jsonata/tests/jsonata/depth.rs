@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! How deep a tree is counted: on the expression as `JSONata`'s grammar reads it, each form at a known depth above what it takes.
 
-use kinegraph_jsonata::{Expression, MOST_DEPTH, Refusal};
+use kinegraph_jsonata::{Expression, Refusal};
 
+use crate::BOUNDS;
 use crate::texts::{lists, within};
 
 /// Where a form takes its operand, in the forms below.
@@ -104,12 +105,12 @@ const BINDINGS: [(&str, &str, usize); 9] = [
 #[test]
 fn each_form_stands_above_its_operand_as_the_grammar_reads_it() {
     for (form, above) in FORMS {
-        let at = form.replace(HOLE, &lists(MOST_DEPTH - above));
-        let past = form.replace(HOLE, &lists(MOST_DEPTH + 1 - above));
+        let at = form.replace(HOLE, &lists(BOUNDS.depth - above));
+        let past = form.replace(HOLE, &lists(BOUNDS.depth + 1 - above));
 
-        assert_eq!(Expression::parse(&at).err(), None, "{form}");
+        assert_eq!(Expression::parse(&at, BOUNDS).err(), None, "{form}");
         assert_eq!(
-            Expression::parse(&past).err(),
+            Expression::parse(&past, BOUNDS).err(),
             Some(Refusal::Deep),
             "{form}"
         );
@@ -126,12 +127,12 @@ fn each_form_stands_above_its_operand_as_the_grammar_reads_it() {
 #[test]
 fn a_path_counts_one_where_its_steps_are_names_alone() {
     for (path, deep) in PATHS {
-        let at = within("[", path, "]", MOST_DEPTH - deep);
-        let past = within("[", path, "]", MOST_DEPTH + 1 - deep);
+        let at = within("[", path, "]", BOUNDS.depth - deep);
+        let past = within("[", path, "]", BOUNDS.depth + 1 - deep);
 
-        assert_eq!(Expression::parse(&at).err(), None, "{path}");
+        assert_eq!(Expression::parse(&at, BOUNDS).err(), None, "{path}");
         assert_eq!(
-            Expression::parse(&past).err(),
+            Expression::parse(&past, BOUNDS).err(),
             Some(Refusal::Deep),
             "{path}"
         );
@@ -148,12 +149,12 @@ fn a_path_counts_one_where_its_steps_are_names_alone() {
 #[test]
 fn the_name_of_a_called_function_is_an_operand() {
     for (text, deep) in OPERANDS {
-        let at = within("[", text, "]", MOST_DEPTH - deep);
-        let past = within("[", text, "]", MOST_DEPTH + 1 - deep);
+        let at = within("[", text, "]", BOUNDS.depth - deep);
+        let past = within("[", text, "]", BOUNDS.depth + 1 - deep);
 
-        assert_eq!(Expression::parse(&at).err(), None, "{text}");
+        assert_eq!(Expression::parse(&at, BOUNDS).err(), None, "{text}");
         assert_eq!(
-            Expression::parse(&past).err(),
+            Expression::parse(&past, BOUNDS).err(),
             Some(Refusal::Deep),
             "{text}"
         );
@@ -171,12 +172,12 @@ fn the_name_of_a_called_function_is_an_operand() {
 fn a_binding_adds_nothing() {
     for (with, without, deep) in BINDINGS {
         for text in [with, without] {
-            let at = within("[", text, "]", MOST_DEPTH - deep);
-            let past = within("[", text, "]", MOST_DEPTH + 1 - deep);
+            let at = within("[", text, "]", BOUNDS.depth - deep);
+            let past = within("[", text, "]", BOUNDS.depth + 1 - deep);
 
-            assert_eq!(Expression::parse(&at).err(), None, "{text}");
+            assert_eq!(Expression::parse(&at, BOUNDS).err(), None, "{text}");
             assert_eq!(
-                Expression::parse(&past).err(),
+                Expression::parse(&past, BOUNDS).err(),
                 Some(Refusal::Deep),
                 "{text}"
             );
@@ -195,19 +196,19 @@ fn a_binding_adds_nothing() {
 #[test]
 fn a_chain_of_one_operator_is_grouped_as_the_grammar_groups_it() {
     let texts = [
-        within("[", "a & b & c", "]", MOST_DEPTH - 3),
-        within("[", "a & b & c & d", "]", MOST_DEPTH - 3),
-        format!("a & b & {}", lists(MOST_DEPTH - 1)),
-        format!("a & b & {}", lists(MOST_DEPTH)),
-        format!("$a := $b := {}", lists(MOST_DEPTH - 2)),
-        format!("$a := $b := {}", lists(MOST_DEPTH - 1)),
-        within("[", "$a := $b := (c & d & e)", "]", MOST_DEPTH - 5),
-        within("[", "$a := $b := (c & d & e)", "]", MOST_DEPTH - 4),
+        within("[", "a & b & c", "]", BOUNDS.depth - 3),
+        within("[", "a & b & c & d", "]", BOUNDS.depth - 3),
+        format!("a & b & {}", lists(BOUNDS.depth - 1)),
+        format!("a & b & {}", lists(BOUNDS.depth)),
+        format!("$a := $b := {}", lists(BOUNDS.depth - 2)),
+        format!("$a := $b := {}", lists(BOUNDS.depth - 1)),
+        within("[", "$a := $b := (c & d & e)", "]", BOUNDS.depth - 5),
+        within("[", "$a := $b := (c & d & e)", "]", BOUNDS.depth - 4),
     ];
 
     let refused: Vec<_> = texts
         .iter()
-        .map(|text| Expression::parse(text).err())
+        .map(|text| Expression::parse(text, BOUNDS).err())
         .collect();
 
     let deep = Some(Refusal::Deep);

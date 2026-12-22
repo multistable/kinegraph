@@ -9,11 +9,25 @@ use graphs::{KindName, KindVersion, Name};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
-use crate::findings::{Findings, Form, NO_EXPRESSION, Object, expression};
+use crate::findings::{Findings, Object};
+use crate::forms::{self, Form, NO_EXPRESSION, form, guard, optional, path_text};
 use crate::graph::{Case, Choice, DurationSeconds, Mode, Shape, Transform, Trigger, Wait};
 
 /// A node's ports, each once, with where a finding of it points.
 pub(crate) type Ports = Vec<(Name, Pointer)>;
+
+/// What the judgment of a node's configuration gives: its ports, where each was read, and its
+/// shape, where every field that the shape holds was taken.
+#[derive(Debug)]
+pub(crate) struct Judged {
+    /// The node's ports, each once, with where a finding of it points; none where a port's name
+    /// is refused, or the configuration is no object, so that no edge is judged by ports half
+    /// read.
+    pub(crate) ports: Option<Ports>,
+    /// The node's shape, with what the machine reads of its work; none where a field that it
+    /// holds was refused.
+    pub(crate) shape: Option<Shape>,
+}
 
 /// A kind that this build checks: four of kinegraph's own, each at version `1`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -115,118 +129,89 @@ impl Core {
         }
     }
 
-    /// Returns how a node of the kind does its work, with what the machine reads of it, from
-    /// `with`, its configuration as the check judged it: none where it lacks what the shape
-    /// holds, which the check has refused.
-    pub(crate) fn shape(self, with: &Map<String, Value>) -> Option<Shape> {
-        let schema = |field: &str| with.get(field).and_then(Value::as_object).cloned();
-        match self {
-            Self::OnStart => Some(Shape::Trigger(Trigger {
-                event_schema: schema("event_schema"),
-                input_mapping: with.get("input_mapping").cloned(),
-            })),
-            Self::Transform => Some(Shape::Transform(Transform {
-                value: with.get("value")?.clone(),
-                value_schema: schema("value_schema"),
-            })),
-            Self::Switch => choice(with).map(Shape::Choice),
-            Self::Wait => Some(Shape::Wait(Wait {
-                duration_seconds: duration(with.get("duration_seconds")?)?,
-            })),
-        }
-    }
-
     /// Judges `with`, a node's configuration at `at`, as the kind takes it, and returns the
-    /// node's ports, each once, with where a finding of it points: of a switch, at the first
-    /// case or the default that names it, in the order written; of the others, `main`, at the
-    /// node. None where a port's name is refused, or the configuration is no object, so that
-    /// no edge is judged by ports half read. `with` is an empty object where the node writes
+    /// node's ports, each once, with where a finding of it points, and its shape, each as it was
+    /// judged: of a switch, the ports at the first case or the default that names each, in the
+    /// order written; of the others, `main`, at the node; and then `error`, at the node, which
+    /// every node that settles once has (foundations §2.3). `with` is an empty object where the node writes
     /// none, at the node.
     pub(crate) fn configuration(
         self,
         findings: &mut Findings,
         at: &Pointer,
         with: &Value,
-    ) -> Option<Ports> {
+    ) -> Judged {
         let what = Object::Configuration(self.name());
-        let main = Some(vec![(Name("main".to_owned()), at.clone())]);
         let takes: &[&str] = match self {
             Self::OnStart => &["event_schema", "input_mapping"],
             Self::Transform => &["value", "value_schema"],
             Self::Switch => &["cases", "default_port", "mode"],
             Self::Wait => &["duration_seconds", "until"],
         };
-        let object = findings.object(at, with, what, takes)?;
-        match self {
+        let Some(object) = findings.object(at, with, what, takes) else {
+            return Judged {
+                ports: None,
+                shape: None,
+            };
+        };
+        let schema =
+            |findings: &mut Findings, at: &Pointer, value: &Value| findings.schema(at, value);
+        let shape = match self {
             Self::OnStart => {
-                if let Some(schema) = object.get("event_schema") {
-                    findings.schema(&at.key("event_schema"), schema);
-                }
-                main
+                let event_schema = optional(findings, at, object, "event_schema", schema);
+                let input_mapping = optional(findings, at, object, "input_mapping", forms::value);
+                event_schema
+                    .ok()
+                    .zip(input_mapping.ok())
+                    .map(|(event_schema, input_mapping)| {
+                        Shape::Trigger(Trigger {
+                            event_schema,
+                            input_mapping,
+                        })
+                    })
             }
             Self::Transform => {
-                findings.required(at, object, what, "value");
-                if let Some(schema) = object.get("value_schema") {
-                    findings.schema(&at.key("value_schema"), schema);
-                }
-                main
+                let value = findings.required(at, object, what, "value");
+                let value = value.and_then(|value| forms::value(findings, &at.key("value"), value));
+                let value_schema = optional(findings, at, object, "value_schema", schema);
+                value.zip(value_schema.ok()).map(|(value, value_schema)| {
+                    Shape::Transform(Transform {
+                        value,
+                        value_schema,
+                    })
+                })
             }
-            Self::Switch => switch(findings, at, object),
-            Self::Wait => {
-                wait(findings, at, object);
-                main
+            Self::Switch => {
+                let Judged { ports, shape } = switch(findings, at, object);
+                return Judged {
+                    ports: ports.map(|ports| failing(ports, at)),
+                    shape,
+                };
             }
-        }
+            Self::Wait => wait(findings, at, object)
+                .map(|duration_seconds| Shape::Wait(Wait { duration_seconds })),
+        };
+        let ports = Some(failing(vec![(Name::main(), at.clone())], at));
+        Judged { ports, shape }
     }
 }
 
-/// Returns what a switch, configured with `with`, chooses by: its cases in their order, its
-/// default port, and its mode, `first_match` where it leaves it out (kinds §2).
-fn choice(with: &Map<String, Value>) -> Option<Choice> {
-    let cases = with.get("cases")?.as_array()?;
-    let cases = cases
-        .iter()
-        .map(|case| {
-            let port = case.get("port")?.as_str()?;
-            Some(Case {
-                port: Name(port.to_owned()),
-                when: case.get("when")?.clone(),
-            })
-        })
-        .collect::<Option<_>>()?;
-    let default_port = match with.get("default_port") {
-        Some(port) => Some(Name(port.as_str()?.to_owned())),
-        None => None,
-    };
-    let mode = match with.get("mode").map(Value::as_str) {
-        None | Some(Some("first_match")) => Mode::FirstMatch,
-        Some(Some("all_matches")) => Mode::AllMatches,
-        Some(_) => return None,
-    };
-    Some(Choice {
-        cases,
-        default_port,
-        mode,
-    })
+/// Returns `ports`, a node's own, at `at`, with the port `error` after them.
+fn failing(mut ports: Ports, at: &Pointer) -> Ports {
+    ports.push((Name::error(), at.clone()));
+    ports
 }
 
-/// Returns how long a wait lasts, as `value`, its `duration_seconds`, says: a literal's seconds,
-/// or the expression as written; none where it is neither a length within the bounds nor an
-/// expression, which the check has refused (kinds §4).
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "a whole number from 1 to 2,592,000 is a u32 exactly"
-)]
-fn duration(value: &Value) -> Option<DurationSeconds> {
-    match expression(value) {
-        Form::Literal => {
-            let seconds = value.as_f64().filter(|seconds| within(*seconds))?;
-            NonZeroU32::new(seconds as u32).map(DurationSeconds::Literal)
-        }
-        Form::Expression => Some(DurationSeconds::Expression(value.clone())),
-        Form::NoExpression => None,
+/// Adds a finding at `at` where `port`, which a switch's case or `default_port` names, is
+/// `error`, which neither names (kinds §2); returns whether it is.
+fn names_error(findings: &mut Findings, at: &Pointer, port: &Name) -> bool {
+    let error = *port == Name::error();
+    if error {
+        let message = "Neither a case nor \"default_port\" names the port \"error\", which a \
+                       node that settles once has.";
+        findings.add(at.clone(), message.to_owned());
     }
+    error
 }
 
 /// Returns whether `seconds` is a wait's length: a whole number from 1 to 2,592,000 (kinds §4).
@@ -234,75 +219,128 @@ fn within(seconds: f64) -> bool {
     seconds.fract() == 0.0 && (1.0..=LONGEST_WAIT).contains(&seconds)
 }
 
-/// Judges a switch's configuration, and returns its ports: each case's, then the default where
-/// no case names it; none where `cases` is left out, empty or no list, or a case or a port is
-/// refused, whatever the default names.
-fn switch(findings: &mut Findings, at: &Pointer, object: &Map<String, Value>) -> Option<Ports> {
+/// Judges a switch's configuration, and returns its ports and what it chooses by: its ports, each
+/// case's, then the default where no case names it, none where `cases` is left out, empty or no
+/// list, or a case or a port is refused, or names `error`, whatever the default names; and its cases in their
+/// order, its default port and its mode, `first_match` where it leaves it out, where each was
+/// taken (kinds §2).
+fn switch(findings: &mut Findings, at: &Pointer, object: &Map<String, Value>) -> Judged {
     let what = Object::Configuration("switch");
-    let modes = [("first_match", ()), ("all_matches", ())];
-    findings.one_of(at, object, "mode", &modes);
-    let mut ports: Ports = Vec::new();
-    let mut whole = true;
-    let cases = findings.required(at, object, what, "cases");
-    if cases.is_none() {
-        whole = false;
-    }
-    if let Some(cases) = cases {
-        let listed = at.key("cases");
-        match cases.as_array() {
-            Some(cases) if cases.is_empty() => {
-                let message = "A switch has at least one case, and this list holds none.";
-                findings.add(listed, message.to_owned());
-                whole = false;
-            }
-            Some(cases) => {
-                for (index, case) in cases.iter().enumerate() {
-                    let at = listed.index(index);
-                    let Some(case) = findings.object(&at, case, Object::Case, &["port", "when"])
-                    else {
-                        whole = false;
-                        continue;
-                    };
-                    findings.required(&at, case, Object::Case, "when");
-                    let port = findings.required(&at, case, Object::Case, "port");
-                    let at = at.key("port");
-                    let Some(port) = port.and_then(|port| findings.name(&at, port)) else {
-                        whole = false;
-                        continue;
-                    };
-                    if ports.iter().any(|(named, _)| *named == port) {
-                        let quoted = Value::from(port.0.as_str());
-                        let message = format!(
-                            "Another case names the port {quoted}, and each case names a port \
-                             of its own."
-                        );
-                        findings.add(at, message);
-                    } else {
-                        ports.push((port, at));
-                    }
-                }
-            }
-            None => {
-                let message = "A switch's cases are a list, and this value is not one.";
-                findings.add(listed, message.to_owned());
-                whole = false;
-            }
-        }
-    }
+    let modes = [
+        ("first_match", Mode::FirstMatch),
+        ("all_matches", Mode::AllMatches),
+    ];
+    let mode = match object.get("mode") {
+        Some(_) => findings.one_of(at, object, "mode", &modes),
+        None => Some(Mode::FirstMatch),
+    };
+    let listed = findings.required(at, object, what, "cases");
+    let (mut ports, cases) = match listed {
+        Some(listed) => self::cases(findings, &at.key("cases"), listed),
+        None => (None, None),
+    };
+    let mut default_port = Some(None);
     if let Some(default) = object.get("default_port") {
         let at = at.key("default_port");
-        match findings.name(&at, default) {
-            Some(port) if ports.iter().any(|(named, _)| *named == port) => {}
-            Some(port) => ports.push((port, at)),
-            None => whole = false,
+        if let Some(port) = findings
+            .name(&at, default)
+            .filter(|port| !names_error(findings, &at, port))
+        {
+            if let Some(ports) = ports.as_mut()
+                && ports.iter().all(|(named, _)| *named != port)
+            {
+                ports.push((port.clone(), at));
+            }
+            default_port = Some(Some(port));
+        } else {
+            ports = None;
+            default_port = None;
         }
     }
-    whole.then_some(ports)
+    let shape = cases
+        .zip(default_port)
+        .zip(mode)
+        .map(|((cases, default_port), mode)| {
+            Shape::Choice(Choice {
+                cases,
+                default_port,
+                mode,
+            })
+        });
+    Judged { ports, shape }
+}
+
+/// Judges a switch's `cases`, `listed` at `at`, and returns the port of each case, in order, with
+/// where a finding of it points, none where the list is empty or no list, or a case or its port
+/// is refused; and the cases, each with its guard, where each was taken.
+fn cases(
+    findings: &mut Findings,
+    at: &Pointer,
+    listed: &Value,
+) -> (Option<Ports>, Option<Vec<Case>>) {
+    let Some(listed) = listed.as_array() else {
+        let message = "A switch's cases are a list, and this value is not one.";
+        findings.add(at.clone(), message.to_owned());
+        return (None, None);
+    };
+    if listed.is_empty() {
+        let message = "A switch has at least one case, and this list holds none.";
+        findings.add(at.clone(), message.to_owned());
+        return (None, None);
+    }
+    let mut ports: Ports = Vec::new();
+    let mut whole = true;
+    let mut cases = Some(Vec::new());
+    for (index, case) in listed.iter().enumerate() {
+        let at = at.index(index);
+        let Some(case) = findings.object(&at, case, Object::Case, &["port", "when"]) else {
+            whole = false;
+            cases = None;
+            continue;
+        };
+        let when = findings.required(&at, case, Object::Case, "when");
+        let when = when.and_then(|when| guard(findings, &at.key("when"), when));
+        let port = findings.required(&at, case, Object::Case, "port");
+        let at = at.key("port");
+        let port = port.and_then(|port| findings.name(&at, port));
+        let Some(port) = port.filter(|port| !names_error(findings, &at, port)) else {
+            whole = false;
+            cases = None;
+            continue;
+        };
+        if ports.iter().any(|(named, _)| *named == port) {
+            let quoted = Value::from(port.0.as_str());
+            let message = format!(
+                "Another case names the port {quoted}, and each case names a port of its own."
+            );
+            findings.add(at, message);
+            cases = None;
+            continue;
+        }
+        ports.push((port.clone(), at));
+        match (when, cases.as_mut()) {
+            (Some(when), Some(cases)) => cases.push(Case { port, when }),
+            (None, _) => cases = None,
+            (Some(_), None) => {}
+        }
+    }
+    (whole.then_some(ports), cases)
 }
 
 /// Judges a wait's configuration: exactly one of its two fields, and a literal length of time
-/// within its bounds (kinds §4, §9).
-fn wait(findings: &mut Findings, at: &Pointer, object: &Map<String, Value>) {
+/// within its bounds (kinds §4, §9). Returns how long the wait lasts, as `duration_seconds`
+/// says: a literal's seconds, or the expression, parsed; none where it is refused, or the wait
+/// states `until`, which this build does not check.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a whole number from 1 to 2,592,000 is a u32 exactly"
+)]
+fn wait(
+    findings: &mut Findings,
+    at: &Pointer,
+    object: &Map<String, Value>,
+) -> Option<DurationSeconds> {
     let (duration, until) = (object.get("duration_seconds"), object.get("until"));
     match (duration, until) {
         (Some(_), Some(_)) => {
@@ -321,20 +359,32 @@ fn wait(findings: &mut Findings, at: &Pointer, object: &Map<String, Value>) {
         let message = "This build does not check \"until\".";
         findings.add(at.key("until"), message.to_owned());
     }
-    let Some(duration) = duration else {
-        return;
-    };
-    match expression(duration) {
-        Form::Literal => {}
-        Form::Expression => return,
-        Form::NoExpression => {
-            findings.add(at.key("duration_seconds"), NO_EXPRESSION.to_owned());
-            return;
+    let duration = duration?;
+    let at = at.key("duration_seconds");
+    let seconds = match form(duration) {
+        Form::Expression => {
+            let text = duration.get("$expr").and_then(Value::as_str)?;
+            let expression = forms::expression(findings, &at, text)?;
+            return until
+                .is_none()
+                .then_some(DurationSeconds::Expression(expression));
         }
-    }
-    if !duration.as_f64().is_some_and(within) {
-        let message = "A wait lasts a whole number of seconds from 1 to 2,592,000, and this value \
-                       is not one.";
-        findings.add(at.key("duration_seconds"), message.to_owned());
-    }
+        Form::NoExpression => {
+            findings.add(at, NO_EXPRESSION.to_owned());
+            return None;
+        }
+        Form::Literal => duration.as_f64().filter(|seconds| within(*seconds)),
+    };
+    let Some(seconds) = seconds else {
+        let meant = duration.as_str().and_then(path_text);
+        let message = meant.unwrap_or_else(|| {
+            "A wait lasts a whole number of seconds from 1 to 2,592,000, and this value is not \
+             one."
+                .to_owned()
+        });
+        findings.add(at, message);
+        return None;
+    };
+    let seconds = NonZeroU32::new(seconds as u32)?;
+    until.is_none().then_some(DurationSeconds::Literal(seconds))
 }

@@ -4,9 +4,11 @@
 use kinegraph_jsonata::Path;
 use serde_json::{Value, json};
 
+use crate::BOUNDS;
+
 /// Returns what the path `text` reads from `data`.
 fn read(text: &str, data: &Value) -> Option<Value> {
-    Path::parse(text)
+    Path::parse(text, BOUNDS)
         .unwrap()
         .evaluate(data.as_object().unwrap())
         .unwrap()

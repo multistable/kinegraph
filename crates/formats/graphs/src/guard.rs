@@ -25,7 +25,7 @@ pub enum Guard {
 pub struct GuardExpression {
     /// The expression's text.
     #[serde(rename = "$expr")]
-    #[schemars(length(max = 8192))]
+    #[schemars(length(max = crate::bounds::MOST_EXPRESSION_CHARACTERS))]
     pub expr: String,
     /// The language of the text. Left out, `jsonata`.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -166,7 +166,7 @@ pub struct Match {
     /// The path that the predicate tests.
     pub subject: String,
     /// A regular expression as Rust's `regex` crate reads one, which has no look-around and no back-reference.
-    #[schemars(length(max = 8192))]
+    #[schemars(length(max = crate::bounds::MOST_PATTERN_CHARACTERS))]
     pub value: String,
 }
 

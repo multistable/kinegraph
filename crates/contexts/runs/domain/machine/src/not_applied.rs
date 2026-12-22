@@ -5,13 +5,13 @@
 
 use std::fmt;
 
-use check::{DurationSeconds, Effect, Formed, Graph, Shape};
+use check::{DurationSeconds, Effect, Graph, Shape};
 use graphs::{ErrorType, Exhausted, KindAndVersion, Name};
 use jsonata::Expression;
 use pointer::Pointer;
 use serde_json::Value;
 
-use crate::values::configuration::configuration_position;
+use crate::values::configuration::{configuration_position, formed_expressions};
 use crate::values::reading::{Reader, readable, unread};
 use crate::values::{Written, expressions, output, transform_value};
 use crate::violation;
@@ -68,7 +68,7 @@ pub enum NotCarriedOut {
         /// The node.
         node: Name,
     },
-    /// A position that holds an object with the key `$expr` whose text this build does not read: one that is no expression (document §4); or an expression in which `JSONata` reads none, that is past its bound, or that writes what an expression may not (document §4, §7, items 10 and 12). The check keeps an expression as written in this build, so the start refuses each that the check is to refuse.
+    /// A position that holds an object with the key `$expr` whose text this build does not read: one that is no expression (document §4); or an expression in which `JSONata` reads none, that is past its bound, or that writes what an expression may not (document §4, §7, items 10 and 12). The check refuses each such expression before a graph is made, so no checked graph meets this case; it stays while the machine reads a value as the document writes it.
     Unread {
         /// Where it stands: a JSON Pointer into the document.
         position: Pointer,
@@ -214,7 +214,7 @@ pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
             Shape::Transform(transform) => {
                 things.extend(unread_in(
                     graph,
-                    transform.value(),
+                    &transform.value().written(),
                     &transform_value(place),
                     Reader::Node(id),
                 ));
@@ -251,7 +251,12 @@ pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
         }
     }
     if let Some(written) = graph.output() {
-        things.extend(unread_in(graph, written, &output(), Reader::Output));
+        things.extend(unread_in(
+            graph,
+            &written.written(),
+            &output(),
+            Reader::Output,
+        ));
     }
     if things.is_empty() {
         Ok(())
@@ -260,19 +265,19 @@ pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
     }
 }
 
-/// Returns what the effect `effect` of the node `id`, at `place` in the document's `nodes`, holds that this build does not carry out: each expression of its configuration that it does not read or whose reads name what the node is given no value of, by the fields' names; `exhausted: hold`; and each of its kind's schemas that the validator cannot read, `config`, then `main`, then the `details` of each stated failure by its error type.
+/// Returns what the effect `effect` of the node `id`, at `place` in the document's `nodes`, holds that this build does not carry out: each expression of its configuration that it does not read or whose reads name what the node is given no value of, by the fields' names and, inside a field, by key and in the order of a list's items; `exhausted: hold`; and each of its kind's schemas that the validator cannot read, `config`, then `main`, then the `details` of each stated failure by its error type.
 fn effect_things(graph: &Graph, place: usize, id: &Name, effect: &Effect) -> Vec<NotCarriedOut> {
     let nodes = readable(graph, Reader::Node(id));
-    let mut things: Vec<NotCarriedOut> = (effect.configuration().iter())
-        .filter_map(|(field, formed)| match formed {
-            Formed::Literal(_) => None,
-            Formed::Expression(expression) => read(
-                expression.text(),
-                configuration_position(place, field),
-                Reader::Node(id),
-                &nodes,
-            ),
-        })
+    let mut expressions = Vec::new();
+    for (field, formed) in effect.configuration() {
+        formed_expressions(
+            formed,
+            &configuration_position(place, field),
+            &mut expressions,
+        );
+    }
+    let mut things: Vec<NotCarriedOut> = (expressions.into_iter())
+        .filter_map(|(position, text)| read(text, position, Reader::Node(id), &nodes))
         .collect();
     match effect.retry().exhausted() {
         Exhausted::Fail => {}
@@ -312,7 +317,13 @@ fn read(
     reader: Reader<'_>,
     nodes: &std::collections::BTreeSet<Name>,
 ) -> Option<NotCarriedOut> {
-    let Ok(expression) = Expression::parse(text) else {
+    let Ok(expression) = Expression::parse(
+        text,
+        jsonata::Bounds {
+            characters: graphs::bounds::MOST_EXPRESSION_CHARACTERS,
+            depth: graphs::bounds::MOST_EXPRESSION_DEPTH,
+        },
+    ) else {
         return Some(NotCarriedOut::Unread { position });
     };
     unread(&expression, reader, nodes).map(|source| NotCarriedOut::Source { position, source })

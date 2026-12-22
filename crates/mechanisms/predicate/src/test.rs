@@ -11,8 +11,10 @@ use crate::pattern::Pattern;
 /// A test of one subject. Each test whose name opens with `Not` is true exactly where the
 /// test without it is false, and so is [`Test::IsFalsy`] where [`Test::IsTruthy`] is
 /// false. [`Test::IsNotNull`] is the exception: it and [`Test::IsNull`] are both false of
-/// a subject that is missing.
-#[derive(Debug, Clone)]
+/// a subject that is missing. Two tests are equal where they are of one operator and what
+/// stands beside each is the same JSON, or the same pattern's text: an equality of tests,
+/// and not the one equality by which a test compares values.
+#[derive(Debug, Clone, PartialEq)]
 pub enum Test {
     /// The subject equals the value. A missing subject is compared as null, so it equals
     /// null alone.
@@ -58,7 +60,7 @@ pub enum Test {
 }
 
 /// What a subject is ordered against: a number or a text.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Comparand {
     /// A number.
     Number(serde_json::Number),

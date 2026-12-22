@@ -5,31 +5,14 @@
 
 use graphs::Join;
 use json_strategies::values;
-use kinegraph_check::{Graph, LockFile, check, digest, parse};
+use kinegraph_check::{Graph, digest, parse};
 use proptest::prop_assert_eq;
 use proptest::test_runner::TestRunner;
 use serde_json::{Value, json};
 
 use crate::document::{changed, checked, checked_beside, document};
-use crate::lock::{checked as lock_checked, pick, refund};
-
-/// Returns the graph of `text`, a document's file, checked beside `lock_file`.
-fn graph_of(text: &str, lock_file: &LockFile) -> Graph {
-    check(&parse(text, None).unwrap(), lock_file).unwrap()
-}
-
-/// Returns the manifest of an effect of `kind` at `version`, of no configuration.
-fn effect(kind: &str, version: &str) -> Value {
-    json!({
-        "manifest": 1,
-        "kind": kind,
-        "version": version,
-        "shape": "effect",
-        "description": "Do one thing.",
-        "config": {"type": "object", "additionalProperties": false},
-        "ports": {"main": {"schema": {"type": "object"}}}
-    })
-}
+use crate::lock::projects::{self, effect, lock_file};
+use crate::lock::{pick, refund};
 
 /// A value's digest is the SHA-256 of its canonical form, written `sha256:` and 64 lower-case
 /// hexadecimal digits.
@@ -76,8 +59,8 @@ fn two_files_of_one_canonical_form_have_one_digest() {
         .replace("\"refunds\"", "\"\\u0072efunds\"");
     assert_ne!(compact, pretty);
     let (one, other) = (
-        graph_of(&compact, &LockFile::empty()),
-        graph_of(&pretty, &LockFile::empty()),
+        projects::checked_beside(&compact, &[]),
+        projects::checked_beside(&pretty, &[]),
     );
     assert_eq!(one.digest(), other.digest());
     assert_eq!(one.digest(), &digest(&document()));
@@ -157,7 +140,7 @@ fn what_a_graph_does_not_keep_is_in_its_digest() {
 #[test]
 fn a_manifest_s_digest_is_of_it_as_written() {
     let digest_in = |manifest: Value| {
-        let lock_file = lock_checked(&json!({"lock": 1, "kinds": [manifest]})).unwrap();
+        let lock_file = lock_file(&[manifest]);
         let kind = graphs::KindName("shop.refund".to_owned());
         let version = graphs::KindVersion("1".to_owned());
         lock_file
@@ -191,12 +174,11 @@ fn a_manifest_s_digest_is_of_it_as_written() {
 #[test]
 fn a_graph_gives_the_manifests_of_the_kinds_that_its_document_names() {
     let (zeta, alpha, tenth) = (
-        effect("shop.zeta", "1"),
-        effect("shop.alpha", "2"),
-        effect("shop.alpha", "10"),
+        effect("shop.zeta", "1", "Do one thing."),
+        effect("shop.alpha", "2", "Do one thing."),
+        effect("shop.alpha", "10", "Do one thing."),
     );
-    let kinds = json!([zeta, alpha, tenth, refund(), pick()]);
-    let lock_file = lock_checked(&json!({"lock": 1, "kinds": kinds})).unwrap();
+    let lock_file = lock_file(&[zeta.clone(), alpha.clone(), tenth.clone(), refund(), pick()]);
     let node = |id: &str, kind: &str| json!({"id": id, "kind": kind});
     let document = json!({
         "kinegraph": 1,

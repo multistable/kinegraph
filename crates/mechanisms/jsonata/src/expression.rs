@@ -6,7 +6,7 @@ use jsonata_core::evaluator::error_code_prefix;
 use jsonata_core::parser::{self, ParserError};
 use serde_json::Value;
 
-use crate::bounds::{MOST_CHARACTERS, MOST_DEPTH, depth};
+use crate::bounds::{Bounds, depth};
 use crate::failure::{Failure, Refusal, Unread};
 use crate::gives::{Gives, gives};
 use crate::read::Read;
@@ -23,10 +23,10 @@ pub struct Expression {
 }
 
 impl Expression {
-    /// Parses `text`, and refuses it where it holds more than [`MOST_CHARACTERS`] code
-    /// points, where `JSONata` reads no expression in it, where its tree is deeper than
-    /// [`MOST_DEPTH`], or where it writes what it may not: a function, a call of one in
-    /// part, the name of a function that it may not name, or `??` or `?:`.
+    /// Parses `text`, and refuses it where it holds more code points than `bounds` allow,
+    /// where `JSONata` reads no expression in it, where its tree is deeper than `bounds`
+    /// allow, or where it writes what it may not: a function, a call of one in part, the
+    /// name of a function that it may not name, or `??` or `?:`.
     ///
     /// # Errors
     ///
@@ -34,13 +34,13 @@ impl Expression {
     /// the text may not write, the first that the walk meets: depth first and from left to
     /// right, each tree before the trees that it holds, and a path's names, bound by `@`
     /// and `#`, before its steps.
-    pub fn parse(text: &str) -> Result<Self, Refusal> {
+    pub fn parse(text: &str, bounds: Bounds) -> Result<Self, Refusal> {
         let characters = text.chars().count();
-        if characters > MOST_CHARACTERS {
+        if characters > bounds.characters {
             return Err(Refusal::Long { characters });
         }
         let tree = parser::parse(text).map_err(|error| unread(text, &error))?;
-        if depth(&tree, MOST_DEPTH) > MOST_DEPTH {
+        if depth(&tree, bounds.depth) > bounds.depth {
             return Err(Refusal::Deep);
         }
         if let Some(refusal) = refused(&tree) {
@@ -78,11 +78,11 @@ impl Expression {
     }
 }
 
-/// Returns the refusal of `text`, in which the parser found `error`. What `JSONata` says
-/// opens with its code where it gives one, and the parser puts words of its own in front
-/// of what it says of a syntax, which are left out. The parser reads no text nested more
+/// Returns the refusal of `text`, in which the parser found `error`: `JSONata`'s code, which
+/// what it says opens with where it gives one, and the place where it stopped, none where the
+/// parser's span is the whole text, as it is of a fault that its second pass finds. The parser reads no text nested more
 /// than 1,000 levels, as it counts them, and says so with the code `U1002`: such a text is
-/// unread, whatever its depth by [`MOST_DEPTH`]'s count.
+/// unread, whatever its depth by [`Bounds`]'s count.
 fn unread(text: &str, error: &ParserError) -> Refusal {
     let message = match error {
         ParserError::InvalidSyntax(said) => said.clone(),
@@ -103,6 +103,10 @@ fn unread(text: &str, error: &ParserError) -> Refusal {
         } => error.to_string(),
     };
     let code = error_code_prefix(&message).map(str::to_owned);
-    let at = parser::trace(text).error_span.map(|(from, to)| from..to);
-    Refusal::Unread(Unread { code, message, at })
+    let whole = text.chars().count();
+    let at = parser::trace(text)
+        .error_span
+        .filter(|&(from, to)| (from, to) != (0, whole))
+        .map(|(from, to)| from..to);
+    Refusal::Unread(Unread { code, at })
 }

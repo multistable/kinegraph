@@ -53,7 +53,8 @@ pub(crate) fn fire_ready(
                 Judgment::Satisfied => match node.shape() {
                     Shape::Transform(transform) => {
                         let data = node_sources(graph, state, node.id(), now);
-                        match resolve(transform.value(), &transform_value(place), &data) {
+                        match resolve(&transform.value().written(), &transform_value(place), &data)
+                        {
                             Ok(value) => {
                                 state.tokens.push(Token {
                                     id: TokenId::Firing,

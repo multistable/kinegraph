@@ -7,9 +7,14 @@ use proptest::prop_assert_eq;
 use proptest::test_runner::TestRunner;
 use serde_json::{Value, json};
 
+use crate::BOUNDS;
+
 /// Returns what `text` gives over `data`.
 fn evaluated(text: &str, data: &Value) -> Option<Value> {
-    Expression::parse(text).unwrap().evaluate(data).unwrap()
+    Expression::parse(text, BOUNDS)
+        .unwrap()
+        .evaluate(data)
+        .unwrap()
 }
 
 /// A test that two values are equal is false where either is missing, and so is a test that they differ, whatever the other is.

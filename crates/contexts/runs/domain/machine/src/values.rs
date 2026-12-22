@@ -127,10 +127,16 @@ pub(crate) fn resolve(value: &Value, at: &Pointer, data: &Value) -> Result<Optio
 ///
 /// Returns `at` where the expression fails as it runs, or where its text is no expression that this build reads, which the start refuses, so that none is met in a run.
 pub(crate) fn evaluate(text: &str, at: &Pointer, data: &Value) -> Result<Option<Value>, Failed> {
-    Expression::parse(text)
-        .ok()
-        .and_then(|expression| expression.evaluate(data).ok())
-        .ok_or_else(|| Failed {
-            position: at.clone(),
-        })
+    Expression::parse(
+        text,
+        jsonata::Bounds {
+            characters: graphs::bounds::MOST_EXPRESSION_CHARACTERS,
+            depth: graphs::bounds::MOST_EXPRESSION_DEPTH,
+        },
+    )
+    .ok()
+    .and_then(|expression| expression.evaluate(data).ok())
+    .ok_or_else(|| Failed {
+        position: at.clone(),
+    })
 }
