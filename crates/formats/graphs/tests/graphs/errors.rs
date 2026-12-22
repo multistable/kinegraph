@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The error types that the engine makes, against the four tables of errors §3, read from the page: each written as the page writes it and reached back only from that word, by no serializer, and what each says of another attempt; and against errors §4, which of them a failure may name.
+//! The error types that the engine makes, against the four tables of errors §3, read from the page: each written as the page writes it and reached back only from that word, by no serializer, and what each says of another attempt; against errors §4, which of them a failure may name; and against errors §5, of which kinds an attempt can fail with each error type.
 
-use kinegraph_graphs::{AnotherAttempt, EngineErrorType, ErrorType};
+use kinegraph_graphs::{AnotherAttempt, EngineErrorType, ErrorType, FailsAnAttempt};
 
 use crate::tables::{quoted, table};
 
@@ -146,4 +146,37 @@ fn a_failure_may_name_the_four_that_a_library_makes() {
         let word = case.to_string();
         assert_eq!(case.in_a_failure(), four.contains(&word.as_str()), "{word}");
     }
+}
+
+/// Of which kinds an attempt can fail with an error type is errors §5's: of every kind, a type of errors §3.1 whose last column is not empty; of a kind that takes a connection, `connection.not_found`; of no kind, the two of a mounted process and every other type that the engine makes; and of a kind that states it, a type that the engine does not make.
+///
+/// Scenario: each word of errors §3's tables is read from the page with its line's last column of §3.1, and asked of which kinds an attempt can fail with it; and `shop.busy`, a kind's own type, is asked.
+///
+/// Expected behavior:
+/// - `attempt.no_runner` and `closing.missing` are of no kind;
+/// - `connection.not_found` is of a kind that takes a connection;
+/// - every other word whose last column is not empty is of every kind;
+/// - every word whose last column is empty, or that another table holds, is of no kind;
+/// - `shop.busy` is of a kind that states it.
+#[test]
+fn an_attempt_fails_with_a_type_of_the_kinds_that_errors_5_says() {
+    for (word, cell) in page().expect("errors §3 has its four tables") {
+        let expected = match word.as_str() {
+            "attempt.no_runner" | "closing.missing" => FailsAnAttempt::OfNoKind,
+            "connection.not_found" => FailsAnAttempt::OfAKindThatTakesAConnection,
+            _ if cell.as_deref().is_some_and(|cell| !cell.is_empty()) => {
+                FailsAnAttempt::OfEveryKind
+            }
+            _ => FailsAnAttempt::OfNoKind,
+        };
+        assert_eq!(
+            ErrorType(word.clone()).fails_an_attempt(),
+            expected,
+            "{word}"
+        );
+    }
+    assert_eq!(
+        ErrorType("shop.busy".to_owned()).fails_an_attempt(),
+        FailsAnAttempt::OfAKindThatStatesIt
+    );
 }

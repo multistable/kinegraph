@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The schemas that the crate generates, as a reader in another language takes them: those of the three files by [`File`], and any other by its path.
+//! The schemas that the crate generates, as a reader in another language takes them: those of the four files by [`File`], and any other by its path.
 
 use kinegraph_output::generated;
 use serde_json::{Value, json};
 
-/// One of the three files.
+/// One of the four files.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum File {
     /// A workflow's document.
@@ -13,6 +13,8 @@ pub(crate) enum File {
     Manifest,
     /// A project's lock file.
     Lock,
+    /// A scenario, with which a workflow is rehearsed.
+    Scenario,
 }
 
 impl File {
@@ -25,6 +27,8 @@ impl File {
             Some(Self::Lock)
         } else if object.contains_key("manifest") {
             Some(Self::Manifest)
+        } else if object.contains_key("scenario") {
+            Some(Self::Scenario)
         } else {
             None
         }
@@ -36,6 +40,7 @@ impl File {
             Self::Document => "contracts/schemas/document.v1.json",
             Self::Manifest => "contracts/schemas/manifest.v1.json",
             Self::Lock => "contracts/schemas/lock.v1.json",
+            Self::Scenario => "contracts/schemas/scenario.v1.json",
         }
     }
 

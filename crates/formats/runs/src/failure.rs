@@ -2,6 +2,8 @@
 //! A failure: what an attempt settles with where its work did not succeed (errors §1, worker §3).
 //!
 //! A failure is an [`Error`], its type, its message and its details, with two keys more, which say whether another attempt could help and how long to wait for one. It is written flat, the error's keys beside the two. Which error types an attempt may fail with, and what details each states, is the kind's manifest's to say, and the engine's to judge (errors §4).
+//!
+//! The wait is a number of seconds of 0 or more, and every such number that a double holds is a wait: the engine holds it as [`duration_of`] gives it, so that a wait of more seconds than a duration holds is the longest one, and the instant before which the next attempt must not start is the last (types §2.6).
 
 use std::time::Duration;
 
@@ -9,7 +11,7 @@ use schemars::JsonSchema;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::Error;
+use crate::{Error, duration_of};
 
 /// An error, with whether another attempt could help.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -40,10 +42,10 @@ fn in_seconds<S: Serializer>(wait: &Option<Duration>, serializer: S) -> Result<S
     wait.map(|wait| wait.as_secs_f64()).serialize(serializer)
 }
 
-/// Reads a wait from its number of seconds, as [`in_seconds`] writes it, and refuses null, which errors §1 does not write, and a wait below 0 or too long for a wait to hold, about 584 billion years. A wait that is left out is none.
+/// Reads a wait from its number of seconds, as [`in_seconds`] writes it, by [`duration_of`], so that the longest wait, which is written as 2^64 seconds, is read back as itself. It refuses null, which errors §1 does not write, and a wait below 0. What it is handed is the double that JSON's reader took the numeral to, the nearest one: a numeral that rounds past the largest double, such as `1e309`, is refused by that reader before it reaches this; one past the largest double but nearer to it is the largest, and so the longest wait; and one below 0 that rounds to 0, such as `-1e-400`, is a wait of no time. A wait that is left out is none.
 fn from_seconds<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Duration>, D::Error> {
     let seconds = f64::deserialize(deserializer)?;
-    Duration::try_from_secs_f64(seconds)
+    duration_of(seconds)
         .map(Some)
-        .map_err(|_| D::Error::custom("not a wait in seconds"))
+        .ok_or_else(|| D::Error::custom("not a wait in seconds"))
 }

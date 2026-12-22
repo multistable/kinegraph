@@ -17,6 +17,8 @@ use kinegraph_releases::Workflow;
 pub(crate) enum Fault {
     /// It answers that it is unavailable, at every call.
     Unavailable,
+    /// It answers a space in which nothing was kept as one whose last deployment is numbered 1.
+    NeverEmpty,
     /// It numbers each deployment two after the last.
     Gap,
     /// It keeps each text with its white space trimmed at its ends.
@@ -206,8 +208,9 @@ impl KeptDeployments for Keeping {
             } else {
                 self.ordered(kept, &[Fault::HyphenSkipped])
             };
+            let first = self.has(Fault::NeverEmpty).then_some(NonZeroU32::MIN);
             LiveKept {
-                last: NonZeroU32::new(kept.last),
+                last: NonZeroU32::new(kept.last).or(first),
                 revisions: (live.iter())
                     .filter_map(|(workflow, digest)| {
                         self.found(kept, workflow, digest).into_iter().next()
