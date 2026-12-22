@@ -5,20 +5,25 @@
 # that names two images for one platform is refused here, and not there.
 """The container image, from its build context to the digest that a registry holds.
 
-The context is made from the Linux archives. The OCI layout that `docker buildx` writes is
-checked to hold those archives' programs, and packed the same bytes on any machine. The digest
-a registry holds is checked against the image index that was packed.
+The context is made from the Linux archives. The pinned builder, which `fetch` makes, builds
+it twice into OCI layouts (`build`), each checked to hold those archives' programs and packed
+the same bytes on any machine, and the two packs must be the same bytes. The digest a
+registry holds is checked against the image index that was packed.
 """
 
 import gzip
 import hashlib
 import io
 import json
+import os
 import shutil
+import subprocess
 import sys
 import tarfile
+import tempfile
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import NoReturn, TypedDict
+from typing import NamedTuple, NoReturn, TypedDict
 
 from producer.archives import write_bytes
 from producer.release import EPOCH_SECONDS, LICENCE_FILES, PROGRAM, ROOT, Release
@@ -34,6 +39,64 @@ USER = "65532:65532"
 ENTRYPOINT = [f"/{PROGRAM}"]
 # Where the image holds the licence files, as each archive holds them.
 DOCS = f"usr/share/doc/{PROGRAM}"
+# The builder that builds the image: the pinned BuildKit in a container of Docker's,
+# which `fetch` makes and `build` alone uses, so that no other builder of the machine is
+# taken or changed.
+BUILDER = f"{PROGRAM}-image"
+# How far apart, in seconds, the files of the two builds' contexts are dated.
+DAY = 86_400
+
+
+class Ran(NamedTuple):
+    """How a command ended, and what it wrote to standard output."""
+
+    code: int
+    out: str
+
+
+Docker = Callable[[Sequence[str], Mapping[str, str]], Ran]
+"""Runs `docker` with the arguments given and these variables added to the environment."""
+
+
+def found(program: str) -> str:
+    """The path of `program` on the `PATH`, refused where there is none."""
+    path = shutil.which(program)
+    if path is None:
+        refuse(f"no `{program}` is on the `PATH`, and the image's build runs it")
+    return path
+
+
+def docker(arguments: Sequence[str], variables: Mapping[str, str]) -> Ran:
+    """Runs `docker`, its standard error the caller's, and returns how it ended."""
+    done = subprocess.run(
+        [found("docker"), *arguments],
+        env={**os.environ, **variables},
+        check=False,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    return Ran(done.returncode, done.stdout)
+
+
+class Commit(NamedTuple):
+    """The commit that an image is built from: its name, and its time in seconds."""
+
+    revision: str
+    seconds: int
+
+
+def head() -> Commit:
+    """The commit that the checkout stands at, which the image names, and whose time it
+    takes for every file it writes."""
+    done = subprocess.run(
+        [found("git"), "log", "-1", "--format=%H %ct"],
+        cwd=ROOT,
+        check=True,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    revision, seconds = done.stdout.split()
+    return Commit(revision, int(seconds))
 
 
 class Descriptor(TypedDict):
@@ -224,3 +287,91 @@ def pushed(index: Path, held: bytes) -> str:
             f"the registry holds `{found}` for the image pushed, and the one packed is `{wanted}`"
         )
     return wanted
+
+
+def ran(run: Docker, arguments: list[str], variables: Mapping[str, str] | None = None) -> str:
+    """What `docker` with `arguments` wrote, refused unless it ended well."""
+    done = run(arguments, variables or {})
+    if done.code != 0:
+        refuse(f"`docker {' '.join(arguments)}` ended with {done.code}")
+    return done.out
+
+
+def platforms() -> str:
+    """The platforms that the image is built for, as `docker buildx` names them."""
+    return ",".join(f"linux/{architecture}" for architecture in ARCHITECTURES.values())
+
+
+def fetch(release: Release, run: Docker) -> None:
+    """Fetches what a build asks a registry for, and nothing else: the builder, made again
+    from the pinned BuildKit, and the pinned base of each platform, which the builder then
+    holds. Safe to run again after a failure, as a builder of an earlier try is removed."""
+    if run(["buildx", "inspect", BUILDER], {}).code == 0:
+        ran(run, ["buildx", "rm", BUILDER])
+    buildkit = f"image={release.image['buildkit']}"
+    create = ["buildx", "create", "--name", BUILDER, "--driver", "docker-container"]
+    ran(run, [*create, "--driver-opt", buildkit, "--bootstrap"])
+    with tempfile.TemporaryDirectory() as folder:
+        base = Path(folder) / "Containerfile"
+        base.write_text(f"FROM {release.image['base']}\n")
+        output = ["--output", "type=oci,dest=/dev/null"]
+        pull = ["buildx", "build", "--builder", BUILDER, "--platform", platforms(), *output]
+        ran(run, [*pull, "--file", str(base), folder])
+
+
+def ready(release: Release, run: Docker) -> None:
+    """Refuses unless `docker buildx` is the pinned version, and the builder that `fetch`
+    makes stands, with the pinned BuildKit."""
+    buildx = release.image["buildx"]
+    said = ran(run, ["buildx", "version"])
+    if f" v{buildx} " not in said:
+        refuse(f"`docker buildx version` says `{said.strip()}`, and the image is built by {buildx}")
+    found = run(["buildx", "inspect", BUILDER], {})
+    if found.code != 0:
+        refuse(f"no builder `{BUILDER}` stands: run `package.py image-fetch` first")
+    if f'image="{release.image["buildkit"]}"' not in found.out:
+        refuse(f"the builder `{BUILDER}` does not run the pinned BuildKit: run `image-fetch` again")
+
+
+def build(
+    release: Release, archives: Path, out: Path, *, commit: Commit, run: Docker
+) -> list[Path]:
+    """Builds the image of the Linux archives in `archives` twice, with no cache, each from
+    a context of its own whose files are dated a day after the other's, so that nothing of
+    the first is in the second and a file's own time that is left in the image is seen;
+    checks and packs each (`pack`), and refuses unless both packs are the same bytes. Writes
+    the first into `out`, and asks no registry: `fetch` has asked it."""
+    ready(release, run)
+    labels = {
+        "BASE": release.image["base"],
+        "SOURCE": release.repository,
+        "VERSION": release.version,
+        "REVISION": commit.revision,
+    }
+    arguments = [f"--build-arg={name}={value}" for name, value in labels.items()]
+    # `BUILDKIT_MULTI_PLATFORM` has it write an index for one platform too.
+    once = ["--no-cache", "--build-arg=BUILDKIT_MULTI_PLATFORM=1", "--provenance=false"]
+    once += ["--sbom=false", *arguments]
+    # Every file that the build writes takes the commit's time: BuildKit rewrites no
+    # earlier time, so each file of a context is dated one day or two after the commit.
+    variables = {"SOURCE_DATE_EPOCH": str(commit.seconds)}
+    packs: list[list[Path]] = []
+    with tempfile.TemporaryDirectory() as folder:
+        work = Path(folder)
+        for n in (1, 2):
+            written = work / f"context-{n}"
+            context(release, archives, written)
+            dated = commit.seconds + n * DAY
+            for path in [written, *written.rglob("*")]:
+                os.utime(path, (dated, dated))
+            layout = work / f"layout-{n}"
+            to = f"type=oci,tar=false,dest={layout},rewrite-timestamp=true"
+            where = ["--file", str(written / "Containerfile"), "--output", to, str(written)]
+            built = ["buildx", "build", "--builder", BUILDER, "--platform", platforms()]
+            ran(run, [*built, *once, *where], variables)
+            packs.append(pack(release, layout, archives, out if n == 1 else work / "image-2"))
+        first, second = packs
+        for one, other in zip(first, second, strict=True):
+            if one.read_bytes() != other.read_bytes():
+                refuse(f"the two builds of `{one.name}` are not the same bytes")
+    return first

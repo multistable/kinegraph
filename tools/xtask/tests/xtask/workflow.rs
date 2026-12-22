@@ -48,34 +48,46 @@ fn the_cache_is_written_from_main_alone() {
     assert!(keeps.unwrap().contains(only));
 }
 
+/// The commands that ask a registry for what a run needs, and judge nothing: each is safe to run again.
+const FETCHES: [&str; 2] = ["docker pull ", "packaging/package.py image-fetch"];
+
+/// Returns each line of `workflow` that runs a command of `FETCHES`, each with whether `.github/thrice.sh` runs it.
+fn fetches(workflow: &str) -> Vec<(&str, bool)> {
+    let code = workflow.lines().map(str::trim);
+    let code = code.filter(|line| !line.starts_with('#'));
+    let fetching = code.filter(|line| FETCHES.iter().any(|fetch| line.contains(fetch)));
+    let tried = |line: &str| {
+        line.trim_start_matches("run: ")
+            .starts_with(".github/thrice.sh ")
+    };
+    fetching.map(|line| (line, tried(line))).collect()
+}
+
 /// A command that asks a registry is run up to three times, and no more once it succeeded.
 ///
-/// Scenario: a pull fails twice and then succeeds, and another fails each time; and `ci.yml` is read.
+/// Scenario: `ci.yml` and `release.yml` are read, and then `ci.yml` with the tries taken off the line that makes the image's builder; a pull fails twice and then succeeds, and another fails each time.
 ///
 /// Expected behavior:
-/// - the workflow tries only a pull more than once: Docker's, in the step `images`, and the two of `BuildKit`, in the step `base`;
-/// - the first ends well after three tries, with a warning for each that failed;
+/// - each line of both that asks a registry runs it by `.github/thrice.sh`: in `ci.yml` the pull of the cluster's images and the image's fetch, in `release.yml` the image's fetch;
+/// - the line that lost its tries is found;
+/// - the first pull ends well after three tries, with a warning for each that failed;
 /// - the second ends as its last try did, after three.
 #[test]
 fn a_pull_is_tried_three_times() {
-    let workflow = held("workflows/ci.yml");
-    let code = workflow
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.starts_with('#'));
-    let tried = code.filter(|line| line.contains("thrice.sh")).count();
-    let cluster = steps(&workflow, "cluster");
-    let pulls = |id: &str, pull: &str| {
-        let step = cluster
-            .iter()
-            .find(|step| step.contains(&format!("\n        id: {id}\n")));
-        let lines = step.unwrap().lines().map(str::trim);
-        lines
-            .filter(|line| line.starts_with(&format!(".github/thrice.sh docker {pull}")))
-            .count()
-    };
-    let buildkit = pulls("base", "buildx create ") + pulls("base", "buildx build ");
-    assert_eq!((pulls("images", "pull "), buildkit, tried), (1, 2, 3));
+    let (ci, release) = (held("workflows/ci.yml"), held("workflows/release.yml"));
+    let tried = |workflow: &str| fetches(workflow).iter().filter(|(_, tried)| *tried).count();
+    assert_eq!((tried(&ci), tried(&release)), (2, 1));
+    for workflow in [&ci, &release] {
+        let untried: Vec<_> = fetches(workflow)
+            .into_iter()
+            .filter(|(_, tried)| !tried)
+            .collect();
+        assert!(untried.is_empty(), "{untried:?}");
+    }
+    let fetch = "python3 -I packaging/package.py image-fetch";
+    let bare = ci.replace(&format!(".github/thrice.sh {fetch}"), fetch);
+    assert_eq!(fetches(&bare).iter().filter(|(_, tried)| !tried).count(), 1);
+
     let tree = Tree::new("thrice", "");
     tree.write("thrice.sh", &held("thrice.sh"));
     tree.write("sleep", "#!/bin/sh\n");

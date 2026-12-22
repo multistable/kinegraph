@@ -8,6 +8,8 @@ The context holds each Linux archive's program; a layout that holds those
 programs is packed the same bytes twice, the second with the clock a day on;
 one that holds other bytes, another platform, or another user or entrypoint,
 is refused; and the index a registry gives back passes only as the same bytes.
+The fetch and the build are run against a stand-in for Docker, which records
+what each is asked and writes the layout that a build would.
 """
 
 import hashlib
@@ -17,19 +19,25 @@ import re
 import tarfile
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from unittest import mock
 
 from producer.archives import gzip_bytes, tar_gz
 from producer.image import (
     ARCHITECTURES,
+    BUILDER,
+    DAY,
     DOCS,
     ENTRYPOINT,
     INDEX,
     MANIFEST,
     USER,
+    Commit,
+    Ran,
+    build,
     context,
+    fetch,
     pack,
     pushed,
 )
@@ -196,6 +204,7 @@ def image_cases(release: Release) -> list[tuple[str, bool]]:
             )
         )
         results.extend(refusals(release, programs, archives, first[1]))
+        results.extend(builds(release, programs, archives))
     return results
 
 
@@ -277,6 +286,118 @@ def refusals(
             (
                 "an index a registry gives back of other bytes is refused",
                 refused(lambda: pushed(packed, index + b"\n"), "the registry holds"),
+            )
+        )
+    return results
+
+
+class StandIn:
+    """Docker, as the fetch and the build meet it: it records each command, says it is the
+    pinned `buildx`, holds a builder once one is made, and writes for a build the layout of
+    `programs`, run as `runs` gives for each build in turn."""
+
+    def __init__(self, release: Release, programs: dict[str, bytes], *, made: bool) -> None:
+        """A Docker that holds the builder where `made` says so, and has asked nothing yet."""
+        self.release, self.programs, self.made = release, programs, made
+        self.buildx = release.image["buildx"]
+        self.asked: list[tuple[list[str], dict[str, str]]] = []
+        self.runs: list[dict[str, object]] = []
+        self.dated: list[float] = []
+
+    def __call__(self, arguments: Sequence[str], variables: Mapping[str, str]) -> Ran:
+        """Answers one command."""
+        given = list(arguments)
+        self.asked.append((given, dict(variables)))
+        if given[:2] == ["buildx", "version"]:
+            return Ran(0, f"github.com/docker/buildx v{self.buildx} abc\n")
+        if given[:2] == ["buildx", "inspect"]:
+            driver = f'Driver Options: image="{self.release.image["buildkit"]}"\n'
+            return Ran(0, driver) if self.made else Ran(1, "")
+        if given[:2] == ["buildx", "create"]:
+            self.made = True
+        output = next((a for a in given if a.startswith("type=oci,tar=false,dest=")), None)
+        if output is not None:
+            layout = Path(output.split(",")[2].removeprefix("dest="))
+            self.dated.append((Path(given[-1]) / "Containerfile").stat().st_mtime)
+            laid_out(layout, self.programs, self.runs.pop(0) if self.runs else None)
+        return Ran(0, "")
+
+
+def builds(release: Release, programs: dict[str, bytes], archives: Path) -> list[tuple[str, bool]]:
+    """The cases of the fetch, and of the build that it readies."""
+    results: list[tuple[str, bool]] = []
+    commit = Commit("c0ffee", 1_700_000_000)
+    fresh = StandIn(release, programs, made=False)
+    fetch(release, fresh)
+    asked = [given for given, _ in fresh.asked]
+    results.append(
+        (
+            "the fetch makes the builder of the pinned BuildKit, and pulls the pinned base",
+            asked[1][:3] == ["buildx", "create", "--name"]
+            and f"image={release.image['buildkit']}" in asked[1]
+            and asked[2][:4] == ["buildx", "build", "--builder", BUILDER]
+            and "type=oci,dest=/dev/null" in asked[2],
+        )
+    )
+    again = StandIn(release, programs, made=True)
+    fetch(release, again)
+    results.append(
+        (
+            "a fetch run again removes the builder of the try before it",
+            [given[:2] for given, _ in again.asked][:3]
+            == [["buildx", "inspect"], ["buildx", "rm"], ["buildx", "create"]],
+        )
+    )
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        built = StandIn(release, programs, made=True)
+        written = build(release, archives, root / "out", commit=commit, run=built)
+        both = [(given, variables) for given, variables in built.asked if "--no-cache" in given]
+        results.append(
+            (
+                "the build builds twice with no cache, named by the commit and dated by its time",
+                [path.name for path in written] == [release.image_archive(), release.image_index()]
+                and [variables for _, variables in both]
+                == [{"SOURCE_DATE_EPOCH": str(commit.seconds)}] * 2
+                and all(f"--build-arg=REVISION={commit.revision}" in given for given, _ in both),
+            )
+        )
+        results.append(
+            (
+                "the two builds' contexts are dated a day apart, both later than the commit",
+                built.dated == [commit.seconds + DAY, commit.seconds + 2 * DAY],
+            )
+        )
+        other = StandIn(release, programs, made=True)
+        other.buildx = "0.0.1"
+        results.append(
+            (
+                "a build by another `buildx` than the pinned one is refused",
+                refused(
+                    lambda: build(release, archives, root / "o", commit=commit, run=other),
+                    "the image is built by",
+                ),
+            )
+        )
+        none = StandIn(release, programs, made=False)
+        results.append(
+            (
+                "a build with no builder that the fetch made is refused",
+                refused(
+                    lambda: build(release, archives, root / "n", commit=commit, run=none),
+                    "run `package.py image-fetch` first",
+                ),
+            )
+        )
+        apart = StandIn(release, programs, made=True)
+        apart.runs = [{}, {"Env": ["BUILT=second"]}]
+        results.append(
+            (
+                "a build whose two images are not the same bytes is refused",
+                refused(
+                    lambda: build(release, archives, root / "a", commit=commit, run=apart),
+                    "are not the same bytes",
+                ),
             )
         )
     return results

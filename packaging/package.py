@@ -20,18 +20,21 @@ Run with `uv run --no-project packaging/package.py <command>`:
   project on PyPI and the repository.
 - `runtime python` prints the exact Python that `release.toml` pins to build the
   wheel with.
-- `image-context --archives A --out D` writes into D the image's build
-  context: `image/Containerfile`, the program of each Linux archive in A
-  as `kinegraph-<architecture>`, its bytes as the archive holds them, and the
-  first archive's licence files.
-- `image-pack --layout L --archives A --out D` holds the OCI layout L that
-  `docker buildx` wrote to the image that is stated (one index of
-  `linux/amd64`, running as `65532:65532` from `/kinegraph`, the program of its
-  archive in A, byte for byte, and its licence files under
-  `/usr/share/doc/kinegraph/`) and writes it into D as
-  `kinegraph-<version>-image.oci.tar`, the same bytes on any machine, and its
-  index as `kinegraph-<version>-image-index.json`, whose SHA-256 is the image's
-  digest.
+- `image-fetch` fetches what the image's build asks a registry for, and
+  nothing else: the builder, `kinegraph-image`, made again from the pinned
+  BuildKit, and the pinned base. Safe to run again after a failure; CI runs it
+  up to three times.
+- `image --archives A --out D` builds the image of the Linux archives in A
+  twice, by `docker buildx` of the pinned version and the builder that
+  `image-fetch` made, and asks no registry. Each build is held to the image
+  that is stated (one index of `linux/amd64`, running as `65532:65532` from
+  `/kinegraph`, the program of its archive in A, byte for byte, and its licence
+  files under `/usr/share/doc/kinegraph/`), and packed; it refuses unless the
+  two packs are the same bytes. It writes the first into D as
+  `kinegraph-<version>-image.oci.tar` and its index as
+  `kinegraph-<version>-image-index.json`, whose SHA-256 is the image's digest,
+  and prints the SHA-256 of each. The image names the checkout's commit, and
+  every file it writes takes that commit's time.
 - `image-pushed --index I` refuses unless what standard input holds, the
   index a registry gives back for the image pushed, is the index I, byte for
   byte, and prints its digest.
@@ -73,6 +76,7 @@ if sys.version_info < (3, 11):
     sys.exit("package.py needs Python 3.11 or later, which reads TOML.")
 
 import argparse
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -107,8 +111,9 @@ from producer.bills import boms, notices_cover
 from producer.binaries import meets_tags
 from producer.cases import self_check
 from producer.clients import python_client, typescript_client
-from producer.image import context as image_context
-from producer.image import pack as image_pack
+from producer.image import build as image_build
+from producer.image import docker, head
+from producer.image import fetch as image_fetch
 from producer.image import pushed as image_pushed
 from producer.npm import chooser, platform_package
 from producer.release import Release
@@ -215,13 +220,10 @@ def commands_of() -> argparse.ArgumentParser:
     commands.add_parser("check-wheel").add_argument("files", nargs="+", type=Path)
     commands.add_parser("check")
     commands.add_parser("version")
-    image = commands.add_parser("image-context")
+    commands.add_parser("image-fetch")
+    image = commands.add_parser("image")
     image.add_argument("--archives", required=True, type=Path)
     image.add_argument("--out", required=True, type=Path)
-    packed = commands.add_parser("image-pack")
-    packed.add_argument("--layout", required=True, type=Path)
-    packed.add_argument("--archives", required=True, type=Path)
-    packed.add_argument("--out", required=True, type=Path)
     commands.add_parser("image-pushed").add_argument("--index", required=True, type=Path)
     commands.add_parser("image-pin").add_argument("name", choices=["base", "buildkit", "buildx"])
     commands.add_parser("image-name").add_argument("name", choices=["archive", "index"])
@@ -273,12 +275,11 @@ def main() -> None:
         check_wheels(release, args.files)
     elif args.command == "check":
         check(release)
-    elif args.command == "image-context":
-        for written in image_context(release, args.archives, args.out):
-            print(written)
-    elif args.command == "image-pack":
-        for written in image_pack(release, args.layout, args.archives, args.out):
-            print(written)
+    elif args.command == "image-fetch":
+        image_fetch(release, docker)
+    elif args.command == "image":
+        for written in image_build(release, args.archives, args.out, commit=head(), run=docker):
+            print(f"{hashlib.sha256(written.read_bytes()).hexdigest()}  {written}")
     elif args.command == "image-pushed":
         digest = image_pushed(args.index, sys.stdin.buffer.read())
         print(f"the registry holds {digest}, the image that was packed")

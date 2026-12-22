@@ -8,10 +8,11 @@
 # licences and the commits. The last job, `ci-ok`, answers for them all.
 # It reads the repository and no secret, and publishes nothing.
 #
-# The steps that pack the wheel, build the image and push it are munus's, from its
+# The steps that pack the wheel and push the image are munus's, from its
 # `release.yml` and `image.yml` at eb1d956e0904efbd6d0225760ed756fecdb49b23
 # (https://github.com/multistable/munus), cut to one platform and to a registry that
-# the job starts.
+# the job starts. The image is built by `packaging/package.py image`, as `release.yml`
+# builds it.
 name: ci
 
 on:
@@ -357,11 +358,9 @@ jobs:
         with:
           name: platform-x86_64-unknown-linux-musl
           path: platform
-      - name: Read the pins of buildx and BuildKit
+      - name: Read the pin of buildx
         id: pins
-        run: |
-          echo "buildx=$(python3 -I packaging/package.py image-pin buildx)" >> "$GITHUB_OUTPUT"
-          echo "buildkit=$(python3 -I packaging/package.py image-pin buildkit)" >> "$GITHUB_OUTPUT"
+        run: echo "buildx=$(python3 -I packaging/package.py image-pin buildx)" >> "$GITHUB_OUTPUT"
       - name: Pull the images that run here, each tried three times
         id: images
         run: |
@@ -373,40 +372,12 @@ jobs:
           version: v${{ steps.pins.outputs.buildx }}
           driver: docker
           cache-binary: false
-      # The action above would pull BuildKit once. BuildKit keeps its images apart from
-      # Docker's, so it pulls the base itself.
-      - name: Start BuildKit, and pull the base of our own image, each tried three times
+      - name: Make the image's builder, and pull the base of our own image, tried three times
         id: base
-        env:
-          BUILDKIT: ${{ steps.pins.outputs.buildkit }}
-        run: |
-          .github/thrice.sh docker buildx create --use --bootstrap --driver docker-container --driver-opt "image=$BUILDKIT"
-          base=$(python3 -I packaging/package.py image-pin base)
-          echo "FROM $base" > "$RUNNER_TEMP/base"
-          .github/thrice.sh docker buildx build --platform linux/amd64 --output type=oci,dest=/dev/null --file "$RUNNER_TEMP/base" charts
+        run: .github/thrice.sh python3 -I packaging/package.py image-fetch
       - name: Build the image twice, refused unless both builds are the same bytes, each holding the archive's program
         id: image
-        env:
-          SOURCE: ${{ github.server_url }}/${{ github.repository }}
-          REVISION: ${{ github.sha }}
-        run: |
-          docker buildx version | grep -F " v$(python3 -I packaging/package.py image-pin buildx) "
-          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
-          base=$(python3 -I packaging/package.py image-pin base)
-          version=$(python3 -I packaging/package.py version | jq -r .version)
-          # Each build has no cache, and a context of its own, whose files are a day later
-          # than the other's: so nothing of the first is in the second, and a file's own
-          # time that is left in the image is seen. Both are later than the commit, as each
-          # file that a build writes is: BuildKit rewrites no earlier time.
-          # `BUILDKIT_MULTI_PLATFORM` has it write an index for one platform too.
-          for n in 1 2; do
-            python3 -I packaging/package.py image-context --archives platform --out "context-$n"
-            find "context-$n" -exec touch --date "$n days" {} +
-            docker buildx build --no-cache --platform linux/amd64 --build-arg BUILDKIT_MULTI_PLATFORM=1 --provenance=false --sbom=false --build-arg BASE="$base" --build-arg SOURCE="$SOURCE" --build-arg VERSION="$version" --build-arg REVISION="$REVISION" --file "context-$n/Containerfile" --output "type=oci,tar=false,dest=layout-$n,rewrite-timestamp=true" "context-$n"
-            python3 -I packaging/package.py image-pack --layout "layout-$n" --archives platform --out "image-$n"
-          done
-          diff -r image-1 image-2
-          sha256sum image-1/*
+        run: python3 -I packaging/package.py image --archives platform --out image
       - name: Start a cluster, and a registry that its node reaches by the runner's name for it
         id: start
         run: |
@@ -421,8 +392,8 @@ jobs:
       - name: Push the image, byte for byte, and refuse unless the registry holds its index
         id: push
         run: |
-          index="image-1/$(python3 -I packaging/package.py image-name index)"
-          archive="image-1/$(python3 -I packaging/package.py image-name archive)"
+          index="image/$(python3 -I packaging/package.py image-name index)"
+          archive="image/$(python3 -I packaging/package.py image-name archive)"
           skopeo copy --all --preserve-digests --dest-tls-verify=false "oci-archive:$archive" "docker://$IMAGE:built"
           skopeo inspect --raw --tls-verify=false "docker://$IMAGE:built" | python3 -I packaging/package.py image-pushed --index "$index"
           echo "DIGEST=sha256:$(sha256sum "$index" | cut -d' ' -f1)" >> "$GITHUB_ENV"
@@ -483,9 +454,9 @@ jobs:
         run: |
           .github/what-to-read.sh <<'READ'
           pins: Its last lines say what `packaging/package.py` did not find in `packaging/release.toml`.
-          images: A registry answered none of three tries. Nothing in the change is judged yet. Run again. Where it fails again, a pin is wrong: `NODE` and `REGISTRY` stand in `.github/workflows/ci.yml`, and BuildKit and the base in `packaging/release.toml`.
-          base: A registry answered none of three tries, or `packaging/package.py` read no base. Nothing in the change is judged yet. Run again. Where it fails again, a pin is wrong: `NODE` and `REGISTRY` stand in `.github/workflows/ci.yml`, and BuildKit and the base in `packaging/release.toml`.
-          image: Its last lines say what differs between the two builds, or what `packaging/package.py` refused.
+          images: A registry answered none of three tries. Nothing in the change is judged yet. Run again. Where it fails again, a pin is wrong: `NODE` and `REGISTRY` stand in `.github/workflows/ci.yml`.
+          base: A registry answered none of three tries. Nothing in the change is judged yet. Run again. Where it fails again, a pin is wrong: BuildKit and the base stand in `packaging/release.toml`.
+          image: Its last lines say what `packaging/package.py` refused: the two builds that differ, the program that the image does not hold, or a `buildx` that is not the pinned one.
           start: Nothing in the change is judged yet. Run again; where it fails again, the runner's kind may have changed.
           push: Its last lines say how the registry's index differs from the one that was built.
           tools: Its log names what did not build, or the pin that did not install. Where the network failed it, run again.
