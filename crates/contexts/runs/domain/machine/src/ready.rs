@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 use std::convert::Infallible;
 use std::num::NonZeroU32;
+use std::time::Duration;
 
 use check::{DurationSeconds, Edge, Graph, Node, Shape, Wait};
 use graphs::Name;
@@ -91,7 +92,7 @@ fn set_timer(state: &mut State, firing: &Firing, wait: &Wait, now: Instant) -> O
         DurationSeconds::Literal(seconds) => seconds.get(),
         DurationSeconds::Expression(_) => return None,
     };
-    let at = now.later_by(seconds);
+    let at = now.later_by(Duration::from_secs(u64::from(seconds)));
     let key = timer_key(
         &state.run,
         &firing.node,

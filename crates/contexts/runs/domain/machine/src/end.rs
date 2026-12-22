@@ -107,6 +107,7 @@ fn settle_what_is_left(state: &mut State, status: Status) -> Status {
 #[cfg(test)]
 mod tests {
     use std::num::NonZeroU32;
+    use std::time::Duration;
 
     use graphs::{EngineErrorType, Name};
     use runs::{
@@ -310,7 +311,8 @@ mod tests {
             TimerName::Wait,
             NonZeroU32::MIN,
         );
-        let (state, _) = timer_fired(&held, &waiting, &key, now.later_by(60)).unwrap();
+        let (state, _) =
+            timer_fired(&held, &waiting, &key, now.later_by(Duration::from_mins(1))).unwrap();
         ends_completed_as_it_was(&held, state);
     }
 }

@@ -2,6 +2,7 @@
 //! A run that reads its values, against document §4 and §6, kinds §2, types §2.6, errors §3.1 and §3.3 and foundations §2.3: a transform's value that holds expressions, what each expression reads, an expression that fails, and the output, worked out as the run completes.
 
 use std::num::NonZeroU32;
+use std::time::Duration;
 
 use graphs::{EngineErrorType, Name};
 use kinegraph_machine::{Step, root_tag, timer_key};
@@ -126,7 +127,13 @@ fn a_node_s_expression_reads_each_source_that_it_is_given() {
         NonZeroU32::MIN,
     );
     let fired = Occurrence::TimerFired { key };
-    let made = step_at(&graph, Some(&waiting), &fired, now().later_by(3_600)).unwrap();
+    let made = step_at(
+        &graph,
+        Some(&waiting),
+        &fired,
+        now().later_by(Duration::from_hours(1)),
+    )
+    .unwrap();
     let revision = format!("sha256:{}", "a".repeat(64));
     assert_eq!(
         emitted(&made.state, "b"),

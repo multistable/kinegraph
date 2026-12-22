@@ -2,6 +2,7 @@
 //! The cases that the laws are checked over: generated documents of triggers, transforms whose values are literals or expressions, some of which fail as they run, and waits of literal durations, each checked into its graph, with the occurrences that start a run and then arrive for it, its waits' timers among them; and the steps that they make.
 
 use std::num::NonZeroU32;
+use std::time::Duration;
 
 use check::Graph;
 use graphs::Name;
@@ -220,7 +221,7 @@ pub(super) fn cases() -> impl Strategy<Value = Case> {
                 .into_iter()
                 .map(|occurrence| {
                     let recorded = (occurrence, at);
-                    at = at.later_by(3_600);
+                    at = at.later_by(Duration::from_hours(1));
                     recorded
                 })
                 .collect();

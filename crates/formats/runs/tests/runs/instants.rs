@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An instant, read from the one form that it writes, and refused where a text is not written so or names no instant.
 
+use std::time::Duration;
+
 use kinegraph_runs::{Instant, NotAnInstant};
 use serde_json::json;
 
@@ -127,21 +129,25 @@ fn the_schema_states_an_instant_s_form_by_its_pattern() {
 
 /// An instant some seconds later is that instant, to the nanosecond, and the seconds between two instants are an integer where they are whole and a number with a fraction where they are not.
 ///
-/// Scenario: a day and 30 days after an instant with a fraction; the seconds from that instant to a day later, to half a second later, and back; from 2026-01-01T00:00:00Z to 2026-01-01T00:00:01.722559976Z; and from 2026-01-01T00:00:00Z to 2026-09-01T00:00:00.000000001Z and to 2026-09-01T00:00:00.999999999Z, 243 days and a nanosecond, and 243 days and a second less a nanosecond, later, and back from the second.
+/// Scenario: a day, 30 days and a nanosecond after an instant with a fraction; the seconds from that instant to a day later, to half a second later, and back; from 2026-01-01T00:00:00Z to 2026-01-01T00:00:01.722559976Z; and from 2026-01-01T00:00:00Z to 2026-09-01T00:00:00.000000001Z and to 2026-09-01T00:00:00.999999999Z, 243 days and a nanosecond, and 243 days and a second less a nanosecond, later, and back from the second.
 ///
 /// Expected behavior:
-/// - a day later is the same time of day the next day, with its fraction, and 30 days later crosses the year;
+/// - a day later is the same time of day the next day, with its fraction, 30 days later crosses the year, and a nanosecond later adds the ninth digit;
 /// - the seconds to a day later are the integer `86400`, to half a second later `0.5`, and back `-0.5`;
 /// - the seconds to 1.722559976 s later are the nearest double to them, written `1.722559976`;
 /// - those over 243 days and a nanosecond are the integer `20995200`, those to a nanosecond less than a second after that are the integer `20995201`, and back `-20995201`, since the nearest double to each has no fraction.
 #[test]
 fn an_instant_moves_by_seconds_and_measures_the_seconds_between_two() {
     let at: Instant = "2026-12-21T09:30:00.25Z".parse().unwrap();
-    let day = at.later_by(86_400);
+    let day = at.later_by(Duration::from_hours(24));
     assert_eq!(day.to_string(), "2026-12-22T09:30:00.25Z");
     assert_eq!(
-        at.later_by(2_592_000).to_string(),
+        at.later_by(Duration::from_hours(720)).to_string(),
         "2027-01-20T09:30:00.25Z"
+    );
+    assert_eq!(
+        at.later_by(Duration::from_nanos(1)).to_string(),
+        "2026-12-21T09:30:00.250000001Z"
     );
     assert_eq!(day.seconds_since(at), serde_json::Number::from(86_400));
     assert!(day.seconds_since(at).is_i64());
@@ -170,18 +176,20 @@ fn an_instant_moves_by_seconds_and_measures_the_seconds_between_two() {
 
 /// An instant moved past the last that can be written is the last that can be written: the move saturates at the end of the year 9999.
 ///
-/// Scenario: 30 days after the first instant of 31 December 9999; one second after the last instant of the year 9999; and a day after the instant a day before that last.
+/// Scenario: 30 days after the first instant of 31 December 9999; one second after the last instant of the year 9999; the longest duration that Rust holds after the first instant of the year 0; and a day after the instant a day before that last.
 ///
 /// Expected behavior:
-/// - the first two give `9999-12-31T23:59:59.999999999Z`;
+/// - the first three give `9999-12-31T23:59:59.999999999Z`;
 /// - the third reaches that last instant exactly, and gives it too.
 #[test]
 fn an_instant_moved_past_the_last_that_can_be_written_is_the_last() {
     let last = "9999-12-31T23:59:59.999999999Z";
     let start: Instant = "9999-12-31T00:00:00Z".parse().unwrap();
-    assert_eq!(start.later_by(2_592_000).to_string(), last);
+    assert_eq!(start.later_by(Duration::from_hours(720)).to_string(), last);
     let end: Instant = last.parse().unwrap();
-    assert_eq!(end.later_by(1).to_string(), last);
+    assert_eq!(end.later_by(Duration::from_secs(1)).to_string(), last);
+    let first: Instant = "0000-01-01T00:00:00Z".parse().unwrap();
+    assert_eq!(first.later_by(Duration::MAX).to_string(), last);
     let day_before: Instant = "9999-12-30T23:59:59.999999999Z".parse().unwrap();
-    assert_eq!(day_before.later_by(86_400), end);
+    assert_eq!(day_before.later_by(Duration::from_hours(24)), end);
 }
