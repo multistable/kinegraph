@@ -143,7 +143,7 @@ impl JsonSchema for Rehearsal {
 
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
         json_schema!({
-            "description": "What a rehearsal gives, and the refusal of a scenario that does not fit its document (scenario §6), each under `$defs`. What a rehearsal gives is judged by the definition `Rehearsed`, and a refusal by `ScenarioRefusal`; either passes this one. Of the cases that the page names, this file states those that a rehearsal gives so far; each other is added with what first gives it (API §9).",
+            "description": "What a rehearsal gives, and the refusal of a scenario that does not fit its document (scenario §6), each under `$defs`. What a rehearsal gives is judged by the definition `Rehearsed`, and a refusal by `ScenarioRefusal`; either passes this one. Of the cases that the page names, this file states those that a rehearsal gives so far; each other is added with what first gives it (scenario §6).",
             "anyOf": [
                 generator.subschema_for::<Rehearsed>(),
                 generator.subschema_for::<ScenarioRefusal>(),
@@ -161,7 +161,7 @@ fn schema<T: JsonSchema>() -> String {
     format!("{:#}\n", schema.to_value())
 }
 
-/// Returns the schema `text` with no object that refuses a member that it does not know, whatever type stated it: a reader of a record, of a problem or of what a rehearsal gives reads past such a member (API §1, §9), so each of the files says so of every object in it. An object whose keys a pattern states, such as a map by JSON Pointer, keeps its refusal: its keys are what it holds, not the members of a type that a later edition may add to, so a key that its pattern does not take is no member read past.
+/// Returns the schema `text` with no object that refuses a member that it does not know, whatever type stated it: a reader of a record or of a problem reads past such a member (API §1, §9), and so does a reader of what a rehearsal gives (scenario §6), so each of the files says so of every object in it. An object whose keys a pattern states, such as a map by JSON Pointer, keeps its refusal: its keys are what it holds, not the members of a type that a later edition may add to, so a key that its pattern does not take is no member read past.
 fn read_past(text: &str) -> String {
     let Ok(mut schema) = serde_json::from_str::<Value>(text) else {
         return text.to_owned();

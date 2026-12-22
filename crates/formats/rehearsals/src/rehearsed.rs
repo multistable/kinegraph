@@ -49,7 +49,7 @@ pub enum Rehearsed {
     },
 }
 
-/// A way in which what happened is not what was expected (scenario §6), by the expectation that it is of: each holds `at`, a JSON Pointer (RFC 6901) to the expectation in the scenario, `expected`, what the scenario holds there, and `found`, of that expectation's own kind.
+/// A way in which what happened is not what was expected (scenario §6), by the expectation that it is of: each holds `at`, a JSON Pointer (RFC 6901) to the expectation in the scenario, `expected`, what the scenario holds there, and `found`, of that expectation's own kind, where something was found.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(untagged)]
 #[schemars(deny_unknown_fields)]

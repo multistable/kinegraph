@@ -26,7 +26,7 @@ const GIVEN_AS_AN_INSTANT: &str =
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, JsonSchema)]
 pub struct Instant(#[schemars(with = "String", pattern(WRITTEN_AS_AN_INSTANT))] DateTime);
 
-/// An instant that the engine did not write, such as a scenario's `at` (types §2.6): text in the form of RFC 3339, in UTC, written `YYYY-MM-DDTHH:MM:SS`, with a fraction of a second of 1 to 9 digits after the seconds where it has one, its last digit `0` or not, and then `Z` or `+00:00`; its seconds are `00` to `59`. It holds the [`Instant`] that it names, and is written as the engine writes that one, so `2026-12-21T09:30:00.500+00:00` is written `2026-12-21T09:30:00.5Z`.
+/// An instant that the engine did not write, such as a scenario's `at` (types §2.6): text in the form of RFC 3339, in UTC, written `YYYY-MM-DDTHH:MM:SS`, with a fraction of a second of 1 to 9 digits after the seconds where it has one, its last digit `0` or not, and then `Z` or `+00:00`; its seconds are `00` to `59`. It holds the instant that it names, and is written as the engine writes one, so `2026-12-21T09:30:00.500+00:00` is written `2026-12-21T09:30:00.5Z`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, JsonSchema)]
 pub struct GivenInstant(#[schemars(with = "String", pattern(GIVEN_AS_AN_INSTANT))] Instant);
 
