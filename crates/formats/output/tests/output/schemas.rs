@@ -80,17 +80,29 @@ pub(crate) fn complaints_of_at(
     definition: &str,
     value: &Value,
 ) -> Result<Vec<String>, String> {
+    complaints(&definition_at(path, definition)?, value)
+}
+
+/// Returns the validator of one definition under `$defs` of the schema that the crate generates at `path`, read alone, made once to judge many values; or why it cannot be made.
+pub(crate) fn validator_of_at(
+    path: &str,
+    definition: &str,
+) -> Result<jsonschema::Validator, String> {
+    jsonschema::validator_for(&definition_at(path, definition)?).map_err(|error| error.to_string())
+}
+
+/// Returns one definition under `$defs` of the schema that the crate generates at `path`, as a schema of its own beside the definitions that it may name; or why it cannot be read.
+fn definition_at(path: &str, definition: &str) -> Result<Value, String> {
     let schema = schema_at(path)?;
     let defs = schema
         .get("$defs")
         .filter(|defs| defs.get(definition).is_some())
         .ok_or_else(|| format!("the schema defines no {definition}"))?;
-    let alone = json!({
+    Ok(json!({
         "$schema": schema.get("$schema"),
         "$defs": defs,
         "$ref": format!("#/$defs/{definition}"),
-    });
-    complaints(&alone, value)
+    }))
 }
 
 /// Returns the validator of the schema that the crate generates at `path`, made once to judge many values; or why it cannot be made.

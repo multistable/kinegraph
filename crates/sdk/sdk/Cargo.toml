@@ -15,20 +15,32 @@ workspace = true
 # graphs gives the manifest and the lock file, which the library writes, and runs the job that
 # an attempt is for and the body that settles it. schemars writes the schemas of what a handler
 # takes and gives, and serde and serde_json write and read its values; serde_path_to_error says
-# where a configuration is refused.
+# where a configuration is refused. output names a context and reads a server's problem. hyper,
+# hyper-util, http-body-util, tokio, tokio-rustls, rustls and rustls-native-certs carry a call to
+# the server, as the workspace's manifest says of each.
 [dependencies]
 graphs.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+output.workspace = true
 runs.workspace = true
+rustls.workspace = true
+rustls-native-certs.workspace = true
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
 serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
 serde_json.workspace = true
 serde_path_to_error.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
 
 # The tests hold each manifest and lock file to the schemas of `contracts/schemas/`, with
 # jsonschema, which fetches nothing since every feature is off, and to the check. proptest
 # runs the properties, and json-strategies generates the values that they are checked over.
+# tokio's `test-util` lets a test stop the clock, so that a bound of a minute passes at once.
 [dev-dependencies]
 check.workspace = true
 json-strategies.workspace = true
 jsonschema = { version = "0.64.1", default-features = false }
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+tokio = { workspace = true, features = ["test-util"] }

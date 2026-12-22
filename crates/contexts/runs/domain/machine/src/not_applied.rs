@@ -7,14 +7,13 @@ use std::fmt;
 
 use check::{Choice, DurationSeconds, Effect, Formed, Graph, Guard, Shape};
 use graphs::{ErrorType, Exhausted, Name};
-use jsonata::Expression;
 use pointer::Pointer;
 use serde_json::Value;
 
 use crate::values::configuration::configuration_position;
 use crate::values::guard::case_position;
 use crate::values::reading::{Reader, readable, unread, unread_path};
-use crate::values::{Written, expressions, output, transform_value};
+use crate::values::{Written, expressions, output, parse, transform_value};
 use crate::violation;
 
 /// Why an occurrence was not applied (machine §1). A later build, which takes occurrences that this one does not carry out, adds a case for one that reaches a run that has not ended; this build takes no such occurrence.
@@ -79,7 +78,7 @@ pub enum NotCarriedOut {
         /// The node.
         node: Name,
     },
-    /// A schema that an effect's kind states and that the validator cannot read, as one in a draft that it does not read, or with a reference that does not resolve inside it (types §2.5). The check does not judge that yet; once it does, it refuses such a kind, and this case goes.
+    /// A schema that an effect's kind states and that the validator cannot read, as one in a draft that it does not read, or with a reference that does not resolve inside it (types §2.5). The check judges that of `config` alone so far; once it judges it of every schema of a kind, it refuses such a kind, and this case goes.
     Schema {
         /// The node.
         node: Name,
@@ -91,7 +90,7 @@ pub enum NotCarriedOut {
 /// A schema that an effect's kind states (manifest §2, §3, errors §4).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum KindSchema {
-    /// `config`, which the configuration is validated against.
+    /// `config`, which the configuration is validated against. A checked graph gives no `config` that the validator cannot read, since the check refuses one; the case is here because the machine still builds a validator of its own for `config`.
     Config,
     /// The schema of `main`, which a result is validated against.
     Main,
@@ -276,14 +275,15 @@ fn effect_things(graph: &Graph, place: usize, id: &Name, effect: &Effect) -> Vec
     let mut things: Vec<NotCarriedOut> = (effect.configuration().iter())
         .flat_map(|(field, formed)| match formed {
             Formed::Literal(_) => Vec::new(),
-            Formed::Expression(expression) => read(
-                expression.text(),
-                configuration_position(place, field),
-                Reader::Node(id),
-                &nodes,
-            )
-            .into_iter()
-            .collect(),
+            Formed::Expression(expression) => {
+                (unread(expression.parsed(), Reader::Node(id), &nodes))
+                    .map(|source| NotCarriedOut::Source {
+                        position: configuration_position(place, field),
+                        source,
+                    })
+                    .into_iter()
+                    .collect()
+            }
             // The check gives a field an object or a list where a literal part stands beside an expression in it. Such a value is read as a transform's value is, through the value as written, each read in it at its own position.
             Formed::Object(_) | Formed::List(_) => unread_in(
                 graph,
@@ -331,13 +331,7 @@ fn read(
     reader: Reader<'_>,
     nodes: &std::collections::BTreeSet<Name>,
 ) -> Option<NotCarriedOut> {
-    let Ok(expression) = Expression::parse(
-        text,
-        jsonata::Bounds {
-            characters: graphs::bounds::MOST_EXPRESSION_CHARACTERS,
-            depth: graphs::bounds::MOST_EXPRESSION_DEPTH,
-        },
-    ) else {
+    let Some(expression) = parse(text) else {
         return Some(NotCarriedOut::Unread { position });
     };
     unread(&expression, reader, nodes).map(|source| NotCarriedOut::Source { position, source })

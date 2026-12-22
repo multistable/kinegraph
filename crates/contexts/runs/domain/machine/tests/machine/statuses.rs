@@ -3,12 +3,12 @@
 
 use std::num::NonZeroU32;
 
-use graphs::{EngineErrorType, Name};
-use kinegraph_machine::{ending, root_tag};
-use runs::{Ended, Firing, JobKey, OpenJob, OpenTimer, Reached, State, TimerKey, TimerName};
+use graphs::EngineErrorType;
+use kinegraph_machine::ending;
+use runs::{Ended, JobKey, OpenJob, OpenTimer, Reached, State, TimerKey, TimerName};
 use serde_json::{Map, json};
 
-use crate::{graph, now, started, step};
+use crate::{firing, graph, now, started, step};
 
 /// Returns a document of a start and three transforms in a chain, `z` then `m` then `a`, written in that order, with the output `{"done": true}`.
 fn chain() -> check::Graph {
@@ -63,11 +63,7 @@ fn a_quiet_run_with_a_pending_firing_fails_as_stalled_naming_its_nodes_in_order(
         .unwrap()
         .state;
     for node in ["t", "z", "m", "a"] {
-        let firing = Firing {
-            node: Name(node.to_owned()),
-            tag: root_tag(),
-        };
-        state.firings.insert(firing, Reached::Pending);
+        state.firings.insert(firing(node), Reached::Pending);
     }
     let Some(Ended::Failed { error }) = ending(&graph, &state) else {
         panic!("a stalled run fails");
@@ -100,10 +96,7 @@ fn a_quiet_run_with_every_firing_settled_completes() {
             output: json!({"done": true})
         })
     );
-    let firing = Firing {
-        node: Name("a".to_owned()),
-        tag: root_tag(),
-    };
+    let firing = firing("a");
     let job = OpenJob {
         firing: firing.clone(),
         attempt: NonZeroU32::MIN,

@@ -14,10 +14,23 @@ mod files;
 #[path = "../../../runs/tests/runs/instant_texts.rs"]
 mod instant_texts;
 mod malformed;
+#[path = "../../../graphs/tests/graphs/name_texts.rs"]
+mod name_texts;
+/// The names of graphs against the patterns that their schemas state.
+mod names {
+    mod patterns;
+}
 mod pages;
 mod problem_reads;
 mod problems;
 mod reasons;
+/// A run's record against the schema of its parts.
+mod record {
+    mod parts;
+}
+#[cfg(test)]
+#[path = "../../../runs/tests/runs/shown/record_values.rs"]
+mod record_values;
 #[path = "../../../releases/tests/releases/refusals.rs"]
 mod refusals;
 mod refused;

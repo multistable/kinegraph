@@ -1,29 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A run's start and what its first step fires, against machine §5.1, §5.10 and §6, document §5 and §6, and kinds §2 and §7.
 
-use std::collections::BTreeSet;
-
 use graphs::Name;
 use kinegraph_machine::{finish_key, root_tag};
-use runs::{Command, Edition, Ended, Firing, Reached, RunId, State, Status, Token, TokenId};
+use runs::state::TokenId;
+use runs::{Command, Edition, Ended, Reached, RunId, State, Status, Token};
 use serde_json::{Value, json};
 
-use crate::{digest, graph, now, started, step};
-
-/// Returns the state's firing of the node `node` under the root tag.
-fn reached<'s>(state: &'s State, node: &str) -> &'s Reached {
-    &state.firings[&Firing {
-        node: Name(node.to_owned()),
-        tag: root_tag(),
-    }]
-}
-
-/// Returns a firing that succeeded and made `main` active.
-fn succeeded() -> Reached {
-    Reached::Succeeded {
-        active: BTreeSet::from([Name("main".to_owned())]),
-    }
-}
+use crate::{digest, graph, now, reached, started, step, succeeded};
 
 /// Returns the tokens' nodes, in the log's order.
 fn emitted(state: &State) -> Vec<&str> {
@@ -57,7 +41,7 @@ fn a_start_fires_its_trigger_and_skips_the_others() {
     let state = step(&graph, None, &started("a", json!({"order": 7})))
         .unwrap()
         .state;
-    assert_eq!(reached(&state, "a"), &succeeded());
+    assert_eq!(reached(&state, "a"), &succeeded(&["main"]));
     assert_eq!(
         state.tokens[0],
         Token {
@@ -70,7 +54,7 @@ fn a_start_fires_its_trigger_and_skips_the_others() {
     );
     assert_eq!(reached(&state, "b"), &Reached::Skipped);
     assert_eq!(reached(&state, "after_b"), &Reached::Skipped);
-    assert_eq!(reached(&state, "after_a"), &succeeded());
+    assert_eq!(reached(&state, "after_a"), &succeeded(&["main"]));
 }
 
 /// A transform emits on `main` an object whose one key, `value`, holds its value.
@@ -99,7 +83,7 @@ fn a_transform_emits_its_value_as_an_object_of_one_key() {
         ("value", "main")
     );
     assert_eq!(token.payload, json!({"value": [true, "x", {"k": null}]}));
-    assert_eq!(reached(&state, "value"), &succeeded());
+    assert_eq!(reached(&state, "value"), &succeeded(&["main"]));
 }
 
 /// A run of literal transforms completes in the step that starts it, and that step asks `finish` alone, with the document's output.
@@ -156,7 +140,7 @@ fn a_run_of_literal_transforms_completes_with_its_output() {
         )
     );
     for node in ["start", "first", "second"] {
-        assert_eq!(reached(&state, node), &succeeded(), "{node}");
+        assert_eq!(reached(&state, node), &succeeded(&["main"]), "{node}");
     }
     assert_eq!(state.status, Status::Completed);
 }
@@ -220,7 +204,7 @@ fn a_join_that_is_not_satisfied_skips_its_node() {
     }));
     let state = step(&graph, None, &started("a", json!({}))).unwrap().state;
     assert_eq!(reached(&state, "all"), &Reached::Skipped);
-    assert_eq!(reached(&state, "any"), &succeeded());
+    assert_eq!(reached(&state, "any"), &succeeded(&["main"]));
 }
 
 /// A step takes the nodes that are ready in the document's order, pass after pass, so a node fires as soon as what it reads has settled, and two that are ready together fire in the document's order.

@@ -1,13 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A timer that fires (machine §5.5): of the timers that this build sets, a wait's, which settles its firing as succeeded and emits on `main`.
 
-use std::collections::BTreeSet;
-
 use check::Graph;
-use graphs::Name;
-use runs::{
-    Command, Instant, OpenTimer, Phase, Reached, State, Taken, TimerKey, TimerName, Token, TokenId,
-};
+use runs::{Command, Instant, OpenTimer, Phase, Reached, State, Taken, TimerKey, TimerName};
 use serde_json::json;
 
 use crate::not_applied::NotApplied;
@@ -44,19 +39,12 @@ pub(crate) fn timer_fired(
     state.taken.insert(Taken::TimerFired { key: key.clone() });
     match name {
         TimerName::Wait => {
-            let succeeded = Reached::Succeeded {
-                active: BTreeSet::from([Name::main()]),
-            };
+            let payload = json!({"resumed_at": now, "waited_seconds": at.seconds_since(set_at)});
+            let (succeeded, token) = ready::succeeded_on_main(&firing, payload);
             if let Some(reached) = state.firings.get_mut(&firing) {
                 advance(reached, succeeded);
             }
-            state.tokens.push(Token {
-                id: TokenId::Firing,
-                node: firing.node,
-                port: Name::main(),
-                tag: firing.tag,
-                payload: json!({"resumed_at": now, "waited_seconds": at.seconds_since(set_at)}),
-            });
+            state.tokens.push(token);
         }
     }
     let commands = ready::fire_ready(graph, &mut state, now)?;

@@ -93,6 +93,20 @@ serde_path_to_error = { version = "0.1.20", default-features = false }
 # `jiff::Timestamp::now` and `jiff::ZonedDateTime::now` to the disallowed methods
 # of `clippy.toml`. Held by a reader.
 jiff = { version = "1.1.0", default-features = false, features = ["alloc"] }
+# The worker's client, in the SDK: HTTP/1.1 over one connection for each call.
+hyper = { version = "1.13.0", default-features = false, features = ["client", "http1"] }
+# Hyper's reader and writer over tokio's socket, `TokioIo`, alone: no client of its own.
+hyper-util = { version = "0.1.21", default-features = false, features = ["tokio"] }
+# A whole body to send, and a reply's body read whole.
+http-body-util = { version = "0.1.5", default-features = false }
+# The runtime that the worker's author owns: sockets and time, and a task for each connection.
+tokio = { version = "1.54.1", default-features = false, features = ["net", "rt", "time"] }
+# TLS over tokio's socket, on rustls.
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
+# TLS 1.2 and 1.3, its cryptography from ring, named by the client's own configuration.
+rustls = { version = "0.23.48", default-features = false, features = ["ring", "std", "tls12"] }
+# The machine's certificates, or those that `SSL_CERT_FILE` and `SSL_CERT_DIR` name.
+rustls-native-certs = { version = "0.8.5", default-features = false }
 
 # The lints, set once. A crate takes them with `[lints] workspace = true`. Each
 # is denied, so that `cargo clippy` alone refuses what CI refuses, but for the

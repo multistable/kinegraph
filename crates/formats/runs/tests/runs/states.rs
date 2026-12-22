@@ -5,9 +5,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
 
 use graphs::{ErrorType, Name};
+use kinegraph_runs::state::TokenId;
 use kinegraph_runs::{
     AttemptKey, Edition, Error, Firing, JobKey, OpenJob, OpenTimer, Phase, Reached, RunId,
-    SecretRead, State, Status, Tag, Taken, TimerKey, TimerName, Token, TokenId,
+    SecretRead, State, Status, Tag, Taken, TimerKey, TimerName, Token,
 };
 use serde_json::{Map, Value, json};
 

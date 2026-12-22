@@ -12,8 +12,12 @@ all-features = true
 # and it asks for no more than its notice. A crate of several is met by one of them.
 allow = [
     "Apache-2.0",
+    # subtle, under rustls, which the SDK reaches its server with.
+    "BSD-3-Clause",
+    # ring (`Apache-2.0 AND ISC`), rustls-webpki and untrusted, under rustls.
+    "ISC",
     "MIT",
-    # borrow-or-share, which the tests alone reach.
+    # borrow-or-share, under fluent-uri, which jsonschema reaches through the validator.
     "MIT-0",
     # unicode-ident, beside `MIT OR Apache-2.0`.
     "Unicode-3.0",
