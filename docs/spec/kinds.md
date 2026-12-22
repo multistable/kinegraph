@@ -43,7 +43,7 @@ A switch has a port for each case and one for `default_port`. Under `first_match
 
 Each active port emits an object with one key, `active_ports`: the names of the ports made active in that firing.
 
-No two cases name one port, though `default_port` may name a case's port. Every port of a switch has an edge that leaves it: the check refuses a switch with a port that leads nowhere. A guard that cannot be evaluated fails the switch (foundations §2.2).
+No two cases name one port, though `default_port` may name a case's port. Neither a case nor `default_port` names the port `error`, by which a node's failure leaves (foundations §2.2). Every port that a case or `default_port` names has an edge that leaves it: the check refuses a switch with such a port that leads nowhere. A guard that cannot be evaluated fails the switch (foundations §2.2).
 
 ### if_else
 
@@ -217,7 +217,7 @@ Nothing does a placeholder's work. A rehearsal answers for its attempts as it an
 Beside what the document page refuses of every node (document §7), the check refuses:
 
 1. a field under `with` that the kind does not take, or a value that does not pass the kind's schema for it;
-2. a switch with no case, with two cases that name one port, or with a port that no edge leaves;
+2. a switch with no case, with two cases that name one port, with a case or a `default_port` that names the port `error`, or with a port of theirs that no edge leaves;
 3. a `max_items`, a `max_concurrent`, a `straggler_timeout_seconds` or a `cap` below 1, and a `tolerated_failures` that is not one of a count of 0 or more and a fraction from 0 to 1;
 4. a wait that states both of its fields or neither, or a literal one that is out of range;
 5. two emits, or two receives, that share a name, and an emit named `completed` or `failed`;
