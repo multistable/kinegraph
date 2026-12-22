@@ -6,6 +6,10 @@ works out: the schemas of a configuration and of an output, the examples, a kind
 connection, the reasons for what no manifest can state, and the place where a configuration
 that its model refuses is at. No name here is the package's own, but `NotAnEffect`, which
 `kinegraph.handlers` gives.
+
+A violation keeps pydantic's message only where all that the message puts in comes from the
+type. A kind's code that raises one of pydantic's own error types with a context of its own making
+puts that context into pydantic's message, and the library cannot tell it from pydantic's own.
 """
 
 import json
@@ -15,14 +19,33 @@ from typing import Protocol, get_type_hints
 from pydantic import BaseModel, JsonValue, TypeAdapter, ValidationError
 from pydantic.errors import PydanticInvalidForJsonSchema
 from pydantic.json_schema import GenerateJsonSchema, JsonSchemaMode
+from pydantic_core import CoreSchema, ErrorDetails
 
 from kinegraph.graphs import manifest
+from kinegraph.placed import place_of, reached
 from kinegraph.runs.calls import Found, Violation
 
 
 class NotAnEffect(TypeError):  # noqa: N818 -- named as the package names a text of no form, `NotASpace`
     """A handler from which no manifest of an effect can be worked out, with the reason."""
 
+
+# What pydantic's own messages put in that the type gives, such as a bound or the type's name.
+# Its message is kept where every key of an error's context is one of these: the other keys that
+# its templates put in, `ERROR_KEYS`, carry text that a parser or a kind's code made of the input,
+# or the input's own, which a violation never carries (errors §1).
+TYPE_KEYS = frozenset({
+    "attribute", "class", "class_name", "decimal_places", "discriminator", "encoding",
+    "expected", "expected_plural", "expected_schemes", "expected_tags", "expected_version",
+    "field_type", "ge", "gt", "le", "lt", "max_digits", "max_length", "method_name",
+    "min_length", "multiple_of", "pattern", "tz_expected", "whole_digits",
+})  # fmt: skip
+
+# The keys of pydantic's own templates that are refused, each said in the library's own words.
+ERROR_KEYS = frozenset({"actual_length", "encoding_error", "error", "tag", "tz_actual"})
+
+# What a violation expects where pydantic's message is not kept: the Rust library's words.
+OWN_READER = "a value that the type's own reader takes"
 
 # Where a name that an annotation reads is to be, for the library to read it.
 _AT_THE_TOP = "at the top of its module, outside `if TYPE_CHECKING:`"
@@ -207,58 +230,43 @@ def schema_of(model: type[BaseModel], mode: JsonSchemaMode) -> dict[str, JsonVal
     return schema
 
 
-def violation_of(error: ValidationError, given: JsonValue) -> Violation:
+def violation_of(error: ValidationError, given: JsonValue, schema: CoreSchema) -> Violation:
     """Returns the first place where a configuration does not pass its model, as a violation.
 
-    `at` is the place of each reading of pydantic's `loc` against the configuration that holds
-    the value that pydantic refused, as JSON writes it, or one past it where a member is missing,
-    and where more than one place is left, or none, the deepest place that they share. So `at` is
-    the fault's place where the value refused is the fault's own and no other reading's place
-    holds one equal to it, and one above the fault where another does. Where the value refused is
-    not the fault's own, such as a value that the model made or the text of a key that it
-    refuses, `at` is the whole configuration where no place holds one equal to it, and can be
-    beside the fault where one does, as pydantic's `input` does not say whose the value is.
-    `expected` is pydantic's message, and `found` the kind of what `at` holds, or `missing`
-    (errors §1).
+    `at` is the place that `place_of` reads from the model's schema, cut to the deepest place
+    that the configuration holds, or one past it where a member is missing; `expected` is said by
+    `expected_of`, and `found` is the kind of what `at` holds, or `missing` (errors §1).
     """
     first = error.errors()[0]
-    loc = list(first["loc"])
-    reached = _reached(given, loc)
-    try:
-        refused = json.dumps(first["input"])
-    except TypeError:
-        # A value that the model made, such as a validator's, which is not JSON.
-        refused = None
-    held = [place for place, value in reached.items() if json.dumps(value) == refused]
-    if first["type"] == "missing":
-        # The value refused is the object or the array that lacks the member that `loc` ends with.
-        held = [(*place, loc[-1]) for place in held]
-    shared: list[str | int] = []
-    for steps in zip(*held, strict=False):
-        if any(step != steps[0] for step in steps):
-            break
-        shared.append(steps[0])
-    at = tuple(shared)
-    found = _kind(reached[at]) if at in reached else Found.missing
-    return Violation(at=_pointer(at), expected=first["msg"], found=found)
+    at = place_of(schema, first, given)
+    depth, value = reached(given, at)
+    if first["type"] != "missing" or depth < len(at) - 1:
+        at = at[:depth]
+    found = _kind(value) if depth == len(at) else Found.missing
+    return Violation(at=_pointer(at), expected=expected_of(first), found=found)
 
 
-def _reached(
-    given: JsonValue, steps: Sequence[str | int]
-) -> dict[tuple[str | int, ...], JsonValue]:
-    """Returns each place of a configuration that a reading of `steps` names, and what it holds.
+def expected_of(error: ErrorDetails) -> str:
+    """Returns what a violation says was expected: pydantic's message, or the library's words.
 
-    A step is read as a key of an object or an index of an array, where the value holds it, or as
-    a label, such as the name of a union's member, which names no place.
+    pydantic's message is kept where the error is of one of pydantic's own types, which carries
+    the `url` that pydantic-core gives those and no error of a kind's own type carries, even one
+    that borrows the name of one of pydantic's, and all that it puts in is given by the type; a
+    bound of a length that the input's length would be put beside is said without it; anything
+    else is `OWN_READER`.
     """
-    reached: dict[tuple[str | int, ...], JsonValue] = {(): given}
-    for step in steps:
-        for place, value in list(reached.items()):
-            if isinstance(value, dict) and isinstance(step, str) and step in value:
-                reached[(*place, step)] = value[step]
-            if isinstance(value, list) and isinstance(step, int) and step < len(value):
-                reached[(*place, step)] = value[step]
-    return reached
+    context = error.get("ctx", {})
+    if "url" not in error:
+        return OWN_READER
+    if set(context) <= TYPE_KEYS:
+        return error["msg"]
+    bounds = {"too_short": ("least", "min_length"), "too_long": ("most", "max_length")}
+    if error["type"] in bounds:
+        side, key = bounds[error["type"]]
+        if {"field_type", key} <= set(context) <= {*TYPE_KEYS, "actual_length"}:
+            bound = f"{context[key]} {'item' if context[key] == 1 else 'items'}"
+            return f"{context['field_type']} should have at {side} {bound} after validation"
+    return OWN_READER
 
 
 def _kind(value: object) -> Found:
