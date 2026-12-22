@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 use std::sync::atomic::Ordering;
 
 use access::{Role, Whoami};
-use deployed_spaces::{Unavailable, at_once};
+use at_once::at_once;
+use deployed_spaces::Unavailable;
 use kinegraph_whoami::whoami;
 use principals::{Principal, Spaces};
 

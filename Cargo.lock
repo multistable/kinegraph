@@ -584,6 +584,7 @@ dependencies = [
  "hyper",
  "jsonschema",
  "kinegraph-access",
+ "kinegraph-at-once",
  "kinegraph-deployed-spaces",
  "kinegraph-listen",
  "kinegraph-output",
@@ -603,6 +604,10 @@ dependencies = [
  "serde",
  "serde_json",
 ]
+
+[[package]]
+name = "kinegraph-at-once"
+version = "0.1.0-alpha.0"
 
 [[package]]
 name = "kinegraph-canonical"
@@ -639,6 +644,7 @@ name = "kinegraph-deployed-spaces"
 version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-access",
+ "kinegraph-at-once",
 ]
 
 [[package]]
@@ -690,6 +696,19 @@ dependencies = [
  "kinegraph-json-strategies",
  "kinegraph-number",
  "proptest",
+ "serde_json",
+]
+
+[[package]]
+name = "kinegraph-kept-deployments"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+ "kinegraph-at-once",
+ "kinegraph-check",
+ "kinegraph-deployments",
+ "kinegraph-graphs",
+ "kinegraph-releases",
  "serde_json",
 ]
 
@@ -884,6 +903,7 @@ name = "kinegraph-whoami"
 version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-access",
+ "kinegraph-at-once",
  "kinegraph-deployed-spaces",
  "kinegraph-principals",
 ]
