@@ -2,6 +2,15 @@
 //! `effect`, which makes a kind whose work is done in attempts and settles once of a handler, and the manifest that it works out from the handler's types (manifest §1, §5).
 //!
 //! The configuration's schema is that of the type that the handler takes, as serde reads it, and the port `main`'s is that of the type that it gives, as serde writes it. The description, the kind and its version, and the examples are stated beside the handler, since no code says them; the failures, the retry, the timeout and the connection may be. What no manifest can state is refused where the manifest is worked out, with its reason.
+//!
+//! A kind is the Python package's twin, and the two libraries differ in ways that the example kind's pins do not show, each for its reason:
+//! - a failure's details are of any type that serde writes, where Python's are a model;
+//! - Python's model of a manifest refuses a retry out of its bounds, which `graphs::Retry` does not hold, so that the check alone refuses it here;
+//! - where serde reads a value out of what it first took whole, as for a flattened struct and an internally tagged, adjacently tagged or untagged enum, a violation stands at the place that the reader reached and says that what it names was expected inside it, where Python's names the place inside, since serde gives none there;
+//! - the library installs no panic hook, as it installs no other state of the whole process, so a panic's message is written where the program's own hook writes it, where Python writes nothing of a crashed attempt;
+//! - a number that is not finite, which a handler gives, is written as null, as `serde_json` writes one, where Python's attempt crashes;
+//! - a failure's wait of 2^64 seconds or more settles as `attempt.crashed`, since the format does not read it back, where Python sends it;
+//! - a violation's `expected` and a crash's message are each language's own words, since nothing decides by either.
 
 use std::collections::BTreeMap;
 use std::future::Future;
