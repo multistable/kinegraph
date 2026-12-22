@@ -126,18 +126,18 @@ fn the_details_of_what_was_not_found_have_the_schema_that_their_type_states() {
     assert_eq!(connection["properties"]["name"]["type"], json!("string"));
 }
 
-/// The details that a row of errors §3.1 states are given for each error of an attempt, a row whose last column is not empty, and for no other row (errors §3.1, §4).
+/// The details that a line of errors §3.1 states are given for each error of an attempt, a type whose last column is not empty, and for no other error type (errors §3.1, §4).
 ///
-/// Scenario: every error type that the engine makes is asked for its row's details.
+/// Scenario: every error type that the engine makes is asked for the details of the error of an attempt.
 ///
 /// Expected behavior:
 /// - `secret.not_found` gives `SecretNotFound`'s schema, and `connection.not_found` `ConnectionNotFound`'s;
 /// - `config.violated`, `result.violated` and `failure.violated` give `Violation`'s;
-/// - every other type gives none: the four other errors of an attempt, whose rows state no details, and each type whose row has no last column, though its row may state details.
+/// - every other type gives none: the four other errors of an attempt, whose lines state no details, and each type whose last column is empty, though its line may state details.
 #[test]
-fn each_error_of_an_attempt_gives_the_details_that_its_row_states() {
+fn each_error_of_an_attempt_gives_the_details_that_its_line_states() {
     use graphs::EngineErrorType;
-    use kinegraph_runs::{ConnectionNotFound, SecretNotFound, Violation, row_details};
+    use kinegraph_runs::{ConnectionNotFound, SecretNotFound, Violation, attempt_error_details};
     for made in EngineErrorType::ALL {
         let expected = match made.to_string().as_str() {
             "secret.not_found" => Some(SecretNotFound::schema()),
@@ -145,6 +145,6 @@ fn each_error_of_an_attempt_gives_the_details_that_its_row_states() {
             "config.violated" | "result.violated" | "failure.violated" => Some(Violation::schema()),
             _ => None,
         };
-        assert_eq!(row_details(made), expected, "{made}");
+        assert_eq!(attempt_error_details(made), expected, "{made}");
     }
 }

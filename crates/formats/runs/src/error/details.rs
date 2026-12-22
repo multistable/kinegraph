@@ -3,7 +3,7 @@
 //!
 //! Each is a type with its schema, as a [`Violation`](crate::Violation) is for `config.violated`, so that what writes such a failure and what holds one to its row go by one statement. A [`SecretNotFound`] gives itself as an error's `details` too, for the library that writes it; a [`ConnectionNotFound`] will where a provider first writes one. A row that states no details has no type here.
 //!
-//! [`row_details`] gives the schema of the details that a row states, for the errors of an attempt: whatever holds a failure of an attempt to its row reads it there.
+//! [`attempt_error_details`] gives, for the error of an attempt, the schema of the details that its line of errors §3.1 states: whatever holds a failure of an attempt to its error type reads it there.
 
 use std::fmt;
 
@@ -107,20 +107,20 @@ impl ConnectionNotFound {
     }
 }
 
-/// Returns the schema of the `details` that the row of errors §3.1 states for `made`, where `made` is the error of an attempt, a row whose last column is not empty: the details of [`SecretNotFound`] and of [`ConnectionNotFound`], and a [`Violation`] for `config.violated`, `result.violated` and `failure.violated`. It is none for the other errors of an attempt, whose rows state no details, and for each row whose last column is empty, which no attempt is held to.
+/// Returns, for `made` where it is the error of an attempt, a type of errors §3.1 whose last column is not empty, the schema of the `details` that its line of the table states: the details of [`SecretNotFound`] and of [`ConnectionNotFound`], and a [`Violation`] for `config.violated`, `result.violated` and `failure.violated`. It is none for the six of them whose lines state no details, and none for any other error type, which is no error of an attempt, though the page may state details for it.
 ///
 /// # Examples
 ///
 /// ```
 /// use graphs::EngineErrorType;
-/// use kinegraph_runs::{SecretNotFound, Violation, row_details};
+/// use kinegraph_runs::{SecretNotFound, Violation, attempt_error_details};
 ///
-/// assert_eq!(row_details(EngineErrorType::SecretNotFound), Some(SecretNotFound::schema()));
-/// assert_eq!(row_details(EngineErrorType::ResultViolated), Some(Violation::schema()));
-/// assert_eq!(row_details(EngineErrorType::AttemptTimedOut), None);
+/// assert_eq!(attempt_error_details(EngineErrorType::SecretNotFound), Some(SecretNotFound::schema()));
+/// assert_eq!(attempt_error_details(EngineErrorType::ResultViolated), Some(Violation::schema()));
+/// assert_eq!(attempt_error_details(EngineErrorType::AttemptTimedOut), None);
 /// ```
 #[must_use]
-pub fn row_details(made: EngineErrorType) -> Option<Value> {
+pub fn attempt_error_details(made: EngineErrorType) -> Option<Value> {
     match made {
         EngineErrorType::SecretNotFound => Some(SecretNotFound::schema()),
         EngineErrorType::ConnectionNotFound => Some(ConnectionNotFound::schema()),
