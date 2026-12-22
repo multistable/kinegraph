@@ -45,12 +45,12 @@ fn shown() -> std::io::Result<Vec<(String, File, Value)>> {
     Ok(shown)
 }
 
-/// Every whole document, manifest and lock file that the specification shows passes its schema.
+/// Every whole document, manifest, lock file and scenario that the specification shows passes its schema.
 ///
-/// Scenario: each block of JSON on the pages of `docs/spec` that is a document, a manifest or a lock file is validated against the schema that the crate generates for the file.
+/// Scenario: each block of JSON on the pages of `docs/spec` that is a document, a manifest, a lock file or a scenario is validated against the schema that the crate generates for the file.
 ///
 /// Expected behavior:
-/// - the pages show at least one document, the document page's, and four manifests: the manifest page's three and the providers page's;
+/// - the pages show at least one document, the document page's, four manifests, the manifest page's three and the providers page's, and one scenario, the scenario page's;
 /// - each passes its schema.
 #[test]
 fn every_file_that_the_pages_show_passes_its_schema() {
@@ -64,6 +64,10 @@ fn every_file_that_the_pages_show_passes_its_schema() {
     assert!(
         count(File::Manifest) >= 4,
         "fewer than four manifests were found on the pages"
+    );
+    assert!(
+        count(File::Scenario) >= 1,
+        "no scenario was found on the pages"
     );
     for (page, file, value) in &shown {
         let complaints = file.complaints(value).unwrap();

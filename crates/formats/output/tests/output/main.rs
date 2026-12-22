@@ -2,6 +2,7 @@
 //! The published language against what it must agree with: the map of the workspace, the committed files, the pages' examples, and the faults that its schemas refuse.
 
 extern crate graphs as kinegraph_graphs;
+extern crate rehearsals as kinegraph_rehearsals;
 extern crate releases as kinegraph_releases;
 extern crate runs as kinegraph_runs;
 
@@ -39,6 +40,13 @@ mod record_values;
 #[path = "../../../releases/tests/releases/refusals.rs"]
 mod refusals;
 mod refused;
+/// A scenario, what a rehearsal gives and a scenario's refusal against their schemas.
+mod rehearsal {
+    mod schemas;
+}
+#[cfg(test)]
+#[path = "../../../rehearsals/tests/rehearsals/rehearsal_values.rs"]
+mod rehearsal_values;
 mod schemas;
 #[path = "../../../access/tests/access/space_texts.rs"]
 mod space_texts;

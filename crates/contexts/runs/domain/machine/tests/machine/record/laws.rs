@@ -4,10 +4,10 @@
 use super::Definitions;
 use crate::laws::cases::{Case, cases, steps};
 use graphs::{Name, WorkflowName};
-use kinegraph_machine::{Record, Seen, Step};
+use kinegraph_machine::{Seen, Step, record_after};
 use proptest::prop_assert_eq;
 use proptest::test_runner::TestRunner;
-use runs::record::{Firing, Open, Phase, Status};
+use runs::record::{Firing, Open, Phase, Record, Status};
 use runs::{Instant, Occurrence, State, Tag};
 use serde_json::{Value, json};
 
@@ -43,7 +43,7 @@ fn writes(case: &Case) -> Vec<Write<'_>> {
         .into_iter()
         .zip(&case.occurrences)
     {
-        let after = Record::after(before.as_ref(), &case.graph, occurrence, *at, &step, &seen);
+        let after = record_after(before.as_ref(), &case.graph, occurrence, *at, &step, &seen);
         writes.push(Write {
             occurrence,
             at: *at,
@@ -187,7 +187,7 @@ fn a_record_worked_out_again_from_the_same_step_is_the_same_record() {
             let seen = seen(&case);
             let live = writes(&case);
             for write in &live {
-                let again = Record::after(
+                let again = record_after(
                     write.before.as_ref(),
                     &case.graph,
                     write.occurrence,
