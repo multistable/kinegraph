@@ -231,11 +231,11 @@ fn plant(value: &mut Value, pointer: &str, fault: Option<Value>) {
 
 /// The details of `secret.not_found`, as a worker's library writes them, pass their definition, and no call takes them.
 ///
-/// Scenario: the details of a secret not found are written by `details()` with each of the four words of `SecretWhat`, and validated against the definition `SecretNotFound` of `contracts/schemas/worker.v1.json`, read alone, and against the schema's root; then the details are planted with the word `drawer`, and with one member more.
+/// Scenario: the details of a secret not found are written by `details()` with each of the four words of `SecretWhat`, and validated against the definition `SecretNotFound` of `contracts/schemas/worker.v1.json`, read alone, and against the schema's root; then the details are planted with the word `drawer`, with one member more, and with no `name`.
 ///
 /// Expected behavior:
 /// - each passes `SecretNotFound` and writes its word, and the root, which takes the calls alone, has a complaint about each;
-/// - the word `drawer` and the member more each have a complaint.
+/// - the word `drawer`, the member more and the details with no `name` each have a complaint.
 #[test]
 fn the_details_of_a_secret_not_found_pass_their_definition() {
     let words = [
@@ -270,6 +270,7 @@ fn the_details_of_a_secret_not_found_pass_their_definition() {
     let planted = [
         json!({"name": "shop_key", "what": "drawer"}),
         json!({"name": "shop_key", "what": "file", "note": "one more"}),
+        json!({"what": "file"}),
     ];
     for details in planted {
         assert_ne!(

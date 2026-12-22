@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """The worker's three calls, `take`, `beat` and `settle`: the body of each, and its reply.
 
-The models are for two things: writing a body, through `Model.written`, and reading a reply that
-the engine wrote. A body that someone else wrote is judged by its schema and never by a model,
-since a model takes text for a number and reads null as left out.
+Beside them, and in no call, stand the details of `secret.not_found` (errors §3.1), as a
+failure's `details` hold them.
+
+The calls' models are for two things: writing a body, through `Model.written`, and reading a
+reply that the engine wrote. A body that someone else wrote is judged by its schema and never by
+a model, since a model takes text for a number and reads null as left out.
 
 Written from `contracts/schemas/worker.v1.json`, and never by hand, by:
 
