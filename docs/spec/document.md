@@ -124,7 +124,7 @@ A value is written in one of four forms. The types page says where each may stan
 {"headers": {"x-order": {"$expr": "input.order_id"}, "accept": "application/json"}}
 ```
 
-Such an object or list has the type of one that an expression builds from the same keys or items (types §2.4).
+Such an object or list has the type of one that an expression builds from the same keys or items (types §2.4). The check holds a literal at a position, and each literal part of such an object or list, to the whole schema at its position, where the language of types reaches that position (types §2.1). What a schema says beside that position is the run's to hold (types §2.5).
 
 Data that must carry a key `$expr` is built by an expression, which may give an object any key.
 
@@ -165,7 +165,7 @@ Each row says when its first operator is true. A second operator that opens with
 | `steps.<id>.successful`, `.skipped`, `.upstream_failed` | how that node's firing settled, each as a boolean |
 | `steps.<id>.error` | the error of a firing that failed ([errors](errors.md) §1): a tagged union, told apart by its `type`, of the errors that the node can fail with (errors §5). It is null of any other firing |
 | `now` | the time of the step in which the read is made, as an instant |
-| `run` | the run: its `id`, the `revision` that it runs, the instant at which it `started_at`, and its `depth`, which counts the calls above it |
+| `run` | the run, an exact object with four keys, each always there: its `id`, a text; the `revision` that it runs, a text; `started_at`, the instant at which it started; and its `depth`, an integer, which counts the calls above it |
 | `space` | the name of the run's space |
 | `secrets.<name>` | a secret, by name, which is written as a space's name is ([principals](principals.md) §1). The machine carries the name alone, so a secret is read only where the work is done outside the machine (below) |
 | `event` | a trigger's event. A trigger's `input_mapping` reads it (§5), and so does the `key` of a trigger at the door ([starts](starts.md) §4), and nothing else |
@@ -185,11 +185,11 @@ Every trigger's kind takes two fields under `with`, but for the trigger that tak
 | Field | What it holds |
 |---|---|
 | `event_schema` | the schema of the trigger's event. Left out, the event is `unknown`, but for a trigger of a provider's kind, whose manifest states its event ([providers](providers.md) §2) |
-| `input_mapping` | a value (§4) that reads `event` and gives the run's input. Left out, the event is the input |
+| `input_mapping` | a value (§4) that reads `event`, and no other source, and gives the run's input. Left out, the event is the input |
 
 The event is validated against `event_schema`, and the input against the document's `input_schema`, each as it enters (types §2.5). The check proves what it can before that: each read of an `input_mapping` fits the position of `input_schema` that it feeds. Where there is no mapping, there is no read to check, and the validation of the input is what holds.
 
-A trigger emits once, on `main`, an object with two keys: `event`, the event as it was delivered, and `matched_at`, the instant at which the trigger took it. So a node reads a trigger's event as it reads any node, and a workflow whose triggers take events of different shapes states each shape in its trigger's `event_schema`.
+A trigger emits once, on `main`, an exact object with two keys, each always there: `event`, the event as it was delivered, and `matched_at`, the instant at which the trigger took it. So a node reads a trigger's event as it reads any node, and a workflow whose triggers take events of different shapes states each shape in its trigger's `event_schema`.
 
 ## 6. The output
 
@@ -213,7 +213,8 @@ Before any type is looked at, the check refuses a document in which:
 10. an expression stands where none may, a slot holds what is not a path, a literal text is a path that opens with `$.` where an expression may stand, or the text of an expression, of a guard in CEL or of a pattern does not parse, or one of them, or a predicate, is past its bound (bounds §2);
 11. a secret is read anywhere but as the whole of an expression in the configuration of an effect or a process, or a position that takes a secret alone holds anything but such a read, or a secret's name is not written as a space's name is (§4);
 12. an expression makes a function, names one that it may not, writes `??` or `?:`, or uses `$toMillis` otherwise than as a call that writes one argument between its parentheses and stands nowhere in the right operand of a `~>`, or a guard in CEL calls a function that is not of CEL's standard definitions (§4);
-13. `non_retryable_error_types` names an error type that no attempt of the node can fail with ([errors](errors.md) §5).
+13. `non_retryable_error_types` names an error type that no attempt of the node can fail with ([errors](errors.md) §5);
+14. a trigger's `input_mapping` reads a source other than `event`, or `event` is read anywhere but there and in the `key` of a trigger at the door (§4, §5).
 
 The foundations add what the check refuses of regions and of joins (§2.1, §2.2), and the types page what it refuses of reads and of fit. The check reports every finding, in the form that types §3 states.
 

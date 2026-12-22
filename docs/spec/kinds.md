@@ -31,7 +31,7 @@ The sections below give each kind the ports that it emits on. A node of every ki
 | `value` | what to work out | an expression | required |
 | `value_schema` | a schema that states the value's type, where the check cannot work it out (types §2.4) | a literal | |
 
-`main` emits an object with one key, `value`. Where the expression gives no value, the key is left out (types §2.6), and the check knows a read of it as one that may be missing. An expression that fails when it runs fails the firing, with `expression.failed` ([errors](errors.md) §3.1). Where `value_schema` is stated, the engine validates the value against it (types §2.5), and an expression that gives no value does not pass.
+`main` emits an exact object with one key, `value`. Where the expression gives no value, the key is left out (types §2.6), and the check knows a read of it as one that may be missing. An expression that fails when it runs fails the firing, with `expression.failed` ([errors](errors.md) §3.1). Where `value_schema` is stated, the engine validates the value against it (types §2.5), and an expression that gives no value does not pass. Where the check works out the value's type and `value_schema` is stated too, the type that it works out fits `value_schema` (types §2.3), and `value` has the type that `value_schema` states.
 
 ### switch
 
@@ -43,7 +43,7 @@ The sections below give each kind the ports that it emits on. A node of every ki
 
 A switch has a port for each case and one for `default_port`. Under `first_match` the first case in the list whose guard holds makes its port active, and under `all_matches` every case whose guard holds does. Where none holds, the default port is active. Where none holds and no default is stated, no port is active: the firing has succeeded, and every edge that leaves the switch is not taken.
 
-Each active port emits an object with one key, `active_ports`: the names of the ports made active in that firing.
+Each active port emits an exact object with one key, `active_ports`, which is always there: a list of text, the names of the ports made active in that firing.
 
 No two cases name one port, though `default_port` may name a case's port. Neither a case nor `default_port` names the port `error`, which a node that settles once has (foundations §2.3). Every port that a case or `default_port` names has an edge that leaves it: the check refuses a switch with such a port that leads nowhere. A guard that cannot be evaluated fails the switch (foundations §2.2).
 
@@ -53,7 +53,7 @@ No two cases name one port, though `default_port` may name a case's port. Neithe
 |---|---|---|---|
 | `when` | a guard | a guard | required |
 
-An `if_else` has two ports, `true` and `false`, and makes one of them active by its guard. The node's own `when`, where it has one, is read first, as on any node (foundations §2.2); `with.when` then chooses the port. The active port emits an object with two keys: `active_ports`, as a switch's, and `result`, the guard's answer. A port of an `if_else` may be left with no edge.
+An `if_else` has two ports, `true` and `false`, and makes one of them active by its guard. The node's own `when`, where it has one, is read first, as on any node (foundations §2.2); `with.when` then chooses the port. The active port emits an exact object with two keys, each always there: `active_ports`, as a switch's, and `result`, a boolean, the guard's answer. A port of an `if_else` may be left with no edge.
 
 ## 3. A map and its collect
 
@@ -102,7 +102,7 @@ What a collect emits is a value, and a collect that gathered more than a value m
 | `duration_seconds` | how long to wait, in whole seconds, from 1 to 2,592,000, which is 30 days | an expression | one of the two |
 | `until` | the instant to wait for, at most 30 days ahead | an expression | |
 
-A node states exactly one of the two. The step that fires the node sets the wait's timer (machine §5.2): to that step's `now` and `duration_seconds` more, or to `until` where `until` is after that `now` (below). `main` emits an object with two members:
+A node states exactly one of the two. The step that fires the node sets the wait's timer (machine §5.2): to that step's `now` and `duration_seconds` more, or to `until` where `until` is after that `now` (below). `main` emits an exact object with two members, each always there:
 
 - `resumed_at`, an instant (types §2.6), at which the wait ended: the `now` of the step that takes the timer's `timer_fired` (machine §5.5).
 - `waited_seconds`, a number, the length of the wait that was set: the instant that the timer was set to, less the `now` of the step that set it, in seconds. With `duration_seconds` it is the value of `duration_seconds`. With `until` it has a fraction where the two instants are not a whole number of seconds apart. It is the length that was asked for and not the time that passed, so a timer that fires late gives the same.
