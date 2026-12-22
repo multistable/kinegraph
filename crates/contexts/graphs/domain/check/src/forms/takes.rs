@@ -10,6 +10,9 @@
 //! | a template | refused as not checked | refused as not checked | refused as not checked |
 //! | a secret | refused | taken where it is the read of a secret, whole (`reads.rs`), and else refused | refused |
 //!
+//! A predicate's value and an example's configuration take a literal, as a schema does, each
+//! with its own reason.
+//!
 //! A position inside takes what the one that holds it takes, unless it says otherwise with its
 //! own `x-takes`, where a schema reaches it (manifest §2). So a field that `x-stated-by` names,
 //! which takes no expression (manifest §7, 7), holds a schema in which no position holds an
@@ -77,6 +80,8 @@ pub(crate) enum Because {
     Schema,
     /// The position is a predicate's value.
     Predicate,
+    /// The position is in an example's configuration, whose reads are resolved (manifest §4).
+    Example,
 }
 
 impl Because {
@@ -93,6 +98,10 @@ impl Because {
             }
             Self::Predicate => {
                 "A predicate's value is a literal, and this object is an expression."
+            }
+            Self::Example => {
+                "An example's configuration holds literals alone, and this object is written as \
+                 an expression is."
             }
         }
     }
