@@ -18,13 +18,8 @@ const ATTEMPTS: u32 = 3;
 ///
 /// [`Fault::Missing`] where no file is at `path`, and none is made. [`Fault::NotADatabase`] where the file is no SQLite database, or is damaged; [`Fault::Refused`] where the system refuses its reading or its writing; [`Fault::Busy`] where another connection holds it locked for longer than `busy`; [`Fault::Unsettled`] where a setting reads back as another value; [`Fault::Failed`] where SQLite fails otherwise.
 pub fn open(path: &Path, busy: Duration) -> Result<Connection, Fault> {
-    match path.try_exists() {
-        Ok(true) => {}
-        Ok(false) => return Err(Fault::Missing),
-        Err(_) => return Err(Fault::Refused),
-    }
     let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let connection = Connection::open_with_flags(path, flags).map_err(|error| fault(&error))?;
+    let connection = opened(path, flags, Fault::Missing)?;
     settle(&connection, busy)?;
     Ok(connection)
 }
@@ -44,15 +39,20 @@ pub fn make(path: &Path, busy: Duration) -> Result<Connection, Fault> {
     let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
         | OpenFlags::SQLITE_OPEN_CREATE
         | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let connection = Connection::open_with_flags(path, flags).map_err(|error| {
+    let connection = opened(path, flags, Fault::Unmade)?;
+    settle(&connection, busy)?;
+    Ok(connection)
+}
+
+/// Opens the file at `path` with `flags`, and returns `absent` where SQLite cannot open it and no file is there: what the system did is read from the outcome, and not looked for first, so that no file made or removed in between is misread.
+fn opened(path: &Path, flags: OpenFlags, absent: Fault) -> Result<Connection, Fault> {
+    Connection::open_with_flags(path, flags).map_err(|error| {
         if error.sqlite_error_code() == Some(ErrorCode::CannotOpen) && !path.exists() {
-            Fault::Unmade
+            absent
         } else {
             fault(&error)
         }
-    })?;
-    settle(&connection, busy)?;
-    Ok(connection)
+    })
 }
 
 /// Opens a SQLite database in memory, which only this connection reaches and which is lost with it, with `foreign_keys = ON`.
