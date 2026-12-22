@@ -115,12 +115,23 @@ fn logged(connection: &Connection) -> Result<String, Fault> {
 
 /// Gives a connection `foreign_keys = ON`, and reads it back.
 fn keys(connection: &Connection) -> Result<(), Fault> {
-    foreign_keys(connection, true)
+    foreign_keys(connection, &Keys::On)
 }
 
-/// Gives a connection `foreign_keys = ON` where `on`, else `OFF`, and reads it back. Outside a transaction alone does it change anything.
-pub(crate) fn foreign_keys(connection: &Connection, on: bool) -> Result<(), Fault> {
-    let (given, read) = if on { ("ON", "1") } else { ("OFF", "0") };
+/// Whether a connection's foreign keys are held.
+pub(crate) enum Keys {
+    /// `foreign_keys = ON`: each write is refused where it would leave a reference to no row.
+    On,
+    /// `foreign_keys = OFF`: no reference is held, as a move runs.
+    Off,
+}
+
+/// Gives a connection `foreign_keys` as `keys` says, and reads it back. Outside a transaction alone does it change anything.
+pub(crate) fn foreign_keys(connection: &Connection, keys: &Keys) -> Result<(), Fault> {
+    let (given, read) = match keys {
+        Keys::On => ("ON", "1"),
+        Keys::Off => ("OFF", "0"),
+    };
     connection
         .pragma_update(None, "foreign_keys", given)
         .map_err(|error| fault(&error))?;

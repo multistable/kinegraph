@@ -4,7 +4,7 @@
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 
 use crate::fault::{Fault, fault};
-use crate::opening::foreign_keys;
+use crate::opening::{Keys, foreign_keys};
 
 /// What [`forward`] did: the version that it found, and the version that it left.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,10 +39,10 @@ pub fn version(connection: &Connection) -> Result<u32, Fault> {
 ///
 /// [`Fault::Newer`] where the version is past the count of `moves`, and [`Fault::BelowZero`] where it is below 0: the database is left as it is. A move that SQLite refuses is [`Fault::Failed`], and one that leaves a row whose reference names no row is [`Fault::Dangling`]: the database is left at the version before it. [`Fault::Unsettled`] where `foreign_keys` reads back as another value than the one given: then a move would not run as this says, or the connection would go on without its keys. Where `forward` fails twice, a move's fault and then the giving back of `foreign_keys = ON`, it answers the first. Otherwise as SQLite fails ([`Fault::Busy`] where another connection held the write lock for longer than the busy time, and the rest).
 pub fn forward(connection: &mut Connection, moves: &[&str]) -> Result<Moved, Fault> {
-    let moved = foreign_keys(connection, false).and_then(|()| applied(connection, moves));
-    let restored = foreign_keys(connection, true);
-    let moved = moved?;
-    restored.map(|()| moved)
+    let outcome = foreign_keys(connection, &Keys::Off).and_then(|()| applied(connection, moves));
+    let restored = foreign_keys(connection, &Keys::On);
+    let outcome = outcome?;
+    restored.map(|()| outcome)
 }
 
 /// Applies each of `moves` past the version, as [`forward`] says, on a connection with `foreign_keys = OFF`.
