@@ -27,4 +27,4 @@ pub use output::{Class, Context};
 pub use secret::NotInForm;
 pub use server::{Answered, NotStarted, Refused, Server, Unstarted};
 pub use withheld::Withheld;
-pub use worker::{NotCarried, Worker};
+pub use worker::{NotCarried, NotRun, Worker};

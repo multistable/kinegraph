@@ -6,15 +6,25 @@ that process and fails its test, and not the tests' own process. How a worker ta
 settles them is in `test_worker_served.py`.
 """
 
+import asyncio
 import signal
 import subprocess
+import threading
 import time
+from collections.abc import Iterator
 from pathlib import Path
+from typing import IO
 
 import pytest
-from desk import GO_ON, Desk, raw
+from desk import GO_ON, PROBLEM, UNAVAILABLE, Desk, answered, raw
 from jobs import NAMED, beat, by_call, calls, job, jobs, take
 from programs import environment, program
+from shop import EXAMPLES, Order, Slip
+
+from kinegraph import Job, effect
+from kinegraph.runs.calls import EffectJob
+from kinegraph.server import Server
+from kinegraph.serving import Serving
 
 # A program that carries `shop.wait@1`, whose work waits until it is cancelled, and says on its
 # standard output when its work starts, when it is cancelled, and when `run()` returns. It beats
@@ -23,11 +33,11 @@ PROGRAM = '''
 import asyncio
 import sys
 
-from kinegraph import Job, Worker, effect, worker
+from kinegraph import Job, Worker, effect, serving
 from shop import EXAMPLES, Order, Slip
 
-worker._BEAT_SECONDS = 0.05
-worker._FIRST_WAIT = 1.0
+serving._BEAT_SECONDS = 0.05
+serving._FIRST_WAIT = 1.0
 
 
 @effect("shop.wait@1", examples=EXAMPLES)
@@ -59,55 +69,65 @@ ALLOWED = 3.0
 
 
 def stopped(
-    desk: Desk, tmp_path: Path, stop: signal.Signals, asked: int
+    desk: Desk, tmp_path: Path, stop: signal.Signals, asked: int, said: str | None = None
 ) -> tuple[int, list[str], list[str]]:
-    """Runs the program, and sends it the signal a tenth of a second after its `asked`th call.
+    """Runs the program, and sends it the signal once it has made its `asked`th call.
 
-    Returns its status, what it wrote on its standard output, and what it said on its standard
-    error, each line by line. Its waits end together within 3 seconds of the start, inside the
-    test's own time: it fails the test, and signals nothing, where the program has not made its
-    first calls by then, and fails it where the program has not ended by then after the signal.
-    No way out of it leaves the program running: one that has not ended is killed.
+    Where a line is given, the signal waits until the program has said it on its standard error;
+    else it comes a tenth of a second after the call. Returns its status, what it wrote on its
+    standard output, and what it said on its standard error, each line by line. Its waits end
+    together within 3 seconds of the start, inside the test's own time: it fails the test, and
+    signals nothing, where the program has not made its first calls or said the line by then, and
+    fails it where the program has not ended by then after the signal. No way out of it leaves
+    the program running: one that has not ended is killed.
     """
-    running = subprocess.Popen(
+    with subprocess.Popen(
         program(tmp_path, PROGRAM, desk.address),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         env=environment(),
-    )
-    until = time.monotonic() + ALLOWED
-    try:
-        while len(desk.asked) < asked and time.monotonic() < until:
-            time.sleep(0.01)
-        if len(desk.asked) < asked:
-            pytest.fail(
-                f"the worker did not start: it made {len(desk.asked)} of its first {asked} calls "
-                f"in {ALLOWED} seconds, so it was sent no signal; {killed(running)}"
-            )
-        time.sleep(0.1)
-        running.send_signal(stop)
+    ) as running:
+        out, err = running.stdout, running.stderr
+        assert out is not None
+        assert err is not None
+        heard: list[str] = []
+        reader = threading.Thread(target=lambda: heard.extend(heard_from(err)))
+        reader.start()
+        until = time.monotonic() + ALLOWED
         try:
-            out, err = running.communicate(timeout=max(until - time.monotonic(), 0))
-        except subprocess.TimeoutExpired:
-            pytest.fail(
-                f"the worker did not end within {ALLOWED} seconds of its start, after "
-                f"{stop.name}; {killed(running)}"
-            )
-    finally:
-        if running.poll() is None:
-            running.kill()
-            running.communicate()
-    return running.returncode, out.decode().splitlines(), err.decode().splitlines()
+            while len(desk.asked) < asked and time.monotonic() < until:
+                time.sleep(0.01)
+            if len(desk.asked) < asked:
+                pytest.fail(
+                    f"the worker did not start: it made {len(desk.asked)} of its first {asked} "
+                    f"calls in {ALLOWED} seconds, so it was sent no signal; it said {heard}"
+                )
+            while said is not None and said not in heard and time.monotonic() < until:
+                time.sleep(0.01)
+            if said is not None and said not in heard:
+                pytest.fail(f"the worker did not say {said!r} in {ALLOWED} seconds, but {heard}")
+            if said is None:
+                time.sleep(0.1)
+            running.send_signal(stop)
+            try:
+                running.wait(timeout=max(until - time.monotonic(), 0))
+            except subprocess.TimeoutExpired:
+                pytest.fail(
+                    f"the worker did not end within {ALLOWED} seconds of its start, after "
+                    f"{stop.name}; it said {heard}"
+                )
+        finally:
+            if running.poll() is None:
+                running.kill()
+                running.wait()
+            reader.join()
+        return running.returncode, out.read().decode().splitlines(), heard
 
 
-def killed(running: subprocess.Popen[bytes]) -> str:
-    """Kills the program, and returns what it wrote on its standard output and error."""
-    running.kill()
-    out, err = running.communicate()
-    return (
-        f"it was killed, and wrote {out.decode()!r} on its standard output and "
-        f"{err.decode()!r} on its standard error"
-    )
+def heard_from(err: IO[bytes]) -> Iterator[str]:
+    """Gives each line that a program says on its standard error, as it says it."""
+    for line in err:
+        yield line.decode().rstrip("\n")
 
 
 @pytest.mark.parametrize("stop", [signal.SIGINT, signal.SIGTERM], ids=["SIGINT", "SIGTERM"])
@@ -137,8 +157,8 @@ def test_a_signal_stops_a_worker_whose_take_waits_to_be_asked_again(
 ) -> None:
     """A stop that arrives while a refused `take` waits to be asked again ends the wait.
 
-    Scenario: a worker's `take` gets no reply, and the program is sent `SIGTERM` a tenth of a
-    second into the second that it waits to ask again.
+    Scenario: a worker's `take` gets no reply, and the program is sent `SIGTERM` once it has said
+    that it waits a second to ask again.
 
     Expected behavior:
     - the program ends with status 0, and `run()` returns;
@@ -147,7 +167,7 @@ def test_a_signal_stops_a_worker_whose_take_waits_to_be_asked_again(
     """
     desk.replies.append(raw(b""))
 
-    status, out, err = stopped(desk, tmp_path, signal.SIGTERM, 1)
+    status, out, err = stopped(desk, tmp_path, signal.SIGTERM, 1, WAITS.format("take"))
 
     assert (status, out, err) == (0, ["returned"], [WAITS.format("take")])
     assert calls(desk) == [take(1, 60, "shop.wait@1")]
@@ -159,7 +179,7 @@ def test_a_signal_stops_a_worker_whose_beat_waits_to_be_asked_again(
     """A stop that arrives while a refused `beat` waits to be asked again settles nothing.
 
     Scenario: a worker's attempt waits, its beat gets no reply, and the program is sent `SIGTERM`
-    a tenth of a second into the second that it waits to ask again.
+    once it has said that it waits a second to ask again.
 
     Expected behavior:
     - the program ends with status 0, once the work has ended and `run()` has returned;
@@ -168,8 +188,77 @@ def test_a_signal_stops_a_worker_whose_beat_waits_to_be_asked_again(
     """
     desk.replies += by_call(take=[jobs(job("k1", "shop.wait@1"))], beat=[raw(b"")])
 
-    status, out, err = stopped(desk, tmp_path, signal.SIGTERM, 2)
+    status, out, err = stopped(desk, tmp_path, signal.SIGTERM, 2, WAITS.format("beat"))
 
     assert (status, out) == (0, ["started", "cancelled", "returned"])
     assert err == [WAITS.format("beat"), STOPPED]
     assert calls(desk) == [take(1, 60, "shop.wait@1"), beat()]
+
+
+def test_a_take_said_to_wait_past_what_the_clock_holds_rests_until_the_stop(
+    desk: Desk, tmp_path: Path
+) -> None:
+    """A `take` said to wait past what the clock holds rests, after one asked at once, till a stop.
+
+    Scenario: a worker's first `take` is refused as `unavailable`, with a wait of 2^64 - 1
+    seconds; the one that it asks at once holding nothing is answered with no job; and the
+    program is sent `SIGTERM` a tenth of a second later.
+
+    Expected behavior:
+    - the program ends with status 0, and `run()` returns;
+    - no third `take` is asked: the worker rests, and the wait does not end it.
+    """
+    farthest = answered(503, UNAVAILABLE, PROBLEM, ("Retry-After", str(2**64 - 1)))
+    desk.replies += by_call(take=[farthest, jobs()])
+
+    status, out, _ = stopped(desk, tmp_path, signal.SIGTERM, 2)
+
+    assert (status, out) == (0, ["returned"])
+    assert calls(desk) == [take(1, 60, "shop.wait@1"), take(1, 0, "shop.wait@1")]
+
+
+# The jobs whose work started, of the kind `shop.wait@1` that the test of a stop below carries.
+STARTED: list[str] = []
+
+
+@effect("shop.wait@1", examples=EXAMPLES)
+async def waits(job: Job, config: Order) -> Slip:
+    """Record that the work started, and wait until it is cancelled."""
+    STARTED.append(job.key)
+    await asyncio.Event().wait()
+    return Slip(slip_id=config.order_id)
+
+
+def test_an_attempt_stopped_before_its_work_was_first_polled_says_so(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """An attempt that the worker stops before its task begins says so, as one stopped later does.
+
+    `run()` is the package's one door to a worker, and no test can place a signal between the step
+    that starts an attempt and the attempt's first step; so this test starts the attempt and
+    cancels it as the stop does, through the loop's own routines.
+
+    Scenario: a worker's loop starts an attempt at a job of `shop.wait@1`, as it does where it
+    takes the job, and its task is cancelled before its first step, as a stop cancels it.
+
+    Expected behavior:
+    - the worker says that the stop cancels the attempt's work;
+    - no step of the handler ran.
+    """
+    STARTED.clear()
+    told = Server.told("http://127.0.0.1:9", "shop", {})
+    handed = EffectJob.model_validate(job("k1", "shop.wait@1"))
+
+    async def taken_and_stopped() -> None:
+        loop = Serving(told, [waits], 1)
+        loop._start(handed)  # noqa: SLF001 -- a case that no public door places  # pyright: ignore[reportPrivateUsage] -- a case that no public door places
+        held = list(loop._held)  # noqa: SLF001 -- a case that no public door places  # pyright: ignore[reportPrivateUsage] -- a case that no public door places
+        for task in held:
+            task.cancel()
+        await asyncio.gather(*held, return_exceptions=True)
+        await asyncio.sleep(0)
+
+    asyncio.run(taken_and_stopped())
+
+    said = [record.getMessage() for record in caplog.records]
+    assert (said, STARTED) == ([STOPPED], [])

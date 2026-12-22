@@ -9,8 +9,9 @@ use std::net::TcpStream;
 use kinegraph_sdk::Server;
 use serde_json::{Value, json};
 
-use super::desk::{Desk, answered, go_on, problem};
-use super::given::{beat, told};
+use super::beat;
+use crate::aids::desk::{Desk, answered, go_on, problem};
+use crate::aids::given::told;
 
 /// Returns the status line with which the test server answers a body posted at a run call's name.
 fn posted(desk: &Desk, name: &str, body: &Value) -> String {

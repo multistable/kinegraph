@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The test server that a worker's calls are made to, on this machine, the Python package's twin, and the replies that it writes.
 //!
-//! The test server answers each request with the next reply that its test gives it, on a thread of its own for each connection, and keeps what it was asked. It is written from the worker calls' schemas: it judges each body that it is asked by the schema of its call, and each reply that it writes whole, with a JSON body, as a worker's client reads it: by the schema of the call's reply where its status is `200`, and of a problem where it is another, whatever its `Content-Type`. A test that it served fails with each fault, by the call's name and the pointer of the fault, where the server is dropped. Over TLS it serves the configuration that its test gives it, as `given.rs` makes one.
+//! The test server answers each request with the next reply that its test gives it for that call, or else the next that it gives for any, on a thread of its own for each connection, and keeps what it was asked, and when. It is written from the worker calls' schemas: it judges each body that it is asked by the schema of its call, and each reply that it writes whole, with a JSON body, as a worker's client reads it: by the schema of the call's reply where its status is `200`, and of a problem where it is another, whatever its `Content-Type`. A test that it served fails with each fault, by the call's name and the pointer of the fault, where the server is dropped. Over TLS it serves the configuration that its test gives it, as `given.rs` makes one. The library's own tests of its worker read this file too, beside the loop: it names nothing of the library, so that both trees build it.
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use hyper::StatusCode;
 use rustls::{ServerConfig, ServerConnection, StreamOwned};
@@ -131,13 +131,24 @@ pub(crate) struct Asked {
     pub(crate) headers: HashMap<String, String>,
     /// Its body, read as JSON.
     pub(crate) body: Value,
+    /// When it was asked, by the machine's clock.
+    pub(crate) at: Instant,
+}
+
+impl Asked {
+    /// Returns the call's name: the last segment of its path.
+    pub(crate) fn name(&self) -> &str {
+        self.path.rsplit('/').next().unwrap_or("")
+    }
 }
 
 /// What the test server holds: the replies to give, what it was asked, and the faults found.
 #[derive(Default)]
 struct Held {
-    /// The replies, the next first.
+    /// The replies to any call, the next first.
     replies: VecDeque<Reply>,
+    /// The replies to each call by its name, the next first, which come before those to any.
+    by_call: HashMap<String, VecDeque<Reply>>,
     /// What it was asked, in order.
     asked: Vec<Asked>,
     /// The faults of what it was asked and answered.
@@ -151,6 +162,8 @@ struct Stop {
     stopped: Mutex<bool>,
     /// Rung where the server stops.
     rung: Condvar,
+    /// Rung where the server is asked a call.
+    asked: Condvar,
 }
 
 impl Stop {
@@ -235,6 +248,20 @@ impl Desk {
     /// Gives the test server the next reply that it writes.
     pub(crate) fn reply(&self, reply: Reply) {
         self.held().replies.push_back(reply);
+    }
+
+    /// Gives the test server the next reply that it writes to the call of the name given, which comes before the replies to any call.
+    pub(crate) fn reply_to(&self, call: &str, reply: Reply) {
+        (self.held().by_call.entry(call.to_owned()).or_default()).push_back(reply);
+    }
+
+    /// Waits until the test server has been asked as many calls as given, or for the time given at most, and returns whether it was.
+    pub(crate) fn awaited(&self, calls: usize, within: Duration) -> bool {
+        let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        let (held, _) = (self.stop.asked)
+            .wait_timeout_while(held, within, |held| held.asked.len() < calls)
+            .unwrap_or_else(PoisonError::into_inner);
+        held.asked.len() >= calls
     }
 
     /// Returns what the test server was asked, in order.
@@ -348,12 +375,20 @@ fn answer<S: Read + Write>(
     };
     let reply = {
         let mut held = held.lock().unwrap_or_else(PoisonError::into_inner);
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the test server keeps when it was asked, which the tests of a worker's waits read"
+        )]
+        let at = Instant::now();
         held.asked.push(Asked {
             path,
             headers,
             body,
+            at,
         });
-        held.replies.pop_front()
+        stop.asked.notify_all();
+        let by_call = held.by_call.get_mut(&name).and_then(VecDeque::pop_front);
+        by_call.or_else(|| held.replies.pop_front())
     };
     let Some(reply) = reply else {
         held.lock()

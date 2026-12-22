@@ -3,13 +3,13 @@
 
 import asyncio
 import json
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
 import pytest
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, JsonValue
-from shop import GIVEN, Receipt, Refund, handed, same, settled
+from shop import GIVEN, Reimbursed, Reimbursement, handed, same, settled
 
 from kinegraph import Example, Job, Takes, effect
 
@@ -86,17 +86,17 @@ class Box(BaseModel):
     """The parcel in it."""
 
 
-class Itemized(Refund):
-    """What a refund takes line by line, which takes no value of another type than its field's."""
+class Itemized(Reimbursement):
+    """What a reimbursement takes line by line, which takes no value but of its field's type."""
 
     lines: Annotated[list[int], Takes.expression] = Field(default_factory=list[int])
-    """The cents of each line to refund."""
+    """The cents of each line to reimburse."""
     limits: Annotated[dict[str, int], Takes.expression] = Field(default_factory=dict[str, int])
-    """The most that each desk refunds, in cents."""
+    """The most that each desk pays back, in cents."""
     either: Annotated[int | str, Takes.expression] = 0
     """A number or a text."""
     when: Annotated[list[datetime] | int, Takes.expression] = 0
-    """The instants of the refund's lines, or how many there are."""
+    """The instants of the reimbursement's lines, or how many there are."""
     notice: Annotated[Email | Sms, Field(discriminator="type")] | None = None
     """How the buyer is told."""
     pair: tuple[int, int] = (0, 0)
@@ -106,13 +106,13 @@ class Itemized(Refund):
     cents: Annotated[int, BeforeValidator(_in_cents)] = 0
     """The amount, which may be given as text in units."""
     line: Line | None = None
-    """The line to refund."""
+    """The line to reimburse."""
     limit: int | None = None
-    """The most that the refund refunds, in cents, or none."""
+    """The most that the reimbursement pays back, in cents, or none."""
     gift: Gift | None = None
     """The gift that came with the order."""
     wrapped: bool = False
-    """Whether the refund is wrapped as a gift."""
+    """Whether what is sent back is wrapped as a gift."""
     box: Box | None = None
     """The box to send back."""
     parcel: dict[str, int] = Field(default_factory=dict[str, int])
@@ -125,14 +125,18 @@ class Itemized(Refund):
 RAN: list[Itemized] = []
 
 
+# What the example reimbursement gives.
+REIMBURSED = Reimbursed(reimbursement_id="r1", paidAt=datetime(2026, 12, 1, 9, 30, tzinfo=UTC))
+
+
 @effect(
-    "shop.refund@1",
-    examples=[Example(Itemized.model_validate_json(json.dumps(GIVEN)), Receipt(refund_id="r1"))],
+    "shop.reimburse@1",
+    examples=[Example(Itemized.model_validate_json(json.dumps(GIVEN)), REIMBURSED)],
 )
-async def refund(job: Job, config: Itemized) -> Receipt:
-    """Refund an order at the shop's payment desk."""
+async def reimburse(job: Job, config: Itemized) -> Reimbursed:
+    """Reimburse an order at the shop's payment desk."""
     RAN.append(config)
-    return Receipt(refund_id=job.key)
+    return Reimbursed(reimbursement_id=job.key, paidAt=config.paid_at)
 
 
 @pytest.fixture(autouse=True)
@@ -306,7 +310,7 @@ def test_a_configuration_that_its_model_refuses_fails_the_attempt_with_its_viola
     - the body holds the job's key and the attempt's number, and passes its definition;
     - the handler does not run.
     """
-    body = settled(asyncio.run(refund.attempt(handed(config))))
+    body = settled(asyncio.run(reimburse.attempt(handed(config))))
 
     failure = body["failure"]
     assert isinstance(failure, dict)
@@ -314,7 +318,7 @@ def test_a_configuration_that_its_model_refuses_fails_the_attempt_with_its_viola
     failed = {"type": "config.violated", "details": violation, "retryable": False}
     assert same(body, {"protocol": 1, "key": "k1", "attempt": 2, "failure": failed})
     assert message == (
-        "The configuration is refused by the model of `shop.refund@1`: "
+        "The configuration is refused by the model of `shop.reimburse@1`: "
         f"{violation['expected']}, at `{violation['at']}`."
     )
     assert not RAN
