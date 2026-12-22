@@ -30,6 +30,6 @@
 
 ## Language
 
-Owns, as its page defines them, the words of [`docs/spec/graphs.md`](../../../docs/spec/graphs.md)'s `## Language`, **check** and **finding** among them. A checked graph is `Graph`, the pages' **graph**, since only the check makes one (types §1); a node's **shape**, all that the machine knows of its kind, is `Shape`, whose case holds the node's work. A **lock file** that the check took is `LockFile`, and a **manifest** in it `Manifest`.
+Owns, as its page defines them, the words of [`docs/spec/graphs.md`](../../../docs/spec/graphs.md)'s `## Language`, **check** and **finding** among them. A checked graph is `Graph`, the pages' **graph**, since only the check makes one (types §1); a node's **shape**, all that the machine knows of its kind, is `Shape`, whose case holds the node's work. A **lock file** that the check took is `LockFile`, and a **manifest** that it took, alone or in one, `Manifest`.
 
 Reads from below: a space, a principal and a connection from access, a pointer and its steps from `crates/utils/pointer`, and the names, the joins and what a failure does that its own format states, from `crates/formats/graphs`. What it never says, and what it says at a boundary instead, are its page's.

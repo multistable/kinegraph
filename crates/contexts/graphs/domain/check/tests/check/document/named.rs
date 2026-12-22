@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a document names, read by the names' forms before it is checked and judging nothing:
-//! its workflow's name and each kind and version that its nodes write (document §1, §2).
+//! A document's workflow's name and the kind of each of its nodes, with its version, read by
+//! their forms before it is checked and judging nothing (document §1, §2).
 
 use graphs::{KindAndVersion, WorkflowName};
 use kinegraph_check::{Named, named, parse};
