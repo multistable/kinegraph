@@ -215,7 +215,7 @@ fn reads_everywhere() -> Value {
         .collect()
 }
 
-/// A start is refused where an expression that it would work out reads what its reader is given no value of, or is not read: each named by its position, in the order in which the document writes them, so that no read is ever taken for nothing (document §4, §6, types §2.2).
+/// A start is refused where an expression that it would work out reads what its reader is given no value of, or is not read: each named by its position, in the order in which the document writes them, so that no read named by its keys is taken for nothing (document §4, §6, types §2.2).
 ///
 /// Scenario: a start, a literal transform `a` after it, a transform `b` after `a` and a transform `later` after `b`. `b`'s value is a list of expressions that read `secrets`, `event`, a key that names no source, `later`, which is after it, `b` itself, a field that `a`'s source does not have, a field that the run does not have and a node that the graph does not hold; of a text in which `JSONata` reads nothing, of one that names `$now`, of an object whose `$expr` is no text, and of one with a second key; of three that read what `b` is given: `input`, the whole of its sources, and `a`'s value; and of four that write an index between their keys: `steps.a[0].outputs`, `$[0].secrets`, `steps[0].later` and `run[0].deep`. The output reads `now`, the run's id, the space and `later`.
 ///
