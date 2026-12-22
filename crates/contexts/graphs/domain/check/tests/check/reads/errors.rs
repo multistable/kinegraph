@@ -53,7 +53,8 @@ fn after(id: &str, ports: &[&str], text: &str, later: &str, when: Option<&str>) 
 /// Scenario: a transform `t` that says `on_error: continue`, a transform `r` after it, and a
 /// transform `s` after `r`:
 /// - `r` is entered by `t`'s `error` alone and reads `steps.t.output`;
-/// - the same, reading `steps.t.error.type`;
+/// - the same, reading `steps.t.error.type`, `steps.t.successful`, `steps.t.skipped` and
+///   `steps.t.upstream_failed`;
 /// - the same, and the edge on `error` has a guard that reads `steps.t.output`;
 /// - `r` is entered by `t`'s `main` and `error` and reads `steps.t.output`;
 /// - `r` is entered by `t`'s `error` alone and `s`, after it, reads `steps.t.output`;
@@ -63,7 +64,7 @@ fn after(id: &str, ports: &[&str], text: &str, later: &str, when: Option<&str>) 
 /// - the first is refused at `r`'s value, the third at the edge's guard, the fifth at `s`'s
 ///   value, and the last at `r`'s, each saying that only `error` leads and where the node's
 ///   error is read, the last at ``steps.`t-1`.error``;
-/// - the second and the fourth are taken.
+/// - the second, each of its reads, and the fourth are taken.
 #[test]
 fn a_read_of_what_a_node_emitted_is_a_mistake_where_only_its_error_reaches_the_reader() {
     let at_r = "/nodes/2/with/value";
@@ -72,7 +73,13 @@ fn a_read_of_what_a_node_emitted_is_a_mistake_where_only_its_error_reaches_the_r
         checked(&after_t(&error, "steps.t.output", "1", None)).unwrap_err(),
         [found(at_r, &error_alone(T, "steps.t.error"))]
     );
-    assert!(checked(&after_t(&error, "steps.t.error.type", "1", None)).is_ok());
+    for field in ["error.type", "successful", "skipped", "upstream_failed"] {
+        let read = format!("steps.t.{field}");
+        assert!(
+            checked(&after_t(&error, &read, "1", None)).is_ok(),
+            "{read}"
+        );
+    }
     let guarded = after_t(&error, "1", "1", Some("steps.t.output.value = 1"));
     assert_eq!(
         checked(&guarded).unwrap_err(),
