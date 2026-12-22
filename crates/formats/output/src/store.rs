@@ -70,7 +70,7 @@ impl StoreRefusal {
                 "Mend what `why` names: for `version`, run `kinegraph migrate` on a store that is older or missing, or start a build that serves the store's version; for `memory`, run no `migrate`, since a store in memory is made anew at each start; for `in_use`, stop what holds the store; for `not_a_store`, `not_admitted` and `not_made`, give `store.data` a file that the server may make and write."
             }
             Self::Unreachable(_) => {
-                "Give the same invocation again once the store answers, and see that what `why` names can be reached."
+                "Give the same invocation again once the store that the settings name answers."
             }
         }
     }
@@ -122,6 +122,6 @@ pub enum StoreRefused {
 /// The details of `store_unreachable`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct StoreUnreachable {
-    /// What did not answer, in the words of the system that said so.
+    /// What the system says, in its words.
     pub why: String,
 }
