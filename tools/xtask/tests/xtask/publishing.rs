@@ -250,7 +250,7 @@ fn a_release_waits_on_every_run_and_a_development_build_on_no_run_of_prove() {
 
 /// Each program is built on its platform's builder and run on its runner, and the Apple-silicon program is held to its signature before it is packed.
 ///
-/// Scenario: the jobs `build`, `prove` and `prove-musl` of `release.yml` are read, and the steps of `build`.
+/// Scenario: the jobs `build`, `prove` and `prove-musl` of `release.yml` are read, and the steps of `build`, each found by its text without its comment lines.
 ///
 /// Expected behavior:
 /// - `build` runs on the matrix's `builder`, and `prove` and `prove-musl` on its `runner`;
@@ -268,7 +268,7 @@ fn a_program_is_built_on_its_builder_and_run_on_its_runner() {
         ]
     );
     let steps = steps(&release, "build");
-    let at = |text: &str| steps.iter().position(|step| step.contains(text)).unwrap();
+    let at = |text: &str| steps.iter().position(|step| held_text(step).contains(text)).unwrap();
     let signed = steps[at("codesign")];
     assert!(signed.contains("\n        if: matrix.target == 'aarch64-apple-darwin'\n"));
     assert!(signed.contains(
