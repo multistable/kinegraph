@@ -61,7 +61,7 @@ impl SecretNotFound {
 pub enum SecretWhat {
     /// Nothing names a folder of secrets, or what is named is no folder that the library can enter.
     Folder,
-    /// The folder of secrets holds no folder of the job's space.
+    /// The folder of secrets holds no folder of the job's space that the library can enter.
     Space,
     /// The space's folder holds no file of the secret's name that the library can read.
     File,

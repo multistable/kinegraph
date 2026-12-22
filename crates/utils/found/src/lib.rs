@@ -53,7 +53,7 @@ impl Found {
         }
     }
 
-    /// Returns the kind of the value that stands at `at`, a JSON Pointer (RFC 6901) into `value`, or `Missing` where no value stands there. A text that is no pointer names no position, so it gives `Missing` too.
+    /// Returns the kind of the value that stands at `at`, a JSON Pointer (RFC 6901) into `value`, or `Missing` where no value stands there. A text that is not empty and does not begin with `/` gives `Missing` too. What another text that is no pointer gives, such as one with a `~` that escapes nothing, is not stated.
     ///
     /// # Examples
     ///
