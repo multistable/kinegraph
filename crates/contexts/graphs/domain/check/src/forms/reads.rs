@@ -29,7 +29,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use access::SecretName;
+use access::{SecretName, Space};
 use graphs::Name;
 use jsonata::{Gives, Step};
 use pointer::Pointer;
@@ -417,8 +417,9 @@ fn named<'s>(
             name.parse::<SecretName>().is_err().then(|| {
                 format!(
                     "A secret's name is written as a space's name is, in groups of lower-case \
-                     letters and digits joined by single hyphens or underscores, 63 characters \
+                     letters and digits joined by single hyphens or underscores, {} characters \
                      at most, and {} is not.",
+                    Space::LONGEST,
                     Value::from(name)
                 )
             })
