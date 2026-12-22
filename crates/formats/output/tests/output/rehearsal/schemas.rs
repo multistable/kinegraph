@@ -73,7 +73,7 @@ fn every_value_that_the_types_write_passes_its_schema() {
 
 /// A scenario's schema takes what the page allows and nothing else: every object is exact, an answer holds exactly one of its two fields, a stand-in is of one form, an arrival of one case, and a message goes to a receive or to a process (scenario §1 to §3, §5).
 ///
-/// Scenario: the scenario that gives every field is planted with one fault at a time and validated against its file's schema: a field that the page does not name at its root; an answer with both `output` and `error`; an answer with neither; `attempts` empty; a stand-in with both `emits` and `output`; an emission with no `port`, and one 1 second before its firing started; an arrival with both `message` and `stop`; a message with both `receive` and `node`; a message to a receive with no `payload`; an answer `provide`, which is a question's; a stop that holds a member; an expected token with no `node`, and one with a member that the page does not name; the expected status `pending`; a receipt with no `edge`; a version of 2; and no `document`.
+/// Scenario: the scenario that gives every field is planted with one fault at a time and validated against its file's schema: a field that the page does not name at its root; an answer with both `output` and `error`; an answer with neither; `attempts` empty; a stand-in with both `emits` and `output`; an emission with no `port`, and one 1 second before its firing started; an arrival with both `message` and `stop`; a message with both `receive` and `node`; a message to a receive with no `payload`; an answer `provide`, which is a question's; a held firing's `again` beside a comment, which only an approval's answer takes; a stop that holds a member; an expected token with no `node`, and one with a member that the page does not name; the expected status `pending`; a receipt with no `edge`; a version of 2; and no `document`.
 ///
 /// Expected behavior:
 /// - each planted scenario has a complaint.
@@ -102,7 +102,7 @@ fn a_scenario_s_schema_takes_what_the_page_allows_and_nothing_else() {
         ),
         with(
             &whole,
-            "/arrivals/3",
+            "/arrivals/6",
             "message",
             Some(json!({"receive": "returns", "payload": {}})),
         ),
@@ -114,7 +114,8 @@ fn a_scenario_s_schema_takes_what_the_page_allows_and_nothing_else() {
             "answer",
             Some(json!("provide")),
         ),
-        with(&whole, "/arrivals/3/stop", "run", Some(json!("r1"))),
+        with(&whole, "/arrivals/6/stop", "run", Some(json!("r1"))),
+        with(&whole, "/arrivals/4/answer", "comment", Some(json!("late"))),
         with(&whole, "/expect/tokens/0", "node", None),
         with(&whole, "/expect/tokens/0", "count", Some(json!(2))),
         with(&whole, "/expect", "status", Some(json!("pending"))),

@@ -349,33 +349,61 @@
       "description": "A firing's tag: the text that tells apart the firings of one node in one run (machine §4). It is `[]` for the root tag, and else the JSON list of the node, the port and the id of the token that made it. A worker writes it in its logs as its SHA-256 (worker §2), and reads no part out of it."
     },
     "ArrivedAnswer": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "node": {
-          "$ref": "#/$defs/Name",
-          "description": "The firing's node."
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "node": {
+              "$ref": "#/$defs/Name",
+              "description": "The firing's node."
+            },
+            "tag": {
+              "description": "The firing's tag, written as a record writes one (record §2.2). It is the root tag where left out.",
+              "$ref": "#/$defs/Tag"
+            },
+            "answer": {
+              "$ref": "#/$defs/ApprovalAnswer",
+              "description": "The answer."
+            },
+            "comment": {
+              "type": "string",
+              "description": "What the person said beside the answer."
+            }
+          },
+          "required": [
+            "node",
+            "answer"
+          ],
+          "description": "To an approval node's approval: the rehearsal gives the machine an `answered`."
         },
-        "tag": {
-          "description": "The firing's tag, written as a record writes one (record §2.2). It is the root tag where left out.",
-          "$ref": "#/$defs/Tag"
-        },
-        "answer": {
-          "$ref": "#/$defs/AnswerWord",
-          "description": "The answer."
-        },
-        "comment": {
-          "type": "string",
-          "description": "What the person said beside an approval's answer."
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "node": {
+              "$ref": "#/$defs/Name",
+              "description": "The firing's node."
+            },
+            "tag": {
+              "description": "The firing's tag, written as a record writes one (record §2.2). It is the root tag where left out.",
+              "$ref": "#/$defs/Tag"
+            },
+            "answer": {
+              "$ref": "#/$defs/HoldAnswer",
+              "description": "The answer."
+            }
+          },
+          "required": [
+            "node",
+            "answer"
+          ],
+          "description": "To a held firing: the rehearsal gives the machine a `hold_answered`."
         }
-      },
-      "required": [
-        "node",
-        "answer"
       ],
-      "description": "A person's answer that a scenario gives (scenario §3, API §7.1): to an approval node's approval or to a held firing, by the firing."
+      "description": "A person's answer that a scenario gives (scenario §3, API §7.1), by the firing: to an approval node's approval, or to a held firing. Each holds its own answers, and only an approval's takes a comment, so an answer of one with a word of the other does not pass."
     },
-    "AnswerWord": {
+    "ApprovalAnswer": {
       "oneOf": [
         {
           "type": "string",
@@ -386,7 +414,12 @@
           "type": "string",
           "const": "reject",
           "description": "The approval is refused."
-        },
+        }
+      ],
+      "description": "An approval's answer, by the word that the call `answer` takes for an approval that is no question (API §7.1). A question's two are a process's, which a rehearsal does not ask (scenario §3)."
+    },
+    "HoldAnswer": {
+      "oneOf": [
         {
           "type": "string",
           "const": "again",
@@ -398,7 +431,7 @@
           "description": "The held firing fails."
         }
       ],
-      "description": "An answer that a scenario may give, by the word that the call `answer` takes (API §7.1): an approval's two, and a held firing's two. A question's two are a process's, which a rehearsal does not ask (scenario §3)."
+      "description": "A held firing's answer, by the word that the call `answer` takes for one (API §7.1)."
     },
     "Stop": {
       "type": "object",

@@ -77,30 +77,50 @@ pub enum Message {
     },
 }
 
-/// A person's answer that a scenario gives (scenario §3, API §7.1): to an approval node's approval or to a held firing, by the firing.
+/// A person's answer that a scenario gives (scenario §3, API §7.1), by the firing: to an approval node's approval, or to a held firing. Each holds its own answers, and only an approval's takes a comment, so an answer of one with a word of the other does not pass.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[serde(untagged)]
 #[schemars(deny_unknown_fields)]
-pub struct ArrivedAnswer {
-    /// The firing's node.
-    pub node: Name,
-    /// The firing's tag, written as a record writes one (record §2.2). It is the root tag where left out.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tag: Option<Tag>,
-    /// The answer.
-    pub answer: AnswerWord,
-    /// What the person said beside an approval's answer.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub comment: Option<String>,
+pub enum ArrivedAnswer {
+    /// To an approval node's approval: the rehearsal gives the machine an `answered`.
+    ToApproval {
+        /// The firing's node.
+        node: Name,
+        /// The firing's tag, written as a record writes one (record §2.2). It is the root tag where left out.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        tag: Option<Tag>,
+        /// The answer.
+        answer: ApprovalAnswer,
+        /// What the person said beside the answer.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        comment: Option<String>,
+    },
+    /// To a held firing: the rehearsal gives the machine a `hold_answered`.
+    ToHeldFiring {
+        /// The firing's node.
+        node: Name,
+        /// The firing's tag, written as a record writes one (record §2.2). It is the root tag where left out.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        tag: Option<Tag>,
+        /// The answer.
+        answer: HoldAnswer,
+    },
 }
 
-/// An answer that a scenario may give, by the word that the call `answer` takes (API §7.1): an approval's two, and a held firing's two. A question's two are a process's, which a rehearsal does not ask (scenario §3).
+/// An approval's answer, by the word that the call `answer` takes for an approval that is no question (API §7.1). A question's two are a process's, which a rehearsal does not ask (scenario §3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum AnswerWord {
+pub enum ApprovalAnswer {
     /// The approval is given.
     Approve,
     /// The approval is refused.
     Reject,
+}
+
+/// A held firing's answer, by the word that the call `answer` takes for one (API §7.1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HoldAnswer {
     /// The held firing is run again.
     Again,
     /// The held firing fails.

@@ -5,9 +5,9 @@ use std::collections::BTreeMap;
 
 use graphs::{ErrorType, Finding, Name};
 use kinegraph_rehearsals::{
-    Answer, AnswerWord, Arrival, ArrivedAnswer, Difference, Emission, Expect, ExpectedReceipt,
-    ExpectedToken, Happened, Message, Rehearsed, Scenario, ScenarioName, ScenarioRefusal, StandIn,
-    Stop, Unfit,
+    Answer, ApprovalAnswer, Arrival, ArrivedAnswer, Difference, Emission, Expect, ExpectedReceipt,
+    ExpectedToken, Happened, HoldAnswer, Message, Rehearsed, Scenario, ScenarioName,
+    ScenarioRefusal, StandIn, Stop, Unfit,
 };
 use kinegraph_runs::{Error, Failure, Found, StartRefusal, StartStep, Status, Tag, Violation};
 use pointer::Pointer;
@@ -123,11 +123,36 @@ fn arrivals() -> Vec<Arrival> {
         },
         Arrival::Answer {
             after_seconds: Some(3_600.0),
-            answer: ArrivedAnswer {
+            answer: ArrivedAnswer::ToApproval {
                 node: name("approve"),
                 tag: None,
-                answer: AnswerWord::Approve,
+                answer: ApprovalAnswer::Approve,
                 comment: Some("fine".to_owned()),
+            },
+        },
+        Arrival::Answer {
+            after_seconds: Some(7_200.0),
+            answer: ArrivedAnswer::ToApproval {
+                node: name("approve"),
+                tag: Some(Tag("[]".to_owned())),
+                answer: ApprovalAnswer::Reject,
+                comment: None,
+            },
+        },
+        Arrival::Answer {
+            after_seconds: Some(10_800.0),
+            answer: ArrivedAnswer::ToHeldFiring {
+                node: name("refund"),
+                tag: None,
+                answer: HoldAnswer::Again,
+            },
+        },
+        Arrival::Answer {
+            after_seconds: Some(14_400.0),
+            answer: ArrivedAnswer::ToHeldFiring {
+                node: name("refund"),
+                tag: Some(Tag("[]".to_owned())),
+                answer: HoldAnswer::Fail,
             },
         },
         Arrival::Stop {
@@ -137,7 +162,7 @@ fn arrivals() -> Vec<Arrival> {
     ]
 }
 
-/// Returns the scenario that gives every field: a description, the space `north`, an instant given with a fraction of zeros and `+00:00`, a trigger and an event; a stand-in of each of the three forms, `refund`'s with an answer for each attempt, `notify`'s with one answer, and `pick`'s with an emission after three days and one with every field; an arrival of each case, a message to a receive and one to a process, an answer and a stop; and an expectation of each of the three.
+/// Returns the scenario that gives every field: a description, the space `north`, an instant given with a fraction of zeros and `+00:00`, a trigger and an event; a stand-in of each of the three forms, `refund`'s with an answer for each attempt, `notify`'s with one answer, and `pick`'s with an emission after three days and one with every field; an arrival of each case, a message to a receive and one to a process, an answer with each of the four words, an approval's two and a held firing's two, and a stop; and an expectation of each of the three.
 pub(crate) fn whole_scenario() -> Scenario {
     Scenario {
         description: Some("A pick that expires is refunded on the second attempt.".to_owned()),

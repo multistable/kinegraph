@@ -33,7 +33,7 @@ fn a_bare_scenario_writes_the_three_fields_that_it_needs() {
 /// - its fields come in the page's order, from `scenario` to `expect`;
 /// - `at`, given as `2026-12-22T09:30:00.000+00:00`, is written as the engine writes that instant;
 /// - `notify`'s stand-in is one answer, `{"output": …}`; `pick`'s is `emits`, the first emission with no `payload`, the second with every field; `refund`'s is `attempts`, a failure written flat as a worker writes one, then an output;
-/// - the arrivals are a message to a receive with no `after_seconds` and no `id`, a message to a process with its tag and id, an answer with its comment and no tag, and a stop that holds an empty object;
+/// - the arrivals are a message to a receive with no `after_seconds` and no `id`, a message to a process with its tag and id, an answer for each of the four words, `approve` with its comment and no tag, `reject` with a tag and no comment, `again` with neither, and `fail` with a tag, and a stop that holds an empty object;
 /// - the expectations are the status `completed`, two tokens, the first with a port and the second with what its payload holds at a pointer, and one receipt.
 #[test]
 fn a_whole_scenario_writes_each_field_as_the_page_does() {
@@ -63,6 +63,9 @@ fn a_whole_scenario_writes_each_field_as_the_page_does() {
                 {"message": {"receive": "returns", "payload": {"order_id": "o1"}}},
                 {"after_seconds": 60.0, "message": {"node": "desk", "tag": "[]", "name": "note", "payload": "call back", "id": "m2"}},
                 {"after_seconds": 3_600.0, "answer": {"node": "approve", "answer": "approve", "comment": "fine"}},
+                {"after_seconds": 7_200.0, "answer": {"node": "approve", "tag": "[]", "answer": "reject"}},
+                {"after_seconds": 10_800.0, "answer": {"node": "refund", "answer": "again"}},
+                {"after_seconds": 14_400.0, "answer": {"node": "refund", "tag": "[]", "answer": "fail"}},
                 {"after_seconds": 86_400.0, "stop": {}}
             ],
             "expect": {
