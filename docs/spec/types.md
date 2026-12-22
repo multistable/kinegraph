@@ -82,10 +82,10 @@ A document reads from these sources, and each has a type:
 | What a called workflow gave: its emissions and its output | its interface (§2.7), as the deployment that carries the caller leaves the callee |
 | A trigger's event | the schema that the trigger declares for it, and `unknown` where it declares none. For the trigger that takes a call, the workflow's input schema, since a call's arguments are the run's input |
 | The time | text, an instant (§2.6) |
-| The run and its space | fixed by the engine |
+| The run and its space | fixed by the engine: the run is an exact object of four keys (document §4), and its space is text |
 | A secret | text. The machine carries its name alone |
 
-A read names a source and then a path of keys and indexes into it. Five rules give it a type or refuse it.
+A read names a source and then a path of keys and indexes into it. One that names no source, as a read of the whole of what its expression is given, is refused before any type is looked at (document §4, §7). Five rules give a read a type or refuse it.
 
 1. **A reference names an ancestor.** A node reads what a node before it in the graph emitted, never itself and never a node after it. A node may be in more than one region (foundations §2.1). One that is in a region other than the root region is read only by a node that shares such a region with it: it fires once for each tag of each region that it is in, so a read of it by a node that shares none of them, or by the graph's output, names no one firing, and the check refuses it. A reader that is also in a region that the node is not in may fire under that region's tags too, where the node has no firing, and rule 5 says of the read whether it may be missing. What a collect gathered is the way out of its map's region.
 2. **A key that need not be there reads as its type, and may be missing.** A read of a missing key gives no value, and nothing makes a null of it (§2.6). So a read of a key that its schema does not require has the key's type, and the check knows one thing more of it: it *may be missing*. So may a read of an item of a list, which may be shorter, and so may every read below such a key or item. An object that is given such a read at a key need not have the key, whether an expression builds the object or a document writes it. A key that is there and holds null is another matter: its schema says whether it may, as "T or null".
@@ -147,7 +147,8 @@ The check works out what an expression gives from its tree:
 
 | The tree is | It gives |
 |---|---|
-| a path of keys and indexes | the type at the path, by the rules of §2.2 |
+| a path of keys and indexes from a source | the type at the path, by the rules of §2.2 |
+| a path from a name that the expression binds | `unknown`, whatever the name was given |
 | a path that steps through a list by a key | `unknown`. The step maps over the list, and gives one value where the list has one item, a list where it has more, and no value where it has none |
 | a literal | fixed values |
 | a test that two values are equal or differ, or `and` and `or` | a boolean |
