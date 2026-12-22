@@ -189,8 +189,9 @@ fn unread_finding(unread: &Unread, reading: Reading<'_>) -> (Pointer, String) {
         ),
         Unread::Pattern { at } => (
             at.clone(),
-            "A pattern is a regular expression as Rust's \"regex\" crate reads one, which has no \
-             look-around and no back-reference, and this one is not."
+            "A pattern is a regular expression that Rust's \"regex\" crate builds, which has no \
+             look-around and no back-reference and is within the size that the crate builds, and \
+             the crate does not build this one."
                 .to_owned(),
         ),
         Unread::Schema { at } if at.as_str() == "/$id" => (

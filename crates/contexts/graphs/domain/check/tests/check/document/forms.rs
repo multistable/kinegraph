@@ -77,8 +77,9 @@ fn an_input_schema_that_is_no_object_is_refused() {
 /// - a `$ref` into the schema's own `$defs` is taken.
 #[test]
 fn a_document_s_schema_that_the_validator_does_not_read_is_refused() {
-    let pattern = "A pattern is a regular expression as Rust's \"regex\" crate reads one, which \
-                   has no look-around and no back-reference, and this one is not.";
+    let pattern = "A pattern is a regular expression that Rust's \"regex\" crate builds, which \
+                   has no look-around and no back-reference and is within the size that the crate \
+                   builds, and the crate does not build this one.";
     let four = "This build reads a schema in the 2020-12 draft or in Draft 7, and this \
                 \"$schema\" names another.";
     for (at, field) in [

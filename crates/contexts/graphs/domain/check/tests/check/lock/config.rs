@@ -16,7 +16,8 @@ const CONFIG: &str = "/kinds/0/config";
 ///
 /// Scenario: in the page's effect's `config`, a field's `$ref` names another document, and
 /// then the 2020-12 draft's own schema, and so does a field's `$dynamicRef`; one names a pointer that leads nowhere; the root's
-/// `$schema` names Draft 4; a field states `$schema`, and then `$id`; a `pattern` looks ahead;
+/// `$schema` names Draft 4; a field states `$schema`, and then `$id`; a `pattern` looks ahead, and
+/// then is `\w{50000}`, which has no look-around and is larger than the crate builds;
 /// a `minimum` is text; the root's `$id` is a number; and a `$ref` names the document that the
 /// root's `$id` names, and then a pointer from `#`; then, in Draft 7, a root whose `$id` ends in
 /// `#` has a `$ref` that names it with no `#` of its own before the pointer; and a root whose
@@ -61,10 +62,13 @@ fn config_is_read_by_the_validator_and_each_case_it_does_not_read_is_told() {
     let embedded = "Only the root of \"config\" states \"$id\", and this one stands below it.";
     let refused = refused_with(&format!("{cents}/$id"), Some(json!("https://shop.test/c")));
     assert_eq!(refused, [found(&format!("{cents}/$id"), embedded)]);
-    let pattern = "A pattern is a regular expression as Rust's \"regex\" crate reads one, which \
-                   has no look-around and no back-reference, and this one is not.";
+    let pattern = "A pattern is a regular expression that Rust's \"regex\" crate builds, which \
+                   has no look-around and no back-reference and is within the size that the crate \
+                   builds, and the crate does not build this one.";
     let order = format!("{CONFIG}/properties/order_id/pattern");
     let refused = refused_with(&order, Some(json!("(?=a)")));
+    assert_eq!(refused, [found(&order, pattern)]);
+    let refused = refused_with(&order, Some(json!("\\w{50000}")));
     assert_eq!(refused, [found(&order, pattern)]);
     let schema = "\"config\" is a schema of its draft, and the draft's own schema refuses it here.";
     let refused = refused_with(&format!("{cents}/minimum"), Some(json!("one")));
@@ -126,8 +130,9 @@ fn the_schema_of_main_is_read_by_the_validator_and_each_case_it_does_not_read_is
         let lock_file = changed(lock_file, "/kinds/0/examples/0/output", Some(json!({})));
         super::refused(&lock_file)
     };
-    let pattern = "A pattern is a regular expression as Rust's \"regex\" crate reads one, which \
-                   has no look-around and no back-reference, and this one is not.";
+    let pattern = "A pattern is a regular expression that Rust's \"regex\" crate builds, which \
+                   has no look-around and no back-reference and is within the size that the crate \
+                   builds, and the crate does not build this one.";
     let ahead = json!({"type": "string", "pattern": "(?=r)"});
     let at = format!("{refund_id}/pattern");
     assert_eq!(refused(&refund_id, ahead), [found(&at, pattern)]);
@@ -171,8 +176,9 @@ fn the_details_of_a_failure_are_read_by_the_validator_and_each_case_it_does_not_
     let reason = format!("{details}/properties/reason");
     let with_reason = |schema: Value| json!({"type": "object", "properties": {"reason": schema}, "$defs": {"n": {"type": "string"}}});
     let refused = |schema| refused_with(details, Some(with_reason(schema)));
-    let pattern = "A pattern is a regular expression as Rust's \"regex\" crate reads one, which \
-                   has no look-around and no back-reference, and this one is not.";
+    let pattern = "A pattern is a regular expression that Rust's \"regex\" crate builds, which \
+                   has no look-around and no back-reference and is within the size that the crate \
+                   builds, and the crate does not build this one.";
     let ahead = json!({"type": "string", "pattern": "(?=r)"});
     assert_eq!(
         refused(ahead),
