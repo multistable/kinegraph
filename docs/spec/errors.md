@@ -104,7 +104,7 @@ An upkeep's job is of no kind (providers §5), so no manifest states what its wo
 | `description` | what went wrong where the kind fails so, for whoever reads the error | required |
 | `details` | the schema of the error's `details`, which is an object's. Left out, the error has no `details` | |
 
-A failure of an error type that its kind's manifest states is a *stated failure*.
+A *stated failure* is what a kind's manifest states in `failures` of one error type: the error type, its description and, where it states one, the schema of its details.
 
 **The engine validates the failure that arrives for a firing's attempt or an asked job's (machine §5.11), from a worker or from a mounted program,** as it validates a result (types §2.5). A failure passes where its error type is one that the kind's manifest states, with the details that the manifest states for it. It passes also where its error type is one of the four of §3.1 that a worker's library, the library of a mounted process or a provider makes, `attempt.crashed`, `secret.not_found`, `connection.not_found` and `config.violated`, with the details that its row states. A failure that passes settles the attempt as it said. Any other does not pass: a worker's is answered `violated` (worker §3), and the attempt fails with `failure.violated`, keeping what the failure said of another attempt.
 
@@ -134,7 +134,7 @@ Neither law has its holder yet, and the change that builds a holder names it in 
 | **error** | what says that something failed: an error type, a message and, where it holds any, its details |
 | **error type** | the fixed name of a way of failing. An error holds it under the key `type` |
 | **details** | what an error holds beside its error type and its message, by keys that the error type states. §3.4 states the one exception |
-| **stated failure** | a failure of a kind's own code, of an error type that the kind's manifest states (§4) |
+| **stated failure** | what a kind's manifest states in `failures` of one error type: the error type, its description and, where it states one, the schema of its details (§4) |
 
 *Error type* is [graphs](graphs.md)' word, said whole, since a type alone is what a value may be (types §2.1). A *failure* is [runs](runs.md)' word for the value that an attempt settles with where its work did not succeed, and a *violation* is the [types](types.md) page's for what describes a value that does not pass. This page states the form of both (§1).
 
