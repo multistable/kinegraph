@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The error types that the engine makes, against the four tables of errors §3, read from the page: each written as the page writes it and reached back only from that word, by no serializer, and what each says of another attempt; against errors §4, which of them a failure may name; and against errors §5, which error types an attempt can fail with.
 
-use std::collections::BTreeMap;
-
-use kinegraph_graphs::{
-    AnotherAttempt, ConnectionField, EngineErrorType, ErrorType, StatedFailure,
-};
+use kinegraph_graphs::{AnotherAttempt, EngineErrorType, ErrorType, FailsAnAttempt};
 
 use crate::tables::{quoted, table};
 
@@ -152,49 +148,35 @@ fn a_failure_may_name_the_four_that_a_library_makes() {
     }
 }
 
-/// An attempt can fail with the error types that its kind states, and with those of errors §3.1 whose last column is not empty, but for the two of a mounted process alone, and `connection.not_found` only where the kind takes a connection (errors §5).
+/// Of which kinds an attempt can fail with an error type is errors §5's: of every kind, a type of errors §3.1 whose last column is not empty; of a kind that takes a connection, `connection.not_found`; of no kind, the two of a mounted process and every other type that the engine makes; and of a kind that states it, a type that the engine does not make.
 ///
-/// Scenario: each word of errors §3's tables is read from the page with its row's last column of §3.1, and asked whether an attempt can fail with it, for a kind that states `shop.busy` and takes no connection, and for one that states nothing and may or must name a connection; and `shop.busy` and `shop.closed` are asked of both kinds.
+/// Scenario: each word of errors §3's tables is read from the page with its line's last column of §3.1, and asked of which kinds an attempt can fail with it; and `shop.busy`, a kind's own type, is asked.
 ///
 /// Expected behavior:
-/// - a word whose last column is empty, or of another table, is never one;
-/// - `attempt.no_runner` and `closing.missing` are never one;
-/// - `connection.not_found` is one where the kind takes a connection, under either word, and not where it takes none;
-/// - every other word of a last column that is not empty is one, for each kind;
-/// - `shop.busy` is one for the kind that states it alone, and `shop.closed` for neither.
+/// - `attempt.no_runner` and `closing.missing` are of no kind;
+/// - `connection.not_found` is of a kind that takes a connection;
+/// - every other word whose last column is not empty is of every kind;
+/// - every word whose last column is empty, or that another table holds, is of no kind;
+/// - `shop.busy` is of a kind that states it.
 #[test]
-fn an_attempt_fails_with_its_kind_s_types_and_the_rows_that_settle_one() {
-    let busy = ErrorType("shop.busy".to_owned());
-    let stated = BTreeMap::from([(
-        busy.clone(),
-        StatedFailure {
-            description: "The desk is closed.".to_owned(),
-            details: None,
-        },
-    )]);
-    let kinds = [
-        (Some(&stated), None),
-        (None, Some(ConnectionField::Optional)),
-        (None, Some(ConnectionField::Required)),
-    ];
+fn an_attempt_fails_with_a_type_of_the_kinds_that_errors_5_says() {
     for (word, cell) in page().expect("errors §3 has its four tables") {
-        let error_type = ErrorType(word.clone());
-        for (failures, connection) in kinds {
-            let expected = match word.as_str() {
-                "attempt.no_runner" | "closing.missing" => false,
-                "connection.not_found" => connection.is_some(),
-                _ => !cell.as_deref().unwrap_or("").is_empty(),
-            };
-            assert_eq!(
-                error_type.fails_an_attempt(failures, connection),
-                expected,
-                "{word} for {connection:?}"
-            );
-        }
+        let expected = match word.as_str() {
+            "attempt.no_runner" | "closing.missing" => FailsAnAttempt::OfNoKind,
+            "connection.not_found" => FailsAnAttempt::OfAKindThatTakesAConnection,
+            _ if cell.as_deref().is_some_and(|cell| !cell.is_empty()) => {
+                FailsAnAttempt::OfEveryKind
+            }
+            _ => FailsAnAttempt::OfNoKind,
+        };
+        assert_eq!(
+            ErrorType(word.clone()).fails_an_attempt(),
+            expected,
+            "{word}"
+        );
     }
-    let closed = ErrorType("shop.closed".to_owned());
-    assert!(busy.fails_an_attempt(Some(&stated), None));
-    assert!(!busy.fails_an_attempt(None, Some(ConnectionField::Optional)));
-    assert!(!closed.fails_an_attempt(Some(&stated), None));
-    assert!(!closed.fails_an_attempt(None, Some(ConnectionField::Required)));
+    assert_eq!(
+        ErrorType("shop.busy".to_owned()).fails_an_attempt(),
+        FailsAnAttempt::OfAKindThatStatesIt
+    );
 }

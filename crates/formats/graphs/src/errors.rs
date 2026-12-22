@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The error types that the engine makes (errors §3): one closed set, with what the rule for retries may do after each and which of them a failure may name; and which error types an attempt at a node's work can fail with (errors §5).
+//! The error types that the engine makes (errors §3): one closed set, with what the rule for retries may do after each and which of them a failure may name; and of which kinds an attempt at a node's work can fail with an error type ([`FailsAnAttempt`], errors §5).
 //!
 //! One list makes the set, [`EngineErrorType::ALL`] and each case's word, so that none of them holds a case that another lacks. Each case is written as its page writes it, by [`Display`](fmt::Display) and [`EngineErrorType::error_type`], and read back only from that word, by [`EngineErrorType::of`]: neither goes through a serializer, and nothing here reads or writes the set as JSON. A kind's own error type is none of them: it stays an open [`ErrorType`], and `of` tells the two apart.
 
-use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::{ConnectionField, ErrorType, StatedFailure};
+use crate::ErrorType;
 
 /// Makes the closed set from one list of its cases, each with its doc line and its word: the enum, [`EngineErrorType::ALL`] in the list's order, and the word of each case.
 macro_rules! engine_error_types {
@@ -197,59 +196,75 @@ impl EngineErrorType {
     }
 }
 
+/// Of which kinds an attempt at a node's work can fail with an error type, as errors §5 says it of an entry of `non_retryable_error_types` and of a stand-in's `error`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FailsAnAttempt {
+    /// Of every kind: a type of errors §3.1 whose last column is not empty, but for the three below, which the engine, a runner, a worker's library or a provider makes of an attempt at any kind's work.
+    OfEveryKind,
+    /// Of a kind that takes a connection (providers §3): `connection.not_found`.
+    OfAKindThatTakesAConnection,
+    /// Of a kind that states it among its failures (errors §4): a type that the engine does not make.
+    OfAKindThatStatesIt,
+    /// Of no kind: `attempt.no_runner` and `closing.missing`, which are made for a mounted process alone, which takes no `retry`; and every type whose last column of errors §3.1 is empty, or that another table of errors §3 holds, since it settles no attempt.
+    OfNoKind,
+}
+
 impl ErrorType {
-    /// Returns whether an attempt at the work of a node of a kind can fail with this error type, by what the kind states: `failures`, its failures, none where it states none, and `connection`, whether a node of it names a connection (errors §5, providers §3).
+    /// Returns of which kinds an attempt at a node's work can fail with this error type (errors §5): of every kind, a type of errors §3.1 whose last column is not empty; of a kind that takes a connection, `connection.not_found`; of a kind that states it, a type that the engine does not make; and of no kind, the two of a mounted process and every other type that the engine makes.
     ///
-    /// It can fail with a type that the kind states, and with one of errors §3.1 whose last column is not empty, but for `attempt.no_runner` and `closing.missing`, which are made for a mounted process alone, and for `connection.not_found` where the kind takes no connection. A stand-in's `error` names such a type (scenario §2), and so does each entry of `non_retryable_error_types` (document §2).
+    /// The engine's types are told apart first, so a type that the engine makes is never of a kind that states it, whatever a kind states.
     ///
     /// # Examples
     ///
     /// ```
-    /// use kinegraph_graphs::{ConnectionField, ErrorType};
+    /// use kinegraph_graphs::{ErrorType, FailsAnAttempt};
     ///
-    /// let error_type = |word: &str| ErrorType(word.to_owned());
-    /// assert!(error_type("attempt.timed_out").fails_an_attempt(None, None));
-    /// assert!(!error_type("attempt.no_runner").fails_an_attempt(None, None));
-    /// assert!(!error_type("connection.not_found").fails_an_attempt(None, None));
-    /// assert!(error_type("connection.not_found").fails_an_attempt(None, Some(ConnectionField::Optional)));
-    /// assert!(!error_type("shop.busy").fails_an_attempt(None, None));
+    /// let fails = |word: &str| ErrorType(word.to_owned()).fails_an_attempt();
+    /// assert_eq!(fails("attempt.timed_out"), FailsAnAttempt::OfEveryKind);
+    /// assert_eq!(fails("connection.not_found"), FailsAnAttempt::OfAKindThatTakesAConnection);
+    /// assert_eq!(fails("shop.busy"), FailsAnAttempt::OfAKindThatStatesIt);
+    /// assert_eq!(fails("attempt.no_runner"), FailsAnAttempt::OfNoKind);
+    /// assert_eq!(fails("run.ended"), FailsAnAttempt::OfNoKind);
     /// ```
     #[must_use]
-    pub fn fails_an_attempt(
-        &self,
-        failures: Option<&BTreeMap<Self, StatedFailure>>,
-        connection: Option<ConnectionField>,
-    ) -> bool {
-        failures.is_some_and(|failures| failures.contains_key(self))
-            || EngineErrorType::of(self).is_some_and(|made| match made {
-                EngineErrorType::AttemptNoRunner | EngineErrorType::ClosingMissing => false,
-                EngineErrorType::ConnectionNotFound => connection.is_some(),
-                EngineErrorType::AttemptLost
-                | EngineErrorType::AttemptTimedOut
-                | EngineErrorType::AttemptNoWorker
-                | EngineErrorType::AttemptCrashed
-                | EngineErrorType::ResultViolated
-                | EngineErrorType::FailureViolated
-                | EngineErrorType::SecretNotFound
-                | EngineErrorType::ConfigViolated
-                | EngineErrorType::ExpressionFailed
-                | EngineErrorType::EmissionViolated
-                | EngineErrorType::CollectToleranceExceeded
-                | EngineErrorType::CallNotLive
-                | EngineErrorType::CallNotCallable
-                | EngineErrorType::CallArgumentsViolated
-                | EngineErrorType::CallTooDeep
-                | EngineErrorType::CallNotCompleted
-                | EngineErrorType::RunEnded
-                | EngineErrorType::ItemUpstreamFailed
-                | EngineErrorType::ItemSkipped
-                | EngineErrorType::RunUnansweredFailure
-                | EngineErrorType::RunStalled
-                | EngineErrorType::RunNoOutput
-                | EngineErrorType::EngineFailed
-                | EngineErrorType::EngineLost
-                | EngineErrorType::SubscriptionNoResult => made.another_attempt().is_some(),
-            })
+    pub fn fails_an_attempt(&self) -> FailsAnAttempt {
+        let Some(made) = EngineErrorType::of(self) else {
+            return FailsAnAttempt::OfAKindThatStatesIt;
+        };
+        match made {
+            EngineErrorType::AttemptNoRunner | EngineErrorType::ClosingMissing => {
+                FailsAnAttempt::OfNoKind
+            }
+            EngineErrorType::ConnectionNotFound => FailsAnAttempt::OfAKindThatTakesAConnection,
+            EngineErrorType::AttemptLost
+            | EngineErrorType::AttemptTimedOut
+            | EngineErrorType::AttemptNoWorker
+            | EngineErrorType::AttemptCrashed
+            | EngineErrorType::ResultViolated
+            | EngineErrorType::FailureViolated
+            | EngineErrorType::SecretNotFound
+            | EngineErrorType::ConfigViolated
+            | EngineErrorType::ExpressionFailed
+            | EngineErrorType::EmissionViolated
+            | EngineErrorType::CollectToleranceExceeded
+            | EngineErrorType::CallNotLive
+            | EngineErrorType::CallNotCallable
+            | EngineErrorType::CallArgumentsViolated
+            | EngineErrorType::CallTooDeep
+            | EngineErrorType::CallNotCompleted
+            | EngineErrorType::RunEnded
+            | EngineErrorType::ItemUpstreamFailed
+            | EngineErrorType::ItemSkipped
+            | EngineErrorType::RunUnansweredFailure
+            | EngineErrorType::RunStalled
+            | EngineErrorType::RunNoOutput
+            | EngineErrorType::EngineFailed
+            | EngineErrorType::EngineLost
+            | EngineErrorType::SubscriptionNoResult => match made.another_attempt() {
+                Some(_) => FailsAnAttempt::OfEveryKind,
+                None => FailsAnAttempt::OfNoKind,
+            },
+        }
     }
 }
 
