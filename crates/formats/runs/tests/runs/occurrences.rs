@@ -117,6 +117,36 @@ fn an_occurrence_is_read_past_a_member_that_it_does_not_know() {
     assert_eq!(read::<Occurrence>(&failed_literal), Some(failed));
 }
 
+/// A failure's wait of more seconds than a duration holds is read as the longest wait, and the longest wait is written as 2^64 seconds and read back as itself (types §2.6).
+///
+/// Scenario: an attempt settled with a failure whose `retry_after_seconds` is `1e20`, read as an occurrence; that occurrence written; and what was written read again.
+///
+/// Expected behavior:
+/// - it is read as the failure with the longest wait that a duration holds;
+/// - it is written with `retry_after_seconds` of 2^64, the double nearest to that wait's seconds;
+/// - what was written reads back as the same occurrence.
+#[test]
+fn a_wait_of_more_seconds_than_a_duration_holds_is_read_as_the_longest() {
+    let settled = |seconds: f64| {
+        json!({
+            "occurrence": "attempt_settled",
+            "key": ATTEMPT,
+            "settlement": {"failure": {"type": "shop.busy", "message": "The shop is busy.", "retryable": true, "retry_after_seconds": seconds}},
+        })
+    };
+    let longest = Occurrence::AttemptSettled {
+        key: AttemptKey(ATTEMPT.to_owned()),
+        settlement: Settlement::Failure(busy(Some(Duration::MAX))),
+    };
+
+    let read_long = read::<Occurrence>(&settled(1e20));
+    let again = written(&longest);
+
+    assert_eq!(read_long, Some(longest.clone()));
+    assert_eq!(again, settled(18_446_744_073_709_551_616.0));
+    assert_eq!(read::<Occurrence>(&again), Some(longest));
+}
+
 /// An occurrence that is not written as one is refused: a kind that the build does not know, a member that it knows in another shape, a member that it needs and is not there, a settlement with a second member, a wait that no wait is, and null where errors §1 leaves a member out.
 ///
 /// Scenario: each case below, read as an occurrence, beside the start that each of the first is changed from.
@@ -173,10 +203,6 @@ fn an_occurrence_that_is_not_written_so_is_refused() {
             settled(json!({"failure": {"message": "Busy.", "retryable": true}})),
         ),
         ("a wait below 0", with("retry_after_seconds", json!(-1.0))),
-        (
-            "a wait too long for a wait",
-            with("retry_after_seconds", json!(1e20)),
-        ),
         (
             "a wait that is null",
             with("retry_after_seconds", Value::Null),
