@@ -35,13 +35,13 @@ fn own(name: &str) -> Function {
 
 /// `$` at the root takes it whole where no key follows it at once, and an index, a filter or a parenthesis between breaks that; `$$` does so wherever it stands, `*` and `**` at the root, and `%` anywhere. Within a step, `$`, `*` and `**` stand at the step's item, which is not the root.
 ///
-/// Scenario: `$`, `$$`, `*`, `**` and `%` at the root and within steps, alone, followed by a key, an index or a step that is no key, in parentheses, bound to a name, as an argument and on either side of `~>`.
+/// Scenario: `$`, `$$`, `*`, `**` and `%` at the root and within steps, alone, followed by a key, an index or a step that is no key, in parentheses, bound to a name, as an argument, on either side of `~>`, binding its item or its index to a name before a key, and in a grouping's value.
 ///
 /// Expected behavior:
-/// - each text gives its places in the order of its tree, and a text that takes no value whole gives none.
+/// - each text gives its places in the order of its tree, and a text that takes no value whole gives none: a `$` that binds `@` or `#` takes the root whole though a key follows it, and a `$` in a grouping's value stands at an item.
 #[test]
 fn each_place_that_takes_a_value_whole_is_told() {
-    let cases: [(&str, &[Whole]); 22] = [
+    let cases: [(&str, &[Whole]); 25] = [
         ("$", &[Whole::Context]),
         ("$.secrets", &[]),
         ("$[0]", &[Whole::Context]),
@@ -64,6 +64,9 @@ fn each_place_that_takes_a_value_whole_is_told() {
         ("a.**", &[]),
         ("a.b.%", &[Whole::Parent]),
         ("a^($)", &[]),
+        ("$@$x.a", &[Whole::Context]),
+        ("$#$i.a", &[Whole::Context]),
+        ("a{\"k\": $}", &[]),
     ];
 
     for (text, places) in cases {
@@ -84,24 +87,26 @@ fn a_filter_that_reads_its_item_takes_nothing_whole_and_one_that_reads_the_root_
     assert_eq!(whole("steps[$$ = \"a\"]"), [Whole::Root]);
 }
 
-/// A call at the root is told with its function, `JSONata`'s own where it is written by a name that the expression binds to nothing, and with what each argument gives at the root, the value of a `~>` first; a call within a step, a filter or a sort's term is not told.
+/// A call at the root is told with its function, `JSONata`'s own where it is written with `$` by a name that the expression binds to nothing, and with what each argument gives at the root, the value of a `~>` first; the call that the right side of a `~>` makes is found as `jsonata-core` finds it, through filters and `[]` on its one step and a grouping's input, which are not evaluated; a function that a `~>` applies with no parentheses, and a call within a step, a filter, a sort's term or a grouping's value, is not told.
 ///
-/// Scenario: `$keys(steps)`, `"secrets" ~> $lookup()`, `steps ~> $keys`, `$string($keys(x))`, `($keys := $string; $keys(x))`, `x ~> |a|{}|`, `(x)(1)`, `a.$string()`, `a[$string() = "b"]` and `a^($string())`.
+/// Scenario: `$keys(steps)`, `"secrets" ~> $lookup()`, `steps ~> $keys`, `$string($keys(x))`, `($keys := $string; $keys(x))`, `x ~> |a|{}|`, `(x)(1)`, `"abc" ~> $substring(1)[0]`, `substring(5)`, `a.$string()`, `a[$string() = "b"]`, `a^($string())` and `a{"k": $string()}`.
 ///
 /// Expected behavior:
-/// - `$keys(steps)` and `steps ~> $keys` call `$keys` with the read of `steps`, and `"secrets" ~> $lookup()` calls `$lookup` with the text;
+/// - `$keys(steps)` calls `$keys` with the read of `steps`, and `"secrets" ~> $lookup()` calls `$lookup` with the text;
+/// - `steps ~> $keys` and `x ~> |a|{}|` tell no call: each applies a function's value with no context;
 /// - `$string($keys(x))` calls `$string` with what `$keys(x)` gives, and then `$keys` with the read of `x`;
-/// - a bound `$keys`, a transform and what a parenthesis gives are other functions, with their arguments;
-/// - the last three tell no call.
+/// - a bound `$keys`, what a parenthesis gives and `substring` without `$` are other functions, with their arguments;
+/// - `"abc" ~> $substring(1)[0]` calls `$substring` once, with the text and 1;
+/// - the last four tell no call.
 #[test]
 fn a_call_at_the_root_is_told_with_its_function_and_what_each_argument_gives() {
-    let cases: [(&str, Vec<Told>); 10] = [
+    let cases: [(&str, Vec<Told>); 13] = [
         ("$keys(steps)", vec![(own("keys"), vec![gives("steps")])]),
         (
             "\"secrets\" ~> $lookup()",
             vec![(own("lookup"), vec![gives("\"secrets\"")])],
         ),
-        ("steps ~> $keys", vec![(own("keys"), vec![gives("steps")])]),
+        ("steps ~> $keys", Vec::new()),
         (
             "$string($keys(x))",
             vec![
@@ -113,11 +118,20 @@ fn a_call_at_the_root_is_told_with_its_function_and_what_each_argument_gives() {
             "($keys := $string; $keys(x))",
             vec![(Function::Otherwise, vec![gives("x")])],
         ),
-        ("x ~> |a|{}|", vec![(Function::Otherwise, vec![gives("x")])]),
+        ("x ~> |a|{}|", Vec::new()),
         ("(x)(1)", vec![(Function::Otherwise, vec![gives("1")])]),
+        (
+            "\"abc\" ~> $substring(1)[0]",
+            vec![(own("substring"), vec![gives("\"abc\""), gives("1")])],
+        ),
+        (
+            "substring(5)",
+            vec![(Function::Otherwise, vec![gives("5")])],
+        ),
         ("a.$string()", Vec::new()),
         ("a[$string() = \"b\"]", Vec::new()),
         ("a^($string())", Vec::new()),
+        ("a{\"k\": $string()}", Vec::new()),
     ];
 
     for (text, told) in cases {

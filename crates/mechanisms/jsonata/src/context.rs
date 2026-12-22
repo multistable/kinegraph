@@ -3,7 +3,7 @@
 //! each place that takes a context or the root whole, and each call that stands at the
 //! root, which its function may take for its first argument.
 
-use jsonata_core::ast::{AstNode, BinaryOp, PathStep};
+use jsonata_core::ast::{AstNode, BinaryOp, PathStep, Stage};
 
 use crate::gives::{Gives, Walk};
 use crate::read::Within;
@@ -107,7 +107,7 @@ impl Places {
                 name,
                 args,
                 is_builtin: _,
-            } => self.apply(self.own(name), None, None, args, stands),
+            } => self.apply(self.own(name, node), None, None, args, stands),
             AstNode::Call { procedure, args } => {
                 self.apply(Function::Otherwise, None, Some(procedure), args, stands);
             }
@@ -207,17 +207,48 @@ impl Places {
         }
     }
 
-    /// Visits `lhs ~> rhs`, which calls what `rhs` names with the value of `lhs` first,
-    /// and the arguments that `rhs` writes after it.
+    /// Visits `lhs ~> rhs`. Where `rhs` makes a call, as [`Self::called`] finds it, it is a
+    /// call of what `rhs` names with the value of `lhs` first, and the arguments that `rhs`
+    /// writes after it; and else `rhs` gives a function, which the `~>` applies to the value
+    /// of `lhs` with no context, and which is no call that this tells.
     fn chain(&mut self, lhs: &AstNode, rhs: &AstNode, stands: Stands) {
-        let (function, args, procedure): (Function, &[AstNode], Option<&AstNode>) = match rhs {
+        match self.called(rhs) {
+            Some((function, procedure, args)) => {
+                self.apply(function, Some(lhs), procedure, args, stands);
+            }
+            None => self.all([lhs, rhs], stands),
+        }
+    }
+
+    /// Returns the call that `rhs`, the right side of a `~>`, makes, as `jsonata-core` finds
+    /// it: its function, what gives the function where an expression does, and its
+    /// arguments. A call is one; a path of one step that binds no name and whose stages are
+    /// filters and `[]` alone makes the call of its step, and a grouping that of its input,
+    /// whose filters and pattern are not evaluated; anything else makes none.
+    fn called<'a>(
+        &self,
+        rhs: &'a AstNode,
+    ) -> Option<(Function, Option<&'a AstNode>, &'a [AstNode])> {
+        match rhs {
             AstNode::Function {
                 name,
                 args,
                 is_builtin: _,
-            } => (self.own(name), args, None),
-            AstNode::Call { procedure, args } => (Function::Otherwise, args, Some(procedure)),
-            AstNode::Variable(name) if !name.is_empty() => (self.own(name), &[], None),
+            } => Some((self.own(name, rhs), None, args)),
+            AstNode::Call { procedure, args } => Some((Function::Otherwise, Some(procedure), args)),
+            AstNode::Path { steps } => match steps.as_slice() {
+                [step]
+                    if step.focus.is_none()
+                        && step.index_var.is_none()
+                        && step.ancestor_label.is_none()
+                        && (step.stages.iter())
+                            .all(|stage| matches!(stage, Stage::Filter(_) | Stage::KeepArray)) =>
+                {
+                    self.called(&step.node)
+                }
+                _ => None,
+            },
+            AstNode::ObjectTransform { input, pattern: _ } => self.called(input),
             AstNode::String(_)
             | AstNode::Name(_)
             | AstNode::Number(_)
@@ -234,7 +265,6 @@ impl Places {
             | AstNode::Wildcard
             | AstNode::Descendant
             | AstNode::Parent(_)
-            | AstNode::Path { steps: _ }
             | AstNode::Binary {
                 op: _,
                 lhs: _,
@@ -252,10 +282,6 @@ impl Places {
             | AstNode::Template(_)
             | AstNode::Block(_)
             | AstNode::Object(_)
-            | AstNode::ObjectTransform {
-                input: _,
-                pattern: _,
-            }
             | AstNode::Conditional {
                 condition: _,
                 then_branch: _,
@@ -267,9 +293,8 @@ impl Places {
                 location: _,
                 update: _,
                 delete: _,
-            } => (Function::Otherwise, &[], Some(rhs)),
-        };
-        self.apply(function, Some(lhs), procedure, args, stands);
+            } => None,
+        }
     }
 
     /// Visits a call of `function`, by `procedure` where an expression gives it, with
@@ -300,11 +325,19 @@ impl Places {
         self.calls.push(Call { function, given });
     }
 
-    /// Returns the function that `name` names: one of `JSONata`'s, where the expression
-    /// binds no name of it.
-    fn own(&self, name: &str) -> Function {
+    /// Returns the function that a call by `name` names: one of `JSONata`'s, where the call
+    /// writes it with `$`, which `node` holds, and the expression binds no name of it. Written
+    /// without `$`, it names what the context holds at that key.
+    fn own(&self, name: &str, node: &AstNode) -> Function {
+        let builtin = matches!(
+            node,
+            AstNode::Function {
+                is_builtin: true,
+                ..
+            }
+        );
         Signature::of(name)
-            .filter(|_| !self.walk.binds(name))
+            .filter(|_| builtin && !self.walk.binds(name))
             .map_or(Function::Otherwise, Function::Own)
     }
 }
