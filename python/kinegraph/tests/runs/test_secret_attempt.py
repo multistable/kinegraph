@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """One attempt at a job whose configuration reads secrets, and what leaves it, or stays after it.
 
-What `kinegraph.runs.secret` does alone is in `test_secret.py`, and what leaves a whole worker,
-over generated values, is law 17's suite.
+What `kinegraph.runs.secret` does alone is in `test_secret.py` and
+`test_secret_withheld_cases.py`, and what leaves a whole worker, over generated values, is law
+17's suite.
 """
 
 import asyncio
