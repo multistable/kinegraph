@@ -78,35 +78,34 @@ fn a_settlement_is_judged_against_what_its_kind_states() {
     }
 }
 
-/// A failure of one of the four types that a library or a provider makes passes, whatever the kind states, with the `details` that its row of errors §3.1 states, and with no others; a violation's row is the one that `runs::Violation` states (errors §1, §4).
+/// A failure of one of the four types that a library or a provider makes passes, whatever the kind states, with the `details` that its row of errors §3.1 states, and with no others; each row is the one that its type of `runs` states, as a violation's is `runs::Violation`'s (errors §1, §4).
 ///
-/// Scenario: runs of `refunding` whose node says `retry: {"attempts": 1}`; attempt 1 settles with, in turn: `attempt.crashed`, with no `details` and with `{"why": 1}`; `secret.not_found` with `{"name": "k", "what": "file"}`, with a key too many, and with no `what`; `connection.not_found` with `{"name": 5}`; and `config.violated` with a violation, with one whose `at` is no pointer, and with one whose `found` is no word of a violation's.
+/// Scenario: runs of `refunding` whose node says `retry: {"attempts": 1}`; attempt 1 settles with, in turn: `attempt.crashed`, with no `details` and with `{"why": 1}`; `secret.not_found` with `{"name": "k", "what": "file"}`, with a key too many, with no `what`, and with a `what` that is none of the four words; `connection.not_found` with `{"name": "crm"}`, with a `name` that is a number, and with a secret's `what` beside its name; and `config.violated` with a violation, with one whose `at` is no pointer, and with one whose `found` is no word of a violation's.
 ///
 /// Expected behavior:
-/// - `attempt.crashed` with no `details`, the `secret.not_found` that its row states, and the violation fail `refund` with their own error;
-/// - each other fails it with `failure.violated`: `attempt.crashed` with `details` at `/details`, expecting "no value", since its row states none; at `/details/more`, expecting "no key of this name"; at `/details/what`, expecting "this key, which is required"; at `/details/name`; at `/details/at`, expecting the pattern of a pointer; and at `/details/found`, expecting one of the words that `runs::Violation`'s schema states;
+/// - `attempt.crashed` with no `details`, the `secret.not_found` and the `connection.not_found` that their rows state, and the violation fail `refund` with their own error;
+/// - each other fails it with `failure.violated`: `attempt.crashed` with `details` at `/details`, expecting "no value", since its row states none; at `/details/more`, expecting "no key of this name"; at `/details/what`, expecting "this key, which is required", and there again, expecting one of the words that `runs::SecretNotFound`'s schema states; at `/details/name`; at `/details/what` of a connection, expecting "no key of this name"; at `/details/at`, expecting the pattern of a pointer; and at `/details/found`, expecting one of the words that `runs::Violation`'s schema states;
 /// - in each, attempt 1's key is taken.
 #[test]
 fn a_library_type_s_failure_is_held_to_its_row() {
     let violation = json!({"at": "/cents", "expected": "\"minimum\": 1", "found": "number"});
-    let secret = json!({"name": "k", "what": "file"});
     let own =
         |error_type: &str, details: &Value| (ErrorType(error_type.to_owned()), object(details));
-    let cases = [
-        (
-            "attempt.crashed",
-            Value::Null,
-            own("attempt.crashed", &Value::Null),
-        ),
+    let kept = [
+        ("attempt.crashed", Value::Null),
+        ("secret.not_found", json!({"name": "k", "what": "file"})),
+        ("connection.not_found", json!({"name": "crm"})),
+        ("config.violated", violation),
+    ];
+    let kept = kept.map(|(made, details)| (made, details.clone(), own(made, &details)));
+    let one_of = "a value that exactly one schema of \"oneOf\" takes";
+    let pointer = "text in which the pattern \"^(/([^~/]|~[01])*)*$\" is found";
+    let required = "this key, which is required";
+    let refused = [
         (
             "attempt.crashed",
             json!({"why": 1}),
             violated("/details", "no value", "object"),
-        ),
-        (
-            "secret.not_found",
-            secret.clone(),
-            own("secret.not_found", &secret),
         ),
         (
             "secret.not_found",
@@ -116,7 +115,12 @@ fn a_library_type_s_failure_is_held_to_its_row() {
         (
             "secret.not_found",
             json!({"name": "k"}),
-            violated("/details/what", "this key, which is required", "missing"),
+            violated("/details/what", required, "missing"),
+        ),
+        (
+            "secret.not_found",
+            json!({"name": "k", "what": "vault"}),
+            violated("/details/what", one_of, "string"),
         ),
         (
             "connection.not_found",
@@ -124,32 +128,24 @@ fn a_library_type_s_failure_is_held_to_its_row() {
             violated("/details/name", "text", "number"),
         ),
         (
-            "config.violated",
-            violation.clone(),
-            own("config.violated", &violation),
+            "connection.not_found",
+            json!({"name": "crm", "what": "file"}),
+            violated("/details/what", "no key of this name", "string"),
         ),
         (
             "config.violated",
             json!({"at": "cents", "expected": "1", "found": "number"}),
-            violated(
-                "/details/at",
-                "text in which the pattern \"^(/([^~/]|~[01])*)*$\" is found",
-                "string",
-            ),
+            violated("/details/at", pointer, "string"),
         ),
         (
             "config.violated",
             json!({"at": "/cents", "expected": "1", "found": "nothing"}),
-            violated(
-                "/details/found",
-                "a value that exactly one schema of \"oneOf\" takes",
-                "string",
-            ),
+            violated("/details/found", one_of, "string"),
         ),
     ];
     let graph = refunds(&json!({"retry": {"attempts": 1}}));
     let state = begun(&graph);
-    for (error_type, details, judged) in cases {
+    for (error_type, details, judged) in kept.into_iter().chain(refused) {
         let made = step(
             &graph,
             Some(&state),

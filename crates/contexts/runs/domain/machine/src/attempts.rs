@@ -9,8 +9,8 @@ use found::Found;
 use graphs::{AnotherAttempt, EngineErrorType, Name};
 use pointer::Pointer;
 use runs::{
-    Attempt, AttemptKey, Command, Error, Failure, Firing, Instant, JobKey, OpenJob, Phase, Reached,
-    Settlement, State, Taken, Violation,
+    Attempt, AttemptKey, Command, ConnectionNotFound, Error, Failure, Firing, Instant, JobKey,
+    OpenJob, Phase, Reached, SecretNotFound, Settlement, State, Taken, Violation,
 };
 use serde_json::{Map, Value, json};
 use validator::Unmet;
@@ -351,25 +351,11 @@ fn failure_violation(
     })
 }
 
-/// Returns the schema of the `details` that the row of errors §3.1 states for `made`, one of the four that a library or a provider makes, or none where it states none: `attempt.crashed`, and every type that is not of the four, whose `details` no failure is judged by here.
+/// Returns the schema of the `details` that the row of errors §3.1 states for `made`, one of the four that a library or a provider makes, each as its type of the published language states it, or none where it states none: `attempt.crashed`, and every type that is not of the four, whose `details` no failure is judged by here.
 fn row_details(made: EngineErrorType) -> Option<Map<String, Value>> {
-    let object = |properties: Value, required: Value| {
-        let schema = json!({
-            "type": "object",
-            "properties": properties,
-            "required": required,
-            "additionalProperties": false
-        });
-        schema.as_object().cloned()
-    };
     match made {
-        EngineErrorType::SecretNotFound => object(
-            json!({"name": {"type": "string"}, "what": {"enum": ["folder", "space", "file", "text"]}}),
-            json!(["name", "what"]),
-        ),
-        EngineErrorType::ConnectionNotFound => {
-            object(json!({"name": {"type": "string"}}), json!(["name"]))
-        }
+        EngineErrorType::SecretNotFound => SecretNotFound::schema().as_object().cloned(),
+        EngineErrorType::ConnectionNotFound => ConnectionNotFound::schema().as_object().cloned(),
         EngineErrorType::ConfigViolated => Violation::schema().as_object().cloned(),
         EngineErrorType::AttemptCrashed
         | EngineErrorType::AttemptLost
