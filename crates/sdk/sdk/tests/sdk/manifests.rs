@@ -169,6 +169,42 @@ fn a_failure_is_stated_with_the_schema_of_its_details() {
     );
 }
 
+/// The counts that the desk kept, by their bytes, which JSON writes no key of.
+#[derive(Serialize, JsonSchema)]
+struct Tally {
+    /// The counts.
+    counts: std::collections::BTreeMap<Vec<u8>, u32>,
+}
+
+/// The payment desk lost count.
+const LOST: Stated<Tally> = Stated::new("shop.lost", "The payment desk lost count.");
+
+/// A failure whose details serde cannot write holds none, and says what serde said.
+///
+/// Scenario: a failure is made with details whose map is keyed by bytes, and another with details that serde writes.
+///
+/// Expected behavior:
+/// - the first holds no details, and says that a key must be a string;
+/// - the second says nothing of the kind.
+#[test]
+fn a_failure_whose_details_cannot_be_written_says_why() {
+    let tally = Tally {
+        counts: std::collections::BTreeMap::from([(vec![1], 2)]),
+    };
+    let window = Window {
+        opens_at: "09:00".to_owned(),
+    };
+
+    let unwritten = LOST.failed_with("lost count", Retryable::No, &tally);
+    let written = CLOSED.failed_with("closed", Retryable::No, &window);
+
+    assert_eq!(
+        (unwritten.details(), unwritten.unwritten()),
+        (None, Some("key must be a string"))
+    );
+    assert_eq!(written.unwritten(), None);
+}
+
 /// Where a parcel goes.
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
