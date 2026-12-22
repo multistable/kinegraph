@@ -18,7 +18,10 @@ mod pages;
 mod problem_reads;
 mod problems;
 mod reasons;
-mod record;
+/// A run's record against the schema of its parts.
+mod record {
+    mod parts;
+}
 #[cfg(test)]
 #[path = "../../../runs/tests/runs/shown/record_values.rs"]
 mod record_values;
