@@ -37,7 +37,7 @@
 
 Reads from the [errors page](../../docs/spec/errors.md):
 
-- **stated failure**: what a kind's manifest states in `failures` of one error type (errors §4), which the library writes as a `StatedFailure`: its error type, its description and the type of its details. A failure of a stated type that a handler gives back is a `Failed`, made by `StatedFailure::failed` or `failed_with`. The Python package makes the two one class, `StatedFailure`.
+- **stated failure**: what a kind's manifest states in `failures` of one error type (errors §4), which the library writes as a `StatedFailure`: its error type, its description and the type of its details. `graphs::StatedFailure` is the entry of `failures` that the library writes of it. A failure of a stated type that a handler gives back is a `Failed`, made by `StatedFailure::failed` or `failed_with`. The Python package makes the two one class, `StatedFailure`.
 
 Reads from the [command line page](../../docs/spec/cli.md):
 

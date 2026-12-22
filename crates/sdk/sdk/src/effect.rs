@@ -28,7 +28,7 @@ type Handler<C, O> = dyn Fn(Job, C) -> Work<O> + Send + Sync;
 type DetailsSchema = fn() -> Option<Result<Map<String, Value>, NotAnEffect>>;
 
 /// What a kind states of one of its failures: its error type, its description, and the schema of its details.
-struct Failure {
+struct Stated {
     /// The error type, as the kind states it.
     error_type: &'static str,
     /// What went wrong where the kind fails so.
@@ -48,7 +48,7 @@ pub struct Effect<C, O> {
     /// What the kind gives for what it is given.
     examples: Vec<(C, O)>,
     /// The failures of the kind's own code.
-    failures: Vec<Failure>,
+    failures: Vec<Stated>,
     /// What a node of the kind takes where it leaves `retry` out.
     retry: Option<Retry>,
     /// What a node of the kind takes where it leaves `timeout_seconds` out.
@@ -126,7 +126,7 @@ where
     /// Returns the kind with one more failure of its own code that it states (errors §4).
     #[must_use]
     pub fn failure<D: Details>(mut self, stated: &StatedFailure<D>) -> Self {
-        self.failures.push(Failure {
+        self.failures.push(Stated {
             error_type: stated.error_type(),
             description: stated.description(),
             details: <D as Sealed>::schema,
