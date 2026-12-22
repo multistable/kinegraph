@@ -29,8 +29,11 @@ ui = ["shell"]
 strangers = [["intake", "rehearsals"]]
 
 # A row that imports these rows alone. A pack is built as anyone's pack is. A
-# kind's work is written with the published language alone, so its author takes
-# no part of the engine, and no plumbing of it, with the library.
+# crate of `sdk` imports the published language alone: no context, no mechanism,
+# and of the plumbing only what a format's crate exports again. Python and
+# TypeScript take no such line. The Python package holds no part of the engine:
+# its context modules are the published language's models and the library's own
+# reader of a secret. In TypeScript no kind's work is written.
 [imports-alone]
 packs = ["sdk", "formats"]
 mechanisms = ["utils"]
