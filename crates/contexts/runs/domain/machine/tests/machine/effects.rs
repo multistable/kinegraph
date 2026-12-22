@@ -7,10 +7,10 @@ use graphs::{EngineErrorType, ErrorType, Name};
 use kinegraph_machine::{
     KindSchema, NotApplied, NotCarriedOut, Step, attempt_key, job_key, root_tag,
 };
-use runs::{Attempt, Command, Firing, OpenJob, Reached, RunId, State, Status};
+use runs::{Attempt, Command, OpenJob, Reached, RunId, State, Status};
 use serde_json::{Map, Value, json};
 
-use crate::{graph_beside, now, started, step};
+use crate::{firing, graph_beside, now, reached, started, step};
 
 /// Returns the manifest of the effect `shop.refund`: `order_id`, `cents` and `note` take expressions, `a/b~c` an expression of any type, and `shape` a schema, which states the `detail` that `main` emits; `order_id` is required; `main` emits an object with a text `refund_id`; it states `shop.busy`, with no `details`, and `shop.refused`, whose `details` hold a text `reason`; and it tries its work three times, the second a second and a half after the first.
 pub(crate) fn refund() -> Value {
@@ -68,19 +68,6 @@ pub(crate) fn refunding(with: &Value, more: &Value) -> Value {
         ],
         "edges": [{"from": "start", "to": "refund"}, {"from": "refund", "to": "after"}]
     })
-}
-
-/// Returns the firing of `node` under the root tag.
-pub(crate) fn firing(node: &str) -> Firing {
-    Firing {
-        node: Name(node.to_owned()),
-        tag: root_tag(),
-    }
-}
-
-/// Returns the phase, with what it holds, that the firing of `node` has reached in the run of `state`.
-pub(crate) fn reached<'s>(state: &'s State, node: &str) -> &'s Reached {
-    &state.firings[&firing(node)]
 }
 
 /// Returns the attempts that `step` asks `run` for, in order.

@@ -6,8 +6,8 @@ use runs::{Attempt, Settlement, Status};
 use serde_json::{Map, Value, json};
 
 use crate::effects::{failed_with, runs};
-use crate::settlements::{Again, begun, failure, object, refunds, settled, taken};
-use crate::step;
+use crate::settlements::{Again, begun, failure, object, refunds, taken};
+use crate::{settled, step};
 
 /// Returns the error type and the `details` of the `failure.violated` whose violation is at `at`, expects `expected` and found `found`.
 fn violated(at: &str, expected: &str, found: &str) -> (ErrorType, Option<Map<String, Value>>) {
@@ -69,7 +69,7 @@ fn a_settlement_is_judged_against_what_its_kind_states() {
     let graph = refunds(&json!({"retry": {"attempts": 1}}));
     let state = begun(&graph);
     for (settlement, (error_type, details)) in cases {
-        let made = step(&graph, Some(&state), &settled(1, settlement)).unwrap();
+        let made = step(&graph, Some(&state), &settled("refund", 1, settlement)).unwrap();
         assert_eq!(failed_with(&made.state, "refund"), (error_type, details));
         assert!(made.state.taken.contains(&taken(1)));
         assert_eq!(runs(&made), Vec::<&Attempt>::new());
@@ -153,7 +153,7 @@ fn a_library_type_s_failure_is_held_to_its_row() {
         let made = step(
             &graph,
             Some(&state),
-            &settled(1, failure(error_type, &details, Again::May)),
+            &settled("refund", 1, failure(error_type, &details, Again::May)),
         )
         .unwrap();
         assert_eq!(

@@ -1,21 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The cases that the laws are checked over: generated documents of triggers, transforms whose values are literals or expressions, some of which fail as they run, switches under either mode, with a default port or none, whose guards are expressions and predicates that hold, do not hold or cannot be evaluated, waits of literal durations, and effects whose configurations are expressions, each checked into its graph beside a lock file that holds the effects' kind, with the occurrences that start a run and then arrive for it, its waits' timers and its effects' settlements among them; and the steps that they make.
 
-use std::num::NonZeroU32;
 use std::time::Duration;
 
 use check::Graph;
-use graphs::Name;
 use json_strategies::values;
-use kinegraph_machine::{Step, attempt_key, job_key, root_tag, timer_key};
+use kinegraph_machine::Step;
 use proptest::collection::vec;
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
-use runs::{
-    AttemptKey, Error, Failure, Instant, Occurrence, RunId, Settlement, State, TimerKey, TimerName,
-};
+use runs::{AttemptKey, Error, Failure, Instant, Occurrence, Settlement, State, TimerKey};
 use serde_json::{Value, json};
 
-use crate::{now, started, step_at};
+use crate::{lock_file, now, settled, started, step_at, wait_timer};
 
 /// The six joins, by name (foundations §2.2).
 const JOINS: [&str; 6] = [
@@ -376,15 +372,6 @@ fn settlement(place: usize) -> Settlement {
     }
 }
 
-/// Returns the `attempt_settled` of the attempt numbered `number` at the job of the effect `node` in the run `r1`, with `settlement`.
-fn settle(node: &str, number: u32, settlement: Settlement) -> Occurrence {
-    let job = job_key(&RunId("r1".to_owned()), &Name(node.to_owned()), &root_tag());
-    Occurrence::AttemptSettled {
-        key: attempt_key(&job, NonZeroU32::new(number).unwrap_or(NonZeroU32::MIN)),
-        settlement,
-    }
-}
-
 /// Returns occurrences that may arrive after a start: another start of the run, a timer that fired and an attempt that settled, each under a key of any text, the timer of one of the document's waits, which may fire more than once, and, most often, a settlement of an effect's attempt, of its first more often than of another, which may settle more than once.
 fn later() -> impl Strategy<Value = Later> {
     let attempt = prop_oneof![3 => Just(1), 1 => 1..=MOST_ATTEMPTS];
@@ -404,22 +391,9 @@ fn later() -> impl Strategy<Value = Later> {
     ]
 }
 
-/// Returns the `timer_fired` of the wait `node`'s first timer in the run `r1`.
-fn fire(node: &str) -> Occurrence {
-    let key = timer_key(
-        &RunId("r1".to_owned()),
-        &Name(node.to_owned()),
-        &root_tag(),
-        TimerName::Wait,
-        NonZeroU32::MIN,
-    );
-    Occurrence::TimerFired { key }
-}
-
 /// Returns generated cases whose documents the check takes beside a lock file that holds [`manifest`]: the run starts from one of its triggers with an event of any form; up to four later occurrences arrive, among them the timers of its waits and settlements of its effects' attempts; and then, in the order in which the waits and the effects were made, which puts each after the nodes that it reads, every wait's timer fires and each attempt of every effect, first to last, settles with a settlement of [`settlement`]'s, so that every run ends: after the last attempt that its node may make, a job is closed, whatever settled it. Each occurrence is recorded an hour after the one before it.
 pub(super) fn cases() -> impl Strategy<Value = Case> {
-    let lock = json!({"lock": 1, "kinds": [manifest()]}).to_string();
-    let lock_file = check::check_lock_file(&check::parse(&lock, None).unwrap()).unwrap();
+    let lock_file = lock_file(&[manifest()]);
     let finals = vec(any::<usize>(), 3 * 8);
     (
         documents(),
@@ -442,12 +416,14 @@ pub(super) fn cases() -> impl Strategy<Value = Case> {
                         Later::Any(occurrence) => occurrences.push(*occurrence),
                         Later::Fire(place) => {
                             if let Some(Timed::Wait(wait)) = at(place) {
-                                occurrences.push(fire(wait));
+                                occurrences.push(Occurrence::TimerFired {
+                                    key: wait_timer(wait),
+                                });
                             }
                         }
-                        Later::Settle(place, number, settled) => {
+                        Later::Settle(place, number, which) => {
                             if let Some(Timed::Effect(effect)) = at(place) {
-                                occurrences.push(settle(effect, number, settlement(settled)));
+                                occurrences.push(settled(effect, number, settlement(which)));
                             }
                         }
                     }
@@ -455,11 +431,13 @@ pub(super) fn cases() -> impl Strategy<Value = Case> {
                 let mut finals = finals.into_iter().cycle();
                 for timed in &timed {
                     match timed {
-                        Timed::Wait(wait) => occurrences.push(fire(wait)),
+                        Timed::Wait(wait) => occurrences.push(Occurrence::TimerFired {
+                            key: wait_timer(wait),
+                        }),
                         Timed::Effect(effect) => {
                             for number in 1..=MOST_ATTEMPTS {
-                                let settled = settlement(finals.next().unwrap_or(0));
-                                occurrences.push(settle(effect, number, settled));
+                                let which = settlement(finals.next().unwrap_or(0));
+                                occurrences.push(settled(effect, number, which));
                             }
                         }
                     }

@@ -1,37 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A run that reads its values, against document §4 and §6, kinds §2, types §2.6, errors §3.1 and §3.3 and foundations §2.3: a transform's value that holds expressions, what each expression reads, an expression that fails, and the output, worked out as the run completes.
 
-use std::num::NonZeroU32;
 use std::time::Duration;
 
-use graphs::{EngineErrorType, Name};
-use kinegraph_machine::{Step, root_tag, timer_key};
-use runs::{Command, Ended, Error, Firing, Occurrence, Reached, RunId, State, Status, TimerName};
+use graphs::EngineErrorType;
+use runs::{Ended, Error, Occurrence, Reached, State, Status};
 use serde_json::{Value, json};
 
-use crate::{document, graph, now, started, step, step_at};
+use crate::{document, ended, graph, now, reached, started, step, step_at, wait_timer};
 
 /// Returns the payload that `node` emitted in the run of `state`, where it emitted one.
 fn emitted<'s>(state: &'s State, node: &str) -> Option<&'s Value> {
     (state.tokens.iter())
         .find(|token| token.node.0 == node)
         .map(|token| &token.payload)
-}
-
-/// Returns the phase, with what it holds, that the firing of `node` has reached in the run of `state`.
-fn reached<'s>(state: &'s State, node: &str) -> &'s Reached {
-    &state.firings[&Firing {
-        node: Name(node.to_owned()),
-        tag: root_tag(),
-    }]
-}
-
-/// Returns how the step ended its run, where it asked `finish`.
-fn ended(step: &Step) -> Option<&Ended> {
-    step.commands.iter().find_map(|command| match command {
-        Command::Finish { key: _, ended } => Some(ended),
-        Command::Run(_) | Command::SetTimer { key: _, at: _ } => None,
-    })
 }
 
 /// Asserts that `error` is of `error_type`, with `details`.
@@ -110,14 +92,9 @@ fn a_node_s_expression_reads_each_source_that_it_is_given() {
     let waiting = step(&graph, None, &started("start", input.clone()))
         .unwrap()
         .state;
-    let key = timer_key(
-        &RunId("r1".to_owned()),
-        &Name("hold".to_owned()),
-        &root_tag(),
-        TimerName::Wait,
-        NonZeroU32::MIN,
-    );
-    let fired = Occurrence::TimerFired { key };
+    let fired = Occurrence::TimerFired {
+        key: wait_timer("hold"),
+    };
     let made = step_at(
         &graph,
         Some(&waiting),
