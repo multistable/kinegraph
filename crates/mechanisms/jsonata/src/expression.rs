@@ -7,6 +7,7 @@ use jsonata_core::parser::{self, ParserError};
 use serde_json::Value;
 
 use crate::bounds::{Bounds, depth};
+use crate::context::{Call, Places, Whole};
 use crate::failure::{Failure, Refusal, Unread};
 use crate::gives::{Gives, gives};
 use crate::read::Read;
@@ -67,6 +68,20 @@ impl Expression {
     #[must_use]
     pub fn reads(&self) -> Vec<&Read> {
         self.gives.reads()
+    }
+
+    /// Returns each place at which the expression takes a value whole, and not by a key,
+    /// in the order of its tree.
+    #[must_use]
+    pub fn whole(&self) -> Vec<Whole> {
+        Places::of(&self.tree).whole
+    }
+
+    /// Returns each call that stands at the root, outside every step of a path but the
+    /// first, in the order of its tree: each before the calls that its arguments hold.
+    #[must_use]
+    pub fn calls(&self) -> Vec<Call> {
+        Places::of(&self.tree).calls
     }
 
     /// Returns the value of the expression over `data`, or `None` where it gives none.
