@@ -6,13 +6,16 @@ one attempt makes its body, outside a worker, is in `test_handlers_attempt.py` a
 `test_manifested_violated.py`.
 """
 
+import asyncio
+import time
+
 import pytest
-from desk import ACCEPTED, Desk
-from jobs import ENDING, by_call, calls, job, jobs, take
+from desk import ACCEPTED, GO_ON, Desk, raw
+from jobs import ASKED_AT, ENDING, by_call, calls, job, jobs, take
 from pydantic import BaseModel, ConfigDict, Field
 from shop import EXAMPLES, ORDER, Order, Slip, same
 
-from kinegraph import Job, NotServed, StatedFailure, Worker, effect
+from kinegraph import Job, NotServed, StatedFailure, Worker, effect, serving
 
 
 class Window(BaseModel):
@@ -104,3 +107,45 @@ def test_a_configuration_that_its_model_refuses_is_settled_as_violated(desk: Des
     }
     settled = ("settle", {"protocol": 1, "key": "k1", "attempt": 1, "failure": failure})
     assert same(calls(desk), [take(), settled, take()])
+
+
+# When the work of `shop.brief@1` ended.
+ENDED: list[float] = []
+
+
+@effect("shop.brief@1", examples=EXAMPLES)
+async def briefly(job: Job, config: Order) -> Slip:
+    """End a tenth of a second after starting, and record when."""
+    await asyncio.sleep(0.1)
+    ENDED.append(time.monotonic())
+    return Slip(slip_id=job.key + config.order_id)
+
+
+def test_an_attempts_work_runs_on_while_its_beat_waits_to_be_asked_again(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An attempt's work runs on while its beat waits to be asked again, and its settlement follows.
+
+    Scenario: a worker that carries `shop.brief@1`, whose work ends a tenth of a second after it
+    starts, beats every twentieth of a second and waits half a second after a refusal; its first
+    beat gets no reply, the second is answered `go_on`, and the settlement `accepted`; the next
+    `take` is refused for good.
+
+    Expected behavior:
+    - the work ends while the beat waits: before the beat is asked again;
+    - the worker beats twice, then settles what the work gave, and takes again.
+    """
+    monkeypatch.setattr(serving, "_BEAT_SECONDS", 0.05)
+    monkeypatch.setattr(serving, "_FIRST_WAIT", 0.5)
+    ENDED.clear()
+    ASKED_AT.clear()
+    handed = jobs(job("k1", "shop.brief@1"))
+    desk.replies += by_call(take=[handed, ENDING], beat=[raw(b""), GO_ON], settle=[ACCEPTED])
+
+    with pytest.raises(NotServed):
+        Worker([briefly], server=desk.address, space="shop").run()
+
+    asked = calls(desk)
+    assert [name for name, _ in asked] == ["take", "beat", "beat", "settle", "take"]
+    assert ENDED[0] < ASKED_AT[2], "the work ended after the beat was asked again"
+    assert asked[3][1] == {"protocol": 1, "key": "k1", "attempt": 1, "result": {"slip_id": "k1o1"}}
