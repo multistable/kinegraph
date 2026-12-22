@@ -80,8 +80,9 @@
 //! its findings pointing into the manifest, and gives beside them the manifest's kind and
 //! version where both are written in their forms. [`LockFile::of`] makes the lock file of
 //! manifests so judged, which holds each kind and version once, or names each given more than
-//! once. [`named`] reads what a document names, its workflow's name and each kind and version
-//! that its nodes write, by their forms alone, judging nothing. A [`Finding`] becomes a
+//! once. [`named`] reads a document's workflow's name and the kind of each of its nodes, with its
+//! version, by their forms alone, judging nothing; not the kinds that a configuration lists in a
+//! field that its kind's manifest marks `node_kinds`. A [`Finding`] becomes a
 //! deployment's, `graphs::Finding`, with no file, line or column (types §3).
 
 mod attempts;

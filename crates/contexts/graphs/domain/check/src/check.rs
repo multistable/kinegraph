@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use graphs::{Join, KindName, KindVersion, Name, OnError, WorkflowName};
+use graphs::{Join, KindAndVersion, KindName, KindVersion, Name, OnError, WorkflowName};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
@@ -275,7 +275,7 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value, lock_file: &LockFi
     let Some((kind, version, carried)) = kind else {
         return read;
     };
-    let written = Value::from(format!("{}@{}", kind.0, version.0));
+    let written = Value::from(KindAndVersion::of(&kind, &version).0);
     let (checked, ports) = match carried {
         Carried::Core(core) => (
             Checked::Core(core),
@@ -418,7 +418,7 @@ fn kind_of(
         return None;
     };
     let Some(carried) = carried(&kind, &version) else {
-        let quoted = Value::from(format!("{}@{}", kind.0, version.0));
+        let quoted = Value::from(KindAndVersion::of(&kind, &version).0);
         let message = format!(
             "kinegraph carries no kind {quoted}, and a kind with no namespace is one of its own, \
              at version 1."

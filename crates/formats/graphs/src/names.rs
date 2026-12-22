@@ -44,6 +44,31 @@ pub struct KindName(
     pub  String,
 );
 
+impl KindAndVersion {
+    /// Returns `kind` and `version` joined as a document writes them, `name@version` (document §2).
+    #[must_use]
+    pub fn of(kind: &KindName, version: &KindVersion) -> Self {
+        Self(format!("{}@{}", kind.0, version.0))
+    }
+
+    /// Returns the kind's name, reading the text as one written `name@version`: what stands before its first `@`. The format judges no form, so of a text that holds no `@` it gives the whole text.
+    #[must_use]
+    pub fn kind(&self) -> KindName {
+        let kind = self
+            .0
+            .split_once('@')
+            .map_or(self.0.as_str(), |(kind, _)| kind);
+        KindName(kind.to_owned())
+    }
+
+    /// Returns the kind's version, reading the text as one written `name@version`: what stands after its first `@`. The format judges no form, so of a text that holds no `@` it gives an empty version.
+    #[must_use]
+    pub fn version(&self) -> KindVersion {
+        let version = self.0.split_once('@').map_or("", |(_, version)| version);
+        KindVersion(version.to_owned())
+    }
+}
+
 impl KindName {
     /// Returns whether the kind is one of kinegraph's own: a name with no namespace (manifest §1).
     #[must_use]

@@ -166,7 +166,8 @@ fn a_manifest_is_judged_one_way_alone_or_in_a_lock_file() {
 /// is a refund of `shop.refund@1` is checked beside each.
 ///
 /// Expected behavior:
-/// - the lock file holds each by its kind and version;
+/// - each lock file holds each by its kind and version, and the manifest that the one holds of
+///   each is the manifest that the other holds;
 /// - the document gives one graph beside both.
 #[test]
 fn a_lock_file_of_manifests_judged_alone_is_the_one_that_lists_them() {
@@ -174,15 +175,17 @@ fn a_lock_file_of_manifests_judged_alone_is_the_one_that_lists_them() {
     let manifests = [refund(), pick(), second];
     let judged_alone = manifests.iter().map(|manifest| judged(manifest).unwrap());
     let of = LockFile::of(judged_alone).unwrap();
+    let listed = checked(&json!({"lock": 1, "kinds": manifests})).unwrap();
     for (kind, version) in [
         ("shop.refund", "1"),
         ("shop.pick", "1"),
         ("shop.refund", "2"),
     ] {
         let (kind, version) = (KindName(kind.to_owned()), KindVersion(version.to_owned()));
-        assert!(of.manifest(&kind, &version).is_some());
+        let held = of.manifest(&kind, &version);
+        assert!(held.is_some());
+        assert_eq!(held, listed.manifest(&kind, &version));
     }
-    let listed = checked(&json!({"lock": 1, "kinds": manifests})).unwrap();
     let node = json!({
         "id": "done",
         "kind": "shop.refund@1",
@@ -197,17 +200,19 @@ fn a_lock_file_of_manifests_judged_alone_is_the_one_that_lists_them() {
 /// Manifests of which two are given of one kind and version give no lock file, and each such
 /// kind and version is named once.
 ///
-/// Scenario: the page's effect is given three times and its process twice, with its effect at
-/// version `2`, the process's second standing before the effect's second.
+/// Scenario: the page's process, then its effect, then its effect at version `2`, then its effect
+/// again, its process again and its effect a third time are given: the process is given first,
+/// and the effect's second stands before the process's second.
 ///
 /// Expected behavior:
-/// - no lock file: `shop.pick@1` and then `shop.refund@1` are named, each once, in the order in
-///   which the second of each was given; `shop.refund@2` is not named.
+/// - no lock file: `shop.refund@1` and then `shop.pick@1` are named, each once, in the order in
+///   which the second of each was given, which is neither the order of their names nor the order
+///   in which each was first given; `shop.refund@2` is not named.
 #[test]
 fn two_manifests_of_one_kind_and_version_give_no_lock_file_and_are_named_once() {
     let second = changed(refund(), "/version", Some(json!("2")));
-    let manifests = [refund(), pick(), second, pick(), refund(), refund()];
+    let manifests = [pick(), refund(), second, refund(), pick(), refund()];
     let manifests = manifests.iter().map(|manifest| judged(manifest).unwrap());
     let named = LockFile::of(manifests).unwrap_err();
-    assert_eq!(named, [written("shop.pick@1"), written("shop.refund@1")]);
+    assert_eq!(named, [written("shop.refund@1"), written("shop.pick@1")]);
 }

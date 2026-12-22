@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The forms of the names that a document and a manifest write of a kind: its name, its
 //! namespace and its version (document §2), and an error type (errors §2); a workflow's name
-//! and a kind and its version read from a value by their forms; and what a document names,
-//! read so, judging nothing.
+//! and a kind and its version read from a value by their forms; and a document's workflow's name
+//! and the kind of each of its nodes, read so, judging nothing.
 
 use std::collections::BTreeSet;
 
@@ -11,14 +11,16 @@ use serde_json::Value;
 
 use crate::parse::Parsed;
 
-/// What a document names, read by the names' forms alone and judging nothing else: its
-/// workflow's name, and each kind and version that its nodes write (document §1, §2).
+/// A document's workflow's name and the kind of each of its nodes, each with its version, read by
+/// their forms alone and judging nothing else (document §1, §2). The kinds that a configuration
+/// lists, in a field that its kind's manifest marks `node_kinds`, are not among them: they are
+/// read with the kind that has such a field, which this build refuses.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Named {
     /// The workflow's name, where the document writes one that is read.
     name: Option<WorkflowName>,
-    /// Each kind and version that a node writes and that is read, once, in the order first
-    /// written, kinegraph's own among them.
+    /// The kind of each of its nodes, with its version, where it is read, once, in the order
+    /// first written, kinegraph's own among them.
     kinds: Vec<KindAndVersion>,
 }
 
@@ -29,17 +31,20 @@ impl Named {
         self.name.as_ref()
     }
 
-    /// Returns each kind and version that a node writes and that is read, once, in the order
-    /// first written, kinegraph's own among them.
+    /// Returns the kind of each of the document's nodes, with its version, where it is read,
+    /// once, in the order first written, kinegraph's own among them. The kinds that a
+    /// configuration lists in a field that its kind's manifest marks `node_kinds` are not here.
     #[must_use]
     pub fn kinds(&self) -> &[KindAndVersion] {
         &self.kinds
     }
 }
 
-/// Returns what the document that `parsed` holds names: its workflow's name, and each kind and
-/// version that its nodes write, read by their forms as the check reads them. It judges nothing:
-/// what is not written so is left out, and a document that names these may yet be refused.
+/// Returns the workflow's name of the document that `parsed` holds, and the kind of each of its
+/// nodes, with its version, read by their forms as the check reads them; not the kinds that a
+/// configuration lists in a field that its kind's manifest marks `node_kinds`. It judges
+/// nothing: what is not written so is left out, and a document that names these may yet be
+/// refused.
 #[must_use]
 pub fn named(parsed: &Parsed) -> Named {
     let document = parsed.value().as_object();
@@ -55,7 +60,7 @@ pub fn named(parsed: &Parsed) -> Named {
         .flatten()
         .filter_map(|node| node.get("kind"))
         .filter_map(kind_and_version)
-        .map(|(kind, version)| KindAndVersion(format!("{}@{}", kind.0, version.0)))
+        .map(|(kind, version)| KindAndVersion::of(&kind, &version))
         .filter(|written| read.insert(written.0.clone()))
         .collect();
     Named { name, kinds }

@@ -13,10 +13,12 @@
 //! `an_effect_s_manifest_takes_its_fields_and_states_the_required_ones` and
 //! `a_ref_where_the_type_of_a_position_is_read_is_refused_as_not_checked`.
 //!
-//! A manifest is judged one way, alone or in a lock file: [`check_manifest`] judges one as
-//! [`check_lock_file`] judges each in its list, with the same findings, each pointing into the
-//! manifest. [`LockFile::of`] gathers manifests that were judged alone, and [`check_lock_file`]
-//! those of its list, through one gathering: each kind and version once.
+//! A manifest is judged one way, alone or in a lock file: once its file is parsed,
+//! [`check_manifest`] judges one as [`check_lock_file`] judges each in its list, with the same
+//! findings, each pointing into the manifest. The bound of nesting is the parse's, of each file
+//! as given (bounds §1), so a manifest that a file of its own holds within the bound may stand
+//! past it in a lock file. [`LockFile::of`] gathers manifests that were judged alone, and
+//! [`check_lock_file`] those of its list, through one gathering: each kind and version once.
 
 mod effect;
 pub(crate) mod schemas;
@@ -61,8 +63,8 @@ pub(crate) enum Written {
 
 /// A project's lock file, checked: its manifests, each by its kind and version (manifest §5).
 ///
-/// Only the check makes one: from a file that it takes, or for a project that keeps no
-/// manifests.
+/// Only the check makes one: from a file that it takes, from manifests that it judged alone
+/// ([`LockFile::of`]), or for a project that keeps no manifests.
 #[derive(Debug, Clone)]
 pub struct LockFile {
     /// The manifests, by the kind's name and then its version, each as written.
@@ -81,7 +83,8 @@ pub struct ManifestFindings {
     pub findings: Vec<Finding>,
 }
 
-/// A kind's manifest, for one of its versions, as a lock file holds it (manifest §1).
+/// A kind's manifest, for one of its versions, as the check takes it, alone or in a lock file
+/// (manifest §1).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Manifest {
     /// The kind's name.
@@ -112,8 +115,11 @@ impl LockFile {
         self.manifests.get(&(kind.0.clone(), version.0.clone()))
     }
 
-    /// Returns the lock file of `manifests`, each judged alone by [`check_manifest`]: the one
-    /// that [`check_lock_file`] makes of a lock file that lists them.
+    /// Returns the lock file of `manifests`, each judged alone by [`check_manifest`], gathered as
+    /// [`check_lock_file`] gathers the manifests of its list: each kind and version once. The
+    /// judgment after the parse is one; the bound of nesting is the parse's, of each file as
+    /// given (bounds §1), so a manifest that was taken alone may nest too deep for a lock file to
+    /// list it.
     ///
     /// # Errors
     ///
@@ -126,7 +132,7 @@ impl LockFile {
         let (manifests, again) = gathered(given);
         let mut named: Vec<KindAndVersion> = Vec::new();
         for ((), (kind, version)) in again {
-            let written = KindAndVersion(format!("{kind}@{version}"));
+            let written = KindAndVersion::of(&KindName(kind), &KindVersion(version));
             if !named.contains(&written) {
                 named.push(written);
             }
@@ -155,7 +161,7 @@ impl Manifest {
     /// Returns the kind and its version, written `name@version` (document §2).
     #[must_use]
     pub fn kind_and_version(&self) -> KindAndVersion {
-        KindAndVersion(format!("{}@{}", self.kind.0, self.version.0))
+        KindAndVersion::of(&self.kind, &self.version)
     }
 
     /// Returns what a lock file holds the manifest by.
@@ -220,7 +226,7 @@ pub fn check_manifest(parsed: &Parsed) -> Result<Manifest, ManifestFindings> {
         Some(_) | None => Err(ManifestFindings {
             kind: read
                 .written
-                .map(|(kind, version)| KindAndVersion(format!("{}@{}", kind.0, version.0))),
+                .map(|(kind, version)| KindAndVersion::of(&kind, &version)),
             findings: findings.located(parsed),
         }),
     }
@@ -242,7 +248,7 @@ fn lock_file(findings: &mut Findings, value: &Value) -> Option<LockFile> {
         .filter_map(|read| Some((read.at, read.key?, read.manifest)));
     let (manifests, again) = gathered(read);
     for (at, (kind, version)) in again {
-        let quoted = Value::from(format!("{kind}@{version}"));
+        let quoted = Value::from(KindAndVersion::of(&KindName(kind), &KindVersion(version)).0);
         let message = format!(
             "The lock file holds a manifest of {quoted} before this one, and it holds one manifest \
              for each kind and version."
