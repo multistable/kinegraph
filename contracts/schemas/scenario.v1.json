@@ -253,7 +253,7 @@
               "description": "How long after the run's start, in seconds. It is 0 where left out."
             },
             "answer": {
-              "$ref": "#/$defs/Answered",
+              "$ref": "#/$defs/ArrivedAnswer",
               "description": "The answer, as the call `answer` takes it."
             }
           },
@@ -348,7 +348,7 @@
       "type": "string",
       "description": "A firing's tag: the text that tells apart the firings of one node in one run (machine §4). It is `[]` for the root tag, and else the JSON list of the node, the port and the id of the token that made it. A worker writes it in its logs as its SHA-256 (worker §2), and reads no part out of it."
     },
-    "Answered": {
+    "ArrivedAnswer": {
       "type": "object",
       "additionalProperties": false,
       "properties": {

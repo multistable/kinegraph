@@ -50,7 +50,7 @@ mod refusal;
 mod rehearsed;
 mod scenario;
 
-pub use arrival::{AnswerWord, Answered, Arrival, Message, Stop};
+pub use arrival::{AnswerWord, Arrival, ArrivedAnswer, Message, Stop};
 pub use refusal::{ScenarioRefusal, Unfit};
 pub use rehearsed::{Difference, Happened, Rehearsed};
 pub use scenario::{

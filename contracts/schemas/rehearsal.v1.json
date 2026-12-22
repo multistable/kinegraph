@@ -1016,17 +1016,17 @@
     "ScenarioRefusal": {
       "type": "object",
       "properties": {
-        "unfit": {
+        "reasons": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Unfit"
           },
-          "description": "Each thing that does not fit.",
+          "description": "Each thing that does not fit, by its reason.",
           "minItems": 1
         }
       },
       "required": [
-        "unfit"
+        "reasons"
       ],
       "description": "The refusal of a scenario (scenario §6): each thing in it that does not fit, at least one, in the order of their places in the scenario."
     },
@@ -1037,7 +1037,7 @@
           "properties": {
             "reason": {
               "type": "string",
-              "const": "form"
+              "const": "malformed"
             },
             "violation": {
               "$ref": "#/$defs/Violation",
@@ -1048,14 +1048,14 @@
             "reason",
             "violation"
           ],
-          "description": "Item 1: the scenario is not the object that §1 states, or a field holds what the page does not allow there, as the violation says (types §2.5). Its `at` is the violation's."
+          "description": "Item 1: the scenario is not the object that §1 states, or a field holds what the page does not allow there, as the violation says (types §2.5). Its place is the violation's."
         },
         {
           "type": "object",
           "properties": {
             "reason": {
               "type": "string",
-              "const": "document_unread"
+              "const": "document_unreadable"
             },
             "at": {
               "type": "string",
@@ -1120,7 +1120,7 @@
           "properties": {
             "reason": {
               "type": "string",
-              "const": "trigger_unknown"
+              "const": "unknown_trigger"
             },
             "at": {
               "type": "string",
@@ -1139,19 +1139,19 @@
           "properties": {
             "reason": {
               "type": "string",
-              "const": "node_unknown"
+              "const": "unknown_node"
             },
             "at": {
               "type": "string",
               "pattern": "^(/([^~/]|~[01])*)*$",
-              "description": "The stand-in, under `/stand_ins`."
+              "description": "The stand-in, under `/stand_ins`, or the expectation's `node`."
             }
           },
           "required": [
             "reason",
             "at"
           ],
-          "description": "Item 4: a stand-in is for a node that the document does not have."
+          "description": "Items 4 and 5: a stand-in is for a node that the document does not have, or an expectation names one."
         },
         {
           "type": "object",
@@ -1177,7 +1177,7 @@
           "properties": {
             "reason": {
               "type": "string",
-              "const": "stand_in_of_another_node"
+              "const": "stand_in_of_another_shape"
             },
             "at": {
               "type": "string",
@@ -1189,33 +1189,33 @@
             "reason",
             "at"
           ],
-          "description": "Item 4: a stand-in is an effect's, an answer or `attempts`, where its node stays open, or a process's or a call's, `emits`, where its node settles once."
+          "description": "Item 4: a stand-in has the shape of another kind of node: an answer or `attempts` for an effect, where its node stays open, or `emits` for a process or a call, where its node settles once."
         },
         {
           "type": "object",
           "properties": {
             "reason": {
               "type": "string",
-              "const": "port_unknown"
+              "const": "unknown_port"
             },
             "at": {
               "type": "string",
               "pattern": "^(/([^~/]|~[01])*)*$",
-              "description": "The emission's `port`."
+              "description": "The emission's or the expectation's `port`."
             }
           },
           "required": [
             "reason",
             "at"
           ],
-          "description": "Item 4: an emission names a port that its node does not have."
+          "description": "Items 4 and 5: an emission, or an expectation, names a port that its node does not have."
         },
         {
           "type": "object",
           "properties": {
             "reason": {
               "type": "string",
-              "const": "payload_violated"
+              "const": "payload_refused"
             },
             "at": {
               "type": "string",
@@ -1239,7 +1239,7 @@
           "properties": {
             "reason": {
               "type": "string",
-              "const": "error_not_stated"
+              "const": "error_refused"
             },
             "at": {
               "type": "string",
@@ -1256,44 +1256,6 @@
             "at"
           ],
           "description": "Item 4: an attempt's `error` names an error type that an attempt of its node cannot fail with, or holds details that do not pass (errors §5)."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "expected_node_unknown"
-            },
-            "at": {
-              "type": "string",
-              "pattern": "^(/([^~/]|~[01])*)*$",
-              "description": "The entry's `node`."
-            }
-          },
-          "required": [
-            "reason",
-            "at"
-          ],
-          "description": "Item 5: an expectation names a node that the document does not have."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "expected_port_unknown"
-            },
-            "at": {
-              "type": "string",
-              "pattern": "^(/([^~/]|~[01])*)*$",
-              "description": "The entry's `port`."
-            }
-          },
-          "required": [
-            "reason",
-            "at"
-          ],
-          "description": "Item 5: an expectation names a port that its node does not have."
         }
       ],
       "description": "One thing in a scenario that does not fit its document (scenario §6), by its reason, written under the member `reason`, with a JSON Pointer (RFC 6901) into the scenario."

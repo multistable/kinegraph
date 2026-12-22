@@ -30,7 +30,7 @@ pub enum Arrival {
         #[schemars(range(min = 0))]
         after_seconds: Option<f64>,
         /// The answer, as the call `answer` takes it.
-        answer: Answered,
+        answer: ArrivedAnswer,
     },
     /// A request to stop the run; the rehearsal gives the machine a `stop_requested`.
     Stop {
@@ -80,7 +80,7 @@ pub enum Message {
 /// A person's answer that a scenario gives (scenario §3, API §7.1): to an approval node's approval or to a held firing, by the firing.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]
-pub struct Answered {
+pub struct ArrivedAnswer {
     /// The firing's node.
     pub node: Name,
     /// The firing's tag, written as a record writes one (record §2.2). It is the root tag where left out.

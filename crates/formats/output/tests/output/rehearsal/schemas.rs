@@ -162,19 +162,24 @@ fn a_rehearsal_holds_what_its_way_of_stopping_holds() {
         ("Rehearsed", with(&ended, "/differences/0", "at", None)),
         (
             "ScenarioRefusal",
-            with(&refusal, "", "unfit", Some(json!([]))),
+            with(&refusal, "", "reasons", Some(json!([]))),
         ),
         (
             "ScenarioRefusal",
-            with(&refusal, "/unfit/1", "reason", Some(json!("document_lost"))),
+            with(
+                &refusal,
+                "/reasons/1",
+                "reason",
+                Some(json!("document_lost")),
+            ),
         ),
         (
             "ScenarioRefusal",
-            with(&refusal, "/unfit/2", "findings", None),
+            with(&refusal, "/reasons/2", "findings", None),
         ),
         (
             "ScenarioRefusal",
-            with(&refusal, "/unfit/9", "violation", None),
+            with(&refusal, "/reasons/9", "violation", None),
         ),
     ];
     for (definition, value) in planted {

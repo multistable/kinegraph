@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use graphs::{ErrorType, Finding, Name};
 use kinegraph_rehearsals::{
-    Answer, AnswerWord, Answered, Arrival, Difference, Emission, Expect, ExpectedReceipt,
+    Answer, AnswerWord, Arrival, ArrivedAnswer, Difference, Emission, Expect, ExpectedReceipt,
     ExpectedToken, Happened, Message, Rehearsed, Scenario, ScenarioName, ScenarioRefusal, StandIn,
     Stop, Unfit,
 };
@@ -123,7 +123,7 @@ fn arrivals() -> Vec<Arrival> {
         },
         Arrival::Answer {
             after_seconds: Some(3_600.0),
-            answer: Answered {
+            answer: ArrivedAnswer {
                 node: name("approve"),
                 tag: None,
                 answer: AnswerWord::Approve,
@@ -228,15 +228,15 @@ pub(crate) fn rehearsals() -> [Rehearsed; 3] {
 /// Returns a scenario's refusal with one thing of each reason that this build writes, in the order of the page's items.
 pub(crate) fn refusal() -> ScenarioRefusal {
     ScenarioRefusal {
-        unfit: vec![
-            Unfit::Form {
+        reasons: vec![
+            Unfit::Malformed {
                 violation: Violation {
                     at: pointer("/stand_in"),
                     expected: "no key of this name".to_owned(),
                     found: Found::Object,
                 },
             },
-            Unfit::DocumentUnread {
+            Unfit::DocumentUnreadable {
                 at: pointer("/document"),
             },
             Unfit::DocumentRefused {
@@ -247,30 +247,30 @@ pub(crate) fn refusal() -> ScenarioRefusal {
                 }],
             },
             Unfit::NoTrigger { at: pointer("") },
-            Unfit::TriggerUnknown {
+            Unfit::UnknownTrigger {
                 at: pointer("/trigger"),
             },
-            Unfit::NodeUnknown {
+            Unfit::UnknownNode {
                 at: pointer("/stand_ins/refnud"),
             },
             Unfit::StandInNotTaken {
                 at: pointer("/stand_ins/total"),
             },
-            Unfit::StandInOfAnotherNode {
+            Unfit::StandInOfAnotherShape {
                 at: pointer("/stand_ins/pick"),
             },
-            Unfit::PortUnknown {
+            Unfit::UnknownPort {
                 at: pointer("/stand_ins/desk/emits/0/port"),
             },
-            Unfit::PayloadViolated {
+            Unfit::PayloadRefused {
                 at: pointer("/stand_ins/refund/attempts/1/output"),
                 violation: violation(),
             },
-            Unfit::ErrorNotStated {
+            Unfit::ErrorRefused {
                 at: pointer("/stand_ins/refund/attempts/0/error"),
                 violation: None,
             },
-            Unfit::ErrorNotStated {
+            Unfit::ErrorRefused {
                 at: pointer("/stand_ins/notify/error"),
                 violation: Some(Violation {
                     at: pointer("/details/name"),
@@ -278,10 +278,10 @@ pub(crate) fn refusal() -> ScenarioRefusal {
                     found: Found::Missing,
                 }),
             },
-            Unfit::ExpectedNodeUnknown {
+            Unfit::UnknownNode {
                 at: pointer("/expect/tokens/0/node"),
             },
-            Unfit::ExpectedPortUnknown {
+            Unfit::UnknownPort {
                 at: pointer("/expect/tokens/1/port"),
             },
         ],
