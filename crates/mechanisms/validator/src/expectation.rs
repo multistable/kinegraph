@@ -3,6 +3,7 @@
 //! not met, each said once, in words of our own: the one text that describes each wherever a
 //! value is validated. A kind found is said in the words of its type.
 
+use found::Found;
 use serde_json::Value;
 
 use crate::Unmet;
@@ -60,7 +61,15 @@ impl Unmet {
     /// ```
     #[must_use]
     pub fn found_in_words(&self) -> Option<&'static str> {
-        word(&self.found.to_string())
+        match self.found {
+            Found::Null => word("null"),
+            Found::Boolean => word("boolean"),
+            Found::Number => word("number"),
+            Found::String => word("string"),
+            Found::Array => word("array"),
+            Found::Object => word("object"),
+            Found::Missing => None,
+        }
     }
 }
 
@@ -146,8 +155,7 @@ fn types(expected: &Value) -> Option<String> {
     }
 }
 
-/// Returns JSON Schema's type `name` in our words (types §2.1); none of a name that is none, as
-/// `missing`, the word of a kind found where no value stands.
+/// Returns JSON Schema's type `name` in our words (types §2.1); none of a name that is none.
 fn word(name: &str) -> Option<&'static str> {
     match name {
         "null" => Some("null"),
