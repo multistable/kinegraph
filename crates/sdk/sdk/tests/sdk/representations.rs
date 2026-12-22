@@ -76,6 +76,40 @@ enum UntaggedLone {
     Boxed { width: u32 },
 }
 
+/// An internally tagged packing whose one variant of fields holds one field alone, undocumented, beside a newtype variant over a struct: the newtype variant holds its value at its own level, which an adjacently tagged enum never does, so the field is no content.
+#[derive(Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind")]
+enum LoneBesideNewtype {
+    /// In a box.
+    Boxed { width: u32 },
+    /// In a crate.
+    Crated(Inner),
+}
+
+/// An internally tagged packing of no newtype variant, whose variant of fields holds two, the first undocumented: two fields beside the tag are no content.
+#[derive(Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind")]
+enum InternalPair {
+    /// Loose.
+    Loose,
+    /// In a box.
+    Boxed {
+        width: u32,
+        /// The box's height.
+        height: u32,
+    },
+}
+
+/// A packing flattened into the struct that holds it, beside a field of its own: schemars writes an externally tagged variant's wrapper there open.
+#[derive(Clone, Serialize, Deserialize, JsonSchema)]
+struct Flattened<P> {
+    /// A label.
+    label: String,
+    /// How it is packed.
+    #[serde(flatten)]
+    packing: P,
+}
+
 /// What a kind takes, gives, or says of a failure: a packing.
 #[derive(Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -148,11 +182,11 @@ where
 
 /// Every field that an author can document is asked its description in each of serde's representations of an enum, and no property that serde writes for one is.
 ///
-/// Scenario: an enum in each representation, externally tagged, internally tagged, adjacently tagged and untagged, each with a unit, a newtype and a struct variant, stands in a kind's configuration, its output and a failure's details: once with every field documented, and once with the struct variant's `width` undocumented; and an internally tagged enum, and an untagged one that takes no other field, whose one variant of fields holds `width` alone, undocumented, stand in each place.
+/// Scenario: an enum in each representation, externally tagged, internally tagged, adjacently tagged and untagged, each with a unit, a newtype and a struct variant, and the externally tagged one flattened into a struct too, stands in a kind's configuration, its output and a failure's details: once with every field documented, and once with the struct variant's `width` undocumented; and an internally tagged enum, an untagged one that takes no other field, and an internally tagged one beside a newtype variant, whose one variant of fields holds `width` alone, undocumented, stand in each place, and so does an internally tagged enum of no newtype variant whose variant of fields leaves `width` undocumented beside `height`.
 ///
 /// Expected behavior:
 /// - every field documented, a manifest comes, for each representation and place;
-/// - `width` undocumented, the kind is refused, and the refusal names `width`, for each representation and place, the untagged enum of one lone field among them;
+/// - `width` undocumented, the kind is refused, and the refusal names `width`, for each representation and place, the untagged enum of one lone field and the internally tagged one beside a newtype variant among them;
 /// - the internally tagged enum of one lone field is not refused: its schema is the one of an adjacently tagged enum whose content is `width`, which serde writes and an author cannot document.
 #[test]
 fn a_field_is_asked_its_description_in_each_representation_of_an_enum() {
@@ -163,6 +197,13 @@ fn a_field_is_asked_its_description_in_each_representation_of_an_enum() {
             refusal(place, Internal::Boxed { height, width }),
             refusal(place, Adjacent::Boxed { height, width }),
             refusal(place, Untagged::Boxed { height, width }),
+            refusal(
+                place,
+                Flattened {
+                    label: "l".to_owned(),
+                    packing: External::Boxed { height, width },
+                },
+            ),
         ];
         let bare = [
             refusal(place, ExternalBare::Boxed { height, width }),
@@ -170,10 +211,19 @@ fn a_field_is_asked_its_description_in_each_representation_of_an_enum() {
             refusal(place, AdjacentBare::Boxed { height, width }),
             refusal(place, UntaggedBare::Boxed { height, width }),
             refusal(place, UntaggedLone::Boxed { width }),
+            refusal(place, LoneBesideNewtype::Boxed { width }),
+            refusal(place, InternalPair::Boxed { width, height }),
+            refusal(
+                place,
+                Flattened {
+                    label: "l".to_owned(),
+                    packing: ExternalBare::Boxed { height, width },
+                },
+            ),
         ];
         let lone = refusal(place, Lone::Boxed { width });
 
-        assert_eq!(documented, [None, None, None, None], "{place:?}");
+        assert_eq!(documented, [None, None, None, None, None], "{place:?}");
         let named: Vec<bool> = (bare.iter())
             .map(|refused| {
                 refused
@@ -181,7 +231,7 @@ fn a_field_is_asked_its_description_in_each_representation_of_an_enum() {
                     .is_some_and(|refused| refused.ends_with("and `width` has none"))
             })
             .collect();
-        assert_eq!(named, [true; 5], "{place:?}: {bare:?}");
+        assert_eq!(named, [true; 8], "{place:?}: {bare:?}");
         assert_eq!(lone, None, "{place:?}");
     }
 }
