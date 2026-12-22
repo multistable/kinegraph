@@ -43,6 +43,9 @@ from kinegraph.server import Answered, Refused, Server
 # A wait written as the instant at which to ask again, which the library does not read.
 DATE = "Mon, 21 Dec 2026 07:28:00 GMT"
 
+# A wait in seconds one past the most that 64 bits hold, which the library reads as none.
+PAST_64_BITS = str(2**64)
+
 
 def test_a_call_is_a_post_of_its_body_at_its_address_with_the_credential(
     desk: Desk, tmp_path: Path
@@ -96,19 +99,21 @@ def test_a_problem_is_carried_whole(desk: Desk) -> None:
     """A server's problem is the call's refusal, member for member, with the wait that it gives.
 
     Scenario: a beat is answered `unavailable` with `Retry-After: 15`, and then with the same
-    problem with the header as a date, and with no such header.
+    problem with the header as a date, as a number that 64 bits do not hold, and with no such
+    header.
 
     Expected behavior:
     - the refusal holds the problem's class, reason, title, details and fix;
-    - its wait is 15 seconds where the header gives seconds, and none where it gives a date or is
-      not there.
+    - its wait is 15 seconds where the header gives seconds, and none where it gives a date, a
+      number past what 64 bits hold, or is not there.
     """
     desk.replies += [answered(503, UNAVAILABLE, PROBLEM, ("Retry-After", "15"))]
     desk.replies += [answered(503, UNAVAILABLE, PROBLEM, ("Retry-After", DATE))]
+    desk.replies += [answered(503, UNAVAILABLE, PROBLEM, ("Retry-After", PAST_64_BITS))]
     desk.replies += [answered(503, UNAVAILABLE, PROBLEM)]
     told = Server.told(desk.address, "shop", {})
 
-    refused = [beat(told), beat(told), beat(told)]
+    refused = [beat(told), beat(told), beat(told), beat(told)]
 
     said = Refused(
         code=Class.transient,
@@ -118,7 +123,7 @@ def test_a_problem_is_carried_whole(desk: Desk) -> None:
         fix="The unavailable fix.",
         retry_after_seconds=15,
     )
-    assert refused == [said, *[dataclasses.replace(said, retry_after_seconds=None)] * 2]
+    assert refused == [said, *[dataclasses.replace(said, retry_after_seconds=None)] * 3]
 
 
 @pytest.mark.parametrize(

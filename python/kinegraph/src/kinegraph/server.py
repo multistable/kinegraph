@@ -497,4 +497,4 @@ async def _chunks(reader: asyncio.StreamReader) -> bytes:
 def _retry_after(headers: http.client.HTTPMessage) -> int | None:
     """Returns the wait that a `Retry-After` header gives in seconds, where it gives one so."""
     value = (headers.get("Retry-After") or "").strip()
-    return int(value) if re.fullmatch(r"[0-9]+", value) else None
+    return int(value) if re.fullmatch(r"[0-9]+", value) and int(value) < 2**64 else None

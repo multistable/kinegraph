@@ -12,6 +12,9 @@ use serde_json::{Map, Value, json};
 use super::desk::{Desk, PROBLEM, answered, go_on, raw, replied, unavailable};
 use super::given::{CREDENTIAL_FILE, Folder, beat, told};
 
+/// A wait in seconds one past the most that 64 bits hold, which the library reads as none.
+const PAST_64_BITS: &str = "18446744073709551616";
+
 /// A wait written as the instant at which to ask again, which the library does not read.
 const DATE: &str = "Mon, 21 Dec 2026 07:28:00 GMT";
 
@@ -125,11 +128,11 @@ fn with_no_credential_none_is_presented() {
 
 /// A server's problem is the call's refusal, member for member, with the wait that it gives.
 ///
-/// Scenario: a beat is answered `unavailable` with `Retry-After: 15`, and then with the same problem with the header as a date, and with no such header.
+/// Scenario: a beat is answered `unavailable` with `Retry-After: 15`, and then with the same problem with the header as a date, as a number that 64 bits do not hold, and with no such header.
 ///
 /// Expected behavior:
 /// - the refusal holds the problem's class, reason, title, details and fix;
-/// - its wait is 15 seconds where the header gives seconds, and none where it gives a date or is not there.
+/// - its wait is 15 seconds where the header gives seconds, and none where it gives a date, a number past what 64 bits hold, or is not there.
 #[test]
 fn a_problem_is_carried_whole() {
     let desk = Desk::serving(None);
@@ -143,10 +146,15 @@ fn a_problem_is_carried_whole() {
         &unavailable(),
         &[PROBLEM, ("Retry-After", DATE)],
     ));
+    desk.reply(answered(
+        503,
+        &unavailable(),
+        &[PROBLEM, ("Retry-After", PAST_64_BITS)],
+    ));
     desk.reply(answered(503, &unavailable(), &[PROBLEM]));
     let server = Server::told(Some(&desk.address), Some("shop"), &told(&[])).unwrap();
 
-    let said: Vec<_> = (0..3)
+    let said: Vec<_> = (0..4)
         .map(|_| refused(beat(&server, 0)))
         .map(|refusal| {
             (
@@ -170,7 +178,10 @@ fn a_problem_is_carried_whole() {
             wait,
         )
     };
-    assert_eq!(said, [whole(Some(15)), whole(None), whole(None)]);
+    assert_eq!(
+        said,
+        [whole(Some(15)), whole(None), whole(None), whole(None)]
+    );
 }
 
 /// What is neither the call's reply nor a problem is refused as `reply_unread`.
