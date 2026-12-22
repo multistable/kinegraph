@@ -210,7 +210,7 @@ impl Places {
     /// Visits `lhs ~> rhs`. Where `rhs` makes a call, as [`Self::called`] finds it, it is a
     /// call of what `rhs` names with the value of `lhs` first, and the arguments that `rhs`
     /// writes after it; and else `rhs` gives a function, which the `~>` applies to the value
-    /// of `lhs` with no context, and which is no call that this tells.
+    /// of `lhs` with null for its context, never `$`, and which is no call that this tells.
     fn chain(&mut self, lhs: &AstNode, rhs: &AstNode, stands: Stands) {
         match self.called(rhs) {
             Some((function, procedure, args)) => {

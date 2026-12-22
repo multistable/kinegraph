@@ -79,7 +79,8 @@ impl Expression {
 
     /// Returns each call that stands at the root, outside every step of a path but the
     /// first, in the order of its tree: each before the calls that its arguments hold. A
-    /// function applied by `~>` with no parentheses is given no context, and is not told.
+    /// function applied by `~>` with no parentheses is given null for its context, never
+    /// `$`, and is not told.
     #[must_use]
     pub fn calls(&self) -> Vec<Call> {
         Places::of(&self.tree).calls

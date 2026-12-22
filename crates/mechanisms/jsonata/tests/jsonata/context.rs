@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Where an expression takes a value whole, and the calls that stand at the root, with what each argument gives.
 
-use kinegraph_jsonata::{Expression, Function, Gives, Signature, Whole};
+use kinegraph_jsonata::{Expression, Failure, Function, Gives, Signature, Whole};
+use serde_json::json;
 
 use crate::BOUNDS;
 
@@ -87,20 +88,21 @@ fn a_filter_that_reads_its_item_takes_nothing_whole_and_one_that_reads_the_root_
     assert_eq!(whole("steps[$$ = \"a\"]"), [Whole::Root]);
 }
 
-/// A call at the root is told with its function, `JSONata`'s own where it is written with `$` by a name that the expression binds to nothing, and with what each argument gives at the root, the value of a `~>` first; the call that the right side of a `~>` makes is found as `jsonata-core` finds it, through filters and `[]` on its one step and a grouping's input, which are not evaluated; a function that a `~>` applies with no parentheses, and a call within a step, a filter, a sort's term or a grouping's value, is not told.
+/// A call at the root is told with its function, `JSONata`'s own where it is written with `$` by a name that the expression binds to nothing, and with what each argument gives at the root, the value of a `~>` first; the call that the right side of a `~>` makes is found as `jsonata-core` finds it, through filters and `[]` on its one step that binds no name, and a grouping's input, which are not evaluated; a function that a `~>` applies with no parentheses, and a call within a step, a filter, a sort's term or a grouping's value, is not told.
 ///
-/// Scenario: `$keys(steps)`, `"secrets" ~> $lookup()`, `steps ~> $keys`, `$string($keys(x))`, `($keys := $string; $keys(x))`, `x ~> |a|{}|`, `(x)(1)`, `"abc" ~> $substring(1)[0]`, `substring(5)`, `a.$string()`, `a[$string() = "b"]`, `a^($string())` and `a{"k": $string()}`.
+/// Scenario: `$keys(steps)`, `"secrets" ~> $lookup()`, `steps ~> $keys`, `$string($keys(x))`, `($keys := $string; $keys(x))`, `x ~> |a|{}|`, `(x)(1)`, `"abc" ~> $substring(1)[0]`, `"abc" ~> $substring(1)[]`, `"abc" ~> $substring(1){"k": $}`, `"abc" ~> $substring(1)#$i`, `substring(5)`, `a.$string()`, `a[$string() = "b"]`, `a^($string())` and `a{"k": $string()}`.
 ///
 /// Expected behavior:
 /// - `$keys(steps)` calls `$keys` with the read of `steps`, and `"secrets" ~> $lookup()` calls `$lookup` with the text;
-/// - `steps ~> $keys` and `x ~> |a|{}|` tell no call: each applies a function's value with no context;
+/// - `steps ~> $keys` and `x ~> |a|{}|` tell no call: each applies a function's value, which is given null for its context;
 /// - `$string($keys(x))` calls `$string` with what `$keys(x)` gives, and then `$keys` with the read of `x`;
 /// - a bound `$keys`, what a parenthesis gives and `substring` without `$` are other functions, with their arguments;
-/// - `"abc" ~> $substring(1)[0]` calls `$substring` once, with the text and 1;
+/// - `"abc" ~> $substring(1)[0]`, `"abc" ~> $substring(1)[]` and `"abc" ~> $substring(1){"k": $}` each call `$substring` once, with the text and 1;
+/// - `"abc" ~> $substring(1)#$i`, whose one step binds a name, is not unwrapped: it calls `$substring` at the root with 1 alone, and the `~>` applies what that gives;
 /// - the last four tell no call.
 #[test]
 fn a_call_at_the_root_is_told_with_its_function_and_what_each_argument_gives() {
-    let cases: [(&str, Vec<Told>); 13] = [
+    let cases: [(&str, Vec<Told>); 16] = [
         ("$keys(steps)", vec![(own("keys"), vec![gives("steps")])]),
         (
             "\"secrets\" ~> $lookup()",
@@ -125,6 +127,18 @@ fn a_call_at_the_root_is_told_with_its_function_and_what_each_argument_gives() {
             vec![(own("substring"), vec![gives("\"abc\""), gives("1")])],
         ),
         (
+            "\"abc\" ~> $substring(1)[]",
+            vec![(own("substring"), vec![gives("\"abc\""), gives("1")])],
+        ),
+        (
+            "\"abc\" ~> $substring(1){\"k\": $}",
+            vec![(own("substring"), vec![gives("\"abc\""), gives("1")])],
+        ),
+        (
+            "\"abc\" ~> $substring(1)#$i",
+            vec![(own("substring"), vec![gives("1")])],
+        ),
+        (
             "substring(5)",
             vec![(Function::Otherwise, vec![gives("5")])],
         ),
@@ -137,4 +151,26 @@ fn a_call_at_the_root_is_told_with_its_function_and_what_each_argument_gives() {
     for (text, told) in cases {
         assert_eq!(calls(text), told, "{text}");
     }
+}
+
+/// A function that a `~>` applies with no parentheses is given null for its context, never the root, and so takes nothing of it; with parentheses, it is a call that takes the root; and a call on a step that binds a name is evaluated at the root, which it takes, before the `~>` applies what it gives.
+///
+/// Scenario: over `{"k": 1}`, `"k" ~> $lookup` and `"k" ~> $lookup()`; and `"abc" ~> $substring(1)#$i`.
+///
+/// Expected behavior:
+/// - `"k" ~> $lookup` gives nothing, as `$lookup(null, "k")` does;
+/// - `"k" ~> $lookup()` gives 1, as `$lookup($, "k")` does;
+/// - `"abc" ~> $substring(1)#$i` stops with `T0411`: `$substring` is given the root, an object, for its first argument.
+#[test]
+fn a_function_that_a_chain_applies_without_parentheses_is_given_null_and_not_the_root() {
+    let data = json!({"k": 1});
+    let evaluate = |text: &str| Expression::parse(text, BOUNDS).unwrap().evaluate(&data);
+
+    assert_eq!(evaluate("\"k\" ~> $lookup"), Ok(None));
+    assert_eq!(evaluate("$lookup(null, \"k\")"), Ok(None));
+    assert_eq!(evaluate("\"k\" ~> $lookup()"), Ok(Some(json!(1))));
+    assert!(matches!(
+        evaluate("\"abc\" ~> $substring(1)#$i"),
+        Err(Failure::Stopped { code: Some(code), message: _ }) if code == "T0411"
+    ));
 }
