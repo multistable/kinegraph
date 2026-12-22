@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The texts that are a kind's name, a kind's version, a kind with its version and an error type, and those that are not (manifest §1, document §2, errors §2). The tests of each type's `written` and the schemas' read the same lists, so that a judge and its pattern count alike.
+//! The texts that are a workflow's name, a name in a document, a kind's name, a kind's version, a kind with its version and an error type, and those that are not (document §1, §2, manifest §1, errors §2). The tests of each type's `written` and the schemas' read the same lists, so that a judge and its pattern count alike.
 
 /// The texts of one form: those that are of it, and those that are not.
 pub(crate) struct Texts {
@@ -12,6 +12,39 @@ pub(crate) struct Texts {
 /// Returns each text as one that is owned.
 fn owned(texts: &[&str]) -> Vec<String> {
     texts.iter().map(|text| (*text).to_owned()).collect()
+}
+
+/// A workflow's name. Admitted: one letter, one digit, one group of both, and three groups. Refused: an empty text; a hyphen alone, at the start, at the end, or two together; a capital; an underscore, a dot or a space; a letter that is not ASCII; and a line feed at its end.
+pub(crate) fn workflow_names() -> Texts {
+    let admitted = owned(&["a", "2", "refund2", "refund-by-2"]);
+    let refused = owned(&[
+        "",
+        "-",
+        "-refund",
+        "refund-",
+        "refund--2",
+        "Refund",
+        "refund_2",
+        "refund.2",
+        "refund 2",
+        "r\u{e9}fund",
+        "refund\n",
+    ]);
+    Texts { admitted, refused }
+}
+
+/// A name in a document. Admitted: one letter, one digit, an underscore alone and a hyphen alone; and letters of both cases with digits, `_` and `-`. Refused: an empty text; a dot, a space, an `@`; a letter that is not ASCII; and a line feed at its end.
+pub(crate) fn names_in_a_document() -> Texts {
+    let admitted = owned(&["a", "2", "_", "-", "Fetch_order-2"]);
+    let refused = owned(&[
+        "",
+        "fetch.order",
+        "fetch order",
+        "fetch@1",
+        "f\u{e9}tch",
+        "fetch\n",
+    ]);
+    Texts { admitted, refused }
 }
 
 /// A kind's name. Admitted: kinegraph's own, with a hyphen, an underscore, a digit and a capital; with a namespace, with dots and a capital after it; and 128 characters, the most, with no namespace and after one. Refused: an empty text; a namespace or a rest that is empty; a namespace that opens with a capital, a digit or an underscore, or holds a hyphen; a space; a version beside it, with a namespace and with none; a letter that is not ASCII; a line feed at its end; and 129 characters, with no namespace and after one.

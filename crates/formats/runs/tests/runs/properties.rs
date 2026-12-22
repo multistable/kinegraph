@@ -255,7 +255,7 @@ fn reached() -> impl Strategy<Value = Reached> {
     ]
 }
 
-/// Returns states, with up to three of each part that is held by a key, and up to three tokens, each made from texts of any characters, a revision's digest read from its text, which the reader must read, and a status of each of the five.
+/// Returns states, with up to three of each part that is held by a key, and up to three tokens, each made from texts of any characters, a revision's digest read from its text, which the reader must read, and a status of each of the four that a state holds.
 fn states() -> impl Strategy<Value = State> {
     let run = (
         "[0-9a-f]{64}",
@@ -336,7 +336,7 @@ fn states() -> impl Strategy<Value = State> {
 
 /// Each state is read back from what it writes as itself.
 ///
-/// Scenario: 256 generated states are written as JSON text and read back from it. Each holds up to eight firings, of three nodes so that firings share a node, in any phase, under tags that are texts which look like written lists of names and indexes; up to eight tokens, taken ids, open jobs and open timers, keys of any characters; and one of the five statuses.
+/// Scenario: 256 generated states are written as JSON text and read back from it. Each holds up to eight firings, of three nodes so that firings share a node, in any phase, under tags that are texts which look like written lists of names and indexes; up to eight tokens, taken ids, open jobs and open timers, keys of any characters; and one of the four statuses that a state holds.
 ///
 /// Expected behavior:
 /// - each is read back from its text, which the exact reader takes, as the state that was written.

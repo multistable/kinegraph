@@ -59,6 +59,7 @@ fn json(value: &JValue) -> Result<Option<Value>, Failure> {
 
 /// Returns `number` as a JSON number: a whole one where `JSONata` holds it exactly, so that
 /// `100` stays `100` and is never written `100.0`.
+/// The check's `parse.rs` makes a double a JSON number by the same rule, in `kept`.
 fn json_number(number: f64) -> Result<Number, Failure> {
     match whole(number) {
         Some(whole) => Ok(Number::from(whole)),

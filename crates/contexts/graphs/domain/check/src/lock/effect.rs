@@ -3,7 +3,7 @@
 //! as `example.rs` says (item 10), but for the error types that `non_retryable_error_types`
 //! names (item 12), which are not checked.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use graphs::{EngineErrorType, ErrorType};
 use pointer::Pointer;
@@ -19,8 +19,9 @@ use crate::read::{self, Reading, Schema};
 
 /// The schemas of an effect's manifest that the validator read, each once and each where it was
 /// read: `config`, the schema of `main`, and the `details` of each failure that states them, by
-/// error type. A node's effect takes them from here; none are of a process's or a trigger's
-/// manifest, whose schemas are not read.
+/// error type; and the fields of `config` that `x-stated-by` names in the schema of `main`, read
+/// in the one walk that judges each. A node's effect takes them from here; none are of a
+/// process's or a trigger's manifest, whose schemas are not read.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Schemas {
     /// The kind's `config`.
@@ -29,6 +30,9 @@ pub(crate) struct Schemas {
     pub(crate) main: Option<Schema>,
     /// The `details` of each failure that states them, by error type.
     pub(crate) details: BTreeMap<ErrorType, Schema>,
+    /// The fields of `config` that `x-stated-by` names in the schema of `main`, each of which
+    /// holds a schema on a node (manifest §3).
+    pub(crate) stated_by: BTreeSet<String>,
 }
 
 /// The fields that an effect's manifest takes, and the five of a process that it is refused
@@ -106,10 +110,10 @@ pub(super) fn judge(
         .as_ref()
         .and_then(|config| read::schema(findings, &config_at, config, Reading::Config).ok());
     let config = config.filter(|config| configuration(findings, &config_at, config));
-    let mut main = None;
+    let (mut main, mut stated_by) = (None, BTreeSet::new());
     if let Ok(ports) = findings.required(at, object, Object::Effect, "ports") {
         let config = config.as_ref().map(|config| (&config_at, config));
-        main = self::ports(findings, &at.key("ports"), ports, config);
+        (main, stated_by) = self::ports(findings, &at.key("ports"), ports, config);
     }
     let details = object
         .get("failures")
@@ -127,7 +131,7 @@ pub(super) fn judge(
         let config = (read_config.as_ref())
             .filter(|_| !findings.within(&config_at))
             .map(Schema::validator);
-        let holding = Holding::of(object, config, main.as_ref());
+        let holding = Holding::of(config, main.as_ref(), &stated_by);
         list(
             findings,
             &at.key("examples"),
@@ -141,6 +145,7 @@ pub(super) fn judge(
         config: read_config,
         main,
         details,
+        stated_by,
     }
 }
 
@@ -183,20 +188,21 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
 /// `closes` or `cap`; and each `x-stated-by` in that schema, alone in its position, against
 /// `config` where its fields were read (manifest §3, §7, 5 and 8). Where that schema leaves a
 /// position to the node, each `$schema` in it is the one text of [`DRAFT`]. Returns `main`'s
-/// schema with its validator, where it was read: none where a finding stands at or inside it.
+/// schema with its validator, where it was read: none where a finding stands at or inside it;
+/// and the fields that `x-stated-by` names in that schema, as [`main`] reads them.
 fn ports(
     findings: &mut Findings,
     at: &Pointer,
     ports: &Value,
     config: Option<(&Pointer, &Map<String, Value>)>,
-) -> Option<Schema> {
+) -> (Option<Schema>, BTreeSet<String>) {
     let Some(ports) = ports.as_object() else {
         let message = "An effect's \"ports\" is an object of its ports by name, and this value is \
                        not one.";
         findings.add(at.clone(), message.to_owned());
-        return None;
+        return (None, BTreeSet::new());
     };
-    let mut read = None;
+    let mut read = (None, BTreeSet::new());
     if !ports.contains_key("main") {
         let message = "An effect states the port \"main\", and these ports do not.";
         findings.add(at.clone(), message.to_owned());
@@ -221,14 +227,17 @@ fn ports(
 /// Judges an effect's port `main`, at `at`, against `config` and where it stands, where it was
 /// read. Returns its schema with its validator, read once, as `read.rs` reads a schema, where
 /// nothing in it was refused before; none where it was not read, whose findings stand alone.
+/// Returns beside it each field that an `x-stated-by` in the schema names by a text, whether or
+/// not `config` declares it: the one walk of the check that reads them.
 fn main(
     findings: &mut Findings,
     at: &Pointer,
     port: &Value,
     config: Option<(&Pointer, &Map<String, Value>)>,
-) -> Option<Schema> {
+) -> (Option<Schema>, BTreeSet<String>) {
+    let mut named = BTreeSet::new();
     let Ok(port) = findings.object(at, port, Object::Port, &PORT) else {
-        return None;
+        return (None, named);
     };
     for field in ["closes", "cap"]
         .into_iter()
@@ -239,7 +248,10 @@ fn main(
         findings.add(at.key(field), message);
     }
     let schema = findings.required(at, port, Object::Port, "schema").ok();
-    let schema = schema.and_then(|schema| findings.schema(&at.key("schema"), schema).ok())?;
+    let schema = schema.and_then(|schema| findings.schema(&at.key("schema"), schema).ok());
+    let Some(schema) = schema else {
+        return (None, named);
+    };
     let mut marked = false;
     schemas::positions(&schema, &at.key("schema"), &mut |position, at| {
         let Some(stated_by) = position.get("x-stated-by") else {
@@ -260,6 +272,7 @@ fn main(
             findings.add(at, message.to_owned());
             return;
         };
+        named.insert(name.to_owned());
         let Some((config_at, config)) = config else {
             return;
         };
@@ -293,7 +306,10 @@ fn main(
         drafted(findings, &at.key("schema"), &schema);
     }
     let at = at.key("schema");
-    (!findings.within(&at)).then(|| read::schema(findings, &at, &schema, Reading::Main).ok())?
+    let read = (!findings.within(&at))
+        .then(|| read::schema(findings, &at, &schema, Reading::Main).ok())
+        .flatten();
+    (read, named)
 }
 
 /// The one text of `$schema` that this build takes in a port's schema that leaves a position to

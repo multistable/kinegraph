@@ -102,7 +102,7 @@ impl Parsed {
 /// # Errors
 ///
 /// Returns one finding where the text is not JSON, or nests deeper than
-/// [`crate::MOST_NESTING`]: the first fault in it, which says why. Else returns one for each
+/// [`nesting::DEEPEST`]: the first fault in it, which says why. Else returns one for each
 /// number that no finite double holds, and one for each key that an object names a second
 /// time.
 pub fn parse(text: &str, file: Option<&str>) -> Result<Parsed, Vec<Finding>> {
@@ -263,6 +263,7 @@ const MOST_WHOLE: f64 = 9_007_199_254_740_992.0;
 /// Returns `double` as a number: a whole number where it has no fraction and its magnitude is
 /// at most 2^53, so that it is written with no fraction, `-0` as `0`; else the double itself,
 /// where it is finite. Either is one value with the double, as the canonical form writes it (types §2.6).
+/// `jsonata`'s `value.rs` makes a double a JSON number by the same rule, in `json_number`.
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,

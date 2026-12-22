@@ -12,26 +12,9 @@ import time
 import pytest
 from desk import ACCEPTED, GO_ON, Desk, raw
 from jobs import ASKED_AT, ENDING, by_call, calls, job, jobs, take
-from pydantic import BaseModel, ConfigDict, Field
-from shop import EXAMPLES, ORDER, Order, Slip, same
+from shop import EXAMPLES, ORDER, Closed, Order, Slip, Window, same
 
-from kinegraph import Job, NotServed, StatedFailure, Worker, effect, serving
-
-
-class Window(BaseModel):
-    """When the payment desk opens again."""
-
-    model_config = ConfigDict(use_attribute_docstrings=True)
-
-    opens_at: str = Field(alias="opensAt")
-    """The hour at which it opens."""
-
-
-class Closed(StatedFailure):
-    """The payment desk is closed until it opens again."""
-
-    error_type = "shop.closed"
-    Details = Window
+from kinegraph import Job, NotServed, Worker, effect, serving
 
 
 @effect("shop.close@1", examples=EXAMPLES, failures=[Closed])
