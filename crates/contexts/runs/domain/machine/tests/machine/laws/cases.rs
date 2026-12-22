@@ -25,9 +25,9 @@ const JOINS: [&str; 6] = [
 
 /// A generated case: a checked graph, the occurrences that arrive for its run in their order, each with the instant at which it is recorded, the first a start, and the document's count of nodes.
 #[derive(Clone, Debug)]
-pub(super) struct Case {
-    pub(super) graph: Graph,
-    pub(super) occurrences: Vec<(Occurrence, Instant)>,
+pub(crate) struct Case {
+    pub(crate) graph: Graph,
+    pub(crate) occurrences: Vec<(Occurrence, Instant)>,
     pub(super) nodes: usize,
 }
 
@@ -392,7 +392,7 @@ fn later() -> impl Strategy<Value = Later> {
 }
 
 /// Returns generated cases whose documents the check takes beside a lock file that holds [`manifest`]: the run starts from one of its triggers with an event of any form; up to four later occurrences arrive, among them the timers of its waits and settlements of its effects' attempts; and then, in the order in which the waits and the effects were made, which puts each after the nodes that it reads, every wait's timer fires and each attempt of every effect, first to last, settles with a settlement of [`settlement`]'s, so that every run ends: after the last attempt that its node may make, a job is closed, whatever settled it. Each occurrence is recorded an hour after the one before it.
-pub(super) fn cases() -> impl Strategy<Value = Case> {
+pub(crate) fn cases() -> impl Strategy<Value = Case> {
     let lock_file = lock_file(&[manifest()]);
     let finals = vec(any::<usize>(), 3 * 8);
     (
@@ -461,7 +461,7 @@ pub(super) fn cases() -> impl Strategy<Value = Case> {
 }
 
 /// Returns the steps that `occurrences` make, each of the state that the one before it gave, from `from`, with the state before each.
-pub(super) fn steps(
+pub(crate) fn steps(
     graph: &Graph,
     occurrences: &[(Occurrence, Instant)],
     from: Option<State>,

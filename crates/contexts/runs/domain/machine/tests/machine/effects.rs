@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An effect's firing as it starts (machine §5.2, types §2.5): its configuration worked out and held to its kind's `config`, the `run` of its first attempt, and what a start refuses of an effect.
+//! An effect's firing as it starts (machine §5.2, types §2.5): its configuration worked out and validated against its kind's `config`, the `run` of its first attempt, and what a start refuses of an effect.
 
 use std::num::NonZeroU32;
 
