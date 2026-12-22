@@ -168,10 +168,15 @@ const LETTERS: [char; 13] = [
     ' ',
 ];
 
-/// Returns values cut from one text, so that they overlap, touch and hold one another, and a result or the message and details of a failure whose texts and keys are made of them, of the text and of other letters.
+/// Returns values cut from one text, so that they overlap, touch and hold one another, and a result or the message and details of a failure whose texts and keys are made of them, of the text and of other letters. At times the text repeats a short run of letters, so that a value cut from it overlaps itself where it stands twice.
 fn secrets_and_bodies() -> impl Strategy<Value = (Vec<String>, Gives)> {
     let letter = select(&LETTERS[..]);
-    vec(letter.clone(), 4..=10)
+    // A run of one to three letters repeated to four to eight letters, so that a value cut from it stands in it again where it overlaps itself.
+    let repeated = (vec(letter.clone(), 1..=3), 0..=4_usize).prop_map(|(run, more)| {
+        let whole: Vec<char> = run.iter().copied().cycle().take(SHORTEST + more).collect();
+        whole
+    });
+    prop_oneof![vec(letter.clone(), 4..=10), repeated]
         .prop_flat_map(move |whole| {
             let whole_text: String = whole.iter().collect();
             let cut = (0..=whole.len() - SHORTEST, SHORTEST..=whole.len()).prop_map(
@@ -222,7 +227,7 @@ fn kept(value: &str) -> bool {
 
 /// What leaves an attempt is its body with every stretch that the values cover withheld as one, by the page's rule written on its own.
 ///
-/// Scenario: 256 cases of values cut from one text, so that one is a prefix, a suffix or the inside of another, two overlap, two touch and one stands more than once, each the value of a secret that an attempt reads, and a result, or the message and details of a stated failure, whose texts and keys at any depth are made of them and of other letters, which the handler gives back.
+/// Scenario: 256 cases of values cut from one text, at times a text that repeats a short run of letters, so that one is a prefix, a suffix or the inside of another, two overlap, one overlaps itself, two touch and one stands more than once, each the value of a secret that an attempt reads, and a result, or the message and details of a stated failure, whose texts and keys at any depth are made of them and of other letters, which the handler gives back.
 ///
 /// Expected behavior:
 /// - the body's `result`, or its `failure`, is as the page's rule withholds it: each stretch that overlapping values cover is one stand-in, and values that only touch are a stand-in each;
@@ -352,4 +357,39 @@ fn no_value_of_four_characters_or_more_leaves_an_attempt() {
             Ok(())
         })
         .unwrap();
+}
+
+/// Withholding reads the body's `result` and `failure` alone: the job's key and the attempt's number are as they were, though a value stands in them.
+///
+/// Scenario: a job whose key is `order-1234` is handed to a kind whose code gives back a secret's value that is the key itself.
+///
+/// Expected behavior:
+/// - the body's `key` is `order-1234`, and its `attempt` is 1;
+/// - its `result` holds a stand-in where the value stood.
+#[test]
+fn the_body_beside_its_result_is_as_it_was() {
+    let folder = Folder::new("beside");
+    folder.holds("value0", b"order-1234");
+    let kind = effect("shop.leak@1", "Give back.", leaks).example(
+        Given {
+            mode: "result".to_owned(),
+            values: Vec::new(),
+        },
+        Value::Null,
+    );
+    let mut job = handed(
+        "shop.leak@1",
+        &json!({"mode": "result", "values": [null]}),
+        &[("value0", Pointer::root().key("values").index(0))],
+    );
+    job.key = runs::JobKey("order-1234".to_owned());
+
+    let body =
+        serde_json::to_value(ready(kind.attempt(&job, Some(folder.path()))).unwrap()).unwrap();
+
+    assert_eq!(
+        (&body["key"], &body["attempt"]),
+        (&json!("order-1234"), &json!(1))
+    );
+    assert_eq!(body["result"]["said"], "the key [withheld].");
 }

@@ -16,7 +16,7 @@
 
   Held by `the_example_kinds_lock_file_is_written_as_it_was_pinned`, and by the Python package's own pin.
 - **One reader reads every configuration,** a deserializer of the crate's own over the JSON value, whose error keeps what serde expected and never the value, with `serde_path_to_error` for the position: an example's read-back and an attempt's reading alike, so that what passes and what a violation says cannot differ. Held by `what_serde_json_reads_the_library_reads_the_same` and `a_violation_is_where_the_fault_was_planted_and_holds_no_value`.
-- **No secret's value leaves an attempt** (foundations L17): `Effect::attempt` gives a `Withheld`, which withholding alone makes, so a worker can send nothing that was not withheld. Held by `withholding_is_the_pages_rule_over_any_body` and `no_value_of_four_characters_or_more_leaves_an_attempt`.
+- **No secret's value leaves an attempt** (foundations L17): `Effect::attempt` gives a `Withheld`, which withholding alone makes, so a worker can send nothing that was not withheld; it reads the body's `result` and `failure` alone. Held by `withholding_is_the_pages_rule_over_any_body`, `no_value_of_four_characters_or_more_leaves_an_attempt` and `the_body_beside_its_result_is_as_it_was`.
 - **Every way that an attempt ends gives a body:** a secret not found, a configuration not read, a stated failure, a panic, and an output or details that serde cannot write each settle the attempt; a job not in form alone is refused. Held by the tests of `crates/sdk/sdk/tests/sdk/attempts.rs` and `crates/sdk/sdk/tests/sdk/secrets.rs`.
 - **Change this file in the change that adds a crate to the row, or a rule of its own.**
 

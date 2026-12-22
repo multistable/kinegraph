@@ -237,9 +237,33 @@ fn refunds() -> impl Strategy<Value = Value> {
         })
 }
 
+/// What a box takes: its size, of two numbers exactly.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Carton {
+    /// The width and the height.
+    size: [u32; 2],
+}
+
+/// Returns configurations of a box: a size of none to three numbers.
+fn sizes() -> impl Strategy<Value = Value> {
+    vec(any::<u32>(), 0..=3).prop_map(|size| json!({"size": size}))
+}
+
+/// What a kind is given, for the type that it takes.
+#[derive(Clone, Copy, Debug)]
+enum Takes {
+    /// The example kind's configuration.
+    Refund,
+    /// A shelf.
+    Shelf,
+    /// A box.
+    Carton,
+}
+
 /// What `serde_json` reads into a type, the library's reader reads the same, and what `serde_json` refuses, it refuses.
 ///
-/// Scenario: 256 generated configurations of the example kind, each field of any JSON value, of its own type, or left out, with a field more at times, and 256 generated shelves, each given to a kind that gives back what it is given.
+/// Scenario: 256 generated configurations of the example kind, each field of any JSON value, of its own type, or left out, with a field more at times; generated shelves; and boxes whose size of two numbers is given none to three; each given to a kind that gives back what it is given.
 ///
 /// Expected behavior:
 /// - where `serde_json` reads the configuration into the type, the attempt's result is what it read;
@@ -252,24 +276,30 @@ fn what_serde_json_reads_the_library_reads_the_same() {
         items: Vec::new(),
         by: BTreeMap::new(),
     });
+    let carton = echo(Carton { size: [1, 1] });
     let given = prop_oneof![
-        refunds().prop_map(|config| (true, config)),
-        shelves().prop_map(|shelf| (false, serde_json::to_value(shelf).unwrap()))
+        refunds().prop_map(|config| (Takes::Refund, config)),
+        shelves().prop_map(|shelf| (Takes::Shelf, serde_json::to_value(shelf).unwrap())),
+        sizes().prop_map(|config| (Takes::Carton, config)),
     ];
     TestRunner::default()
-        .run(&given, |(is_refund, config)| {
-            let (body, read) = if is_refund {
-                (
+        .run(&given, |(takes, config)| {
+            let (body, read) = match takes {
+                Takes::Refund => (
                     settled(&refund, &config),
                     serde_json::from_value::<Refund>(config.clone())
                         .map(|read| serde_json::to_value(read).unwrap()),
-                )
-            } else {
-                (
+                ),
+                Takes::Shelf => (
                     settled(&shelf, &config),
                     serde_json::from_value::<Shelf>(config.clone())
                         .map(|read| serde_json::to_value(read).unwrap()),
-                )
+                ),
+                Takes::Carton => (
+                    settled(&carton, &config),
+                    serde_json::from_value::<Carton>(config.clone())
+                        .map(|read| serde_json::to_value(read).unwrap()),
+                ),
             };
 
             if let Ok(read) = read {
