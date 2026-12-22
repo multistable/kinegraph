@@ -5,7 +5,7 @@ use std::fs;
 use std::path::Path;
 use std::time::Duration;
 
-use rusqlite::{Connection, ErrorCode, OpenFlags};
+use rusqlite::{Connection, ErrorCode, MAIN_DB, OpenFlags};
 
 use crate::fault::{Fault, fault, held};
 
@@ -42,14 +42,23 @@ pub fn make(path: &Path, busy: Duration) -> Result<Connection, Fault> {
 }
 
 /// Opens the file at `path` with `flags`, and returns `absent` where SQLite cannot open it and no file is there: what the system did is read from the outcome, and not looked for first, so that no file made or removed in between is misread.
+///
+/// A file that the system lets SQLite read and not write is opened read-only, with no word from SQLite: it is [`Fault::Refused`], since nothing could be kept in it.
 fn opened(path: &Path, flags: OpenFlags, absent: Fault) -> Result<Connection, Fault> {
-    Connection::open_with_flags(path, flags).map_err(|error| {
+    let connection = Connection::open_with_flags(path, flags).map_err(|error| {
         if error.sqlite_error_code() == Some(ErrorCode::CannotOpen) && !path.exists() {
             absent
         } else {
             fault(&error)
         }
-    })
+    })?;
+    if connection
+        .is_readonly(MAIN_DB)
+        .map_err(|error| fault(&error))?
+    {
+        return Err(Fault::Refused);
+    }
+    Ok(connection)
 }
 
 /// Opens a SQLite database in memory, which only this connection reaches and which is lost with it, with `foreign_keys = ON`.

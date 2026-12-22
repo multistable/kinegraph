@@ -128,6 +128,29 @@ fn a_file_that_the_system_refuses_is_refused() {
     assert_eq!(made, Err(Fault::Refused));
 }
 
+/// A file that the system lets be read and not written is refused, by `open` and by `make`, and not opened read-only.
+///
+/// Scenario: a database is made, its connection closed, and its file's mode set to reading by its owner alone; it is opened, then made.
+///
+/// Expected behavior:
+/// - each is `Refused`.
+#[cfg(unix)]
+#[test]
+fn a_file_that_the_system_lets_be_read_and_not_written_is_refused() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let path = folder("read-only").join("kept.db");
+    drop(make(&path, PATIENT).unwrap());
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o400)).unwrap();
+
+    let opened = open(&path, PATIENT).map(|_| ());
+    let made = make(&path, PATIENT).map(|_| ());
+
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+    assert_eq!(opened, Err(Fault::Refused));
+    assert_eq!(made, Err(Fault::Refused));
+}
+
 /// A database in memory is at version 0, with `foreign_keys = ON`.
 ///
 /// Scenario: a database is opened in memory.
