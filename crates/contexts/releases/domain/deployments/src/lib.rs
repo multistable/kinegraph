@@ -5,7 +5,7 @@
 //!
 //! [`Live`] is what is live in a space: at most one revision of each workflow (law D2). [`make`] makes the revisions that a deployment states live over it, and gives what is [`Made`]: what is live after, the revisions that became live, and the changes, in the order of their workflows' names (deployments §7). A workflow that has no live revision is added; one whose live revision is another is changed, with what differs between the two (deployments §6); one whose live revision stays is no change, so a deployment made again over what it left makes none (law D5). A workflow that the deployment does not state stays as it is: this build does not prune, so it retires none.
 //!
-//! [`deploy`] judges what a deployment is [`Given`] by the first two stages of deployments §3, the workflows [`Stated`] by a document or by the digest of a revision [`Kept`], and refuses it with every reason of the first stage that finds one, as `releases`' refusal; or makes what passed through [`make`]. The deployment's number and its keeping are the store's.
+//! [`deploy`] judges what a deployment is [`Given`] by the first two stages of deployments §3, the workflows [`Stated`] by a document or by the digest of a revision [`Kept`], and refuses it with every reason of the first stage that finds one, as `releases`' refusal; or makes what passed through [`make`]. Where the texts given back for a revision kept make another revision than the one stated, it makes nothing and says so apart from any refusal, as [`Unmade::KeptAstray`]: the store's fault, not the deployment's. The deployment's number and its keeping are the store's.
 //!
 //! Everything here takes values and gives values: no clock, no store and no network.
 
@@ -15,7 +15,7 @@ mod live;
 mod make;
 mod revision;
 
-pub use deploy::{Given, Kept, Stated, deploy};
+pub use deploy::{Given, Kept, Stated, Unmade, deploy};
 pub use live::Live;
 pub use make::{Made, make};
 pub use revision::{NotItsDocument, Revision};

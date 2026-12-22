@@ -5,10 +5,12 @@
 mod alone;
 #[cfg(test)]
 mod given;
+#[cfg(test)]
+mod kept;
 
 use check::{LockFile, Parsed, check, check_manifest, parse};
 use graphs::{Finding, WorkflowName};
-use kinegraph_deployments::{Given, Kept, Live, Stated, deploy};
+use kinegraph_deployments::{Given, Kept, Live, Stated, Unmade, deploy};
 use releases::{AloneReason, GivenReason, Refusal};
 use serde_json::{Value, json};
 
@@ -88,9 +90,18 @@ fn at_alone(reasons: Vec<AloneReason>) -> Result<(), Refusal> {
     Err(Refusal::Alone { reasons })
 }
 
-/// Returns what `given` gives over an empty space with `kept` kept, with what is made left out.
+/// Returns what `given` gives over an empty space with `kept` kept, with what is made left out: nothing, or its refusal. A revision kept astray fails the test that asks.
 fn judged(given: &Given, kept: &[Kept]) -> Result<(), Refusal> {
-    deploy(given, &Live::default(), kept).map(|_| ())
+    match deploy(given, &Live::default(), kept) {
+        Ok(_) => Ok(()),
+        Err(Unmade::Refused(refusal)) => Err(refusal),
+        Err(
+            astray @ Unmade::KeptAstray {
+                workflow: _,
+                revision: _,
+            },
+        ) => panic!("{astray:?}"),
+    }
 }
 
 /// Returns the workflow named `name`, as a list of one.

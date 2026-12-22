@@ -54,6 +54,20 @@ pub struct Kept {
     pub manifests: Vec<String>,
 }
 
+/// Why a deployment makes nothing: it is refused, or what keeps the revisions gave back, for one stated by its digest, texts that are not that revision's.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Unmade {
+    /// The deployment is refused, by the first stage that finds a reason (deployments §8): the person who deploys can mend it.
+    Refused(Refusal),
+    /// The texts given back as the revision kept under `revision` of `workflow` make another revision: another digest, or a document of another name. It is no reason of deployments §8, since the person who deploys cannot mend it: it is a fault of the server's own, which the caller answers as `internal_error` (API §4), and never as `unavailable`, which says that asking again may help.
+    KeptAstray {
+        /// The workflow whose revision was stated by its digest.
+        workflow: WorkflowName,
+        /// The digest stated.
+        revision: Digest,
+    },
+}
+
 /// A workflow stated that the first stage found: by its document, or kept.
 enum Found<'g> {
     /// Stated by a document.
@@ -62,14 +76,15 @@ enum Found<'g> {
     Kept(&'g Kept),
 }
 
-/// Returns what a deployment given `given` makes over `live`, or its refusal: the first stage that finds a reason, with every reason that it found (deployments §3, §8). `kept` holds the revision kept under each digest that `given` states, where there is one.
+/// Returns what a deployment given `given` makes over `live`, or why it makes nothing: the first stage that finds a reason, with every reason that it found (deployments §3, §8), or a revision kept astray. `kept` holds the revision kept under each digest that `given` states, where there is one.
 ///
 /// # Errors
 ///
-/// [`Refusal::Given`] where the first stage finds a reason, and [`Refusal::Alone`] where the second does; never [`Refusal::Together`], which this build does not judge.
-pub fn deploy(given: &Given, live: &Live, kept: &[Kept]) -> Result<Made, Refusal> {
-    let (lock_file, found) = first(given, kept).map_err(|reasons| Refusal::Given { reasons })?;
-    let revisions = alone(&lock_file, &found).map_err(|reasons| Refusal::Alone { reasons })?;
+/// [`Unmade::Refused`] with [`Refusal::Given`] where the first stage finds a reason, and with [`Refusal::Alone`] where the second does; never with [`Refusal::Together`], which this build does not judge. [`Unmade::KeptAstray`] where, at the second stage, the texts of a revision stated by its digest make a revision of another digest or another workflow; it is answered before any reason of that stage.
+pub fn deploy(given: &Given, live: &Live, kept: &[Kept]) -> Result<Made, Unmade> {
+    let (lock_file, found) =
+        first(given, kept).map_err(|reasons| Unmade::Refused(Refusal::Given { reasons }))?;
+    let revisions = alone(&lock_file, &found)?;
     Ok(make(live, revisions))
 }
 
@@ -201,8 +216,8 @@ fn manifests(given: &Given) -> (Vec<Manifest>, Vec<GivenReason>, Vec<GivenReason
     (taken, unasked, refused)
 }
 
-/// Returns the revision of each workflow found, its document checked beside `lock_file`, or a kept revision's beside its own manifests; or `document_refused` for each finding, by the workflows' names, those that name none after, in the order given.
-fn alone(lock_file: &LockFile, found: &[Found<'_>]) -> Result<Vec<Revision>, Vec<AloneReason>> {
+/// Returns the revision of each workflow found, its document checked beside `lock_file`, or a kept revision's beside its own manifests; or `document_refused` for each finding, by the workflows' names, those that name none after, in the order given; or, where a kept revision's texts make another revision than the one stated, that it was kept astray.
+fn alone(lock_file: &LockFile, found: &[Found<'_>]) -> Result<Vec<Revision>, Unmade> {
     let mut revisions = Vec::new();
     let mut refused: Vec<(Option<WorkflowName>, Vec<AloneReason>)> = Vec::new();
     for found in found {
@@ -223,7 +238,17 @@ fn alone(lock_file: &LockFile, found: &[Found<'_>]) -> Result<Vec<Revision>, Vec
                 .map(|graph| Revision::checked(graph, &document))
         });
         match checked {
-            Ok(revision) => revisions.push(revision),
+            Ok(revision) => {
+                if let Found::Kept(kept) = found
+                    && (*revision.digest() != kept.digest || *revision.workflow() != kept.workflow)
+                {
+                    return Err(Unmade::KeptAstray {
+                        workflow: kept.workflow.clone(),
+                        revision: kept.digest.clone(),
+                    });
+                }
+                revisions.push(revision);
+            }
             Err(findings) => {
                 let reasons = (findings.into_iter())
                     .map(|finding| AloneReason::DocumentRefused {
@@ -244,10 +269,12 @@ fn alone(lock_file: &LockFile, found: &[Found<'_>]) -> Result<Vec<Revision>, Vec
         (None, Some(_)) => Ordering::Greater,
         (None, None) => Ordering::Equal,
     });
-    Err(refused
-        .into_iter()
-        .flat_map(|(_, reasons)| reasons)
-        .collect())
+    Err(Unmade::Refused(Refusal::Alone {
+        reasons: refused
+            .into_iter()
+            .flat_map(|(_, reasons)| reasons)
+            .collect(),
+    }))
 }
 
 /// Returns the lock file of a kept revision's manifests that the check parses and takes now.

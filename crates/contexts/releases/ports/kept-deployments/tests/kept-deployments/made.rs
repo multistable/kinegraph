@@ -3,7 +3,7 @@
 
 use std::slice;
 
-use kinegraph_deployments::{Given, Kept, Live, Stated, deploy};
+use kinegraph_deployments::{Given, Kept, Live, Stated, Unmade, deploy};
 use kinegraph_kept_deployments::{KeptDeployments, at_once, suite};
 use kinegraph_releases::Refusal;
 
@@ -49,5 +49,8 @@ fn a_revision_read_back_is_made_again_under_its_digest() {
             .collect::<Vec<_>>()),
         Ok(vec![orders.digest.clone()])
     );
-    assert!(matches!(refused, Err(Refusal::Alone { .. })), "{refused:?}");
+    assert!(
+        matches!(refused, Err(Unmade::Refused(Refusal::Alone { reasons: _ }))),
+        "{refused:?}"
+    );
 }
