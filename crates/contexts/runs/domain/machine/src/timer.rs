@@ -5,9 +5,8 @@ use std::collections::BTreeSet;
 
 use check::Graph;
 use graphs::Name;
-use runs::{
-    Command, Instant, OpenTimer, Phase, Reached, State, Taken, TimerKey, TimerName, Token, TokenId,
-};
+use runs::state::TokenId;
+use runs::{Command, Instant, OpenTimer, Phase, Reached, State, Taken, TimerKey, TimerName, Token};
 use serde_json::json;
 
 use crate::not_applied::NotApplied;

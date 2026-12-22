@@ -9,9 +9,10 @@ use check::{Effect, Graph, Node, Retry, Shape};
 use found::Found;
 use graphs::{AnotherAttempt, EngineErrorType, Name};
 use pointer::Pointer;
+use runs::state::TokenId;
 use runs::{
     Attempt, AttemptKey, Command, Error, Failure, Firing, Instant, JobKey, OpenJob, Phase, Reached,
-    Settlement, State, Taken, Token, TokenId, Violation,
+    Settlement, State, Taken, Token, Violation,
 };
 use serde_json::{Map, Value, json};
 use validator::Unmet;
@@ -324,6 +325,7 @@ fn failure_violation(
             keyword_at: Pointer::root().key("enum"),
             expected: Some(Value::Array(types)),
             found: Found::String,
+            of_a_key: false,
         })));
     };
     let details_at = Pointer::root().key("details");
@@ -334,6 +336,7 @@ fn failure_violation(
             keyword_at: Pointer::root().key(keyword),
             expected: Some(expected),
             found,
+            of_a_key: false,
         }))
     };
     Ok(match (schema, &failure.error.details) {

@@ -148,17 +148,15 @@ impl Core {
             Self::Switch => &["cases", "default_port", "mode"],
             Self::Wait => &["duration_seconds", "until"],
         };
-        let Some(object) = findings.object(at, with, what, takes) else {
+        let Ok(object) = findings.object(at, with, what, takes) else {
             return Judged {
                 ports: None,
                 shape: None,
             };
         };
-        let schema =
-            |findings: &mut Findings, at: &Pointer, value: &Value| findings.schema(at, value);
         let shape = match self {
             Self::OnStart => {
-                let event_schema = optional(findings, at, object, "event_schema", schema);
+                let event_schema = optional(findings, at, object, "event_schema", forms::schema);
                 let input_mapping = optional(findings, at, object, "input_mapping", forms::value);
                 event_schema
                     .ok()
@@ -171,9 +169,10 @@ impl Core {
                     })
             }
             Self::Transform => {
-                let value = findings.required(at, object, what, "value");
-                let value = value.and_then(|value| forms::value(findings, &at.key("value"), value));
-                let value_schema = optional(findings, at, object, "value_schema", schema);
+                let value = findings.required(at, object, what, "value").ok();
+                let value =
+                    value.and_then(|value| forms::value(findings, &at.key("value"), value).ok());
+                let value_schema = optional(findings, at, object, "value_schema", forms::schema);
                 value.zip(value_schema.ok()).map(|(value, value_schema)| {
                     Shape::Transform(Transform {
                         value,
@@ -231,10 +230,10 @@ fn switch(findings: &mut Findings, at: &Pointer, object: &Map<String, Value>) ->
         ("all_matches", Mode::AllMatches),
     ];
     let mode = match object.get("mode") {
-        Some(_) => findings.one_of(at, object, "mode", &modes),
+        Some(_) => findings.one_of(at, object, "mode", &modes).ok().flatten(),
         None => Some(Mode::FirstMatch),
     };
-    let listed = findings.required(at, object, what, "cases");
+    let listed = findings.required(at, object, what, "cases").ok();
     let (mut ports, cases) = match listed {
         Some(listed) => self::cases(findings, &at.key("cases"), listed),
         None => (None, None),
@@ -244,6 +243,7 @@ fn switch(findings: &mut Findings, at: &Pointer, object: &Map<String, Value>) ->
         let at = at.key("default_port");
         if let Some(port) = findings
             .name(&at, default)
+            .ok()
             .filter(|port| !names_error(findings, &at, port))
         {
             if let Some(ports) = ports.as_mut()
@@ -293,16 +293,16 @@ fn cases(
     let mut cases = Some(Vec::new());
     for (index, case) in listed.iter().enumerate() {
         let at = at.index(index);
-        let Some(case) = findings.object(&at, case, Object::Case, &["port", "when"]) else {
+        let Ok(case) = findings.object(&at, case, Object::Case, &["port", "when"]) else {
             whole = false;
             cases = None;
             continue;
         };
-        let when = findings.required(&at, case, Object::Case, "when");
-        let when = when.and_then(|when| guard(findings, &at.key("when"), when));
-        let port = findings.required(&at, case, Object::Case, "port");
+        let when = findings.required(&at, case, Object::Case, "when").ok();
+        let when = when.and_then(|when| guard(findings, &at.key("when"), when).ok());
+        let port = findings.required(&at, case, Object::Case, "port").ok();
         let at = at.key("port");
-        let port = port.and_then(|port| findings.name(&at, port));
+        let port = port.and_then(|port| findings.name(&at, port).ok());
         let Some(port) = port.filter(|port| !names_error(findings, &at, port)) else {
             whole = false;
             cases = None;
@@ -364,7 +364,7 @@ fn wait(
     let seconds = match form(duration) {
         Form::Expression => {
             let text = duration.get("$expr").and_then(Value::as_str)?;
-            let expression = forms::expression(findings, &at, text)?;
+            let expression = forms::expression(findings, &at, text).ok()?;
             return until
                 .is_none()
                 .then_some(DurationSeconds::Expression(expression));

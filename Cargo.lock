@@ -626,6 +626,7 @@ dependencies = [
  "kinegraph-nesting",
  "kinegraph-pointer",
  "kinegraph-predicate",
+ "kinegraph-validator",
  "proptest",
  "serde_json",
  "sha2",

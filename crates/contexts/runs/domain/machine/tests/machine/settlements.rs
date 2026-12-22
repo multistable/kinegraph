@@ -7,9 +7,10 @@ use std::time::Duration;
 use check::Graph;
 use graphs::{ErrorType, Name};
 use kinegraph_machine::{Step, attempt_key, job_key, root_tag};
+use runs::state::TokenId;
 use runs::{
     Attempt, Error, Failure, Instant, Occurrence, Reached, RunId, Settlement, State, Status, Taken,
-    Token, TokenId,
+    Token,
 };
 use serde_json::{Map, Value, json};
 

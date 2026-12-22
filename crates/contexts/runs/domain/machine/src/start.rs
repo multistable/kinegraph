@@ -6,7 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use access::Space;
 use check::{Graph, Shape};
 use graphs::{Digest, Name};
-use runs::{Edition, Firing, Instant, Reached, RunId, State, Status, Token, TokenId};
+use runs::state::TokenId;
+use runs::{Edition, Firing, Instant, Reached, RunId, State, Status, Token};
 use serde_json::{Value, json};
 
 use crate::{NotApplied, root_tag};

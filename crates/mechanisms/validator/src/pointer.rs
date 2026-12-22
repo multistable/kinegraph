@@ -12,8 +12,9 @@ use pointer::{Pointer, array_index};
 use crate::Unmet;
 
 /// Compares two unmets in the one order of what a value does not meet: by `at`, then by
-/// `keyword_at`, then by `keyword`'s text, and then a keyword that this schema writes before one
-/// that a draft's own schema writes. Two unmets that tie there are equal, and no order of keys
+/// `keyword_at`, then by `keyword`'s text, then a keyword that this schema writes before one
+/// that a draft's own schema writes, and then one of the value before one of a key, which a
+/// `$ref` to the same `$defs` can give at the same place. Two unmets that tie there are equal, and no order of keys
 /// changes the list: `expected` is compared as held or not, since two unmets that hold one at
 /// the same `keyword_at` hold the same value, this schema's at that pointer; and `found` is not
 /// compared, since it is read from the value at `at`, so two unmets with one `at` find alike.
@@ -26,6 +27,7 @@ pub(crate) fn in_order(one: &Unmet, other: &Unmet) -> Ordering {
         keyword_at,
         expected,
         found: _,
+        of_a_key,
     } = one;
     let Unmet {
         at: other_at,
@@ -33,11 +35,13 @@ pub(crate) fn in_order(one: &Unmet, other: &Unmet) -> Ordering {
         keyword_at: other_keyword_at,
         expected: other_expected,
         found: _,
+        of_a_key: other_of_a_key,
     } = other;
     compare(at, other_at)
         .then_with(|| compare(keyword_at, other_keyword_at))
         .then_with(|| keyword.cmp(other_keyword))
         .then_with(|| expected.is_none().cmp(&other_expected.is_none()))
+        .then_with(|| of_a_key.cmp(other_of_a_key))
 }
 
 /// One step of a pointer as it is compared: a step written as a whole number with no leading
