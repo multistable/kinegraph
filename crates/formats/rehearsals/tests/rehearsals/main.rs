@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The published language of rehearsals against the scenario page: what a scenario, what a rehearsal gives and a scenario's refusal write.
+//! The published language of rehearsals against the scenario page: what a scenario, what a rehearsal gives and a scenario's refusal write, and what a scenario is read as.
 
 extern crate runs as kinegraph_runs;
 
+#[cfg(test)]
+mod read;
 #[cfg(test)]
 #[path = "../../../runs/tests/runs/shown/record_values.rs"]
 mod record_values;

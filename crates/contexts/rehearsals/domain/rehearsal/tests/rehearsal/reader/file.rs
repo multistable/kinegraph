@@ -41,7 +41,7 @@ fn one(unfit: Unfit) -> ScenarioRefusal {
     }
 }
 
-/// The reader reads every scenario that the scenario's schema takes, as it is written, but a day that the calendar lacks and a wait too long to hold.
+/// The reader reads the formats' scenarios, §1's example and each given instant as they are written.
 ///
 /// Scenario: the formats' scenario with only what it needs and the one that gives every field are written as JSON and read; so is §1's example; and the scenario of §1's example with each given instant of the runs formats' list at `at`, and with its version written `1.0`.
 ///
@@ -49,11 +49,11 @@ fn one(unfit: Unfit) -> ScenarioRefusal {
 /// - the two values are read back as themselves;
 /// - the example is read, with the page's name, document and event, and what it writes is read back as itself;
 /// - each given instant is read as the instant that the list writes beside it;
-/// - the version `1.0` is read as `1`, as the schema takes it.
+/// - the version written `1.0` is read as `1`, as the schema takes it. The file is parsed as the check parses one, which makes `1.0` the whole number `1` before the type reads it, so the type's own reading of `1.0` is held in the formats' tests.
 ///
-/// The schema takes two cases more, which the reader does not read: a day that the calendar lacks, which is `malformed` (`a_day_that_the_calendar_lacks_is_malformed_at_at`), and a wait that a failure names too long to hold, which is a fault of the program's own until the schema states its maximum (`a_wait_too_long_to_hold_is_a_fault_until_the_schema_states_a_maximum`).
+/// Of what the schema takes, two values are known that the reader does not read: a day that the calendar lacks, which is `malformed` (`a_day_that_the_calendar_lacks_is_malformed_at_at`), and a wait that a failure names too long to hold, which is a fault of the program's own until the schema states its maximum (`a_wait_too_long_to_hold_is_a_fault_until_the_schema_states_a_maximum`).
 #[test]
-fn every_scenario_that_the_schema_takes_is_read_as_it_is_written() {
+fn the_formats_scenarios_and_the_page_s_example_are_read_as_they_are_written() {
     for written in [values::bare_scenario(), values::whole_scenario()] {
         let text = serde_json::to_string(&written).unwrap();
         assert_eq!(read(&text), Ok(written));

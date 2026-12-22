@@ -3,7 +3,7 @@
 //!
 //! Every object is exact: it takes the fields that the page names and no other, as the page says of every field of a scenario (§1). A payload, an event and what an expectation holds at a pointer are values, as a token's payload is.
 //!
-//! The types are read as well as written: a rehearsal reads a scenario by them once its value has passed the scenario's schema, so they read nothing that the schema refuses, and are never told a value that it has not judged. An event and an emission's payload that are written `null` hold the null: only one that is left out is none (types §2.6).
+//! The types are read as well as written. Alone they hold a value to less than the scenario's schema does, so the reader of a scenario holds its value to the schema first and reads it by them only once it has passed. An event and an emission's payload that are written `null` hold the null: only one that is left out is none (types §2.6).
 
 use std::collections::BTreeMap;
 
