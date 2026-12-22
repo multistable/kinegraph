@@ -15,7 +15,7 @@ from collections.abc import Sequence
 
 from pydantic import JsonValue
 from pydantic_core import CoreSchema, ErrorDetails, SchemaError, SchemaValidator
-from pydantic_core.core_schema import TupleSchema
+from pydantic_core.core_schema import CoreConfig, TupleSchema
 
 
 def place_of(schema: CoreSchema, error: ErrorDetails, given: JsonValue) -> tuple[str | int, ...]:
@@ -69,6 +69,8 @@ class _Walk:
         self.value: JsonValue = given
         self.forbidden = error["type"] == "extra_forbidden"
         self.definitions: dict[str, CoreSchema] = {}
+        # The settings of the model, the dataclass or the typed dictionary that the walk is in.
+        self.config: CoreConfig = {}
         # How deep the place was where the walk first passed a function that runs before its
         # schema, if it has.
         self.reshaped: int | None = None
@@ -86,6 +88,7 @@ class _Walk:
         if node["type"] == "definition-ref":
             return self.definitions.get(node["schema_ref"])
         if node["type"] == "model" or node["type"] == "dataclass":
+            self.config = node.get("config", {})
             return node["schema"]
         if node["type"] == "function-before" or node["type"] == "function-wrap":
             self.reshaped = len(self.place) if self.reshaped is None else self.reshaped
@@ -107,6 +110,7 @@ class _Walk:
             }
             return self._field(node.get("extras_schema"), fields)
         if node["type"] == "typed-dict":
+            self.config = node.get("config", {})
             fields = {
                 name: (field["schema"], field.get("validation_alias"))
                 for name, field in node["fields"].items()
@@ -139,18 +143,30 @@ class _Walk:
     ) -> CoreSchema | None:
         """Returns the schema of the field that the next step names, taking its key as written.
 
-        A key that the model forbids is its own place. A field read from a path may read a key
-        that no field names, so where the model has one, such a key ends the walk at the object.
+        `loc` names the key that pydantic read, unless the model sets `loc_by_alias` off, where it
+        names the field, so the key is then the alias where the configuration holds it under that
+        and the model reads by alias. A key that the model forbids is its own place. A field read
+        from a path may read a key that no field names, so such a key ends the walk at the object.
         """
         step = self.steps[0]
-        for name, (schema, alias) in fields.items():
-            if not isinstance(alias, list) and step in {name, alias}:
+        by_alias = self.config.get("validate_by_alias", True)
+        by_name = self.config.get("validate_by_name", False) or not by_alias
+        if self.config.get("loc_by_alias", True):
+            read = [schema for _, (schema, alias) in fields.items() if by_alias and alias == step]
+            read += [
+                schema
+                for name, (schema, alias) in fields.items()
+                if name == step and (alias is None or by_name)
+            ]
+            if read:
                 self.steps.pop(0)
-                held = self.value if isinstance(self.value, dict) else {}
-                written = next(
-                    (key for key in (alias, name) if key is not None and key in held), step
-                )
-                return self._key(written, schema)
+                return self._key(step, read[0])
+        elif step in fields:
+            schema, alias = fields[step]
+            self.steps.pop(0)
+            if by_alias and isinstance(alias, str) and isinstance(self.value, dict):
+                return self._key(alias if alias in self.value else step, schema)
+            return self._key(step, schema)
         if self.forbidden and self.steps == [step]:
             self._key(self.steps.pop(0), {"type": "any"})
             return None

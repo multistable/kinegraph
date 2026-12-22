@@ -187,12 +187,51 @@ class Shapes(BaseModel):
         return sorted(value, key=_number)
 
 
+class Located(BaseModel):
+    """A count read under another key, where pydantic names the field and not the key."""
+
+    model_config = ConfigDict(loc_by_alias=False)
+
+    cents: int = Field(alias="amount")
+    """The count, read under `amount`."""
+
+
+class Crossed(BaseModel):
+    """Two fields, each read under the name of the other."""
+
+    model_config = ConfigDict(validate_by_name=True)
+
+    limit: str = Field(alias="cap")
+    """A text, read under `cap`."""
+    cap: list[int] = Field(alias="limit")
+    """Counts, read under `limit`."""
+
+
+class ByName(BaseModel):
+    """A count with another key that the model does not read under."""
+
+    model_config = ConfigDict(validate_by_alias=False, validate_by_name=True)
+
+    cents: int = Field(alias="amount")
+    """The count, read under its name alone."""
+
+
 class Open(BaseModel):
     """A configuration that takes other counts under keys of their own."""
 
     model_config = ConfigDict(extra="allow")
 
     __pydantic_extra__: dict[str, int] = Field(init=False)  # pyright: ignore[reportIncompatibleVariableOverride] -- how pydantic types its extras
+
+
+class OpenPathed(BaseModel):
+    """A configuration that takes other counts under keys of their own, and one from a path."""
+
+    model_config = ConfigDict(extra="allow")
+
+    __pydantic_extra__: dict[str, int] = Field(init=False)  # pyright: ignore[reportIncompatibleVariableOverride] -- how pydantic types its extras
+    pathed: list[int] = Field(default_factory=list[int], validation_alias=AliasPath("deep", "in"))
+    """Counts read from a path."""
 
 
 def placed(schema: CoreSchema, given: JsonValue) -> str:
@@ -268,15 +307,45 @@ def test_a_fault_is_placed_where_the_schema_says_its_steps_go(given: JsonValue, 
     assert placed(Shapes.__pydantic_core_schema__, given) == at
 
 
+@pytest.mark.parametrize(
+    ("model", "given", "at"),
+    [
+        pytest.param(
+            Located, {"amount": "x"}, "/amount", id="a-key-where-pydantic-names-the-field"
+        ),
+        pytest.param(Crossed, {"limit": ["x"], "cap": "s"}, "/limit/0", id="two-crossed-keys"),
+        pytest.param(ByName, {"amount": 5, "cents": "x"}, "/cents", id="a-key-not-read-by-alias"),
+    ],
+)
+def test_a_field_is_named_under_the_key_that_pydantic_read(
+    model: type[BaseModel], given: JsonValue, at: str
+) -> None:
+    """A field is named under the key that the model read, never one that it did not.
+
+    Scenario: three models read a field under an alias: one where pydantic names the field and
+    not the key; one where each of two fields is read under the name of the other; and one that
+    reads by name alone, given both the alias and the name.
+
+    Expected behavior:
+    - the place is the key that the configuration wrote and the model read: the alias, the
+      alias of the field whose counts are refused, and the name.
+    """
+    assert placed(model.__pydantic_core_schema__, given) == at
+
+
 def test_a_key_that_extras_read_is_a_place() -> None:
     """A model that takes other keys reads each by its extras' schema, at the key.
 
-    Scenario: a model that takes counts under keys of their own is given a text under one.
+    Scenario: a model that takes counts under keys of their own is given a text under one; and
+    one that takes such counts beside a field read from a path is given a text in that path.
 
     Expected behavior:
-    - the place is the key.
+    - the place is the key;
+    - where a field is read from a path, whose first key no field names, the place is the
+      object, since the key may be the path's and not an extra one.
     """
     assert placed(Open.__pydantic_core_schema__, {"other": "x"}) == "/other"
+    assert placed(OpenPathed.__pydantic_core_schema__, {"deep": {"in": [1, "x"]}}) == ""
 
 
 def test_a_union_member_is_found_by_its_own_label() -> None:
