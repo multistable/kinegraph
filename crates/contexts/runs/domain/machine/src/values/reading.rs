@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What an expression reads (document §4): the sources that its reader is given, built in one place for every expression that a run works out, and the reads that name by their keys what this build gives no value of, which the start refuses.
+//! What an expression reads (document §4): the sources that its reader is given, built in one place for every expression that a run, or the judging of its start, works out, and the reads that name by their keys what this build gives no value of, which the start refuses.
 //!
-//! A node's expressions read `input`, `steps.<id>` of each node before it, `now`, `run` and `space`; the output reads `input` and `steps.<id>` of each node (document §6, types §2.2). `secrets` and `event` are read by no expression that this build works out: a secret only where the work is done outside the machine, and an event only by a trigger's `input_mapping` and a door's key (document §4). So what an expression is given is every source that it may read, and no other, and a read of the whole of it, as a function's call may make, reads what is true.
+//! A node's expressions read `input`, `steps.<id>` of each node before it, `now`, `run` and `space`; the output reads `input` and `steps.<id>` of each node (document §6, types §2.2); and a trigger's `input_mapping` reads `event` alone (document §5). `secrets` is read by no expression that this build works out, since a secret is read only where the work is done outside the machine, and `event` by none but a trigger's `input_mapping`, since a door's key is worked out by no trigger of this build (document §4). So what an expression is given is every source that it may read, and no other, and a read of the whole of it, as a function's call may make, reads what is true.
 
 use std::collections::BTreeSet;
 
@@ -132,6 +132,11 @@ pub(crate) fn node_sources(
         ("run".to_owned(), Value::Object(fields(&RUN_FIELDS, run))),
         ("space".to_owned(), json!(state.space.as_str())),
     ])
+}
+
+/// Returns what a trigger's `input_mapping` reads from: an object of `event` alone, the event as it was delivered (document §5). A mapping reads `event` and no other source (document §7, item 14); over this object, a read of another gives no value.
+pub(crate) fn mapping_sources(event: &Value) -> Value {
+    json!({"event": event})
 }
 
 /// Returns what the output reads from in the run of `state`: an object of `input`, the run's input, and `steps`, as [`steps`] gives it (document §6).
