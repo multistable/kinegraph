@@ -6,10 +6,10 @@
 use found::Found;
 use pointer::Pointer;
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Where a value does not pass, what was expected there, and the kind of value that was found.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]
 pub struct Violation {
     /// A JSON Pointer (RFC 6901) to the position in the value, empty where the whole value is meant, as for a bound.
