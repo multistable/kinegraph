@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The failures of a kind's own code: what a kind states of each (errors §4), and the failure that its handler gives back.
 //!
-//! A kind states a failure as a [`Stated`], a constant of its error type, its description and the type of its details, and lists it with [`Effect::failure`](crate::Effect::failure). Its handler gives back a [`Failed`] of it: one that the stated failure makes, so that its error type is one that the kind states.
+//! A kind states a failure as a [`StatedFailure`], a constant of its error type, its description and the type of its details, and lists it with [`Effect::failure`](crate::Effect::failure). Its handler gives back a [`Failed`] of it: one that the stated failure makes, so that its error type is one that the kind states.
 
 use std::fmt;
 use std::marker::PhantomData;
@@ -43,12 +43,12 @@ impl<T: Serialize + JsonSchema> Details for T {
 /// A failure of a kind's own code, as the kind states it: its error type, which opens with the kind's namespace (errors §2), what went wrong where the kind fails so, and the type of the error's details.
 ///
 /// ```
-/// use kinegraph_sdk::Stated;
+/// use kinegraph_sdk::StatedFailure;
 ///
 /// /// The payment desk is closed, and opens again.
-/// const BUSY: Stated = Stated::new("shop.busy", "The payment desk is closed, and opens again.");
+/// const BUSY: StatedFailure = StatedFailure::new("shop.busy", "The payment desk is closed, and opens again.");
 /// ```
-pub struct Stated<D = NoDetails> {
+pub struct StatedFailure<D = NoDetails> {
     /// The error type, such as `shop.busy`.
     error_type: &'static str,
     /// What went wrong where the kind fails so, for whoever reads the error.
@@ -57,7 +57,7 @@ pub struct Stated<D = NoDetails> {
     details: PhantomData<fn() -> D>,
 }
 
-impl<D> Stated<D> {
+impl<D> StatedFailure<D> {
     /// Returns the failure of the error type and the description given, whose details are a `D`.
     #[must_use]
     pub const fn new(error_type: &'static str, description: &'static str) -> Self {
@@ -94,7 +94,7 @@ impl<D> Stated<D> {
     }
 }
 
-impl Stated<NoDetails> {
+impl StatedFailure<NoDetails> {
     /// Returns the failure of an attempt, of this error type, with no details.
     ///
     /// The message is text for a person: nothing decides by it, and it holds no secret, which is the code's rule to keep (worker §2).
@@ -104,7 +104,7 @@ impl Stated<NoDetails> {
     }
 }
 
-impl<D: Serialize> Stated<D> {
+impl<D: Serialize> StatedFailure<D> {
     /// Returns the failure of an attempt, of this error type, with its details.
     ///
     /// The message is text for a person: nothing decides by it, and it holds no secret, which is the code's rule to keep (worker §2).
@@ -123,18 +123,18 @@ impl<D: Serialize> Stated<D> {
     }
 }
 
-impl<D> Clone for Stated<D> {
+impl<D> Clone for StatedFailure<D> {
     fn clone(&self) -> Self {
         *self
     }
 }
 
-impl<D> Copy for Stated<D> {}
+impl<D> Copy for StatedFailure<D> {}
 
-impl<D> fmt::Debug for Stated<D> {
+impl<D> fmt::Debug for StatedFailure<D> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
-            .debug_struct("Stated")
+            .debug_struct("StatedFailure")
             .field("error_type", &self.error_type)
             .field("description", &self.description)
             .finish()

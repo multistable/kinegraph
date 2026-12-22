@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use kinegraph_sdk::{Effect, Failed, Job, NotAnEffect, Stated, effect};
+use kinegraph_sdk::{Effect, Failed, Job, NotAnEffect, StatedFailure, effect};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -34,9 +34,9 @@ fn refusal(kind: &str, with: With) -> String {
 /// - each is refused, and the refusal says the reason as the table gives it.
 #[test]
 fn a_kind_or_a_failure_that_no_manifest_states_is_refused() {
-    const SHOUTED: Stated = Stated::new("shop.Busy", "Busy.");
-    const ELSEWHERE: Stated = Stated::new("bank.busy", "Busy.");
-    const UNSAID: Stated = Stated::new("shop.quiet", " ");
+    const SHOUTED: StatedFailure = StatedFailure::new("shop.Busy", "Busy.");
+    const ELSEWHERE: StatedFailure = StatedFailure::new("bank.busy", "Busy.");
+    const UNSAID: StatedFailure = StatedFailure::new("shop.quiet", " ");
     let cases: [(&str, With, String); 13] = [
         ("refund@1", |kind| kind, format!("refund@1: {KIND}")),
         ("shop.refund", |kind| kind, format!("shop.refund: {KIND}")),

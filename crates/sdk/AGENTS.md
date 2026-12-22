@@ -15,9 +15,12 @@
 
 ## Language
 
+Reads from the [errors page](../../docs/spec/errors.md):
+
+- **stated failure**: a failure of a kind's own code, of an error type that the kind states (errors §4). The library splits it in two: `StatedFailure` is what the kind states of it, its error type, its description and the type of its details, and `Failed` is one that a handler gives back, made by `StatedFailure::failed` or `failed_with`. The Python package makes the two one class, `StatedFailure`.
+
 Owns:
 
 - **handler**: the `async` function that does a kind's work, which `effect` makes a kind of; the pages call it "a kind's code", and [`python/AGENTS.md`](../../python/AGENTS.md) says it of the Python package's in the same sense. A `Worker` carries each kind.
-- **stated failure**: a failure of a kind's own code, of an error type that the kind states. `Stated` is what the kind states of it, its error type, its description and the type of its details; `Failed` is one that a handler gives back, made by `Stated::failed` or `failed_with`. The Python package makes the two one class, `StatedFailure`.
 - **not an effect**: said of a kind whose manifest cannot be worked out, or would not be one that the check takes; `NotAnEffect` says why, naming what is refused and its mend.
 - **not carried**: said of a worker that gives no lock file, since a kind that it carries is not an effect or it carries two of one kind and version; `NotCarried` says which.

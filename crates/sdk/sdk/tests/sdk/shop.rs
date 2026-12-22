@@ -5,7 +5,7 @@ use std::future::Future;
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 
-use kinegraph_sdk::{Effect, Failed, Job, Retry, Stated, effect};
+use kinegraph_sdk::{Effect, Failed, Job, Retry, StatedFailure, effect};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -34,8 +34,8 @@ pub(crate) struct Receipt {
 }
 
 /// The payment desk is closed, and opens again.
-pub(crate) const BUSY: Stated =
-    Stated::new("shop.busy", "The payment desk is closed, and opens again.");
+pub(crate) const BUSY: StatedFailure =
+    StatedFailure::new("shop.busy", "The payment desk is closed, and opens again.");
 
 /// Refunds an order at the shop's payment desk, by the job's key and the order.
 pub(crate) async fn refunds(job: Job, config: Refund) -> Result<Receipt, Failed> {
@@ -69,11 +69,7 @@ pub(crate) fn refund() -> Effect<Refund, Receipt> {
     .failure(&BUSY)
     .retry(Retry {
         attempts: Some(3),
-        first_seconds: None,
-        factor: None,
-        non_retryable_error_types: None,
-        exhausted: None,
-        hold_seconds: None,
+        ..Retry::default()
     })
 }
 

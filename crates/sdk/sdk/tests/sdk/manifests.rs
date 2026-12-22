@@ -2,7 +2,7 @@
 //! The manifest that `effect` works out of a handler's types and of what is stated beside them, held to the schema of a manifest and to the check.
 
 use check::{check_manifest, parse};
-use kinegraph_sdk::{ConnectionField, Failed, Job, Retryable, Stated, effect};
+use kinegraph_sdk::{ConnectionField, Failed, Job, Retryable, StatedFailure, effect};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -110,8 +110,8 @@ struct Window {
 }
 
 /// The payment desk is closed for the day.
-const CLOSED: Stated<Window> =
-    Stated::new("shop.closed", "The payment desk is closed for the day.");
+const CLOSED: StatedFailure<Window> =
+    StatedFailure::new("shop.closed", "The payment desk is closed for the day.");
 
 /// Finds the payment desk closed.
 async fn closes(_job: Job, config: Refund) -> Result<Receipt, Failed> {
@@ -177,7 +177,7 @@ struct Tally {
 }
 
 /// The payment desk lost count.
-const LOST: Stated<Tally> = Stated::new("shop.lost", "The payment desk lost count.");
+const LOST: StatedFailure<Tally> = StatedFailure::new("shop.lost", "The payment desk lost count.");
 
 /// A failure whose details serde cannot write holds none, and says what serde said.
 ///

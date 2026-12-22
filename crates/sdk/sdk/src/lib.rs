@@ -13,7 +13,7 @@ pub mod takes;
 mod worker;
 
 pub use effect::{Effect, effect};
-pub use failure::{Details, Failed, NoDetails, Retryable, Stated};
+pub use failure::{Details, Failed, NoDetails, Retryable, StatedFailure};
 pub use graphs::{ConnectionField, Exhausted, Retry};
 pub use job::Job;
 pub use manifested::NotAnEffect;

@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::future::Future;
 use std::pin::Pin;
 
-use graphs::{ConnectionField, EffectPort, EffectPorts, Manifest, One, Retry, StatedFailure};
+use graphs::{ConnectionField, EffectPort, EffectPorts, Manifest, One, Retry};
 use schemars::JsonSchema;
 use schemars::generate::Contract;
 use serde::Serialize;
@@ -16,7 +16,7 @@ use serde_json::{Map, Value};
 
 use crate::failure::Details;
 use crate::manifested::{error_type, exact, example_of, kind_named, schema_of};
-use crate::{Failed, Job, NotAnEffect, Stated};
+use crate::{Failed, Job, NotAnEffect, StatedFailure};
 
 /// What a handler's work is, once it is asked for: what it gives on `main`, or the failure of its own code.
 type Work<O> = Pin<Box<dyn Future<Output = Result<O, Failed>> + Send>>;
@@ -125,7 +125,7 @@ where
 
     /// Returns the kind with one more failure of its own code that it states (errors §4).
     #[must_use]
-    pub fn failure<D: Details>(mut self, stated: &Stated<D>) -> Self {
+    pub fn failure<D: Details>(mut self, stated: &StatedFailure<D>) -> Self {
         self.failures.push(Failure {
             error_type: stated.error_type(),
             description: stated.description(),
@@ -227,7 +227,7 @@ where
             let details = (failure.details)().transpose()?;
             failures.insert(
                 named,
-                StatedFailure {
+                graphs::StatedFailure {
                     description: failure.description.to_owned(),
                     details,
                 },
