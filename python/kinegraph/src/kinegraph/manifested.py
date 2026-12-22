@@ -6,15 +6,21 @@ works out: the schemas of a configuration and of an output, the examples, a kind
 connection, the reasons for what no manifest can state, and the place where a configuration
 that its model refuses is at. No name here is the package's own, but `NotAnEffect`, which
 `kinegraph.handlers` gives.
+
+A violation keeps pydantic's message only where all that the message puts in comes from the
+type. A kind's code that raises one of pydantic's own error types with a context of its own making
+puts that context into pydantic's message, and the library cannot tell it from pydantic's own.
 """
 
 import json
 from collections.abc import Callable, Sequence
-from typing import Protocol, get_type_hints
+from typing import Protocol, get_args, get_type_hints
 
 from pydantic import BaseModel, JsonValue, TypeAdapter, ValidationError
 from pydantic.errors import PydanticInvalidForJsonSchema
 from pydantic.json_schema import GenerateJsonSchema, JsonSchemaMode
+from pydantic_core import ErrorDetails
+from pydantic_core.core_schema import ErrorType
 
 from kinegraph.graphs import manifest
 from kinegraph.runs.calls import Found, Violation
@@ -23,6 +29,26 @@ from kinegraph.runs.calls import Found, Violation
 class NotAnEffect(TypeError):  # noqa: N818 -- named as the package names a text of no form, `NotASpace`
     """A handler from which no manifest of an effect can be worked out, with the reason."""
 
+
+# What pydantic's own messages put in that the type gives, such as a bound or the type's name.
+# Its message is kept where every key of an error's context is one of these: the other keys that
+# its templates put in, `ERROR_KEYS`, carry text that a parser or a kind's code made of the input,
+# or the input's own, which a violation never carries (errors §1).
+TYPE_KEYS = frozenset({
+    "attribute", "class", "class_name", "decimal_places", "discriminator", "encoding",
+    "expected", "expected_plural", "expected_schemes", "expected_tags", "expected_version",
+    "field_type", "ge", "gt", "le", "lt", "max_digits", "max_length", "method_name",
+    "min_length", "multiple_of", "pattern", "tz_expected", "whole_digits",
+})  # fmt: skip
+
+# The keys of pydantic's own templates that are refused, each said in the library's own words.
+ERROR_KEYS = frozenset({"actual_length", "encoding_error", "error", "tag", "tz_actual"})
+
+# The types of error that pydantic-core states in words of its own.
+_PYDANTIC_TYPES: frozenset[str] = frozenset(get_args(ErrorType))
+
+# What a violation expects where pydantic's message is not kept: the Rust library's words.
+OWN_READER = "a value that the type's own reader takes"
 
 # Where a name that an annotation reads is to be, for the library to read it.
 _AT_THE_TOP = "at the top of its module, outside `if TYPE_CHECKING:`"
@@ -218,7 +244,7 @@ def violation_of(error: ValidationError, given: JsonValue) -> Violation:
     not the fault's own, such as a value that the model made or the text of a key that it
     refuses, `at` is the whole configuration where no place holds one equal to it, and can be
     beside the fault where one does, as pydantic's `input` does not say whose the value is.
-    `expected` is pydantic's message, and `found` the kind of what `at` holds, or `missing`
+    `expected` is said by `expected_of`, and `found` is the kind of what `at` holds, or `missing`
     (errors §1).
     """
     first = error.errors()[0]
@@ -240,7 +266,28 @@ def violation_of(error: ValidationError, given: JsonValue) -> Violation:
         shared.append(steps[0])
     at = tuple(shared)
     found = _kind(reached[at]) if at in reached else Found.missing
-    return Violation(at=_pointer(at), expected=first["msg"], found=found)
+    return Violation(at=_pointer(at), expected=expected_of(first), found=found)
+
+
+def expected_of(error: ErrorDetails) -> str:
+    """Returns what a violation says was expected: pydantic's message, or the library's words.
+
+    pydantic's message is kept where its type is one of pydantic's own and all that it puts in
+    is given by the type; a bound of a length that the input's length would be put beside is said
+    without it; anything else is `OWN_READER`.
+    """
+    context = error.get("ctx", {})
+    if error["type"] not in _PYDANTIC_TYPES:
+        return OWN_READER
+    if set(context) <= TYPE_KEYS:
+        return error["msg"]
+    bounds = {"too_short": ("least", "min_length"), "too_long": ("most", "max_length")}
+    if error["type"] in bounds:
+        side, key = bounds[error["type"]]
+        if {"field_type", key} <= set(context) <= {*TYPE_KEYS, "actual_length"}:
+            bound = f"{context[key]} {'item' if context[key] == 1 else 'items'}"
+            return f"{context['field_type']} should have at {side} {bound} after validation"
+    return OWN_READER
 
 
 def _reached(

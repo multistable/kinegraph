@@ -162,7 +162,7 @@ def fresh() -> None:
             {**GIVEN, "paid_at": "today"},
             {
                 "at": "/paid_at",
-                "expected": "Input should be a valid datetime, input is too short",
+                "expected": "a value that the type's own reader takes",
                 "found": "string",
             },
             id="not-an-instant",
@@ -210,7 +210,7 @@ def fresh() -> None:
             {**GIVEN, "when": ["2026-12-01T09:30:00Z", "today"]},
             {
                 "at": "/when/1",
-                "expected": "Input should be a valid datetime, input is too short",
+                "expected": "a value that the type's own reader takes",
                 "found": "string",
             },
             id="in-a-union-over-a-list",
@@ -219,7 +219,7 @@ def fresh() -> None:
             {**GIVEN, "notice": {"type": "email", "email": "a@example.com", "sent_at": "today"}},
             {
                 "at": "/notice/sent_at",
-                "expected": "Input should be a valid datetime, input is too short",
+                "expected": "a value that the type's own reader takes",
                 "found": "string",
             },
             id="in-a-tagged-union-whose-tag-names-a-key",
@@ -233,7 +233,7 @@ def fresh() -> None:
             {**GIVEN, "notice": {"type": "email", "email": "today", "sent_at": "today"}},
             {
                 "at": "/notice",
-                "expected": "Input should be a valid datetime, input is too short",
+                "expected": "a value that the type's own reader takes",
                 "found": "object",
             },
             id="where-two-places-hold-equal-values",
