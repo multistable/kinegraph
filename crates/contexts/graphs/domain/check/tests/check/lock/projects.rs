@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a test makes of a project of effects: the manifest of an effect, the lock file of
-//! manifests, and a document's graph checked beside them. It names the check's crate `check`,
-//! as every crate's tests that hold it do.
+//! manifests, and a document's graph checked beside them. It names the check's crate `check`.
 
 use serde_json::{Value, json};
 
@@ -21,8 +20,7 @@ pub(crate) fn effect(kind: &str, version: &str, description: &str) -> Value {
 
 /// Returns the lock file that the check makes of `manifests`.
 pub(crate) fn lock_file(manifests: &[Value]) -> check::LockFile {
-    let text = json!({"lock": 1, "kinds": manifests}).to_string();
-    check::check_lock_file(&check::parse(&text, None).unwrap()).unwrap()
+    crate::lock::checked(&json!({"lock": 1, "kinds": manifests})).unwrap()
 }
 
 /// Returns the graph that the check makes of `text`, a document's file, beside the lock file of

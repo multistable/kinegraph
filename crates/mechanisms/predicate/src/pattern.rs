@@ -35,9 +35,7 @@ impl Pattern {
                 if matches!(error, Error::CompiledTooBig(_)) {
                     Refusal::Large
                 } else {
-                    Refusal::Unread {
-                        message: error.to_string(),
-                    }
+                    Refusal::Unread
                 }
             })?;
         Ok(Self { regex })

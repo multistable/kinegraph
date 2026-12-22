@@ -126,23 +126,21 @@ fn an_expression_that_is_more_than_keys_and_indexes_is_no_path() {
     }
 }
 
-/// A text in which `JSONata` reads no expression is refused with what `JSONata` says of it: its code, its words, and where in the text it stopped.
+/// A text in which `JSONata` reads no expression is refused with what `JSONata` says of it: its code, and where in the text it stopped, where that is less than the whole text.
 ///
-/// Scenario: a path with a number as a step, an operator with nothing after it, and a string literal that is never closed.
+/// Scenario: a path with a number as a step, of a letter within ASCII and of one beyond it; an operator with nothing after it; a bracket that closes nothing; and a string literal that is never closed.
 ///
 /// Expected behavior:
-/// - each is refused as unread, with `JSONata`'s code: `S0213`, `S0207` and `S0101`;
-/// - each says where it stopped, in code points.
+/// - each is refused as unread, with `JSONata`'s code: `S0213`, `S0207`, `S0201` and `S0101`;
+/// - the operator and the bracket say where `JSONata` stopped, in code points; the others, whose span is the whole text, say no place.
 #[test]
 fn a_text_that_is_no_expression_is_refused_with_what_jsonata_says() {
-    let texts = ["a.0", "é.0", "a +", "\"ab"];
+    let texts = ["a.0", "é.0", "a +", "a ] 1", "\"ab"];
 
     let said: Vec<_> = texts
         .into_iter()
         .map(|text| match Path::parse(text, BOUNDS).err() {
-            Some(Refusal::Unread(Unread { code, message, at })) => {
-                (text, code, message.get(..5).map(str::to_owned), at)
-            }
+            Some(Refusal::Unread(Unread { code, at })) => (text, code, at),
             other => panic!("{text} is refused as {other:?}"),
         })
         .collect();
@@ -151,10 +149,11 @@ fn a_text_that_is_no_expression_is_refused_with_what_jsonata_says() {
     assert_eq!(
         said,
         [
-            ("a.0", code("S0213"), code("S0213"), Some(0..3)),
-            ("é.0", code("S0213"), code("S0213"), Some(0..3)),
-            ("a +", code("S0207"), code("S0207"), Some(3..3)),
-            ("\"ab", code("S0101"), code("S0101"), Some(0..3)),
+            ("a.0", code("S0213"), None),
+            ("é.0", code("S0213"), None),
+            ("a +", code("S0207"), Some(3..3)),
+            ("a ] 1", code("S0201"), Some(2..3)),
+            ("\"ab", code("S0101"), None),
         ]
     );
 }

@@ -29,8 +29,5 @@ pub enum Refusal {
     /// stopped building it there.
     Large,
     /// The `regex` crate reads no pattern in the text.
-    Unread {
-        /// What the `regex` crate says of the text.
-        message: String,
-    },
+    Unread,
 }

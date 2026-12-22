@@ -157,7 +157,7 @@ pub(crate) const NO_EXPRESSION: &str = "An expression is an object with the one 
                                         \"$expr\", is not one.";
 
 /// Returns `formed` by its form at each position that has one: `{"literal": value}`,
-/// `{"expression": text}`, `{"object": [[key, form], ...]}` in the order written, or
+/// `{"expression": text}`, `{"object": [[key, form], ...]}` by key, or
 /// `{"list": [form, ...]}`.
 pub(crate) fn form(formed: &Formed) -> Value {
     match formed {

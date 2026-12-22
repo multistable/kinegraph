@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The bounds of a predicate and of a pattern, each taken at the bound and one past it.
 
-use kinegraph_predicate::{Pattern, Predicate, Refusal, Test};
+use kinegraph_predicate::{Bounds, Pattern, Predicate, Refusal, Test};
 
 use crate::BOUNDS;
 
@@ -93,20 +93,20 @@ fn a_pattern_is_refused_one_code_point_past_its_bound() {
     }
 }
 
-/// A pattern that the `regex` crate does not read is refused with what the crate says.
+/// A pattern that the `regex` crate does not read is refused as unread.
 ///
 /// Scenario: a look-behind, a back-reference and a group that is never closed.
 ///
 /// Expected behavior:
-/// - each is refused as unread, with words of the crate's own.
+/// - each is refused as unread.
 #[test]
 fn a_pattern_that_the_regex_crate_does_not_read_is_refused() {
     for text in ["(?<=a)b", r"(a)\1", "(a"] {
-        let Some(Refusal::Unread { message }) = Pattern::new(text, BOUNDS).err() else {
-            panic!("{text} is not refused as unread");
-        };
-
-        assert!(!message.is_empty(), "{text}");
+        assert_eq!(
+            Pattern::new(text, BOUNDS).err(),
+            Some(Refusal::Unread),
+            "{text}"
+        );
     }
 }
 
@@ -124,4 +124,36 @@ fn a_pattern_is_refused_where_it_builds_past_its_bound() {
         Pattern::new(r"\w{300}c", BOUNDS).err(),
         Some(Refusal::Large)
     );
+}
+
+/// The bounds are the caller's: a predicate and a pattern are held to the numbers that their caller gives, whatever they are.
+///
+/// Scenario: bounds of 3 levels, 10 code points and 100,000 bytes built; a test within 2 predicates `not` and within 3; a pattern of 10 code points and of 11; and `a{100}` and `a{10000}`.
+///
+/// Expected behavior:
+/// - the first of each pair is built;
+/// - the second is refused: as deep, as long, and as large.
+#[test]
+fn the_bounds_are_the_ones_that_the_caller_gives() {
+    let small = Bounds {
+        depth: 3,
+        characters: 10,
+        built: 100_000,
+    };
+    let negated = |levels: usize| -> Result<Predicate<&'static str>, Refusal> {
+        let mut predicate = Predicate::test("a", Test::Exists);
+        for _ in 1..levels {
+            predicate = Predicate::not(predicate, small)?;
+        }
+        Ok(predicate)
+    };
+    assert!(negated(3).is_ok());
+    assert_eq!(negated(4).err(), Some(Refusal::Deep));
+    assert!(Pattern::new(&"a".repeat(10), small).is_ok());
+    assert_eq!(
+        Pattern::new(&"a".repeat(11), small).err(),
+        Some(Refusal::Long { characters: 11 })
+    );
+    assert!(Pattern::new("a{100}", small).is_ok());
+    assert_eq!(Pattern::new("a{10000}", small).err(), Some(Refusal::Large));
 }

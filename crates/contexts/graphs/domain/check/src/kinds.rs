@@ -207,8 +207,8 @@ fn failing(mut ports: Ports, at: &Pointer) -> Ports {
 fn names_error(findings: &mut Findings, at: &Pointer, port: &Name) -> bool {
     let error = *port == Name::error();
     if error {
-        let message = "Neither a case nor \"default_port\" names the port \"error\", by which a \
-                       node's failure leaves.";
+        let message = "Neither a case nor \"default_port\" names the port \"error\", which a \
+                       node that settles once has.";
         findings.add(at.clone(), message.to_owned());
     }
     error

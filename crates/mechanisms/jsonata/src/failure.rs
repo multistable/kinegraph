@@ -46,9 +46,8 @@ pub enum Refusal {
 pub struct Unread {
     /// `JSONata`'s code for what it found, such as `S0213`, where it gives one.
     pub code: Option<String>,
-    /// What `JSONata` says it found, which opens with its code where it gives one.
-    pub message: String,
-    /// The code points of the text at which `JSONata` stopped, where it says.
+    /// The code points of the text at which `JSONata` stopped, where it says, and none where
+    /// what it says is of the whole text.
     pub at: Option<Range<usize>>,
 }
 

@@ -10,6 +10,8 @@
 
 mod guard;
 
+use std::collections::BTreeMap;
+
 use graphs::bounds::{MOST_EXPRESSION_CHARACTERS, MOST_EXPRESSION_DEPTH};
 use jsonata::{Bounds, Path, Refusal, Step};
 use pointer::Pointer;
@@ -103,8 +105,8 @@ pub(crate) fn value(findings: &mut Findings, at: &Pointer, value: &Value) -> Opt
                     Some((key.clone(), self::value(findings, &at.key(key), member)?))
                 })
                 .collect();
-            let members = members.into_iter().collect::<Option<Vec<_>>>()?;
-            Some(if members.iter().all(|(_, member)| literal(member)) {
+            let members = members.into_iter().collect::<Option<BTreeMap<_, _>>>()?;
+            Some(if members.values().all(literal) {
                 Formed::Literal(value.clone())
             } else {
                 Formed::Object(members)
@@ -181,9 +183,9 @@ pub(crate) fn bounds() -> Bounds {
     }
 }
 
-/// Returns the sentence of the `refusal` of an expression whose text is `text`, which names the
-/// place in it where `JSONata` read no expression, where it says: by the character from 1, or as
-/// its end where `JSONata` stopped past its last character.
+/// Returns the sentence of the `refusal` of an expression whose text is `text`, which is ours
+/// alone: of a text that `JSONata` does not read, the place where it stopped, where it says, by
+/// the character from 1 or as the text's end, and then its code, where it gives one.
 pub(crate) fn refused(refusal: &Refusal, text: &str) -> String {
     match refusal {
         Refusal::Long { characters } => format!(
@@ -195,21 +197,18 @@ pub(crate) fn refused(refusal: &Refusal, text: &str) -> String {
             "An expression's tree is {MOST_EXPRESSION_DEPTH} levels deep at most, and this one's \
              is deeper."
         ),
-        Refusal::Unread(unread) => match &unread.at {
-            Some(at) if at.start >= text.chars().count() => format!(
-                "JSONata reads no expression in this text, and stops at its end: {}",
-                unread.message
-            ),
-            Some(at) => format!(
-                "JSONata reads no expression in this text, and stops at its character {}: {}",
-                at.start + 1,
-                unread.message
-            ),
-            None => format!(
-                "JSONata reads no expression in this text: {}",
-                unread.message
-            ),
-        },
+        Refusal::Unread(unread) => {
+            let place = match &unread.at {
+                Some(at) if at.start >= text.chars().count() => ", and stops at its end".to_owned(),
+                Some(at) => format!(", and stops at its character {}", at.start + 1),
+                None => String::new(),
+            };
+            let code = unread
+                .code
+                .as_ref()
+                .map_or_else(String::new, |code| format!(" ({code})"));
+            format!("JSONata reads no expression in this text{place}{code}.")
+        }
         Refusal::WritesFunction => "An expression makes no function, and this one writes one, \
                                     with \"function\" or \"λ\"."
             .to_owned(),

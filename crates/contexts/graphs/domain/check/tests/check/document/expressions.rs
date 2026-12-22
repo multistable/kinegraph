@@ -36,8 +36,8 @@ fn lists(text: &str, levels: usize) -> String {
 /// expression, and an object of a number; the output is a list of `true`.
 ///
 /// Expected behavior:
-/// - the value is an object by form, in the order written: an expression, a list by form of a
-///   literal and an expression, and a literal object;
+/// - the value is an object by form, by key: an expression, a list by form of a literal and an
+///   expression, and a literal object;
 /// - the output is a literal list.
 #[test]
 fn a_value_is_given_by_its_form_at_each_position() {
@@ -129,11 +129,14 @@ fn an_expression_is_refused_one_level_past_its_bound() {
 }
 
 /// An expression that `JSONata` does not read, or that writes what an expression may not, is
-/// refused at it, each in its own sentence, and one that `JSONata` does not read with the
-/// character of its text at which it stopped.
+/// refused at it, each in a sentence of ours; one that `JSONata` does not read with the place in
+/// its text at which it stopped, counted in code points, where `JSONata` names less than the
+/// whole text, and then its code.
 ///
 /// Scenario: the first transform's value is in turn: `input.a + `, which ends too soon;
-/// `input.a ] 1`, which writes a bracket that closes nothing at its ninth character; a
+/// `"é" + `, which does too, after a character beyond ASCII; `input.a ] 1`, which writes a
+/// bracket that closes nothing at its ninth character; `é ] 1`, which writes one at its third
+/// character and fourth byte; `input.items.0`, whose fault `JSONata` names of the whole text; a
 /// function written with `function`; `$sum(?, 1)`, which applies a function in part; a call of
 /// `$now`; `$toMillis` with two arguments; `a ?? b`; and `a ?: b`.
 ///
@@ -143,9 +146,18 @@ fn an_expression_is_refused_one_level_past_its_bound() {
 fn an_expression_that_is_not_read_or_writes_what_it_may_not_is_refused_at_it() {
     let refusals = [
         ("input.a + ", UNREAD),
+        ("\"é\" + ", UNREAD),
         (
             "input.a ] 1",
-            "JSONata reads no expression in this text, and stops at its character 9: S0201: Syntax error: RightBracket",
+            "JSONata reads no expression in this text, and stops at its character 9 (S0201).",
+        ),
+        (
+            "é ] 1",
+            "JSONata reads no expression in this text, and stops at its character 3 (S0201).",
+        ),
+        (
+            "input.items.0",
+            "JSONata reads no expression in this text (S0213).",
         ),
         (
             "function($x) { $x }",
@@ -181,9 +193,8 @@ fn an_expression_that_is_not_read_or_writes_what_it_may_not_is_refused_at_it() {
     }
 }
 
-/// What `JSONata` says of `input.a + `, which ends where it stopped.
-const UNREAD: &str = "JSONata reads no expression in this text, and stops at its end: S0207: \
-                      Unexpected end of expression";
+/// The finding of a text that ends where `JSONata` stopped.
+const UNREAD: &str = "JSONata reads no expression in this text, and stops at its end (S0207).";
 
 /// An expression stands at any position inside a value that takes one, and is judged there; an
 /// object with `$expr` that is no expression is refused wherever it stands.
@@ -216,10 +227,12 @@ fn an_expression_inside_a_value_is_judged_where_it_stands() {
 ///
 /// Scenario: the first transform's value is `$.input.order_id`; then an object whose member is
 /// `$.steps.amount.output`; then `$.order.id`, a path from no source, and `$.input + 1`, which is
-/// more than a path; the wait's length is `$.input.seconds`; and the output is `$. now`.
+/// more than a path; the wait's length is `$.input.seconds`; the output is `$. now`; and the
+/// first transform's value is in turn `$.run.id`, `$.space`, `$.secrets.key` and `$.event.id`.
 ///
 /// Expected behavior:
-/// - each path from a source is refused where it stands, with the expression meant;
+/// - each path from a source, of each of the seven, is refused where it stands, with the
+///   expression meant;
 /// - `$.order.id` and `$.input + 1` check, each a literal.
 #[test]
 fn a_literal_text_that_is_a_path_from_a_source_is_refused_with_the_expression_meant() {
@@ -250,6 +263,13 @@ fn a_literal_text_that_is_a_path_from_a_source_is_refused_with_the_expression_me
         refused_with("/output", Some(json!("$. now"))),
         [found("/output", &meant("now"))]
     );
+    for path in ["run.id", "space", "secrets.key", "event.id"] {
+        let written = format!("$.{path}");
+        assert_eq!(
+            refused_with(VALUE, Some(json!(written))),
+            [found(VALUE, &meant(path))]
+        );
+    }
     for text in ["$.order.id", "$.input + 1"] {
         let graph = checked(&changed(document(), VALUE, Some(json!(text)))).unwrap();
         let Shape::Transform(amount) = graph.nodes()[1].shape() else {
@@ -309,6 +329,23 @@ fn a_wait_s_length_that_is_an_expression_is_given_parsed() {
     assert_eq!(expression.text(), "input.seconds * 2");
     let data = json!({"input": {"seconds": 30}});
     assert_eq!(expression.parsed().evaluate(&data), Ok(Some(json!(60))));
+}
+
+/// Two documents that differ only in the order of an object's members, around an expression, give
+/// equal graphs: a graph is of its document however it is written.
+///
+/// Scenario: the first transform's value is `{"a": {"$expr": "input.a"}, "b": 1}` in one
+/// document, and `{"b": 1, "a": {"$expr": "input.a"}}` in another.
+///
+/// Expected behavior:
+/// - the two graphs are equal.
+#[test]
+fn an_object_s_members_in_another_order_give_an_equal_graph() {
+    let first = json!({"a": {"$expr": "input.a"}, "b": 1});
+    let second = json!({"b": 1, "a": {"$expr": "input.a"}});
+    let first = checked(&changed(document(), VALUE, Some(first))).unwrap();
+    let second = checked(&changed(document(), VALUE, Some(second))).unwrap();
+    assert_eq!(first, second);
 }
 
 /// Two expressions are equal where their texts are, and only there, whatever else they share.

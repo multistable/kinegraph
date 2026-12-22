@@ -306,8 +306,8 @@ fn an_edge_leaves_the_port_error_of_a_core_node_only_where_it_says_continue() {
 ///   then not read, so no edge that leaves it is judged by them.
 #[test]
 fn a_switch_s_case_or_default_that_names_the_port_error_is_refused() {
-    let message = "Neither a case nor \"default_port\" names the port \"error\", by which a \
-                   node's failure leaves.";
+    let message = "Neither a case nor \"default_port\" names the port \"error\", which a \
+                   node that settles once has.";
     let at = "/nodes/2/with/cases/0/port";
     assert_eq!(refused_with(at, Some(json!("error"))), [found(at, message)]);
     let at = "/nodes/2/with/default_port";

@@ -4,6 +4,8 @@
 //! predicate built over paths within its own, so that what reads a graph neither looks for
 //! `$expr` nor parses a text.
 
+use std::collections::BTreeMap;
+
 use jsonata::Path;
 use predicate::Predicate;
 use serde_json::{Map, Value};
@@ -19,8 +21,8 @@ pub enum Formed {
     /// An expression, which a run evaluates.
     Expression(Expression),
     /// A literal object of which a position inside holds an expression: each member by its form,
-    /// in the order written.
-    Object(Vec<(String, Formed)>),
+    /// by key.
+    Object(BTreeMap<String, Formed>),
     /// A literal list of which a position inside holds an expression: each item by its form.
     List(Vec<Formed>),
 }

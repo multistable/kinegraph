@@ -78,9 +78,9 @@ impl Expression {
     }
 }
 
-/// Returns the refusal of `text`, in which the parser found `error`. What `JSONata` says
-/// opens with its code where it gives one, and the parser puts words of its own in front
-/// of what it says of a syntax, which are left out. The parser reads no text nested more
+/// Returns the refusal of `text`, in which the parser found `error`: `JSONata`'s code, which
+/// what it says opens with where it gives one, and the place where it stopped, none where the
+/// parser's span is the whole text, as it is of a fault that its second pass finds. The parser reads no text nested more
 /// than 1,000 levels, as it counts them, and says so with the code `U1002`: such a text is
 /// unread, whatever its depth by [`Bounds`]'s count.
 fn unread(text: &str, error: &ParserError) -> Refusal {
@@ -103,6 +103,10 @@ fn unread(text: &str, error: &ParserError) -> Refusal {
         } => error.to_string(),
     };
     let code = error_code_prefix(&message).map(str::to_owned);
-    let at = parser::trace(text).error_span.map(|(from, to)| from..to);
-    Refusal::Unread(Unread { code, message, at })
+    let whole = text.chars().count();
+    let at = parser::trace(text)
+        .error_span
+        .filter(|&(from, to)| (from, to) != (0, whole))
+        .map(|(from, to)| from..to);
+    Refusal::Unread(Unread { code, at })
 }

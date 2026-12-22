@@ -364,8 +364,6 @@ fn predicate_refused(refusal: &Refusal) -> String {
              this one builds to more.",
             grouped(MOST_PATTERN_BUILT)
         ),
-        Refusal::Unread { message } => {
-            format!("The regex crate reads no pattern in this text: {message}")
-        }
+        Refusal::Unread => "The regex crate reads no pattern in this text.".to_owned(),
     }
 }

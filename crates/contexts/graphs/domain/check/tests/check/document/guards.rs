@@ -119,8 +119,7 @@ fn a_guard_that_is_neither_or_not_read_is_refused() {
         ),
         (
             json!({"$expr": "input.a >"}),
-            "JSONata reads no expression in this text, and stops at its end: S0207: Unexpected \
-             end of expression",
+            "JSONata reads no expression in this text, and stops at its end (S0207).",
         ),
     ];
     for (guard, message) in refusals {
@@ -161,11 +160,6 @@ fn a_predicate_not_of_its_form_is_refused_at_each_fault() {
                      greater_than_or_equal, less_than, less_than_or_equal, in, not_in, contains, \
                      not_contains, starts_with, ends_with, matches, exists, not_exists, is_null, \
                      is_not_null, is_truthy, is_falsy, and this value is none of them.";
-    let unread_pattern = refused
-        .iter()
-        .find(|(where_, _)| *where_ == at(8, "/value"))
-        .map_or_else(String::new, |(_, message)| message.clone());
-    assert!(unread_pattern.starts_with("The regex crate reads no pattern in this text: "));
     assert_eq!(
         refused,
         [
@@ -202,7 +196,34 @@ fn a_predicate_not_of_its_form_is_refused_at_each_fault() {
                 "A predicate states \"value\", and this one does not."
             ),
             found(&at(7, "/prefix"), "A predicate takes no field \"prefix\"."),
-            found(&at(8, "/value"), &unread_pattern),
+            found(
+                &at(8, "/value"),
+                "The regex crate reads no pattern in this text."
+            ),
+        ]
+    );
+}
+
+/// A predicate's value is a literal at every position inside it: an expression nested in it is
+/// refused where it stands.
+///
+/// Scenario: the last transform's guard is `and` of `equals` against `{"k": [{"$expr":
+/// "input.b"}]}`, and of `in` a list whose second item is `{"k": {"$expr": "input.c"}}`.
+///
+/// Expected behavior:
+/// - two findings, each at the inner expression's own position.
+#[test]
+fn a_predicate_s_value_holds_no_expression_at_any_position() {
+    let guard = json!({"op": "and", "conditions": [
+        {"op": "equals", "subject": "input.a", "value": {"k": [{"$expr": "input.b"}]}},
+        {"op": "in", "subject": "input.a", "value": [1, {"k": {"$expr": "input.c"}}]}
+    ]});
+    let message = "A predicate's value is a literal, and this object is an expression.";
+    assert_eq!(
+        refused_with(WHEN, Some(guard)),
+        [
+            found(&format!("{WHEN}/conditions/0/value/k/0"), message),
+            found(&format!("{WHEN}/conditions/1/value/1/k"), message),
         ]
     );
 }

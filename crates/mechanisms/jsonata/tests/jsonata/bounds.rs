@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The bounds of a text: the code points that it holds, and how deep its tree is, each taken at the bound and one past it.
 
-use kinegraph_jsonata::{Expression, Path, Refusal};
+use kinegraph_jsonata::{Bounds, Expression, Path, Refusal};
 
 use crate::BOUNDS;
 use crate::texts::{lists, within};
@@ -99,6 +99,31 @@ fn a_path_is_held_to_the_bounds_of_an_expression() {
     );
     assert_eq!(
         Path::parse(&lists(BOUNDS.depth + 1), BOUNDS).err(),
+        Some(Refusal::Deep)
+    );
+}
+
+/// The bounds are the caller's: a text is held to the numbers that its caller gives, whatever they are.
+///
+/// Scenario: bounds of 10 code points and 3 levels; a text of 10 code points and of 11; and an expression 3 deep and 4 deep.
+///
+/// Expected behavior:
+/// - the first of each pair is parsed;
+/// - the second is refused: as long, with the code points that it holds, and as deep.
+#[test]
+fn the_bounds_are_the_ones_that_the_caller_gives() {
+    let small = Bounds {
+        characters: 10,
+        depth: 3,
+    };
+    assert_eq!(Expression::parse("\"abcdefgh\"", small).err(), None);
+    assert_eq!(
+        Expression::parse("\"abcdefghi\"", small).err(),
+        Some(Refusal::Long { characters: 11 })
+    );
+    assert_eq!(Expression::parse(&lists(3), small).err(), None);
+    assert_eq!(
+        Expression::parse(&lists(4), small).err(),
         Some(Refusal::Deep)
     );
 }
