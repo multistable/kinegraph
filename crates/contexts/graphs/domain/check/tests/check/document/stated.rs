@@ -139,15 +139,15 @@ fn defs_alone_and_a_reference_in_enum_const_default_or_examples_are_taken() {
     }
 }
 
-/// Returns a schema that holds `at` under each keyword whose value is one schema, an object of
-/// them by key or a list of them, `items` as both; and `marked` as the value of `enum`, `const`,
-/// `default` and `examples`, and the property named `x-stated-by`, which hold no position.
+/// Returns a schema of 2020-12 that holds `at` under each keyword whose value is one schema, an
+/// object of them by key or a list of them; `marked` as the value of `enum`, `const`, `default`
+/// and `examples`, which hold no position; and a property named `x-stated-by`, a schema of text.
 fn under_each(at: &Value, marked: &Value) -> Value {
     json!({
         "additionalProperties": at, "items": at, "additionalItems": at, "contains": at,
         "not": at, "if": at, "then": at, "else": at, "propertyNames": at,
         "unevaluatedItems": at, "unevaluatedProperties": at, "contentSchema": at,
-        "properties": {"a": at, "b": {"items": [at]}, "x-stated-by": "data_schema"},
+        "properties": {"a": at, "x-stated-by": {"type": "string"}},
         "patternProperties": {"^a": at}, "$defs": {"a": at}, "definitions": {"a": at},
         "dependentSchemas": {"a": at}, "dependencies": {"a": at},
         "allOf": [at], "anyOf": [at], "oneOf": [at], "prefixItems": [at],
@@ -159,14 +159,14 @@ fn under_each(at: &Value, marked: &Value) -> Value {
 /// holds schemas, and every value that is no position is kept as written.
 ///
 /// Scenario: `main`'s schema marks a position under each keyword whose value is one schema, an
-/// object of schemas or a list of them, `items` as both; and writes a marked position as the
-/// value of `enum`, `const`, `default` and `examples`, and `properties` names a property
-/// `x-stated-by` whose value is the field's name. The node states an integer's schema.
+/// object of schemas or a list of them; writes a marked position as the value of `enum`,
+/// `const`, `default` and `examples`; and `properties` names a property `x-stated-by`, a schema
+/// of text. The node states an integer's schema.
 ///
 /// Expected behavior:
 /// - `main`'s schema is the same with each marked position the integer's schema, but for the
-///   values of `enum`, `const`, `default` and `examples`, and the property named
-///   `x-stated-by`, each as written.
+///   values of `enum`, `const`, `default` and `examples`, each as written, and the property
+///   named `x-stated-by`, which is a property, never the mark, and is kept as written.
 #[test]
 fn a_stated_position_under_each_keyword_is_put_in_and_enum_const_default_and_examples_are_kept() {
     let marked = json!({"x-stated-by": "data_schema"});
