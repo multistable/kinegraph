@@ -161,7 +161,7 @@ Each row says when its first operator is true. A second operator that opens with
 | Source | What it reads |
 |---|---|
 | `input` | the run's input |
-| `steps.<id>.output` | what the node with that id emitted, on a port that reaches the reader. Types §2.2 says on which, where several do |
+| `steps.<id>.output` | what the node with that id emitted, on a port that reaches the reader. Types §2.2 says on which, where several do, and which ports reach the graph's output |
 | `steps.<id>.successful`, `.skipped`, `.upstream_failed` | how that node's firing settled, each as a boolean |
 | `steps.<id>.error` | the error of a firing that failed ([errors](errors.md) §1): a tagged union, told apart by its `type`, of the errors that the node can fail with (errors §5). It is null of any other firing |
 | `now` | the time of the step in which the read is made, as an instant |
@@ -207,7 +207,7 @@ Before any type is looked at, the check refuses a document in which:
 4. an edge or a message edge leaves a port that its node does not have;
 5. an edge enters a trigger or a receive, or a node that is neither has no in-edge;
 6. there is no trigger;
-7. an edge leaves the `error` port of a node that does not say `on_error: continue` (foundations §2.3);
+7. an edge leaves the `error` port of a node that does not say `on_error: continue` (foundations §2.3), or a message edge leaves an `error` port, which is never active, so that the edge could never send (foundations §2.3, §2.5);
 8. a message edge's `to` is not a call node;
 9. `retry` or `timeout_seconds` stands on a node whose kind's work is not done in attempts, `retry` stands on a node of a mounted process, `join`, `when` or `on_error` stands on a receive, which has no firing (foundations §2.5), or `join` or `when` stands on a collect, whose firing neither decides (foundations §2.2);
 10. an expression stands where none may, a slot holds what is not a path, a literal text is a path that opens with `$.` where an expression may stand, or the text of an expression, of a guard in CEL or of a pattern does not parse, or one of them, or a predicate, is past its bound (bounds §2);
