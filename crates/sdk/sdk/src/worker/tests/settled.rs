@@ -163,7 +163,7 @@ async fn briefly(job: Job, config: Order) -> Result<Slip, Failed> {
 /// Scenario: a worker that carries `shop.brief@1`, whose work ends a tenth of a second after it starts, beats every twentieth of a second and waits half a second after a refusal; its first beat gets no reply, the second is answered `go_on`, and the settlement `accepted`; the next `take` is refused for good.
 ///
 /// Expected behavior:
-/// - the work ends while the beat waits: before the beat is asked again;
+/// - the work ends while the beat waits, within the first half of its wait, which a work polled only between the beat's calls does not;
 /// - the worker beats twice, then settles what the work gave, and takes again.
 #[test]
 fn an_attempts_work_runs_on_while_its_beat_waits_to_be_asked_again() {
@@ -200,10 +200,10 @@ fn an_attempts_work_runs_on_while_its_beat_waits_to_be_asked_again() {
         .map(super::desk::Asked::name)
         .collect::<Vec<_>>();
     assert_eq!(names, ["take", "beat", "beat", "settle", "take"]);
-    let work_ended = ENDED.get().unwrap();
+    let work_ended = ENDED.get().unwrap().duration_since(asked[1].at);
     assert!(
-        work_ended < asked[2].at,
-        "the work ended after the beat was asked again"
+        work_ended < Duration::from_millis(250),
+        "the work ended {work_ended:?} after the refused beat, not while the beat waited"
     );
     let settle = &calls(&desk)[3].1;
     assert_eq!(settle["result"], json!({"slip_id": "k1o1"}));

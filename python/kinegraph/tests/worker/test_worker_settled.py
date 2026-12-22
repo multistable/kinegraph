@@ -112,6 +112,9 @@ def test_a_configuration_that_its_model_refuses_is_settled_as_violated(desk: Des
 # When the work of `shop.brief@1` ended.
 ENDED: list[float] = []
 
+# The seconds that the test below waits after a refusal: five times as long as the work.
+WAIT = 0.5
+
 
 @effect("shop.brief@1", examples=EXAMPLES)
 async def briefly(job: Job, config: Order) -> Slip:
@@ -132,11 +135,12 @@ def test_an_attempts_work_runs_on_while_its_beat_waits_to_be_asked_again(
     `take` is refused for good.
 
     Expected behavior:
-    - the work ends while the beat waits: before the beat is asked again;
+    - the work ends while the beat waits, within the first half of its wait, which a work held
+      while the beat waits does not;
     - the worker beats twice, then settles what the work gave, and takes again.
     """
     monkeypatch.setattr(serving, "_BEAT_SECONDS", 0.05)
-    monkeypatch.setattr(serving, "_FIRST_WAIT", 0.5)
+    monkeypatch.setattr(serving, "_FIRST_WAIT", WAIT)
     ENDED.clear()
     ASKED_AT.clear()
     handed = jobs(job("k1", "shop.brief@1"))
@@ -147,5 +151,6 @@ def test_an_attempts_work_runs_on_while_its_beat_waits_to_be_asked_again(
 
     asked = calls(desk)
     assert [name for name, _ in asked] == ["take", "beat", "beat", "settle", "take"]
-    assert ENDED[0] < ASKED_AT[2], "the work ended after the beat was asked again"
+    ended = ENDED[0] - ASKED_AT[1]
+    assert ended < WAIT / 2, f"the work ended {ended} s after the refused beat, not while it waited"
     assert asked[3][1] == {"protocol": 1, "key": "k1", "attempt": 1, "result": {"slip_id": "k1o1"}}
