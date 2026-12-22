@@ -16,17 +16,19 @@
 - **The second stage checks each document stated beside the manifests given, and a kept revision's document beside its own, each parsed again from the text that was kept, leaving out a kept manifest that the parse or the check refuses now;** each finding, the parse's too, is `document_refused`, by the workflows' names, a document with no readable name after. Held by `each_finding_of_a_document_is_document_refused_by_the_workflows_names`, `a_kind_with_no_manifest_given_is_document_refused`, `a_revision_stated_by_its_digest_is_checked_again_beside_its_own_manifests` and `a_kept_text_that_the_parse_refuses_now_is_refused_at_alone`.
 - **`placeholder` and the third stage wait on the check:** it refuses a placeholder, a call, `on_call` and a trigger with a slug as not checked, so each is `document_refused`; each gets its own case where the check takes it. Held by `a_placeholder_and_each_kind_of_the_third_stage_are_refused_at_alone`.
 - **What passes both stages makes what `make` makes of its revisions.** Held by `a_deployment_that_passes_makes_what_make_makes`.
+- **What keeps the deployments judges nothing:** a revision is kept as the texts that were given, and read back byte for byte, so a build judges again whatever it reads. A deployment is kept all of it or none of it, numbered in its space from 1 with no gap, and only over the number that it was judged against; a revision is never changed or dropped, and is found for its own workflow alone. Held by the port's suite, which each adapter passes and `an_adapter_that_keeps_to_the_port_passes` runs, and by `an_adapter_with_a_fault_breaks_its_clause`, which holds the suite to each clause.
 - **Change this file in the change that adds a crate to the context, or a rule of its own.**
 
 ## Map
 
+- `ports/kept-deployments`: the port by which releases keeps the deployments of each space and the revisions that they made live, and reads back what is live, a revision by its digest and the space's workflows; the suite that each adapter passes, and `at_once`, which runs it with no runtime; and, in its tests, `keeping.rs`, an adapter in memory that the tests of its callers include by its path.
 - `domain/deployments`: what a deployment refuses, by its first two stages (deployments §3, §8), and what it makes: the revisions that it states, each a checked graph with its manifests and named by its digest, made live over what is live in a space, with the changes that it makes and what differs in each (deployments §1, §5, §6).
 
 ## Language
 
 Owns the words that [its page](../../../docs/spec/releases.md) lists, each as the page that it names defines it.
 
-Reads from below: what a document names, the check of a document and of a manifest alone, the lock file of manifests, the checked graph, its manifests, the document that the check read and a digest, from graphs' check; a workflow's name, a node's name, a kind with its version, a digest and a finding, from graphs' format; the refusal and its reasons, a change and what differs in it, from releases' format.
+Reads from below: a space's name, from access's format; what a document names, the check of a document and of a manifest alone, the lock file of manifests, the checked graph, its manifests, the document that the check read and a digest, from graphs' check; a workflow's name, a node's name, a kind with its version, a digest and a finding, from graphs' format; the refusal and its reasons, a change and what differs in it, from releases' format.
 
 What it never says, and what it says at a boundary instead, are its page's.
 
@@ -34,4 +36,5 @@ What it never says, and what it says at a boundary instead, are its page's.
 
 ```sh
 cargo test --package kinegraph-deployments  # what a deployment refuses and makes, and the laws D3 and D5
+cargo test --package kinegraph-kept-deployments  # the port's suite, against an adapter that keeps to it and each fault
 ```

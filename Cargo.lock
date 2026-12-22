@@ -691,6 +691,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-kept-deployments"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+ "kinegraph-check",
+ "kinegraph-deployments",
+ "kinegraph-graphs",
+ "kinegraph-releases",
+ "serde_json",
+]
+
+[[package]]
 name = "kinegraph-listen"
 version = "0.1.0-alpha.0"
 dependencies = [
