@@ -33,6 +33,7 @@ import asyncio
 import contextlib
 import http.client
 import io
+import ipaddress
 import json
 import re
 import ssl
@@ -209,16 +210,13 @@ class Server:
         try:
             return cls(address, space, source)
         except _UnusableError as error:
+            what, fix, said = "KINEGRAPH_CREDENTIAL", "set it to the credential alone", "variable"
             if isinstance(source, Path):
                 what = "the file that KINEGRAPH_CREDENTIAL_FILE names"
                 fix = "set KINEGRAPH_CREDENTIAL_FILE to a file that holds the credential alone"
-            else:
-                what, fix = "KINEGRAPH_CREDENTIAL", "set it to the credential alone"
+                said = "file"
             why = f"{what} {error}: {fix}"
-            details = {
-                "source": "file" if isinstance(source, Path) else "variable",
-                "why": str(error),
-            }
+            details = {"source": said, "why": str(error)}
             raise NotStarted(why, reason="credential_unusable", details=details) from error
 
     def credential(self) -> str | None:
@@ -374,11 +372,12 @@ def _address(text: str) -> SplitResult | None:
     try:
         address = urlsplit(text)
         _ = address.port
+        host = address.hostname or ""
+        named = "[" in text or re.fullmatch(r"[a-z0-9]([a-z0-9.-]*[a-z0-9])?", host) is not None
+        # A bracketed host is an IPv6 address alone, where the parse takes other forms too.
+        _ = ipaddress.IPv6Address(host) if "[" in text else None
     except ValueError:
         return None
-    host = address.hostname or ""
-    # A host with a colon is an IPv6 address, which the parse takes only in brackets, and checks.
-    named = ":" in host or re.fullmatch(r"[a-z0-9]([a-z0-9.-]*[a-z0-9])?", host) is not None
     if (
         address.scheme not in {"http", "https"}
         or not named
