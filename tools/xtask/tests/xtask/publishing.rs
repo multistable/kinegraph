@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The publishing jobs of `release.yml`: when they run, and the exact text of what runs while the release is dry.
+//! The publishing jobs of `release.yml`: when they run, and the exact text of what runs while the release is dry; and where each program is built and run.
 
 use crate::workflow::{held, steps};
 
@@ -213,4 +213,41 @@ fn the_release_pull_request_is_opened_as_held() {
         uncommented(&workflow),
         uncommented(include_str!("release-pr.txt"))
     );
+}
+
+/// Returns the line of the head of `job` in `workflow` that starts with `key`, without it.
+fn head_line<'a>(workflow: &'a str, job: &str, key: &str) -> &'a str {
+    let (_, rest) = workflow.split_once(&format!("\n  {job}:\n")).unwrap();
+    let (head, _) = rest.split_once("\n    steps:\n").unwrap();
+    head.lines()
+        .find_map(|line| line.strip_prefix(&format!("    {key}: ")))
+        .unwrap()
+}
+
+/// Each program is built on its platform's builder and run on its runner, and a macOS program is held to its processor and its signature before it is packed.
+///
+/// Scenario: the jobs `build`, `prove` and `prove-musl` of `release.yml` are read, and the steps of `build`.
+///
+/// Expected behavior:
+/// - `build` runs on the matrix's `builder`, and `prove` and `prove-musl` on its `runner`;
+/// - for a macOS target alone, a step after the build and before the packing checks the program's processor by `lipo -archs` and its signature by `codesign --verify`.
+#[test]
+fn a_program_is_built_on_its_builder_and_run_on_its_runner() {
+    let release = held("workflows/release.yml");
+    let runs_on = |job: &str| head_line(&release, job, "runs-on");
+    assert_eq!(
+        [runs_on("build"), runs_on("prove"), runs_on("prove-musl")],
+        [
+            "${{ matrix.builder }}",
+            "${{ matrix.runner }}",
+            "${{ matrix.runner }}"
+        ]
+    );
+    let steps = steps(&release, "build");
+    let at = |text: &str| steps.iter().position(|step| step.contains(text)).unwrap();
+    let checked = steps[at("lipo -archs")];
+    assert!(checked.contains("\n        if: endsWith(matrix.target, '-apple-darwin')\n"));
+    assert!(checked.contains("\n          codesign --verify --verbose \"$program\"\n"));
+    assert!(at("cargo build") < at("lipo -archs"));
+    assert!(at("lipo -archs") < at("package.py platform"));
 }

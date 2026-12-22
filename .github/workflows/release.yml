@@ -219,7 +219,7 @@ jobs:
   build:
     name: build ${{ matrix.target }}
     needs: [plan, bundle, notices]
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ matrix.builder }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -243,6 +243,19 @@ jobs:
           path: ui/bundle/files
       - name: Build the program
         run: cargo build --release --locked --package kinegraph --target "$TARGET"
+      # No run on Apple silicon stands between this build and a development build, and
+      # Apple silicon kills a program whose signature does not hold when it starts. The
+      # linker signs the program, and nothing after `cargo build` changes its bytes.
+      - name: Check that the program is for its target's processor, and that its signature holds
+        if: endsWith(matrix.target, '-apple-darwin')
+        run: |
+          program="target/$TARGET/release/kinegraph"
+          wanted="${TARGET%%-*}"
+          [ "$wanted" != aarch64 ] || wanted=arm64
+          archs="$(lipo -archs "$program")"
+          echo "$program: $archs"
+          [ "$archs" = "$wanted" ] || { echo "::error::$program is for $archs, and its target $TARGET is $wanted"; exit 1; }
+          codesign --verify --verbose "$program"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ needs.plan.outputs.uv }}

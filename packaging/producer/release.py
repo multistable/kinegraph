@@ -12,7 +12,7 @@ import re
 import sys
 import tomllib
 from pathlib import Path
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 RELEASE = ROOT / "packaging" / "release.toml"
@@ -62,10 +62,12 @@ def npm_tag(version: str) -> str:
 
 
 class Platform(TypedDict):
-    """A platform of `release.toml`: its Rust target, GitHub's runner, and its wheel's tags."""
+    """A platform of `release.toml`: its Rust target, GitHub's runner that runs its program,
+    the one that builds it where that is another, and its wheel's tags."""
 
     target: str
     runner: str
+    builder: NotRequired[str]
     npm: str
     wheel: list[str]
 
