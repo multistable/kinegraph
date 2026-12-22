@@ -323,7 +323,9 @@ fn guard(
 }
 
 /// Returns where each subject of the predicate `written` at `at` stands, in the order in which
-/// it is written, as the predicate gives its subjects.
+/// it is written, as the predicate gives its subjects. It walks the written JSON a second time,
+/// beside `guard.rs`'s parse, since a built predicate, as the graph's [`Guard`] holds it, keeps
+/// no place in the document, and finding places is the reads' alone.
 fn subjects(at: &Pointer, written: &Value) -> Vec<Pointer> {
     match written.get("op").and_then(Value::as_str) {
         Some("and" | "or") => {
