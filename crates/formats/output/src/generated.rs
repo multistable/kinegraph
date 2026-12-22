@@ -143,7 +143,7 @@ impl JsonSchema for Rehearsal {
 
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
         json_schema!({
-            "description": "What a rehearsal gives, and the refusal of a scenario that does not fit its document (scenario §6), each under `$defs`. A reply is judged by the definition of its own; either passes this one. Of the cases that the page names, this file states those that a rehearsal gives so far; each other is added with what first gives it (API §9).",
+            "description": "What a rehearsal gives, and the refusal of a scenario that does not fit its document (scenario §6), each under `$defs`. What a rehearsal gives is judged by the definition `Rehearsed`, and a refusal by `ScenarioRefusal`; either passes this one. Of the cases that the page names, this file states those that a rehearsal gives so far; each other is added with what first gives it (API §9).",
             "anyOf": [
                 generator.subschema_for::<Rehearsed>(),
                 generator.subschema_for::<ScenarioRefusal>(),
