@@ -95,7 +95,7 @@ class Window(BaseModel):
 
 
 class Closed(StatedFailure):
-    """The payment desk is closed, and says when it opens."""
+    """The payment desk is closed until it opens again."""
 
     error_type = "shop.closed"
     Details = Window
