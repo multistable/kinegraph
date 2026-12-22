@@ -14,8 +14,8 @@ workspace = true
 
 # `kept-deployments` and `deployed-spaces` are the two ports that it adapts; `access` gives
 # a space's name, `deployments` a revision as it is kept, `graphs` a workflow's name and a
-# digest, and `releases` a workflow as `workflows` lists it. `sqlite` is the door through
-# which it reads SQLite.
+# digest, and `releases` a workflow as `workflows` lists it. `sqlite` is the one crate that
+# names SQLite's library, through which it reads SQLite.
 [dependencies]
 access.workspace = true
 deployed-spaces.workspace = true
