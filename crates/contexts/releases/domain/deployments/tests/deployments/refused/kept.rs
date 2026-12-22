@@ -22,9 +22,9 @@ fn stated_as(found: &Kept, given: Kept) -> Result<(), Unmade> {
     deploy(&stated, &Live::default(), &[given]).map(|_| ())
 }
 
-/// Texts given back under a revision's digest that make another revision make nothing, and are said apart from any refusal: another manifest, another document, or a document of another name.
+/// Texts given back under a revision's digest that are not that revision's make nothing, and are said apart from any refusal: another manifest, another document, or a document of another name, whether the check takes it or refuses it.
 ///
-/// Scenario: a revision of `refunds` that names `shop.pay@1` is kept; a deployment states a document of `alpha` that the check refuses, and then the revision by its digest, and is given back, under that digest, the texts with another manifest of `shop.pay@1`, those of another document of `refunds`, and those of a document of `orders`.
+/// Scenario: a revision of `refunds` that names `shop.pay@1` is kept; a deployment states a document of `alpha` that the check refuses, and then the revision by its digest, and is given back, under that digest, the texts with another manifest of `shop.pay@1`, those of another document of `refunds`, those of a document of `orders`, and those of a document of `orders` that the check refuses.
 ///
 /// Expected behavior:
 /// - each makes nothing, and is `KeptAstray` of `refunds` with the digest stated, and not the refusal of `alpha`.
@@ -43,8 +43,12 @@ fn texts_that_make_another_revision_make_nothing_and_are_no_refusal() {
         document: paying("orders", &json!(1)).to_string(),
         ..found.clone()
     };
+    let other_name_refused = Kept {
+        document: astray("orders").to_string(),
+        ..found.clone()
+    };
 
-    for given in [other_manifest, other_document, other_name] {
+    for given in [other_manifest, other_document, other_name, other_name_refused] {
         assert_eq!(
             stated_as(&found, given.clone()),
             Err(Unmade::KeptAstray {
