@@ -151,7 +151,7 @@ fn reached<'s>(state: &'s runs::State, node: &str) -> &'s runs::Reached {
 #[cfg(test)]
 fn succeeded(ports: &[&str]) -> runs::Reached {
     runs::Reached::Succeeded {
-        active: (ports.iter())
+        ports: (ports.iter())
             .map(|port| graphs::Name((*port).to_owned()))
             .collect(),
     }

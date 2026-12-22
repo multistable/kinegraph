@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """The worker's three calls, `take`, `beat` and `settle`: the body of each, and its reply.
 
-The models are for two things: writing a body, through `Model.written`, and reading a reply that
-the engine wrote. A body that someone else wrote is judged by its schema and never by a model,
-since a model takes text for a number and reads null as left out.
+Beside them, and in no call, stand the details of `secret.not_found` (errors §3.1), as a
+failure's `details` hold them.
+
+The calls' models are for two things: writing a body, through `Model.written`, and reading a
+reply that the engine wrote. A body that someone else wrote is judged by its schema and never by
+a model, since a model takes text for a number and reads null as left out.
 
 Written from `contracts/schemas/worker.v1.json`, and never by hand, by:
 
@@ -98,6 +101,19 @@ class Found(StrEnum):
     """No value at all: a key that is required and not there, or no value where the whole value is meant."""
 
 
+class SecretWhat(StrEnum):
+    """What was not found of a secret. It is written as its word, such as `folder`."""
+
+    folder = "folder"
+    """Nothing names a folder of secrets, or what is named is no folder that the library can enter."""
+    space = "space"
+    """The folder of secrets holds no folder of the job's space that the library can enter."""
+    file = "file"
+    """The space's folder holds no file of the secret's name that the library can read."""
+    text = "text"
+    """The secret's file is not UTF-8."""
+
+
 class Take(Model):
     """The body of `take`."""
 
@@ -181,6 +197,18 @@ class Violation(Model):
     """What the schema, the bound or the rule expected there."""
     found: Found
     """The kind of value that was found there, or `missing` where a required key, or the whole value, is not there."""
+
+
+class SecretNotFound(Model):
+    """The details of `secret.not_found`: the secret, and what of it was not found."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    name: str
+    """The secret's name."""
+    what: SecretWhat
+    """What was not found."""
 
 
 class EffectJob(Model):
@@ -281,4 +309,4 @@ class WorkerCalls(
         | SettleReplyViolated,
         Field(title="WorkerCalls"),
     ]
-    """What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and its reply, each under `$defs`. A body or a reply is judged by the definition of its own; any of them passes this one."""
+    """What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and its reply, each under `$defs`. A body or a reply is judged by the definition of its own; any of them passes this one. Under `$defs` too, and in no call, stand the details of `secret.not_found` (errors §3.1), which a worker's library writes as a failure's `details`."""

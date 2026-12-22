@@ -20,7 +20,6 @@
 //! past it in a lock file. [`LockFile::of`] gathers manifests that were judged alone, and
 //! [`check_lock_file`] those of its list, through one gathering: each kind and version once.
 
-pub(crate) mod config;
 mod effect;
 mod example;
 pub(crate) mod schemas;
@@ -31,8 +30,8 @@ use std::collections::btree_map::Entry;
 use graphs::{Digest, Example, KindAndVersion, KindName, KindVersion};
 use pointer::Pointer;
 use serde_json::{Map, Value};
-use validator::Validator;
 
+use self::effect::Schemas;
 use crate::check::list;
 use crate::digest::digest;
 use crate::findings::{Finding, Findings, Object};
@@ -113,9 +112,10 @@ pub struct Manifest {
     written: Map<String, Value>,
     /// The manifest's digest: the SHA-256 of its canonical form, as written (manifest §5).
     digest: Digest,
-    /// The validator of an effect's `config`, read once, by which a node's literals are held;
-    /// none of a process's or a trigger's, whose `config` is not read.
-    config: Option<Validator>,
+    /// The schemas of an effect's manifest that the validator read once, by which a node's
+    /// literals are held and which its effect hands a run; none of a process's or a trigger's,
+    /// whose schemas are not read.
+    schemas: Schemas,
     /// An effect's examples, which the check held to its schemas, as the formats state one;
     /// none of a process's or a trigger's, whose examples are not read.
     examples: Vec<Example>,
@@ -226,9 +226,10 @@ impl Manifest {
         &self.written
     }
 
-    /// Returns the validator of an effect's `config`, read once; none of another shape's.
-    pub(crate) fn config(&self) -> Option<&Validator> {
-        self.config.as_ref()
+    /// Returns the schemas of an effect's manifest that the validator read once; none of
+    /// another shape's.
+    pub(crate) fn schemas(&self) -> &Schemas {
+        &self.schemas
     }
 
     /// Returns the examples of an effect's manifest, in the order that it writes them, each
@@ -389,12 +390,12 @@ fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> Read {
         }
         kind => kind,
     };
-    let config = match shape {
+    let schemas = match shape {
         Some(Written::Effect) => {
             let namespace = kind.as_ref().and_then(KindName::namespace);
             effect::judge(findings, at, object, namespace)
         }
-        Some(Written::Process | Written::Trigger) | None => None,
+        Some(Written::Process | Written::Trigger) | None => Schemas::default(),
     };
     read.key = kind
         .as_ref()
@@ -409,7 +410,7 @@ fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> Read {
             shape,
             written: object.clone(),
             digest: digest(value),
-            config,
+            schemas,
             examples: match shape {
                 Written::Effect => example::examples(object),
                 Written::Process | Written::Trigger => Vec::new(),

@@ -108,8 +108,9 @@ fn a_schema_that_the_validator_does_not_read_is_refused_where_a_node_states_it()
     assert_eq!(refused, [found(&format!("{at}/type"), draft)]);
     let refused = stating(&data(), &json!({"type": "strin"})).unwrap_err();
     assert_eq!(refused, [found(&format!("{at}/type"), draft)]);
-    let pattern = "A pattern is a regular expression as Rust's \"regex\" crate reads one, which \
-                   has no look-around and no back-reference, and this one is not.";
+    let pattern = "A pattern is a regular expression that Rust's \"regex\" crate builds, which \
+                   has no look-around and no back-reference and is within the size that the crate \
+                   builds, and the crate does not build this one.";
     let ahead = json!({"type": "string", "pattern": "(?=a)"});
     let refused = stating(&data(), &ahead).unwrap_err();
     assert_eq!(refused, [found(&format!("{at}/pattern"), pattern)]);

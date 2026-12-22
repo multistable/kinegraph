@@ -89,7 +89,7 @@ pub enum Reached {
     /// Its work succeeded.
     Succeeded {
         /// The ports that it made active.
-        active: BTreeSet<Name>,
+        ports: BTreeSet<Name>,
     },
     /// It failed.
     Failed {
@@ -119,7 +119,7 @@ impl Reached {
         match self {
             Self::Pending => Phase::Pending,
             Self::Running => Phase::Running,
-            Self::Succeeded { active: _ } => Phase::Succeeded,
+            Self::Succeeded { ports: _ } => Phase::Succeeded,
             Self::Failed { error: _ } => Phase::Failed,
             Self::Skipped => Phase::Skipped,
             Self::UpstreamFailed => Phase::UpstreamFailed,

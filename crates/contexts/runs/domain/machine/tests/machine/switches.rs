@@ -270,7 +270,7 @@ fn where_no_case_holds_the_default_port_is_active_or_none_is() {
     assert_eq!(
         reached(&state, "c"),
         &Reached::Succeeded {
-            active: BTreeSet::new()
+            ports: BTreeSet::new()
         }
     );
     assert_eq!(tokens(&state, "c"), Vec::<&Token>::new());

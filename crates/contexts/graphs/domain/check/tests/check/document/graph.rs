@@ -2,12 +2,13 @@
 //! What a graph shows of the document that the check took: its nodes in order, each with its
 //! shape and its ports, its edges by the nodes and ports that they join, each node's join and
 //! what its failure does as they hold, each guard and each value that may be an expression by
-//! its form, and a schema as the document writes it; and that a document with a finding gives no
-//! graph.
+//! its form, and a schema as the document writes it, with the validator that the check read it
+//! with; and that a document with a finding gives no graph.
 
 use graphs::{Join, Name, OnError};
-use kinegraph_check::{Node, Shape};
+use kinegraph_check::{Graph, Node, Shape, Trigger};
 use serde_json::{Value, json};
+use validator::Unmet;
 
 use crate::document::{changed, checked, document, form, found, guarded};
 
@@ -229,4 +230,55 @@ fn a_node_s_edges_come_in_the_document_s_order_with_their_guards() {
     assert_eq!(leaving("small"), ["done", "hold"]);
     assert_eq!(leaving("large"), ["hold"]);
     assert_eq!(leaving("main"), Vec::<String>::new());
+}
+
+/// Returns the trigger `start` of `graph`.
+fn start(graph: &Graph) -> &Trigger {
+    let Some(Shape::Trigger(start)) = graph.node(&name("start")).map(Node::shape) else {
+        panic!("start is no trigger");
+    };
+    start
+}
+
+/// Returns where in its schema each keyword stands that a value does not meet, of `unmet`.
+fn keywords(unmet: Vec<Unmet>) -> Vec<String> {
+    (unmet.into_iter())
+        .map(|unmet| unmet.keyword_at.as_str().to_owned())
+        .collect()
+}
+
+/// A graph gives the validator that the check read its `input_schema` with, once, and its start
+/// that of its `event_schema`, each where the document writes it; two starts whose event schemas
+/// are written apart are not equal.
+///
+/// Scenario: the document's `input_schema` requires `cents`, and the start's `event_schema`
+/// requires `order_id`; then the document writes neither; then the start's `event_schema` is
+/// `{}`.
+///
+/// Expected behavior:
+/// - the input's validator refuses `{}`, by `required`, and takes `{"cents": 1}`; the event's
+///   refuses `{}`, by `required`, and takes `{"order_id": "o1"}`;
+/// - then neither is given;
+/// - the start of `{}` is not the start that requires `order_id`.
+#[test]
+fn a_graph_gives_the_validators_of_its_input_s_and_its_event_s_schemas() {
+    let required = |key: &str| json!({"type": "object", "required": [key]});
+    let input = changed(document(), "/input_schema", Some(required("cents")));
+    let event = json!({"event_schema": required("order_id")});
+    let graph = checked(&changed(input, "/nodes/0/with", Some(event))).unwrap();
+    let input = graph.input_validator().unwrap();
+    assert_eq!(keywords(input.unmet(&json!({}))), ["/required"]);
+    assert_eq!(keywords(input.unmet(&json!({"cents": 1}))), [""; 0]);
+    let event = start(&graph).event_validator().unwrap();
+    assert_eq!(keywords(event.unmet(&json!({}))), ["/required"]);
+    assert_eq!(keywords(event.unmet(&json!({"order_id": "o1"}))), [""; 0]);
+    let neither = checked(&changed(document(), "/input_schema", None)).unwrap();
+    assert!(neither.input_validator().is_none());
+    assert!(start(&neither).event_validator().is_none());
+    let any = changed(
+        document(),
+        "/nodes/0/with",
+        Some(json!({"event_schema": {}})),
+    );
+    assert_ne!(start(&checked(&any).unwrap()), start(&graph));
 }

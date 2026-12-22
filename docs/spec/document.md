@@ -210,13 +210,13 @@ Before any type is looked at, the check refuses a document in which:
 7. an edge leaves the `error` port of a node that does not say `on_error: continue` (foundations §2.3), or a message edge leaves an `error` port, which is never active, so that the edge could never send (foundations §2.3, §2.5);
 8. a message edge's `to` is not a call node;
 9. `retry` or `timeout_seconds` stands on a node whose kind's work is not done in attempts, `retry` stands on a node of a mounted process, `join`, `when` or `on_error` stands on a receive, which has no firing (foundations §2.5), or `join` or `when` stands on a collect, whose firing neither decides (foundations §2.2);
-10. an expression stands where none may, a slot holds what is not a path, a literal text is a path that opens with `$.` where an expression may stand, or the text of an expression, of a guard in CEL or of a pattern does not parse, or one of them, or a predicate, is past its bound (bounds §2);
+10. an expression stands where none may, a slot holds what is not a path, a literal text is a path that opens with `$.` where an expression may stand, or the text of an expression, of a guard in CEL or of a predicate's pattern does not parse, or one of them, or a predicate, is past its bound (bounds §2);
 11. a secret is read anywhere but as the whole of an expression in the configuration of an effect or a process, or a position that takes a secret alone holds anything but such a read, or a secret's name is not written as a space's name is (§4);
 12. an expression makes a function, names one that it may not, writes `??` or `?:`, or uses `$toMillis` otherwise than as a call that writes one argument between its parentheses and stands nowhere in the right operand of a `~>`, or a guard in CEL calls a function that is not of CEL's standard definitions (§4);
 13. `non_retryable_error_types` names an error type that no attempt of the node can fail with ([errors](errors.md) §5);
 14. a trigger's `input_mapping` reads a source other than `event`, or `event` is read anywhere but there and in a trigger's `key` (§4, §5).
 
-The foundations add what the check refuses of regions and of joins (§2.1, §2.2), and the types page what it refuses of reads and of fit. The check reports every finding, in the form that types §3 states.
+The foundations add what the check refuses of regions and of joins (§2.1, §2.2), and the types page what it refuses of schemas, of reads and of fit. The check reports every finding, in the form that types §3 states.
 
 Two laws of the foundations are this page's to explain: a document that is written and read back is itself (L15), and a reference is legal exactly when it names an ancestor (L16).
 
