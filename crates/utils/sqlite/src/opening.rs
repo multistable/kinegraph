@@ -9,14 +9,11 @@ use rusqlite::{Connection, ErrorCode, OpenFlags};
 
 use crate::fault::{Fault, fault, held};
 
-/// How many times a connection asks for the write-ahead log while the database is busy. Connections that open a new file at once each ask to switch its journal, and SQLite answers all but one busy at once, with no wait; asked again, the journal is the log already.
-const ATTEMPTS: u32 = 3;
-
 /// Opens the SQLite database in the file at `path`, which is there, with its settings; a connection waits `busy` for a lock that another holds, in whole milliseconds and at most 2^31 − 1 of them.
 ///
 /// # Errors
 ///
-/// [`Fault::Missing`] where no file is at `path`, and none is made. [`Fault::NotADatabase`] where the file is no SQLite database, or is damaged; [`Fault::Refused`] where the system refuses its reading or its writing; [`Fault::Busy`] where another connection holds it locked for longer than `busy`; [`Fault::Unsettled`] where a setting reads back as another value; [`Fault::Failed`] where SQLite fails otherwise.
+/// [`Fault::Missing`] where no file is at `path`, and none is made. [`Fault::NotADatabase`] where the file is no SQLite database, or is damaged; [`Fault::Refused`] where the system refuses its reading or its writing; [`Fault::Busy`] where another connection holds it locked for longer than `busy`, or, as the file is switched to the write-ahead log, takes its write lock again in the instant after this one waited for it; [`Fault::Unsettled`] where a setting reads back as another value; [`Fault::Failed`] where SQLite fails otherwise.
 pub fn open(path: &Path, busy: Duration) -> Result<Connection, Fault> {
     let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let connection = opened(path, flags, Fault::Missing)?;
@@ -72,14 +69,7 @@ fn settle(connection: &Connection, busy: Duration) -> Result<(), Fault> {
     connection
         .pragma_update(None, "busy_timeout", milliseconds)
         .map_err(|error| fault(&error))?;
-    let mut journal = logged(connection);
-    for _ in 1..ATTEMPTS {
-        if journal != Err(Fault::Busy) {
-            break;
-        }
-        journal = logged(connection);
-    }
-    held("journal_mode", &journal?, "wal")?;
+    held("journal_mode", &journal(connection)?, "wal")?;
     connection
         .pragma_update(None, "synchronous", "FULL")
         .map_err(|error| fault(&error))?;
@@ -93,6 +83,21 @@ fn settle(connection: &Connection, busy: Duration) -> Result<(), Fault> {
 }
 
 /// Asks for the write-ahead log, and returns the journal that the database then has.
+///
+/// On a file in the rollback journal, the switch writes the file's header, and SQLite answers it busy at once, asking no busy handler, where another connection holds the write lock: among others, one that switches the same new file at the same time. So where it is answered busy, the connection waits for the write lock by beginning a transaction that takes it, which waits the busy time, ends that transaction, and asks once more. The second ask finds the log already there, or the write lock free, unless another connection took it again in the instant between, and then it is answered busy.
+fn journal(connection: &Connection) -> Result<String, Fault> {
+    match logged(connection) {
+        Err(Fault::Busy) => {
+            connection
+                .execute_batch("BEGIN IMMEDIATE; ROLLBACK")
+                .map_err(|error| fault(&error))?;
+            logged(connection)
+        }
+        answer => answer,
+    }
+}
+
+/// Asks for the write-ahead log once, and returns the journal that the database then has.
 fn logged(connection: &Connection) -> Result<String, Fault> {
     connection
         .pragma_update_and_check(None, "journal_mode", "wal", |row| row.get(0))

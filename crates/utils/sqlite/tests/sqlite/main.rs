@@ -8,4 +8,6 @@ mod moving;
 #[cfg(test)]
 mod opening;
 #[cfg(test)]
+mod waiting;
+#[cfg(test)]
 mod writing;

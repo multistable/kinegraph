@@ -14,7 +14,7 @@ pub enum Fault {
     NotADatabase,
     /// The system refuses the reading or the writing of the file that is there.
     Refused,
-    /// Another connection held the database locked for longer than the busy time.
+    /// Another connection held the database locked for longer than the busy time; or, as a file is switched to the write-ahead log, took its write lock again in the instant after this connection had waited for it.
     Busy,
     /// A setting that the connection was given reads back as another value, so that a commit on it might be answered before it is kept.
     Unsettled {
