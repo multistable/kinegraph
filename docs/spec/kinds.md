@@ -31,7 +31,7 @@ The sections below give each kind the ports that it emits on. A node of every ki
 | `value` | what to work out | an expression | required |
 | `value_schema` | a schema that states the value's type, where the check cannot work it out (types §2.4) | a literal | |
 
-`main` emits an exact object with one key, `value`. Where the expression gives no value, the key is left out (types §2.6), and the check knows a read of it as one that may be missing. An expression that fails when it runs fails the firing, with `expression.failed` ([errors](errors.md) §3.1). Where `value_schema` is stated, the engine validates the value against it (types §2.5), and an expression that gives no value does not pass. Where the check works out the value's type and `value_schema` is stated too, the type that it works out fits `value_schema` (types §2.3), and `value` has the type that `value_schema` states.
+`main` emits an exact object with one key, `value`. Where the expression gives no value, the key is left out (types §2.6), and the check knows a read of it as one that may be missing. An expression that fails when it runs fails the firing, with `expression.failed` ([errors](errors.md) §3.1). Where `value_schema` is stated, the engine validates the value against it (types §2.5), and an expression that gives no value does not pass. `value` then has the type that `value_schema` states, whatever type the check works out for the expression: the check does not hold the one to the other, and the validation is what holds. Where `value_schema` is left out, `value` has the type that the check works out (types §2.4).
 
 ### switch
 

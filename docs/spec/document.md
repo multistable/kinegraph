@@ -168,7 +168,7 @@ Each row says when its first operator is true. A second operator that opens with
 | `run` | the run, an exact object with four keys, each always there: its `id`, a text; the `revision` that it runs, a text; `started_at`, the instant at which it started; and its `depth`, an integer, which counts the calls above it |
 | `space` | the name of the run's space |
 | `secrets.<name>` | a secret, by name, which is written as a space's name is ([principals](principals.md) §1). The machine carries the name alone, so a secret is read only where the work is done outside the machine (below) |
-| `event` | a trigger's event. A trigger's `input_mapping` reads it (§5), and so does the `key` of a trigger at the door ([starts](starts.md) §4), and nothing else |
+| `event` | a trigger's event. A trigger's `input_mapping` reads it (§5), and so does the `key` of a trigger that takes one ([starts](starts.md) §4.1, [providers](providers.md) §2), and nothing else |
 
 A read of a secret is the whole of an expression, as in `{"$expr": "secrets.shop_key"}`, and it stands in the configuration of a node whose work is done outside the machine: an effect or a process. The machine has no value to work anything out with, so it reads a secret nowhere else: not inside a longer expression, not in a template or a guard, and not in the configuration of a node whose work the machine does itself. The position has the type text, and the library that the work is written with fills it: a worker's, or that of a mounted process ([worker](worker.md) §2, §5). A position that its kind's manifest says takes a secret alone holds such a read and nothing else ([manifest](manifest.md) §2).
 
@@ -214,7 +214,7 @@ Before any type is looked at, the check refuses a document in which:
 11. a secret is read anywhere but as the whole of an expression in the configuration of an effect or a process, or a position that takes a secret alone holds anything but such a read, or a secret's name is not written as a space's name is (§4);
 12. an expression makes a function, names one that it may not, writes `??` or `?:`, or uses `$toMillis` otherwise than as a call that writes one argument between its parentheses and stands nowhere in the right operand of a `~>`, or a guard in CEL calls a function that is not of CEL's standard definitions (§4);
 13. `non_retryable_error_types` names an error type that no attempt of the node can fail with ([errors](errors.md) §5);
-14. a trigger's `input_mapping` reads a source other than `event`, or `event` is read anywhere but there and in the `key` of a trigger at the door (§4, §5).
+14. a trigger's `input_mapping` reads a source other than `event`, or `event` is read anywhere but there and in a trigger's `key` (§4, §5).
 
 The foundations add what the check refuses of regions and of joins (§2.1, §2.2), and the types page what it refuses of reads and of fit. The check reports every finding, in the form that types §3 states.
 

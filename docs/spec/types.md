@@ -59,7 +59,7 @@ A schema may say more than a type:
 - Any other keyword that can refuse a value says what the language cannot: a union with no tag, `allOf`, `not`, `if`, a name that leads back to itself.
 - A keyword that only describes refuses no value and is no part of a type: a title, a description, a default. So is `format`, which the engine never asserts.
 
-Each keyword only narrows what a schema takes. So the check may leave a keyword out and still be right: it then reckons with more values than the schema takes, never with fewer. For a value that is read, that is safe as it stands. For a destination, the run closes the gap, because it validates the value against the whole schema as the value enters (§2.5). So the check reads the keywords of the language and leaves the rest to the run. A position with no keyword of the language is `unknown`.
+Each keyword only narrows what a schema takes. So the check may leave a keyword out and still be right: it then reckons with more values than the schema takes, never with fewer. For a value that is read, that is safe as it stands. For a destination, the run closes the gap, because it validates the value against the whole schema as the value enters (§2.5). So the check reads the keywords of the language and leaves the rest to the run. A literal is the one value that the check has in hand, and it validates a literal against the whole schema at its position ([document](document.md) §4). A position with no keyword of the language is `unknown`.
 
 Two keywords of the language speak of what a neighbour leaves over, and the check reads each only where that neighbour is absent:
 
@@ -124,7 +124,7 @@ Whether a read may be missing is no part of its type. It shows in the object tha
 
 Three values a document writes whole, with no object around them whose schema could let them go: the graph's `output`, a trigger's `input_mapping` and a message edge's `payload`. Nothing can leave such a value out, so it has to be there. The check refuses one whose tree may be missing, as it refuses a read at a key that its destination requires. In a run where one gives no value all the same, as where its type is `unknown`, it cannot be worked out, and the page that states it says what follows. What those pages say of the value left out, they say of a document that does not write it, and of nothing else.
 
-A refinement is no part of fit. Where a destination has a refinement, the check answers for the type, and the run validates the value against the refinement as it enters (§2.5).
+A refinement is no part of fit. Where a destination has a refinement, the check answers for the type, and the run validates the value against the refinement as it enters (§2.5). A literal is validated against the refinement by the check too, as against every keyword at its position (§2.1).
 
 So `unknown` flows only into a destination that takes any value. A value that the check knows nothing about never reaches a field that expects a type: the author states its type first. A guard is the one exception, and it is validated when it runs (§2.4).
 
@@ -164,7 +164,7 @@ Arithmetic takes numbers, an ordering takes two numbers or two texts, a test of 
 
 An expression can still fail when it runs, as where a function is given text that it cannot read as a number. It then fails the firing that it feeds, with `expression.failed` ([errors](errors.md) §3.1).
 
-Where the answer is `unknown` and something reads into the result, rule 3 of §2.2 applies: the author states the result's type on the node that carries the expression, and the engine validates the result against it. A stated type promises a value: the position that it states is required, so a result that is not there does not pass. A transform states it in `value_schema` ([kinds](kinds.md) §2). The configuration of any other node has no field that states the type of what one of its expressions gives: where such an expression gives `unknown` and its position expects a type, the author works the value out in a transform that states `value_schema`, and reads it from there.
+Where the answer is `unknown` and something reads into the result, rule 3 of §2.2 applies: the author states the result's type on the node that carries the expression, and the engine validates the result against it. A stated type promises a value: the position that it states is required, so a result that is not there does not pass. A transform states it in `value_schema` ([kinds](kinds.md) §2). Where the node that carries the expression has no field that states its type, as an effect has none, the author works the value out in a transform before that node, states `value_schema` there, and reads the transform's `value`. A trigger has no node before it, and its `input_mapping` reads `event` alone ([document](document.md) §5): what the mapping gives has to have a type that the check works out from the event's schema.
 
 A guard is a destination that takes a boolean. The check refuses a guard whose tree gives another type, "a boolean or null" included, and a guard whose tree may be missing. Where the tree gives `unknown`, the guard is its own stated type, since a guard has nowhere else to state one: its result is validated as a boolean when it runs, and a guard that gives anything else, or no value, fails what it guards, as a guard that cannot be evaluated does: with `expression.failed`.
 
