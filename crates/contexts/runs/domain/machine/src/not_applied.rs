@@ -73,7 +73,7 @@ pub enum NotCarriedOut {
         /// The node.
         node: Name,
     },
-    /// A schema that an effect's kind states and that the validator cannot read, as one in a draft that it does not read, or with a reference that does not resolve inside it (types §2.5). The check judges that of `config` alone so far; once it judges it of every schema of a kind, it refuses such a kind, and this case goes.
+    /// A schema that an effect's kind states and that the validator cannot read, as one in a draft that it does not read, or with a reference that does not resolve inside it (types §2.5). A checked graph gives none, since the check refuses such a kind, so this case is never met.
     Schema {
         /// The node.
         node: Name,

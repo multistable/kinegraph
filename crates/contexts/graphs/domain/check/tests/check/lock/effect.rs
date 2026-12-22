@@ -5,7 +5,7 @@
 
 use serde_json::json;
 
-use super::{lock_file, refused, refused_with, taken_with};
+use super::{checked, lock_file, refused, refused_with, taken_with};
 use crate::document::{changed, found};
 
 /// An effect's manifest takes its fields and no other, states the required ones, and is of the
@@ -155,13 +155,16 @@ fn an_error_type_that_the_engine_makes_is_refused_among_a_kind_s_failures() {
 /// Each failure is named by an error type that opens with the kind's namespace, and states its
 /// description, and the schema of its details is an object's.
 ///
-/// Scenario: `failures` is a list; a failure is named `busy`, `shop.Busy` or `billing.busy`; a
-/// failure holds a field `x`, leaves out its description, gives a description of 7, or gives
-/// details of a text; and, in a lock file that is taken, details of an object.
+/// Scenario: `failures` is a list; a failure is named `busy`, `shop.Busy` or `billing.busy`; of
+/// the kind `shop.eu.refund`, whose namespace is `shop`, a failure is named `shop.busy` or
+/// `eu.busy`; a failure holds a field `x`, leaves out its description, gives a description of
+/// 7, or gives details of a text; and, in a lock file that is taken, details of an object.
 ///
 /// Expected behavior:
 /// - each finding where the fault is: the name, the field, the failure where its description is
-///   left out, the description that is no text, or the details.
+///   left out, the description that is no text, or the details;
+/// - of `shop.eu.refund`, `shop.busy` is taken and `eu.busy` is refused: a namespace is what
+///   stands before a kind's first dot.
 #[test]
 fn a_failure_is_named_by_an_error_type_of_the_kind_s_namespace() {
     let at = "/kinds/0/failures";
@@ -181,7 +184,19 @@ fn a_failure_is_named_by_an_error_type_of_the_kind_s_namespace() {
     let at = "/kinds/0/failures/billing.busy";
     let message =
         "A kind's own error type opens with its namespace, \"shop\", and this one does not.";
-    assert_eq!(refused_with(at, Some(failure)), [found(at, message)]);
+    assert_eq!(
+        refused_with(at, Some(failure.clone())),
+        [found(at, message)]
+    );
+    let regional = changed(lock_file(), "/kinds/0/kind", Some(json!("shop.eu.refund")));
+    let named = |name: &str| {
+        let at = format!("/kinds/0/failures/{name}");
+        let alone = changed(regional.clone(), "/kinds/0/failures", Some(json!({})));
+        changed(alone, &at, Some(failure.clone()))
+    };
+    assert!(checked(&named("shop.busy")).is_ok());
+    let at = "/kinds/0/failures/eu.busy";
+    assert_eq!(refused(&named("eu.busy")), [found(at, message)]);
     let at = "/kinds/0/failures/shop.busy";
     let message = "A failure takes no field \"x\".";
     assert_eq!(
