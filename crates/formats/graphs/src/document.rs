@@ -107,7 +107,7 @@ pub enum OnError {
 }
 
 /// How a node's work is tried again (document §2). A field that is left out takes what the kind's manifest says, and where it says nothing, the value that the document page gives.
-#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]
 pub struct Retry {
     /// How many attempts the work gets. `1` means that it is never tried again.

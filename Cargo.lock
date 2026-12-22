@@ -788,6 +788,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-sdk"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "jsonschema",
+ "kinegraph-check",
+ "kinegraph-graphs",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "kinegraph-settings"
 version = "0.1.0-alpha.0"
 dependencies = [

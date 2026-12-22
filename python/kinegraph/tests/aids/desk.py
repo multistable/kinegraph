@@ -8,7 +8,9 @@ JSON body, as a worker's client reads it: by the schema of the call's reply wher
 `200`, and of a problem where it is another, whatever its `Content-Type`. A test that it served
 fails with each fault, by the call's name and the pointer of the fault. Each file of the server's
 tests serves it. Beside it stand a beat asked of a server, a server's problem and the header sent
-beside it, and the variable that names a credential's file.
+beside it, the problem `unavailable` that more than one file sends, the two replies that more than
+one file gives it, a `beat`'s `go_on` and a `settle`'s `accepted`, and the variable that names a
+credential's file.
 """
 
 import asyncio
@@ -208,6 +210,16 @@ def replied(status: int, content: bytes, *headers: tuple[str, str]) -> Reply:
 def answered(status: int, value: JsonValue, *headers: tuple[str, str]) -> Reply:
     """Returns a reply of a status and a JSON body."""
     return replied(status, json.dumps(value).encode(), *headers)
+
+
+# A server's refusal of a call as `unavailable`: the body of its 503.
+UNAVAILABLE = problem(503, "transient", "unavailable")
+
+# The reply to a `beat` that says `go_on`: the worker goes on with the attempt.
+GO_ON = answered(200, {"verdict": "go_on"})
+
+# The reply to a `settle` that says `accepted`: the attempt is settled as the worker said.
+ACCEPTED = answered(200, {"verdict": "accepted"})
 
 
 def raw(data: bytes) -> Reply:

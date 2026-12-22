@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import NoReturn
 
 import pytest
-from desk import Desk, answered, beat, serving
+from desk import GO_ON, Desk, beat, serving
 
 from kinegraph import server
 from kinegraph.describe import Context
@@ -74,7 +74,7 @@ def test_an_https_server_is_verified_against_this_machines_certificates(
     - the second is answered.
     """
     desk, certificate = local
-    desk.replies.append(answered(200, {"verdict": "go_on"}))
+    desk.replies.append(GO_ON)
     monkeypatch.delenv("SSL_CERT_FILE", raising=False)
 
     refused = beat(Server.told(desk.address, "shop", {}))
@@ -102,7 +102,7 @@ def test_a_trusted_certificate_of_another_name_is_not_verified(
     - the server is asked nothing.
     """
     desk, certificate = elsewhere
-    desk.replies.append(answered(200, {"verdict": "go_on"}))
+    desk.replies.append(GO_ON)
     monkeypatch.setenv("SSL_CERT_FILE", str(certificate))
 
     refused = beat(Server.told(desk.address, "shop", {}))

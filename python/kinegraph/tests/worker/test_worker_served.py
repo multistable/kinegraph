@@ -12,7 +12,7 @@ import time
 from http.server import BaseHTTPRequestHandler
 
 import pytest
-from desk import PROBLEM, Desk, Reply, answered, late, problem, raw
+from desk import ACCEPTED, GO_ON, PROBLEM, UNAVAILABLE, Desk, Reply, answered, late, problem, raw
 from jobs import ASKED_AT, ENDING, NAMED, beat, by_call, calls, instant, job, jobs, take
 from pydantic import JsonValue
 from shop import EXAMPLES, ORDER, Order, Slip
@@ -160,9 +160,8 @@ def test_an_attempt_that_its_beat_ends_is_cancelled_and_holds_its_slot_until_its
     - the work is cancelled once, and the worker says why;
     - the next `take` is asked only once the work has ended.
     """
-    go_on = answered(200, {"verdict": "go_on"})
     ended = answered(200, {"verdict": verdict})
-    desk.replies += by_call(take=[jobs(job("k1", "shop.wait@1")), ENDING], beat=[go_on, ended])
+    desk.replies += by_call(take=[jobs(job("k1", "shop.wait@1")), ENDING], beat=[GO_ON, ended])
 
     served(desk, waits)
 
@@ -190,7 +189,7 @@ def test_an_attempt_past_its_deadline_is_cancelled(
     def handed_out(clerk: BaseHTTPRequestHandler) -> None:
         jobs(job("k1", "shop.wait@1", instant(0.2)))(clerk)
 
-    go_on = [answered(200, {"verdict": "go_on"})] * 40
+    go_on = [GO_ON] * 40
     desk.replies += by_call(take=[late(0.2, handed_out), ENDING], beat=go_on)
 
     served(desk, waits)
@@ -212,7 +211,7 @@ def test_a_worker_of_two_slots_takes_two_jobs_and_does_them_at_once(desk: Desk) 
     - its first `take` asks for two jobs;
     - both attempts start before either ends, and each is settled.
     """
-    settled = [answered(200, {"verdict": "accepted"})] * 2
+    settled = [ACCEPTED] * 2
     handed = jobs(job("k1", "shop.pair@1"), job("k2", "shop.pair@1"))
     desk.replies += by_call(take=[handed, late(0.3, ENDING)], settle=settled)
 
@@ -236,9 +235,7 @@ def test_a_take_that_the_server_has_no_room_for_is_asked_at_once_without_a_hold(
     - the second `take` asks for no hold, at once: within half a second of the first;
     - the third holds again, once the refusal's second has passed.
     """
-    unavailable = answered(
-        503, problem(503, "transient", "unavailable"), PROBLEM, ("Retry-After", "1")
-    )
+    unavailable = answered(503, UNAVAILABLE, PROBLEM, ("Retry-After", "1"))
     desk.replies += by_call(take=[unavailable, jobs(), ENDING])
 
     served(desk)
@@ -261,7 +258,7 @@ def test_a_take_that_holds_nothing_and_is_refused_as_unavailable_waits_as_any_re
     - the worker says once that it waits, and once that the call is answered again;
     - the fourth holds again.
     """
-    unavailable = answered(503, problem(503, "transient", "unavailable"), PROBLEM)
+    unavailable = answered(503, UNAVAILABLE, PROBLEM)
     desk.replies += by_call(take=[unavailable, unavailable, jobs(), ENDING])
 
     served(desk)
@@ -291,7 +288,7 @@ def test_a_take_said_to_wait_is_said_answered_once_across_the_take_asked_at_once
     - the worker says once that it waits, and once that it is answered, after the two refusals
       from the one that it said; then the count starts again, and the next wait is said anew.
     """
-    unavailable = answered(503, problem(503, "transient", "unavailable"), PROBLEM)
+    unavailable = answered(503, UNAVAILABLE, PROBLEM)
     desk.replies += by_call(take=[raw(b""), unavailable, jobs(), raw(b""), jobs(), ENDING])
 
     served(desk)
@@ -463,8 +460,7 @@ def test_work_cancelled_where_the_worker_did_not_ask_fails_its_attempt_as_crashe
       message that says the code ended cancelled unasked;
     - the worker says so, and takes again.
     """
-    accepted = answered(200, {"verdict": "accepted"})
-    desk.replies += by_call(take=[jobs(job("k1", "shop.quit@1")), ENDING], settle=[accepted])
+    desk.replies += by_call(take=[jobs(job("k1", "shop.quit@1")), ENDING], settle=[ACCEPTED])
 
     served(desk, quits)
 
