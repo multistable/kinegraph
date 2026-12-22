@@ -88,7 +88,7 @@ pub(crate) fn timeout(findings: &mut Findings, at: &Pointer, timeout: &Value) {
 }
 
 /// Returns whether `value` is a whole number from `least` to `most`, compared as a double.
-fn whole(value: &Value, least: f64, most: f64) -> bool {
+pub(crate) fn whole(value: &Value, least: f64, most: f64) -> bool {
     value
         .as_f64()
         .is_some_and(|number| number.fract() == 0.0 && (least..=most).contains(&number))
