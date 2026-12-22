@@ -52,7 +52,10 @@ fn not_checked(name: &str) -> String {
     format!(
         "This build does not check whether this call of ${name} takes the whole of what the \
          expression is given for its first argument, which the types of its arguments decide \
-         (types §2.4)."
+         (types §2.4). Written as a step after the value that it works on, with the arguments \
+         after the first, as in input.text.${name}(…), it takes that value and not the whole, \
+         and a read in its arguments starts within that value, so a source is read there after \
+         $$."
     )
 }
 
@@ -254,22 +257,26 @@ fn a_call_at_the_whole_names_its_function_and_does_not_take_that_whole() {
     );
 }
 
-/// Until reads are typed, a read may hold any value of JSON or none, and a call at the whole
-/// whose answer turns on that is refused as not checked; one whose answer does not is taken
+/// Until reads and what the mechanism gives as anything are typed, a call at the whole whose
+/// answer turns on such an argument is refused as not checked, with the way to write it as a
+/// step after its value; one whose answer does not is taken, and so is each written that way
 /// (types §2.4).
 ///
 /// Scenario: `b`'s value calls, over `input.p` and `input.q`, `$substring(p, 0, 3)`,
 /// `$uppercase(p)`, `$round(p)`, `$number(p)`, `$string(p)`, `$toMillis(p)`, `$split(p, ",")`,
 /// `$pad(p, 5)`, `$formatNumber(p, "#")`, `$contains(p, "a")`, `$replace(p, "a", "b")`,
 /// `$match(p, /re/)`, `$lookup(p, "k")`, `$exists(p)`, `$each(p)`, `$string(now)` and
-/// `$number("x")`; and
-/// `$substring(p, 2)`, `$fromMillis(p)`, `$fromMillis(p, "[Y]")`, `$pad(p, q)`,
-/// `$formatNumber(p, q)`, `$split(p, q)` and `$replace(p, "a", q)`.
+/// `$number("x")`; then each function refused below, written as a step after `input.p` with
+/// `$$.input.q` for `q`; and `$substring(p, 2)`, `$fromMillis(p)`, `$fromMillis(p, "[Y]")`,
+/// `$pad(p, q)`, `$formatNumber(p, q)`, `$split(p, q)`, `$replace(p, "a", q)`,
+/// `$substring($string(1), 2)` and `$substring($uppercase(p), 2)`.
 ///
 /// Expected behavior:
-/// - each of the last seven is refused as not checked, naming its function;
+/// - each of the last nine is refused as not checked, naming its function, the last two since a
+///   call is an argument that this build does not type;
 /// - nothing of the first seventeen, whose arguments fit their parameters from the first for
-///   every type that they may hold, or from the second for none: a read is never a function.
+///   every type that they may hold, or from the second for none: a read is never a function;
+/// - nothing of the seven written as a step.
 #[test]
 fn a_call_whose_arguments_types_decide_whether_it_takes_the_whole_is_refused_as_not_checked() {
     let decided = [
@@ -290,6 +297,13 @@ fn a_call_whose_arguments_types_decide_whether_it_takes_the_whole_is_refused_as_
         "$each(input.p)",
         "$string(now)",
         "$number(\"x\")",
+        "input.p.$substring(2)",
+        "input.p.$fromMillis()",
+        "input.p.$fromMillis(\"[Y]\")",
+        "input.p.$pad($$.input.q)",
+        "input.p.$formatNumber($$.input.q)",
+        "input.p.$split($$.input.q)",
+        "input.p.$replace(\"a\", $$.input.q)",
     ];
     let undecided = [
         ("$substring(input.p, 2)", "substring"),
@@ -299,6 +313,8 @@ fn a_call_whose_arguments_types_decide_whether_it_takes_the_whole_is_refused_as_
         ("$formatNumber(input.p, input.q)", "formatNumber"),
         ("$split(input.p, input.q)", "split"),
         ("$replace(input.p, \"a\", input.q)", "replace"),
+        ("$substring($string(1), 2)", "substring"),
+        ("$substring($uppercase(input.p), 2)", "substring"),
     ];
     let texts: Vec<&str> = (decided.iter().copied())
         .chain(undecided.iter().map(|(text, _)| *text))

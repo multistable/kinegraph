@@ -5,9 +5,17 @@
 //! whole, and `%` stands nowhere, as [`Expression::whole`] tells each place that takes a value
 //! whole. A call that stands at the whole is written by the own name of one of `JSONata`'s
 //! functions, and does not take the whole for its first argument, as its
-//! [`jsonata::Signature`] answers from what each argument may hold ([`holds`]). Where the answer
-//! turns on what a read holds, which this build does not type, the call is refused as not
-//! checked. `steps` alone is no source, and neither is a node: [`stops`] judges a read that
+//! [`jsonata::Signature`] answers from what each argument may hold ([`holds`]). The call is
+//! refused as not checked where the answer turns on an argument that this build does not type:
+//! a read, which may hold any value of JSON or none, and what the mechanism gives as anything
+//! ([`Gives::Unknown`]), which may hold a function too: a call, written or made by `~>`; a path
+//! with a step that is no key, brackets that hold no number, or a name bound by `@` or `#`; a
+//! `$name` that names none of `JSONata`'s functions; a condition; a block of no expression or
+//! of more than one; a range, `??`, `?:` and `:=`; a grouping, a sort and a transform; and an
+//! object with a key that is not written as a text. Such a call written as a step after the
+//! value that it works on takes that value and not the whole, and the finding says so: a
+//! function that the answer can turn on has a parameter that takes the context (types §2.4).
+//! `steps` alone is no source, and neither is a node: [`stops`] judges a read that
 //! takes either whole or steps on from it by an index, and `reads.rs` what else a read names.
 
 use jsonata::{Call, Expression, Function, Gives, Step, TakesContext, Type, Types, Whole};
@@ -105,7 +113,10 @@ fn called(call: &Call) -> Option<String> {
         TakesContext::Undecided => Some(format!(
             "This build does not check whether this call of ${name} takes the whole of what \
              the expression is given for its first argument, which the types of its arguments \
-             decide (types §2.4)."
+             decide (types §2.4). Written as a step after the value that it works on, with the \
+             arguments after the first, as in input.text.${name}(…), it takes that value and \
+             not the whole, and a read in its arguments starts within that value, so a source \
+             is read there after $$."
         )),
     }
 }
