@@ -262,7 +262,7 @@ fn each_refusal_writes_its_details() {
 /// Scenario: the message and the fix of both reasons are read.
 ///
 /// Expected behavior:
-/// - each opens with a capital and ends with a full stop, and holds no line feed;
+/// - each opens with a capital and ends with a full stop, and holds no line feed and no full stop followed by a space;
 /// - the two messages differ, and so do the two fixes, and no fix is its message;
 /// - `store_refused`'s fix names each `why` in backticks.
 #[test]
@@ -273,7 +273,8 @@ fn each_reason_of_a_store_has_two_sentences_of_its_own() {
             assert!(
                 sentence.starts_with(|first: char| first.is_ascii_uppercase())
                     && sentence.ends_with('.')
-                    && !sentence.contains('\n'),
+                    && !sentence.contains('\n')
+                    && !sentence.contains(". "),
                 "{}: {sentence}",
                 refusal.reason()
             );
