@@ -88,8 +88,8 @@ def filled(handed: EffectJob, folder: Path | None) -> Filled | Failure:
     values: list[str] = []
     for read in handed.secrets:
         value = _value(folder, handed.space, read.name)
-        if isinstance(value, SecretWhat):
-            return _missing(read.name, value)
+        if isinstance(value, SecretNotFound):
+            return _missing(value)
         values.append(value)
     for put, value in zip(puts, values, strict=True):
         put(value)
@@ -182,22 +182,23 @@ def _place(config: JsonValue, at: str) -> Callable[[str], None]:
     return put
 
 
-def _value(folder: Path | None, space: str, name: str) -> str | SecretWhat:
+def _value(folder: Path | None, space: str, name: str) -> str | SecretNotFound:
     """Returns a secret's value, read from its file now, or what the library did not find."""
     if folder is None:
-        return SecretWhat.folder
+        return SecretNotFound(name=name, what=SecretWhat.folder)
     try:
         with (folder / space / name).open("rb") as file:
             read = file.read()
     except OSError:
         if not _entered(folder):
-            return SecretWhat.folder
-        return SecretWhat.file if _entered(folder / space) else SecretWhat.space
+            return SecretNotFound(name=name, what=SecretWhat.folder)
+        what = SecretWhat.file if _entered(folder / space) else SecretWhat.space
+        return SecretNotFound(name=name, what=what)
     try:
         # Strict, and not `utf-8-sig`: a byte-order mark is part of the value.
         text = read.decode("utf-8")
     except UnicodeDecodeError:
-        return SecretWhat.text
+        return SecretNotFound(name=name, what=SecretWhat.text)
     if text.count("\n") == 1 and text.endswith("\n"):
         return text.removesuffix("\n").removesuffix("\r")
     return text
@@ -212,9 +213,9 @@ def _entered(path: Path) -> bool:
     return stat.S_ISDIR(status.st_mode) and os.access(path, os.X_OK)
 
 
-def _missing(name: str, what: SecretWhat) -> Failure:
+def _missing(missing: SecretNotFound) -> Failure:
     """Returns the failure of a secret whose value is not found, which holds no path."""
-    match what:
+    match missing.what:
         case SecretWhat.folder:
             said = "nothing names a folder of secrets, or what is named is no folder to enter"
         case SecretWhat.space:
@@ -224,10 +225,10 @@ def _missing(name: str, what: SecretWhat) -> Failure:
         case SecretWhat.text:
             said = "its file is not UTF-8"
         case _:
-            assert_never(what)
+            assert_never(missing.what)
     return Failure(
         type="secret.not_found",
-        message=f"No value of the secret `{name}` is found: {said}.",
-        details=SecretNotFound(name=name, what=what).model_dump(mode="json"),
+        message=f"No value of the secret `{missing.name}` is found: {said}.",
+        details=missing.model_dump(mode="json"),
         retryable=False,
     )
