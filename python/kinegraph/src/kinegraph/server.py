@@ -440,7 +440,12 @@ def _utf8(text: str) -> bytes | None:
 
 
 async def _received(reader: asyncio.StreamReader) -> tuple[int, http.client.HTTPMessage, bytes]:
-    """Returns a reply's status, headers and body, read whole, as HTTP/1.1 writes them."""
+    """Returns a reply's status, headers and body, read whole, as HTTP/1.1 writes them.
+
+    The head is bounded, as a line is, and the body is read whole: no page bounds a reply, and the
+    server is the one that the worker is told and trusts with its credential. The call's bound is
+    what ends a body that does not end.
+    """
     try:
         first = await reader.readline()
     except ValueError as error:
