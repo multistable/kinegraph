@@ -90,6 +90,23 @@ enum Adjacently {
     Done,
 }
 
+/// The names of a pick's two fields, read as `serde_derive` reads a field's name, which a value that is no text reaches.
+#[derive(Debug, Deserialize)]
+#[serde(field_identifier)]
+enum Named {
+    /// The first.
+    First,
+    /// The second.
+    Second,
+}
+
+/// A pick of a field's name, which `serde_derive` reads.
+#[derive(Debug, Deserialize)]
+struct Pick {
+    /// The name picked.
+    _name: Named,
+}
+
 /// An adjacently tagged enum that takes no key but its tag and its content, which `serde_derive` reads.
 #[expect(
     dead_code,
@@ -107,8 +124,8 @@ fn expected<T: DeserializeOwned>(given: &Value) -> Option<String> {
     read::<T>(given).err().map(|violation| violation.expected)
 }
 
-/// The texts of `WORDS` that no row of `serdes_own_words_are_kept` gives, since no JSON value that was tried reaches them through this library's reader: those of a borrowed value, which a configuration read into an owned type is not; those that serde writes only where a reader is not human-readable; the identifiers of the fields and variants of serde's own types, and of a field that `serde_derive` reads, which a key, always a text, reaches only through `unknown_field` or `unknown_variant`; an option's, which the reader reads itself; an enum's, which the reader refuses itself before serde's readers of an enum do; the entries left in a map, whose access the reader writes itself; and those of a value that is ignored or held whole, which nothing refuses.
-const NOT_RUN: [&str; 22] = [
+/// The texts of `WORDS` that no row of `serdes_own_words_are_kept` gives, since no JSON value that was tried reaches them through this library's reader: those of a borrowed value, which a configuration read into an owned type is not; those that serde writes only where a reader is not human-readable; the identifiers of the fields and variants of serde's own types, which a key, always a text, reaches only through `unknown_field` or `unknown_variant`; an option's, which the reader reads itself; an enum's, which the reader refuses itself before serde's readers of an enum do; the entries left in a map, since no reader of serde's or of `serde_derive`'s leaves an entry of a map unread; and those of a value that is ignored or held whole, which nothing refuses.
+const NOT_RUN: [&str; 21] = [
     "a borrowed string",
     "a byte array",
     "a borrowed byte array",
@@ -125,7 +142,6 @@ const NOT_RUN: [&str; 22] = [
     "`end`",
     "`Unbounded`, `Included` or `Excluded`",
     "`Ok` or `Err`",
-    "field identifier",
     "option",
     "enum",
     "1 element in map",
@@ -213,7 +229,7 @@ fn values() -> Vec<(Option<String>, &'static str)> {
     ]
 }
 
-/// Returns what `serde_derive`'s readers of structs say, and of an enum's variants given as a text or a map of one key, each given a value that it refuses.
+/// Returns what `serde_derive`'s readers of structs say, of an enum's variants given as a text or a map of one key, and of a field's name given a value that is no text, each given a value that it refuses.
 fn derived() -> Vec<(Option<String>, &'static str)> {
     vec![
         (expected::<Fields>(&json!("x")), "struct Fields"),
@@ -249,6 +265,14 @@ fn derived() -> Vec<(Option<String>, &'static str)> {
         (
             expected::<Variants>(&json!({"Pair": [1, 2], "Fields": {}})),
             "a map of one key, the variant",
+        ),
+        (
+            expected::<Pick>(&json!({"_name": true})),
+            "field identifier",
+        ),
+        (
+            expected::<Pick>(&json!({"_name": 5})),
+            "field index 0 <= i < 2",
         ),
     ]
 }
@@ -298,7 +322,7 @@ fn tagged() -> Vec<(Option<String>, &'static str)> {
 
 /// serde's own readers and `serde_derive`'s refuse in words of a shape of serde's, which a violation keeps.
 ///
-/// Scenario: the library's reader is given what each of serde's own readers refuses, of every number and nonzero number, a boolean, a character, a text, a C text, unit, a list, a map, arrays and tuples of the wrong length, a duration, an instant, ranges, addresses and a path; what `serde_derive`'s readers refuse, of a struct, a tuple struct, a unit struct, an enum's variants given as a text or a map of one key, and enums internally and adjacently tagged, with a tag that is no variant, and with an enum read out of what serde first took whole; and enum values that the reader itself refuses.
+/// Scenario: the library's reader is given what each of serde's own readers refuses, of every number and nonzero number, a boolean, a character, a text, a C text, unit, a list, a map, arrays and tuples of the wrong length, a duration, an instant, ranges, addresses and a path; what `serde_derive`'s readers refuse, of a struct, a tuple struct, a unit struct, an enum's variants given as a text or a map of one key, a field's name given a value that is no text, and enums internally and adjacently tagged, with a tag that is no variant, and with an enum read out of what serde first took whole; and enum values that the reader itself refuses.
 ///
 /// Expected behavior:
 /// - each violation's `expected` is the words that serde, `serde_derive` or the library's reader writes for what it refused, as the serde that `Cargo.lock` pins writes them, and never `a value that the type's own reader takes`; so a version of serde that words one of the texts run here otherwise goes red;
