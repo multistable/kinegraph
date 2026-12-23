@@ -93,6 +93,28 @@ jobs:
       fail-fast: false
       matrix:
         member: ${{ fromJSON(needs.members.outputs.names) }}
+    # A throwaway Postgres for the stores' suites, which the member `crates` runs: an
+    # empty image starts no service, so no other member's job has one. It trusts every
+    # connection, answers on the runner's loopback alone, and keeps its data in memory.
+    # Its image is the newest 16, from Google's mirror of Docker Hub, by its digest.
+    services:
+      postgres:
+        image: ${{ matrix.member == 'crates' && 'mirror.gcr.io/library/postgres:16.16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084' || '' }}
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_USER: kinegraph
+          POSTGRES_DB: kinegraph
+          # The folder that the tmpfs below covers. From version 18 the image keeps its
+          # data elsewhere by default, which would put them back on disk unseen.
+          PGDATA: /var/lib/postgresql/data
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --tmpfs /var/lib/postgresql/data
+          --health-cmd "pg_isready --host 127.0.0.1 --username kinegraph --dbname kinegraph"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
     steps:
       # The referee reads `conformance/passed.txt` as it stood at the merge-base with `main`.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -107,6 +129,8 @@ jobs:
       - name: Run the member's checks
         env:
           MEMBER: ${{ matrix.member }}
+          # Where the stores' suites find their Postgres; set for `crates` alone.
+          KINEGRAPH_TEST_POSTGRES_URL: ${{ matrix.member == 'crates' && 'postgresql://kinegraph@127.0.0.1:5432/kinegraph' || '' }}
         run: target/debug/xtask verify --member "$MEMBER" --format github
       # A mark before each line keeps GitHub from reading it as a command.
       - name: Show all that each tool printed
