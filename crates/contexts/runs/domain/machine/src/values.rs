@@ -17,20 +17,6 @@ pub(crate) struct Failed {
     pub(crate) position: Pointer,
 }
 
-/// Returns the position of a transform's `value`, of the node at `place` in the document's `nodes`.
-pub(crate) fn transform_value(place: usize) -> Pointer {
-    Pointer::root()
-        .key("nodes")
-        .index(place)
-        .key("with")
-        .key("value")
-}
-
-/// Returns the position of the document's `output`.
-pub(crate) fn output() -> Pointer {
-    Pointer::root().key("output")
-}
-
 /// Returns what `formed`, which stands at `at`, gives over `data`, what its reader reads: a literal gives itself; an expression the value that it gives, or none where it gives none; and an object or a list the same members or items, each worked out at its own position, where a member or an item that gives no value is left out (types §2.6). So a value gives none only where it is an expression that gives none.
 ///
 /// # Errors

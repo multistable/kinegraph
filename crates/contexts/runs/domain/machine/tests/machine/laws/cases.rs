@@ -4,24 +4,18 @@
 use std::time::Duration;
 
 use check::Graph;
+use graphs::Join;
 use json_strategies::values;
 use kinegraph_machine::Step;
 use proptest::collection::vec;
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
-use runs::{AttemptKey, Error, Failure, Instant, Occurrence, Settlement, State, TimerKey};
+use runs::{
+    AttemptKey, Error, Failure, Found, Instant, Made, Occurrence, Pointer, Settled, Settlement,
+    State, TimerKey, Violation,
+};
 use serde_json::{Value, json};
 
-use crate::{lock_file, now, settled, started, step_at, wait_timer};
-
-/// The six joins, by name (foundations §2.2).
-const JOINS: [&str; 6] = [
-    "all_success",
-    "none_failed_min_one_success",
-    "all_done",
-    "any_success",
-    "any_failed",
-    "all_failed",
-];
+use crate::{lock_file, now, settled_as, started, step_at, wait_timer};
 
 /// A generated case: a checked graph, the occurrences that arrive for its run in their order, each with the instant at which it is recorded, the first a start, and the document's count of nodes.
 #[derive(Clone, Debug)]
@@ -226,7 +220,7 @@ fn documents() -> impl Strategy<Value = Document> {
             (
                 Just(triggers),
                 reads,
-                vec(0..JOINS.len(), after),
+                vec(0..Join::ALL.len(), after),
                 vec(proptest::option::of(1_u32..=2_592_000), after),
                 vec(
                     proptest::option::of((
@@ -310,7 +304,7 @@ fn assembled(drawn: Drawn) -> Document {
         }
         timed.extend(waits_for);
         if from.len() > 1 {
-            node["join"] = json!(JOINS[*join]);
+            node["join"] = json!(Join::ALL[*join].word());
         }
         nodes.push(node);
     }
@@ -343,22 +337,24 @@ enum Later {
     Settle(usize, u32, usize),
 }
 
-/// Returns a settlement by its place: a result that passes, two that do not, and, each once saying that it may be tried again and once that it may not, a `shop.busy`, a `shop.bad` with no `details`, which does not pass, and a failure of a type that the kind does not state; a `shop.busy` and a `shop.lost` that each name a wait of 90 seconds; and an `attempt.crashed`, a type that a library makes, which may be tried again.
-fn settlement(place: usize) -> Settlement {
-    let failure = |error_type: &str, retryable: bool, wait: Option<u64>| {
-        Settlement::Failure(Failure {
-            error: Error {
-                error_type: graphs::ErrorType(error_type.to_owned()),
-                message: "It failed.".to_owned(),
-                details: None,
-            },
-            retryable,
-            retry_after_seconds: wait.map(Duration::from_secs),
-        })
+/// Returns a settlement by its place: a result that passes, two that do not, and, each once saying that it may be tried again and once that it may not, a `shop.busy`, a `shop.bad` with no `details`, which does not pass, and a failure of a type that the kind does not state; a `shop.busy` and a `shop.lost` that each name a wait of 90 seconds; an `attempt.crashed`, a type that a library makes, which may be tried again; and two failures that the engine made, an `attempt.lost`, which may be tried again, and a `failure.violated` that says it may not.
+fn settlement(place: usize) -> Settled {
+    let given = |error_type: &str, retryable: bool, wait: Option<u64>| Failure {
+        error: Error {
+            error_type: graphs::ErrorType(error_type.to_owned()),
+            message: "It failed.".to_owned(),
+            details: None,
+        },
+        retryable,
+        retry_after_seconds: wait.map(Duration::from_secs),
     };
-    match place % 12 {
-        0 => Settlement::Result(json!({})),
-        1 => Settlement::Result(json!(5)),
+    let failure = |error_type: &str, retryable: bool, wait: Option<u64>| {
+        Settled::Given(Settlement::Failure(given(error_type, retryable, wait)))
+    };
+    let made = |failure: Failure| Settled::Made(Made::new(failure).unwrap());
+    match place % 14 {
+        0 => Settled::Given(Settlement::Result(json!({}))),
+        1 => Settled::Given(Settlement::Result(json!(5))),
         2 => failure("shop.busy", true, None),
         3 => failure("shop.busy", false, None),
         4 => failure("shop.bad", true, None),
@@ -367,8 +363,21 @@ fn settlement(place: usize) -> Settlement {
         7 => failure("shop.lost", false, None),
         8 => failure("shop.busy", true, Some(90)),
         9 => failure("shop.lost", true, Some(90)),
-        10 => Settlement::Result(json!([])),
-        _ => failure("attempt.crashed", true, None),
+        10 => Settled::Given(Settlement::Result(json!([]))),
+        11 => failure("attempt.crashed", true, None),
+        12 => made(given("attempt.lost", true, None)),
+        _ => {
+            let mut violated = given("failure.violated", false, None);
+            violated.error.details = Some(
+                Violation {
+                    at: Pointer::root().key("type"),
+                    expected: "a stated error type".to_owned(),
+                    found: Found::String,
+                }
+                .details(),
+            );
+            made(violated)
+        }
     }
 }
 
@@ -382,7 +391,7 @@ fn later() -> impl Strategy<Value = Later> {
         1 => ("(?s).{0,6}", values()).prop_map(|(key, result)| Later::Any(Box::new(
             Occurrence::AttemptSettled {
                 key: AttemptKey(key),
-                settlement: Settlement::Result(result)
+                settlement: Settled::Given(Settlement::Result(result))
             }
         ))),
         2 => any::<usize>().prop_map(Later::Fire),
@@ -423,7 +432,7 @@ pub(crate) fn cases() -> impl Strategy<Value = Case> {
                         }
                         Later::Settle(place, number, which) => {
                             if let Some(Timed::Effect(effect)) = at(place) {
-                                occurrences.push(settled(effect, number, settlement(which)));
+                                occurrences.push(settled_as(effect, number, settlement(which)));
                             }
                         }
                     }
@@ -437,7 +446,7 @@ pub(crate) fn cases() -> impl Strategy<Value = Case> {
                         Timed::Effect(effect) => {
                             for number in 1..=MOST_ATTEMPTS {
                                 let which = settlement(finals.next().unwrap_or(0));
-                                occurrences.push(settled(effect, number, which));
+                                occurrences.push(settled_as(effect, number, which));
                             }
                         }
                     }

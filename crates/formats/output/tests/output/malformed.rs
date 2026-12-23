@@ -2,14 +2,12 @@
 //! What `malformed` found, against the definition that the problem's schema publishes for it: two impls written by hand, a value's and a schema's, held to say the same eight words.
 
 use found::Found;
-use kinegraph_output::{MalformedFound, generated};
+use kinegraph_output::MalformedFound;
 use serde_json::{Value, json};
 
-use crate::schemas::complaints_of_at;
+use crate::problems::SCHEMA;
+use crate::schemas::{complaints_of_at, schema_at};
 use crate::worker_values::written;
-
-/// Where the crate writes the schema of a problem.
-const SCHEMA: &str = "contracts/schemas/problem.v1.json";
 
 /// The seven kinds that a violation says, each a case of `Found`.
 const KINDS: [Found; 7] = [
@@ -26,14 +24,6 @@ const KINDS: [Found; 7] = [
 fn cases() -> Vec<MalformedFound> {
     let kinds = KINDS.into_iter().map(MalformedFound::Kind);
     kinds.chain([MalformedFound::NotJson]).collect()
-}
-
-/// Returns the schema of a problem that the crate generates, or null where it generates none.
-fn problem_schema() -> Value {
-    (generated().into_iter())
-        .find(|file| file.path == SCHEMA)
-        .and_then(|file| serde_json::from_str(&file.text).ok())
-        .unwrap_or(Value::Null)
 }
 
 /// Each case of what `malformed` finds is written as its word, which the published definition takes, and a text that is none of the eight is not taken.
@@ -78,7 +68,7 @@ fn each_case_is_written_as_the_published_definition_takes_it() {
 /// - the words of `Found`'s definition are those that the seven kinds write.
 #[test]
 fn the_definition_states_founds_seven_words_and_not_json() {
-    let schema = problem_schema();
+    let schema = schema_at(SCHEMA).unwrap_or_default();
     let defs = &schema["$defs"];
     let members = defs["MalformedFound"]["anyOf"]
         .as_array()

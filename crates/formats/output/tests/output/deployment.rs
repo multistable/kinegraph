@@ -1,16 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A deployment's refusal against the definitions that the problem's schema publishes for it: each case of a stage with that stage's own reasons, what each requires, and the check's finding. What each case writes is held by the tests of releases and of graphs.
 
-use kinegraph_output::{Problem, Reason as ServerReason, Refusal as ServerRefusal, generated};
+use kinegraph_output::{Problem, Reason as ServerReason, Refusal as ServerRefusal};
 use kinegraph_releases::{AloneReason, Refusal};
 use serde_json::{Value, json};
 
+use crate::problems::SCHEMA;
 use crate::refusals::refusals;
-use crate::schemas::{complaints_at, complaints_of_at};
+use crate::schemas::{complaints_at, complaints_of_at, schema_at, with};
 use crate::worker_values::written;
-
-/// Where the crate writes the schema of a problem.
-const SCHEMA: &str = "contracts/schemas/problem.v1.json";
 
 /// The definition of a deployment's refusal in the problem's schema.
 const REFUSAL: &str = "DeploymentRefusal";
@@ -57,23 +55,6 @@ fn complaints(value: &Value) -> Vec<String> {
     complaints_of_at(SCHEMA, REFUSAL, value).unwrap_or_else(|error| vec![error])
 }
 
-/// Returns the schema of a problem that the crate generates, or null where it generates none.
-fn problem_schema() -> Value {
-    (generated().into_iter())
-        .find(|file| file.path == SCHEMA)
-        .and_then(|file| serde_json::from_str(&file.text).ok())
-        .unwrap_or(Value::Null)
-}
-
-/// Returns `value` with the member `member` of the object at `at` taken out.
-fn without(value: &Value, at: &str, member: &str) -> Value {
-    let mut changed = value.clone();
-    if let Some(object) = changed.pointer_mut(at).and_then(Value::as_object_mut) {
-        object.remove(member);
-    }
-    changed
-}
-
 /// Each refusal that releases writes passes the published definition, alone and with every reason of its stage at once.
 ///
 /// Scenario: the thirteen refusals of the tests' values, one for each of the eleven reasons under its own stage and two that leave out what they may, are written and validated against `DeploymentRefusal`, read alone; then, for each stage, one refusal that holds every reason of the thirteen that is of that stage.
@@ -108,8 +89,8 @@ fn each_written_refusal_passes_the_published_definition() {
 fn each_member_that_a_case_writes_is_required() {
     for refusal in refusals().iter().map(written) {
         let mut taken = vec![
-            without(&refusal, "", "stage"),
-            without(&refusal, "", "reasons"),
+            with(&refusal, "", "stage", None),
+            with(&refusal, "", "reasons", None),
         ];
         let reason = &refusal["reasons"][0];
         let optional = |member: &str| reason["reason"] == "manifest_refused" && member == "kind";
@@ -119,12 +100,12 @@ fn each_member_that_a_case_writes_is_required() {
             .flat_map(|object| object.keys())
         {
             if !optional(member) {
-                taken.push(without(&refusal, "/reasons/0", member));
+                taken.push(with(&refusal, "/reasons/0", member, None));
             }
         }
         if reason.get("finding").is_some() {
             for member in ["at", "message"] {
-                taken.push(without(&refusal, "/reasons/0/finding", member));
+                taken.push(with(&refusal, "/reasons/0/finding", member, None));
             }
         }
 
@@ -134,9 +115,9 @@ fn each_member_that_a_case_writes_is_required() {
     }
 }
 
-/// What the pages do not allow is not taken: a stage or a reason that they do not name, a refusal with no reason, a reason under a stage that does not give it, a reason about workflows that names none, a reason about one workflow that names two, a manifest's reason that names one, a document's reason that names two, a name that is no workflow's, and a kind with no version.
+/// What the pages do not allow is not taken: a stage or a reason that they do not name, a refusal with no reason, a reason under a stage that does not give it, a reason about workflows that names none, a reason about one workflow that names two, a manifest's reason that names one, a document's reason that names two, a name that is no workflow's, a kind with no version, and a member that another reason of the stage holds and the reason does not.
 ///
-/// Scenario: eighteen refusals, each with one such fault, are validated against `DeploymentRefusal`: a stage and a reason that the pages do not name; no reason; a reason under a stage that does not give it, `call_cycle` under `given`, `name_twice` under `alone` and `document_refused` under `together`; `name_twice`, `digest_unknown`, `placeholder` and `call_cycle` naming no workflow; `name_twice`, `digest_unknown` and `placeholder` naming two; `manifest_unasked` and `manifest_refused` naming one; `document_refused` naming two; a name with a capital; and `manifest_unasked` with a kind and no version.
+/// Scenario: nineteen refusals, each with one such fault, are validated against `DeploymentRefusal`: a stage and a reason that the pages do not name; no reason; a reason under a stage that does not give it, `call_cycle` under `given`, `name_twice` under `alone` and `document_refused` under `together`; `name_twice`, `digest_unknown`, `placeholder` and `call_cycle` naming no workflow; `name_twice`, `digest_unknown` and `placeholder` naming two; `manifest_unasked` and `manifest_refused` naming one; `document_refused` naming two; a name with a capital; `manifest_unasked` with a kind and no version; and `name_twice` with a `kind`, which only `manifest_unasked` and `manifest_refused` hold.
 ///
 /// Expected behavior:
 /// - each has at least one complaint.
@@ -205,6 +186,10 @@ fn what_the_pages_do_not_allow_is_not_taken() {
             "given",
             json!({"reason": "manifest_unasked", "workflows": [], "kind": "refund"}),
         ),
+        refused(
+            "given",
+            json!({"reason": "name_twice", "workflows": ["refund"], "kind": "shop.refund@1"}),
+        ),
     ];
 
     for fault in &faults {
@@ -257,7 +242,7 @@ fn a_refused_deployment_is_the_problem_deployment_refused() {
 /// - each stage's reasons are one of its cases of deployments §8, in the page's order, each titled `Deployment` and its case.
 #[test]
 fn the_definitions_carry_the_context_s_word() {
-    let schema = problem_schema();
+    let schema = schema_at(SCHEMA).unwrap_or_default();
     let defs = &schema["$defs"];
     let details = (schema["allOf"].as_array().into_iter().flatten())
         .find(|item| item["if"]["properties"]["reason"]["const"] == "deployment_refused")

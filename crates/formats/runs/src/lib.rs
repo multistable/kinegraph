@@ -52,11 +52,11 @@ pub use calls::{
 pub use command::{Attempt, Command, Ended};
 pub use edition::Edition;
 pub use error::{ConnectionNotFound, Error, SecretNotFound, SecretWhat, attempt_error_details};
-pub use failure::Failure;
+pub use failure::{Failure, Made, NotMade};
 pub use found::Found;
 pub use instant::{GivenInstant, Instant, NotAnInstant, duration_of};
 pub use keys::{AttemptKey, FinishKey, JobKey, RunId, StartKey, Tag, TimerKey};
-pub use occurrence::Occurrence;
+pub use occurrence::{Occurrence, Settled};
 pub use phase::Phase;
 pub use pointer::Pointer;
 pub use refusal::{StartRefusal, StartStep};

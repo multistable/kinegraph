@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The committed files against the types that they are written from.
+//! The committed files against the types that they are written from, and what each case of a closed set in a generated schema takes of another case's members.
 
 use kinegraph_output::{Generated, generated, scenario_schema};
 use pointer::Pointer;
@@ -214,4 +214,130 @@ fn no_schema_asserts_a_format() {
 fn a_scenario_is_read_against_the_schema_that_its_file_states() {
     let committed: serde_json::Value = serde_json::from_str(SCENARIO).unwrap();
     assert_eq!(scenario_schema(), committed);
+}
+
+/// What a closed set's cases take of each other's members: the pointer of each `oneOf` judged, with each case, by its pointer, and each member that the case takes though another case holds it and the case does not.
+type Taken = Vec<(Pointer, Vec<(Pointer, String)>)>;
+
+/// Returns the members that `case` holds: those that its `properties` give a schema other than `false`.
+fn held(case: &serde_json::Value) -> Vec<&str> {
+    let properties = case
+        .get("properties")
+        .and_then(serde_json::Value::as_object);
+    (properties.into_iter().flatten())
+        .filter(|(_, schema)| **schema != serde_json::Value::Bool(false))
+        .map(|(member, _)| member.as_str())
+        .collect()
+}
+
+/// Returns whether `case` refuses `member`: its `properties` give it `false`, or it states `additionalProperties: false`.
+fn refuses(case: &serde_json::Value, member: &str) -> bool {
+    case.pointer(&format!(
+        "/properties/{}",
+        member.replace('~', "~0").replace('/', "~1")
+    )) == Some(&serde_json::Value::Bool(false))
+        || case.get("additionalProperties") == Some(&serde_json::Value::Bool(false))
+}
+
+/// Returns, from `at` down, each `oneOf` that lists at least two cases holding members under different names, by the pointer of the schema that it stands in, with each of its cases that takes a member that another case holds and it does not: the case's pointer and the member.
+fn taken(schema: &serde_json::Value, at: &Pointer) -> Taken {
+    match schema {
+        serde_json::Value::Object(object) => {
+            let mut found = Vec::new();
+            if let Some(serde_json::Value::Array(cases)) = object.get("oneOf") {
+                let every: Vec<Vec<&str>> = cases.iter().map(held).collect();
+                let mut holding = every.iter().filter(|own| !own.is_empty());
+                let first = holding.next();
+                if first.is_some_and(|first| holding.any(|own| own != first)) {
+                    let mut takes = Vec::new();
+                    for (index, (case, own)) in cases.iter().zip(&every).enumerate() {
+                        let others = every
+                            .iter()
+                            .flatten()
+                            .filter(|member| !own.contains(member));
+                        for member in others {
+                            let pair = (at.key("oneOf").index(index), (*member).to_owned());
+                            if !refuses(case, member) && !takes.contains(&pair) {
+                                takes.push(pair);
+                            }
+                        }
+                    }
+                    found.push((at.clone(), takes));
+                }
+            }
+            for (key, value) in object {
+                found.extend(taken(value, &at.key(key)));
+            }
+            found
+        }
+        serde_json::Value::Array(items) => items
+            .iter()
+            .enumerate()
+            .flat_map(|(index, item)| taken(item, &at.index(index)))
+            .collect(),
+        serde_json::Value::Null
+        | serde_json::Value::Bool(_)
+        | serde_json::Value::Number(_)
+        | serde_json::Value::String(_) => Vec::new(),
+    }
+}
+
+/// No case of a closed set in a generated schema takes a member that another case holds and it does not: a set written as a `oneOf` of its cases refuses, in each case, every member that another case holds and it does not, as `own_members_only` or `deny_unknown_fields` makes it do. A set written as `anyOf` is not walked.
+///
+/// A case holds a member where its `properties` give the member a schema other than `false`: a member given `false` is one that the case refuses, so a set whose cases are already closed is still seen as one whose cases differ. A case refuses a member where its `properties` give it `false`, or where it states `additionalProperties: false`. A case with no `properties` of its own, a `$ref` or an `allOf`, is held to this like any other. A file is a schema where it states `$schema`.
+///
+/// Scenario: every schema that the crate generates is walked, each `oneOf` that lists at least two cases holding members under different names is judged, and the cases of each are read for a member that another case holds and they neither hold nor refuse. Then `problem.v1.json` is planted with one fault: the first case of `DeploymentGivenReason` loses the `false` of `finding`.
+///
+/// Expected behavior:
+/// - the walk judges `DeploymentGivenReason` and `DeploymentAloneReason` of `problem.v1.json`, and `Run` of `record.v1.json`;
+/// - no case of any judged set takes another case's member;
+/// - with the fault planted, the walk names the first case of `DeploymentGivenReason` and the member `finding`, and nothing else.
+#[test]
+fn no_case_of_a_generated_schema_takes_another_case_s_member() {
+    let schemas: Vec<(&str, serde_json::Value)> = generated()
+        .into_iter()
+        .map(|file| {
+            let value = serde_json::from_str::<serde_json::Value>(&file.text).unwrap();
+            (file.path, value)
+        })
+        .filter(|(_, value)| value.get("$schema").is_some())
+        .collect();
+    let judged = |path: &str| -> Vec<Pointer> {
+        let (_, schema) = schemas.iter().find(|(named, _)| *named == path).unwrap();
+        taken(schema, &Pointer::root())
+            .into_iter()
+            .map(|(at, _)| at)
+            .collect()
+    };
+    let definition = |name: &str| Pointer::root().key("$defs").key(name);
+
+    let problem = judged("contracts/schemas/problem.v1.json");
+    assert!(problem.contains(&definition("DeploymentGivenReason")));
+    assert!(problem.contains(&definition("DeploymentAloneReason")));
+    assert!(judged("contracts/schemas/record.v1.json").contains(&definition("Run")));
+    for (path, schema) in &schemas {
+        let taking: Taken = taken(schema, &Pointer::root())
+            .into_iter()
+            .filter(|(_, takes)| !takes.is_empty())
+            .collect();
+        assert_eq!(taking, Taken::new(), "{path}");
+    }
+
+    let (_, problem) = schemas
+        .iter()
+        .find(|(path, _)| *path == "contracts/schemas/problem.v1.json")
+        .unwrap();
+    let mut planted = problem.clone();
+    let first = "/$defs/DeploymentGivenReason/oneOf/0/properties";
+    let properties = planted.pointer_mut(first).unwrap().as_object_mut().unwrap();
+    assert_eq!(
+        properties.remove("finding"),
+        Some(serde_json::Value::Bool(false))
+    );
+    let taking: Vec<(Pointer, String)> = taken(&planted, &Pointer::root())
+        .into_iter()
+        .flat_map(|(_, takes)| takes)
+        .collect();
+    let case = definition("DeploymentGivenReason").key("oneOf").index(0);
+    assert_eq!(taking, [(case, "finding".to_owned())]);
 }

@@ -6,7 +6,7 @@ use std::convert::Infallible;
 use std::num::NonZeroU32;
 use std::time::Duration;
 
-use check::{Choice, DurationSeconds, Edge, Graph, Mode, Node, Shape, Transform, Wait};
+use check::{Choice, DurationSeconds, Edge, Graph, Mode, Node, Shape, Transform, Wait, positions};
 use graphs::Name;
 use runs::state::TokenId;
 use runs::{Command, Firing, Instant, OpenTimer, Phase, Reached, State, TimerName, Token};
@@ -14,9 +14,9 @@ use serde_json::{Map, Value, json};
 
 use crate::attempts::{Begun, first_attempt};
 use crate::phase::advance;
-use crate::values::guard::{case_position, holds};
+use crate::values::guard::holds;
 use crate::values::reading::node_sources;
-use crate::values::{Failed, resolve, transform_value};
+use crate::values::{Failed, resolve};
 use crate::{EdgeState, ErrorEdge, Judgment, Port, edge_state, errors, judge, root_tag, timer_key};
 
 /// Fires each node under the root tag whose firing is pending and whose join can judge, pass after pass over the nodes in the document's order, until a pass moves none; returns the commands that the firings ask for.
@@ -112,7 +112,7 @@ fn transformed(
 ) -> Reached {
     match resolve(
         transform.value(),
-        &transform_value(place),
+        &positions::transform_value(place),
         &Value::Object(sources),
     ) {
         Ok(value) => {
@@ -167,7 +167,7 @@ fn chosen(
 ) -> Result<Vec<Name>, Failed> {
     let mut active = Vec::new();
     for (index, case) in choice.cases().iter().enumerate() {
-        if holds(case.when(), &case_position(place, index), sources)? {
+        if holds(case.when(), &positions::case_guard(place, index), sources)? {
             active.push(case.port().clone());
             match choice.mode() {
                 Mode::FirstMatch => break,

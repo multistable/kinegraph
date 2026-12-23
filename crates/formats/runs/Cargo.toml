@@ -13,12 +13,14 @@ publish.workspace = true
 workspace = true
 
 # found and pointer say a violation's kind and place, and a secret's place; pointer also says
-# where a state read differs from what this build writes.
+# where a state read differs from what this build writes. own-members makes each case of a
+# closed set refuse a member that another case states and it does not.
 [dependencies]
 access.workspace = true
 found.workspace = true
 graphs.workspace = true
 number.workspace = true
+own-members.workspace = true
 pointer.workspace = true
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
 serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }

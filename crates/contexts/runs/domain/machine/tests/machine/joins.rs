@@ -6,16 +6,6 @@ use kinegraph_machine::{EdgeState, Judgment, judge};
 
 use crate::every;
 
-/// The six joins, in the order of the table.
-const JOINS: [Join; 6] = [
-    Join::AllSuccess,
-    Join::NoneFailedMinOneSuccess,
-    Join::AllDone,
-    Join::AnySuccess,
-    Join::AnyFailed,
-    Join::AllFailed,
-];
-
 /// The three states of an edge.
 const STATES: [EdgeState; 3] = [EdgeState::Taken, EdgeState::NotTaken, EdgeState::Failed];
 
@@ -97,7 +87,7 @@ fn each_join_judges_the_rows_written_out_from_the_page() {
 fn every_join_judges_every_combination_of_up_to_four_in_edges() {
     let lists: Vec<Vec<EdgeState>> = (0..=4).flat_map(|length| every(&STATES, length)).collect();
     assert_eq!(lists.len(), 121);
-    for join in JOINS {
+    for join in Join::ALL {
         for states in &lists {
             let in_edges: Vec<Option<EdgeState>> = states.iter().copied().map(Some).collect();
             assert_eq!(
@@ -107,7 +97,7 @@ fn every_join_judges_every_combination_of_up_to_four_in_edges() {
             );
         }
     }
-    let alone = JOINS.map(|join| judge(join, &[]));
+    let alone = Join::ALL.map(|join| judge(join, &[]));
     let (satisfied, skipped) = (Some(Judgment::Satisfied), Some(Judgment::Skipped));
     assert_eq!(
         alone,
@@ -134,7 +124,7 @@ fn a_join_waits_while_an_in_edge_has_no_state() {
         .filter(|list| list.contains(&None))
         .collect();
     assert_eq!(lists.len(), 220);
-    for join in JOINS {
+    for join in Join::ALL {
         for in_edges in &lists {
             assert_eq!(judge(join, in_edges), None, "{join:?} over {in_edges:?}");
         }

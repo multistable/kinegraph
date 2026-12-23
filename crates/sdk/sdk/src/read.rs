@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The library's one reader of a configuration into the type that a handler takes, which says where a configuration does not pass and what was expected there, and never the value (errors §1, worker §2).
 //!
-//! `serde_json`'s reader writes the value that it refuses into the text of its error, and a violation never holds the value, since a secret's value can stand where it points. So the library reads a configuration with a reader of its own over the JSON value, whose error keeps what serde expected and drops what it found, and `serde_path_to_error` says where the reader stopped. `found` is the kind of what stands there in the configuration, or `missing`.
+//! `serde_json`'s reader writes the value that it refuses into the text of its error, and a violation never holds the value, since a secret's value can stand where it points. So the library reads a configuration with a reader of its own over the JSON value, whose error keeps what serde expected, where `read/said.rs` finds it in serde's own words, and drops what it found, and `serde_path_to_error` says where the reader stopped. `found` is the kind of what stands there in the configuration, or `missing`.
 //!
 //! The reader reads as `serde_json`'s does, with one difference: a number with no fraction is read as the whole number, where the whole number is exact, since `1` and `1.0` are the same value (types §2.6). A key of an object is read as `serde_json` reads one: a number by JSON's grammar of a number, with nothing around it, a boolean, a newtype over either, an option of either or a variant's name from its text; a key read as a number is held to that grammar alone, so `1.0` is no key of a whole number.
 //!
@@ -17,6 +17,12 @@ use serde::de::{self, DeserializeOwned, Expected, IntoDeserializer, Unexpected, 
 use serde::forward_to_deserialize_any;
 use serde_json::Value;
 use serde_path_to_error::Segment;
+
+use said::{OWN_READER, said};
+
+mod said;
+#[cfg(test)]
+mod tests;
 
 /// Returns a configuration read into the type `C`, or where and how it does not pass.
 pub(crate) fn read<C: DeserializeOwned>(given: &Value) -> Result<C, Violation> {
@@ -82,7 +88,7 @@ impl Refused {
     fn refusing(unexpected: &Unexpected<'_>, expected: &dyn Expected) -> Self {
         Self {
             unexpected: kind_of(unexpected),
-            ..Self::expecting(expected.to_string())
+            ..Self::expecting(said(expected))
         }
     }
 }
@@ -127,7 +133,7 @@ impl std::error::Error for Refused {}
 impl de::Error for Refused {
     /// Keeps no text of the message, which a reader written by hand may have put the value in.
     fn custom<T: fmt::Display>(_message: T) -> Self {
-        Self::expecting("a value that the type's own reader takes".to_owned())
+        Self::expecting(OWN_READER.to_owned())
     }
 
     /// Keeps the kind of what was found, and none of it.
@@ -141,7 +147,7 @@ impl de::Error for Refused {
     }
 
     fn invalid_length(_length: usize, expected: &dyn Expected) -> Self {
-        Self::expecting(expected.to_string())
+        Self::expecting(said(expected))
     }
 
     fn unknown_variant(_variant: &str, expected: &'static [&'static str]) -> Self {
