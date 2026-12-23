@@ -11,15 +11,21 @@ use kept_deployments::{LiveKept, NotRead};
 use releases::Workflow;
 use sqlite::{Connection, Error, ErrorCode, OptionalExtension, params, read};
 
-/// SQLite's own code of an error that no other code names, `SQLITE_ERROR` with no extended code: the code with which SQLite refuses to make a statement that names a table or a column that is not there.
+/// SQLite's own code of an error that no other code names, `SQLITE_ERROR` with no extended code: the code with which SQLite refuses a statement that names a table or a column that is not there, whether it meets it as the statement is made or as it is made again at a step.
 const NO_SUCH: i32 = 1;
 
 /// Returns how what SQLite answered as an error was not read: [`NotRead::Unreadable`] where what the database holds cannot be read back as it was kept, and [`NotRead::Unavailable`] for every other error.
 ///
-/// What the database holds cannot be read back where a value is not of the type asked for, by the two errors that the adapter's statements reach: a text that is not UTF-8 ([`Error::Utf8Error`]), and a value of another type than its column's, which a table made again with no types holds ([`Error::InvalidColumnType`]); where SQLite cannot make a statement because a table or a column that the move made is not there, which it answers with its code of an error that no other code names, since the adapter's statements are fixed and name only what the move made; and where a page is damaged or the file is no database ([`ErrorCode::DatabaseCorrupt`], [`ErrorCode::NotADatabase`]).
+/// What the database holds cannot be read back where a value is not of the type asked for, by the two errors that the adapter's statements reach: a text that is not UTF-8 ([`Error::Utf8Error`]), and a value of another type than its column's, which a table made again with no types holds ([`Error::InvalidColumnType`]); where SQLite cannot make a statement because a table or a column that the move made is not there, which it answers with its code of an error that no other code names, since the adapter's statements are fixed and name only what the move made: the driver hands that code over as [`Error::SqlInputError`] where SQLite names a place in the statement, as for a column, and as [`Error::SqliteFailure`] otherwise, so the code is read from both; and where a page is damaged or the file is no database ([`ErrorCode::DatabaseCorrupt`], [`ErrorCode::NotADatabase`]).
 pub(crate) fn failed(error: &Error) -> NotRead {
     let value = matches!(error, Error::Utf8Error(..) | Error::InvalidColumnType(..));
-    let held = error.sqlite_error().is_some_and(|said| {
+    let said =
+        if let Error::SqliteFailure(said, _) | Error::SqlInputError { error: said, .. } = error {
+            Some(said)
+        } else {
+            None
+        };
+    let held = said.is_some_and(|said| {
         matches!(
             said.code,
             ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase

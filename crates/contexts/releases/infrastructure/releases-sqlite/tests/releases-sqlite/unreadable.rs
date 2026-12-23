@@ -81,11 +81,12 @@ fn answers_after(name: &str, written: &str) -> [Answer; 5] {
 
 /// A row that no deployment writes is answered as unreadable by each call of the port that reads it, as unavailable by access's port, which tells no such row apart, and by no other call.
 ///
-/// Scenario: on nine databases that each kept one deployment, another tool writes, past the tables' checks where it must: a document's text that is not UTF-8; a value of another type than its column's, a workflow's name that is a BLOB in a table of live revisions made again with no types; a digest of a live revision not written as deployments §1 writes one; a live revision of no revision kept; a space's name that principals §1 does not admit; a deployment's number past 2³² − 1; a live revision of a workflow whose name is not of its form; a manifest of the kept revision at a place past the one after its last, and a manifest at its second place with the first gone. Then the adapter is asked what is live, the revision kept, the workflows, the spaces, and to keep a deployment over the one kept.
+/// Scenario: on ten databases that each kept one deployment, another tool writes, past the tables' checks where it must: a document's text that is not UTF-8; a value of another type than its column's, a workflow's name that is a BLOB in a table of live revisions made again with no types; a table of live revisions made again without its column of digests; a digest of a live revision not written as deployments §1 writes one; a live revision of no revision kept; a space's name that principals §1 does not admit; a deployment's number past 2³² − 1; a live revision of a workflow whose name is not of its form; a manifest of the kept revision at a place past the one after its last, and a manifest at its second place with the first gone. Then the adapter is asked what is live, the revision kept, the workflows, the spaces, and to keep a deployment over the one kept.
 ///
 /// Expected behavior:
 /// - the text that is not UTF-8: what is live and the revision are unreadable;
 /// - the BLOB: what is live and the workflows are unreadable;
+/// - the column that is gone: what is live and the workflows are unreadable;
 /// - the digest: what is live and the workflows are unreadable;
 /// - the live revision of no revision kept: what is live is unreadable, since it cannot give it, and the workflows list it as it stands, since they read its name and its digest alone;
 /// - the space's name: the spaces are unavailable;
@@ -106,6 +107,13 @@ fn a_row_that_the_adapter_cannot_read_is_answered_as_unreadable() {
             "blob",
             "DROP TABLE releases_live; CREATE TABLE releases_live (space, workflow, digest);
              INSERT INTO releases_live VALUES ('shop', x'ff00', 'sha256:0101010101010101010101010101010101010101010101010101010101010101');",
+            [Not, Read, Not, Read, Read],
+        ),
+        (
+            "column",
+            "PRAGMA foreign_keys = OFF; DROP TABLE releases_live;
+             CREATE TABLE releases_live (space TEXT NOT NULL, workflow TEXT NOT NULL, PRIMARY KEY (space, workflow)) STRICT;
+             INSERT INTO releases_live VALUES ('shop', 'orders');",
             [Not, Read, Not, Read, Read],
         ),
         (
@@ -153,6 +161,40 @@ fn a_row_that_the_adapter_cannot_read_is_answered_as_unreadable() {
     for (name, written, expected) in cases {
         assert_eq!(answers_after(name, written), expected, "{name}");
     }
+}
+
+/// A call over a column that is gone answers that what is kept cannot be read the first time and each time after, from an adapter that was open before the column went.
+///
+/// Scenario: an adapter keeps one deployment of `orders` in `shop`; another tool makes the table of live revisions again without its column of digests, and writes `orders` in it again; the adapter, open throughout, is asked for the space's workflows twice in a row.
+///
+/// Expected behavior:
+/// - each answer is that what is kept cannot be read: the first, which meets the column gone as SQLite makes its statement again at a step, and the second, which meets it as the statement is made.
+#[test]
+fn a_column_that_is_gone_is_unreadable_each_time_it_is_asked() {
+    let path = database("column-gone");
+    let tables = Tables::new(connection(&path, PATIENT));
+    let space: Space = "shop".parse().unwrap();
+    at_once(tables.keep(&space, &over(0, &[&revision("orders", 1, "{}", &["{}"])])))
+        .unwrap()
+        .unwrap();
+    connection(&path, PATIENT)
+        .execute_batch(
+            "PRAGMA foreign_keys = OFF; DROP TABLE releases_live;
+             CREATE TABLE releases_live (space TEXT NOT NULL, workflow TEXT NOT NULL, PRIMARY KEY (space, workflow)) STRICT;
+             INSERT INTO releases_live VALUES ('shop', 'orders');",
+        )
+        .unwrap();
+
+    let first = at_once(tables.workflows(&space, None, NonZeroU8::MAX));
+    let second = at_once(tables.workflows(&space, None, NonZeroU8::MAX));
+
+    assert_eq!(
+        (first, second),
+        (
+            Some(Err(NotRead::Unreadable)),
+            Some(Err(NotRead::Unreadable))
+        )
+    );
 }
 
 /// Each call over a table that another tool dropped answers that what is kept cannot be read, and access's port that the spaces are unavailable.
