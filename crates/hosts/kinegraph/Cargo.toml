@@ -13,8 +13,8 @@ publish.workspace = true
 workspace = true
 
 # `http-body-util` gives the body of an answer that is bytes and no text, as a
-# file of the web page may be. Of tokio: `signal` for what stops the server, and
-# `net` and `rt` for what it runs on.
+# file of the web page may be. Of tokio, beside the workspace's `net`, `rt` and
+# `time`, for what it runs on: `signal`, for what stops the server.
 [dependencies]
 access.workspace = true
 deployed-spaces.workspace = true
@@ -26,7 +26,7 @@ principals.workspace = true
 requests.workspace = true
 serde_json.workspace = true
 settings.workspace = true
-tokio = { version = "1.54.1", default-features = false, features = ["net", "rt", "signal"] }
+tokio = { workspace = true, features = ["signal"] }
 ui-files.workspace = true
 
 [dev-dependencies]

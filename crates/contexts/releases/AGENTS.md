@@ -30,7 +30,7 @@
 
 Owns the words that [its page](../../../docs/spec/releases.md) lists, each as the page that it names defines it.
 
-Reads from below: a space's name, from access's format; what a document names, the check of a document and of a manifest alone, the lock file of manifests, the checked graph, its manifests, the document that the check read and a digest, from graphs' check; a workflow's name, a node's id, a kind with its version, a digest and a finding, from graphs' format; the refusal and its reasons, a change and what differs in it, from releases' format. A database's move, the [versions](../../../docs/spec/versions.md) page's word (§3), from `crates/utils/sqlite`.
+Reads from below: a space's name, from access's format; what a document names, the check of a document and of a manifest alone, the lock file of manifests, the checked graph, its manifests, the document that the check read and a digest, from graphs' check; a workflow's name, a node's id, a kind with its version, a digest and a finding, from graphs' format; the refusal and its reasons, a change and what differs in it, from releases' format.
 
 What it never says, and what it says at a boundary instead, are its page's.
 
@@ -39,5 +39,4 @@ What it never says, and what it says at a boundary instead, are its page's.
 ```sh
 cargo test --package kinegraph-deployments  # what a deployment refuses and makes, and the laws D3 and D5
 cargo test --package kinegraph-kept-deployments  # the port's suite, against an adapter that keeps to it and each fault
-cargo test --package kinegraph-releases-sqlite  # both ports' suites over SQLite, the one step of a keep, and its tables
 ```

@@ -12,7 +12,7 @@
 //!
 //! **The calls.** Each call is one transaction on the one connection, which the calls take in turn: [`KeptDeployments::keep`] one that takes the write lock at its start, so that comparing its `after` with the space's last number and keeping it are one step, and each other one that reads one state of the database throughout. The work is done before the future is returned, so each future is ready at once; that work blocks the thread that calls, for as long as SQLite runs, waits its busy time, or another call holds the connection, and on which thread it runs is the host's to decide. A revision is written only where it is not kept yet, so a revision kept already keeps the texts that it was first kept with. Names are ordered as SQLite's `BINARY` collation compares texts: byte by byte.
 //!
-//! Where the database does not answer, as where another connection holds it past the connection's busy time, a call answers [`Unavailable`], or [`NotKept::Unavailable`], and nothing of it is kept. A row that the adapter cannot read, such as a text that is not UTF-8, a space's name, a workflow's name or a digest not of its form, a number past 2³² − 1, or a revision's manifests whose places do not run from 0 with no gap, is answered so too, and the adapter never panics on a row: the adapter writes none, since a keep holds a workflow's name to its form before it writes and answers [`NotKept::Unavailable`] where it is not, a space's name is held by its type, and it places its manifests from 0, and what another tool writes is outside what the port promises.
+//! A call answers [`NotRead::Unreadable`], or [`NotKept::Unreadable`] where a keep reads it, where what the database holds cannot be read back as it was kept, and nothing that the call read is given: a row, such as a text that is not UTF-8, a value of another type than its column's, a space's name, a workflow's name or a digest not of its form, a number past 2³² − 1, a live revision of no revision kept, which `live` cannot give, or a revision's manifests whose places do not run from 0 with no gap; a table or a column that is gone, from the first call that meets it and each after; or a damaged page or a file that is no database. `workflows` lists a live revision of no revision kept as it stands, since it reads the name and the digest alone; the tables' foreign key refuses such a row, and a call answers [`NotRead::Unreadable`] only for what it reads itself. Where SQLite fails it otherwise, as where another connection holds the database past the connection's busy time, it answers [`NotRead::Unavailable`], or [`NotKept::Unavailable`], and nothing of it is kept; a keep over a space whose last number is 2³² − 1, after which there is none, is unavailable too. access's port, which tells neither apart, is answered that the spaces are unavailable. The adapter never panics on a row, and writes none that it cannot read: a keep holds a workflow's name to its form before it writes and answers [`NotKept::Unavailable`] where it is not, a space's name is held by its type, and it places its manifests from 0. What another tool writes is outside what the port promises.
 
 mod keeping;
 mod reading;
@@ -26,7 +26,7 @@ use access::Space;
 use deployed_spaces::DeployedSpaces;
 use deployments::Kept;
 use graphs::{Digest, WorkflowName};
-use kept_deployments::{Deployment, KeptDeployments, LiveKept, NotKept, Unavailable};
+use kept_deployments::{Deployment, KeptDeployments, LiveKept, NotKept, NotRead};
 use releases::Workflow;
 use sqlite::Connection;
 
@@ -80,7 +80,7 @@ pub struct Tables {
 impl Tables {
     /// Returns the adapter over `connection`, to a database that [`MAKE_TABLES`] has moved.
     ///
-    /// `connection` is one that `sqlite::make` or `sqlite::open` gave, or `sqlite::memory` for a database in memory: in the write-ahead log, with its busy time and `foreign_keys = ON`. The calls are written for such a one: on a file in the rollback journal, a keep would stop the reads of other connections, and with foreign keys off, the tables would take a manifest or a live revision of no revision kept.
+    /// `connection` is one that `sqlite::make` or `sqlite::open` gave, to a file in the write-ahead log, with its busy time and `foreign_keys = ON`; or one that `sqlite::memory` gave, to a database in memory, with `foreign_keys = ON` alone. The calls are written for such a one: on a file in the rollback journal, a keep would stop the reads of other connections, and with foreign keys off, the tables would take a manifest or a live revision of no revision kept.
     ///
     /// # Examples
     ///
@@ -100,14 +100,14 @@ impl Tables {
         }
     }
 
-    /// Returns the connection, once no other call holds it, or [`Unavailable`] where a call that held it panicked.
-    fn connection(&self) -> Result<MutexGuard<'_, Connection>, Unavailable> {
-        self.connection.lock().map_err(|_| Unavailable)
+    /// Returns the connection, once no other call holds it, or [`NotRead::Unavailable`] where a call that held it panicked.
+    fn connection(&self) -> Result<MutexGuard<'_, Connection>, NotRead> {
+        self.connection.lock().map_err(|_| NotRead::Unavailable)
     }
 }
 
 impl KeptDeployments for Tables {
-    fn live(&self, space: &Space) -> impl Future<Output = Result<LiveKept, Unavailable>> + Send {
+    fn live(&self, space: &Space) -> impl Future<Output = Result<LiveKept, NotRead>> + Send {
         ready(
             self.connection()
                 .and_then(|mut connection| reading::live(&mut connection, space)),
@@ -118,7 +118,7 @@ impl KeptDeployments for Tables {
         &self,
         space: &Space,
         asked: &BTreeSet<(WorkflowName, Digest)>,
-    ) -> impl Future<Output = Result<Vec<Kept>, Unavailable>> + Send {
+    ) -> impl Future<Output = Result<Vec<Kept>, NotRead>> + Send {
         ready(
             self.connection()
                 .and_then(|mut connection| reading::revisions(&mut connection, space, asked)),
@@ -130,7 +130,7 @@ impl KeptDeployments for Tables {
         space: &Space,
         after: Option<&WorkflowName>,
         limit: NonZeroU8,
-    ) -> impl Future<Output = Result<Vec<Workflow>, Unavailable>> + Send {
+    ) -> impl Future<Output = Result<Vec<Workflow>, NotRead>> + Send {
         ready(
             self.connection()
                 .and_then(|connection| reading::workflows(&connection, space, after, limit)),
@@ -144,7 +144,7 @@ impl KeptDeployments for Tables {
     ) -> impl Future<Output = Result<NonZeroU32, NotKept>> + Send {
         ready(match self.connection() {
             Ok(mut connection) => keeping::keep(&mut connection, space, deployment),
-            Err(Unavailable) => Err(NotKept::Unavailable),
+            Err(not_read) => Err(keeping::not_kept(not_read)),
         })
     }
 }
@@ -156,7 +156,9 @@ impl DeployedSpaces for Tables {
         ready(
             (self.connection())
                 .and_then(|connection| reading::spaces(&connection))
-                .map_err(|Unavailable| deployed_spaces::Unavailable),
+                .map_err(|not_read| match not_read {
+                    NotRead::Unavailable | NotRead::Unreadable => deployed_spaces::Unavailable,
+                }),
         )
     }
 }
