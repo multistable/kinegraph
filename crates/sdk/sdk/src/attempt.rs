@@ -19,6 +19,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
+use crate::failure::made;
 use crate::read::read;
 use crate::secret::{Filled, NotInForm, filled};
 use crate::{Effect, Failed, Job, Retryable, Withheld};
@@ -148,20 +149,12 @@ fn failed_with(failed: &Failed) -> Settlement {
 
 /// Returns the failure of an error type that the library makes, as an attempt settles with it.
 fn failure(
-    made: EngineErrorType,
+    error_type: EngineErrorType,
     message: String,
     details: Option<Map<String, Value>>,
     retryable: Retryable,
 ) -> Settlement {
-    Settlement::Failure(Failure {
-        error: Error {
-            error_type: made.error_type(),
-            message,
-            details,
-        },
-        retryable: retryable == Retryable::Yes,
-        retry_after_seconds: None,
-    })
+    Settlement::Failure(made(error_type, message, details, retryable))
 }
 
 /// Returns the failure `attempt.crashed`, with the message given, which another attempt may mend.

@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The failures of a kind's own code: what a kind states of each (errors §4), and the failure that its handler gives back.
 //!
-//! A kind states a failure as a [`StatedFailure`], a constant of its error type, its description and the type of its details, and lists it with [`Effect::failure`](crate::Effect::failure). Its handler gives back a [`Failed`], which a stated failure makes. The library does not compare a handler's failure with the kind's list; the engine does (errors §4). A failure passes where the kind states its error type, with the details stated for it, or where its error type is one of the four that a library makes, `attempt.crashed`, `secret.not_found`, `connection.not_found` and `config.violated`, stated by the kind or not, with the details of its row (errors §3.1). Any other fails the attempt with `failure.violated`.
+//! A kind states a failure as a [`StatedFailure`], a constant of its error type, its description and the type of its details, and lists it with [`Effect::failure`](crate::Effect::failure). Its handler gives back a [`Failed`], which a stated failure makes. The library does not compare a handler's failure with the kind's list; the engine does (errors §4). A failure passes where the kind states its error type, with the details stated for it, or where its error type is one of the four that a library makes, `attempt.crashed`, `secret.not_found`, `connection.not_found` and `config.violated`, stated by the kind or not, with the details of its row (errors §3.1). Any other fails the attempt with `failure.violated`. The failure of an error type that the library makes is built here too, once, as an attempt and the read of a secret give it.
 
 use std::fmt;
 use std::marker::PhantomData;
 use std::time::Duration;
 
+use graphs::EngineErrorType;
+use runs::{Error, Failure};
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 /// The details of an error that holds none, which no value is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -159,6 +161,24 @@ pub enum Retryable {
     Yes,
     /// Another attempt could not help.
     No,
+}
+
+/// Returns the failure of an error type that the library makes, with its message and its details, and whether another attempt could help; it asks no wait.
+pub(crate) fn made(
+    error_type: EngineErrorType,
+    message: String,
+    details: Option<Map<String, Value>>,
+    retryable: Retryable,
+) -> Failure {
+    Failure {
+        error: Error {
+            error_type: error_type.error_type(),
+            message,
+            details,
+        },
+        retryable: retryable == Retryable::Yes,
+        retry_after_seconds: None,
+    }
 }
 
 /// The details that a failure holds: none, their JSON, or what kept serde from writing them.
