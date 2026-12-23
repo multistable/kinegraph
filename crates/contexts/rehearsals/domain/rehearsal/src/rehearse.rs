@@ -3,7 +3,7 @@
 //!
 //! The run's start is judged as any start is; a start that is refused makes no run. The run then takes, one at a time, what is due soonest, each as the occurrence that the machine is given with that instant as `now`, and stops where it ends, or where the machine asks for the work of a node that has neither a stand-in nor an example. After each step the run's record is worked out as a runner works it out, and no job of it is handed out, since a rehearsal has no worker. A rehearsal that stops so reads `status` among its expectations.
 //!
-//! What this build does not carry out is answered once and whole, before anything is rehearsed: what the graph holds that the machine refuses at the start, and every arrival, since the machine takes none yet.
+//! What this build does not carry out is answered once and whole, before anything is rehearsed: what the graph holds that the machine refuses at the start, every arrival, since the machine takes none yet, and an expectation of `tokens` that holds an entry, since no token is compared yet.
 
 mod answer;
 mod due;
@@ -32,7 +32,7 @@ const AT_LEFT_OUT: &str = "2000-01-01T00:00:00Z";
 /// Why a scenario that fits its document is not rehearsed: what this build does not carry out, which the rehearsal answers in place of a result, or a fault of the program's own.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotRehearsed {
-    /// The scenario, or its graph, holds what this build does not carry out: each such thing, the graph's first, as the machine's start names them, then each arrival in the list's order. Nothing is rehearsed. It is this build's limit and the rehearsal's own answer, which nothing published says, and the set of scenarios that it is given for only shrinks.
+    /// The scenario, or its graph, holds what this build does not carry out: each such thing, the graph's first, as the machine's start names them, then each arrival in the list's order, then an expectation of `tokens` that holds an entry. Nothing is rehearsed. It is this build's limit and the rehearsal's own answer, which nothing published says, and the set of scenarios that it is given for only shrinks.
     NotCarriedOut(Vec<Uncarried>),
     /// The program met a fault of its own, which the scenario's author cannot mend.
     Fault(Fault),
@@ -46,6 +46,11 @@ pub enum Uncarried {
     /// An arrival (scenario §3), which the machine takes none of yet: each of the three comes with the change that gives the machine its occurrence.
     Arrival {
         /// The arrival, under `/arrivals`.
+        at: Pointer,
+    },
+    /// The expectation of `tokens` (scenario §5), where it holds an entry: the rehearsal compares no token yet, so it would find no difference of one. It comes with the change that reads the list against the record.
+    Tokens {
+        /// The expectation, under `/expect`.
         at: Pointer,
     },
 }
@@ -121,7 +126,7 @@ fn left_out(scenario: &Scenario) -> Result<(Space, Instant), Fault> {
     Ok((space, GivenInstant::instant(at)))
 }
 
-/// Returns the step that the run's start makes, or what this build does not carry out: what the machine refuses of the graph at the start, and each arrival, all together.
+/// Returns the step that the run's start makes, or what this build does not carry out: what the machine refuses of the graph at the start, each arrival, and an expectation of `tokens` that holds an entry, all together.
 fn first_step(fitted: &Fitted, started: &Occurrence, at: Instant) -> Result<Step, NotRehearsed> {
     let step = apply(
         fitted.revision.graph(),
@@ -141,6 +146,12 @@ fn first_step(fitted: &Fitted, started: &Occurrence, at: Instant) -> Result<Step
     uncarried.extend(arrivals.map(|(index, _)| Uncarried::Arrival {
         at: Pointer::root().key("arrivals").index(index),
     }));
+    let tokens = (fitted.scenario.expect.as_ref()).and_then(|expect| expect.tokens.as_ref());
+    if tokens.is_some_and(|tokens| !tokens.is_empty()) {
+        uncarried.push(Uncarried::Tokens {
+            at: Pointer::root().key("expect").key("tokens"),
+        });
+    }
     match step {
         Some(step) if uncarried.is_empty() => Ok(step),
         Some(_) | None => Err(NotRehearsed::NotCarriedOut(uncarried)),

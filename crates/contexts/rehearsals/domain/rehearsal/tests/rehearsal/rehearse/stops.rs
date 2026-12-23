@@ -133,18 +133,22 @@ fn a_status_that_is_not_the_one_expected_is_a_difference() {
     }
 }
 
-/// What this build does not carry out is answered once and whole, and nothing is rehearsed: what the machine refuses of the graph at the start, then each arrival, which the machine takes none of yet.
+/// What this build does not carry out is answered once and whole, and nothing is rehearsed: what the machine refuses of the graph at the start, then each arrival, which the machine takes none of yet, then an expectation of `tokens` that holds an entry, since no token is compared yet. An expectation of `tokens` with no entry has nothing to compare, and is rehearsed.
 ///
-/// Scenario: a start and two waits after it are rehearsed, the edge to the second holding a guard, and two arrivals, a request to stop and another after 5 seconds.
+/// Scenario: a start and two waits after it are rehearsed, the edge to the second holding a guard, with two arrivals, a request to stop and another after 5 seconds, and an expectation of a token of `a`; then the two waits with no guard, no arrival and an expectation of `tokens` that holds none.
 ///
 /// Expected behavior:
-/// - the rehearsal is not carried out, for the edge's guard, then the arrival at `/arrivals/0` and the one at `/arrivals/1`.
+/// - the first is not carried out, for the edge's guard, then the arrival at `/arrivals/0` and the one at `/arrivals/1`, then the expectation at `/expect/tokens`;
+/// - the second is rehearsed, and stops as `ended`.
 #[test]
 fn what_this_build_does_not_carry_out_is_answered_whole() {
     let fitted = fitted_to(
         &waits(60, 60, Guarded::Yes),
         Example::None,
-        &scenario(&json!({"arrivals": [{"stop": {}}, {"after_seconds": 5, "stop": {}}]})),
+        &scenario(&json!({
+            "arrivals": [{"stop": {}}, {"after_seconds": 5, "stop": {}}],
+            "expect": {"tokens": [{"node": "a"}]}
+        })),
     );
     let Err(NotRehearsed::NotCarriedOut(things)) = rehearse(&fitted) else {
         panic!("rehearsed");
@@ -160,6 +164,27 @@ fn what_this_build_does_not_carry_out_is_answered_whole() {
     ));
     assert_eq!(
         things.get(1..),
-        Some(&[arrival("/arrivals/0"), arrival("/arrivals/1")][..])
+        Some(
+            &[
+                arrival("/arrivals/0"),
+                arrival("/arrivals/1"),
+                Uncarried::Tokens {
+                    at: pointer("/expect/tokens")
+                }
+            ][..]
+        )
     );
+    let none = fitted_to(
+        &waits(60, 60, Guarded::No),
+        Example::None,
+        &scenario(&json!({"expect": {"tokens": []}})),
+    );
+    assert!(matches!(
+        rehearse(&none),
+        Ok(Rehearsed::Ended {
+            scenario: _,
+            record: _,
+            differences: _,
+        })
+    ));
 }
