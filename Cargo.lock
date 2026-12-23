@@ -947,6 +947,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-store"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-output",
+ "kinegraph-settings",
+ "kinegraph-sqlite",
+]
+
+[[package]]
 name = "kinegraph-ui-files"
 version = "0.1.0-alpha.0"
 

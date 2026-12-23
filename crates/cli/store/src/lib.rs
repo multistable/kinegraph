@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: Apache-2.0
+//! A server's store, as its settings name it (settings §2): reached, its version read, and moved forward by the moves that a host hands it (versions §3), or refused with the reason that the command line gives (command line §5).
+//!
+//! [`migrate`] is what `kinegraph migrate` does of a store. A `memory` store is refused, since no other invocation reaches it. A `sqlite` store is opened where its file is there, and made where it is missing, with the folders above it; then each move past its version is made, as [`sqlite::forward`] makes them, and the opened connection is given back, with the version that was found, where there was a store, and the version that was left. The host hands that connection on to the adapters.
+//!
+//! The moves are the host's: one list, in their one order, each the text of its statements, and a store's version is how many of them it holds. So the version of the store that the build is at is the count of the moves.
+//!
+//! What fails is one of the command line's two reasons of a store, `store_refused` with its `why`, or `store_unreachable`; [`refusal`] says which, for each way in which SQLite fails.
+
+use std::path::Path;
+use std::time::Duration;
+
+use output::{MoveNotMade, StoreRefusal, StoreRefused, StoreUnreachable};
+use settings::Store;
+use sqlite::{Connection, Fault, forward, make, open};
+
+/// How long a connection to a `sqlite` store waits for a lock that another holds, such as that of another `migrate` that moves the same store, before the store is `in_use`.
+pub const BUSY: Duration = Duration::from_secs(10);
+
+/// A store reached and moved: the connection opened on it, and the versions that were found and left.
+#[derive(Debug)]
+pub struct Opened {
+    /// The connection to the store, which the host hands on to the adapters.
+    pub connection: Connection,
+    /// The version that the store was found at, or none where there was no store and it was made.
+    pub found: Option<u32>,
+    /// The version that the store was left at: the count of the moves.
+    pub left: u32,
+}
+
+/// Reaches the store that `store` names, makes it where it is missing, moves it forward by `moves` to the count of them, and returns it opened, with the version found and the version left (versions §3).
+///
+/// A connection to its file waits `busy` for a lock that another holds. Each move past the store's version is made whole or not at all, and two that move one store at once make each move once, as [`sqlite::forward`] says; a store at the count of `moves` is left as it is.
+///
+/// # Errors
+///
+/// `store_refused` with `memory` where `store` is in memory, and otherwise the refusal that [`refusal`] gives of what SQLite met, among them `version` where the store is newer than the count of `moves`, and `not_moved` where a move was not made.
+pub fn migrate(store: &Store, moves: &[&str], busy: Duration) -> Result<Opened, StoreRefusal> {
+    let server_version = version_of(moves);
+    let path = match store {
+        Store::Memory => return Err(StoreRefusal::Refused(StoreRefused::Memory)),
+        Store::Sqlite { data } => data,
+    };
+    let refused = |fault| refusal(fault, path, server_version);
+    let (mut connection, there) = match open(path, busy) {
+        Ok(connection) => (connection, true),
+        Err(Fault::Missing) => (make(path, busy).map_err(refused)?, false),
+        Err(fault) => return Err(refused(fault)),
+    };
+    let versions = forward(&mut connection, moves).map_err(refused)?;
+    Ok(Opened {
+        connection,
+        found: there.then_some(versions.found),
+        left: versions.left,
+    })
+}
+
+/// Returns the version of the store that a build of `moves` is at: their count, which a list of moves past 2³² − 1 does not reach.
+fn version_of(moves: &[&str]) -> u32 {
+    u32::try_from(moves.len()).unwrap_or(u32::MAX)
+}
+
+/// Returns the refusal of the `sqlite` store in the file at `path`, of a build at `server_version`, for what SQLite met there (command line §5).
+///
+/// - A file that is missing, which only a reading that makes none meets, is `version` with no store's version, as a server in production that finds none is refused.
+/// - A file that the system refuses to make, or a folder above it, is `not_made`.
+/// - A file that is not a SQLite database, or that SQLite finds damaged, is `not_a_store`; so is one whose version is below 0, which no move writes, so that no build of these moves wrote the file.
+/// - A file whose reading or writing the system refuses is `not_admitted`, and so is one that does not keep a setting that its connection is given, with that setting.
+/// - A lock that another holds past the busy time is `in_use`.
+/// - A version past the count of the moves is `version`, with the version found.
+/// - A move that SQLite failed, and one after which a row references no row, is `not_moved`, with the version at which it was begun, and what SQLite said or the table of that row.
+/// - Any other failure of SQLite, outside a move, is `store_unreachable`, with what SQLite said.
+#[must_use]
+pub fn refusal(fault: Fault, path: &Path, server_version: u32) -> StoreRefusal {
+    let path = || path.display().to_string();
+    let refused = match fault {
+        Fault::Missing => StoreRefused::Version {
+            server_version,
+            store_version: None,
+        },
+        Fault::Unmade => StoreRefused::NotMade { path: path() },
+        Fault::NotADatabase | Fault::BelowZero { found: _ } => {
+            StoreRefused::NotAStore { path: path() }
+        }
+        Fault::Refused => StoreRefused::NotAdmitted {
+            path: path(),
+            setting: None,
+        },
+        Fault::Unsettled { setting, found: _ } => StoreRefused::NotAdmitted {
+            path: path(),
+            setting: Some(setting),
+        },
+        Fault::Busy => StoreRefused::InUse,
+        Fault::Newer { found, moves: _ } => StoreRefused::Version {
+            server_version,
+            store_version: Some(found),
+        },
+        Fault::Unmoved { at, said } => StoreRefused::NotMoved {
+            server_version,
+            store_version: at,
+            cause: MoveNotMade::Failed { said },
+        },
+        Fault::Dangling { at, table } => StoreRefused::NotMoved {
+            server_version,
+            store_version: at,
+            cause: MoveNotMade::Dangling { table },
+        },
+        Fault::Failed { said } => return StoreRefusal::Unreachable(StoreUnreachable { why: said }),
+    };
+    StoreRefusal::Refused(refused)
+}
