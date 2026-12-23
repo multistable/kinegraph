@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The program's own reasons against the command line's table, and beside the API's.
+
+use kinegraph_output::{Answers, ProgramReason, Reason};
+
+use crate::tables::{quoted, table};
+
+/// The page that states the program's reasons, as the repository holds it.
+const CLI: &str = include_str!("../../../../../../docs/spec/cli.md");
+
+/// The texts that a reason's cell of keys quotes as values, and not as keys, each beside its reason: where `credential_unusable`'s `source` is, and the cases of `listen_refused`'s `why`. A text that the page quotes and that is neither a key nor named here fails the comparison until it is named.
+const VALUES: [(&str, &str); 5] = [
+    ("credential_unusable", "variable"),
+    ("credential_unusable", "file"),
+    ("listen_refused", "in_use"),
+    ("listen_refused", "not_permitted"),
+    ("listen_refused", "not_assigned"),
+];
+
+/// A reason as one side states it: its name, code, who answers it and the keys of its details.
+type Stated = (String, String, String, Vec<String>);
+
+/// Returns the words that the cell of keys of the reason `name` quotes as keys, each once, in their order.
+fn keys(name: &str, cell: &str) -> Vec<String> {
+    let mut keys: Vec<String> = Vec::new();
+    for quoted in quoted(cell) {
+        if !VALUES.contains(&(name, quoted.as_str())) && !keys.contains(&quoted) {
+            keys.push(quoted);
+        }
+    }
+    keys
+}
+
+/// Returns the rows of the table of the program's reasons that `page` holds, each as the reason it states, or none where a row has another form.
+fn tabled(page: &str) -> Option<Vec<Stated>> {
+    let rows = table(page, "| Reason | Code | Answers | Given where |")?;
+    rows.iter()
+        .skip(1)
+        .map(|cells| {
+            let [_, name, code, answers, _, details, _] = cells.as_slice() else {
+                return None;
+            };
+            let name = quoted(name).first()?.clone();
+            let keys = keys(&name, details);
+            Some((
+                name,
+                quoted(code).first()?.clone(),
+                quoted(answers).first()?.clone(),
+                keys,
+            ))
+        })
+        .collect()
+}
+
+/// Returns the reasons as the type states them, in its order.
+fn typed() -> Vec<Stated> {
+    ProgramReason::ALL
+        .into_iter()
+        .map(|reason| {
+            (
+                reason.name().to_owned(),
+                reason.code().name().to_owned(),
+                reason.answers().name().to_owned(),
+                reason.details().iter().map(|&key| key.to_owned()).collect(),
+            )
+        })
+        .collect()
+}
+
+/// The program's reasons are those of the command line's table, in its order, each with its code, who answers it and the keys of its details.
+///
+/// Scenario: the table of the program's own reasons of `docs/spec/cli.md` §5 is read, and compared with every reason that the type lists.
+///
+/// Expected behavior:
+/// - there are twenty-five;
+/// - each has the name, the code, who answers it and the keys of details that its row gives, in the row's order.
+#[test]
+fn the_programs_reasons_are_section_5s_table() {
+    let tabled = tabled(CLI).unwrap();
+
+    assert_eq!(tabled.len(), 25);
+    assert_eq!(typed(), tabled);
+}
+
+/// A row that the type does not state is found: another code, a key more, `server` for a reason that answers `caller` and the reverse, and a reason more, named as one of the API's.
+///
+/// Scenario: the page's table is planted with one change at a time, and compared with the type.
+///
+/// Expected behavior:
+/// - each planted table differs from the type.
+#[test]
+fn a_planted_table_of_the_programs_reasons_differs() {
+    let plants = [
+        (
+            "| `no_file` | `not_found` |",
+            "| `no_file` | `invalid_input` |",
+        ),
+        ("| `status` |", "| `status` and `body` |"),
+        (
+            "| `store_refused` | `refused` | `caller` |",
+            "| `store_refused` | `refused` | `server` |",
+        ),
+        (
+            "| `reply_unread` | `generic` | `server` |",
+            "| `reply_unread` | `generic` | `caller` |",
+        ),
+        (
+            "| `write_refused` |",
+            "| `not_found` | `not_found` | `caller` | it is not there | |\n| `write_refused` |",
+        ),
+    ];
+
+    for (row, with) in plants {
+        let planted = CLI.replacen(row, with, 1);
+        assert_ne!(planted, CLI, "{row} is no longer on the page");
+        assert_ne!(tabled(&planted), Some(typed()), "{with}");
+    }
+}
+
+/// No name is both a reason of the program's and one of the API's, so a reason's name says whose it is.
+///
+/// Scenario: every name of the two lists is looked up in the other.
+///
+/// Expected behavior:
+/// - no program's reason has the name of one of the API's;
+/// - no API's reason has the name of one of the program's.
+#[test]
+fn no_name_is_both_the_programs_and_the_apis() {
+    for reason in ProgramReason::ALL {
+        assert_eq!(Reason::named(reason.name()), None, "{}", reason.name());
+    }
+    for reason in Reason::ALL {
+        assert_eq!(
+            ProgramReason::named(reason.name()),
+            None,
+            "{}",
+            reason.name()
+        );
+    }
+}
+
+/// Four reasons answer `server`, two of the API's and two of the program's, and every other answers `caller`.
+///
+/// Scenario: every reason of the two lists is asked who answers it.
+///
+/// Expected behavior:
+/// - `forbidden`, `internal_error`, `server_unverified` and `reply_unread` answer `server`, and no other does.
+#[test]
+fn only_four_reasons_answer_server() {
+    let api = Reason::ALL
+        .into_iter()
+        .filter(|reason| reason.answers() == Answers::Server)
+        .map(Reason::name);
+    let program = ProgramReason::ALL
+        .into_iter()
+        .filter(|reason| reason.answers() == Answers::Server)
+        .map(ProgramReason::name);
+
+    assert_eq!(
+        api.chain(program).collect::<Vec<_>>(),
+        [
+            "forbidden",
+            "internal_error",
+            "server_unverified",
+            "reply_unread"
+        ]
+    );
+}
+
+/// A reason of the program's is found by its name, and by nothing else.
+///
+/// Scenario: each reason's name is looked up, and so are a name of the API's, a name of no reason and a name in another case.
+///
+/// Expected behavior:
+/// - each name gives its reason;
+/// - `forbidden`, `gone` and `No_file` give none.
+#[test]
+fn a_programs_reason_is_found_by_its_name_alone() {
+    for reason in ProgramReason::ALL {
+        assert_eq!(ProgramReason::named(reason.name()), Some(reason));
+    }
+    for name in ["forbidden", "gone", "No_file"] {
+        assert_eq!(ProgramReason::named(name), None, "{name}");
+    }
+}
+
+/// Each of the program's reasons has a message and a fix of its own, each one sentence, and no fix repeats its message.
+///
+/// Scenario: the message and the fix of every reason are read.
+///
+/// Expected behavior:
+/// - each opens with a capital and ends with a full stop, and holds no line feed and no full stop followed by a space;
+/// - no two reasons share a message, nor a fix;
+/// - no fix is its reason's message.
+#[test]
+fn every_programs_reason_has_two_sentences_of_its_own() {
+    let mut messages = Vec::new();
+    let mut fixes = Vec::new();
+    for reason in ProgramReason::ALL {
+        for sentence in [reason.message(), reason.fix()] {
+            assert!(
+                sentence.starts_with(|first: char| first.is_ascii_uppercase())
+                    && sentence.ends_with('.')
+                    && !sentence.contains('\n')
+                    && !sentence.contains(". "),
+                "{}: {sentence}",
+                reason.name()
+            );
+        }
+        assert_ne!(reason.message(), reason.fix(), "{}", reason.name());
+        assert!(!messages.contains(&reason.message()), "{}", reason.name());
+        assert!(!fixes.contains(&reason.fix()), "{}", reason.name());
+        messages.push(reason.message());
+        fixes.push(reason.fix());
+    }
+}

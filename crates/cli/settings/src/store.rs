@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use crate::layer::Read;
 use crate::table::{MODE, STORE_DATA, STORE_KIND};
 use crate::takes::Takes;
-use crate::{Layer, Mode, Refusal};
+use crate::{Layer, Mode, SettingRefusal};
 
 /// Where the server keeps its store.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -58,7 +58,7 @@ pub(crate) struct Stated<'s> {
 pub(crate) fn store(
     stated: &Stated<'_>,
     folder: &dyn Fn() -> Option<PathBuf>,
-    refusals: &mut Vec<Refusal>,
+    refusals: &mut Vec<SettingRefusal>,
 ) -> Option<Store> {
     let kind = stated.kind?;
     let production = (stated.mode).filter(|mode| mode.value == Mode::Production);
@@ -66,7 +66,11 @@ pub(crate) fn store(
         None => {
             if let Some(mode) = production {
                 let change = "Give `store.kind`, and for `sqlite` its `store.data`: in production a server keeps its store where its settings say, and no default says where.";
-                refusals.push(Refusal::new(MODE.name, mode.layer, change.to_owned()));
+                refusals.push(SettingRefusal::new(
+                    MODE.name,
+                    mode.layer,
+                    change.to_owned(),
+                ));
             }
             None
         }
@@ -74,13 +78,21 @@ pub(crate) fn store(
             let before = refusals.len();
             if production.is_some() {
                 let change = "Keep the store in `sqlite`, or run in `development`: a store in `memory` is lost when the server stops.";
-                refusals.push(Refusal::new(STORE_KIND.name, kind.layer, change.to_owned()));
+                refusals.push(SettingRefusal::new(
+                    STORE_KIND.name,
+                    kind.layer,
+                    change.to_owned(),
+                ));
             }
             if let Some(data) = stated.data
                 && is_given(data.layer)
             {
                 let change = "Remove `store.data`, or keep the store in `sqlite`: `store.data` is the file of a `sqlite` store, and this one is in `memory`.";
-                refusals.push(Refusal::new(STORE_DATA.name, data.layer, change.to_owned()));
+                refusals.push(SettingRefusal::new(
+                    STORE_DATA.name,
+                    data.layer,
+                    change.to_owned(),
+                ));
             }
             (refusals.len() == before).then_some(Store::Memory)
         }
@@ -88,7 +100,11 @@ pub(crate) fn store(
             let data = stated.data?;
             let Some(path) = &data.value else {
                 let change = "Give `store.data`, the file of a `sqlite` store: in production it has no default.";
-                refusals.push(Refusal::new(STORE_KIND.name, kind.layer, change.to_owned()));
+                refusals.push(SettingRefusal::new(
+                    STORE_KIND.name,
+                    kind.layer,
+                    change.to_owned(),
+                ));
                 return None;
             };
             let data = readable(path, data.layer, folder, refusals)?;
@@ -110,7 +126,7 @@ fn readable(
     path: &Path,
     layer: Layer,
     folder: &dyn Fn() -> Option<PathBuf>,
-    refusals: &mut Vec<Refusal>,
+    refusals: &mut Vec<SettingRefusal>,
 ) -> Option<PathBuf> {
     let file = if !names_a_file(path) {
         Err("it names a folder, not a file".to_owned())
@@ -120,7 +136,11 @@ fn readable(
         Ok(folder.join(path))
     } else {
         let change = "Give `store.data` an absolute path, or start the server in a folder that is there: a relative path is read from the folder that the program was started in, which is gone.";
-        refusals.push(Refusal::new(STORE_DATA.name, layer, change.to_owned()));
+        refusals.push(SettingRefusal::new(
+            STORE_DATA.name,
+            layer,
+            change.to_owned(),
+        ));
         return None;
     };
     let why = match file {
@@ -139,7 +159,7 @@ fn readable(
     let change = format!(
         "Name in `store.data` a file that this server can read, or one that is not there yet, which is made with the store: {why}."
     );
-    refusals.push(Refusal::new(STORE_DATA.name, layer, change));
+    refusals.push(SettingRefusal::new(STORE_DATA.name, layer, change));
     None
 }
 

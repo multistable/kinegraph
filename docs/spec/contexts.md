@@ -149,6 +149,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | step | runs | **step**, of the machine: one call of the machine, with one occurrence taken in and everything that it makes ready fired |
 | step | runs | a step of a start's judging: one of the five by whose order a start is settled (starts §2), named in a refusal's `step`. Both senses stay inside runs, since the API's `start_refused` names the member so. A page of runs says which it means where both stand |
 | token | runs | what the machine took in on a port |
+| token | runs | of a model: what a model's service counts of what the model was given and of what it gave back, in a turn's `model` and a firing's `turn_totals` (worker §3, record §2.2). Both senses stay inside runs, since a result and the record name the members `input_tokens` and `output_tokens`. A page of runs says which it means where both stand |
 | token | access | not said of what a caller presents: a **credential** |
 | tool | the program, on the [agent](agent.md) page | a kind that an agent's node names, so that its model may ask for work of that kind |
 | tool | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | a program that judges the repository: the tool behind `cargo xtask`, and each pinned tool |

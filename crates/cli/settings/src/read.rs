@@ -13,7 +13,7 @@ use crate::rules::{Ruled, check};
 use crate::store::{Kind, Stated, Store, store};
 use crate::table::{ADDRESS, CREDENTIALS, LISTEN, MODE, STORE_DATA, STORE_KIND, Setting};
 use crate::takes::Takes;
-use crate::{Address, Layer, Refusal, credentials};
+use crate::{Address, Layer, SettingRefusal, credentials};
 
 /// The port that a server listens on unless it is given another.
 const PORT: u16 = 5463;
@@ -48,7 +48,7 @@ pub enum NotRead {
     /// The file that `--config` names is not read.
     File(Unread),
     /// The settings do not pass: every refusal that the start finds, those of the file's keys first, then those of each setting in the order of settings §2, then those of the rules that rest on more than one.
-    Refused(Vec<Refusal>),
+    Refused(Vec<SettingRefusal>),
 }
 
 /// The settings that a start runs with.
@@ -205,7 +205,7 @@ struct Reading<'r, 'g> {
     /// What the file writes.
     written: Written,
     /// What the start has refused so far.
-    refusals: Vec<Refusal>,
+    refusals: Vec<SettingRefusal>,
 }
 
 impl Reading<'_, '_> {
@@ -286,7 +286,7 @@ impl Reading<'_, '_> {
 }
 
 /// Returns the refusal of the value of `setting` that `layer` gives, which is not one that it takes.
-fn not_taken<T: Takes>(setting: &Setting, layer: Layer) -> Refusal {
+fn not_taken<T: Takes>(setting: &Setting, layer: Layer) -> SettingRefusal {
     let takes = T::TAKES;
     let in_file = || format!("Write `{}` in the file as {takes}.", setting.name);
     let change = match layer {
@@ -298,5 +298,5 @@ fn not_taken<T: Takes>(setting: &Setting, layer: Layer) -> Refusal {
         }
         Layer::Default | Layer::Mode | Layer::File => in_file(),
     };
-    Refusal::new(setting.name, layer, change)
+    SettingRefusal::new(setting.name, layer, change)
 }

@@ -3,10 +3,11 @@
 
 use std::cell::Cell;
 use std::fs::Permissions;
+use std::num::NonZeroU32;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
-use kinegraph_settings::{Given, Layer, NotRead, Place, Unread, read};
+use kinegraph_settings::{FileUnreadable, Given, Layer, NoFile, NotRead, Unread, read};
 
 use crate::given::{folder, read_named, refused, settings, written};
 
@@ -91,7 +92,7 @@ fn a_table_of_settings_written_as_a_value_is_refused() {
 /// Scenario: `--config` names a file that is not there; a path under a file, as though it were a folder; the tests' folder; a file that is not UTF-8; a file whose second line gives a key no value; a file `mode = "😀" 😀`, whose fault comes after a character of four bytes and two UTF-16 units; and a file that no one may read, which is let be read again once it has been tried.
 ///
 /// Expected behavior:
-/// - `NoFile`, twice; `Unreadable`, as a folder; `Unreadable`, as not UTF-8; `Unreadable`, as no TOML at line 2, column 10, with that place; `Unreadable`, as no TOML at line 1, column 12, counted in code points (13 in UTF-16 units, 15 in bytes); `ReadRefused`; each with the path that was read.
+/// - `NoFile`, twice; `Unreadable`, as a folder; `Unreadable`, as not UTF-8; `Unreadable`, as no TOML at line 2, column 10, with what the reader of TOML says there; `Unreadable`, as no TOML at line 1, column 12, counted in code points (13 in UTF-16 units, 15 in bytes); `ReadRefused`; each with the path that was read, as the line writes it.
 #[test]
 fn a_file_that_is_not_read_is_said_with_its_path() {
     let not_toml = written(b"mode = \"development\"\nlisten = \n");
@@ -109,67 +110,52 @@ fn a_file_that_is_not_read_is_said_with_its_path() {
     let refused = unread(&closed);
     std::fs::set_permissions(&shut, Permissions::from_mode(0o600)).unwrap();
 
+    let at = |name: &str| folder().join(name).to_string_lossy().into_owned();
+    let count = |count: u32| NonZeroU32::new(count).unwrap();
+    let unreadable = |details: FileUnreadable| Unread::Unreadable {
+        details,
+        said: None,
+    };
+
     for name in ["missing.toml", under.as_str()] {
-        assert_eq!(
-            unread(name),
-            Unread::NoFile {
-                path: folder().join(name)
-            }
-        );
+        assert_eq!(unread(name), Unread::NoFile(NoFile { path: at(name) }));
     }
     assert_eq!(
         unread("."),
-        Unread::Unreadable {
-            path: folder().join("."),
-            why: "it is a folder".to_owned(),
-            place: None,
-        }
+        unreadable(FileUnreadable::Folder { path: at(".") })
     );
     assert_eq!(
         unread(&not_utf8),
-        Unread::Unreadable {
-            path: folder().join(&not_utf8),
-            why: "it is not UTF-8".to_owned(),
-            place: None,
+        unreadable(FileUnreadable::NotUtf8 {
+            path: at(&not_utf8)
+        })
+    );
+    let Unread::Unreadable { details, said } = unread(&not_toml) else {
+        panic!("no TOML is read");
+    };
+    assert_eq!(
+        details,
+        FileUnreadable::NotToml {
+            path: at(&not_toml),
+            line: count(2),
+            column: count(10),
         }
     );
-    let Unread::Unreadable { path, why, place } = unread(&not_toml) else {
+    assert!(said.is_some_and(|said| !said.is_empty()));
+    let Unread::Unreadable { details, said: _ } = unread(&wide) else {
         panic!("no TOML is read");
     };
-    assert_eq!(path, folder().join(&not_toml));
-    assert!(
-        why.starts_with("it is no TOML at line 2, column 10: "),
-        "{why}"
-    );
     assert_eq!(
-        place,
-        Some(Place {
-            line: 2,
-            column: 10
-        })
-    );
-    let Unread::Unreadable {
-        path: _,
-        why,
-        place,
-    } = unread(&wide)
-    else {
-        panic!("no TOML is read");
-    };
-    assert!(
-        why.starts_with("it is no TOML at line 1, column 12: "),
-        "{why}"
-    );
-    assert_eq!(
-        place,
-        Some(Place {
-            line: 1,
-            column: 12
-        })
+        details,
+        FileUnreadable::NotToml {
+            path: at(&wide),
+            line: count(1),
+            column: count(12),
+        }
     );
     assert!(matches!(
         refused,
-        Unread::ReadRefused { path, why: _ } if path == shut
+        Unread::ReadRefused(refused) if refused.path == shut.to_string_lossy()
     ));
 }
 
@@ -201,9 +187,7 @@ fn the_folder_is_asked_for_only_for_a_relative_path() {
     assert!(!asked.get());
     assert_eq!(
         read(&by_relative),
-        Err(NotRead::File(Unread::NoFile {
-            path: PathBuf::from(&name)
-        }))
+        Err(NotRead::File(Unread::NoFile(NoFile { path: name })))
     );
     assert!(asked.get());
 }

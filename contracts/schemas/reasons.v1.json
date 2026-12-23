@@ -45,6 +45,10 @@
           },
           "description": "The keys that a problem of it may hold in its details."
         },
+        "answers": {
+          "$ref": "#/$defs/Answers",
+          "description": "Who can clear a refusal for it."
+        },
         "fix": {
           "type": "string",
           "description": "What the client does next."
@@ -56,6 +60,7 @@
         "code",
         "title",
         "details",
+        "answers",
         "fix"
       ],
       "description": "One reason, with what a problem of it says each time: what `GET /v1/reasons/{reason}` answers."
@@ -94,6 +99,21 @@
         }
       ],
       "description": "Which of six kinds a reason is, written as a problem's `code`."
+    },
+    "Answers": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "caller",
+          "description": "The one that gave the request or the invocation can clear it, by changing it or by giving it again later."
+        },
+        {
+          "type": "string",
+          "const": "server",
+          "description": "Nothing that the caller changes will clear it: whoever runs the server must change a role, a setting, the store or a build."
+        }
+      ],
+      "description": "Who can clear a refusal for a reason."
     }
   }
 }

@@ -72,7 +72,7 @@ impl Reason {
                 "Name what is there: a space in which the principal has a role, and something in it; at the door, a live trigger's slug."
             }
             Self::Forbidden => {
-                "Present a credential whose role holds the permission that the details name; where they name no role, one that is for every space."
+                "Have whoever runs the server give the principal a role that holds the permission that the details name, or, where they name no role, a credential that is for every space."
             }
             Self::UnsupportedMediaType => {
                 "Send the body as application/json, or name no media type."
