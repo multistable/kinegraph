@@ -17,7 +17,7 @@
 
 - A folder that holds an `AGENTS.md`: mapped by that hub.
 - `crates/formats/<context>`: a context's published language.
-- `crates/formats/output`: what the program says of itself and of a refusal, and the generator of `contracts/`.
+- `crates/formats/output`: what the program says of itself and of a refusal.
 - `crates/hosts/kinegraph`: the program.
 - [`crates/sdk/`](sdk/AGENTS.md): the row `sdk`, what a kind's work is written with in Rust.
 
@@ -28,6 +28,7 @@ Owns:
 - **row**: a folder of `crates/` whose crates import only from the rows below it.
 - **layer**: one of a context's six folders, from `api` down to `domain`.
 - **crate**: one package of the workspace, at its place.
+- **`KINEGRAPH_TEST_POSTGRES_URL`**: the address of a Postgres that the stores' suites may use for their tests. In CI the member `crates` alone has one.
 
 ## Commands
 
